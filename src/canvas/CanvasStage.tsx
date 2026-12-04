@@ -338,7 +338,7 @@ export default function CanvasStage() {
       beginGesture({ type: 'move', pathIds: session.ids, startCNC: cnc, initBbox: session.bbox ?? EMPTY_BBOX, snapTargets: session.snapTargets, narrowTo, toggleOutOnClick, addOnClick })
     } else {
       if (neid) { exitNodeEdit(); return }
-      // Region picking (on while the Pocket form is open) decides on mouseup: a
+      // Region picking (on while the Pocket or V-Carve form is open) decides on mouseup: a
       // press that never moves picks the enclosed area under it, so the selection
       // has to survive until then — a drag is still a drag box.
       // A box always EDITS the selection it starts from — a plain drag ADDS, Shift (or Alt)

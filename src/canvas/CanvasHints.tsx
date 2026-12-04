@@ -14,6 +14,7 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
   skewLocked: boolean
 }) {
   const activeTool = useUIStore((s) => s.activeTool)
+  const regionPickOp = useUIStore((s) => s.regionPickOp)
   // Help mode's own tip takes this spot (HelpModeBanner); a click there is not a tool click.
   const helpMode = useUIStore((s) => s.helpMode)
   const nodeEditPathId = useUIStore((s) => s.nodeEditPathId)
@@ -79,7 +80,7 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
       )}
       {activeTool === 'region' && (
         <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-blue-600/90 text-white text-body px-3 py-1 rounded-full pointer-events-none">
-          Pocket — click a path to select it, or click inside any area the lines enclose to pocket that area · Shift to add
+          {regionPickOp === 'vcarve' ? 'V-Carve' : 'Pocket'} — click a path to select it, or click inside any area the lines enclose to {regionPickOp === 'vcarve' ? 'carve' : 'pocket'} that area · Shift to add
         </div>
       )}
       {activeTool === 'measure' && (

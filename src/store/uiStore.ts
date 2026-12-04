@@ -21,11 +21,13 @@ export type WorkspaceTab = '2d' | '3d' | 'tools' | 'postprocessor' | 'machine'
 // 'constrain' is the Constrain tool: click a point on one part, then a point on
 // another, and the constraint holding them where they stand is created — see
 // canvas/layers/ConstraintPickLayer.tsx.
-// 'region' is region picking, on while the Pocket form is open (PocketForm sets it):
+// 'region' is region picking, on while the Pocket or V-Carve form is open (useRegionPicking sets it):
 // selection works as in 'select', and a click inside an area the drawn lines enclose
 // also makes a closed path of that area — see cam/regionPick.ts.
 // `stamp`: Cmd+D's duplicate-at-the-cursor mode — copies of `stampIds` follow the mouse
 // and every click places one (canvas/useStampTool).
+/** Which form has region picking on — words the canvas hint. */
+export type RegionPickOp = 'pocket' | 'vcarve'
 type ActiveTool = 'select' | 'drill' | 'pen' | 'constrain' | 'region' | 'measure' | 'stamp' | ShapeType
 
 export type PenNode = {
@@ -110,6 +112,7 @@ interface UIState {
   treatedCorners: number[]
   darkMode: boolean
   machineFormActive: boolean
+  regionPickOp: RegionPickOp | null
   tabsFormActive: boolean
   // CLICK TO PLACE in the Tabs form: each click places the kind the form's Hold With toggle
   // says — a strip ('bridges') or a tab — at the click. The form publishes the kind and the
@@ -217,6 +220,7 @@ interface UIState {
   screenCalibrationOpen: boolean
   setScreenCalibrationOpen: (open: boolean) => void
   setMachineFormActive: (active: boolean) => void
+  setRegionPickOp: (op: RegionPickOp | null) => void
   setTabsFormActive: (active: boolean) => void
   setTabPlace: (v: UIState['tabPlace']) => void
   setHoldPreview: (v: UIState['holdPreview']) => void
@@ -323,6 +327,7 @@ export const useUIStore = create<UIState>()(
   treatedCorners: [],
   darkMode: true,
   machineFormActive: false,
+  regionPickOp: null,
   tabsFormActive: false,
   tabPlace: null,
   holdPreview: null,
@@ -366,6 +371,7 @@ export const useUIStore = create<UIState>()(
   screenCalibrationOpen: false,
   setScreenCalibrationOpen: (open) => set({ screenCalibrationOpen: open }),
   setMachineFormActive: (active) => set({ machineFormActive: active }),
+  setRegionPickOp: (op) => set({ regionPickOp: op }),
   setTabsFormActive: (active) => set(active ? { tabsFormActive: true } : { tabsFormActive: false, tabPlace: null, holdPreview: null }),
   setTabPlace: (v) => set(v ? { tabPlace: v } : { tabPlace: null, holdPreview: null }),
   setHoldPreview: (v) => set((s) => (v === null && s.holdPreview === null ? s : { holdPreview: v })),

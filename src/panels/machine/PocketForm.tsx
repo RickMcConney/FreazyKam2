@@ -1,7 +1,7 @@
 // ─── Pocket form ──────────────────────────────────────────────────────────────
 import { FormShell, ToolSelector, ToggleRow, DepthRow, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useToolStore, type CuttingDirection } from '../../store/toolStore'
 import { useToolpathStore, batchOf, type PocketOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
@@ -20,6 +20,7 @@ import { POCKET_TOOL_TYPES, pocketFormDefaults } from './opDefaults'
 import { currentPocketStrategy, pocketEngagementFraction } from '../../cam/pocket/strategyIds'
 import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from './containment'
 import { reviseGroupBatch } from './reviseBatch'
+import { useRegionPicking } from './useRegionPicking'
 
 interface PocketFormState {
   toolId: string
@@ -52,17 +53,8 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
   // Open paths in the selection (a label inside each part) are left out rather than failing
   // the pocket they land in — see skipOpenPaths.
   const { closed: selPaths, skipped: skippedOpen } = skipOpenPaths(useSelectedPathsInOrder())
-  // Region picking is on for as long as the form is open: a click inside an area the
-  // drawn lines enclose makes a closed path of it and selects it, while a click on a line
-  // still selects that path (cam/regionPick.ts, CanvasStage). Only an idle canvas is taken
-  // over — picking a draw tool still works, and region picking resumes when it finishes.
-  const activeTool = useUIStore((s) => s.activeTool)
-  useEffect(() => {
-    if (activeTool === 'select') useUIStore.getState().setActiveTool('region')
-  }, [activeTool])
-  useEffect(() => () => {
-    if (useUIStore.getState().activeTool === 'region') useUIStore.getState().setActiveTool('select')
-  }, [])
+  // Region picking is on for as long as the form is open — see useRegionPicking.
+  useRegionPicking('pocket')
   const operations = useToolpathStore((s) => s.operations)
   const load = useFormDefaultsStore((s) => s.load)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)

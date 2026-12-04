@@ -15,7 +15,7 @@ const REGION_FLATTEN_TOL_MM = 0.01
 
 /** Picking an enclosed area of the drawing, with its hover preview. */
 export function useRegionPick(getFlat: FlatOf, activeTool: string) {
-  // Region picking (cam/regionPick.ts), on while the Pocket form is open. The planar graph of every visible stroke is
+  // Region picking (cam/regionPick.ts), on while the Pocket or V-Carve form is open. The planar graph of every visible stroke is
   // built once per paths state, so hovering — which previews the region under the
   // cursor — only runs the face lookup. Paths are replaced, never mutated, so the
   // array's identity is the cache key.

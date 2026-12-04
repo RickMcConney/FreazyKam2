@@ -13,6 +13,7 @@ import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { includedAngleDeg, isVCutter, tipBallRadiusMM, toolRadiusAtHeight } from '../../cam/geom'
 import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from './containment'
 import { reviseGroupBatch } from './reviseBatch'
+import { useRegionPicking } from './useRegionPicking'
 import { VCARVE_TOOL_TYPES, vcarveFormDefaults } from './opDefaults'
 
 interface VCarveFormState {
@@ -30,6 +31,10 @@ export function VCarveForm({ onClose, editOp }: { onClose: () => void; editOp?: 
   // machine will run them. Selecting three circles 1, 2, 3 cuts them 1, 2, 3.
   // Open paths are left out rather than failing the carve they land in — see skipOpenPaths.
   const { closed: selPaths, skipped: skippedOpen } = skipOpenPaths(useSelectedPathsInOrder())
+  // Region picking, as in the Pocket form: a click inside an area that separate lines
+  // enclose (a DXF's loose segments, a slot closed off by a line across its mouth) makes a
+  // closed path of it to carve — see useRegionPicking.
+  useRegionPicking('vcarve')
   const operations = useToolpathStore((s) => s.operations)
   const load = useFormDefaultsStore((s) => s.load)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
