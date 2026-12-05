@@ -983,6 +983,9 @@ async function insideClear(
   roughTool: Tool, wallTool: Tool | null, params: InlayParams,
   plugDs: string[] = [],
   exactFloor = false,
+  // Compute only one tool's passes (a flat-bottomed V-carve generates each half as its own
+  // operation, so neither needs the other's work). Absent = both, as an inlay wants.
+  only?: 'endmill' | 'vbit',
 ): Promise<InlaySplitResult> {
   const totalDepthMM = params.pocketDepthMM + params.glueLineMM
 
@@ -1109,6 +1112,7 @@ async function insideClear(
     // middle cut below the floor, which is exactly the "large letter" that would not take
     // its plug. Such a shape is carved whole (below, with no band edge) over a pocketed floor.
     if (!socketD || !pocketBoundaryD) {
+      if (only === 'endmill') return { vbitSegs: [], endmillSegs: [] }
       const vbitSegs = await generateVCarve(socketD ?? boundaryD, wallTool, {
         angleDeg: params.angleDeg,
         maxDepthMM: wg.maxDepthMM,
@@ -1143,7 +1147,7 @@ async function insideClear(
       // the counters as islands, each crossing its wall; the end mill cut straight through the
       // upper counter, 3.2 mm deep. Nothing to pocket: the walls' V-carve forms the socket.
       const noFloor = floorD === null && exactFloor && islandPocketDs.length > 0 && subtractIsEmpty(pocketBoundaryD, islandPocketDs)
-      if (!noFloor) pushAll(pocketSegs, generatePocket(floorD ?? pocketBoundaryD, roughTool, {
+      if (!noFloor && only !== 'vbit') pushAll(pocketSegs, generatePocket(floorD ?? pocketBoundaryD, roughTool, {
         strategy, depthMM: totalDepthMM, stepDownMM: params.stepDownMM,
         stepoverPercent: params.stepoverPercent, direction: 'climb',
         islandDs: floorD ? [] : islandPocketDs, angle: 0, safeHeightMM: params.safeHeightMM,
@@ -1161,6 +1165,9 @@ async function insideClear(
     // Falls back to the unsubtracted band (socket edge → flat floor, protrusions ignored)
     // if the difference comes back empty — a wall that overruns a protrusion is wrong, but
     // no wall at all is worse, and this way the refinement can never cost segments.
+    // Only the end mill's passes wanted: the floor is done, and the walls are another op's.
+    if (only === 'endmill') return { endmillSegs: pocketSegs, vbitSegs: [] }
+
     const wallRegionD = subtractD(socketD, [vcarveIslandD, ...protrusionDs, ...plugDs])
     try {
       pushAll(vcarveSegs, await generateVCarve(wallRegionD ?? socketD, wallTool, {
@@ -1210,7 +1217,7 @@ async function insideClear(
         params.vFloorStepMM ?? DEFAULT_V_FLOOR_STEP_MM, totalDepthMM, params.safeHeightMM ?? 5))
     } catch (e) { skipTooSmall(e, 'socket floor finish') }
 
-    if (pocketSegs.length === 0 && vcarveSegs.length === 0)
+    if ((only === 'vbit' ? vcarveSegs.length : pocketSegs.length + vcarveSegs.length) === 0)
       throw new GeometryTooSmallError('Inlay socket is too small for the selected tools')
     return { endmillSegs: pocketSegs, vbitSegs: vcarveSegs }
   }
@@ -1518,6 +1525,81 @@ export async function generateInlayFemale(
   if (out.vbitSegs.length === 0 && out.endmillSegs.length === 0)
     throw (lastErr ?? new Error('Inlay socket is too small for the selected tools'))
   return out
+}
+
+// ─── Flat-bottomed V-carve ───────────────────────────────────────────────────
+
+export interface FlatVCarveParams {
+  angleDeg: number       // V-bit included angle (from the tool)
+  maxDepthMM: number     // the FLAT depth, below the surface the carve starts on
+  islandDs: string[]
+  stepDownMM: number     // the end mill's
+  stepoverPercent: number
+  rampIn?: boolean
+  safeHeightMM?: number
+  // The surface the carve starts on (≤ 0; a pocket floor). Every cutting Z is shifted down
+  // by it; moves at safe height stay there.
+  startZMM?: number
+}
+
+/**
+ * A V-CARVE WITH A FLAT BOTTOM, cleared by an end mill — what a plain medial-axis carve of
+ * a shape wider than the V-bit cannot do: capped at Max Depth it rides the skeleton flat
+ * at the cap and leaves everything between the skeleton and the floor's edge standing.
+ *
+ * It is the female inlay's socket with no fit gap and no glue line: the end mill pockets
+ * everything more than a V-bit half-width (at the flat depth) in from the walls, and the
+ * V-bit forms the sloped walls down to that floor and finishes the floor's corners the end
+ * mill cannot reach (insideClear's exact floor — never below it, unlike a plug's holes).
+ * Narrow parts of the shape get no floor and are carved by the V-bit alone, exactly as an
+ * ordinary V-carve would carve them.
+ *
+ * The two tools are two operations, so each call returns ONE tool's passes: `only` says
+ * which. A shape (or region) entirely too narrow for a floor gives the end mill nothing —
+ * an empty result, not an error.
+ */
+export async function generateFlatVCarve(
+  d: string,
+  endmill: Tool,
+  vbit: Tool,
+  params: FlatVCarveParams,
+  only: 'endmill' | 'vbit',
+): Promise<MotionSegment[]> {
+  const cut = 'a v-carve'
+  const remedy = 'Close the path, or carve the stroke with a centerline Profile.'
+  requireClosedSubpaths(flattenPath(d, 0.05), { cut, remedy })
+  for (const iD of params.islandDs) requireClosedSubpaths(flattenPath(iD, 0.05), { cut, noun: 'Island path', remedy })
+  if (!isVCutter(vbit)) throw new Error('V-Carve requires a V-bit or taper tool')
+  if (!(params.maxDepthMM > 0)) throw new Error('V-Carve depth must be greater than zero')
+
+  const inlayParams: InlayParams = {
+    angleDeg: params.angleDeg, pocketDepthMM: params.maxDepthMM,
+    stepDownMM: params.stepDownMM, stepoverPercent: params.stepoverPercent,
+    glueLineMM: 0, clearanceMM: 0, islandDs: params.islandDs,
+    rampIn: params.rampIn, safeHeightMM: params.safeHeightMM,
+  }
+  const out: MotionSegment[] = []
+  const boundaries = boundariesOf(d, splitRegions(d), params.islandDs)
+  let lastErr: unknown = null
+  for (const { boundaryD, islandDs } of boundaries) {
+    try {
+      const r = await insideClear(boundaryD, islandDs, endmill, vbit, inlayParams, [], true, only)
+      pushAll(out, only === 'endmill' ? r.endmillSegs : r.vbitSegs)
+    } catch (e) {
+      if (boundaries.length === 1 || !(e instanceof GeometryTooSmallError)) throw e
+      addNote({ kind: 'subcut-skipped', short: 'V-Carve: a region too small to cut' })
+      lastErr = e
+    }
+  }
+  if (only === 'vbit' && out.length === 0)
+    throw (lastErr ?? new GeometryTooSmallError('V-Carve: the shape is too small for the selected tools'))
+
+  // Down onto the surface the carve starts from. Moves at safe height (and tool-change
+  // markers) stay where they are; everything below it is relative to the start surface.
+  const dz = params.startZMM ?? 0
+  if (dz === 0) return out
+  const safeZ = params.safeHeightMM ?? 5
+  return out.map((s) => s.toolChange || s.z >= safeZ - 1e-9 ? s : { ...s, z: s.z + dz })
 }
 
 // ─── Male plug ────────────────────────────────────────────────────────────────

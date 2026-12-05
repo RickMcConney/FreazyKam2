@@ -273,12 +273,32 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
     // `maxDepthMM` caps the TOTAL) — that convention is load-bearing for the male-inlay
     // path, so the conversion from "depth below the start surface" happens here.
     const zStartMM = -startZMM
-    const vcarve = await runInWorkerFor(opId, 'generateVCarve', path.d, tool, {
-      angleDeg: op.angleDeg, maxDepthMM: op.maxDepthMM + zStartMM, zStartMM, islandDs,
-      startNear: op.entryHint, safeHeightMM,
-    })
-    setSegments(opId, vcarve.segments, builtWith)
-    notes.push(...vcarve.notes)
+    if (op.clearing) {
+      // FLAT-BOTTOMED: this op is one half — the end mill's floor or the V-bit's walls —
+      // and generates only that half. Both halves read the same settings, so they agree.
+      const { clearing } = op
+      const endmill = tools.find((t) => t.id === clearing.toolId)
+      const vbit = tools.find((t) => t.id === clearing.vbitToolId)
+      if (!endmill) throw new Error('Clearing tool not found')
+      if (!vbit) throw new Error('V-bit tool not found')
+      const clear = !!op.clearPass
+      const result = await runInWorkerFor(opId, 'generateFlatVCarve', path.d, endmill, vbit, {
+        angleDeg: op.angleDeg, maxDepthMM: op.maxDepthMM, islandDs,
+        // Only the end mill steps down; the V-bit's walls are one pass at full depth.
+        stepDownMM: clear ? stepDown(endmill, clearing.stepDownMM, op.maxDepthMM, undefined, op.stepDownManual) : op.maxDepthMM,
+        stepoverPercent: clearing.stepoverPercent, rampIn: true,
+        safeHeightMM, startZMM,
+      }, clear ? 'endmill' : 'vbit')
+      setSegments(opId, result.segments, builtWith)
+      notes.push(...result.notes)
+    } else {
+      const vcarve = await runInWorkerFor(opId, 'generateVCarve', path.d, tool, {
+        angleDeg: op.angleDeg, maxDepthMM: op.maxDepthMM + zStartMM, zStartMM, islandDs,
+        startNear: op.entryHint, safeHeightMM,
+      })
+      setSegments(opId, vcarve.segments, builtWith)
+      notes.push(...vcarve.notes)
+    }
 
   } else if (op.type === 'photovcarve') {
     const imgPath = paths.find((p) => p.id === op.pathId)

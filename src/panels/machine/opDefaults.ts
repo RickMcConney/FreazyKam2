@@ -140,11 +140,17 @@ export function pocketFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
   }
 }
 
-export function vcarveFormDefaults(defaultTool: Tool | undefined, thicknessMM: number) {
+export function vcarveFormDefaults(defaultTool: Tool | undefined, thicknessMM: number, defaultEndmill?: Tool) {
   return {
     toolId: defaultTool?.id ?? '',
     // Default to the full stock thickness; the tool's max Z is only a warning.
     maxDepthMM: thicknessMM > 0 ? thicknessMM : (defaultTool?.maxDepthMM ?? 10),
+    // No clearing tool: a plain V-carve, as before the option existed. Picking one is
+    // remembered with the rest of the form's defaults.
+    clearToolId: '',
+    stepDownMM: seedStepDownMM(defaultEndmill),
+    stepDownManual: false,
+    stepoverPercent: 40,
     // Deliberately not carried over from the saved defaults — see PocketForm.
     startFrom: { mode: 'auto' } as StartFrom,
   }

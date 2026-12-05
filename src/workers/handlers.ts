@@ -16,7 +16,7 @@ import { generateProfile3d } from '../cam/profile3d'
 import { depthMapMesh } from '../cam/depthMapMesh'
 import type { PhotoImage, PhotoRect } from '../cam/photoVcarve'
 import type { Tool } from '../store/toolStore'
-import { generateInlayFemale, generateInlayMale } from '../cam/inlay'
+import { generateInlayFemale, generateInlayMale, generateFlatVCarve } from '../cam/inlay'
 import { generateTrochoidal } from '../cam/trochoidal'
 import { generateFluting } from '../cam/fluting'
 import { generateSurface } from '../cam/surfacing'
@@ -52,6 +52,8 @@ export const handlers = {
     const m = depthMapMesh(image, rect, reliefMM, { invert })
     return generateProfile3d(m.positions, m.indices, m.bounds, m.bbox, tool, params)
   },
+  generateFlatVCarve: (...args: Parameters<typeof generateFlatVCarve>) =>
+    withNotes(async () => ({ segments: await generateFlatVCarve(...args) })),
   generateInlayFemale: (...args: Parameters<typeof generateInlayFemale>) =>
     withNotes(() => generateInlayFemale(...args)),
   generateInlayMale: (...args: Parameters<typeof generateInlayMale>) =>

@@ -1,11 +1,14 @@
 // ─── V-Carve form ────────────────────────────────────────────────────────────
-import { FormShell, ToolSelector, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList } from './shared'
+import { FormShell, ToolSelector, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList, StepDownField } from './shared'
+import { ToolPicker } from './ToolPicker'
+import { effectiveStepDownMM } from '../../cam/feeds'
+import { seedStepDownMM } from '../../cam/feeds'
 import { type StartFrom } from '../../cam/startHeight'
 import { useState } from 'react'
 import { ICON } from '../../theme'
 import { AlertCircle } from 'lucide-react'
 import { useToolStore } from '../../store/toolStore'
-import { useToolpathStore, batchOf, type VCarveOperation } from '../../store/toolpathStore'
+import { useToolpathStore, batchOf, vcarvePartner, type VCarveOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
 import { usePathsStore } from '../../store/pathsStore'
 import { useSelectedPathsInOrder } from '../../store/pathsStore'
@@ -20,9 +23,17 @@ interface VCarveFormState {
   toolId: string
   maxDepthMM: number
   startFrom: StartFrom
+  /** The end mill that clears the flat floor; '' = none, an ordinary V-carve. */
+  clearToolId: string
+  stepDownMM: number
+  stepDownManual: boolean
+  stepoverPercent: number
 }
 
-export function VCarveForm({ onClose, editOp }: { onClose: () => void; editOp?: VCarveOperation }) {
+/** The select value for "no clearing tool". */
+const NO_CLEAR = ''
+
+export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void; editOp?: VCarveOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
   const tools = useToolStore((s) => s.tools)
   const paths = usePathsStore((s) => s.paths)
@@ -36,6 +47,11 @@ export function VCarveForm({ onClose, editOp }: { onClose: () => void; editOp?: 
   // closed path of it to carve — see useRegionPicking.
   useRegionPicking('vcarve')
   const operations = useToolpathStore((s) => s.operations)
+  // A flat-bottomed V-carve is two ops per boundary. The form is about the V-bit's half —
+  // its settings are the batch's, and the boundaries are matched against it — so opening
+  // the clearing half's row edits its V-bit half.
+  const editOp = openedOp?.clearPass ? (vcarvePartner(openedOp, operations) ?? openedOp) : openedOp
+  const autoFeedEnabled = useWorkpieceStore((s) => s.autoFeedEnabled)
   const load = useFormDefaultsStore((s) => s.load)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
   const units = useWorkpieceStore((s) => s.units)
@@ -46,18 +62,27 @@ export function VCarveForm({ onClose, editOp }: { onClose: () => void; editOp?: 
   // with a ball on the tip, so a stroke narrower than the tip comes out round-bottomed
   // instead of pointed rather than being cut wrong.
   const vbits = toolsOfType(tools, VCARVE_TOOL_TYPES)
+  const endmills = toolsOfType(tools, ['endmill'])
   const defaultTool = vbits[0]
   const [form, setForm] = useState<VCarveFormState>(() => {
     const base = editOp
-      ? { toolId: editOp.toolId, maxDepthMM: editOp.maxDepthMM, startFrom: editOp.startFrom ?? { mode: 'stock' as const } }
-      : { ...mergeWithDefaults(load('vcarve'), vcarveFormDefaults(defaultTool, thicknessMM), tools), startFrom: { mode: 'auto' as const } }
-    return { ...base, toolId: pickToolId(base.toolId, vbits) }
+      ? {
+          toolId: editOp.clearing?.vbitToolId ?? editOp.toolId, maxDepthMM: editOp.maxDepthMM, startFrom: editOp.startFrom ?? { mode: 'stock' as const },
+          clearToolId: editOp.clearing?.toolId ?? NO_CLEAR,
+          stepDownMM: editOp.clearing?.stepDownMM ?? seedStepDownMM(endmills[0]), stepDownManual: editOp.stepDownManual ?? false,
+          stepoverPercent: editOp.clearing?.stepoverPercent ?? 40,
+        }
+      // A new op starts on the auto step-down, as every form's does (src/panels/CLAUDE.md).
+      : { ...mergeWithDefaults(load('vcarve'), vcarveFormDefaults(defaultTool, thicknessMM, endmills[0]), tools), startFrom: { mode: 'auto' as const }, stepDownManual: false }
+    const clearToolId = base.clearToolId && endmills.some((t) => t.id === base.clearToolId) ? base.clearToolId : NO_CLEAR
+    return { ...base, toolId: pickToolId(base.toolId, vbits), clearToolId }
   })
   const { generating, errorMsg, generate } = useBatchGenerate('vcarve', 'vcarve')
   const session = useSessionOps()
 
   // Editing covers every operation created by the same Generate click — see PocketForm.
-  const editBatch = editOp ? (batchOf(editOp, operations) as VCarveOperation[]) : []
+  // The V-bit halves only: the clearing halves ride along with them (below).
+  const editBatch = editOp ? (batchOf(editOp, operations) as VCarveOperation[]).filter((op) => !op.clearPass) : []
   const editGroups = editBatch.flatMap((op) => {
     const boundary = paths.find((p) => p.id === op.pathId)
     return boundary
@@ -76,6 +101,7 @@ export function VCarveForm({ onClose, editOp }: { onClose: () => void; editOp?: 
     ? editRevised
     : groupPathsByContainment(selPaths).map((g) => ({ ...g, op: undefined }))
   const selectedTool = tools.find((t) => t.id === form.toolId)
+  const clearTool = form.clearToolId ? tools.find((t) => t.id === form.clearToolId) : undefined
   // Angle always comes from the selected bit — it's a property of the grind, not the op.
   // includedAngleDeg normalises the two conventions the library stores (a V-bit's included
   // angle, a taper's per-side), so everything downstream sees one meaning.
@@ -87,6 +113,8 @@ export function VCarveForm({ onClose, editOp }: { onClose: () => void; editOp?: 
   const selfOpId = editOp?.id ?? session.firstLiveOpId()
   const startZ = useStartZ(form.startFrom, groups[0]?.boundary.d ?? '', 0, selfOpId)
   const updating = !editOp && groups.length > 0 && groups.every(({ boundary }) => session.liveOpId(boundary.id))
+  // The width the V-bit cuts at the flat depth: anything wider gets a floor from the end mill.
+  const flatWidthMM = selectedTool ? 2 * toolRadiusAtHeight(selectedTool, form.maxDepthMM) : 0
 
   function handleToolChange(toolId: string) {
     const t = tools.find((x) => x.id === toolId)
@@ -100,16 +128,49 @@ export function VCarveForm({ onClose, editOp }: { onClose: () => void; editOp?: 
   async function handleGenerate() {
     if (groups.length === 0 || !selectedTool) return
     const tool = selectedTool
+    const clearing = clearTool
+    const store = useToolpathStore.getState
+    const companion = (op: VCarveOperation | undefined) => op ? vcarvePartner(op, store().operations) : undefined
+    // New mode, clearing switched off after a Generate: this session's clearing ops go.
+    const clearKey = (id: string) => `${id}#clear`
+    if (!editOp && !clearing) {
+      const stale = groups.flatMap(({ boundary }) => {
+        const id = session.liveOpId(clearKey(boundary.id))
+        return id && store().operations.some((o) => o.id === id) ? [id] : []
+      })
+      if (stale.length) { store().deleteOperations(stale); session.forget(groups.map(({ boundary }) => clearKey(boundary.id))) }
+    }
+    // islandIds rides on every write, not only a revision: a kept boundary whose island
+    // set changed keeps its operation, and this is the only thing about it that moves.
+    const fieldsOf = (boundary: { id: string }, islands: { id: string }[]) => ({ pathId: boundary.id, islandIds: islands.map((p) => p.id) })
+    // The clearing halves come FIRST: the V-bit finishes the floor's corners with its tip
+    // on the floor, which assumes the end mill has already taken the floor down.
+    const clearItems = clearing ? groups.map(({ boundary, islands, op }) => ({
+      key: clearKey(boundary.id), op: companion(op), name: `V-Carve Clear: ${boundary.name} (${clearing.name})`,
+      fields: { ...fieldsOf(boundary, islands), clearPass: true, toolId: clearing.id },
+    })) : []
+    const vbitItems = groups.map(({ boundary, islands, op }) => ({
+      key: boundary.id, op, name: `V-Carve: ${boundary.name} (${tool.name})`,
+      fields: { ...fieldsOf(boundary, islands), clearPass: undefined },
+    }))
+    // Edit mode: a boundary taken out of the batch takes its clearing half with it, and
+    // switching clearing off drops every clearing half.
+    const dropped = rev.drop.map((m) => m.op as VCarveOperation)
+    const dropIds = [
+      ...dropped.map((op) => op.id),
+      ...dropped.flatMap((op) => companion(op)?.id ?? []),
+      ...(clearing ? [] : editRevised.flatMap(({ op }) => companion(op)?.id ?? [])),
+    ]
     await generate({
-      settings: { toolId: form.toolId, angleDeg, maxDepthMM: form.maxDepthMM, startFrom: form.startFrom },
-      // islandIds rides on every write, not only a revision: a kept boundary whose island
-      // set changed keeps its operation, and this is the only thing about it that moves.
-      items: groups.map(({ boundary, islands, op }) => ({
-        key: boundary.id, op, name: `V-Carve: ${boundary.name} (${tool.name})`,
-        fields: { pathId: boundary.id, islandIds: islands.map((p) => p.id) },
-      })),
-      session, editOp, dropIds: rev.drop.map((m) => m.op.id),
+      settings: {
+        toolId: form.toolId, angleDeg, maxDepthMM: form.maxDepthMM, startFrom: form.startFrom,
+        clearing: clearing ? { toolId: clearing.id, vbitToolId: form.toolId, stepDownMM: form.stepDownMM, stepoverPercent: form.stepoverPercent } : undefined,
+        stepDownManual: form.stepDownManual,
+      },
+      items: [...clearItems, ...vbitItems],
+      session, editOp, dropIds,
     }, form)
+    if (clearing) clearHalvesFirst()
   }
 
   return (
@@ -128,6 +189,21 @@ export function VCarveForm({ onClose, editOp }: { onClose: () => void; editOp?: 
             : `V-bit angle: ${angleDeg}° (set on tool)`}
         </p>
       )}
+      <div>
+        <label htmlFor="vcarve-clear-tool" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Clearing Tool</label>
+        <ToolPicker id="vcarve-clear-tool" tools={endmills} value={form.clearToolId}
+          onChange={(id) => {
+            const t = tools.find((x) => x.id === id)
+            // A step-down chosen for one cutter is not one for another (src/panels/CLAUDE.md).
+            setForm((f) => ({ ...f, clearToolId: id, ...(t ? { stepDownMM: seedStepDownMM(t), stepDownManual: false } : {}) }))
+          }}
+          none={{ value: NO_CLEAR, label: 'None — V-bit only' }} />
+        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+          {clearTool
+            ? `Flat bottom at Max Depth: the end mill clears anything wider than ${fmtLen(flatWidthMM, units)}, then the V-bit cuts the walls.`
+            : `Without one, anything wider than ${fmtLen(flatWidthMM, units)} is carved only along its centre line at Max Depth.`}
+        </p>
+      </div>
       <StartRow value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <div>
         <label htmlFor="vcarve-max-depth" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Max Depth</label>
@@ -144,6 +220,20 @@ export function VCarveForm({ onClose, editOp }: { onClose: () => void; editOp?: 
           Cuts at most {fmtLen(selectedTool ? 2 * toolRadiusAtHeight(selectedTool, form.maxDepthMM) : 0, units)} wide at full depth.
         </p>
       </div>
+      {clearTool && (
+        <>
+          <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)} minMM={0.1}
+            autoMM={autoFeedEnabled ? effectiveStepDownMM(clearTool, form.stepDownMM, form.maxDepthMM) : null}
+            manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
+          <div>
+            <label htmlFor="vcarve-stepover" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+              Stepover <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.stepoverPercent}%</span>
+            </label>
+            <input id="vcarve-stepover" type="range" min={10} max={90} step={5} value={form.stepoverPercent}
+              onChange={(e) => up('stepoverPercent', parseInt(e.target.value))} className="w-full" />
+          </div>
+        </>
+      )}
       <FormNotice msg={skippedOpenMsg(skippedOpen, 'a v-carve')} />
       <FormError msg={errorMsg} />
       <GenerateBtn
@@ -155,4 +245,27 @@ export function VCarveForm({ onClose, editOp }: { onClose: () => void; editOp?: 
       <BatchPathList groups={groups} addedIds={rev.addedIds} removed={rev.removed} editing={!!editOp} />
     </FormShell>
   )
+}
+
+/**
+ * Put every clearing half straight before its V-bit half. A new batch is created in that
+ * order already; this is for clearing switched ON in an edit, whose new ops
+ * `reviseBatchPaths` adds after the batch's last member — behind the walls they must
+ * precede. One reorder, and only when something is out of place.
+ */
+function clearHalvesFirst() {
+  const s = useToolpathStore.getState()
+  const ops = s.operations
+  const at = new Map(ops.map((o, i) => [o.id, i]))
+  const partnerOf = new Map<string, string>()
+  for (const o of ops) {
+    if (o.type !== 'vcarve' || !o.clearPass) continue
+    const p = vcarvePartner(o, ops)
+    if (p && at.get(p.id)! < at.get(o.id)!) partnerOf.set(o.id, p.id)
+  }
+  if (partnerOf.size === 0) return
+  const out = ops.filter((o) => !partnerOf.has(o.id)).flatMap((o) => [
+    ...ops.filter((c) => partnerOf.get(c.id) === o.id), o,
+  ])
+  s.reorderOperations(out)
 }

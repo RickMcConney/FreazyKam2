@@ -144,7 +144,7 @@ export async function optimizeStartPoints(): Promise<void> {
     // flute starts where its profile does.
     // Regenerating them for a hint would cost their full generation and change nothing,
     // so they only move the cursor along — unless they are stale anyway.
-    if (op.type === 'surface' || op.type === 'inlay' || op.type === 'profile3d' || op.type === 'photovcarve' || op.type === 'fluting' || op.type === 'gcode') {
+    if (op.type === 'surface' || op.type === 'inlay' || (op.type === 'vcarve' && !!op.clearing) || op.type === 'profile3d' || op.type === 'photovcarve' || op.type === 'fluting' || op.type === 'gcode') {
       if (stale) await regenerateOperation(op.id)
       const updated = useToolpathStore.getState().operations.find((o) => o.id === op.id)
       if (updated?.status !== 'done') continue

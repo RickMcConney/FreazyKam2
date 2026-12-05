@@ -166,8 +166,36 @@ export interface VCarveOperation extends BaseOperation {
   type: 'vcarve'
   pathId: string
   islandIds: string[]
+  /** The deepest the carve goes. With a clearing tool it is the depth of the FLAT floor. */
   maxDepthMM: number
   angleDeg: number
+  /** FLAT-BOTTOMED V-CARVE (cam/inlay generateFlatVCarve): an end mill clears the floor of
+   *  whatever is wider than the V-bit reaches at Max Depth. Each boundary is then TWO
+   *  operations in one batch — the end mill's (`clearPass`, toolId = the end mill) cut
+   *  first, then the V-bit's walls — and both carry the same `clearing`. Absent = an
+   *  ordinary medial-axis V-carve, which is what every op saved before this reads as.
+   *  (One object rather than five fields: the op union's spreads hit a TypeScript limit.) */
+  clearing?: VCarveClearing
+  /** This op is the end mill's half. Absent = the V-bit's half, or a plain V-carve. */
+  clearPass?: boolean
+}
+
+export interface VCarveClearing {
+  /** The end mill. */
+  toolId: string
+  /** The V-bit — on both halves, since the clearing half's own `toolId` is the end mill. */
+  vbitToolId: string
+  /** The end mill's step-down (manual or not: BaseOperation.stepDownManual) and stepover. */
+  stepDownMM: number
+  stepoverPercent: number
+}
+
+/** The other half of a flat-bottomed V-carve: same batch, same boundary, other phase. */
+export function vcarvePartner(op: VCarveOperation, operations: AnyOperation[]): VCarveOperation | undefined {
+  if (!op.clearing) return undefined
+  return operations.find((o): o is VCarveOperation => o.type === 'vcarve' && o.id !== op.id
+    && o.pathId === op.pathId && o.batchId === op.batchId && !!o.clearing
+    && !!o.clearPass !== !!op.clearPass)
 }
 
 // Carves a photo as parallel V-grooves whose depth tracks image brightness. `pathId` is
@@ -386,6 +414,12 @@ interface ToolpathState {
  * a pair that is empty on both sides has cut nothing and is still worth a warning.
  */
 export function nothingToCut(op: AnyOperation, operations: AnyOperation[]): boolean {
+  // A flat-bottomed V-carve of a shape too narrow for any floor: the V-bit cuts all of it.
+  if (op.type === 'vcarve') {
+    if (!op.clearPass || op.status !== 'done' || op.segments.length > 0) return false
+    const partner = vcarvePartner(op, operations)
+    return !!partner && partner.status === 'done' && partner.segments.length > 0
+  }
   if (op.type !== 'inlay' || op.status !== 'done' || op.segments.length > 0 || !op.linkedOpId) return false
   const partner = operations.find((o) => o.id === op.linkedOpId)
   return !!partner && partner.type === 'inlay' && partner.status === 'done' && partner.segments.length > 0
