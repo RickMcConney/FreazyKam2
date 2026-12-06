@@ -27,7 +27,7 @@ import { NUMERIC_HINT } from '../components/parseNumeric'
 import { rigidityInfo } from '../rigidity'
 import { exportSettings, pickSettingsFile } from '../io/settingsFile'
 import type { SettingsFile } from '../io/settingsMerge'
-import { fromMachine, nextMachineXDir, type MachineXDir } from '../cam/machineFrame'
+import { fromMachine, nextMachineXDir, drawingAxes, type MachineXDir } from '../cam/machineFrame'
 import { usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
 import { useMachineStore } from '../machine/machineStore'
@@ -286,8 +286,10 @@ export default function WorkpiecePanel() {
   return (
     <div className="flex flex-col">
       <Section title="Stock Dimensions">
-        <DimInput label="Width (X)" valueMM={widthMM} units={units} onChange={setWidth} />
-        <DimInput label="Height (Y)" valueMM={heightMM} units={units} onChange={setHeight} />
+        {/* The axis letters are the MACHINE's, as the canvas origin draws them: with +X up
+            the drawing, the stock's width runs along Y. */}
+        <DimInput label={`Width (${drawingAxes(machineXDir).across})`} valueMM={widthMM} units={units} onChange={setWidth} />
+        <DimInput label={`Height (${drawingAxes(machineXDir).up})`} valueMM={heightMM} units={units} onChange={setHeight} />
         <DimInput label="Thickness (Z)" valueMM={thicknessMM} units={units} onChange={setThickness} />
       </Section>
 
@@ -478,13 +480,13 @@ export default function WorkpiecePanel() {
           Maximum travel for pre-export validation.
         </p>
         <DimInput
-          label="Table Width"
+          label={`Table Width (${drawingAxes(machineXDir).across})`}
           valueMM={tableLimitWidthMM}
           units={units}
           onChange={setTableLimitWidth}
         />
         <DimInput
-          label="Table Height"
+          label={`Table Height (${drawingAxes(machineXDir).up})`}
           valueMM={tableLimitHeightMM}
           units={units}
           onChange={setTableLimitHeight}

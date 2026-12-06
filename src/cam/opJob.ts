@@ -288,6 +288,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
         stepDownMM: clear ? stepDown(endmill, clearing.stepDownMM, op.maxDepthMM, undefined, op.stepDownManual) : op.maxDepthMM,
         stepoverPercent: clearing.stepoverPercent, rampIn: true,
         safeHeightMM, startZMM,
+        vFloorStepMM: clearing.vFloorStepMM, skipVFloor: clearing.skipVFloor,
       }, clear ? 'endmill' : 'vbit')
       setSegments(opId, result.segments, builtWith)
       notes.push(...result.notes)

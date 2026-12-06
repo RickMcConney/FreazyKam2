@@ -42,6 +42,13 @@ export function turnedOrigin<O extends OriginPos>(o: O): O {
   return TURNED_ORIGIN[o] as O
 }
 
+/** Which machine axis runs ACROSS the drawing (its width) and which runs UP it (its
+ *  height). A quarter turn swaps them, so a label naming the stock's width "X" is wrong on
+ *  a machine whose +X runs up the drawing — the canvas origin draws X along the height. */
+export function drawingAxes(dir: MachineXDir): { across: 'X' | 'Y'; up: 'X' | 'Y' } {
+  return dir === 'up' || dir === 'down' ? { across: 'Y', up: 'X' } : { across: 'X', up: 'Y' }
+}
+
 /** A point on the drawing, relative to the work origin → the same point in machine axes. */
 export function toMachine(x: number, y: number, dir: MachineXDir): [number, number] {
   switch (dir) {

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { OP_TYPE_COLORS } from '../colors'
+import { opColor } from '../colors'
 import { uid } from '../uid'
 import { useTimelineStore } from '../timeline/timelineStore'
 import { serializeOp, DERIVED_OP_KEYS, type SerializedOperation } from '../timeline/events'
@@ -188,6 +188,11 @@ export interface VCarveClearing {
   /** The end mill's step-down (manual or not: BaseOperation.stepDownManual) and stepover. */
   stepDownMM: number
   stepoverPercent: number
+  /** The V-bit's loops on the floor the end mill cannot reach: their spacing (absent =
+   *  DEFAULT_V_FLOOR_STEP_MM), or skipped altogether (`skipVFloor`; absent = cleared, as
+   *  every op saved before the option was). Only the V-bit half reads them. */
+  vFloorStepMM?: number
+  skipVFloor?: boolean
 }
 
 /** The other half of a flat-bottomed V-carve: same batch, same boundary, other phase. */
@@ -541,7 +546,7 @@ function startZOf(op: AnyOperation, ops: AnyOperation[]): number {
 function buildOps(add: AddPayload[], batchId: string | undefined): AnyOperation[] {
   return add.map((op) => ({
     ...op, id: uid('op'), status: 'pending', segments: [],
-    color: OP_TYPE_COLORS[op.type] ?? '#94a3b8', visible: true,
+    color: opColor(op), visible: true,
     ...(batchId ? { batchId } : {}),
   } as AnyOperation))
 }

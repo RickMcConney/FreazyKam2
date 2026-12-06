@@ -17,7 +17,7 @@ import { flattenPath } from '../cam/pathFlattener'
 import { modelPreviewTrim } from '../cam/profile3d'
 import { arcAngles, cornerRadiusMM, fluteHelixFromName, includedAngleDeg, isVCutter, maxCutRadiusMM, type FluteHelix } from '../cam/geom'
 import { getBBox } from '../canvas/selectionUtils'
-import { THREE_BG_COLOR_THREE, MATERIAL_COLORS } from '../colors'
+import { opColor, THREE_BG_COLOR_THREE, MATERIAL_COLORS } from '../colors'
 import { HeightfieldMaterial } from './HeightfieldMaterial'
 import { buildToolMesh } from './toolMesh'
 import { getWoodTexture, setWoodTextureListener, woodTileMM } from './woodTexture'
@@ -1033,14 +1033,14 @@ function rebuildToolpaths(refs: SceneRefs) {
     if (!op.visible || !sameCell(opCell(op, stock), cell)) continue
     if (!valid) {
       if (entry) disposeToolpathLine(entry.line)
-      const line = buildToolpathLine(op.segments, T, op.color)
+      const line = buildToolpathLine(op.segments, T, opColor(op))
       if (!line) { cache.delete(op.id); continue }
-      entry = { segments: op.segments, T, color: op.color, line }
+      entry = { segments: op.segments, T, color: opColor(op), line }
       cache.set(op.id, entry)
       keep.add(op.id)
-    } else if (entry!.color !== op.color) {
-      ;(entry!.line.material as THREE.LineBasicMaterial).color.set(op.color)
-      entry!.color = op.color
+    } else if (entry!.color !== opColor(op)) {
+      ;(entry!.line.material as THREE.LineBasicMaterial).color.set(opColor(op))
+      entry!.color = opColor(op)
     }
     entry!.line.position.set(-at.x, 0, at.y)
     shown.push(entry!.line)

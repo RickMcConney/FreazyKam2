@@ -11,6 +11,7 @@ import { usePathsStore } from '../../store/pathsStore'
 import { useToolpathStore } from '../../store/toolpathStore'
 import { useToolStore } from '../../store/toolStore'
 import { useActiveSheet } from '../../canvas/useSheets'
+import { drawingAxes } from '../../cam/machineFrame'
 import {
   anyTileTooLong, axisLengthMM, evenSeams, maxTileLengthMM, normalizeTiling, stationDepthMM, tileBounds, tileCount,
   tilingProblem, TILING_DEFAULTS, type TileAxis, type Tiling,
@@ -20,7 +21,11 @@ import { holeTool } from '../../tools/registrationOps'
 import { HELICAL_TOOL_TYPES, toolsOfType } from './opDefaults'
 
 const AXES = ['y', 'x'] as const
-const AXIS_LABELS: Record<TileAxis, string> = { y: 'Along Y', x: 'Along X' }
+// A tile axis is a DRAWING axis (x = across the canvas); its label names the MACHINE axis
+// that runs that way, as the Stock panel and the canvas origin do.
+const machineAxisOf = (axis: TileAxis, axes: ReturnType<typeof drawingAxes>) => axis === 'x' ? axes.across : axes.up
+const axisLabels = (axes: ReturnType<typeof drawingAxes>): Record<TileAxis, string> =>
+  ({ y: `Along ${axes.up}`, x: `Along ${axes.across}` })
 const LABEL_CLS = 'block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1'
 const HINT_CLS = 'text-label text-gray-600 dark:text-neutral-400'
 const BTN_CLS = 'w-full py-1.5 rounded text-body font-medium border border-gray-400 dark:border-neutral-600 text-gray-800 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700 disabled:opacity-40 disabled:hover:bg-transparent transition-colors'
@@ -35,6 +40,7 @@ export function TilingForm({ onClose }: { onClose: () => void }) {
   const tableW = useWorkpieceStore((s) => s.tableLimitWidthMM)
   const tableH = useWorkpieceStore((s) => s.tableLimitHeightMM)
   const units = useWorkpieceStore((s) => s.units)
+  const axes = drawingAxes(useWorkpieceStore((s) => s.machineXDir))
   const { cells } = useActiveSheet()
   if (t) return <TilingSettings t={t} onClose={onClose} />
 
@@ -53,9 +59,9 @@ export function TilingForm({ onClose }: { onClose: () => void }) {
         For a board longer than the machine. Set the stock to the board's real size and design as if the machine
         were big enough; the job is then cut in tiles, sliding the board along on two dowel pins between them.
       </p>
-      <ToggleRow label="Pick the Slide Axis to Start" options={AXES} value={null} onChange={start} labels={AXIS_LABELS} />
+      <ToggleRow label="Pick the Slide Axis to Start" options={AXES} value={null} onChange={start} labels={axisLabels(axes)} />
       <p className={HINT_CLS}>
-        The board is {fmtLen(widthMM, units)} along X and {fmtLen(heightMM, units)} along Y. The machine travel starts at the Table Width or Height in Machine Limits ({fmtLen(tableW, units)} × {fmtLen(tableH, units)}) and can be changed once tiled. The pin holes are placed and drilled for you.
+        The board is {fmtLen(widthMM, units)} along {axes.across} and {fmtLen(heightMM, units)} along {axes.up}. The machine travel starts at the Table Width or Height in Machine Limits ({fmtLen(tableW, units)} × {fmtLen(tableH, units)}) and can be changed once tiled. The pin holes are placed and drilled for you.
       </p>
       <FormNotice msg={blocked} />
     </FormShell>
@@ -67,6 +73,7 @@ function TilingSettings({ t, onClose }: { t: Tiling; onClose: () => void }) {
   const heightMM = useWorkpieceStore((s) => s.heightMM)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
   const units = useWorkpieceStore((s) => s.units)
+  const axes = drawingAxes(useWorkpieceStore((s) => s.machineXDir))
   const paths = usePathsStore((s) => s.paths)
   const operations = useToolpathStore((s) => s.operations)
   const tools = useToolStore((s) => s.tools)
@@ -111,9 +118,9 @@ function TilingSettings({ t, onClose }: { t: Tiling; onClose: () => void }) {
     <FormShell title="Tiling" onClose={onClose}>
       <ToggleRow label="Slide the Board" options={AXES} value={t.axis}
         onChange={(a) => { if (a !== t.axis) { const next = { ...t, axis: a }; applyTiling({ ...next, seamsMM: evenSeams(next, stock) }) } }}
-        labels={AXIS_LABELS} />
+        labels={axisLabels(axes)} />
       <div>
-        <label htmlFor="tile-travel" className={LABEL_CLS}>Machine Travel along {t.axis.toUpperCase()}</label>
+        <label htmlFor="tile-travel" className={LABEL_CLS}>Machine Travel along {machineAxisOf(t.axis, axes)}</label>
         <LengthInput id="tile-travel" valueMM={t.maxTravelMM} minMM={10} stepMM={10} onChangeMM={(v) => upFit('maxTravelMM', v)} />
         <p className={`${HINT_CLS} mt-0.5`}>
           How far the machine can cut along the slide axis. A tile can be at most {fmtLen(maxTileLengthMM(t, 0, Math.max(n, 2)), units)} — it also has to reach the next pair of pin holes.

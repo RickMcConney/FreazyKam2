@@ -1,5 +1,6 @@
 // ─── V-Carve form ────────────────────────────────────────────────────────────
-import { FormShell, ToolSelector, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList, StepDownField } from './shared'
+import { FormShell, ToolSelector, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList, StepDownField, CheckRow } from './shared'
+import { DEFAULT_V_FLOOR_STEP_MM, vFloorRidgeMM } from '../../cam/inlay'
 import { ToolPicker } from './ToolPicker'
 import { effectiveStepDownMM } from '../../cam/feeds'
 import { seedStepDownMM } from '../../cam/feeds'
@@ -28,10 +29,18 @@ interface VCarveFormState {
   stepDownMM: number
   stepDownManual: boolean
   stepoverPercent: number
+  /** The V-bit clears the floor the end mill cannot reach (narrow parts, inside corners).
+   *  Off: it laps the walls only, and that floor keeps a ridge between them. */
+  vFloorClear: boolean
+  /** The spacing of those V-bit loops, mm. */
+  vFloorStepMM: number
 }
 
 /** The select value for "no clearing tool". */
 const NO_CLEAR = ''
+/** The V-bit floor step slider's range, mm. */
+const V_FLOOR_STEP_MIN_MM = 0.05
+const V_FLOOR_STEP_MAX_MM = 1
 
 export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void; editOp?: VCarveOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
@@ -71,6 +80,8 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
           clearToolId: editOp.clearing?.toolId ?? NO_CLEAR,
           stepDownMM: editOp.clearing?.stepDownMM ?? seedStepDownMM(endmills[0]), stepDownManual: editOp.stepDownManual ?? false,
           stepoverPercent: editOp.clearing?.stepoverPercent ?? 40,
+          vFloorClear: !editOp.clearing?.skipVFloor,
+          vFloorStepMM: editOp.clearing?.vFloorStepMM ?? DEFAULT_V_FLOOR_STEP_MM,
         }
       // A new op starts on the auto step-down, as every form's does (src/panels/CLAUDE.md).
       : { ...mergeWithDefaults(load('vcarve'), vcarveFormDefaults(defaultTool, thicknessMM, endmills[0]), tools), startFrom: { mode: 'auto' as const }, stepDownManual: false }
@@ -164,7 +175,10 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
     await generate({
       settings: {
         toolId: form.toolId, angleDeg, maxDepthMM: form.maxDepthMM, startFrom: form.startFrom,
-        clearing: clearing ? { toolId: clearing.id, vbitToolId: form.toolId, stepDownMM: form.stepDownMM, stepoverPercent: form.stepoverPercent } : undefined,
+        clearing: clearing ? {
+          toolId: clearing.id, vbitToolId: form.toolId, stepDownMM: form.stepDownMM, stepoverPercent: form.stepoverPercent,
+          vFloorStepMM: form.vFloorStepMM, ...(form.vFloorClear ? {} : { skipVFloor: true }),
+        } : undefined,
         stepDownManual: form.stepDownManual,
       },
       items: [...clearItems, ...vbitItems],
@@ -232,6 +246,26 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
             <input id="vcarve-stepover" type="range" min={10} max={90} step={5} value={form.stepoverPercent}
               onChange={(e) => up('stepoverPercent', parseInt(e.target.value))} className="w-full" />
           </div>
+          <CheckRow id="vcarve-vfloor-clear" checked={form.vFloorClear} onChange={(v) => up('vFloorClear', v)}
+            label="Clear Floor with V-bit" />
+          {form.vFloorClear ? (
+            <div>
+              <label htmlFor="vcarve-vfloor-step" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+                V-bit Stepover <span className="text-gray-500 dark:text-neutral-400 normal-case">{fmtLen(form.vFloorStepMM, units, 2)}</span>
+              </label>
+              <input id="vcarve-vfloor-step" type="range" min={V_FLOOR_STEP_MIN_MM} max={V_FLOOR_STEP_MAX_MM} step={0.05}
+                value={form.vFloorStepMM}
+                onChange={(e) => up('vFloorStepMM', parseFloat(e.target.value))} className="w-full" />
+              <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+                The V-bit clears floor too narrow for the end mill in passes this far apart, leaving ridges
+                {' '}{fmtLen(vFloorRidgeMM(form.vFloorStepMM, Math.tan((angleDeg / 2) * Math.PI / 180)), units, 2)} high. Wider is faster.
+              </p>
+            </div>
+          ) : (
+            <p className="text-label text-gray-600 dark:text-neutral-400">
+              The V-bit cuts the walls only. Floor narrower than the end mill, and its inside corners, are left standing between them.
+            </p>
+          )}
         </>
       )}
       <FormNotice msg={skippedOpenMsg(skippedOpen, 'a v-carve')} />

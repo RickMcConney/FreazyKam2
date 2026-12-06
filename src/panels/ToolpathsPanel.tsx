@@ -11,7 +11,7 @@ import { useToolpathStore, batchOf, pathIdsOf, nothingToCut, GCODE_IMPORT_TOOL_I
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { useUIStore } from '../store/uiStore'
-import { OP_TYPE_COLORS, TOOL_BAND_HUES } from '../colors'
+import { opColor, TOOL_BAND_HUES } from '../colors'
 import { InlayIcon } from './MachinePanel'
 import { toolRuns, groupedByTool, sameOrder, reorderedFor, groupBySheet, type Run } from './operationsOrder'
 import { usePostProcessorStore } from '../store/postProcessorStore'
@@ -198,7 +198,7 @@ function OpRow({ op, sheet, dragging, noCut, timeS, share, onGrab, onHover }: {
   onGrab: (e: React.MouseEvent) => void
 }) {
   const Icon = OP_ICONS[op.type] ?? Wrench
-  const color = OP_TYPE_COLORS[op.type] ?? '#94a3b8'
+  const color = opColor(op)
   // A hidden operation is not just dimmed on the canvas — generateGcode skips it, so it
   // is missing from the exported program. Faded and dashed so that reads at a glance.
   const hidden = !op.visible

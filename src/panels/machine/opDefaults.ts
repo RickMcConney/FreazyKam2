@@ -151,6 +151,9 @@ export function vcarveFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
     stepDownMM: seedStepDownMM(defaultEndmill),
     stepDownManual: false,
     stepoverPercent: 40,
+    // The V-bit clears the floor the end mill cannot reach, loops this far apart.
+    vFloorClear: true,
+    vFloorStepMM: DEFAULT_V_FLOOR_STEP_MM,
     // Deliberately not carried over from the saved defaults — see PocketForm.
     startFrom: { mode: 'auto' } as StartFrom,
   }

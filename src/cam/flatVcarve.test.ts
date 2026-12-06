@@ -117,3 +117,44 @@ describe('a V-carve with a flat bottom cleared by an end mill', () => {
     await expect(generateFlatVCarve('M 0 0 L 0 40 L 40 40 L 40 0', EM, VB, { ...P, islandDs: [] }, 'vbit')).rejects.toThrow(/open/)
   })
 })
+
+// A band narrower than the end mill plus two wall half-widths: at 2 mm a 60° bit's walls take
+// 1.15 mm each side of a 5 mm band, and the 2.7 mm floor between them is too narrow for a
+// 3.175 mm end mill — so the V-bit clears all of it, in loops. Those loops are the options.
+describe('the V-bit floor clearing of a flat-bottomed V-carve', () => {
+  const BAND = 'M 0 0 L 40 0 L 40 5 L 0 5 Z'
+  const BP = { angleDeg: 60, maxDepthMM: 2, islandDs: [], stepDownMM: 2, stepoverPercent: 40, rampIn: true, safeHeightMM: 5 }
+  const cutLength = (segs: MotionSegment[]) => {
+    let L = 0
+    for (let i = 1; i < segs.length; i++) if (!segs[i].rapid) L += Math.hypot(segs[i].x - segs[i - 1].x, segs[i].y - segs[i - 1].y)
+    return L
+  }
+
+  it('skipped, laps the walls at the floor and leaves the floor between them uncleared', async () => {
+    const cleared = await generateFlatVCarve(BAND, EM, VB, BP, 'vbit')
+    const skipped = await generateFlatVCarve(BAND, EM, VB, { ...BP, skipVFloor: true }, 'vbit')
+    expect(await generateFlatVCarve(BAND, EM, VB, BP, 'endmill')).toHaveLength(0)
+    // The lap: the tip at the floor, a half-width in from the long walls.
+    const hw = 2 * TAN
+    const onLap = skipped.filter((s) => !s.rapid && Math.abs(s.z + 2) < 1e-6 && (Math.abs(s.y - hw) < 0.01 || Math.abs(s.y - (5 - hw)) < 0.01))
+    expect(onLap.length).toBeGreaterThan(0)
+    expect(Math.min(...skipped.map((s) => s.z))).toBeGreaterThanOrEqual(-2 - 1e-6)
+    // Nothing cut at the floor's middle, which the clearing loops run along (away from the
+    // band's ends, where the lap itself turns across it).
+    const atMiddle = (segs: MotionSegment[]) => segs.some((s, i) => {
+      const p = segs[i - 1]
+      return !!p && !s.rapid && Math.abs(s.z + 2) < 1e-6 && Math.abs(p.z + 2) < 1e-6
+        && Math.abs(s.y - 2.5) < 0.3 && Math.abs(p.y - 2.5) < 0.3 && Math.min(s.x, p.x) < 30 && Math.max(s.x, p.x) > 10
+    })
+    expect(atMiddle(cleared)).toBe(true)
+    expect(atMiddle(skipped)).toBe(false)
+    expect(cutLength(skipped)).toBeLessThan(cutLength(cleared) / 2)
+  })
+
+  it('cleared, spaces its loops by the V-bit stepover — twice the step, about half the loops', async () => {
+    const fine = cutLength(await generateFlatVCarve(BAND, EM, VB, { ...BP, vFloorStepMM: 0.15 }, 'vbit'))
+    const coarse = cutLength(await generateFlatVCarve(BAND, EM, VB, { ...BP, vFloorStepMM: 0.3 }, 'vbit'))
+    expect(coarse).toBeLessThan(fine * 0.7)
+    expect(coarse).toBeGreaterThan(fine * 0.3)
+  })
+})

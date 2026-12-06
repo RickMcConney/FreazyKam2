@@ -65,6 +65,15 @@ export const OP_TYPE_COLORS: Record<string, string> = {
   gcode:    '#6366f1',  // indigo-500
 }
 
+/** An operation's colour on the canvas and in the lists. A flat-bottomed V-carve's END MILL
+ *  half (`clearPass`) is a pocket in all but name — it clears a floor — so it wears the
+ *  pocket's colour, and the V-bit's walls and floor loops stand out from it in the
+ *  V-carve's. Read here rather than off the stored `color`, so ops saved before keep up. */
+export function opColor(op: { type: string; color?: string; clearPass?: boolean }): string {
+  if (op.type === 'vcarve' && op.clearPass) return OP_TYPE_COLORS.pocket
+  return op.color ?? OP_TYPE_COLORS[op.type] ?? '#94a3b8'
+}
+
 // Tool bands in the Toolpaths list: one hue per tool, so a run of operations reads as a
 // block and the SAME tool appearing twice reads as the same colour twice — which is the
 // point, since two same-coloured bands with a tool change between them are a redundant

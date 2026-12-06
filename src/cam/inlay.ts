@@ -46,6 +46,10 @@ export interface InlayParams {
   // Female only: the spacing of the V-bit's loops on the floor the end mill cannot reach
   // (vFloorFinish). Absent → DEFAULT_V_FLOOR_STEP_MM.
   vFloorStepMM?: number
+  // Female only: leave the floor the end mill cannot reach UNCLEARED — vFloorFinish laps
+  // the floor's outline (the walls) and stops. A flat-bottomed V-carve's option: where a
+  // floor is narrower than the end mill, those loops are most of the V-bit's time.
+  vFloorSkipRest?: boolean
   mirrorX?: boolean          // male only: mirror shape around vertical axis
   // Male only: the X of that axis. Turning the board over is one rigid motion for the
   // WHOLE part, so every operation cut from the same board must flip about the same line.
@@ -745,6 +749,8 @@ function segmentClearOf(a: Pt2, b: Pt2, hole: Pt2[]): boolean {
 function vFloorFinish(
   floorRings: ClipPath[], keepOutDs: string[], halfWidthMM: number, endmillR: number,
   stepMM: number, depthMM: number, safeZ: number,
+  // false: the wall lap only — the floor the end mill missed is left standing.
+  clearRest = true,
 ): MotionSegment[] {
   const segs: MotionSegment[] = []
   if (floorRings.length === 0) return segs
@@ -760,6 +766,7 @@ function vFloorFinish(
 
   // The walls: a lap of the floor's outline, outer rings and holes alike.
   for (const ring of floor) if (ring.length >= 3 && Math.abs(area(ring)) > 1e-4) addContourStack(loopPts(ring), [z], segs, safeZ)
+  if (!clearRest) return segs
 
   // The floor the end mill cannot reach. Slivers thinner than the cusp are the opening's
   // own rounding, not stock.
@@ -1214,7 +1221,7 @@ async function insideClear(
         FillRule.NonZero, 6,
       )
       pushAll(vcarveSegs, vFloorFinish(floorRings, plugDs, halfWidthMM, roughTool.diameterMM / 2,
-        params.vFloorStepMM ?? DEFAULT_V_FLOOR_STEP_MM, totalDepthMM, params.safeHeightMM ?? 5))
+        params.vFloorStepMM ?? DEFAULT_V_FLOOR_STEP_MM, totalDepthMM, params.safeHeightMM ?? 5, !params.vFloorSkipRest))
     } catch (e) { skipTooSmall(e, 'socket floor finish') }
 
     if ((only === 'vbit' ? vcarveSegs.length : pocketSegs.length + vcarveSegs.length) === 0)
@@ -1540,6 +1547,11 @@ export interface FlatVCarveParams {
   // The surface the carve starts on (≤ 0; a pocket floor). Every cutting Z is shifted down
   // by it; moves at safe height stay there.
   startZMM?: number
+  // The V-bit's loops on the floor the end mill cannot reach: their spacing (absent →
+  // DEFAULT_V_FLOOR_STEP_MM), or none at all (skipVFloor — the walls are still lapped, and
+  // a floor narrower than the end mill is left as the V-bit's walls leave it).
+  vFloorStepMM?: number
+  skipVFloor?: boolean
 }
 
 /**
@@ -1577,6 +1589,7 @@ export async function generateFlatVCarve(
     stepDownMM: params.stepDownMM, stepoverPercent: params.stepoverPercent,
     glueLineMM: 0, clearanceMM: 0, islandDs: params.islandDs,
     rampIn: params.rampIn, safeHeightMM: params.safeHeightMM,
+    vFloorStepMM: params.vFloorStepMM, vFloorSkipRest: params.skipVFloor,
   }
   const out: MotionSegment[] = []
   const boundaries = boundariesOf(d, splitRegions(d), params.islandDs)

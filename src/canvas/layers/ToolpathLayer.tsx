@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react'
+import { opColor } from '../../colors'
 import { Group, Shape } from 'react-konva'
 import type Konva from 'konva'
 import type { Viewport } from '../viewport'
@@ -156,11 +157,12 @@ function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean): 
   }
   for (const op of visible) {
     const g = groupsFor(op.segments)
+    const color = opColor(op)
     const add = (style: Style, color: string) => {
       const item = itemOfRuns(g[style])
       if (item) entries.push({ key: `${style}|${color}`, item })
     }
-    add('cutting', op.color)
+    add('cutting', color)
     add('rapid', '#e53e3e')
     add('bridge', '#f97316')
     add('travel', rapidLinks ? '#e53e3e' : '#38a169')
@@ -171,11 +173,11 @@ function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean): 
         if (r > 0) {
           const path = new Path2D()
           path.arc(pt.x, pt.y, r, 0, 2 * Math.PI)
-          holeEntries.push({ key: op.color, item: { path, minX: pt.x - r, minY: pt.y - r, maxX: pt.x + r, maxY: pt.y + r } })
-        } else push(looseHoles, op.color, pt)
+          holeEntries.push({ key: color, item: { path, minX: pt.x - r, minY: pt.y - r, maxX: pt.x + r, maxY: pt.y + r } })
+        } else push(looseHoles, color, pt)
       }
     } else if (g.firstCut) {
-      push(starts, op.color, { x: g.firstCut[0], y: g.firstCut[1] })
+      push(starts, color, { x: g.firstCut[0], y: g.firstCut[1] })
     }
   }
   const STYLE: Record<Style, Omit<StrokeBatch, 'color' | 'batch'>> = {
