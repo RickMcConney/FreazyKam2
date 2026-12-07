@@ -10,6 +10,7 @@ import { resolveStartZForOp } from '../cam/startHeight'
 import { usePathsStore } from './pathsStore'
 import { useToolStore } from './toolStore'
 import type { FluteBreakpoint } from '../cam/fluting'
+import type { FloorStrategy } from '../cam/inlay'
 export type CutSide = 'inside' | 'outside' | 'centerline'
 type OperationStatus = 'pending' | 'generating' | 'done' | 'needs-update' | 'error'
 
@@ -193,6 +194,13 @@ export interface VCarveClearing {
    *  every op saved before the option was). Only the V-bit half reads them. */
   vFloorStepMM?: number
   skipVFloor?: boolean
+  /** How the end mill clears the floor: 'auto' runs whichever of raster and contour is
+   *  quicker on each boundary (cam/inlay pocketFloor). Absent = 'raster', which every op
+   *  saved before the choice was cut with. */
+  floorStrategy?: FloorStrategy
+  /** The end mill enters each pass on a ramp/helix instead of plunging. Absent = on, which
+   *  is how every op was cut before the option existed. */
+  rampIn?: boolean
 }
 
 /** The other half of a flat-bottomed V-carve: same batch, same boundary, other phase. */
@@ -256,6 +264,11 @@ export interface InlayOperation extends BaseOperation {
   clearanceMM: number
   rampIn: boolean         // ramp/helical entry on roughing pockets instead of straight plunge
   vFloorStepMM?: number   // female only: V-bit floor loop spacing (cam/inlay vFloorFinish)
+  // How the end mill clears every pocket of either half — the socket floor, the plug's
+  // background and holes: 'auto' runs whichever of raster and contour is quicker per pocket
+  // (cam/inlay pocketFloor), as a flat V-carve does. Absent = 'raster', which every inlay
+  // saved before the choice was cut with.
+  floorStrategy?: FloorStrategy
   mirrorX?: boolean       // male only: mirror shape around vertical axis before cutting
   mirrorAxisX?: number    // male only: X of that axis, shared by every op cut from one board
   linkedOpId?: string     // ID of the paired phase operation

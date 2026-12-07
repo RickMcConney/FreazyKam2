@@ -1,6 +1,6 @@
 // ─── V-Carve form ────────────────────────────────────────────────────────────
-import { FormShell, ToolSelector, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList, StepDownField, CheckRow } from './shared'
-import { DEFAULT_V_FLOOR_STEP_MM, vFloorRidgeMM } from '../../cam/inlay'
+import { FormShell, ToolSelector, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList, StepDownField, CheckRow, ToggleRow } from './shared'
+import { DEFAULT_V_FLOOR_STEP_MM, vFloorRidgeMM, type FloorStrategy } from '../../cam/inlay'
 import { ToolPicker } from './ToolPicker'
 import { effectiveStepDownMM } from '../../cam/feeds'
 import { seedStepDownMM } from '../../cam/feeds'
@@ -18,7 +18,7 @@ import { includedAngleDeg, isVCutter, tipBallRadiusMM, toolRadiusAtHeight } from
 import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from './containment'
 import { reviseGroupBatch } from './reviseBatch'
 import { useRegionPicking } from './useRegionPicking'
-import { VCARVE_TOOL_TYPES, vcarveFormDefaults } from './opDefaults'
+import { VCARVE_TOOL_TYPES, vcarveFormDefaults, FLOOR_STRATEGIES, FLOOR_STRATEGY_NOTES } from './opDefaults'
 
 interface VCarveFormState {
   toolId: string
@@ -34,7 +34,12 @@ interface VCarveFormState {
   vFloorClear: boolean
   /** The spacing of those V-bit loops, mm. */
   vFloorStepMM: number
+  /** How the end mill clears the floor; Auto picks the quicker per boundary. */
+  floorStrategy: FloorStrategy
+  /** The end mill ramps into each pass instead of plunging. */
+  rampIn: boolean
 }
+
 
 /** The select value for "no clearing tool". */
 const NO_CLEAR = ''
@@ -82,6 +87,8 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
           stepoverPercent: editOp.clearing?.stepoverPercent ?? 40,
           vFloorClear: !editOp.clearing?.skipVFloor,
           vFloorStepMM: editOp.clearing?.vFloorStepMM ?? DEFAULT_V_FLOOR_STEP_MM,
+          floorStrategy: editOp.clearing?.floorStrategy ?? 'raster',
+          rampIn: editOp.clearing?.rampIn ?? true,
         }
       // A new op starts on the auto step-down, as every form's does (src/panels/CLAUDE.md).
       : { ...mergeWithDefaults(load('vcarve'), vcarveFormDefaults(defaultTool, thicknessMM, endmills[0]), tools), startFrom: { mode: 'auto' as const }, stepDownManual: false }
@@ -178,6 +185,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
         clearing: clearing ? {
           toolId: clearing.id, vbitToolId: form.toolId, stepDownMM: form.stepDownMM, stepoverPercent: form.stepoverPercent,
           vFloorStepMM: form.vFloorStepMM, ...(form.vFloorClear ? {} : { skipVFloor: true }),
+          floorStrategy: form.floorStrategy, rampIn: form.rampIn,
         } : undefined,
         stepDownManual: form.stepDownManual,
       },
@@ -246,6 +254,13 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
             <input id="vcarve-stepover" type="range" min={10} max={90} step={5} value={form.stepoverPercent}
               onChange={(e) => up('stepoverPercent', parseInt(e.target.value))} className="w-full" />
           </div>
+          <div>
+            <ToggleRow label="Clearing Strategy" options={FLOOR_STRATEGIES} value={form.floorStrategy}
+              onChange={(v) => up('floorStrategy', v)} />
+            <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">{FLOOR_STRATEGY_NOTES[form.floorStrategy]}</p>
+          </div>
+          <CheckRow id="vcarve-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
+            label="Ramp In" hint="2× dia, 50% feed" />
           <CheckRow id="vcarve-vfloor-clear" checked={form.vFloorClear} onChange={(v) => up('vFloorClear', v)}
             label="Clear Floor with V-bit" />
           {form.vFloorClear ? (

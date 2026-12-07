@@ -286,9 +286,10 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
         angleDeg: op.angleDeg, maxDepthMM: op.maxDepthMM, islandDs,
         // Only the end mill steps down; the V-bit's walls are one pass at full depth.
         stepDownMM: clear ? stepDown(endmill, clearing.stepDownMM, op.maxDepthMM, undefined, op.stepDownManual) : op.maxDepthMM,
-        stepoverPercent: clearing.stepoverPercent, rampIn: true,
+        stepoverPercent: clearing.stepoverPercent, rampIn: clearing.rampIn ?? true,
         safeHeightMM, startZMM,
         vFloorStepMM: clearing.vFloorStepMM, skipVFloor: clearing.skipVFloor,
+        floorStrategy: clearing.floorStrategy,
       }, clear ? 'endmill' : 'vbit')
       setSegments(opId, result.segments, builtWith)
       notes.push(...result.notes)
@@ -461,6 +462,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       stepDownMM: stepDown(pocketTool, op.stepDownMM, op.pocketDepthMM, undefined, op.stepDownManual), stepoverPercent: op.stepoverPercent,
       glueLineMM: op.glueLineMM, clearanceMM: op.clearanceMM,
       rampIn: op.rampIn, mirrorX: op.mirrorX, mirrorAxisX: op.mirrorAxisX, vFloorStepMM: op.vFloorStepMM,
+      floorStrategy: op.floorStrategy,
       islandDs: islandEntries.map((e) => e.d),
       islandPlugDs: islandEntries.map((e) => e.plugs),
       // Male, inverted grouping: the background outline and the other plugs standing in

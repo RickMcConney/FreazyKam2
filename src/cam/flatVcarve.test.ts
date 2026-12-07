@@ -90,6 +90,27 @@ describe('a V-carve with a flat bottom cleared by an end mill', () => {
     expect(uncutShare).toBeLessThan(0.002)
   })
 
+  it.each(['raster', 'contour', 'auto'] as const)('clears the same floor whichever way the end mill runs it: %s', async (floorStrategy) => {
+    const em = await generateFlatVCarve(OUTER, EM, VB, { ...P, floorStrategy }, 'endmill')
+    const vb = await generateFlatVCarve(OUTER, EM, VB, { ...P, floorStrategy }, 'vbit')
+    const { overcut, uncutShare } = score([[em, EM], [vb, VB]])
+    expect(overcut).toBeLessThan(0.05)
+    expect(uncutShare).toBeLessThan(0.002)
+  })
+
+  it('enters the end mill on a ramp when Ramp In is on, and plunges straight down when it is off', async () => {
+    // A straight plunge: a feed move that drops into the stock with no XY travel. A drop at
+    // the end of a `travel` hop is back onto floor the pass has already cleared (the link
+    // rides half a millimetre over it) — not an entry, and a pocket makes it ramp or not.
+    const plunges = (segs: MotionSegment[]) => segs.filter((s, i) => i > 0 && !s.rapid && s.z < -1e-6
+      && s.z < segs[i - 1].z - 1e-6 && Math.hypot(s.x - segs[i - 1].x, s.y - segs[i - 1].y) < 1e-9
+      && !segs[i - 1].travel).length
+    const ramped = await generateFlatVCarve(OUTER, EM, VB, { ...P, rampIn: true }, 'endmill')
+    const plunged = await generateFlatVCarve(OUTER, EM, VB, { ...P, rampIn: false }, 'endmill')
+    expect(plunges(ramped)).toBe(0)
+    expect(plunges(plunged)).toBeGreaterThan(0)
+  })
+
   it('is needed: a plain V-carve capped at the same depth leaves most of a wide shape standing', async () => {
     const plain = await generateVCarve(OUTER, VB, { angleDeg: 60, maxDepthMM: D, islandDs: [ISLAND], safeHeightMM: 5 })
     expect(score([[plain, VB]]).uncutShare).toBeGreaterThan(0.5)

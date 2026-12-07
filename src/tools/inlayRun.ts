@@ -15,7 +15,7 @@ import { generateOperation, showGenNotes } from '../cam/opJob'
 import { seedStepDownMM } from '../cam/feeds'
 import { includedAngleDeg, isVCutter, interiorPoint, pointInPolygon } from '../cam/geom'
 import { getMultiBBox } from '../canvas/selectionUtils'
-import { plugCutoutD, cutoutIsOwnOutline } from '../cam/inlay'
+import { plugCutoutD, cutoutIsOwnOutline, type FloorStrategy } from '../cam/inlay'
 import { flattenPath, signedArea } from '../cam/pathFlattener'
 import { nextPathColor } from '../importers/svgImporter'
 import { uid } from '../uid'
@@ -34,6 +34,8 @@ export interface InlaySettings {
   clearanceMM: number
   /** Female: V-bit floor loop spacing (cam/inlay vFloorFinish). */
   vFloorStepMM: number
+  /** How the end mill clears either half's pockets (InlayOperation.floorStrategy). */
+  floorStrategy: FloorStrategy
   role: 'female' | 'male'
   rampIn: boolean
   mirrorX: boolean
@@ -142,6 +144,7 @@ export function runInlayGenerate(args: InlayRunArgs): Promise<void> {
       glueLineMM: form.glueLineMM,
       clearanceMM: form.clearanceMM,
       vFloorStepMM: form.vFloorStepMM,
+      floorStrategy: form.floorStrategy,
       rampIn: form.rampIn,
       mirrorX: form.mirrorX,
       mirrorAxisX,

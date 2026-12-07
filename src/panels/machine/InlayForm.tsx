@@ -1,5 +1,6 @@
 // ─── Inlay form ───────────────────────────────────────────────────────────────
-import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError } from './shared'
+import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError, ToggleRow } from './shared'
+import { FLOOR_STRATEGIES, FLOOR_STRATEGY_NOTES } from './opDefaults'
 import { ToolPicker } from './ToolPicker'
 import { useState } from 'react'
 import { ICON } from '../../theme'
@@ -52,6 +53,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
     stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false, stepoverPercent: editOp.stepoverPercent,
     glueLineMM: editOp.glueLineMM, clearanceMM: editOp.clearanceMM,
     vFloorStepMM: editOp.vFloorStepMM ?? DEFAULT_V_FLOOR_STEP_MM,
+    floorStrategy: editOp.floorStrategy ?? 'raster',
     role: editOp.role, rampIn: editOp.rampIn ?? false, mirrorX: editOp.mirrorX ?? false,
     invert: false,
     cutout: !!editOp.bandId,
@@ -204,6 +206,16 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
           className="w-full accent-blue-500"
         />
       </div>
+      {/* How the end mill clears: the socket floor (female) or the background, counters and
+          holes round the plug (male) — every inlay pocket goes through cam/inlay pocketFloor,
+          as the flat-bottomed V-carve's floor does. */}
+      {(
+        <div>
+          <ToggleRow label="Clearing Strategy" options={FLOOR_STRATEGIES} value={form.floorStrategy}
+            onChange={(v) => up('floorStrategy', v)} />
+          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">{FLOOR_STRATEGY_NOTES[form.floorStrategy]}</p>
+        </div>
+      )}
       {/* Glue + clearance */}
       <div className="grid grid-cols-2 gap-2">
         <div>

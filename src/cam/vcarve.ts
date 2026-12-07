@@ -36,6 +36,11 @@ export interface VCarveParams {
   startNear?: { x: number; y: number }  // CNC mm — where the tool is before this operation
   zStartMM?: number   // male text inlay: shift the Z=0 plane down by this amount before computing depth
   safeHeightMM?: number
+  /** Leave out the skeleton where it sits AT the depth cap (both ends of an edge at or past
+   *  the cap's radius). For a carve whose cap is a floor something else traces: the exact-
+   *  floor socket's wall band, whose skeleton runs along the floor's outline at the cap on
+   *  every plain stretch of wall — exactly the line vFloorFinish laps (cam/inlay.ts). */
+  skipCapped?: boolean
 }
 
 // ─── Internal types ───────────────────────────────────────────────────────────
@@ -535,7 +540,11 @@ function windowTurnAt(ring: XY[], vi: number, window: number): number {
   return t
 }
 
-function pruneNoisyBranches(segs: Seg[], path: XY[], holes: XY[][], maxRadius: number): Seg[] {
+/** Test hook: switch the containment pruning off, to compare the carve with and without it. */
+let containmentPruning = true
+export const __setContainmentPruning = (on: boolean) => { containmentPruning = on }
+
+function pruneNoisyBranches(segs: Seg[], path: XY[], holes: XY[][], maxRadius: number, capR = Infinity): Seg[] {
   const outlines = [path, ...holes]
   const { nodeMap } = buildGraph(segs)
 
@@ -577,8 +586,6 @@ function pruneNoisyBranches(segs: Seg[], path: XY[], holes: XY[][], maxRadius: n
     if (turn < SHARP_CORNER_TURN && bestSegLen < minSegLength) pruneKeys.add(leaf.key)
   }
 
-  if (!pruneKeys.size) return segs
-
   const segByNode: Record<string, number[]> = {}
   for (let i = 0; i < segs.length; i++) {
     const s = segs[i]
@@ -613,14 +620,41 @@ function pruneNoisyBranches(segs: Seg[], path: XY[], holes: XY[][], maxRadius: n
   const segLen = (s: Seg) => Math.hypot(s.point1.x - s.point0.x, s.point1.y - s.point0.y)
   const totalLen = segs.reduce((a, s) => a + segLen(s), 0)
 
+  // A BRANCH WHOSE CUT THE JUNCTION ALREADY MAKES IS DEAD WEIGHT, whatever reaches it.
+  // The rule above only sees leaves that touch the outline (r ≈ 0). JSPoly's near-tangent
+  // filter (the 7π/8 passed to construct_medial_axis) cuts the branch toward a vertex of a
+  // gently curving wall off PART WAY, leaving a stub that stops 0.3–1 mm short of the wall
+  // with a radius far above the noise threshold — on a flat-bottomed V-carve's wall band
+  // that was a tick every flattened vertex along every curve (99 on one region of
+  // scratch/logotest), each a plunge out and back that cuts nothing.
+  //
+  // The test is exact, not a heuristic: the tool at a skeleton point (c, r) carves a cone
+  // whose rim is the disc (c, r), and if disc (c1, r1) lies inside disc (c0, r0) — that is
+  // |c1 − c0| + r1 ≤ r0 — the cone at c1 lies inside the cone at c0 (triangle inequality,
+  // and for a taper because its profile is convex and increasing). Along an edge both c and
+  // r run linearly, so containment at the nodes covers every point between them. So a leaf
+  // chain whose every node's disc sits inside the JUNCTION's disc (within CONTAINED_TOL)
+  // adds at most that much to the cut, and removing it loses nothing more. The radius is
+  // the one the bit actually CUTS at, min(r, capR): past the depth cap the tool rides at
+  // the cap and its rim is capR whatever the skeleton's r says. Using r there called a
+  // branch into a wide region's middle covered by a junction that never cut that wide,
+  // and the plain V-carve of scratch/logotest lost up to 1.17 mm of depth.
+  const CONTAINED_TOL = 0.01 * SCALE
+  const containKeys = new Set<string>()
+  if (containmentPruning) nodeMap.forEach((n, key) => { if (n.connections.size === 1 && !pruneKeys.has(key)) containKeys.add(key) })
+  if (!pruneKeys.size && !containKeys.size) return segs
+
   const removeSet = new Set<number>()
-  for (const startKey of pruneKeys) {
+  for (const startKey of [...pruneKeys, ...containKeys]) {
+    const byContainment = containKeys.has(startKey)
     const chain: number[] = []
+    const chainNodes: GraphNode[] = []
     const staged = new Set<number>()
     let current = startKey
     let currentNode = nodeMap.get(current)
     let reachedJunction = false
     while (currentNode && currentNode.connections.size <= 2) {
+      chainNodes.push(currentNode)
       const segIndices = segByNode[current]
       if (!segIndices) break
       let nextKey: string | null = null
@@ -638,6 +672,11 @@ function pruneNoisyBranches(segs: Seg[], path: XY[], holes: XY[][], maxRadius: n
       current = nextKey
       currentNode = nodeMap.get(current)
       if (currentNode && currentNode.connections.size > 2) { reachedJunction = true; break }
+    }
+    if (byContainment) {
+      const j = reachedJunction ? currentNode : undefined
+      const rj = Math.min(j?.r ?? 0, capR)
+      if (!j || !chainNodes.every((n) => Math.hypot(n.x - j.x, n.y - j.y) + Math.min(n.r, capR) <= rj + CONTAINED_TOL)) continue
     }
     const chainLen = chain.reduce((a, si) => a + segLen(segs[si]), 0)
     if (reachedJunction && chainLen <= totalLen * MAX_PRUNE_FRACTION) {
@@ -809,11 +848,24 @@ export async function generateVCarve(
       continue
     }
 
-    jsSegs = pruneNoisyBranches(jsSegs, scaledOuter, scaledHoles, maxRadiusScaled)
+    jsSegs = pruneNoisyBranches(jsSegs, scaledOuter, scaledHoles, maxRadiusScaled, capRScaled)
     if (!jsSegs.length) {
       console.warn('pruneNoisyBranches removed all segments')
       skippedRegions++
       continue
+    }
+
+    // Both ends AT the cap's radius: the tip rides on the floor's outline there, which the
+    // caller laps anyway (see skipCapped). Only AT it — 0.005 mm either side, for the
+    // skeleton's own rounding. Further in (r past the cap) the skeleton runs down the middle
+    // of a floor too narrow for a band, and that line is floor clearing nothing else does:
+    // dropping it too left a 0.16 mm ridge down a narrow logo stroke, and with the V-bit's
+    // floor loops off, 1.9 mm of stock.
+    if (params.skipCapped) {
+      const tol = 0.005 * SCALE
+      const onOutline = (r: number) => Math.abs(r - capRScaled) <= tol
+      jsSegs = jsSegs.filter((s) => !(onOutline(s.point0.radius) && onOutline(s.point1.radius)))
+      if (!jsSegs.length) continue
     }
 
     for (const toolpath of findBestPaths(jsSegs, curSX, curSY)) {

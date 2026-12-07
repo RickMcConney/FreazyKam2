@@ -14,7 +14,7 @@ import type { BatchItem } from './batchGenerate'
 import type { Profile3dOperation } from '../../store/toolpathStore'
 import { isVCutter } from '../../cam/geom'
 import { DEFAULT_RELIEF_MM } from '../../cam/depthMapMesh'
-import { DEFAULT_V_FLOOR_STEP_MM } from '../../cam/inlay'
+import { DEFAULT_V_FLOOR_STEP_MM, type FloorStrategy } from '../../cam/inlay'
 import type { FluteBreakpoint } from '../../cam/fluting'
 
 // Which tool types an operation can physically be cut with. A drill only plunges —
@@ -140,6 +140,15 @@ export function pocketFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
   }
 }
 
+// The end mill's floor-clearing choice, shared by the V-Carve form's clearing tool and the
+// Inlay form's female socket (both are cam/inlay pocketFloor).
+export const FLOOR_STRATEGIES: readonly FloorStrategy[] = ['auto', 'raster', 'contour']
+export const FLOOR_STRATEGY_NOTES: Record<FloorStrategy, string> = {
+  auto: 'Each shape gets whichever of raster and contour runs quicker on it.',
+  raster: 'Straight rows across the floor.',
+  contour: 'Rings that follow the floor\'s outline — best where the floor is a band round a shape.',
+}
+
 export function vcarveFormDefaults(defaultTool: Tool | undefined, thicknessMM: number, defaultEndmill?: Tool) {
   return {
     toolId: defaultTool?.id ?? '',
@@ -154,6 +163,10 @@ export function vcarveFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
     // The V-bit clears the floor the end mill cannot reach, loops this far apart.
     vFloorClear: true,
     vFloorStepMM: DEFAULT_V_FLOOR_STEP_MM,
+    // The end mill's floor: the quicker of raster and contour, per boundary.
+    floorStrategy: 'auto' as FloorStrategy,
+    // The end mill ramps into each pass — what the clearing did before it was a choice.
+    rampIn: true,
     // Deliberately not carried over from the saved defaults — see PocketForm.
     startFrom: { mode: 'auto' } as StartFrom,
   }
@@ -455,6 +468,8 @@ export function inlayFormDefaults(defaultVbit: Tool | undefined, defaultEndmill:
     glueLineMM: 0.2,
     clearanceMM: 0.1,
     vFloorStepMM: DEFAULT_V_FLOOR_STEP_MM,
+    // The female's socket floor: the quicker of raster and contour, per boundary.
+    floorStrategy: 'auto' as FloorStrategy,
     role: 'female' as const,
     rampIn: false,
     mirrorX: false,

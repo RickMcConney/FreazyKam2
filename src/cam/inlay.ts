@@ -4,12 +4,18 @@ import { addNote } from './notes'
 import { flattenPath, signedArea, splitSelfIntersecting, requireClosedSubpaths, sharesVertex, douglasPeucker, type Pt2 } from './pathFlattener'
 import { edtSq } from './lib/edt'
 import { generatePocket } from './pocket'
+import type { PocketParams } from './pocket/shared'
+import { estimateMinutes } from './sharedLineProfile'
 import { generateVCarve } from './vcarve'
 import { inflatePathsD, differenceD, intersectD, FillRule, JoinType, EndType } from 'clipper2-ts'
 import { applyCornerTreatment } from '../tools/cornerTreatment'
 import { polylineToD } from '../shapes/polyOps'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
+
+/** How a flat-bottomed V-carve's end mill clears the floor. 'auto' generates both and keeps
+ *  the one that runs quicker — see `pocketFloor`. */
+export type FloorStrategy = 'auto' | 'raster' | 'contour'
 
 export interface InlayParams {
   angleDeg: number           // V-bit full included angle
@@ -50,6 +56,9 @@ export interface InlayParams {
   // the floor's outline (the walls) and stops. A flat-bottomed V-carve's option: where a
   // floor is narrower than the end mill, those loops are most of the V-bit's time.
   vFloorSkipRest?: boolean
+  // Female, exact floor only (the flat-bottomed V-carve): how the end mill clears the floor.
+  // Absent → 'raster', which every inlay keeps — see `strategy` in insideClear.
+  floorStrategy?: FloorStrategy
   mirrorX?: boolean          // male only: mirror shape around vertical axis
   // Male only: the X of that axis. Turning the board over is one rigid motion for the
   // WHOLE part, so every operation cut from the same board must flip about the same line.
@@ -149,8 +158,12 @@ function intersectPathD(a: string, b: string): string | null {
   } catch { return null }
 }
 
+// Full precision, with the arc tolerance the old 0.01 mm grid gave (0.25 units = 0.0025 mm).
+// Rounded to 0.01 mm, the arcs came out with 0.01 mm hairpins in them, and the pocket's
+// MITRED inset blows a hairpin up into a square spike up to a tool radius long: the floor
+// clear round a grown protrusion zigzagged at every one (scratch/logotest).
 function offsetPathRound(d: string, deltaMM: number): string | null {
-  return offsetPath(d, deltaMM, JoinType.Round, 2)
+  return offsetPath(d, deltaMM, JoinType.Round, 6, 0.0025)
 }
 
 // Offset a path by deltaMM, treating each sub-ring as an independent solid (each ring
@@ -985,6 +998,27 @@ function computeInlayFemaleOffsets(
 // level further in), and each of those gets its own outerCut. They are kept out of the
 // roughing pocket exactly like protrusions, but get no wall pass — a protrusion's wall
 // slopes the opposite way to a plug's, so forming one here would cut the other away.
+// THE SOCKET FLOOR, cleared as `choice` says. Raster is the inlay's own (see `strategy` in
+// insideClear) and stays the default; the flat-bottomed V-carve may ask for CONTOUR, which
+// follows the floor's outline in rings — on a floor that is a band round a shape (a logo's
+// outline grown inward) raster crosses it in short rows with a link at each end, where rings
+// run its length. AUTO generates both and keeps the quicker by estimateMinutes, with raster
+// on a tie: the two cover the same floor (both finish on its outline and run rest cleanup),
+// so run time is the only thing to choose on. Timed from the first move at safe height — the
+// same entry for both — with a nominal rapid rate, since this only ranks two cuts of one floor.
+const AUTO_RAPID_MM_MIN = 5000
+function pocketFloor(d: string, tool: Tool, opts: PocketParams, choice: FloorStrategy): MotionSegment[] {
+  if (choice !== 'auto') return generatePocket(d, tool, { ...opts, strategy: choice })
+  const raster = generatePocket(d, tool, { ...opts, strategy: 'raster' })
+  let contour: MotionSegment[]
+  try { contour = generatePocket(d, tool, { ...opts, strategy: 'contour' }) } catch { return raster }
+  if (!contour.length) return raster
+  if (!raster.length) return contour
+  const time = (segs: MotionSegment[]) =>
+    estimateMinutes(segs, { x: segs[0].x, y: segs[0].y, z: opts.safeHeightMM ?? 5 }, tool, AUTO_RAPID_MM_MIN)
+  return time(contour) < time(raster) ? contour : raster
+}
+
 async function insideClear(
   boundaryD: string, boundaryProtrusionDs: string[],
   roughTool: Tool, wallTool: Tool | null, params: InlayParams,
@@ -1038,6 +1072,13 @@ async function insideClear(
   // Raster's scanlines run the whole region at one angle with no seams to leave. `angle: 0`
   // is a real pinned angle here, not a fallback. (Rest cleanup and the wall/island
   // finishing contours are the shared tail in pocket.ts and apply either way.)
+  //
+  // Every inlay pocket — the socket floor, a flat-walled socket, and the male's background,
+  // counters, band, field and holes — may also run CONTOUR (`floorStrategy`, see
+  // pocketFloor): still ONE strategy over the whole pocket, so no seams, finishing on the
+  // same outline with the same rest cleanup. Judged with scripts/inlay-fit.mts (FLOOR=
+  // contour / auto) over the built-in cases and every inlay project in scratch/, mirrored
+  // and not: interference and overcut identical to raster, surface gaps within 0.1 mm².
   const strategy = 'raster' as const
 
   // ── No finish tool: pocket only (roughing socket, no wall-finish pass). ──
@@ -1058,12 +1099,12 @@ async function insideClear(
     })
     const endmillSegs: MotionSegment[] = []
     try {
-      pushAll(endmillSegs, generatePocket(roundedD, roughTool, {
+      pushAll(endmillSegs, pocketFloor(roundedD, roughTool, {
         strategy, depthMM: totalDepthMM, stepDownMM: params.stepDownMM,
         stepoverPercent: params.stepoverPercent, direction: 'climb',
         islandDs: pocketIslandDs, angle: 0, safeHeightMM: params.safeHeightMM,
         finishAllowanceMM: -c, rampIn: params.rampIn,
-      }))
+      }, params.floorStrategy ?? 'raster'))
     } catch (e) { skipTooSmall(e, 'socket clearing') }
     if (endmillSegs.length === 0)
       throw new GeometryTooSmallError('Inlay socket is too small for the selected tool')
@@ -1154,12 +1195,12 @@ async function insideClear(
       // the counters as islands, each crossing its wall; the end mill cut straight through the
       // upper counter, 3.2 mm deep. Nothing to pocket: the walls' V-carve forms the socket.
       const noFloor = floorD === null && exactFloor && islandPocketDs.length > 0 && subtractIsEmpty(pocketBoundaryD, islandPocketDs)
-      if (!noFloor && only !== 'vbit') pushAll(pocketSegs, generatePocket(floorD ?? pocketBoundaryD, roughTool, {
+      if (!noFloor && only !== 'vbit') pushAll(pocketSegs, pocketFloor(floorD ?? pocketBoundaryD, roughTool, {
         strategy, depthMM: totalDepthMM, stepDownMM: params.stepDownMM,
         stepoverPercent: params.stepoverPercent, direction: 'climb',
         islandDs: floorD ? [] : islandPocketDs, angle: 0, safeHeightMM: params.safeHeightMM,
         rampIn: params.rampIn,
-      }))
+      }, params.floorStrategy ?? 'raster'))
     } catch (e) { skipTooSmall(e, 'socket floor clearing') }
 
     // V-carve the outer wall: socketD down to the flat-bottom boundary (vcarveIslandD),
@@ -1180,6 +1221,9 @@ async function insideClear(
       pushAll(vcarveSegs, await generateVCarve(wallRegionD ?? socketD, wallTool, {
         angleDeg: params.angleDeg, maxDepthMM: wallCapMM,
         islandDs: wallRegionD || !vcarveIslandD ? [] : [vcarveIslandD], safeHeightMM: params.safeHeightMM,
+        // The exact floor's lap (vFloorFinish, below) runs the tip round the floor's outline,
+        // which is where this band's skeleton sits at the cap: cut it once, not twice.
+        skipCapped: exactFloor,
       }))
     } catch (e) { skipTooSmall(e, 'socket wall V-carve') }
 
@@ -1209,6 +1253,7 @@ async function insideClear(
         pushAll(vcarveSegs, await generateVCarve(bandD ?? islandVCarveOuterD, wallTool, {
           angleDeg: params.angleDeg, maxDepthMM: wallCapMM,
           islandDs: bandD ? [] : [iD], safeHeightMM: params.safeHeightMM,
+          skipCapped: exactFloor,
         }))
       } catch (e) { skipTooSmall(e, 'protrusion wall V-carve') }
     }
@@ -1265,12 +1310,12 @@ async function insideClear(
 
   const endmillSegs: MotionSegment[] = []
   try {
-    pushAll(endmillSegs, generatePocket(roundedD, roughTool, {
+    pushAll(endmillSegs, pocketFloor(roundedD, roughTool, {
       strategy, depthMM: totalDepthMM, stepDownMM: params.stepDownMM,
       stepoverPercent: params.stepoverPercent, direction: 'climb',
       islandDs: pocketIslandDs, angle: 0, safeHeightMM: params.safeHeightMM,
       finishAllowanceMM: -c, rampIn: params.rampIn,
-    }))
+    }, params.floorStrategy ?? 'raster'))
   } catch (e) { skipTooSmall(e, 'socket clearing') }
 
   const wallRampLen = params.rampIn ? 2 * wallTool.diameterMM : undefined
@@ -1552,6 +1597,9 @@ export interface FlatVCarveParams {
   // a floor narrower than the end mill is left as the V-bit's walls leave it).
   vFloorStepMM?: number
   skipVFloor?: boolean
+  // How the end mill clears the floor. Absent → 'raster', as every op saved before the
+  // choice existed was cut.
+  floorStrategy?: FloorStrategy
 }
 
 /**
@@ -1590,6 +1638,7 @@ export async function generateFlatVCarve(
     glueLineMM: 0, clearanceMM: 0, islandDs: params.islandDs,
     rampIn: params.rampIn, safeHeightMM: params.safeHeightMM,
     vFloorStepMM: params.vFloorStepMM, vFloorSkipRest: params.skipVFloor,
+    floorStrategy: params.floorStrategy,
   }
   const out: MotionSegment[] = []
   const boundaries = boundariesOf(d, splitRegions(d), params.islandDs)
@@ -1750,13 +1799,13 @@ async function generateInlayMaleText(
   // ── End mill background pocket ──────────────────────────────────────────────
   // Clear the background (inside bboxD, outside letter outer rings) to inlay depth.
   // generatePocket automatically respects the tool radius when approaching islands.
-  // 'raster' for the same reason as the socket in insideClear: this background is the
-  // mating face of the plug, and a wedge of stock left at a strategy seam holds the whole
-  // letter block off the female. One angle, no seams.
+  // ONE strategy for the same reason as the socket in insideClear — raster, or contour per
+  // `floorStrategy` (pocketFloor): this background is the mating face of the plug, and a
+  // wedge of stock left at a strategy seam holds the whole letter block off the female.
   try {
     // With a cut-out band, the background is everything inside it — the user frees the
     // piece along the band with a profile of their own. Without one, the invented box.
-    pushAll(endmillSegs, generatePocket(params.bandD ?? bboxD, profileTool, {
+    pushAll(endmillSegs, pocketFloor(params.bandD ?? bboxD, profileTool, {
       strategy:       'raster',
       depthMM:        params.pocketDepthMM,
       stepDownMM:     params.stepDownMM,
@@ -1766,7 +1815,7 @@ async function generateInlayMaleText(
       angle:          0,
       safeHeightMM:   params.safeHeightMM,
       rampIn:         params.rampIn,
-    }))
+    }, params.floorStrategy ?? 'raster'))
   } catch (e) { skipTooSmall(e, 'plug background clearing') }
 
   // ── End mill counter pockets ────────────────────────────────────────────────
@@ -1775,7 +1824,7 @@ async function generateInlayMaleText(
   // so a raster over the whole counter is both the simplest and the most complete answer.
   for (const counterD of letterCounterDs) {
     try {
-      pushAll(endmillSegs, generatePocket(counterD, profileTool, {
+      pushAll(endmillSegs, pocketFloor(counterD, profileTool, {
         strategy:       'raster',
         depthMM:        params.pocketDepthMM,
         stepDownMM:     params.stepDownMM,
@@ -1785,7 +1834,7 @@ async function generateInlayMaleText(
         angle:          0,
         safeHeightMM:   params.safeHeightMM,
         rampIn:         params.rampIn,
-      }))
+      }, params.floorStrategy ?? 'raster'))
     } catch (e) { skipTooSmall(e, 'counter clearing') }
   }
 
@@ -1958,11 +2007,11 @@ export async function generateInlayMale(
   const bandRestArea = bandRest ? flattenPath(bandRest, 0.05).reduce((a, sub) => a + signedArea(sub), 0) : 0
   if (params.bandD && !params.fieldD && bandRestArea > 1) {
     try {
-      pushAll(endmillSegs, generatePocket(params.bandD, profileTool, {
+      pushAll(endmillSegs, pocketFloor(params.bandD, profileTool, {
         strategy: 'raster', depthMM: params.pocketDepthMM, stepDownMM: params.stepDownMM,
         stepoverPercent: params.stepoverPercent, direction: 'climb',
         islandDs: standingDs, angle: 0, safeHeightMM: params.safeHeightMM, rampIn: params.rampIn,
-      }))
+      }, params.floorStrategy ?? 'raster'))
     } catch (e) { skipTooSmall(e, 'cut-out clearing') }
   }
   // The release ring round an invented cut-out — half a radius out, like the text route's
@@ -1996,10 +2045,10 @@ export async function generateInlayMale(
       ...(params.fieldPlugDs ?? []).flatMap(outerRingDs).map(mirror),
     ]
     try {
-      pushAll(endmillSegs, generatePocket(fieldD, profileTool, {
-        // 'raster' for the reason insideClear rasters its socket: this background is the
-        // male's mating land, and a wedge of stock left at a strategy seam holds the
-        // whole plug off the female. One angle, no seams.
+      pushAll(endmillSegs, pocketFloor(fieldD, profileTool, {
+        // One strategy (raster, or contour per `floorStrategy`) for the reason insideClear
+        // keeps one in its socket: this background is the male's mating land, and a wedge
+        // of stock left at a strategy seam holds the whole plug off the female.
         strategy:        'raster',
         depthMM:         params.pocketDepthMM,
         stepDownMM:      params.stepDownMM,
@@ -2009,7 +2058,7 @@ export async function generateInlayMale(
         angle:           0,
         safeHeightMM:    params.safeHeightMM,
         rampIn:          params.rampIn,
-      }))
+      }, params.floorStrategy ?? 'raster'))
     } catch (e) { skipTooSmall(e, 'field clearing') }
 
     // Release profile — frees the male piece the way outerCut's does for an un-nested
