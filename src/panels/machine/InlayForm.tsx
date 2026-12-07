@@ -13,6 +13,7 @@ import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { effectiveStepDownMM, seedStepDownMM } from '../../cam/feeds'
 import { includedAngleDeg, isVCutter } from '../../cam/geom'
 import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from './containment'
+import { useRegionPicking } from './useRegionPicking'
 import { DEFAULT_V_FLOOR_STEP_MM, vFloorRidgeMM } from '../../cam/inlay'
 import { runInlayGenerate, inlayEditGroup, type InlaySettings } from '../../tools/inlayRun'
 import { inlayTools, inlayFormDefaults } from './opDefaults'
@@ -25,6 +26,9 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
   const paths = usePathsStore((s) => s.paths)
   // Open paths are left out rather than failing the inlay they land in — see skipOpenPaths.
   const { closed: selPaths, skipped: skippedOpen } = skipOpenPaths(useSelectedPaths())
+  // Region picking, as in the Pocket form: a click inside an area that separate lines
+  // enclose makes a closed path of it to inlay — see useRegionPicking.
+  useRegionPicking('inlay')
   const operations = useToolpathStore((s) => s.operations)
   const load = useFormDefaultsStore((s) => s.load)
   const save = useFormDefaultsStore((s) => s.save)

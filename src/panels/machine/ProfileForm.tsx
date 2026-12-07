@@ -1,6 +1,7 @@
 // ─── Profile form ─────────────────────────────────────────────────────────────
 import { FormShell, ToolSelector, ToggleRow, DepthRow, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList } from './shared'
 import { reviseBatch } from './reviseBatch'
+import { useRegionPicking } from './useRegionPicking'
 import { skipOpenPaths, skippedOpenMsg } from './containment'
 import { outermostPaths } from './selectionKinds'
 import { type StartFrom, profileCutMarginMM } from '../../cam/startHeight'
@@ -50,6 +51,9 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
   // (see cam/startOptimizer), so the order the paths were clicked in IS the order the
   // machine will run them. Selecting three circles 1, 2, 3 cuts them 1, 2, 3.
   const allSelPaths = useSelectedPathsInOrder()
+  // Region picking, as in the Pocket form: a click inside an area that separate lines
+  // enclose makes a closed path of it to cut inside or outside — see useRegionPicking.
+  useRegionPicking('profile')
   const operations = useToolpathStore((s) => s.operations)
   const load = useFormDefaultsStore((s) => s.load)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)

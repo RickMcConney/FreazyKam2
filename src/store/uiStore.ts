@@ -21,13 +21,13 @@ export type WorkspaceTab = '2d' | '3d' | 'tools' | 'postprocessor' | 'machine'
 // 'constrain' is the Constrain tool: click a point on one part, then a point on
 // another, and the constraint holding them where they stand is created — see
 // canvas/layers/ConstraintPickLayer.tsx.
-// 'region' is region picking, on while the Pocket or V-Carve form is open (useRegionPicking sets it):
+// 'region' is region picking, on while an area-cutting form (Pocket, V-Carve, Profile, Trochoidal, Inlay) is open (useRegionPicking sets it):
 // selection works as in 'select', and a click inside an area the drawn lines enclose
 // also makes a closed path of that area — see cam/regionPick.ts.
 // `stamp`: Cmd+D's duplicate-at-the-cursor mode — copies of `stampIds` follow the mouse
 // and every click places one (canvas/useStampTool).
 /** Which form has region picking on — words the canvas hint. */
-export type RegionPickOp = 'pocket' | 'vcarve'
+export type RegionPickOp = 'pocket' | 'vcarve' | 'profile' | 'trochoidal' | 'inlay'
 type ActiveTool = 'select' | 'drill' | 'pen' | 'constrain' | 'region' | 'measure' | 'stamp' | ShapeType
 
 export type PenNode = {

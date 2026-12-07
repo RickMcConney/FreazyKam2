@@ -1,9 +1,18 @@
 import { shapeDisplayName, SCALE_LOCKED_SHAPES, type ShapeType } from '../shapes/shapeGenerators'
 import { usePathsStore } from '../store/pathsStore'
-import { useUIStore } from '../store/uiStore'
+import { useUIStore, type RegionPickOp } from '../store/uiStore'
 import type { AnchorCandidate } from '../store/constraints'
 
 /** The pills across the top of the canvas saying what the current mode wants next. */
+/** The region-picking hint's form name and verb, per form that has it on. */
+const REGION_HINT: Record<RegionPickOp, [string, string]> = {
+  pocket: ['Pocket', 'pocket'],
+  vcarve: ['V-Carve', 'carve'],
+  profile: ['Profile', 'profile'],
+  trochoidal: ['Trochoidal', 'cut'],
+  inlay: ['Inlay', 'inlay'],
+}
+
 export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosing, pickHeld, centreResize, skewLocked }: {
   connecting: boolean
   hoveredEditNode: number | null
@@ -80,7 +89,7 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
       )}
       {activeTool === 'region' && (
         <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-blue-600/90 text-white text-body px-3 py-1 rounded-full pointer-events-none">
-          {regionPickOp === 'vcarve' ? 'V-Carve' : 'Pocket'} — click a path to select it, or click inside any area the lines enclose to {regionPickOp === 'vcarve' ? 'carve' : 'pocket'} that area · Shift to add
+          {REGION_HINT[regionPickOp ?? 'pocket'][0]} — click a path to select it, or click inside any area the lines enclose to {REGION_HINT[regionPickOp ?? 'pocket'][1]} that area · Shift to add
         </div>
       )}
       {activeTool === 'measure' && (
