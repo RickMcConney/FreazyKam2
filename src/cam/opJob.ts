@@ -1,6 +1,6 @@
 import type { HoleSpec } from './drill'
 import { perfLog } from '../debug'
-import { runInWorkerFor } from '../workers/workerClient'
+import { runInWorkerFor, WORK_CANCELLED } from '../workers/workerClient'
 import { useToolpathStore, withPending, type StepDownStamp } from '../store/toolpathStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
@@ -89,6 +89,12 @@ export interface GenerateOverrides {
   /** Shift-click on PocketForm: run the chosen strategy on a shape it would decline. Not a
    *  setting — an override of a measured verdict for this one Generate. */
   forceStrategy?: boolean
+  /** True once a newer generation of this operation has been started. Checked before every
+   *  write, so a result that lost the race is thrown away (as WORK_CANCELLED) instead of
+   *  landing as `done` and setting the simulator off on a program about to be replaced.
+   *  Needed beside cancelWork: some generations await on the main thread (an STL decode, a
+   *  photo's pixels) before they reach a worker, where there is nothing to terminate. */
+  superseded?: () => boolean
 }
 
 export interface GenerateResult {
@@ -107,7 +113,11 @@ export interface GenerateResult {
  * writes nothing when the operation or its tool no longer exists.
  */
 export async function generateOperation(opId: string, overrides: GenerateOverrides = {}): Promise<GenerateResult> {
-  const { operations, updateOperation, setSegments } = useToolpathStore.getState()
+  const { operations, updateOperation, setSegments: writeSegments } = useToolpathStore.getState()
+  const setSegments: typeof writeSegments = (id, segments, builtWith) => {
+    if (overrides.superseded?.()) throw new Error(WORK_CANCELLED)
+    writeSegments(id, segments, builtWith)
+  }
   const { paths } = usePathsStore.getState()
   const { tools } = useToolStore.getState()
   const { safeHeightMM, widthMM: stockW, heightMM: stockH } = useWorkpieceStore.getState()

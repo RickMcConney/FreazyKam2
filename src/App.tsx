@@ -208,9 +208,13 @@ function useStockDependentSync() {
       // (A 3D Profile is held by its model's tabs only: the strips are for 2D cuts.)
       const isHeld = (op: AnyOperation) => pathIdsOf(op).some((id) => tabbed.has(id))
         || (op.type !== 'profile3d' && !!state.bridges)
-      for (const op of opsAffectedByStockChange(useToolpathStore.getState().operations, prev, state, isHeld)) {
-        regenerateOperation(op.id)
-      }
+      const stale = opsAffectedByStockChange(useToolpathStore.getState().operations, prev, state, isHeld)
+      // The loaded program was cut for the OLD stock, and the 3D view rebuilds its stock on
+      // this same change — re-carving that program into it, only to carve again when the
+      // regenerate lands. Drop it now (as a path edit does, regenerateAffectedMany) so the
+      // simulator carves once, from the new toolpaths; it stays armed to reload them.
+      if (stale.length > 0) useSimStore.getState().invalidateSim()
+      for (const op of stale) regenerateOperation(op.id)
     })
   }, [])
   // …and the auto step-downs: they are worked out from the material's hardness, the

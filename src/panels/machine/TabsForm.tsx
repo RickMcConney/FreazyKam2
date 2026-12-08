@@ -97,6 +97,19 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
   const tabsOn = new Map<string, number>()
   for (const t of targetTabs) tabsOn.set(t.pathId, (tabsOn.get(t.pathId) ?? 0) + 1)
 
+  // OPENED ON TABS THAT ARE THERE (their chip, or a selection that has them), the form
+  // shows THOSE tabs' count and size, not the last ones applied anywhere — it is editing
+  // them. Read again when the selection changes, never while the fields are being typed in.
+  const selKey = selectedIds.join(',')
+  useEffect(() => {
+    const first = targets.find((p) => tabsOn.has(p.id))
+    if (!first) return
+    const own = targetTabs.filter((t) => t.pathId === first.id)
+    setForm((f) => ({ ...f, count: own.length, lengthMM: own[0].lengthMM, heightMM: own[0].heightMM }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selKey])
+  const retab = targetTabs.length > 0
+
   function up<K extends keyof TabsFormState>(k: K, v: TabsFormState[K]) {
     setForm((f) => {
       const next = { ...f, [k]: v }
@@ -122,7 +135,7 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
     if (targets.length === 0) return
     if (mode === 'bridges') applyBridges(stripTargets, form.bridgeWidthMM, form.heightMM, form.count)
     else {
-      applyTabsMany(targets, form.count, form.lengthMM, form.heightMM)
+      applyTabsMany(targets, form.count, form.lengthMM, form.heightMM, { keepPlaces: true })
       regenerateAffectedMany(targets.map((p) => p.id))
     }
     save('tabs', form)
@@ -272,7 +285,7 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
       )}
       <GenerateBtn disabled={targets.length === 0 || (mode === 'bridges' && joinable === 0)} generating={false} onClick={handleApply}
         label={mode === 'bridges' ? (lineCount > 0 ? 'Re-place Strips' : 'Place Strips')
-          : targets.length > 1 ? `Apply Tabs to ${targets.length} Paths` : 'Apply Tabs'} />
+          : `${retab ? 'Regenerate' : 'Apply'} Tabs${targets.length > 1 ? ` on ${targets.length} Paths` : ''}`} />
       {mode === 'bridges' && bridges && lineCount > 0 && (
         <div className="space-y-1">
           <p className="text-label text-gray-600 dark:text-neutral-400">

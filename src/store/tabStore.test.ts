@@ -125,6 +125,30 @@ describe('applying tabs again over hand-placed ones', () => {
     for (const t of rest) expect(now.some((x) => x.id === t.id)).toBe(false)
   })
 
+  it('counts a dragged tab towards the count — applying again never adds a second set beside it', async () => {
+    Tb().applyTabs('a', 4, PARTS[0].d, 3, 1); await step()
+    for (const t of tabsOf('a')) { Tb().updateTabT(t.id, t.t + 0.05); await step() }
+    Tb().applyTabs('a', 4, PARTS[0].d, 6, 2); await step()
+    expect(tabsOf('a')).toHaveLength(4)
+    Tb().applyTabs('a', 3, PARTS[0].d, 6, 2); await step()
+    expect(tabsOf('a')).toHaveLength(4) // four placed by hand outnumber the three asked for: all kept
+  })
+
+  it('re-run on a path\'s own tabs at the same count, keeps every tab where it is and gives it the new size', async () => {
+    Tb().applyTabs('a', 4, PARTS[0].d, 3, 1); await step()
+    const [first, ...rest] = tabsOf('a')
+    Tb().updateTabT(first.id, 0.2); await step()
+    const before = tabsOf('a').map((t) => [t.id, t.t])
+    Tb().applyTabsMany([PARTS[0]], 4, 6, 2.5, { keepPlaces: true }); await step()
+    expect(tabsOf('a').map((t) => [t.id, t.t])).toEqual(before)
+    expect(tabsOf('a').every((t) => t.lengthMM === 6 && t.heightMM === 2.5)).toBe(true)
+    // A new count is a new spacing: the even ones are re-placed, the dragged one stays.
+    Tb().applyTabsMany([PARTS[0]], 2, 6, 2.5, { keepPlaces: true }); await step()
+    expect(tabsOf('a')).toHaveLength(2)
+    expect(tabsOf('a').some((t) => t.id === first.id && t.t === 0.2)).toBe(true)
+    for (const t of rest) expect(tabsOf('a').some((x) => x.id === t.id)).toBe(false)
+  })
+
   it('leaves out an evenly spaced tab that would overlap a hand-placed one', async () => {
     Tb().applyTabs('a', 4, PARTS[0].d, 3, 1); await step()
     const even = tabsOf('a').map((t) => t.t)

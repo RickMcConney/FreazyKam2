@@ -60,6 +60,9 @@ function DimInput({
         onChangeMM={onChange}
         minMM={min}
         title={NUMERIC_HINT}
+        // The stock's size regenerates the toolpaths that depend on it (a 3D Profile takes
+        // seconds): commit the number the user meant, not each keystroke on the way to it.
+        live={false}
         className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-600 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:border-blue-500 focus:outline-none font-mono"
       />
     </div>

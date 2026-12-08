@@ -34,12 +34,17 @@ interface NumericInputProps {
    *  all — blanking restores the last value on blur, which is what every ordinary
    *  field wants; a depth with no number in it is not a state that means anything. */
   onEmpty?: () => void
+  /** Publish valid values AS THEY ARE TYPED (the default, so a shape or preview follows the
+   *  box). Off for a value whose change is expensive downstream — the stock's size
+   *  regenerates every toolpath that depends on it, and typing '15' asked for a 3D Profile
+   *  at 1 mm first. Then the value lands only on Enter, blur or a step. */
+  live?: boolean
 }
 
 
 // Numeric input that holds local text state while focused so intermediate
 // states like "-", "3.", or "" don't reset to the last valid value on every keystroke.
-export function NumericInput({ id, value, min, max, step, integer, onChange, className, title, unit, unitCol, placeholder, isEmpty, onEmpty }: NumericInputProps) {
+export function NumericInput({ id, value, min, max, step, integer, onChange, className, title, unit, unitCol, placeholder, isEmpty, onEmpty, live = true }: NumericInputProps) {
   const [draft, setDraft] = useState<string | null>(null)
   const editing = draft !== null
   // What the box opened with, and whether this edit has published anything live: leaving
@@ -126,7 +131,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
           // An expression is held back for its WHOLE length, not just its invalid states:
           // '=25.4' evaluates cleanly on the way to '=25.4/8', so there is no partial
           // state to test for. It lands on Enter or blur.
-          if (isPartialFraction(raw) || isExpression(raw)) return
+          if (!live || isPartialFraction(raw) || isExpression(raw)) return
           const v = parseNumeric(raw)
           if (v !== null) {
             const inRange = (min === undefined || v >= min) && (max === undefined || v <= max)

@@ -2,7 +2,6 @@ import { create } from 'zustand'
 import { tabOutline } from '../cam/stlOutline'
 import type { StlModelBounds } from '../importers/svgImporter'
 import { tabPositions } from '../cam/tabPlacement'
-import { polylinesLength } from '../cam/geom'
 import { useTimelineStore } from '../timeline/timelineStore'
 import { uid } from '../uid'
 import { clamp } from '../util/num'
@@ -33,7 +32,10 @@ interface TabState {
   // (On a tight nest a neighbour's cut sweeps per-path tabs away: see the sheet's bridges,
   // cam/bridges.ts.)
   // A model's tabs go on its silhouette, not its box (cam/stlOutline `tabOutline`).
-  applyTabsMany: (paths: TabTarget[], count: number, lengthMM: number, heightMM: number) => void
+  // `keepPlaces` (the Tabs form, re-run on tabs a path already has): where the count is
+  // unchanged, the tabs keep their places and take the new size — editing a tab's length is
+  // not a request to move it. A changed count re-spaces, hand-placed ones kept.
+  applyTabsMany: (paths: TabTarget[], count: number, lengthMM: number, heightMM: number, opts?: { keepPlaces?: boolean }) => void
   // One tab, where the Tabs form's click-to-place put it. Its own undo step (or the paths'
   // Tabs step while that is the latest, as every tab edit).
   addTab: (pathId: string, t: number, lengthMM: number, heightMM: number) => void
@@ -51,21 +53,33 @@ export const useTabStore = create<TabState>()((set, get) => ({
 
   applyTabs: (pathId, count, d, lengthMM, heightMM) => get().applyTabsMany([{ id: pathId, d }], count, lengthMM, heightMM),
 
-  applyTabsMany: (paths, count, lengthMM, heightMM) => {
+  applyTabsMany: (paths, count, lengthMM, heightMM, opts = {}) => {
     if (paths.length === 0) return
     const ids = new Set(paths.map((p) => p.id))
     const existing = get().tabs.filter((t) => !ids.has(t.pathId))
     const batchId = paths.length > 1 ? uid('tabs') : undefined
+    // One click's tabs are one batch; a path re-tabbed alone leaves the batch it was in.
+    const stamp = (t: Tab): Tab => {
+      const { batchId: _old, ...rest } = t
+      return batchId ? { ...rest, batchId } : rest
+    }
     // HAND-PLACED TABS STAY WHERE THEY WERE PUT (`manual`), at the size being applied — the
-    // size is the form's, the place is the user's. An evenly spaced one that would overlap
-    // one of them is left out: it would be the same tab twice.
+    // size is the form's, the place is the user's. They COUNT towards `count`: each stands in
+    // for the evenly spaced tab nearest it. Kept on top of a full even set, every Apply over
+    // tabs the user had dragged added a second set beside them.
     const newTabs = paths.flatMap((p) => {
-      const kept = get().tabs.filter((t) => t.pathId === p.id && t.manual).map((t) => ({ ...t, lengthMM, heightMM }))
-      const polys = tabOutline(p)
-      const len = polylinesLength(polys)
-      const near = (a: number, b: number) => { const dt = Math.abs(a - b); return Math.min(dt, 1 - dt) * len < lengthMM }
-      const even = tabsAlong(p.id, count, polys, lengthMM, heightMM).filter((t) => !kept.some((k) => near(k.t, t.t)))
-      return [...kept, ...even].map((t) => (batchId ? { ...t, batchId } : t))
+      const own = get().tabs.filter((t) => t.pathId === p.id)
+      if (opts.keepPlaces && own.length === count) return own.map((t) => stamp({ ...t, lengthMM, heightMM }))
+      const kept = own.filter((t) => t.manual).map((t) => ({ ...t, lengthMM, heightMM }))
+      const even = tabsAlong(p.id, count, tabOutline(p), lengthMM, heightMM)
+      for (const k of kept) {
+        if (even.length === 0) break
+        const gap = (t: number) => { const dt = Math.abs(t - k.t); return Math.min(dt, 1 - dt) }
+        let best = 0
+        for (let i = 1; i < even.length; i++) if (gap(even[i].t) < gap(even[best].t)) best = i
+        even.splice(best, 1)
+      }
+      return [...kept, ...even].map(stamp)
     })
     set({ tabs: [...existing, ...newTabs] })
     // Tab edits join the paths' Tabs step while it is the LATEST one — and only when it

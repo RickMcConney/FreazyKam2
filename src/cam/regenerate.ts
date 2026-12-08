@@ -1,9 +1,21 @@
-import { isWorkCancelled } from '../workers/workerClient'
+import { isWorkCancelled, cancelWork } from '../workers/workerClient'
 import { useToolpathStore, refsPathId, beginDerivedBatch, endDerivedBatch, type AnyOperation } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
 import { useSimStore } from '../store/simStore'
 import { useUIStore } from '../store/uiStore'
-import { generateOperation, showGenNotes } from './opJob'
+import { generateOperation, showGenNotes, inlayJobKey } from './opJob'
+
+// THE NEWEST AUTOMATIC REGENERATE OF AN OPERATION WINS, AND THE ONES BEFORE IT ARE DROPPED.
+// A field that publishes as it is typed (the stock's thickness: '1', then '15') asks for a
+// generation per keystroke. The pool serializes them per op, so each ran to the end in turn
+// and each landed `done` — and every landing set the simulator off on a program the next
+// one was about to replace: a slow 3D Profile restarted the 3D carve once per keystroke.
+// So a newer regenerate terminates the older one's job (cancelWork) and the older one's
+// write is refused even if it was still on the main thread (`superseded`). Its catch sees
+// WORK_CANCELLED and leaves the status to the newer run, which already set it 'generating'.
+// Only automatic regenerates are tracked: a form's own Generate is never cut short here.
+const latestRun = new Map<string, number>()
+let runSeq = 0
 
 // The automatic regeneration — an edit to a path, a tab, a start reference or the undo
 // history made an operation stale and nobody clicked Generate. What it runs is exactly
@@ -16,6 +28,12 @@ export async function regenerateOperation(opId: string): Promise<void> {
   // rather than marked generating with nothing to generate it.
   if (!useToolStore.getState().tools.some((t) => t.id === op.toolId)) return
 
+  const run = ++runSeq
+  const earlier = latestRun.has(opId)
+  latestRun.set(opId, run)
+  if (earlier) cancelWork(op.type === 'inlay' ? inlayJobKey(op) : opId)
+  const superseded = () => latestRun.get(opId) !== run
+
   updateOperation(opId, { status: 'generating' })
   // An inlay's generation writes its linked half too, so that half is generating as well —
   // and if this fails, it has to be settled with it rather than left `generating` forever.
@@ -24,12 +42,12 @@ export async function regenerateOperation(opId: string): Promise<void> {
   if (partner) updateOperation(partner.id, { status: 'generating' })
 
   try {
-    const { notes } = await generateOperation(opId)
+    const { notes } = await generateOperation(opId, { superseded })
     showGenNotes(notes)
   } catch (err) {
     // A cancelled regenerate is not a failure: abortGeneration has already settled the
     // op's status, and the state it was computing against is gone.
-    if (isWorkCancelled(err)) return
+    if (isWorkCancelled(err) || superseded()) return
     const msg = err instanceof Error ? err.message : 'Generation failed'
     setError(opId, msg)
     if (partner) setError(partner.id, msg)
@@ -37,6 +55,8 @@ export async function regenerateOperation(opId: string): Promise<void> {
     // path silently broke an operation that was already generated. The status bar is the
     // only place the user will see it.
     useUIStore.getState().showStatus(`${op.name}: ${msg}`, 'error')
+  } finally {
+    if (!superseded()) latestRun.delete(opId)
   }
 }
 
