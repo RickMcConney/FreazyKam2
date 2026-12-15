@@ -25,7 +25,8 @@ export function ToolPicker({ id, tools, value, onChange, none, emptyText, label 
   tools: Tool[]                                // the tools this form can use
   value: string
   onChange: (id: string) => void
-  none?: { value: string; label: string }      // a "no tool" choice ahead of the tools
+  // "No tool" — or any other choice that is not a tool — listed ahead of the tools.
+  none?: { value: string; label: string } | { value: string; label: string }[]
   emptyText?: string                           // shown, disabled, when there is no tool to pick
   label?: (t: Tool) => string
 }) {
@@ -56,7 +57,7 @@ export function ToolPicker({ id, tools, value, onChange, none, emptyText, label 
       <select id={id} value={value} disabled={tools.length === 0 && !none} className={selectCls}
         onChange={(e) => { if (e.target.value === BROWSE) setBrowsing(true); else pick(e.target.value) }}>
         {tools.length === 0 && !none && <option value="">{emptyText ?? 'No suitable tool — add one in the Tool Library'}</option>}
-        {none && <option value={none.value}>{none.label}</option>}
+        {none && [none].flat().map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}
         {others.length > 0 ? (<>
           {mine.length > 0 && (
             <optgroup label={MY_TOOLS}>{mine.map((t) => <option key={t.id} value={t.id}>{text(t)}</option>)}</optgroup>

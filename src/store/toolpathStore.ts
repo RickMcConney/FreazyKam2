@@ -182,7 +182,8 @@ export interface VCarveOperation extends BaseOperation {
 }
 
 export interface VCarveClearing {
-  /** The end mill. */
+  /** The end mill — or the V-bit itself (the same id as `vbitToolId`), which then clears the
+   *  whole floor in its own op, with no clearing half: see `clearsWithVbit`. */
   toolId: string
   /** The V-bit — on both halves, since the clearing half's own `toolId` is the end mill. */
   vbitToolId: string
@@ -201,6 +202,11 @@ export interface VCarveClearing {
   /** The end mill enters each pass on a ramp/helix instead of plunging. Absent = on, which
    *  is how every op was cut before the option existed. */
   rampIn?: boolean
+}
+
+/** A flat-bottomed V-carve whose V-bit clears the floor itself: one op, no tool change. */
+export function clearsWithVbit(op: VCarveOperation): boolean {
+  return !!op.clearing && !op.clearPass && op.clearing.toolId === op.clearing.vbitToolId
 }
 
 /** The other half of a flat-bottomed V-carve: same batch, same boundary, other phase. */

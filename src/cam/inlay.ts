@@ -56,6 +56,9 @@ export interface InlayParams {
   // the floor's outline (the walls) and stops. A flat-bottomed V-carve's option: where a
   // floor is narrower than the end mill, those loops are most of the V-bit's time.
   vFloorSkipRest?: boolean
+  // Flat-bottomed V-carve only: there is no end mill, so the V-bit's loops clear the WHOLE
+  // floor rather than what a cutter of the roughing tool's radius would miss.
+  vFloorAll?: boolean
   // Female, exact floor only (the flat-bottomed V-carve): how the end mill clears the floor.
   // Absent → 'raster', which every inlay keeps — see `strategy` in insideClear.
   floorStrategy?: FloorStrategy
@@ -760,6 +763,7 @@ function segmentClearOf(a: Pt2, b: Pt2, hole: Pt2[]): boolean {
 }
 
 function vFloorFinish(
+  // endmillR: Infinity = no end mill ran, so the whole floor is the V-bit's to clear.
   floorRings: ClipPath[], keepOutDs: string[], halfWidthMM: number, endmillR: number,
   stepMM: number, depthMM: number, safeZ: number,
   // false: the wall lap only — the floor the end mill missed is left standing.
@@ -794,7 +798,7 @@ function vFloorFinish(
   // the rest, and a link stays down only if it keeps out of them too.
   let missed: { outer: ClipPath; holes: ClipPath[] }[] = []
   try {
-    const reach = inflatePathsD(inflatePathsD(floor, -endmillR, JoinType.Round, EndType.Polygon, 2, 6), endmillR, JoinType.Round, EndType.Polygon, 2, 6)
+    const reach = !Number.isFinite(endmillR) ? [] : inflatePathsD(inflatePathsD(floor, -endmillR, JoinType.Round, EndType.Polygon, 2, 6), endmillR, JoinType.Round, EndType.Polygon, 2, 6)
     const raw = differenceD(floor, reach, FillRule.NonZero, 6).filter((r) => r.length >= 3)
     missed = raw.filter((r) => area(r) > 0).map((outer) => ({ outer, holes: [] as ClipPath[] }))
     for (const h of raw.filter((r) => area(r) < 0)) {
@@ -832,7 +836,9 @@ function vFloorFinish(
     type Node = { ring: Pt2[]; kids: Node[] }
     const root: Node = { ring: pieceRing, kids: [] }
     let prev: Node[] = [root]
-    for (let k = 1; k < 400; k++) {
+    // Ends when the inset is empty; the bound only has to outlast the widest floor a V-bit
+    // is asked to clear by itself (at 400 a fine step stopped 20 mm in from the wall).
+    for (let k = 1; k < 20000; k++) {
       // Outer loops AND the loops round the holes — the latter are walls of the cleared
       // ground as much as the former.
       const live = inflatePathsD([piece, ...holes], -k * step, JoinType.Miter, EndType.Polygon, 2, 6)
@@ -1265,7 +1271,7 @@ async function insideClear(
         protrusionDs.map((iD) => growProtrusion(iD, halfWidthMM)).filter((x): x is string => !!x).flatMap((x) => toClipRings(x)),
         FillRule.NonZero, 6,
       )
-      pushAll(vcarveSegs, vFloorFinish(floorRings, plugDs, halfWidthMM, roughTool.diameterMM / 2,
+      pushAll(vcarveSegs, vFloorFinish(floorRings, plugDs, halfWidthMM, params.vFloorAll ? Infinity : roughTool.diameterMM / 2,
         params.vFloorStepMM ?? DEFAULT_V_FLOOR_STEP_MM, totalDepthMM, params.safeHeightMM ?? 5, !params.vFloorSkipRest))
     } catch (e) { skipTooSmall(e, 'socket floor finish') }
 
@@ -1614,13 +1620,17 @@ export interface FlatVCarveParams {
  * Narrow parts of the shape get no floor and are carved by the V-bit alone, exactly as an
  * ordinary V-carve would carve them.
  *
+ * With `endmill` null the V-bit clears the whole floor itself: its floor loops
+ * (vFloorFinish) cover all of it, so a small area needs no tool change. That is one
+ * operation, the 'vbit' half; the end mill's is empty.
+ *
  * The two tools are two operations, so each call returns ONE tool's passes: `only` says
  * which. A shape (or region) entirely too narrow for a floor gives the end mill nothing —
  * an empty result, not an error.
  */
 export async function generateFlatVCarve(
   d: string,
-  endmill: Tool,
+  endmill: Tool | null,
   vbit: Tool,
   params: FlatVCarveParams,
   only: 'endmill' | 'vbit',
@@ -1637,15 +1647,16 @@ export async function generateFlatVCarve(
     stepDownMM: params.stepDownMM, stepoverPercent: params.stepoverPercent,
     glueLineMM: 0, clearanceMM: 0, islandDs: params.islandDs,
     rampIn: params.rampIn, safeHeightMM: params.safeHeightMM,
-    vFloorStepMM: params.vFloorStepMM, vFloorSkipRest: params.skipVFloor,
+    vFloorStepMM: params.vFloorStepMM, vFloorSkipRest: !!endmill && params.skipVFloor, vFloorAll: !endmill,
     floorStrategy: params.floorStrategy,
   }
+  if (!endmill && only === 'endmill') return []
   const out: MotionSegment[] = []
   const boundaries = boundariesOf(d, splitRegions(d), params.islandDs)
   let lastErr: unknown = null
   for (const { boundaryD, islandDs } of boundaries) {
     try {
-      const r = await insideClear(boundaryD, islandDs, endmill, vbit, inlayParams, [], true, only)
+      const r = await insideClear(boundaryD, islandDs, endmill ?? vbit, vbit, inlayParams, [], true, only)
       pushAll(out, only === 'endmill' ? r.endmillSegs : r.vbitSegs)
     } catch (e) {
       if (boundaries.length === 1 || !(e instanceof GeometryTooSmallError)) throw e

@@ -16,6 +16,14 @@ V-carving makes letters look hand-carved, with sharp corners and pointed serifs.
 
 The cut hit **Max Depth**. Raise it.
 
+## Only a centre line where the shape is wide?
+
+The shape is wider than the bit cuts at **Max Depth**. Pick a **Clearing Tool**:
+
+- **Same V-bit — no tool change**: the V-bit clears the floor too. Best for small areas.
+  A wider **V-bit Stepover** is faster but leaves higher ridges.
+- **An end mill**: quicker on large areas. You change tools once.
+
 ## "Could not compute V-Carve"?
 
 A letter is open or crosses itself. Try another font, or merge letters with

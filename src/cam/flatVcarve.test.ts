@@ -27,9 +27,10 @@ const NX = Math.round(W / RES) + 1, NY = Math.round(H / RES) + 1
 
 /** Lower a height map by every cutting move, sampled along its length (arcs chorded). */
 function carve(h: Float64Array, segs: MotionSegment[], tool: Tool) {
-  const R = tool.diameterMM / 2
   const stamp = (x: number, y: number, z: number) => {
     if (z >= 0) return
+    // A cone cuts nothing past where it leaves the surface.
+    const R = tool.type === 'endmill' ? tool.diameterMM / 2 : Math.min(tool.diameterMM / 2, -z * TAN)
     for (let j = Math.max(0, Math.floor((y - R) / RES)); j <= Math.min(NY - 1, Math.ceil((y + R) / RES)); j++)
       for (let i = Math.max(0, Math.floor((x - R) / RES)); i <= Math.min(NX - 1, Math.ceil((x + R) / RES)); i++) {
         const d = Math.hypot(i * RES - x, j * RES - y)
@@ -177,5 +178,44 @@ describe('the V-bit floor clearing of a flat-bottomed V-carve', () => {
     const coarse = cutLength(await generateFlatVCarve(BAND, EM, VB, { ...BP, vFloorStepMM: 0.3 }, 'vbit'))
     expect(coarse).toBeLessThan(fine * 0.7)
     expect(coarse).toBeGreaterThan(fine * 0.3)
+  })
+})
+
+// "Same V-bit" as the clearing tool: no end mill, so the bit's loops take the whole floor.
+describe('a V-carve whose V-bit clears the floor itself', () => {
+  const step = 0.15
+
+  it('leaves the same flat-bottomed shape with no end mill at all, the island standing', async () => {
+    const vb = await generateFlatVCarve(OUTER, null, VB, { ...P, vFloorStepMM: step }, 'vbit')
+    const { overcut, uncutShare } = score([[vb, VB]])
+    expect(overcut).toBeLessThan(0.05)
+    expect(uncutShare).toBeLessThan(0.005)
+  })
+
+  it('clears the floor even if told to skip what an end mill would miss — there is no end mill', async () => {
+    const vb = await generateFlatVCarve(OUTER, null, VB, { ...P, vFloorStepMM: step, skipVFloor: true }, 'vbit')
+    expect(score([[vb, VB]]).uncutShare).toBeLessThan(0.005)
+  })
+
+  it('never feeds or rapids below the surface across the island', async () => {
+    const vb = await generateFlatVCarve(OUTER, null, VB, { ...P, vFloorStepMM: step }, 'vbit')
+    const reach = IR + D * TAN - 0.02
+    for (let i = 1; i < vb.length; i++) {
+      const a = vb[i - 1], b = vb[i]
+      if (a.z > -D + 1e-6 || b.z > -D + 1e-6) continue
+      const L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2
+      const t = L2 ? Math.max(0, Math.min(1, ((CX - a.x) * (b.x - a.x) + (CY - a.y) * (b.y - a.y)) / L2)) : 0
+      expect(Math.hypot(a.x + t * (b.x - a.x) - CX, a.y + t * (b.y - a.y) - CY)).toBeGreaterThan(reach)
+    }
+  })
+
+  it('clears a wide floor to its middle at the finest step', async () => {
+    const S = 60, sq = `M 0 0 L ${S} 0 L ${S} ${S} L 0 ${S} Z`
+    const vb = await generateFlatVCarve(sq, null, VB, { ...P, maxDepthMM: 2, islandDs: [], vFloorStepMM: 0.05 }, 'vbit')
+    expect(Math.min(...vb.filter((s) => !s.rapid).map((s) => Math.hypot(s.x - S / 2, s.y - S / 2)))).toBeLessThan(0.2)
+  })
+
+  it('gives the end mill nothing to do', async () => {
+    expect(await generateFlatVCarve(OUTER, null, VB, P, 'endmill')).toEqual([])
   })
 })

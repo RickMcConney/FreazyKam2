@@ -1,7 +1,7 @@
 import type { HoleSpec } from './drill'
 import { perfLog } from '../debug'
 import { runInWorkerFor, WORK_CANCELLED } from '../workers/workerClient'
-import { useToolpathStore, withPending, type StepDownStamp } from '../store/toolpathStore'
+import { clearsWithVbit, useToolpathStore, withPending, type StepDownStamp } from '../store/toolpathStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { useWorkpieceStore, rapidRateMmMin } from '../store/workpieceStore'
@@ -283,7 +283,17 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
     // `maxDepthMM` caps the TOTAL) — that convention is load-bearing for the male-inlay
     // path, so the conversion from "depth below the start surface" happens here.
     const zStartMM = -startZMM
-    if (op.clearing) {
+    if (op.clearing && clearsWithVbit(op)) {
+      // FLAT-BOTTOMED BY THE V-BIT ALONE: one op, one tool, no end mill. The bit is the op's
+      // own tool — the ids inside `clearing` only say that it clears for itself.
+      const result = await runInWorkerFor(opId, 'generateFlatVCarve', path.d, null, tool, {
+        angleDeg: op.angleDeg, maxDepthMM: op.maxDepthMM, islandDs,
+        stepDownMM: op.maxDepthMM, stepoverPercent: op.clearing.stepoverPercent,
+        safeHeightMM, startZMM, vFloorStepMM: op.clearing.vFloorStepMM,
+      }, 'vbit')
+      setSegments(opId, result.segments, builtWith)
+      notes.push(...result.notes)
+    } else if (op.clearing) {
       // FLAT-BOTTOMED: this op is one half — the end mill's floor or the V-bit's walls —
       // and generates only that half. Both halves read the same settings, so they agree.
       const { clearing } = op
