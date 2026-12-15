@@ -5,7 +5,9 @@ import { useState, useEffect, useMemo } from 'react'
 import { NumericInput } from '../../components/NumericInput'
 import { NUMERIC_HINT } from '../../components/parseNumeric'
 import { ICON } from '../../theme'
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, Spline } from 'lucide-react'
+import { createModelOutline } from '../../tools/pathToolActions'
+import { useUIStore } from '../../store/uiStore'
 import { useToolStore, type PassDirection } from '../../store/toolStore'
 import { type Profile3dOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
@@ -206,13 +208,14 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
           onChange={(e) => {
             const v = e.target.value
             if (v.startsWith('path:')) setForm((f) => ({ ...f, boundary: 'path', boundaryPathId: v.slice(5) }))
-            else setForm((f) => ({ ...f, boundary: v as 'model' | 'outline' | 'stock' }))
+            else setForm((f) => ({ ...f, boundary: v as 'model' | 'outline' | 'outlineInside' | 'stock' }))
           }}
           className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500"
         >
           <option value="model">Model box</option>
           {/* A depth map's outline is its box: only an STL has one of its own. */}
           {(!isDepthMap || form.boundary === 'outline') && <option value="outline">Model outline</option>}
+          <option value="outlineInside">Inside model outline</option>
           <option value="stock">Stock</option>
           {boundaryPaths.map((p) => (
             <option key={p.id} value={`path:${p.id}`}>{p.name}</option>
@@ -228,10 +231,23 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
             ? 'Cuts down to the model\'s base all round it, the tool running its radius past the model\'s box so the sides come out clean.'
             : form.boundary === 'outline'
               ? 'Cuts down to the model\'s base all round it, the tool running its radius past the model\'s own outline seen from above — a round model is cut round, not square.'
+            : form.boundary === 'outlineInside'
+              ? 'The tool\'s edge stays inside the model\'s outline seen from above, so it never runs down the steep side — profile round the outline with a 2D Profile afterwards.'
             : form.boundary === 'stock'
               ? 'Cuts down to the model\'s base all round it, the tool running its radius past the stock\'s edge.'
               : 'The tool stays inside; around the model it cuts down to the model\'s base.'}
         </p>
+        {form.boundary === 'outlineInside' && !!selectedPath?.stlSrc && (
+          <button type="button"
+            title="Adds the model's outline as a closed path, ready for a 2D Profile round the outside."
+            onClick={() => {
+              const r = createModelOutline(selectedPath)
+              useUIStore.getState().showStatus('error' in r ? r.error : `Added ${r.paths[0].name} — profile it outside to cut the sides`, 'error' in r ? 'error' : 'info')
+            }}
+            className="w-full mt-1 flex items-center justify-center gap-1.5 py-1 text-body rounded border transition-colors bg-gray-50 dark:bg-neutral-900 border-gray-400 dark:border-neutral-700 text-gray-700 dark:text-neutral-300 hover:text-gray-900 dark:hover:text-neutral-100">
+            <Spline size={ICON.sm} />Make Outline Path
+          </button>
+        )}
         {form.boundary === 'path' && !boundaryPaths.some((p) => p.id === form.boundaryPathId) && (
           <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
             <AlertCircle size={10} className="shrink-0" /> Pick a path

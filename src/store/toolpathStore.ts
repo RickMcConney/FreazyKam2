@@ -287,9 +287,11 @@ export interface Profile3dOperation extends BaseOperation {
   finishStrategy?: 'raster' | 'waterline'
   /** Where the cut may go — the tool's edge stays inside. Unset or 'model': the model's own
    *  box, as before boundaries existed. 'outline': an STL's silhouette seen from above
-   *  (cam/stlOutline), each tool running its radius past it. 'path': the closed path
+   *  (cam/stlOutline), each tool running its radius past it. 'outlineInside': the same
+   *  outline with each tool's EDGE kept inside it, so the steep side is left for a 2D
+   *  profile to cut. 'path': the closed path
    *  `boundaryPathId`. */
-  boundary?: 'model' | 'outline' | 'stock' | 'path'
+  boundary?: 'model' | 'outline' | 'outlineInside' | 'stock' | 'path'
   boundaryPathId?: string
   /** How far below the stock top the model's highest point sits. Unset: at the top. */
   modelTopMM?: number

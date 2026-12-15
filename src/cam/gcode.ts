@@ -303,7 +303,7 @@ function opDesc(op: AnyOperation): string {
   if (op.type === 'profile3d') {
     // An op saved before waterline existed has no strategy: it is a raster.
     const strategy = op.finishStrategy === 'waterline' ? 'waterline' : 'raster'
-    const boundary = op.boundary === 'stock' ? ' · stock boundary' : op.boundary === 'path' ? ' · path boundary' : ''
+    const boundary = op.boundary === 'stock' ? ' · stock boundary' : op.boundary === 'path' ? ' · path boundary' : op.boundary === 'outlineInside' ? ' · inside outline' : ''
     return `3D ${strategy} · ${op.stepoverPercent}% stepover · ${op.maxDepthMM}mm max depth${boundary}`
   }
   return ''

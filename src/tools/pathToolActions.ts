@@ -24,6 +24,8 @@ import { DEFAULT_TRACE, type TraceParams, type TraceResult } from './imageTrace'
 import { loadImageLuminance } from '../io/imageLuminance'
 import { runInWorkerFor } from '../workers/workerClient'
 import { traceColors } from './traceColors'
+import { tabOutline } from '../cam/stlOutline'
+import { ringToD } from '../shapes/polyOps'
 
 /** A path tool's answer: what it added, or why it added nothing — said in the form's words. */
 export type ToolResult = { paths: ImportedPath[] } | { error: string }
@@ -253,4 +255,30 @@ export async function createTrace(source: ImportedPath, params: TraceParams, job
   store.setPathsVisible([source.id], false)
   store.setSelectedIds(newPaths.map((p) => p.id))
   return { paths: newPaths }
+}
+
+// ─── Model outline ─────────────────────────────────────────────────────────────
+
+/**
+ * An STL model's outline seen from above (cam/stlOutline — the silhouette its tabs and the
+ * 3D Profile's outline boundaries use) as an ordinary closed path, so the steep side left
+ * by a 3D Profile kept inside it can be cut with a 2D Profile. Plain geometry: it does not
+ * follow the model if the model is moved later. The silhouette errs OUTWARD by a fraction of
+ * a millimetre, never in, so a profile outside it never cuts into the model. Selected.
+ */
+export function createModelOutline(model: ImportedPath): ToolResult {
+  if (!model.stlSrc || !model.stlModelBounds) return { error: 'Only an STL model has an outline of its own' }
+  const rings = tabOutline(model)
+    .map((r) => {
+      const [a, b] = [r[0], r[r.length - 1]]
+      return r.length > 1 && a[0] === b[0] && a[1] === b[1] ? r.slice(0, -1) : r
+    })
+    .filter((r) => r.length >= 3)
+  if (rings.length === 0) return { error: `Could not read the outline of ${model.name}` }
+  const newPath: ImportedPath = {
+    id: uid('path-outline'), name: `${model.name} outline`,
+    d: rings.map((r) => ringToD(r, true)).join(' '), visible: true, color: nextPathColor(),
+  }
+  usePathsStore.getState().applyPathEdit({ add: [newPath], selectAfter: [newPath.id], label: 'Model outline' })
+  return { paths: [newPath] }
 }
