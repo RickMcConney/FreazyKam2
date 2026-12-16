@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { generateFlatVCarve } from './inlay'
+import { generateFlatVCarve, generateInlayFemale } from './inlay'
 import { generateVCarve } from './vcarve'
+import { flattenPath } from './pathFlattener'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
 
@@ -217,5 +218,39 @@ describe('a V-carve whose V-bit clears the floor itself', () => {
 
   it('gives the end mill nothing to do', async () => {
     expect(await generateFlatVCarve(OUTER, null, VB, P, 'endmill')).toEqual([])
+  })
+})
+
+describe('a V-bit clearing its own floor, at corners tighter than its wall band', () => {
+  const VB90: Tool = { ...VB, vbitAngleDeg: 90 }
+  const R = 2.4
+  // 40 × 30 with 2.4 mm corners, chorded as a traced region is.
+  const rounded = 'M ' + [[40 - R, R, -90], [40 - R, 30 - R, 0], [R, 30 - R, 90], [R, R, 180]].flatMap(([cx, cy, a0]) =>
+    Array.from({ length: 7 }, (_, i) => {
+      const a = ((a0 + i * 15) * Math.PI) / 180
+      return `${(cx + R * Math.cos(a)).toFixed(4)} ${(cy + R * Math.sin(a)).toFixed(4)}`
+    })).join(' L ') + ' Z'
+  const run = (d: string) => generateFlatVCarve(d, null, VB90,
+    { angleDeg: 90, maxDepthMM: 2, islandDs: [], stepDownMM: 2, stepoverPercent: 30, safeHeightMM: 5, vFloorStepMM: 0.15 }, 'vbit')
+  const plunges = (segs: MotionSegment[]) => segs.filter((s, i) => i > 0 && !s.rapid && segs[i - 1].rapid).length
+
+  it('goes down once, for the floor lap and the floor loops joined, never at each rounded corner', async () => {
+    expect(flattenPath(rounded, 0.05)).toHaveLength(1)
+    expect(plunges(await run(rounded))).toBe(1)
+  })
+
+  // The inlay's socket is the same carve with its runs as made — not joined (vcarveRuns), which
+  // would tidy the stubs away and hide that the band carve had gone back to making them.
+  it('is carved without a stub at any rounded corner to begin with', async () => {
+    const { vbitSegs } = await generateInlayFemale(rounded, EM, VB90,
+      { angleDeg: 90, pocketDepthMM: 2, stepDownMM: 2, stepoverPercent: 30, glueLineMM: 0, clearanceMM: 0, islandDs: [], safeHeightMM: 5, vFloorStepMM: 0.15 })
+    // The floor lap and the loops where the end mill can't reach. A stub a corner makes it 11.
+    expect(plunges(vbitSegs)).toBe(7)
+  })
+
+  it('still runs up into every sharp corner, which the floor lap cannot form', async () => {
+    const segs = await run('M 0 0 L 40 0 L 40 30 L 0 30 Z')
+    for (const [x, y] of [[0, 0], [40, 0], [40, 30], [0, 30]])
+      expect(segs.some((s) => !s.rapid && Math.hypot(s.x - x, s.y - y) < 0.05 && s.z > -0.05)).toBe(true)
   })
 })

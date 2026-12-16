@@ -1092,6 +1092,48 @@ function planRingLink(
   return span <= ceiling && isTravelSafe(from, to, travelObstacles) ? [to] : null
 }
 
+/**
+ * The link `from` → `to` at depth `z`, ridden over whatever floor is already finished.
+ *
+ * The step onto the NEXT ring is a cut: stock lies ahead of the tool from its first move. A
+ * link across rings already cut is not — it took the tool 8 mm over a logo's finished floor
+ * at full depth, square across the contour lines, and dragging a cutter back over its own
+ * floor marks it. So the stretch `cutPathsAtDepth`'s motion has cleared under the whole tool
+ * goes MICRO_LIFT_MM up as a `travel` move, and only the rest is cut at feed: the rule of
+ * `emitCutTransition`, with its length test replaced by what the link actually crosses.
+ * A ride shorter than the tool's radius is not worth the lift, and stays a plain move.
+ *
+ * The cleared ground is worked out on a grid round this one link, from the cuts that reach
+ * it, so a pocket with no such link pays nothing.
+ */
+function emitRingLink(segs: MotionSegment[], from: Pt2, to: Pt2, z: number, toolDiameterMM: number, safeZ: number) {
+  const r = toolDiameterMM / 2
+  const len = Math.hypot(to[0] - from[0], to[1] - from[1])
+  let t = 0
+  if (r > 0 && len > r) {
+    const cell = r / 20
+    const x0 = Math.min(from[0], to[0]) - r - cell, x1 = Math.max(from[0], to[0]) + r + cell
+    const y0 = Math.min(from[1], to[1]) - r - cell, y1 = Math.max(from[1], to[1]) + r + cell
+    const cleared = new SweptArea(x0, y0, x1, y1, cell)
+    for (let i = 1; i < segs.length; i++) {
+      const a = segs[i - 1], b = segs[i]
+      if (b.rapid || b.travel || b.arc || Math.abs(a.z - z) > 1e-6 || Math.abs(b.z - z) > 1e-6) continue
+      if (Math.max(a.x, b.x) + r < x0 || Math.min(a.x, b.x) - r > x1 || Math.max(a.y, b.y) + r < y0 || Math.min(a.y, b.y) - r > y1) continue
+      cleared.add([a.x, a.y], [b.x, b.y], r)
+    }
+    t = cleared.clearedFraction(from, to, r)
+  }
+  const liftZ = Math.min(safeZ, z + MICRO_LIFT_MM)
+  if (t * len > r && liftZ > z) {
+    const stop: Pt2 = t >= 1 ? to : [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]
+    segs.push({ x: from[0], y: from[1], z: liftZ, rapid: false, travel: true })
+    segs.push({ x: stop[0], y: stop[1], z: liftZ, rapid: false, travel: true })
+    segs.push({ x: stop[0], y: stop[1], z, rapid: false })
+    if (t >= 1) return
+  }
+  segs.push({ x: to[0], y: to[1], z, rapid: false })
+}
+
 // Emit a sequence of closed contour rings at depth `z`, linking consecutive rings
 // with a rapid-at-depth when the direct travel is safe, lifting only when it isn't.
 // Each ring's start vertex is rotated to minimise travel from the previous endpoint.
@@ -1179,7 +1221,8 @@ export function emitLinkedContourRings(
       ? planRingLink(lastPos, [sx, sy], toolDiameterMM, leadLength(ring, toolDiameterMM), travelObstacles)
       : null
     const emitLink = () => {
-      for (const p of linkPath ?? []) segs.push({ x: p[0], y: p[1], z, rapid: false })
+      let at = lastPos
+      for (const p of linkPath ?? []) { if (at) emitRingLink(segs, at, p, z, toolDiameterMM, safeZ); at = p }
     }
 
     if (rampDistMM !== undefined) {

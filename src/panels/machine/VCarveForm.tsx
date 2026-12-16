@@ -14,11 +14,12 @@ import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefault
 import { usePathsStore } from '../../store/pathsStore'
 import { useSelectedPathsInOrder } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
-import { includedAngleDeg, isVCutter, tipBallRadiusMM, toolProfileHeightMM, toolRadiusAtHeight } from '../../cam/geom'
+import { includedAngleDeg, isVCutter, tipBallRadiusMM, toolProfileHeightMM, toolRadiusAtHeight, zPasses } from '../../cam/geom'
 import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from './containment'
 import { reviseGroupBatch } from './reviseBatch'
+import { clearingFirst } from '../operationsOrder'
 import { useRegionPicking } from './useRegionPicking'
-import { VCARVE_TOOL_TYPES, vcarveFormDefaults, FLOOR_STRATEGIES, FLOOR_STRATEGY_NOTES } from './opDefaults'
+import { DEFAULT_CARVE_FINISH_MM, VCARVE_TOOL_TYPES, vcarveFormDefaults, FLOOR_STRATEGIES, FLOOR_STRATEGY_NOTES } from './opDefaults'
 
 interface VCarveFormState {
   toolId: string
@@ -39,6 +40,14 @@ interface VCarveFormState {
   floorStrategy: FloorStrategy
   /** The end mill ramps into each pass instead of plunging. */
   rampIn: boolean
+  /** The V-bit steps down instead of taking the whole depth at once. Stored on the op as
+   *  `carveStepMM` (0 = off) and `carveStepAuto`. */
+  carveSteps: boolean
+  carveStepMM: number
+  carveStepManual: boolean
+  /** FINISHING PASS — stored on the op as `carveFinishMM` (0 = off). */
+  carveFinish: boolean
+  carveFinishMM: number
 }
 
 
@@ -90,11 +99,18 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
           stepoverPercent: editOp.clearing?.stepoverPercent ?? 40,
           vFloorClear: !editOp.clearing?.skipVFloor,
           vFloorStepMM: editOp.clearing?.vFloorStepMM ?? DEFAULT_V_FLOOR_STEP_MM,
-          floorStrategy: editOp.clearing?.floorStrategy ?? 'raster',
+          // Absent on a carve an end mill already clears means raster, what it was cut with.
+          // With no end mill there is no strategy to keep, and adding one starts on Auto.
+          floorStrategy: editOp.clearing?.floorStrategy ?? (editOp.clearing && !clearsWithVbit(editOp) ? 'raster' : 'auto'),
           rampIn: editOp.clearing?.rampIn ?? true,
+          carveSteps: (editOp.carveStepMM ?? 0) > 0,
+          carveStepMM: (editOp.carveStepMM ?? 0) > 0 ? editOp.carveStepMM! : seedStepDownMM(tools.find((t) => t.id === editOp.toolId)),
+          carveStepManual: (editOp.carveStepMM ?? 0) > 0 && !editOp.carveStepAuto,
+          carveFinish: (editOp.carveFinishMM ?? 0) > 0,
+          carveFinishMM: (editOp.carveFinishMM ?? 0) > 0 ? editOp.carveFinishMM! : DEFAULT_CARVE_FINISH_MM,
         }
       // A new op starts on the auto step-down, as every form's does (src/panels/CLAUDE.md).
-      : { ...mergeWithDefaults(load('vcarve'), vcarveFormDefaults(defaultTool, thicknessMM, endmills[0]), tools), startFrom: { mode: 'auto' as const }, stepDownManual: false }
+      : { ...mergeWithDefaults(load('vcarve'), vcarveFormDefaults(defaultTool, thicknessMM, endmills[0]), tools), startFrom: { mode: 'auto' as const }, stepDownManual: false, carveStepManual: false }
     const clearToolId = base.clearToolId === CLEAR_SELF ? CLEAR_SELF : base.clearToolId && endmills.some((t) => t.id === base.clearToolId) ? base.clearToolId : NO_CLEAR
     return { ...base, toolId: pickToolId(base.toolId, vbits), clearToolId }
   })
@@ -139,9 +155,18 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
   // The width the V-bit cuts at the flat depth: anything wider gets a floor from the end mill.
   const flatWidthMM = selectedTool ? 2 * toolRadiusAtHeight(selectedTool, form.maxDepthMM) : 0
 
+  // Where the bit's cone reaches its full diameter. Deeper, the toolpath counts on a slope the
+  // bit does not have (a taper's reach is its Max Z, which has its own warning).
+  const coneDepthMM = selectedTool?.type === 'vbit' ? selectedTool.diameterMM / 2 / Math.tan((angleDeg / 2) * (Math.PI / 180)) : Infinity
+
+  const autoCarveStepMM = autoFeedEnabled && selectedTool ? effectiveStepDownMM(selectedTool, form.carveStepMM, form.maxDepthMM) : null
+  const carvePassCount = zPasses(form.maxDepthMM - (form.carveFinish ? form.carveFinishMM : 0),
+    form.carveStepManual ? form.carveStepMM : autoCarveStepMM ?? form.carveStepMM).length + (form.carveFinish ? 1 : 0)
+
   function handleToolChange(toolId: string) {
     const t = tools.find((x) => x.id === toolId)
-    if (t) setForm((f) => ({ ...f, toolId }))
+    // A step-down chosen for one cutter is not one for another (src/panels/CLAUDE.md).
+    if (t) setForm((f) => ({ ...f, toolId, carveStepMM: seedStepDownMM(t), carveStepManual: false }))
   }
 
   function up<K extends keyof VCarveFormState>(k: K, v: VCarveFormState[K]) {
@@ -213,6 +238,8 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
           vFloorStepMM: form.vFloorStepMM,
         } : undefined,
         stepDownManual: form.stepDownManual,
+        carveStepMM: form.carveSteps ? form.carveStepMM : 0, carveStepAuto: form.carveSteps && !form.carveStepManual,
+        carveFinishMM: form.carveFinish ? form.carveFinishMM : 0,
       },
       items: [...clearItems, ...vbitItems],
       session, editOp, dropIds,
@@ -268,9 +295,50 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
             Exceeds tool Max Z ({fmtLen(selectedTool.maxDepthMM, units)})
           </p>
         )}
+        {selectedTool && form.maxDepthMM > coneDepthMM + 1e-3 && (
+          <p className="text-label text-amber-600 dark:text-amber-500 flex items-start gap-1 mt-0.5">
+            <AlertCircle size={10} className="shrink-0 mt-0.5" />
+            <span>
+              Deeper than this bit's cone: it is at its full {fmtLen(selectedTool.diameterMM, units)} width
+              {' '}{fmtLen(coneDepthMM, units, 2)} down. Anywhere the carve goes deeper, the walls won't come out
+              as shown. Use {fmtLen(coneDepthMM, units, 2)} or less, or a wider bit.
+            </span>
+          </p>
+        )}
         <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
           Cuts at most {fmtLen(selectedTool ? 2 * toolRadiusAtHeight(selectedTool, form.maxDepthMM) : 0, units)} wide at full depth.
         </p>
+      </div>
+      {/* The V-bit's own passes; the end mill's step-down is with its other settings below. */}
+      <div>
+        <CheckRow id="vcarve-steps" checked={form.carveSteps} onChange={(v) => up('carveSteps', v)}
+          label="Step Down" hint="carve in several passes" />
+        {form.carveSteps && (
+          <>
+            <StepDownField label="V-bit Step Down" stepDownMM={form.carveStepMM} onStep={(v) => up('carveStepMM', v)} minMM={0.1}
+              autoMM={autoCarveStepMM} manual={form.carveStepManual} onManual={(v) => up('carveStepManual', v)} />
+            <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+              {carvePassCount > 1
+                ? `Up to ${carvePassCount} passes, for deep carves in hard wood or on a light machine. Each cuts only what the last one left, so shallow parts are cut once.`
+                : 'One pass reaches Max Depth at this step down.'}
+            </p>
+          </>
+        )}
+      </div>
+      <div>
+        <CheckRow id="vcarve-finish-pass" checked={form.carveFinish} onChange={(v) => up('carveFinish', v)}
+          label="Finishing Pass" hint="one last light pass" />
+        {form.carveFinish && (
+          <>
+            <LengthInput id="vcarve-finish-pass-mm" valueMM={form.carveFinishMM} minMM={0.05} maxMM={3} stepMM={0.05}
+              onChangeMM={(v) => up('carveFinishMM', v)} />
+            <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+              The carve first stops {fmtLen(form.carveFinishMM, units, 2)} short of its depth, leaving
+              {' '}{fmtLen(form.carveFinishMM * Math.sin((angleDeg / 2) * (Math.PI / 180)), units, 2)} on the walls. One
+              pass over the whole shape then takes that off.
+            </p>
+          </>
+        )}
       </div>
       {clearSelf && vFloorStepField('the floor')}
       {clearTool && (
@@ -314,25 +382,10 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
   )
 }
 
-/**
- * Put every clearing half straight before its V-bit half. A new batch is created in that
- * order already; this is for clearing switched ON in an edit, whose new ops
- * `reviseBatchPaths` adds after the batch's last member — behind the walls they must
- * precede. One reorder, and only when something is out of place.
- */
+/** Put a V-carve batch's clearing halves ahead of its V-bit halves — see `clearingFirst`.
+ *  One reorder, and only when something is out of place. */
 function clearHalvesFirst() {
   const s = useToolpathStore.getState()
-  const ops = s.operations
-  const at = new Map(ops.map((o, i) => [o.id, i]))
-  const partnerOf = new Map<string, string>()
-  for (const o of ops) {
-    if (o.type !== 'vcarve' || !o.clearPass) continue
-    const p = vcarvePartner(o, ops)
-    if (p && at.get(p.id)! < at.get(o.id)!) partnerOf.set(o.id, p.id)
-  }
-  if (partnerOf.size === 0) return
-  const out = ops.filter((o) => !partnerOf.has(o.id)).flatMap((o) => [
-    ...ops.filter((c) => partnerOf.get(c.id) === o.id), o,
-  ])
-  s.reorderOperations(out)
+  const out = clearingFirst(s.operations)
+  if (out !== s.operations) s.reorderOperations(out)
 }

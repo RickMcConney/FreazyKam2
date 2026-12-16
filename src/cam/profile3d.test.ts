@@ -1408,3 +1408,91 @@ describe('cut direction: mixed, climb or conventional', () => {
     })
   })
 })
+
+describe('Ramp In — a 3D pass enters stock on a slope along its own cut', () => {
+  const ROUGHED: Partial<Profile3dParams> = {
+    ...SUNK, roughingRadiusMM: 3, roughingStepoverPercent: 50, roughingStepDownMM: 2, roughingStockAllowanceMM: 0.3, roughingToolId: 'r',
+  }
+  const key = (s: MotionSegment) => `${s.x},${s.y},${s.z},${s.rapid},${!!s.travel}`
+  /** How deep each feed straight down goes into stock still standing under the middle of the
+   *  tool — the program carved in order, so a drop through air beside a wall is none. */
+  const plunges = (segs: MotionSegment[], rougher: Tool | null) => {
+    // The tool may enter beside the model's box, so the grid runs 8 mm past it (all shifted).
+    const c = 0.4, off = 8, n = Math.round((W + 2 * off) / c) + 1
+    const stock = new Float32Array(n * n)
+    let t = rougher ?? BALL
+    const deep: number[] = []
+    for (let i = 1; i < segs.length; i++) {
+      const a = { ...segs[i - 1], x: segs[i - 1].x + off, y: segs[i - 1].y + off }, b = { ...segs[i], x: segs[i].x + off, y: segs[i].y + off }
+      if (b.toolChange) t = BALL
+      if (b.rapid || b.travel) continue
+      if (a.x === b.x && a.y === b.y && b.z < a.z) {
+        let top = -Infinity
+        for (let j = Math.max(0, Math.ceil((b.y - 1.5) / c)); j <= Math.min(n - 1, Math.floor((b.y + 1.5) / c)); j++)
+          for (let k = Math.max(0, Math.ceil((b.x - 1.5) / c)); k <= Math.min(n - 1, Math.floor((b.x + 1.5) / c)); k++) {
+            const d = Math.hypot(k * c - b.x, j * c - b.y)
+            if (d <= 1.5) top = Math.max(top, stock[j * n + k] - toolProfileHeightMM(t, d))
+          }
+        const bite = Math.min(a.z, top) - b.z
+        // A one-hand row can be a single sample at the boundary: down and straight back up,
+        // with no cut to ramp along.
+        if (bite > 0.25 && !segs[i + 1]?.rapid) deep.push(bite)
+      }
+      carveGrid(stock, n, c, swept([a, b]), t)
+    }
+    return deep
+  }
+  const FLAT: Tool = { ...BALL, id: 'flat', type: 'endmill' }
+  const rougherOf = (over: Partial<Profile3dParams>) => !over.roughingRadiusMM ? null : over.roughingFlat ? FLAT : BALL
+  const CASES: [string, Tool, Partial<Profile3dParams>][] = [
+    ['ball, no roughing', BALL, SUNK],
+    ['ball after ball roughing', BALL, ROUGHED],
+    ['end mill roughing', BALL, { ...ROUGHED, roughingFlat: true }],
+    ['climb rows', BALL, { ...ROUGHED, roughingDirection: 'climb' }],
+    ['waterline', BALL, { ...ROUGHED, finishStrategy: 'waterline' }],
+  ]
+
+  for (const [name, tool, over] of CASES) {
+    it(`${name}: nothing is plunged into stock any more`, { timeout: 30000 }, () => {
+      expect(plunges(run(tool, over), rougherOf(over)).length).toBeGreaterThan(0)      // what it is for
+      const segs = run(tool, { ...over, rampIn: true })
+      expect(plunges(segs, rougherOf(over))).toEqual([])
+      expect(segs.some((s) => s.feedScale === 0.5)).toBe(true)
+    })
+
+    it(`${name}: everything but the entries is cut exactly as without it`, () => {
+      // The cuts themselves, in order: every move of the plunging program but its drops.
+      const plain = run(tool, over)
+      const isDrop = (s: MotionSegment, i: number, all: MotionSegment[]) =>
+        i > 0 && !s.rapid && s.x === all[i - 1].x && s.y === all[i - 1].y && s.z < all[i - 1].z
+      const ramped = run(tool, { ...over, rampIn: true })
+      expect(ramped.filter((s, i, all) => !s.feedScale && !isDrop(s, i, all)).map(key))
+        .toEqual(plain.filter((s, i, all) => !isDrop(s, i, all)).map(key))
+    })
+
+    it(`${name}: no ramp cuts into the model`, () => {
+      const segs = run(tool, { ...over, rampIn: true })
+      let worst = -Infinity
+      for (let i = 1; i < segs.length; i++) {
+        const a = segs[i - 1], b = segs[i]
+        if (!b.feedScale) continue
+        for (const t of [0.25, 0.5, 0.75, 1]) {
+          const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t
+          for (let dx = -3; dx <= 3; dx += 0.25) {
+            const px = x + dx
+            if (px < 0 || px > W || y < 0 || y > W) continue
+            // Every tool here is a Ø6 ball but the end mill rougher, flat to its rim.
+            const under = over.roughingFlat ? 0 : toolProfileHeightMM(BALL, Math.abs(dx))
+            worst = Math.max(worst, GROOVE(px, y) - 1 - (z + under))
+          }
+        }
+      }
+      expect(worst).toBeLessThan(0.02)
+    })
+  }
+
+  it('unset, every move is the plunging one', () => {
+    expect(run(BALL, { ...ROUGHED, rampIn: undefined })).toEqual(run(BALL, ROUGHED))
+    expect(run(BALL, ROUGHED).some((s) => s.feedScale)).toBe(false)
+  })
+})

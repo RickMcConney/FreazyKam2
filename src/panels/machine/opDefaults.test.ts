@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { savedProfileFor, profileSaveKeys, PROFILE_KEY, profileSideKey, profile3dSettingsOf, profile3dOpFields } from './opDefaults'
+import { savedProfileFor, profileSaveKeys, PROFILE_KEY, profileSideKey, profile3dSettingsOf, profile3dOpFields, profile3dFormDefaults } from './opDefaults'
 import type { Profile3dOperation } from '../../store/toolpathStore'
 import type { ImportedPath } from '../../store/pathsStore'
 import type { Tool } from '../../store/toolStore'
@@ -103,6 +103,12 @@ describe('a 3D Profile\'s cut direction', () => {
     const fields = profile3dOpFields(settings, PATH, TOOL, TOOL)
     expect(fields.finishDirection).toBe('mixed')
     expect(fields.roughingDirection).toBe('mixed')
+  })
+
+  it('reopens an op saved before Ramp In with it off — it plunged — while a new one starts ramping', () => {
+    expect(profile3dSettingsOf(OLD).rampIn).toBe(false)
+    expect(profile3dSettingsOf({ ...OLD, rampIn: true }).rampIn).toBe(true)
+    expect(profile3dFormDefaults(TOOL, 12, '').rampIn).toBe(true)
   })
 
   it('keeps the finish and the roughing independent, and drops the roughing\'s with the roughing', () => {

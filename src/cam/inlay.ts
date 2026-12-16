@@ -7,6 +7,8 @@ import { generatePocket } from './pocket'
 import type { PocketParams } from './pocket/shared'
 import { estimateMinutes } from './sharedLineProfile'
 import { generateVCarve } from './vcarve'
+import { inDepthPasses, type DepthPasses } from './depthPasses'
+import { joinVCarveRuns } from './vcarveRuns'
 import { inflatePathsD, differenceD, intersectD, FillRule, JoinType, EndType } from 'clipper2-ts'
 import { applyCornerTreatment } from '../tools/cornerTreatment'
 import { polylineToD } from '../shapes/polyOps'
@@ -1230,6 +1232,8 @@ async function insideClear(
         // The exact floor's lap (vFloorFinish, below) runs the tip round the floor's outline,
         // which is where this band's skeleton sits at the cap: cut it once, not twice.
         skipCapped: exactFloor,
+        // Only when the floor loops run: with them off, nothing else clears a corner's floor.
+        bandFloorEdgeD: params.vFloorSkipRest ? undefined : vcarveIslandD ?? undefined,
       }))
     } catch (e) { skipTooSmall(e, 'socket wall V-carve') }
 
@@ -1260,6 +1264,7 @@ async function insideClear(
           angleDeg: params.angleDeg, maxDepthMM: wallCapMM,
           islandDs: bandD ? [] : [iD], safeHeightMM: params.safeHeightMM,
           skipCapped: exactFloor,
+          bandFloorEdgeD: params.vFloorSkipRest ? undefined : islandVCarveOuterD,
         }))
       } catch (e) { skipTooSmall(e, 'protrusion wall V-carve') }
     }
@@ -1606,6 +1611,8 @@ export interface FlatVCarveParams {
   // How the end mill clears the floor. Absent → 'raster', as every op saved before the
   // choice existed was cut.
   floorStrategy?: FloorStrategy
+  // The V-BIT's passes (cam/depthPasses); the end mill has its own step-down. Absent = one.
+  passes?: DepthPasses
 }
 
 /**
@@ -1651,7 +1658,7 @@ export async function generateFlatVCarve(
     floorStrategy: params.floorStrategy,
   }
   if (!endmill && only === 'endmill') return []
-  const out: MotionSegment[] = []
+  let out: MotionSegment[] = []
   const boundaries = boundariesOf(d, splitRegions(d), params.islandDs)
   let lastErr: unknown = null
   for (const { boundaryD, islandDs } of boundaries) {
@@ -1667,12 +1674,18 @@ export async function generateFlatVCarve(
   if (only === 'vbit' && out.length === 0)
     throw (lastErr ?? new GeometryTooSmallError('V-Carve: the shape is too small for the selected tools'))
 
+  // The V-bit's bands, laps and loops as one path wherever it can stay down.
+  if (only === 'vbit') {
+    const wg = wallGeom(vbit, params.angleDeg)
+    out = joinVCarveRuns(out, wg.tanHalf, wg.tipR, params.safeHeightMM ?? 5)
+  }
+
   // Down onto the surface the carve starts from. Moves at safe height (and tool-change
   // markers) stay where they are; everything below it is relative to the start surface.
   const dz = params.startZMM ?? 0
-  if (dz === 0) return out
   const safeZ = params.safeHeightMM ?? 5
-  return out.map((s) => s.toolChange || s.z >= safeZ - 1e-9 ? s : { ...s, z: s.z + dz })
+  const placed = dz === 0 ? out : out.map((s) => s.toolChange || s.z >= safeZ - 1e-9 ? s : { ...s, z: s.z + dz })
+  return only === 'vbit' ? inDepthPasses(placed, params.passes, dz, safeZ) : placed
 }
 
 // ─── Male plug ────────────────────────────────────────────────────────────────

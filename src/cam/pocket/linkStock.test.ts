@@ -75,6 +75,47 @@ describe('a pocket never moves into stock it has not cut, except at feed', () =>
   })
 })
 
+describe('a link from ring to ring never drags the cutter over finished floor', () => {
+  const R = TOOL.diameterMM / 2
+  /** The longest stretch of one cutting move, in mm, over ground the cuts before it had
+   *  cleared under the WHOLE tool — ACROSS their lines. The far side of a hair-thin ring comes
+   *  back along its own line (within 0.3 mm of it all the way), which marks nothing new. */
+  const longestDrag = (segs: MotionSegment[]) => {
+    const area = new SweptArea(-5, -5, 205, 145, 0.15)
+    const cut: [Pt2, Pt2][] = []
+    const offLine = (a: Pt2, b: Pt2) => Array.from({ length: 21 }, (_, k) => {
+      const x = a[0] + ((b[0] - a[0]) * k) / 20, y = a[1] + ((b[1] - a[1]) * k) / 20
+      return Math.sqrt(cut.reduce((m, [p, q]) => Math.min(m, ptSegDistSq(x, y, p[0], p[1], q[0], q[1])), Infinity))
+    }).some((gap) => gap > 0.3)
+    let worst = 0
+    for (let i = 1; i < segs.length; i++) {
+      const a = segs[i - 1], b = segs[i]
+      if (b.rapid || b.travel || a.z !== b.z) continue
+      const from: Pt2 = [a.x, a.y], to: Pt2 = [b.x, b.y], len = Math.hypot(b.x - a.x, b.y - a.y)
+      const t = area.clearedFraction(from, to, R)
+      if (t * len > worst && offLine(from, to)) worst = t * len
+      area.add(from, to, R)
+      cut.push([from, to])
+    }
+    return worst
+  }
+  // Three arms meeting: the rings split into branches, so the cut comes back across floor.
+  const ARMS = 'M 80 10 L 120 10 L 120 60 L 170 100 L 145 130 L 100 92 L 55 130 L 30 100 L 80 60 Z'
+
+  it('a contour pocket lifts over it, and still never rides into stock', { timeout: 30000 }, () => {
+    for (const [name, d, islandDs] of [['arms', ARMS, []], ['ovals', OVAL, ISLANDS]] as [string, string, string[]][]) {
+      for (const stepoverPercent of [20, 30, 45]) {
+        const segs = generatePocket(d, TOOL, params({ strategy: 'contour', stepoverPercent, islandDs }))
+        const label = `${name} ${stepoverPercent}%`
+        // A slanting step onto the NEXT ring starts out over cleared floor, so not zero:
+        // 4.5 mm at most here, against 12–19 mm dragged by the ovals before links rode.
+        expect(longestDrag(segs), label).toBeLessThan(TOOL.diameterMM)
+        expect(`${label}: ${hits(segs).length}`).toBe(`${label}: 0`)
+      }
+    }
+  })
+})
+
 describe('the hop from one depth level to the next', () => {
   it('rides over the floor the level above cut, never into stock, in every strategy', { timeout: 60000 }, () => {
     // Between levels the tool micro-lifts over the floor just cut instead of retracting
@@ -117,5 +158,30 @@ describe('SweptArea — the ground a pass has cleared', () => {
     // A link that turns off the row at x = 40 is clear up to about there and no further.
     // A link turning straight off the row leaves cut ground within a fraction of a radius.
     expect(area.clearedFraction([40, 20], [40, 35], 3) * 15).toBeLessThan(1)
+  })
+})
+
+describe('a ball nose never rapids down onto the ridges its passes left', () => {
+  const BALL: Tool = { ...TOOL, id: 'ball', type: 'ballnose' }
+  const D = 'M 20 20 L 120 20 L 120 90 L 20 90 Z'
+  // The check slims the tool by 1.5 cells, so a ridge is only seen on a fine grid.
+  const ballHits = (segs: MotionSegment[]) =>
+    findRapidGouges(asProgram(segs), [{ toolDiameterMM: 6, toolBallNose: true, spindleRpm: 18000, fluteCount: 2 }], STOCK, 0.15)
+
+  it('a fine pocket started on a coarse one\'s floor enters without hitting a ridge, in every strategy', { timeout: 60000 }, () => {
+    for (const strategy of ['raster', 'contour', 'hybrid'] as const) {
+      const coarse = generatePocket(D, BALL, params({ strategy, stepoverPercent: 50, rampIn: true, depthMM: 3, stepDownMM: 3 }))
+      const fine = generatePocket(D, BALL, params({ strategy, stepoverPercent: 15, rampIn: true, depthMM: 1, stepDownMM: 1, startZMM: -3 }))
+      expect(`${strategy}: ${ballHits([...coarse, ...fine]).length}`).toBe(`${strategy}: 0`)
+      // The last millimetre onto the floor is fed, wherever on it the tool comes down.
+      fine.forEach((s, i) => {
+        if (s.rapid && i > 0 && s.z < fine[i - 1].z) expect(s.z).toBeGreaterThanOrEqual(-3 + 1 - 1e-9)
+      })
+    }
+  })
+
+  it('an end mill\'s floor is flat, and its entries are left as they were', () => {
+    const segs = generatePocket(D, TOOL, params({ strategy: 'contour', rampIn: true, depthMM: 1, stepDownMM: 1, startZMM: -3 }))
+    expect(segs.some((s, i) => s.rapid && i > 0 && s.z === -3 && segs[i - 1].z > -3)).toBe(true)
   })
 })

@@ -84,6 +84,14 @@ function lineMessages(raw: string, lineIdx: number, segIdx: number, out: SimMess
   }
 }
 
+/** Where the program starts cutting with a tool — its first included — at `segIdx`, the
+ *  first move made with it. A new operation with the same tool is not one. */
+export interface ToolStart {
+  name: string
+  segIdx: number
+  lineIdx: number
+}
+
 export interface ParsedGcode {
   lines: string[]
   segments: SimSegment[]
@@ -95,6 +103,8 @@ export interface ParsedGcode {
   warnings: string[]
   // Operator messages in program order (see SimMessage).
   messages: SimMessage[]
+  // Where each tool comes into use, in program order (see ToolStart).
+  toolStarts: ToolStart[]
   // Units the PROGRAM is written in, from its own G20/G21 — the first one wins, since
   // that is the modal declaration every start block makes. Everything above is converted
   // to mm regardless (the heightfield, the cut trail and the tool position all assume mm);
@@ -266,6 +276,22 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
   let absolute = true // G90 (default) vs G91 incremental distance mode
   const warnings = new Set<string>()
   const messages: SimMessage[] = []
+  // Tools are told apart by NAME and diameter, not by the shape in `toolStates`: an upcut
+  // and a compression of one size are the same shape and still a change at the machine.
+  const toolStarts: ToolStart[] = []
+  const toolKeys: string[] = []     // beside toolStarts: what makes each one a different tool
+  let toolsNamed = false            // the program names its tools in comments
+  let tWord: number | undefined     // the last T, which M6 loads
+  const useTool = (key: string, name: string, lineIdx: number) => {
+    if (key === toolKeys[toolKeys.length - 1]) return
+    // Named, then changed again before it moved: it was never used.
+    if (toolStarts[toolStarts.length - 1]?.segIdx === segs.length) {
+      toolStarts.pop(); toolKeys.pop()
+      if (key === toolKeys[toolKeys.length - 1]) return
+    }
+    toolKeys.push(key)
+    toolStarts.push({ name, segIdx: segs.length, lineIdx })
+  }
   let toolDiameterMM = 3.0
   let toolVbitHalfAngleTan: number | undefined
   let toolTipRadiusMM: number | undefined
@@ -334,6 +360,9 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
         // The name rides on the same line as `dia` (ours, and most CAM's tool comments).
         const helix = fluteHelixFromName(raw)
         toolHelix = helix === 'up' ? undefined : helix
+        const name = raw.match(/^\s*[;(]?\s*(?:(?:Tool|Roughing|Finishing):)?\s*(.*?)(?:\s+tip Ø\S+)?\s+dia\s/i)?.[1] || `Ø${toolDiameterMM} mm`
+        toolsNamed = true
+        useTool(`${name}|${toolDiameterMM}`, name, li)
       }
 
       // Parse V-bit half-angle tangent: "; vbit-angle:30.0" (half-angle in degrees)
@@ -381,7 +410,7 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
     let wI: number | undefined, wJ: number | undefined, wR: number | undefined
     let gm: number | undefined
     let g20 = false, g21 = false, g90 = false, g91 = false
-    let g18or19 = false, g90dot1 = false, g41or42 = false, g4 = false, g38 = false, hasM = false
+    let g18or19 = false, g90dot1 = false, g41or42 = false, g4 = false, g38 = false, hasM = false, m6 = false
     // Words whose axis values are ARGUMENTS, not a destination (as machine/resume.ts reads
     // them): G10 and G92 set an offset, G28/G30 go home through a point, G53 moves in MACHINE
     // coordinates. Read as a move in the modal G0/G1, a post's `G53 G0 Z-5` end block was a
@@ -413,7 +442,8 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
           if (gm === undefined && v >= 0 && v <= 3) gm = v
           break
         }
-        case 0x6d: /* m */ hasM = true; break
+        case 0x6d: /* m */ hasM = true; if (v === 6) m6 = true; break
+        case 0x74: /* t */ tWord = v; break
         case 0x66: /* f */ if (wF === undefined) wF = v; break
         case 0x73: /* s */ if (wS === undefined) wS = v; break
         case 0x78: /* x */ if (wX === undefined) wX = v; break
@@ -425,6 +455,8 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
       }
     }
     if (wordCount === 0) continue
+    // Another CAM's program, with no tool comments: the change is M6 and the tool its T.
+    if (m6 && !toolsNamed && tWord !== undefined) useTool(`T${tWord}`, `T${tWord}`, li)
 
     if (g20) {
       unitScale = MM_PER_INCH
@@ -553,7 +585,7 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
   if (limits) cumT = applyPlan(segs, arcRadius, arcIdOf, stopBefore, limits)
   markFeedLinks(segs)
 
-  return { lines: rawLines, segments: segs, totalTimeS: cumT, toolStates, warnings: [...warnings], messages, units: programUnits }
+  return { lines: rawLines, segments: segs, totalTimeS: cumT, toolStates, warnings: [...warnings], messages, toolStarts: toolStarts.filter((t) => t.segIdx < segs.length), units: programUnits }
 }
 
 // Re-time every move by the machine's planner, stamping its speed profile on it.
@@ -656,6 +688,18 @@ export function messagesReached(
     else hi = mid
   }
   return lo
+}
+
+/**
+ * Where a step back or forward from `t` lands: the nearest of `points` (ascending) that way,
+ * else the start or the end of the run. `graceS` is how far past a point still counts as
+ * being AT it when stepping back — playback has always run on a little by the second click,
+ * and without it every click returned to the same point.
+ */
+export function stepTime(points: number[], t: number, dir: 1 | -1, totalTimeS: number, graceS = 0): number {
+  const EPS = 1e-6
+  if (dir > 0) return points.find((p) => p > t + EPS) ?? totalTimeS
+  return [...points].reverse().find((p) => p < t - EPS - graceS) ?? 0
 }
 
 export function interpolatePos(

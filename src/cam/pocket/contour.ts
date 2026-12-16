@@ -1,4 +1,4 @@
-import {   type Pt2 } from '../pathFlattener'
+import { ptSegDist, type Pt2 } from '../pathFlattener'
 import { type PocketPlan, type PocketPlanner, buildOffsetLevels, compoundFinishRings, emitLinkedContourRings, growRing } from './shared'
 
 // Which end of the offset family the cut opens at.
@@ -13,6 +13,47 @@ import { type PocketPlan, type PocketPlanner, buildOffsetLevels, compoundFinishR
 // has cleared material on its outer side and takes exactly one stepover. Opening at the
 // medial axis instead would slot full width into the middle of the annulus.
 export type ContourOrder = 'innermost' | 'outermost'
+
+const perimeterOf = (ring: Pt2[]) =>
+  ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + Math.hypot(q[0] - p[0], q[1] - p[1]) }, 0)
+
+/**
+ * Leave out the specks an offset family ends in where its sides converge, when the rings
+ * around them already clear the spot.
+ *
+ * Where three walls meet, the last inset can be a triangle a fraction of a millimetre
+ * across. Cut innermost-first, each is a ramp down, a wiggle and a lift before the real ring
+ * beside it — three of them opened a logo's floor — for stock the next ring out takes anyway.
+ *
+ * Measured, not assumed: no point of the speck, inside included, may lie further than the
+ * tool's radius from a ring that stays (an interior point is at most perimeter/2π from the
+ * speck's own outline). Over about half stepover the middle really is out of reach, and the
+ * ring stays. Only rings shorter than the tool's diameter are asked: a longer one, covered or
+ * not, opens the middle so the next ring does not cut full width along it.
+ */
+export function dropCoveredSpecks(inner: Pt2[][], finish: Pt2[][], toolRadius: number): Pt2[][] {
+  const perims = inner.map(perimeterOf)
+  const isSpeck = perims.map((p) => p < 2 * toolRadius)
+  if (!isSpeck.includes(true)) return inner
+  const staying = [...inner.filter((_, i) => !isSpeck[i]), ...finish]
+  const distToStaying = (x: number, y: number) => {
+    let best = Infinity
+    for (const r of staying) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      best = Math.min(best, ptSegDist(x, y, r[j][0], r[j][1], r[i][0], r[i][1]))
+    }
+    return best
+  }
+  return inner.filter((ring, i) => {
+    if (!isSpeck[i]) return true
+    const reach = toolRadius - perims[i] / (2 * Math.PI) - 0.02   // 0.02: the rings' own flattening
+    return !ring.every(([x, y], k) => {
+      const [nx, ny] = ring[(k + 1) % ring.length]
+      // Every point of an edge is within a quarter of it of an end or its middle.
+      const slack = Math.hypot(nx - x, ny - y) / 4
+      return distToStaying(x, y) + slack <= reach && distToStaying((x + nx) / 2, (y + ny) / 2) + slack <= reach
+    })
+  })
+}
 
 export const makeContourPlanner = (order: ContourOrder): PocketPlanner =>
   (boundary, islands, tool, params): PocketPlan | null => {
@@ -33,7 +74,7 @@ export const makeContourPlanner = (order: ContourOrder): PocketPlanner =>
   // Cut innermost rings first, finishing ring last for a clean wall finish — or, for an
   // already-cleared surround, straight down the family from the outside in.
   const innerRings = order === 'innermost'
-    ? levels.slice(1).reverse().flat()
+    ? dropCoveredSpecks(levels.slice(1).reverse().flat(), finishRings, toolRadius)
     : levels.slice(1).flat()
 
   // Obstacles for travel-safety checks: the finishing rings bound the tool zone.

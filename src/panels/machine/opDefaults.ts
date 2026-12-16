@@ -56,6 +56,9 @@ export const DEFAULT_TAB_RAMP_DEG = 15
 // everywhere on the wall, past the tool's deflection and the depth passes' step lines,
 // light enough to leave a clean wall.
 export const DEFAULT_FINISH_PASS_MM = 0.3
+// A V-carve's is measured in depth: what it takes off the wall is this × sin(half the angle),
+// so 0.3 is 0.15 mm on a 60° bit.
+export const DEFAULT_CARVE_FINISH_MM = 0.3
 
 export function profileFormDefaults(defaultTool: Tool | undefined, thicknessMM: number) {
   return {
@@ -167,6 +170,12 @@ export function vcarveFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
     floorStrategy: 'auto' as FloorStrategy,
     // The end mill ramps into each pass — what the clearing did before it was a choice.
     rampIn: true,
+    // The V-bit takes the whole depth in one pass, and no finishing pass, unless asked.
+    carveSteps: false,
+    carveStepMM: seedStepDownMM(defaultTool),
+    carveStepManual: false,
+    carveFinish: false,
+    carveFinishMM: DEFAULT_CARVE_FINISH_MM,
     // Deliberately not carried over from the saved defaults — see PocketForm.
     startFrom: { mode: 'auto' } as StartFrom,
   }
@@ -342,6 +351,7 @@ export interface Profile3dSettings {
   roughingDirection: PassDirection
   /** 0 = off: only ground at the stock top is skipped. */
   skipFlatTolMM: number
+  rampIn: boolean
 }
 
 /** What "Skip finished top" turns on at: a mesh's flat face is often a few hundredths of a
@@ -371,6 +381,7 @@ export function profile3dFormDefaults(defaultTool: Tool | undefined, thicknessMM
     finishDirection: 'mixed' as PassDirection,
     roughingDirection: 'mixed' as PassDirection,
     skipFlatTolMM: 0,
+    rampIn: true,
   }
 }
 
@@ -401,6 +412,8 @@ export function profile3dSettingsOf(op: Profile3dOperation): Profile3dSettings {
     finishDirection: op.finishDirection ?? 'mixed',
     roughingDirection: op.roughingDirection ?? 'mixed',
     skipFlatTolMM: op.skipFlatTolMM ?? 0,
+    // An op saved before the option plunged, and reopens saying so.
+    rampIn: op.rampIn ?? false,
   }
 }
 
@@ -438,6 +451,7 @@ export function profile3dOpFields(form: Profile3dSettings, path: ImportedPath, f
     finishDirection: form.finishDirection,
     roughingDirection: hasRoughing ? form.roughingDirection : undefined,
     skipFlatTolMM: form.skipFlatTolMM > 0 ? form.skipFlatTolMM : undefined,
+    rampIn: form.rampIn,
   } satisfies Partial<Profile3dOperation>
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { toolRuns, toolChangeCount, groupedByTool, sameOrder, reorderedFor, groupBySheet } from './operationsOrder'
+import { toolRuns, toolChangeCount, groupedByTool, sameOrder, reorderedFor, groupBySheet, clearingFirst } from './operationsOrder'
 import type { AnyOperation } from '../store/toolpathStore'
 
 // Only id + toolId matter to the ordering maths; the rest satisfies PocketOperation.
@@ -139,5 +139,36 @@ describe('groupBySheet', () => {
   it('omits empty sheets and keeps an op whose sheet is not in the layout, last', () => {
     const ops = [op('z1', 'A'), op('y1', 'A')]
     expect(groupBySheet(ops, sheetOf, ['x', 'y'], key).map((g) => g.key)).toEqual(['y', 'z'])
+  })
+})
+
+describe('clearingFirst — a V-carve batch clears every region before the V-bit goes in', () => {
+  const half = (id: string, clearPass: boolean, batchId = 'b'): AnyOperation => ({
+    ...op(id, clearPass ? 'EM' : 'VB'), type: 'vcarve', batchId, pathId: `p${id.slice(1)}`,
+    angleDeg: 60, maxDepthMM: 2, clearPass: clearPass || undefined,
+    clearing: { toolId: 'EM', vbitToolId: 'VB', stepDownMM: 1, stepoverPercent: 40 },
+  } as unknown as AnyOperation)
+  const c = (n: number, b?: string) => half(`c${n}`, true, b)
+  const v = (n: number, b?: string) => half(`v${n}`, false, b)
+
+  it('clearing switched on over a finished batch costs one tool change, not two per region', () => {
+    const out = clearingFirst([v(1), v(2), v(3), c(1), c(2), c(3)])
+    expect(ids(out)).toBe('c1 c2 c3 v1 v2 v3')
+    expect(toolChangeCount(out)).toBe(1)
+  })
+
+  it('a project saved region by region, and a region added later, come out the same way', () => {
+    expect(ids(clearingFirst([c(1), v(1), c(2), v(2)]))).toBe('c1 c2 v1 v2')
+    expect(ids(clearingFirst([c(1), c(2), v(1), v(2), c(3), v(3)]))).toBe('c1 c2 c3 v1 v2 v3')
+  })
+
+  it('moves nothing else, and never mixes two batches', () => {
+    const out = clearingFirst([op('a', 'A'), v(1), op('x', 'X'), c(1), v(2, 'other'), c(2, 'other')])
+    expect(ids(out)).toBe('a c1 v1 x c2 v2')
+  })
+
+  it('hands back the same array when the order is already right', () => {
+    const ops = [c(1), c(2), v(1), v(2)]
+    expect(clearingFirst(ops)).toBe(ops)
   })
 })

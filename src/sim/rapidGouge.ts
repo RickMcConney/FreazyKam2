@@ -38,16 +38,48 @@ const MAX_AXIS = 4096
 /** Removal below this is grid noise, not a rapid in the stock. */
 export const RAPID_GOUGE_MIN_MM = 0.1
 
+type Stock = { widthMM: number; heightMM: number; thicknessMM: number; orgX: number; orgY: number }
+
 /**
  * Every G0 in `segments` that cut more than RAPID_GOUGE_MIN_MM into the stock. Segment Z
  * must be TOP-referenced (0 = stock top), as simStore holds it; X/Y are program
  * coordinates, `orgX/orgY` the origin's offset into the stock.
  */
 export function findRapidGouges(
-  segments: SimSegment[], toolStates: ToolState[],
-  stock: { widthMM: number; heightMM: number; thicknessMM: number; orgX: number; orgY: number },
-  cellMM?: number,
+  segments: SimSegment[], toolStates: ToolState[], stock: Stock, cellMM?: number,
 ): RapidGouge[] {
+  const scan = scanRapidGouges(segments, toolStates, stock, cellMM)
+  for (;;) { const r = scan.next(); if (r.done) return r.value }
+}
+
+/** How much of the main thread one slice of the check may hold. */
+const SLICE_MS = 8
+
+/**
+ * `findRapidGouges` a slice at a time, for a check that runs beside something on screen: in
+ * one go it is seconds on a long program, and it froze the 3D view part way through carving
+ * the very program just loaded. Null once `stale` says nobody wants the answer any more.
+ */
+export async function findRapidGougesInSlices(
+  segments: SimSegment[], toolStates: ToolState[], stock: Stock, stale: () => boolean, cellMM?: number,
+): Promise<RapidGouge[] | null> {
+  const scan = scanRapidGouges(segments, toolStates, stock, cellMM)
+  for (;;) {
+    const until = performance.now() + SLICE_MS
+    do {
+      const r = scan.next()
+      if (r.done) return r.value
+    } while (performance.now() < until)
+    await new Promise((go) => setTimeout(go, 0))
+    if (stale()) return null
+  }
+}
+
+/** The check itself, pausing every SCAN_BLOCK moves. */
+const SCAN_BLOCK = 64
+function* scanRapidGouges(
+  segments: SimSegment[], toolStates: ToolState[], stock: Stock, cellMM?: number,
+): Generator<void, RapidGouge[]> {
   const { widthMM: W, heightMM: H, thicknessMM: T } = stock
   if (!(W > 0 && H > 0 && T > 0) || segments.length === 0) return []
   const cell = cellMM ?? Math.max(MIN_CELL_MM, Math.sqrt((W * H) / MAX_SAMPLES))
@@ -63,6 +95,7 @@ export function findRapidGouges(
 
   const out: RapidGouge[] = []
   for (let i = 0; i < segments.length; i++) {
+    if (i % SCAN_BLOCK === SCAN_BLOCK - 1) yield
     const s = segments[i]
     // Wholly above the stock top: touches nothing, whatever kind of move it is.
     if (s.prevZ >= 0 && s.z >= 0) continue

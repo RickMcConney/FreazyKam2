@@ -23,6 +23,7 @@ import { effectiveStepDownMM, trochoidalEngagementFraction } from './feeds'
 import { pocketEngagementFraction } from './pocket/strategyIds'
 import { cornerRadiusMM } from './geom'
 import { resolveStartZForOp } from './startHeight'
+import type { DepthPasses } from './depthPasses'
 import type { GenNote } from './notes'
 import type { MachineRates } from './sharedLineProfile'
 import { FALLBACK_RAPID_MM_MIN } from '../sim/motionPlanner'
@@ -283,13 +284,18 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
     // `maxDepthMM` caps the TOTAL) — that convention is load-bearing for the male-inlay
     // path, so the conversion from "depth below the start surface" happens here.
     const zStartMM = -startZMM
+    // The V-bit's passes; an op without them carves to depth in one.
+    const carvePasses = (vbit: Tool): DepthPasses => ({
+      stepDownMM: (op.carveStepMM ?? 0) > 0 ? stepDown(vbit, op.carveStepMM!, op.maxDepthMM, undefined, !op.carveStepAuto) : 0,
+      finishMM: op.carveFinishMM,
+    })
     if (op.clearing && clearsWithVbit(op)) {
       // FLAT-BOTTOMED BY THE V-BIT ALONE: one op, one tool, no end mill. The bit is the op's
       // own tool — the ids inside `clearing` only say that it clears for itself.
       const result = await runInWorkerFor(opId, 'generateFlatVCarve', path.d, null, tool, {
         angleDeg: op.angleDeg, maxDepthMM: op.maxDepthMM, islandDs,
         stepDownMM: op.maxDepthMM, stepoverPercent: op.clearing.stepoverPercent,
-        safeHeightMM, startZMM, vFloorStepMM: op.clearing.vFloorStepMM,
+        safeHeightMM, startZMM, vFloorStepMM: op.clearing.vFloorStepMM, passes: carvePasses(tool),
       }, 'vbit')
       setSegments(opId, result.segments, builtWith)
       notes.push(...result.notes)
@@ -304,19 +310,19 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       const clear = !!op.clearPass
       const result = await runInWorkerFor(opId, 'generateFlatVCarve', path.d, endmill, vbit, {
         angleDeg: op.angleDeg, maxDepthMM: op.maxDepthMM, islandDs,
-        // Only the end mill steps down; the V-bit's walls are one pass at full depth.
+        // The end mill's. The V-bit's walls are worked out at full depth, and `passes` steps them.
         stepDownMM: clear ? stepDown(endmill, clearing.stepDownMM, op.maxDepthMM, undefined, op.stepDownManual) : op.maxDepthMM,
         stepoverPercent: clearing.stepoverPercent, rampIn: clearing.rampIn ?? true,
         safeHeightMM, startZMM,
         vFloorStepMM: clearing.vFloorStepMM, skipVFloor: clearing.skipVFloor,
-        floorStrategy: clearing.floorStrategy,
+        floorStrategy: clearing.floorStrategy, passes: clear ? undefined : carvePasses(vbit),
       }, clear ? 'endmill' : 'vbit')
       setSegments(opId, result.segments, builtWith)
       notes.push(...result.notes)
     } else {
       const vcarve = await runInWorkerFor(opId, 'generateVCarve', path.d, tool, {
         angleDeg: op.angleDeg, maxDepthMM: op.maxDepthMM + zStartMM, zStartMM, islandDs,
-        startNear: op.entryHint, safeHeightMM,
+        startNear: op.entryHint, safeHeightMM, passes: carvePasses(tool),
       })
       setSegments(opId, vcarve.segments, builtWith)
       notes.push(...vcarve.notes)
@@ -404,6 +410,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       finishDirection: op.finishDirection,
       roughingDirection: op.roughingDirection,
       skipFlatTolMM: op.skipFlatTolMM,
+      rampIn: op.rampIn,
       // An M4 in the post's spindle-on line turns the spindle anticlockwise: climb and
       // conventional swap sides (passHand, cam/spindleHand.ts).
       spindleReverse: spindleReversed,

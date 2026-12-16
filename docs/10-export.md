@@ -25,8 +25,9 @@ the answer immediately beats making you watch four minutes of cutting first. Pre
 | Control | Does |
 |---|---|
 | **Play / Pause** | Or the spacebar |
-| **Reset** | Back to the start |
-| **Seek** | Scrub anywhere in the program |
+| **◀◀** | Back to the previous tool change, then to the start |
+| **▶▶** | On to the next tool change, then to the end |
+| **Seek** | Scrub anywhere in the program. An amber mark shows where each new tool starts; click one to go there |
 | **1× 5× 20× 100×** | Playback speed |
 | **Document icon** | Opens the G-code viewer, which follows along line by line |
 | **×** | Closes the simulator |

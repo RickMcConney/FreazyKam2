@@ -700,7 +700,7 @@ function rebuildHeightfield(refs: SceneRefs) {
   const { widthMM: W, heightMM: H, thicknessMM: T, material, zOrigin } = wp
   // A tile's program goes back to where its window is on the board (cam/tiling).
   const org = programOrigin()
-  const { segments, toolStates } = useSimStore.getState()
+  const { segments, toolStates, toolStarts } = useSimStore.getState()
   refs.simSegments = segments
 
   // A photo v-carve is finished by painting the board and sanding the face back, so
@@ -714,7 +714,7 @@ function rebuildHeightfield(refs: SceneRefs) {
   // program that is playing: with nothing loaded the stock is shown bare, as before.
   const under = segments.length > 0 ? otherSideProgram() : null
   refs.underKey = under ? otherSideKey() : []
-  const hf = new HeightfieldMaterial(W, H, T, segments, toolStates, org.x, org.y, getWoodTexture(material), woodTileMM(material), zOrigin, paintedCuts, MATERIAL_COLORS[material].opacity ?? 1, under)
+  const hf = new HeightfieldMaterial(W, H, T, segments, toolStates, org.x, org.y, getWoodTexture(material), woodTileMM(material), zOrigin, paintedCuts, MATERIAL_COLORS[material].opacity ?? 1, under, toolStarts.map((s) => s.segIdx))
   refs.heightfield = hf
   refs.scene.add(hf.group)
   perfLog(`[heightfield] built ${hf.topZ.length.toLocaleString()} samples @ ${hf.cellMM.toFixed(3)}mm cell`)

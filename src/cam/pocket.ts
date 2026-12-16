@@ -264,7 +264,34 @@ export function generatePocket(
   reportProgress(1)
   const result = _timed('simplifyMotion', () => simplifyMotion(segs, 0.01))
   _perfLog(strategy)
-  return result
+  return tool.type === 'endmill' ? result : landShortOfRidges(result)
+}
+
+/** How far above a floor a round-tipped tool stops rapiding — the 3D Profile's entry
+ *  clearance. Covers the ridges of a ball nose's passes up to about 70% stepover at Ø6. */
+const RIDGE_CLEARANCE_MM = 1
+
+/**
+ * A G0 straight down onto a cut floor, stopped RIDGE_CLEARANCE_MM short and fed the rest.
+ *
+ * Every strategy rapids down to the floor the level above left, and that floor is flat only
+ * under an end mill. A ball nose leaves a ridge between passes (0.44 mm for a Ø6.5 at 50%),
+ * so coming down anywhere but on an old pass ran the tip into one at rapid speed — between
+ * levels, and worst between two pockets, where a finer one starts on a coarser one's floor.
+ * Done here, over the finished motion, so no strategy's own entry can miss it. The stock top
+ * (Z0) has no ridges and is left alone.
+ */
+export function landShortOfRidges(segs: MotionSegment[]): MotionSegment[] {
+  const out: MotionSegment[] = []
+  for (const s of segs) {
+    const p = out[out.length - 1]
+    const down = p && s.rapid && s.x === p.x && s.y === p.y && s.z < p.z && s.z < -1e-6
+    if (!down) { out.push(s); continue }
+    const stop = s.z + RIDGE_CLEARANCE_MM
+    if (stop < p.z) out.push({ ...s, z: stop })
+    out.push({ x: s.x, y: s.y, z: s.z, rapid: false })
+  }
+  return out
 }
 
 // The move from where one depth level ended to where the next one starts. Every level is

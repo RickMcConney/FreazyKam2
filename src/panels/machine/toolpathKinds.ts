@@ -238,6 +238,8 @@ const vcarve: ToolpathKind = {
   settings: {
     toolId: { ...TOOL_ID, description: 'A V-bit or taper; the carve angle is the bit\'s' },
     maxDepthMM: { type: 'number', exclusiveMinimum: 0, description: 'Deepest the carve may go, mm' },
+    carveStepMM: { type: 'number', minimum: 0, description: 'Depth per pass of the V-bit, mm; 0 = the whole depth in one pass' },
+    carveFinishMM: { type: 'number', minimum: 0, description: 'Depth the passes leave for one last full-size pass, mm; 0 = no finishing pass' },
   },
   allowedTools: (tools) => toolsOfType(tools, VCARVE_TOOL_TYPES),
   // The angle is the bit's, never the op's — see VCarveForm.
@@ -249,7 +251,13 @@ const vcarve: ToolpathKind = {
     return {
       tool,
       skipped: r.skipped ? [`${r.skipped} open path(s) — a vcarve needs closed shapes`] : [],
-      settings: { toolId: tool.id, angleDeg: includedAngleDeg(tool), maxDepthMM: s.maxDepthMM ?? base.maxDepthMM, startFrom },
+      settings: {
+        toolId: tool.id, angleDeg: includedAngleDeg(tool), maxDepthMM: s.maxDepthMM ?? base.maxDepthMM,
+        carveStepMM: s.carveStepMM ?? (base.carveSteps ? (tool.id === base.toolId ? base.carveStepMM : seedStepDownMM(tool)) : 0),
+        carveStepAuto: s.carveStepMM === undefined && base.carveSteps,
+        carveFinishMM: s.carveFinishMM ?? (base.carveFinish ? base.carveFinishMM : 0),
+        startFrom,
+      },
       items: groupPathsByContainment(r.closed).map(({ boundary, islands }) => ({
         key: boundary.id, name: `V-Carve: ${boundary.name} (${tool.name})`,
         fields: { pathId: boundary.id, islandIds: islands.map((p) => p.id) },
@@ -452,6 +460,7 @@ const profile3d: ToolpathKind = {
     finishDirection: { type: 'string', enum: ['mixed', 'climb', 'conventional'], description: 'Hand of the finish. mixed = zigzag, both ways, no lift between passes (the default). climb / conventional = every pass the same hand, with a lift and a rapid back to the start of the next pass; a waterline turns its rings to match' },
     roughingDirection: { type: 'string', enum: ['mixed', 'climb', 'conventional'], description: 'Hand of the roughing, as finishDirection', onlyWith: ROUGHING },
     skipFlatTolMM: { type: 'number', minimum: 0, description: 'Skip already-finished area: ground within this of the stock top is treated as done and not cut, by the roughing or the finish (0.05 suits a mesh whose flat top is a few hundredths off true). 0 = off — ground at the stock top itself is always skipped, mm' },
+    rampIn: RAMP_IN,
   },
   allowedTools: (tools) => toolsOfType(tools, PROFILE3D_FINISH_TOOL_TYPES),
   plan(paths, s, ctx) {

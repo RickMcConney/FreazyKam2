@@ -95,6 +95,9 @@ export interface Profile3dParams {
    *  not cut, by either pass — a mesh's flat top is rarely flat to the micron. Unset or 0:
    *  only a tip at or above the stock top is skipped. */
   skipFlatTolMM?: number
+  /** Enter stock on a slope along the cut that follows instead of straight down
+   *  (`PassEmitter.rampEntries`), in both passes. Unset: plunge, as before this existed. */
+  rampIn?: boolean
   /** Holding tabs on the model's outline (cam/profile3dTabs): added to the model, so every
    *  pass leaves them. */
   tabs?: Profile3dTab[]
@@ -501,6 +504,21 @@ function lowUnderTool(src: Float32Array, nx: number, ny: number, { kern, kw, rcX
 
 /** How far above the stock the carve says is left an entry stops rapiding. */
 const ENTRY_CLEARANCE_MM = 1
+/** The steepest a ramped entry descends, and how often it may run its leg up and down to
+ *  keep to that on a run too short for one pass. */
+const ENTRY_RAMP_MAX_DEG = 10
+const ENTRY_RAMP_MAX_TRIPS = 20
+/** An entry taking less than this into stock is a plunge too small to ramp, and a run
+ *  shorter than this has no length to ramp along. */
+const ENTRY_RAMP_MIN_BITE_MM = 0.2
+const ENTRY_RAMP_MIN_RUN_MM = 0.2
+/** A ramp keeps to ground no steeper than this per mm across where it can: past it the cut is
+ *  going down (or up) a wall of the model, and the ramp sinks as fast as the wall does. */
+const ENTRY_RAMP_MAX_SLOPE = 1
+/** The inner share of the tool whose stock an entry is judged to come down on. */
+const ENTRY_RAMP_UNDER = 0.75
+/** A ramp's feed, as a share of the cutting feed — the 2D operations' (`emitRampDescent`). */
+const ENTRY_RAMP_FEED = 0.5
 
 export class StockModel {
   readonly z: Float32Array
@@ -625,12 +643,18 @@ export class StockModel {
     return this.highestNeed(x, y, tool, Infinity)
   }
 
+  /** `clearTipZ` over the inner part of the tool only (`share` of its reach): how high the
+   *  stock it would come down ON stands, leaving out what it only passes beside. The whole
+   *  tool reads a wall it stands next to, whose nodes lean toward it, as stock under it. */
+  stockUnderZ(x: number, y: number, tool: ToolKernel, share: number): number {
+    return this.highestNeed(x, y, tool, Infinity, false, share * tool.reachMM)
+  }
+
   /** The highest tip height any stock node under `tool` at (x, y) asks for — or the first
    *  one found above `stopAbove`, which settles a yes/no question as soon as it can. */
-  private highestNeed(x: number, y: number, tool: ToolKernel, stopAbove: number, workOnly = false): number {
+  private highestNeed(x: number, y: number, tool: ToolKernel, stopAbove: number, workOnly = false, reach = tool.reachMM): number {
     const { z, nx, ny, minX, minY, cell, e } = this
     const work = workOnly ? this.work : null
-    const reach = tool.reachMM
     const rc = Math.ceil((reach + e) / cell)
     const cx = (x - minX) / cell, cy = (y - minY) / cell
     const i0 = Math.max(0, Math.ceil(cx - rc)), i1 = Math.min(nx - 1, Math.floor(cx + rc))
@@ -644,7 +668,7 @@ export class StockModel {
         if (d > reach) continue
         if (work && !work[j * nx + i]) continue
         // The tool's surface sits `reach − term` above its tip at distance d.
-        const v = z[j * nx + i] - (reach - tool.termAtDistSq(d * d))
+        const v = z[j * nx + i] - (tool.reachMM - tool.termAtDistSq(d * d))
         if (v > need) { need = v; if (need > stopAbove) return need }
       }
     }
@@ -739,6 +763,8 @@ interface RasterMotion {
    *  onto — null when nothing has cut yet (the stock top, Z = 0). */
   enter: ToolKernel
   stock: StockModel | null
+  /** How far along the cut a ramped entry runs out before it comes back; unset, plunge. */
+  rampLegMM?: number
 }
 
 const TRAVEL_FEED_FACTOR = 2.5   // as gcode.ts writes a `travel` move
@@ -765,6 +791,21 @@ const MODEL_LEAD_MM = 0.05
 /** The most lead any tool gets: the bound the grids are laid out on before their lean is
  *  known. Past it a grid tool stops short of a vertical side — stock left, never cut. */
 const MAX_MODEL_LEAD_MM = 2
+
+/** `path` without the points a straight stretch does not need: a row is sampled every
+ *  fraction of a cell, and a ramp runs over it at least twice. */
+function straightened<P extends { x: number; y: number; z: number }>(path: P[]): P[] {
+  const out = [path[0]]
+  for (let i = 1; i < path.length - 1; i++) {
+    const a = out[out.length - 1], b = path[i], c = path[i + 1]
+    const ux = c.x - a.x, uy = c.y - a.y, uz = c.z - a.z, vx = b.x - a.x, vy = b.y - a.y, vz = b.z - a.z
+    const L2 = ux * ux + uy * uy + uz * uz
+    const t = L2 > 0 ? (ux * vx + uy * vy + uz * vz) / L2 : -1
+    if (t < 0 || t > 1 || Math.hypot(vx - t * ux, vy - t * uy, vz - t * uz) > 1e-5) out.push(b)
+  }
+  out.push(path[path.length - 1])
+  return out
+}
 
 /** One pass's motion: its cuts, the links between them, and the entries where a link
  *  does not pay. */
@@ -952,7 +993,11 @@ class PassEmitter {
     this.segs.push({ x, y, z: safeZ, rapid: true })
     const e = this.entryZ(x, y, z)
     if (e < safeZ) this.segs.push({ x, y, z: e, rapid: true })
-    if (z < e) this.emit({ x, y, z, rapid: false })
+    if (z < e) {
+      this.emit({ x, y, z, rapid: false })
+      const { stock, enter } = this.motion
+      this.drops.push({ at: this.segs.length - 1, under: stock ? stock.stockUnderZ(x, y, enter, ENTRY_RAMP_UNDER) : 0 })
+    }
     this.at = { x, y, z }
   }
 
@@ -1000,8 +1045,11 @@ class PassEmitter {
     const [px, py, pz] = last > 0 ? ride.pts[last - 1] : [at.x, at.y, at.z]
     if (overCleared && pz - z > Math.hypot(x - px, y - py)) {
       this.emit({ x, y, z: pz, rapid: false, travel: true })
+      this.emit({ x, y, z, rapid: false })
+      this.drops.push({ at: this.segs.length - 1, under: stock ? stock.stockUnderZ(x, y, motion.enter, ENTRY_RAMP_UNDER) : 0 })
+    } else {
+      this.emit({ x, y, z, rapid: false })
     }
-    this.emit({ x, y, z, rapid: false })
     this.at = { x, y, z }
     return true
   }
@@ -1087,11 +1135,74 @@ class PassEmitter {
     this.at = { x, y, z }
   }
 
+  /** Every straight descent into a cut: the index of its move, and the tip height at which
+   *  the tool meets the stock under it. */
+  private readonly drops: { at: number; under: number }[] = []
+
+  /**
+   * Every drop into stock as a RAMP: out along the start of the cut it leads to and back,
+   * sinking all the way, so the tool arrives where it would have plunged with the slot
+   * already open. A ball's tip does not cut — its speed there is nothing — so a plunge
+   * pushes through the stock rather than cutting it.
+   *
+   * GOUGE-FREE BY CONSTRUCTION, with no surface to read: the ramp is the cut's own path
+   * raised by an offset that shrinks to nothing, and a path that clears the model clears it
+   * raised. The offset is linear in the distance run, so that holds between the points too.
+   * It is also why the entries are rewritten at the end of the pass rather than as they are
+   * made: the cut that follows is not known until then.
+   *
+   * The last of the air above the stock is still fed straight down; only the bite is ramped,
+   * over no more of the cut than ENTRY_RAMP_MAX_DEG needs — at half feed, hundreds of entries
+   * at the full leg added a third to a relief's run time.
+   */
+  private rampEntries(legMM: number): MotionSegment[] {
+    const { segs } = this
+    const out: MotionSegment[] = []
+    let from = 0
+    const slope = Math.tan((ENTRY_RAMP_MAX_DEG * Math.PI) / 180)
+    for (const { at, under } of this.drops) {
+      const p = segs[at]
+      const top = Math.min(segs[at - 1].z, under)
+      const bite = top - p.z
+      if (bite < ENTRY_RAMP_MIN_BITE_MM) continue
+      // The cut ahead: as much as the slope needs, out and back, up to one leg.
+      const want = Math.min(legMM, Math.max(legMM / 4, bite / slope / 2))
+      const path = [{ x: p.x, y: p.y, z: p.z, s: 0 }]
+      for (let i = at + 1; i < segs.length && !segs[i].rapid && !segs[i].travel; i++) {
+        const a = path[path.length - 1], q = segs[i]
+        const d = Math.hypot(q.x - a.x, q.y - a.y)
+        // Enough gentle ground to ramp on: stop short of the wall. With less, run on over it —
+        // raised, it is as clear as the cut, and better than dropping straight down.
+        if (a.s >= legMM / 8 && Math.abs(q.z - a.z) > ENTRY_RAMP_MAX_SLOPE * d) break
+        const t = a.s + d > want ? (want - a.s) / d : 1
+        path.push({ x: a.x + (q.x - a.x) * t, y: a.y + (q.y - a.y) * t, z: a.z + (q.z - a.z) * t, s: a.s + d * t })
+        if (t < 1) break
+      }
+      const leg = path[path.length - 1].s
+      if (leg < ENTRY_RAMP_MIN_RUN_MM) continue
+      const trips = Math.min(ENTRY_RAMP_MAX_TRIPS, Math.max(1, Math.ceil(bite / slope / (2 * leg) - 1e-9)))
+      const pts = straightened(path)
+      for (; from < at; from++) out.push(segs[from])
+      if (segs[at - 1].z > top) out.push({ x: p.x, y: p.y, z: top, rapid: false })
+      const run = 2 * leg * trips
+      const put = (q: { x: number; y: number; z: number; s: number }, gone: number) =>
+        out.push({ x: q.x, y: q.y, z: q.z + bite * Math.max(0, 1 - gone / run), rapid: false, feedScale: ENTRY_RAMP_FEED })
+      for (let k = 0; k < trips; k++) {
+        const done = 2 * leg * k
+        for (let i = 1; i < pts.length; i++) put(pts[i], done + pts[i].s)
+        for (let i = pts.length - 2; i >= 0; i--) put(pts[i], done + 2 * leg - pts[i].s)
+      }
+      from = at + 1   // the last point of the ramp IS the drop's
+    }
+    for (; from < segs.length; from++) out.push(segs[from])
+    return out
+  }
+
   /** Lift off at the end of the pass and hand back its motion. */
   done(): MotionSegment[] {
     if (this.at) this.segs.push({ x: this.at.x, y: this.at.y, z: this.motion.safeZ, rapid: true })
     this.at = null
-    return this.segs
+    return this.motion.rampLegMM ? this.rampEntries(this.motion.rampLegMM) : this.segs
   }
 }
 
@@ -1423,6 +1534,7 @@ export function generateProfile3d(
     const em = emitter(finishPass, params.maxDepthMM, 0, {
       safeZ, rapidMmMin, xyFeedMmMin: tool.xyFeedMmMin, zFeedMmMin: tool.zFeedMmMin,
       enter: finishKernel, stock,
+      rampLegMM: params.rampIn ? 2 * tool.diameterMM : undefined,
     })
     if (stock) em.rest = { stock, tool: finishKernel }
     em.chordGuard = tool.type === 'endmill'
@@ -1465,7 +1577,8 @@ export function generateProfile3d(
   const stock = new StockModel(G, Math.max(rough.wideRadius, finishKernel.reachMM) + 1)
   stock.countWorkInside(finishLimit.rings, open ? 0 : finishKernel.reachMM)
   if (open) stock.clearOutside(baseRings)
-  const roughingSegs = roughLevels(rough, roughPass, params.maxDepthMM, rawMaxDepth, stock, emitter, { safeZ, rapidMmMin })
+  const roughingSegs = roughLevels(rough, roughPass, params.maxDepthMM, rawMaxDepth, stock, emitter,
+    { safeZ, rapidMmMin, rampLegMM: params.rampIn ? 4 * rough.radius : undefined })
   return withToolChange(roughingSegs, finish(stock), safeZ, params.finishingToolId ?? tool.id)
 }
 

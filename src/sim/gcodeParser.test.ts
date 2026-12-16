@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseGcode, segTool, lineAt, lineStartsOf, formatSimTime, messagesReached } from './gcodeParser'
+import { parseGcode, segTool, lineAt, lineStartsOf, formatSimTime, messagesReached, stepTime } from './gcodeParser'
 
 const last = <T,>(a: T[]) => a[a.length - 1]
 
@@ -272,5 +272,58 @@ describe('formatSimTime', () => {
     expect(formatSimTime(192.7)).toBe('00:03:12')
     expect(formatSimTime(4512)).toBe('01:15:12')
     expect(formatSimTime(36000)).toBe('10:00:00')
+  })
+})
+
+describe('parseGcode — where each tool comes into use', () => {
+  const T = (name: string, dia = 6) => `(Tool: ${name}  dia ${dia.toFixed(3)}mm  flutes:2)`
+  const starts = (...l: string[]) => parseGcode(l.join('\n'), 5).toolStarts.map((t) => [t.name, t.segIdx])
+
+  it('marks the first move of each tool, not of each operation', () => {
+    expect(starts(T('Ball'), 'G0 X1', 'G1 X2 F100', T('Ball'), 'G1 X3', T('End Mill'), 'G0 X4', T('Ball'), 'G0 X5'))
+      .toEqual([['Ball', 0], ['End Mill', 3], ['Ball', 4]])
+  })
+
+  it('tells two bits of one shape apart by name, and two of one name by diameter', () => {
+    expect(starts(T('Upcut'), 'G0 X1', T('Compression'), 'G0 X2', T('Compression', 3), 'G0 X3').map(([n]) => n))
+      .toEqual(['Upcut', 'Compression', 'Compression'])
+  })
+
+  it('names a taper without the tip size its comment carries', () => {
+    expect(starts('(Tool: 5° Taper 1/16  tip Ø1.580mm  dia 5.822mm  flutes:2)', 'G0 X1')).toEqual([['5° Taper 1/16', 0]])
+  })
+
+  it('names a 3D profile\'s two tools, whose comments carry no Tool: label', () => {
+    expect(starts('(Roughing: 6mm End Mill  dia 6.000mm  flutes:1)', 'G0 X1', '(1/4 Ball  dia 6.350mm  flutes:2)', 'G0 X2',
+      T('6mm End Mill'), 'G0 X3')).toEqual([['6mm End Mill', 0], ['1/4 Ball', 1], ['6mm End Mill', 2]])
+  })
+
+  it('is not moved by a spindle speed change', () => {
+    expect(starts(T('Ball'), 'S1000', 'G0 X1', 'S2000', 'G0 X2')).toEqual([['Ball', 0]])
+  })
+
+  it('leaves out a tool that never moves', () => {
+    expect(starts(T('Ball'), 'G0 X1', T('Unused'), T('Ball'), 'G0 X2', T('Last'))).toEqual([['Ball', 0]])
+  })
+
+  it('reads T and M6 in a program with no tool comments, on one line or two', () => {
+    expect(starts('T1 M6', 'G0 X1', 'T2', 'G0 X2', 'M6', 'G0 X3')).toEqual([['T1', 0], ['T2', 2]])
+  })
+})
+
+describe('stepTime — the player\'s step buttons', () => {
+  const P = [10, 20]
+  it('goes on to the next tool change, then to the end', () => {
+    expect([0, 10, 15, 20, 30].map((t) => stepTime(P, t, 1, 30))).toEqual([10, 20, 20, 30, 30])
+  })
+  it('goes back to the tool change before, then to the start', () => {
+    expect([30, 20, 15, 10, 0].map((t) => stepTime(P, t, -1, 30))).toEqual([20, 10, 10, 0, 0])
+  })
+  it('while playing, a click just after a tool change goes to the one before it', () => {
+    expect(stepTime(P, 20.5, -1, 30, 1)).toBe(10)
+    expect(stepTime(P, 22, -1, 30, 1)).toBe(20)
+  })
+  it('with one tool, goes to the two ends', () => {
+    expect([stepTime([], 15, -1, 30), stepTime([], 15, 1, 30)]).toEqual([0, 30])
   })
 })

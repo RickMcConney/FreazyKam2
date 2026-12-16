@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { segTool, type SimSegment, type ToolState } from '../sim/gcodeParser'
 import { Heightfield, gridForSegments, computeCutBounds } from '../sim/heightfield'
+import { CarveCheckpoints } from '../sim/carveCheckpoints'
 import type { UnderProgram } from '../sim/otherSide'
 import type { ZOrigin } from '../store/workpieceStore'
 import { Z_DATUM_COLOR_THREE } from '../colors'
@@ -339,6 +340,8 @@ export class HeightfieldMaterial {
   private _lastPartialIdx = -1
   private _lastPartialT = 0
   private _catchingUp = false
+  // States of the stock to jump to instead of carving from the start (sim/carveCheckpoints).
+  private readonly _saved: CarveCheckpoints
 
   // A double-sided job's other side (sim/otherSide.ts): its finished program carved into a
   // second grid, read by every mesh as the bottom surface. Carved once, under the same
@@ -366,6 +369,8 @@ export class HeightfieldMaterial {
     opacity = 1,
     // A double-sided job's other side, already mirrored into this side's frame.
     under: UnderProgram | null = null,
+    // Segment indices the user jumps to (the tool changes), whose stock is kept.
+    stops: number[] = [],
   ) {
     this._toolStates = toolStates
     const carvedRapids = new Set<number>()
@@ -386,6 +391,10 @@ export class HeightfieldMaterial {
     this._sy = grid.sy
     this.cellMM = this._hf.cellMM
     this.topZ = this._hf.topZ
+    // The finished part is the state BEFORE the last move: the end of a run stands on that
+    // move, which is then carved as the partial one.
+    this._saved = new CarveCheckpoints([...stops, segments.length - 1],
+      this.topZ.byteLength + (carvedRapids.size > 0 ? this.topZ.length : 0))
 
     // Heightfield texture (one float per sample), nearest-sampled and texel-aligned.
     this._texture = new THREE.DataTexture(this.topZ, NX, NY, THREE.RedFormat, THREE.FloatType)
@@ -512,6 +521,9 @@ export class HeightfieldMaterial {
 
   get anyCarved(): boolean { return this._hf.anyCarved }
 
+  /** How many states of the stock are saved to jump to. */
+  get savedCount(): number { return this._saved.count }
+
   reset() {
     this._hf.reset()
     this._damage?.fill(0)
@@ -521,11 +533,26 @@ export class HeightfieldMaterial {
     this._catchingUp = false
   }
 
+  /** Start from the saved stock nearest before `segIdx`, when that is further on than what is
+   *  carved now. */
+  private restoreBefore(segIdx: number) {
+    const s = this._saved.before(segIdx)
+    if (!s || s.at - 1 <= this._lastFullIdx) return
+    this.topZ.set(s.topZ)
+    if (this._damage && s.damage) this._damage.set(s.damage)
+    this._hf.anyCarved = true
+    this._hf.dirty = true
+    this._lastFullIdx = s.at - 1
+    this._lastPartialIdx = -1
+    this._lastPartialT = 0
+  }
+
   /** True while a jump is still being carved — the caller must keep the frame loop alive. */
   get catchingUp(): boolean { return this._catchingUp }
 
-  // Incrementally carve completed segments plus the partial current one,
-  // resetting if playback scrubbed backwards.
+  // Incrementally carve completed segments plus the partial current one. A jump, either way,
+  // starts from the nearest saved stock before it (`restoreBefore`); going back with none
+  // starts from bare stock.
   //
   // A frame carves at most `budgetMs` worth and picks up where it left off on the next
   // one. Playback's per-frame increment is a handful of segments and never reaches the
@@ -554,6 +581,8 @@ export class HeightfieldMaterial {
       }
     }
 
+    this.restoreBefore(segIdx)
+
     const deadline = performance.now() + budgetMs
     // The other side first: it is the ground this side's playback stands on.
     if (this._under && this._underHf && this._underNext < this._under.segments.length) {
@@ -572,6 +601,7 @@ export class HeightfieldMaterial {
     }
     const end = Math.min(segIdx, segments.length)
     let i = this._lastFullIdx + 1
+    let from = performance.now()
     for (; i < end; i++) {
       const s = segments[i]
       const rapidCut = this._carvedRapids.has(i)
@@ -582,8 +612,14 @@ export class HeightfieldMaterial {
       }
       // Checked in blocks: performance.now() per segment costs more than the carve on
       // the short moves a fine toolpath is made of.
-      if ((i & 255) === 255 && performance.now() >= deadline) { i++; break }
+      const blockEnd = (i & 255) === 255
+      const now = blockEnd ? performance.now() : 0
+      if (blockEnd) { this._saved.spent(now - from); from = now }
+      // Saved here, where everything up to `i` is cut whole and nothing past it has begun.
+      if (this._saved.due(i + 1)) this._saved.save(i + 1, this.topZ, this._damage)
+      if (blockEnd && now >= deadline) { i++; break }
     }
+    this._saved.spent(performance.now() - from)
     this._lastFullIdx = i - 1
     if (i < end) {
       // Out of budget. The partial move below belongs on top of everything before it,

@@ -39,6 +39,20 @@ at full depth"* for a 90° bit at 2 mm. That is the width-to-depth law stated fo
 tool, and it is worth reading before you commit: if the widest part of your lettering is
 narrower than that figure, nothing in the job will ever reach Max Depth at all.
 
+A V-bit also has a depth past which it gets no wider: a 6.35 mm 90° bit is at full width
+3.2 mm down, a 60° one 5.5 mm down. The form warns when Max Depth goes past it, because the
+walls below that point can't come out sloped as drawn.
+
+**Step Down** (off by default) carves in several passes instead of taking the whole depth at
+once. Most lettering doesn't need it; a deep, wide carve in hard wood, or one on a light
+machine, can. Each pass cuts only what the one before it left, so the shallow parts are still
+cut once. With an end mill as the clearing tool, this is the V-bit's step down and the end
+mill keeps its own.
+
+**Finishing Pass** (off by default) stops the carve a little short of its depth, then runs the
+whole shape once more at full size, so the walls you see come from one light cut. The form says
+how much that leaves on the walls.
+
 Holes and counters work without being declared. The bowl of an *o*, the triangle in an
 *A*, an island inside a shape — the app reads them off the geometry, the same as a
 pocket does.

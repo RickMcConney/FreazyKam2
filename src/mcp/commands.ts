@@ -852,6 +852,7 @@ const toolpathCommands: Record<string, Command> = {
       for (const [k, v] of Object.entries(kind.followTool?.(tool) ?? {})) if (!(k in s)) patch[k] = v
     }
     if (s.stepDownMM !== undefined) patch.stepDownManual = true
+    if (s.carveStepMM !== undefined) patch.carveStepAuto = false
     // The form edits every operation one Generate click made, so this does too.
     const batch = batchOf(op, operations)
     // A new tool renames each op that carries the old one's name (toolpathStore.updateOperations).

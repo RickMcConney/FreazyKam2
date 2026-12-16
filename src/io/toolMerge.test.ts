@@ -48,6 +48,40 @@ describe('mergeProjectTools — opening a project never replaces the library', (
     expect(other).toBe(ops[2])
   })
 
+  it('opening the same file again adds nothing, even after its copy is renamed', () => {
+    const file = [tool('t', { name: 'Ball', diameterMM: 3.175 })]
+    const ops = [op('o', { toolId: 't' })]
+    const first = mergeProjectTools([tool('t', { name: 'Ball' })], file, ops)
+    expect(first.added).toBe(1)
+    const copyId = first.tools[1].id
+    for (const lib of [first.tools, first.tools.map((t) => (t.id === copyId ? { ...t, name: 'Small ball' } : t))]) {
+      const again = mergeProjectTools(lib, file, ops)
+      expect(again.tools).toBe(lib)
+      expect((again.operations[0] as unknown as { toolId: string }).toolId).toBe(copyId)
+    }
+  })
+
+  it('a bit the library has under another id is used, not added — a deleted duplicate stays deleted', () => {
+    const lib = [tool('kept', { name: 'Ball', xyFeedMmMin: 900 })]
+    const r = mergeProjectTools(lib, [tool('deleted', { name: 'Ball' })], [op('o', { toolId: 'deleted' })])
+    expect(r.tools).toBe(lib)
+    expect((r.operations[0] as unknown as { toolId: string }).toolId).toBe('kept')
+  })
+
+  it('a different bit of the same cut is still added — a downcut is not a compression', () => {
+    const r = mergeProjectTools([tool('a', { name: 'Compression' })], [tool('b', { name: 'Downcut' })], [op('o', { toolId: 'b' })])
+    expect(r.added).toBe(1)
+  })
+
+  it('brings across and re-points the tools a flat-bottomed V-carve names inside its clearing', () => {
+    const ops = [op('v', { type: 'vcarve', toolId: 'v', clearing: { toolId: 'e', vbitToolId: 'v', stepDownMM: 1, stepoverPercent: 40 } })]
+    const lib = [tool('e'), tool('v', { type: 'vbit', vbitAngleDeg: 60 })]
+    const r = mergeProjectTools(lib, [tool('e', { diameterMM: 3.175 }), tool('v', { type: 'vbit', vbitAngleDeg: 90 })], ops)
+    const [em, vb] = r.tools.slice(2).map((t) => t.id)
+    expect(r.added).toBe(2)
+    expect(r.operations[0]).toMatchObject({ toolId: vb, clearing: { toolId: em, vbitToolId: vb } })
+  })
+
   it('leaves the inlay "none" finish sentinel and a tool the file does not carry alone', () => {
     const ops = [op('i', { type: 'inlay', toolId: 'gone', vbitToolId: 'none' })]
     const r = mergeProjectTools([tool('t')], [], ops)

@@ -179,6 +179,14 @@ export interface VCarveOperation extends BaseOperation {
   clearing?: VCarveClearing
   /** This op is the end mill's half. Absent = the V-bit's half, or a plain V-carve. */
   clearPass?: boolean
+  /** THE V-BIT'S OWN PASSES (cam/depthPasses) — `clearing.stepDownMM` is the end mill's.
+   *  Its step-down; absent/0 = the whole depth in one pass, as every op saved before this. */
+  carveStepMM?: number
+  /** With a `carveStepMM`: auto feeds decide it while Auto Feeds is on. Absent = as typed. */
+  carveStepAuto?: boolean
+  /** FINISHING PASS: the passes before it stay this much (mm, in depth) above the final cut,
+   *  which then takes it off in one sweep. Absent/0 = none. */
+  carveFinishMM?: number
 }
 
 export interface VCarveClearing {
@@ -316,6 +324,9 @@ export interface Profile3dOperation extends BaseOperation {
   /** Ground within this of the stock top is already finished and is not cut, by either pass
    *  (cam/profile3d `skipFlatTolMM`). Unset: only ground AT the top is skipped. */
   skipFlatTolMM?: number
+  /** Both passes ramp into stock along the cut instead of plunging (cam/profile3d). Unset:
+   *  plunge, as every op saved before the option did. */
+  rampIn?: boolean
 }
 
 export interface TrochoidalOperation extends BaseOperation {

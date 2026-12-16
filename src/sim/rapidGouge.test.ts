@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseGcode } from './gcodeParser'
-import { findRapidGouges } from './rapidGouge'
+import { findRapidGouges, findRapidGougesInSlices } from './rapidGouge'
 import { Heightfield } from './heightfield'
 
 // 100 × 100 × 10 stock, origin at its bottom-left corner, Z0 the stock top. A 6 mm end mill.
@@ -69,6 +69,29 @@ describe('findRapidGouges — G0 moves that cut into the stock', () => {
     const groove = ['G0 X20 Y50 Z5', 'G1 Z-3 F300', 'G1 X80 F1000']
     expect(run(...groove, 'G0 Z-2.5', 'G0 X20 Z-2.5')).toEqual([])
     expect(run(...groove, 'G0 Z5', 'G0 X20 Y60', 'G0 Z-2.5')).toEqual([7])
+  })
+})
+
+describe('findRapidGougesInSlices — the check beside a running view', () => {
+  const p = parseGcode([TOOL, ...Array.from({ length: 4000 }, (_, i) => [
+    `G0 X${5 + (i % 90)} Y${5 + (i % 83)} Z5`, i % 500 === 0 ? 'G0 Z-2' : 'G1 Z-2 F300', 'G0 Z5']).flat()].join('\n'), 5)
+
+  it('finds exactly what the check in one go does', async () => {
+    const whole = findRapidGouges(p.segments, p.toolStates, STOCK)
+    expect(whole.length).toBeGreaterThan(0)
+    expect(await findRapidGougesInSlices(p.segments, p.toolStates, STOCK, () => false)).toEqual(whole)
+  })
+
+  it('lets other work in while it runs', async () => {
+    let turns = 0
+    const tick = setInterval(() => { turns++ }, 0)
+    await findRapidGougesInSlices(p.segments, p.toolStates, STOCK, () => false, 0.05)
+    clearInterval(tick)
+    expect(turns).toBeGreaterThan(1)
+  })
+
+  it('gives up when a newer program has replaced this one', async () => {
+    expect(await findRapidGougesInSlices(p.segments, p.toolStates, STOCK, () => true, 0.05)).toBeNull()
   })
 })
 

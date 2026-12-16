@@ -18,6 +18,12 @@ import { uid } from '../uid'
  *   1/8" bit) is added under a fresh id, and the operations are pointed at it. Using the
  *   library's tool there would cut every one of those toolpaths with the wrong bit.
  *
+ * - UNLESS the library already has that bit under some other id — then the operations are
+ *   pointed at it and nothing is added. The file on disk keeps its old id, so without this
+ *   every open of the same project met the same clash and added the same bit again. Found
+ *   by name, flutes and cut (`sameBit`), or, if the copy has since been renamed, by the id
+ *   it was given (`copyId`, the same for the same bit every time).
+ *
  * A tool the file names but does not carry is left as a dangling id, as before: the
  * operation then reports its tool as missing rather than borrowing some other one.
  */
@@ -34,11 +40,17 @@ export function mergeProjectTools(
     const have = mine.get(t.id)
     // A project's tool from before the Chip column is rated from its own numbers, as the
     // library is.
+    if (have && sameCut(have, t)) continue
+    const copy = mine.get(copyId(t))
+    const owned = copy && sameCut(copy, t) ? copy : [...mine.values()].find((m) => sameBit(m, t))
+    if (owned) { remap.set(t.id, owned.id); continue }
     if (!have) { const r = withRatedChip(t); addedTools.push(r); mine.set(t.id, r); continue }
-    if (sameCut(have, t)) continue
-    const id = uid('tool')
+    // The copy's own id can be taken too, by a copy since re-sized.
+    const id = copy ? uid('tool') : copyId(t)
+    const r = withRatedChip({ ...t, id })
     remap.set(t.id, id)
-    addedTools.push(withRatedChip({ ...t, id }))
+    addedTools.push(r)
+    mine.set(id, r)
     renamed++
   }
   return {
@@ -63,12 +75,24 @@ export function sameCut(a: Tool, b: Tool): boolean {
   return true
 }
 
+/** The same bit under another id: one name, one flute count, one cut. The name counts here,
+ *  where `sameCut` ignores it, because a 1/8" downcut and a 1/8" compression cut one shape. */
+const sameBit = (a: Tool, b: Tool) =>
+  a.name.trim() === b.name.trim() && a.fluteCount === b.fluteCount && sameCut(a, b)
+
+/** The id a file's tool is added under when its own is taken: its id and its cut. */
+const copyId = (t: Tool) =>
+  [t.id, t.type, t.diameterMM, t.vbitAngleDeg ?? 0, t.cornerRadiusMM ?? 0, t.type === 'taper' ? t.maxDepthMM : 0].join('~')
+
 // The same rule `mergeWithDefaults` re-validates form state by: `toolId`, or any field
 // ending in `ToolId` (an inlay's pocket and V-bit tools, profile3d's roughing tool).
 const isToolField = (key: string) => key === 'toolId' || key.endsWith('ToolId')
 
+// A flat-bottomed V-carve names both its tools one level down, in `clearing`.
+const clearingOf = (op: AnyOperation) => (op.type === 'vcarve' ? op.clearing : undefined)
+
 export function toolIdsOf(op: AnyOperation): string[] {
-  return Object.entries(op)
+  return [...Object.entries(op), ...Object.entries(clearingOf(op) ?? {})]
     .filter(([k, v]) => isToolField(k) && typeof v === 'string')
     .map(([, v]) => v as string)
 }
@@ -78,6 +102,15 @@ function remapToolIds(op: AnyOperation, remap: Map<string, string>): AnyOperatio
   let changed = false
   for (const [k, v] of Object.entries(op)) {
     if (isToolField(k) && typeof v === 'string' && remap.has(v)) { out[k] = remap.get(v); changed = true }
+  }
+  const clearing = clearingOf(op)
+  if (clearing && (remap.has(clearing.toolId) || remap.has(clearing.vbitToolId))) {
+    out.clearing = {
+      ...clearing,
+      toolId: remap.get(clearing.toolId) ?? clearing.toolId,
+      vbitToolId: remap.get(clearing.vbitToolId) ?? clearing.vbitToolId,
+    }
+    changed = true
   }
   // A saved toolpath names its tool change by id too; left alone, the G-code would
   // announce the library's tool while cutting with the file's.

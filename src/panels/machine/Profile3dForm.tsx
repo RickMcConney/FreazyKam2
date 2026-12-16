@@ -1,5 +1,5 @@
 // ─── 3D Profile form ──────────────────────────────────────────────────────────
-import { FormShell, StepDownField, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, FormError, useSingleGenerate, ToggleRow } from './shared'
+import { FormShell, StepDownField, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, FormError, useSingleGenerate, ToggleRow, CheckRow } from './shared'
 import { ToolPicker } from './ToolPicker'
 import { useState, useEffect, useMemo } from 'react'
 import { NumericInput } from '../../components/NumericInput'
@@ -439,6 +439,14 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
           {strategy === 'raster' || (hasRoughing && form.roughingDirection !== 'mixed')
             ? 'Climb / Conventional: every pass cut the same way, lifting and rapiding back to start the next. Mixed zigzags with no lift.'
             : 'Climb / Conventional: every waterline ring turned to cut that way.'}
+        </p>
+      )}
+
+      <CheckRow id="p3d-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
+        label="Ramp In" hint={hasRoughing ? 'both passes, 50% feed' : '50% feed'} />
+      {!form.rampIn && (
+        <p className="text-label text-gray-600 dark:text-neutral-400 -mt-1">
+          Plunges straight down into each cut. A ball nose hardly cuts at its tip.
         </p>
       )}
 

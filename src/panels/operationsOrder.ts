@@ -115,3 +115,29 @@ export function groupBySheet<C>(ops: AnyOperation[], cellOf: (op: AnyOperation) 
   const order = new Map(cells.map((c, i) => [keyOf(c), i]))
   return [...byKey.values()].sort((a, b) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity))
 }
+
+/**
+ * Every V-carve batch with ALL its end-mill clearing ahead of ALL its V-bit work, so the
+ * batch costs one tool change however many regions it carves. A new batch is made in that
+ * order; this is for one that grew in an edit — clearing switched on, or a region added —
+ * whose new halves land behind V-bit work already there. Putting each clearing half just
+ * before its OWN V-bit half (as this once did) also cuts correctly, but changes tool twice
+ * per region. Only clearing halves move, to just before the batch's first V-bit half;
+ * everything else keeps its order. The same array back when nothing is out of place.
+ */
+export function clearingFirst(operations: AnyOperation[]): AnyOperation[] {
+  const firstVbit = new Map<string, string>()      // batch → its first V-bit half
+  const moved = new Map<string, AnyOperation[]>()  // that op's id → the clearing to go before it
+  const movedIds = new Set<string>()
+  for (const o of operations) {
+    if (o.type !== 'vcarve' || !o.clearing) continue
+    const batch = o.batchId ?? `path:${o.pathId}`
+    const first = firstVbit.get(batch)
+    if (!o.clearPass) { if (!first) firstVbit.set(batch, o.id); continue }
+    if (!first) continue
+    moved.set(first, [...(moved.get(first) ?? []), o])
+    movedIds.add(o.id)
+  }
+  if (movedIds.size === 0) return operations
+  return operations.filter((o) => !movedIds.has(o.id)).flatMap((o) => [...(moved.get(o.id) ?? []), o])
+}

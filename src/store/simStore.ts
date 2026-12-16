@@ -1,11 +1,11 @@
 import { create } from 'zustand'
 import { movesToDrawing } from '../cam/machineFrame'
-import { parseGcode, getCurrentSegIdx, lineStartsOf, type SimMessage, type SimSegment, type ToolState } from '../sim/gcodeParser'
+import { parseGcode, getCurrentSegIdx, lineStartsOf, type SimMessage, type SimSegment, type ToolStart, type ToolState } from '../sim/gcodeParser'
 import { useWorkpieceStore, zDatumOffsetMM, machineMotionLimits } from './workpieceStore'
 import { useUIStore } from './uiStore'
 import { STOCK_CELL, type Cell } from '../cam/sheets'
 import { tileOffset } from '../cam/tiling'
-import { findRapidGouges, type RapidGouge } from '../sim/rapidGouge'
+import { findRapidGougesInSlices, type RapidGouge } from '../sim/rapidGouge'
 
 export type SimSpeed = 1 | 5 | 20 | 100
 
@@ -23,6 +23,8 @@ interface SimState {
   // The program's operator messages — (MSG, …) / (PRINT, …) — each tied to the move it
   // precedes; the player shows the ones playback has reached.
   messages: SimMessage[]
+  // Where each tool comes into use — the player's slider marks and step buttons.
+  toolStarts: ToolStart[]
   // G0 moves that cut into the stock (sim/rapidGouge.ts). Worked out just AFTER a load —
   // it is a carve of the whole program, and the player should not wait for it — so it is
   // empty for a moment on every load.
@@ -116,7 +118,7 @@ export function parseGcodeForDrawing(text: string): ReturnType<typeof parseGcode
 
 // Fresh arrays per call — the cleared state is handed to consumers, not shared.
 const emptyProgram = (): Partial<SimState> => ({
-  gcode: '', lineStarts: new Uint32Array(0), segments: [], toolStates: [], messages: [], rapidGouges: [],
+  gcode: '', lineStarts: new Uint32Array(0), segments: [], toolStates: [], messages: [], toolStarts: [], rapidGouges: [],
   totalTimeS: 0, elapsedTimeS: 0, playing: false, genZOff: 0, programUnits: 'mm', sheet: STOCK_CELL, tile: null, tileAt: { x: 0, y: 0 },
 })
 
@@ -126,6 +128,7 @@ export const useSimStore = create<SimState>()((set, get) => ({
   segments: [],
   toolStates: [],
   messages: [],
+  toolStarts: [],
   rapidGouges: [],
   totalTimeS: 0,
   playing: false,
@@ -152,6 +155,7 @@ export const useSimStore = create<SimState>()((set, get) => ({
       segments: parsed.segments,
       toolStates: parsed.toolStates,
       messages: parsed.messages,
+      toolStarts: parsed.toolStarts,
       rapidGouges: [],
       programUnits: parsed.units,
       totalTimeS: parsed.totalTimeS,
@@ -177,9 +181,9 @@ export const useSimStore = create<SimState>()((set, get) => ({
       if (get().segments !== segments) return
       const { widthMM, heightMM, origin } = useWorkpieceStore.getState()
       const org = originWorldXY(origin, widthMM, heightMM)
-      const rapidGouges = findRapidGouges(segments, parsed.toolStates,
-        { widthMM, heightMM, thicknessMM, orgX: org.x, orgY: org.y })
-      if (get().segments === segments) set({ rapidGouges })
+      const rapidGouges = await findRapidGougesInSlices(segments, parsed.toolStates,
+        { widthMM, heightMM, thicknessMM, orgX: org.x, orgY: org.y }, () => get().segments !== segments)
+      if (rapidGouges && get().segments === segments) set({ rapidGouges })
     }, 0)
   },
 

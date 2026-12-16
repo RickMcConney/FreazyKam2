@@ -24,6 +24,13 @@ The shape is wider than the bit cuts at **Max Depth**. Pick a **Clearing Tool**:
   A wider **V-bit Stepover** is faster but leaves higher ridges.
 - **An end mill**: quicker on large areas. You change tools once.
 
+## Bit straining, or rough walls?
+
+- Tick **Step Down** to carve in several passes instead of one.
+- Tick **Finishing Pass** to end with one light pass over the whole shape.
+
+Both are off to start with. Most lettering doesn't need them.
+
 ## "Could not compute V-Carve"?
 
 A letter is open or crosses itself. Try another font, or merge letters with

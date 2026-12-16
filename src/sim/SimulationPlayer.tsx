@@ -1,7 +1,7 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { ICON } from '../theme'
 import { SIM_HEAT_COLORS } from '../colors'
-import { Play, Pause, Rewind, FileText, X } from 'lucide-react'
+import { Play, Pause, Rewind, FastForward, FileText, X } from 'lucide-react'
 import { useSimStore, type SimSpeed } from '../store/simStore'
 import { closeSimulation } from './closeSimulation'
 import { useUIStore } from '../store/uiStore'
@@ -9,7 +9,7 @@ import { useWorkpieceStore, MATERIAL_INFO, MM_PER_INCH as MM_PER_IN, feedValue, 
 import { spindleDialLabel } from '../store/spindle'
 import type { ToolType } from '../store/toolStore'
 import { targetChipLoad, aimChipLoad, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from '../cam/feeds'
-import { getCurrentSegIdx, interpolatePos, segTool, segFeedAt, toolTypeOf, feedDiameterOf, formatSimTime, messagesReached } from './gcodeParser'
+import { getCurrentSegIdx, interpolatePos, segTool, segFeedAt, toolTypeOf, feedDiameterOf, formatSimTime, messagesReached, stepTime } from './gcodeParser'
 
 const SPEEDS: SimSpeed[] = [1, 5, 20, 100]
 
@@ -18,6 +18,12 @@ const MESSAGES_SHOWN = 3
 const MESSAGE_LABEL = { msg: 'MSG', print: 'PRINT', debug: 'DEBUG' } as const
 // How many rapids that cut the banner lists by line; the rest are counted.
 const GOUGES_LISTED = 4
+
+// The seek slider's thumb, as browsers draw a native range input.
+const THUMB_PX = 16
+// Stepping back while playing: up to this many real seconds past a tool change still counts
+// as being at it, so a second click goes on to the one before.
+const STEP_BACK_GRACE_S = 1
 
 // The heat map's bands, in the legend's words (sim/cutTrail.ts heatBand).
 const HEAT_KEY: [number, string][] = [
@@ -93,6 +99,7 @@ export default function SimulationPlayer() {
   const genZOff = useSimStore((s) => s.genZOff)
   const toolStates = useSimStore((s) => s.toolStates)
   const messages = useSimStore((s) => s.messages)
+  const toolStarts = useSimStore((s) => s.toolStarts)
   const rapidGouges = useSimStore((s) => s.rapidGouges)
   const gcode = useSimStore((s) => s.gcode)
   const gcodeViewerOpen = useSimStore((s) => s.gcodeViewerOpen)
@@ -129,6 +136,10 @@ export default function SimulationPlayer() {
     return () => cancelAnimationFrame(rafId)
   }, [playing])
 
+  // The tool CHANGES: every tool start but the first, which is the start of the run.
+  const toolChanges = useMemo(() => toolStarts.slice(1).map((t, i) => (
+    { ...t, n: i + 2, timeS: segments[t.segIdx]?.startTimeS ?? 0 })), [toolStarts, segments])
+
   if (!gcode) return null
 
   const inch = units === 'in'
@@ -138,6 +149,15 @@ export default function SimulationPlayer() {
   const wFz = inch ? 6 : 5
 
   const progress = totalTimeS > 0 ? elapsedTimeS / totalTimeS : 0
+  // The step buttons: between tool changes, and to the two ends past the last of them.
+  const changeTimes = toolChanges.map((c) => c.timeS)
+  const backTo = stepTime(changeTimes, elapsedTimeS, -1, totalTimeS, playing ? STEP_BACK_GRACE_S * speed : 0)
+  const onTo = stepTime(changeTimes, elapsedTimeS, 1, totalTimeS)
+  const toolAt = (t: number) => toolChanges.find((c) => c.timeS === t)
+  const prevTool = toolAt(backTo), nextTool = toolAt(onTo)
+  // The start is a reset, as the button always was: it stops a running playback.
+  const stepBack = () => (backTo > 0 ? seekToTime(backTo) : stop())
+  const stepForward = () => seekToTime(onTo)
   const segIdx = getCurrentSegIdx(segments, elapsedTimeS)
   const curSeg = segIdx >= 0 ? segments[segIdx] : null
   const pos = interpolatePos(segments, elapsedTimeS)
@@ -305,13 +325,14 @@ export default function SimulationPlayer() {
 
       {/* Controls */}
       <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-xl">
-        {/* Reset to the start */}
+        {/* Back to the tool change before this point, else the start */}
         <button
-          title="Reset"
-          onClick={stop}
+          title={prevTool ? `Back to tool: ${prevTool.name}` : 'Back to the start'}
+          aria-label="Previous tool change"
+          onClick={stepBack}
           className="text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-neutral-100 transition-colors p-0.5"
         >
-          <Rewind size={ICON.sm} />
+          <Rewind size={ICON.md} />
         </button>
 
         {/* Play / Pause */}
@@ -323,15 +344,41 @@ export default function SimulationPlayer() {
           {playing ? <Pause size={ICON.sm} /> : <Play size={ICON.sm} className="ml-0.5" />}
         </button>
 
-        {/* Seek slider */}
-        <input
-          type="range"
-          min={0}
-          max={1000}
-          value={Math.round(progress * 1000)}
-          onChange={(e) => seekToTime((parseInt(e.target.value) / 1000) * totalTimeS)}
-          className="w-36 h-1 accent-blue-500 cursor-pointer"
-        />
+        {/* On to the next tool, else the end */}
+        <button
+          title={nextTool ? `Next tool: ${nextTool.name}` : 'To the end'}
+          aria-label="Next tool change"
+          onClick={stepForward}
+          className="text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-neutral-100 transition-colors p-0.5"
+        >
+          <FastForward size={ICON.md} />
+        </button>
+
+        {/* Seek slider, with a mark where each new tool starts cutting — click one to go there */}
+        <div className="relative w-56 flex items-center">
+          <input
+            type="range"
+            min={0}
+            max={1000}
+            value={Math.round(progress * 1000)}
+            onChange={(e) => seekToTime((parseInt(e.target.value) / 1000) * totalTimeS)}
+            className="w-full h-1 accent-blue-500 cursor-pointer"
+          />
+          {toolChanges.map((c) => (
+            <button
+              key={c.segIdx}
+              title={`Tool ${c.n}: ${c.name} — go to this tool change`}
+              aria-label={`Go to tool ${c.n}, ${c.name}`}
+              onClick={() => seekToTime(c.timeS)}
+              // The thumb's CENTRE runs from half its width in to half its width short, so the
+              // marks do too, or they would drift off the thumb toward both ends.
+              style={{ left: `calc(${THUMB_PX / 2}px + (100% - ${THUMB_PX}px) * ${totalTimeS > 0 ? c.timeS / totalTimeS : 0})` }}
+              className="group absolute -top-2 -translate-x-1/2 w-3 h-3 flex justify-center"
+            >
+              <span className="w-0.5 h-2.5 rounded-full bg-amber-500 group-hover:bg-amber-600 dark:group-hover:bg-amber-300" />
+            </button>
+          ))}
+        </div>
 
         {/* Speed */}
         <div className="flex items-center gap-0.5">

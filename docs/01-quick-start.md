@@ -322,8 +322,9 @@ shows you what the part will actually look like.
 The player controls sit along the bottom:
 
 - **Play / Pause** — or the spacebar
-- **Reset** — back to the start
-- The **seek slider** — scrub anywhere in the program
+- **◀◀** and **▶▶** — back and on to each tool change, then to the start and the end
+- The **seek slider** — scrub anywhere in the program; amber marks show the tool changes, and
+  clicking one goes there
 - **1× 2× 4×…** — playback speed
 - The **document icon** — opens the G-code viewer, which follows along line by line
 

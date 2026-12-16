@@ -19,11 +19,12 @@ import { jspoly as JSPOLY } from './lib/jspoly.js'
 // jspoly.js's internal methods reference `JSPoly` as a bare global (written for <script> context).
 // In ES module scope it's never defined, so we pin it on globalThis once at import time.
 ;(globalThis as any).JSPoly = JSPOLY
-import { flattenPath, splitSelfIntersecting, requireClosedSubpaths, type Pt2 } from './pathFlattener'
+import { flattenPath, splitSelfIntersecting, requireClosedSubpaths, ptSegDist, type Pt2 } from './pathFlattener'
 import { addNote } from './notes'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
 import { GridFrame, cellForCount } from './pocket/grid'
+import { inDepthPasses, type DepthPasses } from './depthPasses'
 
 const SCALE = 100 // 1 mm → 100 integer units; gives 0.01 mm precision for JSPoly
 
@@ -41,6 +42,11 @@ export interface VCarveParams {
    *  floor socket's wall band, whose skeleton runs along the floor's outline at the cap on
    *  every plain stretch of wall — exactly the line vFloorFinish laps (cam/inlay.ts). */
   skipCapped?: boolean
+  /** With skipCapped: the wall band's FLOOR-SIDE edge. Given only when the floor past it is
+   *  cleared by something else, so the skeleton beside it past the cap can go too. */
+  bandFloorEdgeD?: string
+  /** Cut in several passes, and/or with a finishing pass (cam/depthPasses). Absent = one. */
+  passes?: DepthPasses
 }
 
 // ─── Internal types ───────────────────────────────────────────────────────────
@@ -821,6 +827,9 @@ export async function generateVCarve(
     return out
   }
 
+  const floorEdges = params.skipCapped && params.bandFloorEdgeD
+    ? flattenPath(params.bandFloorEdgeD, 0.05).map(toScaledXY).filter((r) => r.length >= 3) : []
+
   let skippedRegions = 0
   for (const { outer, holes } of regions) {
     const scaledOuter = toScaledXY(outer)
@@ -861,10 +870,51 @@ export async function generateVCarve(
     // of a floor too narrow for a band, and that line is floor clearing nothing else does:
     // dropping it too left a 0.16 mm ridge down a narrow logo stroke, and with the V-bit's
     // floor loops off, 1.9 mm of stock.
+    //
+    // BUT PAST THE CAP BESIDE THE BAND'S FLOOR EDGE IS A CORNER, not a narrow floor. Where the
+    // band is wider than a corner's radius its inner edge pinches to a point, and the skeleton
+    // bows in round it, past the cap: a 90° bit 2 mm deep left 13 such stubs on a logo with
+    // 2.4 mm corners (a 60° bit none), each its own plunge into floor the loops clear. A
+    // narrow floor has no band edge beside it — both its nearest edges are walls — so the
+    // distance to that edge tells the two apart.
     if (params.skipCapped) {
-      const tol = 0.005 * SCALE
+      const tol = 0.01 * SCALE
       const onOutline = (r: number) => Math.abs(r - capRScaled) <= tol
-      jsSegs = jsSegs.filter((s) => !(onOutline(s.point0.radius) && onOutline(s.point1.radius)))
+      const besideFloor = (s: Seg) => {
+        if (!floorEdges.length || Math.min(s.point0.radius, s.point1.radius) < capRScaled - tol) return false
+        const x = (s.point0.x + s.point1.x) / 2, y = (s.point0.y + s.point1.y) / 2
+        const reach = (s.point0.radius + s.point1.radius) / 2 + 0.02 * SCALE
+        return floorEdges.some((ring) => ring.some((a, i) => {
+          const b = ring[(i + 1) % ring.length]
+          return ptSegDist(x, y, a.x, a.y, b.x, b.y) <= reach
+        }))
+      }
+      const kept: Seg[] = [], dropped: Seg[] = []
+      for (const s of jsSegs) ((onOutline(s.point0.radius) && onOutline(s.point1.radius)) || besideFloor(s) ? dropped : kept).push(s)
+      jsSegs = kept
+      // What hung off a dropped stub is left as a crumb of its own: a spoke toward a vertex of
+      // the corner's chords. It goes when the floor finish already cuts it. Short of the cap
+      // that is the disc test of pruneNoisyBranches, against the points where the skeleton
+      // crosses the floor's outline — the lap rides through every one. Past the cap it is
+      // floor, and the loops clear it: allowed only close beside what was dropped, so a
+      // narrow floor running on from a corner keeps its line. A spur out to a sharp corner is
+      // in no disc at the cap, and stays.
+      if (floorEdges.length && kept.length && dropped.length) {
+        const lap: XY[] = []
+        for (const { point0: a, point1: b } of [...kept, ...dropped]) {
+          for (const p of [a, b]) if (onOutline(p.radius)) lap.push(p)
+          if ((a.radius - capRScaled) * (b.radius - capRScaled) < 0) {
+            const t = (capRScaled - a.radius) / (b.radius - a.radius)
+            lap.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) })
+          }
+        }
+        const gone = dropped.flatMap((s) => [s.point0, s.point1])
+        const within = (p: XY, pts: XY[], d: number) => pts.some((q) => Math.hypot(p.x - q.x, p.y - q.y) <= d)
+        const covered = (p: Seg['point0']) => p.radius >= capRScaled - tol
+          ? within(p, gone, 0.25 * capRScaled)
+          : within(p, lap, capRScaled - p.radius + 0.02 * SCALE)
+        jsSegs = connectedComponents(kept).filter((c) => !c.every((s) => covered(s.point0) && covered(s.point1))).flat()
+      }
       if (!jsSegs.length) continue
     }
 
@@ -912,6 +962,5 @@ export async function generateVCarve(
     addNote({ kind: 'region-skipped', short: `V-carve skipped ${skippedRegions} of ${regions.length} areas` })
   }
 
-  return segs
+  return inDepthPasses(segs, params.passes, -zStart, safeZ)
 }
-
