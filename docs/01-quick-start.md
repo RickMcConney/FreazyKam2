@@ -378,9 +378,9 @@ run time, the deepest cut, and every tool the program calls for. Read the origin
 against how you actually zeroed the machine — that is the mistake this panel exists to
 catch.
 
-If the job uses **more than one tool**, a **Split into one file per tool** option appears.
+If the job uses **more than one tool**, a **Split into one file per tool change** option appears.
 Tick it and a **File prefix** box appears with it, and the button changes to *Export N
-files* — one per cutter, so you load a bit, run its file, and stop cleanly rather than
+files* — one each time the tool changes, so you load a bit, run its file, and stop cleanly rather than
 trusting your controller's tool-change handling. Our coaster uses a single tool, so
 neither option is offered.
 

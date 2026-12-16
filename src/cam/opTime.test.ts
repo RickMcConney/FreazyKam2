@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { opRunTimesS, fmtDurationShort } from './opTime'
+import { opRunTimesS, opStageTimesS, fmtDurationShort } from './opTime'
 import { generateGcode, generateGcodeWithOps } from './gcode'
 import { parseGcode } from '../sim/gcodeParser'
 import { useWorkpieceStore, machineMotionLimits } from '../store/workpieceStore'
@@ -75,6 +75,24 @@ describe('opRunTimesS — how long each operation runs', () => {
     const far = opRunTimesS([op('a', groove(10, 10, 10)), op('b', groove(180, 90, 10))], TOOLS, POST)
     expect(far.get('a')).toBeCloseTo(near.get('a')!, 9)
     expect(far.get('b')!).toBeGreaterThan(near.get('b')!)
+  })
+
+  it('splits a two-tool operation at its tool change', () => {
+    const tools = { ...TOOLS, t2: { ...TOOL, id: 't2', name: 'Finisher' } }
+    const two = (rough: number, fin: number) => [{
+      ...op('m', [...groove(10, 10, rough), { ...rapid(10, 10, 5), toolChange: 't2' }, ...groove(10, 10, fin)]),
+      type: 'profile3d', toolId: 't2', roughingToolId: 't1',
+    } as unknown as AnyOperation]
+    const at = (r: number, f: number) => {
+      const t = opStageTimesS(two(r, f), tools, POST)
+      return { rough: t.rough.get('m')!, finish: t.total.get('m')! - t.rough.get('m')! }
+    }
+    // Only the half that got longer takes longer: 60 mm more cutting at F1000 is 3.6 s.
+    const base = at(40, 40), longFinish = at(40, 100)
+    expect(longFinish.rough).toBeCloseTo(base.rough, 6)
+    expect(longFinish.finish - base.finish).toBeGreaterThan(3.5)
+    expect(base.rough).toBeGreaterThan(2.4)
+    expect(opStageTimesS([op('a', groove(10, 10, 10))], TOOLS, POST).rough.size).toBe(0)
   })
 
   it('leaves out what is not in the exported program — hidden, not generated, failed', () => {

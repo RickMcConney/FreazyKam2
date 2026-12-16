@@ -2,21 +2,50 @@
 // is easy to get subtly wrong and impossible to eyeball — is unit-testable without React.
 import type { AnyOperation } from '../store/toolpathStore'
 
-export interface Run { toolId: string; ops: AnyOperation[] }
+/** One operation's work with one tool. `stage` is set only on an operation that uses two —
+ *  a 3D profile roughing with another bit — which has a row in each tool's run. */
+export interface RunRow { op: AnyOperation; stage?: 'rough' | 'finish' }
+export interface Run { toolId: string; rows: RunRow[] }
+
+// The handover is a marker among a 3D profile's segments — half a million of them when it
+// never roughed — and the list asks on every render. Segments are replaced,
+// never mutated, so the array stands for its contents.
+const roughedCache = new WeakMap<object, boolean>()
+/** The tool an operation starts with: its roughing tool when it really roughed (a
+ *  `toolChange` marker, the rule of `initialToolId` in cam/gcode), else the one it is filed under. */
+export function startToolOf(op: AnyOperation): string {
+  if (op.type !== 'profile3d' || !op.roughingToolId) return op.toolId
+  let roughed = roughedCache.get(op.segments)
+  if (roughed === undefined) {
+    roughed = op.segments.some((s) => s.toolChange)
+    roughedCache.set(op.segments, roughed)
+  }
+  return roughed ? op.roughingToolId : op.toolId
+}
 
 /**
- * Maximal stretches of CONSECUTIVE same-tool operations.
+ * Maximal stretches of CONSECUTIVE work with one tool.
  *
  * Consecutive, not "all ops with this tool id": the ops list is flat and new operations
- * append to the end, so it can read A, B, A. That costs three tool changes, and a view
+ * append to the end, so it can read A, B, A. That costs two tool changes, and a view
  * that groups by tool id (the Paths panel) draws two groups and hides the third.
+ *
+ * Work, not operations: a 3D profile that roughs with the 6 mm and finishes with a taper
+ * is a row in the 6 mm's run and another in the taper's. Filed under its finishing tool
+ * alone, the list hid a tool change the machine stops for.
  */
 export function toolRuns(operations: AnyOperation[]): Run[] {
   const runs: Run[] = []
-  for (const op of operations) {
+  const add = (toolId: string, row: RunRow) => {
     const last = runs[runs.length - 1]
-    if (last && last.toolId === op.toolId) last.ops.push(op)
-    else runs.push({ toolId: op.toolId, ops: [op] })
+    if (last && last.toolId === toolId) last.rows.push(row)
+    else runs.push({ toolId, rows: [row] })
+  }
+  for (const op of operations) {
+    const start = startToolOf(op)
+    if (start === op.toolId) { add(op.toolId, { op }); continue }
+    add(start, { op, stage: 'rough' })
+    add(op.toolId, { op, stage: 'finish' })
   }
   return runs
 }

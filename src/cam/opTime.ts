@@ -29,9 +29,21 @@ export function opRunTimesS(
   profile: PostProcessorProfile,
   limits: MotionLimits = machineMotionLimits(),
 ): Map<string, number> {
+  return opStageTimesS(operations, toolsById, profile, limits).total
+}
+
+/** The same, with the part of it a two-tool operation (a 3D profile that roughs with
+ *  another bit) spends before its tool change, so each tool can be charged its own. */
+export function opStageTimesS(
+  operations: AnyOperation[],
+  toolsById: Record<string, Tool>,
+  profile: PostProcessorProfile,
+  limits: MotionLimits = machineMotionLimits(),
+): { total: Map<string, number>; rough: Map<string, number> } {
   const out = new Map<string, number>()
+  const rough = new Map<string, number>()
   const { gcode, opStarts } = generateGcodeWithOps(operations, toolsById, 'estimate', profile)
-  if (opStarts.length === 0) return out
+  if (opStarts.length === 0) return { total: out, rough }
   const { segments } = parseGcode(gcode, undefined, limits)
   // Segments come in line order, as do the sections, so one walk assigns every move. A
   // move in the post's start block (a retract some posts open with) goes to the first op
@@ -40,12 +52,13 @@ export function opRunTimesS(
   let k = 0
   for (const seg of segments) {
     while (k + 1 < opStarts.length && seg.lineIdx >= opStarts[k + 1].line) k++
-    const id = opStarts[k].opId
+    const { opId: id, changeLine } = opStarts[k]
     out.set(id, (out.get(id) ?? 0) + seg.durationS)
+    if (changeLine !== undefined && seg.lineIdx < changeLine) rough.set(id, (rough.get(id) ?? 0) + seg.durationS)
   }
   // An op whose section parsed to no motion still ran — as nothing.
   for (const { opId } of opStarts) if (!out.has(opId)) out.set(opId, 0)
-  return out
+  return { total: out, rough }
 }
 
 /** A run time as the app writes it everywhere: `~1h 5m`, `~3m 12s`, `~40s`, or `—`. */

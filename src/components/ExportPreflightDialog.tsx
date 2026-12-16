@@ -34,6 +34,9 @@ export default function ExportPreflightDialog({
   const RigIcon = rig.Icon
   const hasWarnings = warnings.length > 0
   const canSplit = job.tools.length > 1
+  // In the order the bits are loaded, one the job comes back to listed again — so the list
+  // reads as the split files do (A, B, C…). Several programs have no single order.
+  const toolRows = job.toolSequence ?? job.tools
   // A program over several sheets of stock is ALWAYS written one file per sheet (each moved
   // to the machine origin — see cam/sheets); one file would cut sheet 2 off the board.
   const multiSheet = job.sheets > 1
@@ -138,10 +141,10 @@ export default function ExportPreflightDialog({
               {/* Tools */}
               <section>
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-neutral-400 mb-1">
-                  Tools ({job.tools.length})
+                  {toolRows.length > job.tools.length ? `Tools (${job.tools.length}) · loaded in this order` : `Tools (${job.tools.length})`}
                 </h3>
                 <div className="flex flex-col gap-0.5">
-                  {job.tools.map((t, i) => (
+                  {toolRows.map((t, i) => (
                     <div key={i} className="flex justify-between gap-4 py-0.5">
                       <span className="text-gray-800 dark:text-neutral-200">{i + 1}. {t.name}</span>
                       <span className="text-gray-500 dark:text-neutral-400 font-mono text-right">
@@ -164,8 +167,8 @@ export default function ExportPreflightDialog({
           {multiSheet && (
             <p className="text-[13px] text-gray-600 dark:text-neutral-400">
               {job.tiled
-                ? <>The board is cut in {job.sheets} tiles: one file per tile with toolpaths ({job.sheetsWithCuts}), each cut from the same machine spot{canSplit && splitByTool ? ', and one per tool within it' : ''}.</>
-                : <>The parts are on {job.sheets} sheets: one file per sheet with toolpaths ({job.sheetsWithCuts}), each cut from the sheet's own corner{canSplit && splitByTool ? ', and one per tool within it' : ''}.</>}
+                ? <>The board is cut in {job.sheets} tiles: one file per tile with toolpaths ({job.sheetsWithCuts}), each cut from the same machine spot{canSplit && splitByTool ? ', and one per tool change within it' : ''}.</>
+                : <>The parts are on {job.sheets} sheets: one file per sheet with toolpaths ({job.sheetsWithCuts}), each cut from the sheet's own corner{canSplit && splitByTool ? ', and one per tool change within it' : ''}.</>}
             </p>
           )}
           {(multiSheet || (canSplit && splitByTool)) && (
@@ -184,14 +187,14 @@ export default function ExportPreflightDialog({
           )}
           <div className="flex items-center justify-between gap-3">
             {canSplit ? (
-              <label className="flex items-center gap-2 text-[13px] text-gray-600 dark:text-neutral-400 cursor-pointer" title="Write a separate, standalone file for each tool so you can change the tool and spindle speed by hand between files.">
+              <label className="flex items-center gap-2 text-[13px] text-gray-600 dark:text-neutral-400 cursor-pointer" title="Write a separate, standalone file each time the tool changes, so you can change the tool and spindle speed by hand between files. Files are lettered in the order of the Toolpaths list; a tool the job comes back to gets another file.">
                 <input
                   type="checkbox"
                   checked={splitByTool}
                   onChange={(e) => setSplitByTool(e.target.checked)}
                   className="accent-blue-500"
                 />
-                Split into one file per tool
+                Split into one file per tool change
               </label>
             ) : <span />}
             <div className="flex gap-2">
@@ -206,7 +209,7 @@ export default function ExportPreflightDialog({
                 disabled={!report.hasToolpaths}
                 className="px-3 py-1.5 text-sm rounded bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition-colors"
               >
-                {multiSheet ? `Export ${job.sheetsWithCuts} ${job.tiled ? 'tile' : 'sheet'}${job.sheetsWithCuts === 1 ? '' : 's'}` : splitByTool && canSplit ? `Export ${job.tools.length} files` : hasWarnings ? 'Export anyway' : 'Export'}
+                {multiSheet ? `Export ${job.sheetsWithCuts} ${job.tiled ? 'tile' : 'sheet'}${job.sheetsWithCuts === 1 ? '' : 's'}` : splitByTool && canSplit ? `Export ${toolRows.length} files` : hasWarnings ? 'Export anyway' : 'Export'}
               </button>
             </div>
           </div>

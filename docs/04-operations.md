@@ -197,6 +197,11 @@ still working. Hovering says what's wrong.
 Operations sharing a tool are drawn as one coloured band with a marker at each tool
 change, and the line at the top reads `N ops · N TC · total time`.
 
+A **3D profile that roughs with a different bit** uses two tools, so it has two rows:
+**Roughing** in the roughing tool's band and **Finishing** in the finishing tool's, each
+with its own time. They are one operation — dragging either moves both, and the hide,
+rename and delete buttons are on the Finishing row.
+
 The ops list is flat and new operations append to it, so a program can easily read
 A, B, A — three tool changes, two of them avoidable. When that happens, a **Group by
 tool −N TC** button appears. Press it and each tool's operations are gathered together, keeping the

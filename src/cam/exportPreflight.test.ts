@@ -259,6 +259,22 @@ describe('where the tool goes', () => {
 })
 
 describe('tools, speeds and feeds', () => {
+  it('lists a tool the program comes back to again, in load order, and counts the change', () => {
+    // A 3D profile roughs with the 6 mm and finishes with the taper; the 6 mm then cuts the
+    // part out. Listed once each, the taper read as the last tool of the job.
+    useToolStore.setState({ tools: [toolAtChipLoad(1), toolAtChipLoad(1, { id: 'fin', name: 'Finisher' })] })
+    const seg = square(10, 10, 50, 40)
+    setOps(
+      op({ type: 'profile3d', toolId: 'fin', roughingToolId: 'em',
+        segments: [...seg, { x: 10, y: 10, z: 5, rapid: true, toolChange: 'fin' }, ...seg] }),
+      op(),
+    )
+    const p = buildExportPreflight()
+    expect(p.job.toolSequence!.map(t => t.name)).toEqual(['Endmill 6', 'Finisher', 'Endmill 6'])
+    expect(p.job.tools.map(t => t.name)).toEqual(['Endmill 6', 'Finisher'])
+    expect(has(/uses 2 tools — 2 tool changes required/)).toBe(true)
+  })
+
   it('says how many tool changes the job needs, and how many spindle speeds', () => {
     useToolStore.setState({ tools: [toolAtChipLoad(1), toolAtChipLoad(1, { id: 'b', name: 'B', rpm: 12000 })] })
     setOps(op(), op({ toolId: 'b' }))

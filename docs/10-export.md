@@ -219,12 +219,18 @@ named `<project>_tile2` and so on, each checked at its own origin. See
 
 ### Splitting by tool
 
-If the job uses **more than one tool**, a **Split into one file per tool** option appears,
+If the job uses **more than one tool**, a **Split into one file per tool change** option appears,
 along with a **File prefix** box. The button becomes *Export N files*.
 
-This is usually the right choice. One file per cutter means you load a bit, run its file,
-and stop cleanly — rather than trusting your controller to do something sensible at a tool
-change. A single-tool job doesn't offer either option.
+This is usually the right choice. You load a bit, run its file, and stop cleanly — rather
+than trusting your controller to do something sensible at a tool change. A single-tool job
+doesn't offer either option.
+
+The files are lettered **A, B, C…** in the order of the **Toolpaths** list: run them in that
+order. A tool the job comes back to gets **another file**, so nothing is cut early. A 3D
+profile that roughs with a 6 mm end mill and finishes with a taper, followed by a 6 mm
+cut-out, is three files — 6 mm, taper, 6 mm — and the part is not cut free before it is
+finished.
 
 ---
 

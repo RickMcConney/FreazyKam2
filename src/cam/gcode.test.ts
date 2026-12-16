@@ -619,7 +619,7 @@ describe('generateGcode — round-trip through the simulator parser', () => {
 
 
 // ─── Per-tool split ───────────────────────────────────────────────────────────
-// One file per tool, for a machine with no changer: the operator loads a tool, runs
+// One file per tool load, for a machine with no changer: the operator loads a tool, runs
 // its file, loads the next. What makes it delicate is that the split is by MOTION,
 // not by operation — a 3D profile carries both its tools in one segment stream, with
 // a `toolChange` marker at the handover — so the question every test here asks is
@@ -655,7 +655,7 @@ const split = (ops: AnyOperation[], tools: Record<string, Tool> = SPLIT_TOOLS) =
 const cutLines = (g: string) => g.split('\n').filter((l) => l.startsWith('G1 '))
 
 describe('generateGcodePerTool — which files come out', () => {
-  it('makes one file per tool, in order of first use', () => {
+  it('makes one file per tool, in program order', () => {
     const files = split([
       makeOp([rapid(0, 0, 5), cut(0, 0, -1), cut(10, 0, -1)], { id: 'a', toolId: 't1' }),
       makeOp([rapid(20, 0, 5), cut(20, 0, -1), cut(30, 0, -1)], { id: 'b', toolId: 't2' }),
@@ -665,17 +665,36 @@ describe('generateGcodePerTool — which files come out', () => {
     expect(files.map((f) => f.rpm)).toEqual([18000, 24000])
   })
 
-  it('gives a tool ONE file however many times the program comes back to it', () => {
-    // The ops list is flat and new ops append, so A, B, A is an ordinary program. Three
-    // files would mean loading the first tool twice, which is the thing this avoids.
+  it('gives a tool the program comes back to another file, so the files run in program order', () => {
     const files = split([
       makeOp([rapid(0, 0, 5), cut(0, 0, -1), cut(10, 0, -1)], { id: 'a', toolId: 't1' }),
       makeOp([rapid(20, 0, 5), cut(20, 0, -1), cut(30, 0, -1)], { id: 'b', toolId: 't2' }),
       makeOp([rapid(40, 0, 5), cut(40, 0, -1), cut(50, 0, -1)], { id: 'c', toolId: 't1' }),
     ])
-    expect(files.map((f) => f.toolId)).toEqual(['t1', 't2'])
-    expect(cutLines(files[0].gcode)).toHaveLength(4)   // both t1 operations
-    expect(cutLines(files[1].gcode)).toHaveLength(2)
+    expect(files.map((f) => f.toolId)).toEqual(['t1', 't2', 't1'])
+    expect(files.map((f) => cutLines(f.gcode).length)).toEqual([2, 2, 2])
+  })
+
+  it('puts consecutive operations with one tool in one file', () => {
+    const files = split([
+      makeOp([rapid(0, 0, 5), cut(0, 0, -1), cut(10, 0, -1)], { id: 'a', toolId: 't1' }),
+      makeOp([rapid(40, 0, 5), cut(40, 0, -1), cut(50, 0, -1)], { id: 'c', toolId: 't1' }),
+    ])
+    expect(files.map((f) => f.toolId)).toEqual(['t1'])
+    expect(cutLines(files[0].gcode)).toHaveLength(4)
+  })
+
+  it('never cuts the part out with the roughing tool before the 3D finish has run', () => {
+    // Ball nose pockets, a 3D profile (6 mm rough, taper finish), a 6 mm cut-out. Filed by
+    // tool, the cut-out rode along with the roughing and freed the part before its finish.
+    const files = split([
+      makeOp([rapid(0, 0, 5), cut(0, 0, -1)], { id: 'a', toolId: 't1' }),
+      make3d(),
+      makeOp([rapid(40, 0, 5), cut(40, 0, -9), cut(50, 0, -9)], { id: 'out', toolId: 'tr' }),
+    ])
+    expect(files.map((f) => f.toolId)).toEqual(['t1', 'tr', 'tf', 'tr'])
+    expect(files[1].gcode).not.toContain('Z-9.000')
+    expect(files[3].gcode).toContain('Z-9.000')
   })
 
   it('puts the roughing tool before the finishing one', () => {
@@ -749,14 +768,14 @@ describe('generateGcodePerTool — which files come out', () => {
 describe('generateGcodePerTool — the motion survives the split', () => {
   it('cuts exactly what the single-file program cuts, no more and no less', () => {
     // The invariant the whole feature rests on: every cutting move appears in exactly
-    // one file, and none is invented. A missed segment is a pass the part never gets.
+    // one file, none is invented, and the ORDER is the same. A missed segment is a pass the part never gets.
     const ops = [
       makeOp([rapid(0, 0, 5), cut(0, 0, -1), cut(10, 0, -1)], { id: 'a', toolId: 't1' }),
       make3d(),
       makeOp([rapid(40, 0, 5), cut(40, 0, -1), cut(50, 0, -1)], { id: 'c', toolId: 't2' }),
     ]
-    const combined = cutLines(generateGcode(ops, SPLIT_TOOLS, 'proj', POST)).sort()
-    const perTool = split(ops).flatMap((f) => cutLines(f.gcode)).sort()
+    const combined = cutLines(generateGcode(ops, SPLIT_TOOLS, 'proj', POST))
+    const perTool = split(ops).flatMap((f) => cutLines(f.gcode))
     expect(perTool).toEqual(combined)
   })
 

@@ -23,8 +23,30 @@ describe('toolRuns', () => {
   it('merges consecutive same-tool ops into one run', () => {
     const ops = [op('a1', 'A'), op('a2', 'A'), op('b1', 'B')]
     const runs = toolRuns(ops)
-    expect(runs.map((r) => r.ops.length)).toEqual([2, 1])
+    expect(runs.map((r) => r.rows.length)).toEqual([2, 1])
     expect(toolChangeCount(ops)).toBe(1)
+  })
+
+  // Ball nose, a 3D profile roughed with the 6 mm and finished with a taper, a 6 mm cut-out.
+  const op3d = (marker: boolean) => ({
+    ...op('m', 'taper'), type: 'profile3d', roughingToolId: 'six',
+    segments: [{ x: 0, y: 0, z: 5, rapid: true, ...(marker ? { toolChange: 'taper' } : {}) }],
+  } as unknown as AnyOperation)
+
+  it('gives a 3D profile that roughs a row in each tool\'s run, and counts the change between', () => {
+    const ops = [op('b', 'ball'), op3d(true), op('cut', 'six')]
+    const runs = toolRuns(ops)
+    expect(runs.map((r) => r.toolId)).toEqual(['ball', 'six', 'taper', 'six'])
+    expect(runs.map((r) => r.rows.map((x) => `${x.op.id}:${x.stage ?? ''}`).join())).toEqual(['b:', 'm:rough', 'm:finish', 'cut:'])
+    expect(toolChangeCount(ops)).toBe(3)
+  })
+
+  it('joins the roughing to a run of the same tool before it', () => {
+    expect(toolRuns([op('a', 'six'), op3d(true)]).map((r) => r.rows.length)).toEqual([2, 1])
+  })
+
+  it('lists a 3D profile that names a roughing tool but never roughed once, under its finishing tool', () => {
+    expect(toolRuns([op3d(false)])).toEqual([{ toolId: 'taper', rows: [{ op: expect.objectContaining({ id: 'm' }) }] }])
   })
 
   it('a single tool costs no tool changes', () => {

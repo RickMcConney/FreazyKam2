@@ -309,6 +309,10 @@ function opDesc(op: AnyOperation): string {
   return ''
 }
 
+/** Where an operation's section of the program starts, and — for a 3D profile that roughed
+ *  with another tool — where it changes to the finishing one. */
+export interface OpStart { opId: string; line: number; changeLine?: number }
+
 /**
  * The tool an operation's motion STARTS with.
  *
@@ -470,8 +474,8 @@ export function generateGcodeWithOps(
   projectName: string,
   profile: PostProcessorProfile,
   opts: GcodeOptions = {},
-): { gcode: string; opStarts: { opId: string; line: number }[] } {
-  const opStarts: { opId: string; line: number }[] = []
+): { gcode: string; opStarts: OpStart[] } {
+  const opStarts: OpStart[] = []
   const _tStart = performance.now()
   let _arcMs = 0
   let _segIn = 0
@@ -682,6 +686,7 @@ export function generateGcodeWithOps(
         const newTool = toolsById[seg.toolChange]
         if (newTool && seg.toolChange !== lastToolId) {
           toolSeq.push(newTool)
+          opStarts[opStarts.length - 1].changeLine = lines.length
           if (profile.toolChangeGcode.trim()) lines.push(...toolChangeLines(newTool))
           // Emit dia + tool type so sim parser updates to the new tool
           c(`${newTool.name}  ${toolDiaComment(newTool)}  flutes:${newTool.fluteCount}`)
@@ -843,7 +848,10 @@ export function generateGcodeWithOps(
       ]
     : []
   lines.splice(simHeaderAt, 0, ...simHeader, ...thumbs)
-  for (const s of opStarts) s.line += simHeader.length + thumbs.length
+  for (const s of opStarts) {
+    s.line += simHeader.length + thumbs.length
+    if (s.changeLine !== undefined) s.changeLine += simHeader.length + thumbs.length
+  }
 
   perfLog(`[perf] generateGcode total ${(performance.now() - _tStart).toFixed(0)}ms | arc-fit ${_arcMs.toFixed(0)}ms | segs ${_segIn}→${_segOut}`)
 
@@ -868,9 +876,10 @@ export function shiftEndBlockZ(line: string, zOffOut: number, decs: number): str
 }
 
 // ─── Split-by-tool export ──────────────────────────────────────────────────
-// One standalone file per tool (and therefore per spindle speed, since RPM is
-// derived from the tool). Lets a hobbyist run each setup on its own, setting the
-// tool and spindle by hand between files instead of mid-program.
+// One standalone file per tool LOAD (and therefore one spindle speed per file, since RPM
+// is derived from the tool). Lets a hobbyist run each setup on its own, setting the tool
+// and spindle by hand between files instead of mid-program. The files, run in letter
+// order, cut in exactly the program's order.
 
 export interface SplitGcodeFile {
   toolId: string
@@ -880,39 +889,50 @@ export interface SplitGcodeFile {
   gcode: string
 }
 
-// The segments of one operation that belong to `toolId`. Walks the stream tracking
-// the active tool (it flips at each `toolChange` marker — e.g. a 3D-profile op goes
-// roughing-tool → finishing-tool), so each tool gets exactly its own motion.
-function segmentsForTool(op: AnyOperation, toolId: string): MotionSegment[] {
-  let current = initialToolId(op)
-  const out: MotionSegment[] = []
-  for (const s of op.segments) {
-    if (s.toolChange) {
-      current = s.toolChange
-      // The marker is a safe-Z rapid into the next tool's work — keep it as a plain
-      // positioning move (no embedded tool change) in that tool's file.
-      if (current === toolId) {
-        const { toolChange: _tc, ...rest } = s
-        out.push(rest)
-      }
-      continue
-    }
-    if (current === toolId) out.push(s)
+/**
+ * The program cut at every tool change: maximal stretches of consecutive motion with one
+ * tool, each as single-tool copies of the operations in it.
+ *
+ * A tool the program comes back to gets ANOTHER run, never its work moved up into the
+ * first one. Gathering it there reorders the job: a 3D profile that roughs with the 6 mm
+ * and finishes with a taper, followed by a 6 mm profile cutting the part out, would cut
+ * the part free before the taper had touched it. Fewer loads is the user's choice, made by
+ * reordering the Toolpaths list (Group by tool).
+ */
+export function programToolRuns(
+  operations: AnyOperation[],
+  toolsById: Record<string, Tool>,
+): { toolId: string; ops: AnyOperation[] }[] {
+  const runs: { toolId: string; ops: AnyOperation[] }[] = []
+  const add = (op: AnyOperation, toolId: string, segments: MotionSegment[]) => {
+    if (segments.length === 0 || !toolsById[toolId]) return
+    // Drop roughingToolId so generateGcode treats the copy as a single-tool op.
+    const copy = { ...op, segments, toolId, ...(op.type === 'profile3d' ? { roughingToolId: undefined } : {}) } as AnyOperation
+    const last = runs[runs.length - 1]
+    if (last?.toolId === toolId) last.ops.push(copy)
+    else runs.push({ toolId, ops: [copy] })
   }
-  return out
-}
-
-// Single-tool copies of every operation that contributes motion for `toolId`.
-function opsForTool(operations: AnyOperation[], toolId: string): AnyOperation[] {
-  const out: AnyOperation[] = []
   for (const op of operations) {
     if (!reachesProgram(op)) continue
-    const segments = segmentsForTool(op, toolId)
-    if (segments.length === 0) continue
-    // Drop roughingToolId so generateGcode treats the copy as a single-tool op.
-    out.push({ ...op, segments, toolId, ...(op.type === 'profile3d' ? { roughingToolId: undefined } : {}) } as AnyOperation)
+    // The active tool flips at each `toolChange` marker (a 3D profile's roughing →
+    // finishing handover).
+    let current = initialToolId(op)
+    let segments: MotionSegment[] = []
+    for (const s of op.segments) {
+      if (!s.toolChange) { segments.push(s); continue }
+      if (s.toolChange !== current) {
+        add(op, current, segments)
+        current = s.toolChange
+        segments = []
+      }
+      // The marker is a safe-Z rapid into the next tool's work — keep it as a plain
+      // positioning move (no embedded tool change) in that tool's file.
+      const { toolChange: _tc, ...rest } = s
+      segments.push(rest)
+    }
+    add(op, current, segments)
   }
-  return out
+  return runs
 }
 
 // 0 → A, 25 → Z, 26 → AA — sorts in run order in a file listing up to 26 tools.
@@ -929,21 +949,8 @@ export function generateGcodePerTool(
   profile: PostProcessorProfile,
   opts: GcodeOptions = {},
 ): SplitGcodeFile[] {
-  // Distinct tools in order of first use (roughing tool before finishing).
-  const orderedToolIds: string[] = []
-  for (const op of operations) {
-    if (!reachesProgram(op)) continue
-    const startToolId = initialToolId(op)
-    if (startToolId !== op.toolId && toolsById[startToolId] && !orderedToolIds.includes(startToolId)) {
-      orderedToolIds.push(startToolId)
-    }
-    if (toolsById[op.toolId] && !orderedToolIds.includes(op.toolId)) orderedToolIds.push(op.toolId)
-  }
-
   const files: SplitGcodeFile[] = []
-  for (const toolId of orderedToolIds) {
-    const ops = opsForTool(operations, toolId)
-    if (ops.length === 0) continue
+  for (const { toolId, ops } of programToolRuns(operations, toolsById)) {
     const tool = toolsById[toolId]
     // A letter, not a number, marks the run order: tool names are full of numbers
     // (1/4" end mill, 60° V-bit) and a leading "_2_" reads as a bit size.

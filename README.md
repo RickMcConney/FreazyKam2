@@ -170,7 +170,7 @@ Depths are always measured *from* the start surface, and the tool-reach and past
 - G-code export with configurable post-processor profiles
 - Built-in profiles for FluidNC and Grbl (mm and inches), grblHAL, LinuxCNC, Mach3, UCCNC and a generic controller; add your own with placeholders for `{x}`, `{y}`, `{z}`, `{f}`, `{s}`
 - Pre-export review: cut-time estimate, and warnings for anything that would surprise you at the machine — operations that failed or are out of date, cuts off the stock or past its bottom, a spindle too fast for the material, chip load lost in the corners, rapids that run into stock
-- One file per sheet (or per tile of a tiled job), and optionally one file per tool so each bit is loaded and run on its own
+- One file per sheet (or per tile of a tiled job), and optionally one file per tool change, in program order, so each bit is loaded and run on its own
 - **FluidNC messages** — the program names the first bit to load, says which bit each tool-change pause is waiting for (`M0 (MSG, …)`), and prints each operation as it starts (`(PRINT, …)`). Comment lines are kept within the 80-character limit FluidNC enforces
 - **Stock-simulation header** — the stock size and every tool's shape go in the file's header, so the [CNC GCode Tools](https://github.com/jeyeager65/cnc-gcode-tools) viewer in the FluidNC WebUI, FigUI or VS Code shows the job carved in the right stock with the right bits
 - Arc output (G2/G3) optional per profile

@@ -9,7 +9,7 @@ import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useWorkpieceStore, fmtLen, zDatumOffsetMM, machineMotionLimits, MATERIAL_INFO, type Material } from '../store/workpieceStore'
 import { feedsForTool, aimChipLoad, toolChipCeilingMM, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from './feeds'
 import { feedDiameterMM } from './geom'
-import { generateGcodeWithOps, initialToolId } from './gcode'
+import { generateGcodeWithOps, initialToolId, programToolRuns } from './gcode'
 import { movesToDrawing, toMachine } from './machineFrame'
 import { parseGcode, segTool, toolTypeOf, feedDiameterOf, type ParsedGcode } from '../sim/gcodeParser'
 import { lengthBelowSpeed } from '../sim/motionPlanner'
@@ -53,6 +53,10 @@ export interface ExportPreflight {
     /** The programs are a tiled job's tiles (cam/tiling), not sheets. */
     tiled: boolean
     tools: PreflightTool[]
+    /** Every tool LOAD of a one-program job in the order it runs: a tool the program comes
+     *  back to is listed again. These are the files a split-by-tool export writes. Null
+     *  when there are several programs (sheets, tiles), each with an order of its own. */
+    toolSequence: PreflightTool[] | null
     spindleSpeeds: number[]
     extents: { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } | null
     deepestCutMM: number
@@ -124,10 +128,11 @@ export function buildExportPreflight(): ExportPreflight {
     addTool(initialToolId(op))
     addTool(op.toolId)
   }
-  const toolList: PreflightTool[] = usedToolIds.map((id) => {
+  const describeTool = (id: string): PreflightTool => {
     const t = toolsById[id]
     return { name: t.name, diameterMM: t.diameterMM, rpm: feedsForTool(t).rpm }
-  })
+  }
+  const toolList: PreflightTool[] = usedToolIds.map(describeTool)
   const spindleSpeeds = [...new Set(toolList.map((t) => t.rpm))].sort((a, b) => a - b)
   const tooFastTools = usedToolIds.filter((id) => feedsForTool(toolsById[id]).spindleTooFast)
 
@@ -189,6 +194,13 @@ export function buildExportPreflight(): ExportPreflight {
     })
     : null
   const estimatedTimeS = parsed ? parsed.totalTimeS : (perSheet ?? []).reduce((t, s) => t + (s ? s.parsed.totalTimeS : 0), 0)
+
+  // Loads in the order the bits go in, program after program. The next sheet starting with
+  // the bit already in the spindle is no change.
+  const toolLoads = (multi ? sheetOps : [operations])
+    .flatMap((ops) => programToolRuns(ops, toolsById).map((r) => r.toolId))
+    .filter((id, i, all) => id !== all[i - 1])
+  const toolChanges = Math.max(0, toolLoads.length - 1)
 
   const warnings: PreflightWarning[] = []
 
@@ -279,7 +291,7 @@ export function buildExportPreflight(): ExportPreflight {
   if (toolList.length > 1) {
     warnings.push({
       level: 'info',
-      text: `This job uses ${toolList.length} tools — ${toolList.length - 1} tool change${nS(toolList.length - 1)} required. ` +
+      text: `This job uses ${toolList.length} tools — ${toolChanges} tool change${nS(toolChanges)} required. ` +
         `Swap the tool and re-zero Z when the program pauses.`,
     })
   }
@@ -513,6 +525,7 @@ export function buildExportPreflight(): ExportPreflight {
       sheetsWithCuts,
       tiled: !!tiling,
       tools: toolList,
+      toolSequence: multi ? null : toolLoads.map(describeTool),
       spindleSpeeds,
       extents,
       deepestCutMM,

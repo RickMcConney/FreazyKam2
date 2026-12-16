@@ -13,10 +13,10 @@ import { useToolStore, type Tool } from '../store/toolStore'
 import { useUIStore } from '../store/uiStore'
 import { opColor, TOOL_BAND_HUES } from '../colors'
 import { InlayIcon } from './MachinePanel'
-import { toolRuns, groupedByTool, sameOrder, reorderedFor, groupBySheet, type Run } from './operationsOrder'
+import { toolRuns, startToolOf, groupedByTool, sameOrder, reorderedFor, groupBySheet, type Run, type RunRow } from './operationsOrder'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
-import { opRunTimesS, fmtDuration, fmtDurationShort } from '../cam/opTime'
+import { opStageTimesS, fmtDuration, fmtDurationShort } from '../cam/opTime'
 import { cellKey, opCell, opCentre, sameCell, STOCK_CELL, type Cell, type Stock } from '../cam/sheets'
 import { pathCell, sheetName, useActiveSheet } from '../canvas/useSheets'
 
@@ -105,7 +105,7 @@ function gcodeDetail(op: AnyOperation): string | null {
  * everything the estimate reads: the ops, the tools, the post-processor, and the machine
  * settings auto-feeds computes from.
  */
-function useOpRunTimes(operations: AnyOperation[], tools: Tool[]): Map<string, number> {
+function useOpRunTimes(operations: AnyOperation[], tools: Tool[]): ReturnType<typeof opStageTimesS> {
   const profile = usePostProcessorStore((s) => s.profiles.find((p) => p.id === s.activeId))
   const material = useWorkpieceStore((s) => s.material)
   const rigidity = useWorkpieceStore((s) => s.machineRigidity)
@@ -113,11 +113,11 @@ function useOpRunTimes(operations: AnyOperation[], tools: Tool[]): Map<string, n
   const minRpm = useWorkpieceStore((s) => s.minSpindleRpm)
   const maxRpm = useWorkpieceStore((s) => s.maxSpindleRpm)
   const autoFeed = useWorkpieceStore((s) => s.autoFeedEnabled)
-  const [times, setTimes] = useState<Map<string, number>>(() => new Map())
+  const [times, setTimes] = useState<ReturnType<typeof opStageTimesS>>(() => ({ total: new Map(), rough: new Map() }))
   useEffect(() => {
     const t = setTimeout(() => {
       const toolsById = Object.fromEntries(tools.map((x) => [x.id, x]))
-      setTimes(opRunTimesS(operations, toolsById, usePostProcessorStore.getState().getActiveProfile()))
+      setTimes(opStageTimesS(operations, toolsById, usePostProcessorStore.getState().getActiveProfile()))
     }, 300)
     return () => clearTimeout(t)
   }, [operations, tools, profile, material, rigidity, maxFeed, minRpm, maxRpm, autoFeed])
@@ -182,8 +182,11 @@ function opSelected(op: AnyOperation, selectedIds: string[]): boolean {
   return ids.every((id) => sel.has(id))
 }
 
-function OpRow({ op, sheet, dragging, noCut, timeS, share, onGrab, onHover }: {
+function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHover }: {
   op: AnyOperation
+  /** Which half of a two-tool operation this row is. The roughing row has no buttons: they
+   *  act on the whole operation, and the finishing row carries them. */
+  stage?: 'rough' | 'finish'
   /** Its sheet's key — a drag only drops among rows of the sheet it started on. */
   sheet: string
   /** Pointer in (the op's id, to light its paths up on the canvas) or out ([]). */
@@ -248,7 +251,7 @@ function OpRow({ op, sheet, dragging, noCut, timeS, share, onGrab, onHover }: {
             onBlur={commitName}
             className="flex-1 min-w-0 px-1 h-5 rounded border border-blue-500 bg-white dark:bg-neutral-900 text-body text-gray-900 dark:text-neutral-100 focus:outline-none" />
         ) : (
-          <span className="flex-1 min-w-0 truncate text-body text-gray-800 dark:text-neutral-200">{op.name}</span>
+          <span className="flex-1 min-w-0 truncate text-body text-gray-800 dark:text-neutral-200">{stage === 'rough' ? 'Roughing · ' : stage === 'finish' ? 'Finishing · ' : ''}{op.name}</span>
         )}
         {op.status === 'generating' && <Loader2 size={11} className="animate-spin text-blue-400 flex-shrink-0" />}
         {op.status === 'needs-update' && <AlertCircle size={11} className="text-amber-600 dark:text-amber-500 flex-shrink-0" />}
@@ -256,12 +259,12 @@ function OpRow({ op, sheet, dragging, noCut, timeS, share, onGrab, onHover }: {
         {noCut && <CircleSlash size={11} className="text-gray-500 dark:text-neutral-400 flex-shrink-0" />}
         {hidden && <EyeOff size={11} className="text-gray-500 dark:text-neutral-400 flex-shrink-0" />}
         {timed && (
-          <span className={`flex-shrink-0 text-[11px] tabular-nums text-right text-gray-600 dark:text-neutral-400 ${selected ? 'hidden' : 'group-hover:hidden'}`}>
+          <span className={`flex-shrink-0 text-[11px] tabular-nums text-right text-gray-600 dark:text-neutral-400 ${stage === 'rough' ? '' : selected ? 'hidden' : 'group-hover:hidden'}`}>
             {fmtDurationShort(timeS!)}<span className="inline-block w-9 text-gray-500 dark:text-neutral-500">{pct(share)}</span>
           </span>
         )}
       </span>
-      <span className={renaming ? 'hidden' : selected ? 'flex items-center gap-1.5' : 'hidden group-hover:flex items-center gap-1.5'}>
+      <span className={renaming || stage === 'rough' ? 'hidden' : selected ? 'flex items-center gap-1.5' : 'hidden group-hover:flex items-center gap-1.5'}>
         <RowButton title="Rename — the name the G-code and the machine's display show for this toolpath"
           onClick={() => { setDraft(op.name); setRenaming(true) }} className="hover:text-blue-600 dark:hover:text-blue-300">
           <Pencil size={15} />
@@ -337,9 +340,16 @@ export default function ToolpathsPanel() {
   const runTimes = useOpRunTimes(operations, tools)
   // Only for an op still in the state it was timed in: one being regenerated has no
   // honest time until the next estimate lands.
-  const timeOf = (op: AnyOperation) => (op.status === 'done' && op.visible ? runTimes.get(op.id) : undefined)
-  const totalTimeS = [...runTimes.values()].reduce((a, b) => a + b, 0)
-  const shareOf = (op: AnyOperation) => (totalTimeS > 0 ? (timeOf(op) ?? 0) / totalTimeS : 0)
+  const timeOf = (op: AnyOperation) => (op.status === 'done' && op.visible ? runTimes.total.get(op.id) : undefined)
+  // A two-tool operation's time, split between its rows at the tool change.
+  const rowTimeOf = ({ op, stage }: RunRow) => {
+    const t = timeOf(op)
+    if (t === undefined || !stage) return t
+    const rough = runTimes.rough.get(op.id) ?? 0
+    return stage === 'rough' ? rough : t - rough
+  }
+  const totalTimeS = [...runTimes.total.values()].reduce((a, b) => a + b, 0)
+  const shareOf = (row: RunRow) => (totalTimeS > 0 ? (rowTimeOf(row) ?? 0) / totalTimeS : 0)
 
   const stock: Stock = { widthMM, heightMM }
   const pathById = new Map(paths.map((p) => [p.id, p]))
@@ -372,7 +382,7 @@ export default function ToolpathsPanel() {
   // marker ends up BELOW it. Drawing the indicator at the next row's top edge — past the
   // marker — promises a landing spot on the wrong side of it. So once the index is known,
   // place the line on the side of the marker the operation will actually land.
-  const dropAt = (clientY: number, sheet: string, draggedToolId?: string): { index: number; y: number } => {
+  const dropAt = (clientY: number, sheet: string, dragged?: { startTool: string; endTool: string }): { index: number; y: number } => {
     const list = listRef.current
     if (!list) return { index: operations.length, y: 0 }
     const rows = Array.from(list.querySelectorAll<HTMLElement>(`[data-op-id][data-sheet="${sheet}"]`))
@@ -387,21 +397,27 @@ export default function ToolpathsPanel() {
       if (clientY < r.top + r.height / 2) { at = i; y = rel(r.top) - 2; break }
     }
     if (at === rows.length) y = rel(rows[rows.length - 1].getBoundingClientRect().bottom) + 2
+    // Between the two rows of one operation is not a place in the program: above both is.
+    if (at > 0 && at < rows.length && rows[at].dataset.opId === rows[at - 1].dataset.opId) {
+      at--
+      y = rel(rows[at].getBoundingClientRect().top) - 2
+    }
     const below = rows[at]?.dataset.opId
     const above = rows[at - 1]?.dataset.opId
     const index = below ? indexOf(below) : indexOf(above!) + 1
 
     const aboveTool = above ? operations[indexOf(above)]?.toolId : undefined
-    const belowTool = below ? operations[indexOf(below)]?.toolId : undefined
-    if (draggedToolId && aboveTool && belowTool && aboveTool !== belowTool) {
+    const belowOp = below ? operations[indexOf(below)] : undefined
+    const belowTool = belowOp && startToolOf(belowOp)
+    if (dragged && aboveTool && belowTool && aboveTool !== belowTool) {
       const marker = list.querySelector<HTMLElement>(`[data-boundary="${below}"]`)
       if (marker) {
         const m = marker.getBoundingClientRect()
         // Same tool as the run above → it joins that run, before the marker.
-        if (draggedToolId === aboveTool) y = rel(m.top) - 2
+        if (dragged.startTool === aboveTool) y = rel(m.top) - 2
         // Neither side's tool → it becomes a run of its own and the one marker becomes
         // two, with the operation between them. The marker's middle is that spot.
-        else if (draggedToolId !== belowTool) y = rel(m.top + m.height / 2)
+        else if (dragged.endTool !== belowTool) y = rel(m.top + m.height / 2)
         // Same tool as the run below → after the marker, where the row edge already put it.
       }
     }
@@ -434,8 +450,9 @@ export default function ToolpathsPanel() {
       // 4 px of travel separates a drag from a click, same threshold the canvas uses.
       if (!d.moved && Math.abs(e.clientY - d.startY) < 4) return
       if (!d.moved) { d.moved = true; setDraggingIds(d.ids); useUIStore.getState().setHoverOpIds([]) }
-      const dragged = useToolpathStore.getState().operations.find((o) => o.id === d.ids[0])
-      const { index, y } = liveRef.current.dropAt(e.clientY, d.sheet, dragged?.toolId)
+      const ops = useToolpathStore.getState().operations.filter((o) => d.ids.includes(o.id))
+      const { index, y } = liveRef.current.dropAt(e.clientY, d.sheet,
+        ops.length > 0 ? { startTool: startToolOf(ops[0]), endTool: ops[ops.length - 1].toolId } : undefined)
       d.to = index
       setDropY(index >= 0 ? y : null)
     }
@@ -497,10 +514,16 @@ export default function ToolpathsPanel() {
   // One sheet's tool runs, as bands with tool-change markers between them.
   const renderRuns = (runs: Run[], sheet: string) => runs.map((run, ri) => {
     const tool = tools.find((t) => t.id === run.toolId)
-    const runIds = run.ops.map((o) => o.id)
-    const runVisible = run.ops.every((o) => o.visible)
-    const runTimeS = run.ops.reduce((t, o) => t + (timeOf(o) ?? 0), 0)
-    const n = run.ops.length
+    // Hide, delete and the block drag act on whole operations, so a roughing row is left to
+    // the run its operation finishes in: deleting "all on the 6 mm" must not take a 3D
+    // profile's finish with it. A run of nothing but roughing can still be dragged.
+    const own = run.rows.filter((r) => r.stage !== 'rough').map((r) => r.op)
+    const runIds = own.map((o) => o.id)
+    const rowIds = run.rows.map((r) => r.op.id)
+    const grabIds = runIds.length > 0 ? runIds : rowIds
+    const runVisible = own.every((o) => o.visible)
+    const runTimeS = run.rows.reduce((t, r) => t + (rowTimeOf(r) ?? 0), 0)
+    const n = own.length
     const confirmKey = `${sheet}:${ri}`
     return (
       <div key={`${run.toolId}-${ri}`}>
@@ -508,7 +531,7 @@ export default function ToolpathsPanel() {
             the program, and the count of them is what reordering is usually trying to
             reduce. Named by the run's first op, which is how dropAt finds it. */}
         {ri > 0 && (
-          <div data-boundary={run.ops[0].id} title={`Tool change → ${toolLabel(run.toolId, tool)}`}
+          <div data-boundary={run.rows[0].stage === 'finish' ? undefined : run.rows[0].op.id} title={`Tool change → ${toolLabel(run.toolId, tool)}`}
             className="flex items-center gap-1.5 mb-1 px-2 py-0.5 rounded border border-orange-500/50 bg-orange-500/10 text-orange-600 dark:text-orange-400 text-[12px]">
             <ArrowRightLeft size={11} /> Tool change
           </div>
@@ -517,23 +540,23 @@ export default function ToolpathsPanel() {
           {/* The run header drags the whole block — moving a tool's worth of work is the
               common case, and doing it row by row would pass through orders with MORE
               tool changes than either end state. */}
-          <div onMouseDown={beginDrag(runIds, sheet)}
-            onMouseEnter={() => hover(runIds)} onMouseLeave={() => hover([])}
-            title={`${toolLabel(run.toolId, tool)} — drag to move all ${n} operation${n === 1 ? '' : 's'}`}
+          <div onMouseDown={beginDrag(grabIds, sheet)}
+            onMouseEnter={() => hover(rowIds)} onMouseLeave={() => hover([])}
+            title={`${toolLabel(run.toolId, tool)} — drag to move ${n === 0 ? 'the 3D profile it roughs for' : `all ${n} operation${n === 1 ? '' : 's'}`}`}
             className="group/run flex items-center gap-1 h-6 px-0.5 cursor-grab active:cursor-grabbing">
             <GripVertical size={12} className="flex-shrink-0 opacity-50" />
             <span className="flex-1 min-w-0 truncate text-[12px] font-semibold text-gray-700 dark:text-neutral-200">
               {toolLabel(run.toolId, tool)}
             </span>
-            <span className="hidden group-hover/run:flex items-center gap-1.5 mr-1.5">
+            {n > 0 && <span className="hidden group-hover/run:flex items-center gap-1.5 mr-1.5">
               {/* One event for the whole run rather than one per operation. */}
               <RowButton title={runVisible ? `Hide all ${n} — excluded from exported G-code` : `Show all ${n}`}
                 onClick={() => useToolpathStore.getState().setOperationsVisible(runIds, !runVisible)}
                 className="hover:text-blue-600 dark:hover:text-blue-300">
                 {runVisible ? <EyeOff size={15} /> : <Eye size={15} />}
               </RowButton>
-            </span>
-            <RowButton
+            </span>}
+            {n > 0 && <RowButton
               title={confirmRun === confirmKey ? `Click again to delete all ${n} operation${n === 1 ? '' : 's'}` : `Delete all ${n} operation${n === 1 ? '' : 's'} on this tool`}
               onClick={() => {
                 if (confirmRun !== confirmKey) { setConfirmRun(confirmKey); return }
@@ -542,21 +565,21 @@ export default function ToolpathsPanel() {
               }}
               className={confirmRun === confirmKey ? '!flex text-white bg-red-500' : 'hidden group-hover/run:flex hover:text-red-600 dark:hover:text-red-300'}>
               <Trash2 size={15} />
-            </RowButton>
+            </RowButton>}
             {runTimeS > 0 && (
-              <span className="flex-shrink-0 text-[11px] tabular-nums text-right font-medium text-gray-700 dark:text-neutral-300 group-hover/run:hidden"
+              <span className={`flex-shrink-0 text-[11px] tabular-nums text-right font-medium text-gray-700 dark:text-neutral-300 ${n > 0 ? 'group-hover/run:hidden' : ''}`}
                 title={`${fmtDuration(runTimeS)} on this tool — ${pct(runTimeS / totalTimeS)} of the program`}>
                 {fmtDurationShort(runTimeS)}<span className="inline-block w-9 text-gray-500 dark:text-neutral-400">{pct(runTimeS / totalTimeS)}</span>
               </span>
             )}
           </div>
-          {run.ops.map((op) => (
-            <OpRow key={op.id} op={op} sheet={sheet}
-              dragging={draggingIds.includes(op.id)}
-              noCut={nothingToCut(op, operations)}
-              timeS={timeOf(op)}
-              share={shareOf(op)}
-              onGrab={beginDrag([op.id], sheet)}
+          {run.rows.map((row) => (
+            <OpRow key={row.op.id} op={row.op} stage={row.stage} sheet={sheet}
+              dragging={draggingIds.includes(row.op.id)}
+              noCut={nothingToCut(row.op, operations)}
+              timeS={rowTimeOf(row)}
+              share={shareOf(row)}
+              onGrab={beginDrag([row.op.id], sheet)}
               onHover={hover} />
           ))}
         </div>
