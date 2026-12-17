@@ -8,7 +8,7 @@ import type { PocketParams } from './pocket/shared'
 import { estimateMinutes } from './sharedLineProfile'
 import { generateVCarve } from './vcarve'
 import { inDepthPasses, type DepthPasses } from './depthPasses'
-import { joinVCarveRuns } from './vcarveRuns'
+import { joinVCarveRuns, type RunStage } from './vcarveRuns'
 import { inflatePathsD, differenceD, intersectD, FillRule, JoinType, EndType } from 'clipper2-ts'
 import { applyCornerTreatment } from '../tools/cornerTreatment'
 import { polylineToD } from '../shapes/polyOps'
@@ -770,9 +770,9 @@ function vFloorFinish(
   stepMM: number, depthMM: number, safeZ: number,
   // false: the wall lap only — the floor the end mill missed is left standing.
   clearRest = true,
-): MotionSegment[] {
-  const segs: MotionSegment[] = []
-  if (floorRings.length === 0) return segs
+): { loops: MotionSegment[]; lap: MotionSegment[] } {
+  const segs: MotionSegment[] = [], lap: MotionSegment[] = []
+  if (floorRings.length === 0) return { loops: segs, lap }
   let floor = floorRings
   try {
     const keepOut = keepOutDs.flatMap((d) => toClipRings(d))
@@ -784,8 +784,8 @@ function vFloorFinish(
   const loopPts = (r: ClipPath): Pt2[] => r.map((p) => [p.x, p.y] as Pt2)
 
   // The walls: a lap of the floor's outline, outer rings and holes alike.
-  for (const ring of floor) if (ring.length >= 3 && Math.abs(area(ring)) > 1e-4) addContourStack(loopPts(ring), [z], segs, safeZ)
-  if (!clearRest) return segs
+  for (const ring of floor) if (ring.length >= 3 && Math.abs(area(ring)) > 1e-4) addContourStack(loopPts(ring), [z], lap, safeZ)
+  if (!clearRest) return { loops: segs, lap }
 
   // The floor the end mill cannot reach. Slivers thinner than the cusp are the opening's
   // own rounding, not stock.
@@ -816,8 +816,10 @@ function vFloorFinish(
   const step = Math.max(0.005, stepMM)
   const thin = (r: ClipPath) => douglasPeucker([...loopPts(r), loopPts(r)[0]], LOOP_FIT_TOL_MM).slice(0, -1).map(([x, y]) => ({ x, y }))
   for (const { outer: piece0, holes: holes0 } of missed) {
-    // Offsets inward until nothing is left, each a loop at the floor, linked at depth —
-    // the next loop lies inside the last, in ground the tip has just cut.
+    // Offsets inward until nothing is left, each a loop at the floor, linked at depth — and
+    // CUT FROM THE INNERMOST OUT, so the wall is met last, with only a step of stock on it.
+    // Wall first meant the bit formed it buried to full depth in solid wood on both sides,
+    // which left it rough.
     //
     // Every loop is offset from the PIECE, by k steps, never from the loop before it. A
     // round-joined offset adds an arc at every corner, so offsetting each loop from the
@@ -883,11 +885,11 @@ function vFloorFinish(
       for (const [x, y] of douglasPeucker([...loop, loop[0]], LOOP_FIT_TOL_MM)) segs.push({ x, y, z, rapid: false, exact: true })
       at = start
     }
-    const walk = (n: Node) => { emit(n.ring); for (const c of n.kids) walk(c) }
+    const walk = (n: Node) => { for (const c of n.kids) walk(c); emit(n.ring) }
     walk(root)
     if (at) segs.push({ x: at[0], y: at[1], z: safeZ, rapid: true })
   }
-  return segs
+  return { loops: segs, lap }
 }
 
 function getOuters(d: string): Pt2[][] {
@@ -1224,6 +1226,22 @@ async function insideClear(
     // Only the end mill's passes wanted: the floor is done, and the walls are another op's.
     if (only === 'endmill') return { endmillSegs: pocketSegs, vbitSegs: [] }
 
+    // THE FLOOR BEFORE THE WALLS: the floor's loops open the middle, then the band carve and
+    // the lap of the floor's outline form the walls, with air on one side of the bit.
+    let lap: MotionSegment[] = []
+    if (exactFloor) try {
+      const floorRings = differenceD(
+        toClipRings(pocketBoundaryD),
+        protrusionDs.map((iD) => growProtrusion(iD, halfWidthMM)).filter((x): x is string => !!x).flatMap((x) => toClipRings(x)),
+        FillRule.NonZero, 6,
+      )
+      const finish = vFloorFinish(floorRings, plugDs, halfWidthMM, params.vFloorAll ? Infinity : roughTool.diameterMM / 2,
+        params.vFloorStepMM ?? DEFAULT_V_FLOOR_STEP_MM, totalDepthMM, params.safeHeightMM ?? 5, !params.vFloorSkipRest)
+      pushAll(vcarveSegs, finish.loops)
+      lap = finish.lap
+    } catch (e) { skipTooSmall(e, 'socket floor finish') }
+    const vbitFloorCount = vcarveSegs.length
+
     const wallRegionD = subtractD(socketD, [vcarveIslandD, ...protrusionDs, ...plugDs])
     try {
       pushAll(vcarveSegs, await generateVCarve(wallRegionD ?? socketD, wallTool, {
@@ -1269,20 +1287,12 @@ async function insideClear(
       } catch (e) { skipTooSmall(e, 'protrusion wall V-carve') }
     }
 
-    // Finish the walls and the floor's corners with the tip ON the floor — see vFloorFinish.
-    if (exactFloor) try {
-      const floorRings = differenceD(
-        toClipRings(pocketBoundaryD),
-        protrusionDs.map((iD) => growProtrusion(iD, halfWidthMM)).filter((x): x is string => !!x).flatMap((x) => toClipRings(x)),
-        FillRule.NonZero, 6,
-      )
-      pushAll(vcarveSegs, vFloorFinish(floorRings, plugDs, halfWidthMM, params.vFloorAll ? Infinity : roughTool.diameterMM / 2,
-        params.vFloorStepMM ?? DEFAULT_V_FLOOR_STEP_MM, totalDepthMM, params.safeHeightMM ?? 5, !params.vFloorSkipRest))
-    } catch (e) { skipTooSmall(e, 'socket floor finish') }
+    // Last, the walls with the tip ON the floor — see vFloorFinish.
+    pushAll(vcarveSegs, lap)
 
     if ((only === 'vbit' ? vcarveSegs.length : pocketSegs.length + vcarveSegs.length) === 0)
       throw new GeometryTooSmallError('Inlay socket is too small for the selected tools')
-    return { endmillSegs: pocketSegs, vbitSegs: vcarveSegs }
+    return { endmillSegs: pocketSegs, vbitSegs: vcarveSegs, vbitFloorCount }
   }
 
   // ── End-mill walls: round corners, raster pocket, step-down finish contours. ──
@@ -1659,12 +1669,15 @@ export async function generateFlatVCarve(
   }
   if (!endmill && only === 'endmill') return []
   let out: MotionSegment[] = []
+  const stages: RunStage[] = []
   const boundaries = boundariesOf(d, splitRegions(d), params.islandDs)
   let lastErr: unknown = null
   for (const { boundaryD, islandDs } of boundaries) {
     try {
       const r = await insideClear(boundaryD, islandDs, endmill ?? vbit, vbit, inlayParams, [], true, only)
       pushAll(out, only === 'endmill' ? r.endmillSegs : r.vbitSegs)
+      const n = r.vbitFloorCount ?? 0
+      stages.push({ segs: r.vbitSegs.slice(0, n), inOrder: true }, { segs: r.vbitSegs.slice(n) })
     } catch (e) {
       if (boundaries.length === 1 || !(e instanceof GeometryTooSmallError)) throw e
       addNote({ kind: 'subcut-skipped', short: 'V-Carve: a region too small to cut' })
@@ -1677,7 +1690,7 @@ export async function generateFlatVCarve(
   // The V-bit's bands, laps and loops as one path wherever it can stay down.
   if (only === 'vbit') {
     const wg = wallGeom(vbit, params.angleDeg)
-    out = joinVCarveRuns(out, wg.tanHalf, wg.tipR, params.safeHeightMM ?? 5)
+    out = joinVCarveRuns(stages, wg.tanHalf, wg.tipR, params.safeHeightMM ?? 5)
   }
 
   // Down onto the surface the carve starts from. Moves at safe height (and tool-change
@@ -1693,6 +1706,8 @@ export async function generateFlatVCarve(
 export interface InlaySplitResult {
   vbitSegs: MotionSegment[]
   endmillSegs: MotionSegment[]
+  /** How many of vbitSegs, from the first, clear the floor; the rest form the walls. */
+  vbitFloorCount?: number
 }
 
 /**

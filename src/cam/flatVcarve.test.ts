@@ -216,6 +216,22 @@ describe('a V-carve whose V-bit clears the floor itself', () => {
     expect(Math.min(...vb.filter((s) => !s.rapid).map((s) => Math.hypot(s.x - S / 2, s.y - S / 2)))).toBeLessThan(0.2)
   })
 
+  it('clears from the middle out, so the walls are formed last with the floor beside them open', async () => {
+    const vb = await generateFlatVCarve(OUTER, null, VB, { ...P, vFloorStepMM: step }, 'vbit')
+    const hw = D * TAN
+    const fromWall = (s: MotionSegment) => Math.min(s.x, W - s.x, s.y, H - s.y, Math.hypot(s.x - CX, s.y - CY) - IR)
+    const cuts = vb.filter((s) => !s.rapid)
+    const firstOnWall = cuts.findIndex((s) => fromWall(s) < hw + 0.02)
+    // A spur up into a corner starts 0.3 mm in, on floor already cut.
+    const lastInside = cuts.reduce((m, s, i) => (fromWall(s) > hw + 3 * step ? i : m), -1)
+    expect(lastInside).toBeGreaterThan(0)
+    expect(firstOnWall).toBeGreaterThan(lastInside)
+    // And outward all the way: the floor's middle is cut before the loop beside the wall.
+    const deepest = cuts.findIndex((s) => fromWall(s) > 4.5)
+    expect(deepest).toBeGreaterThanOrEqual(0)
+    expect(deepest).toBeLessThan(cuts.findIndex((s) => fromWall(s) < hw + 1.5 * step))
+  })
+
   it('gives the end mill nothing to do', async () => {
     expect(await generateFlatVCarve(OUTER, null, VB, P, 'endmill')).toEqual([])
   })
@@ -245,7 +261,7 @@ describe('a V-bit clearing its own floor, at corners tighter than its wall band'
     const { vbitSegs } = await generateInlayFemale(rounded, EM, VB90,
       { angleDeg: 90, pocketDepthMM: 2, stepDownMM: 2, stepoverPercent: 30, glueLineMM: 0, clearanceMM: 0, islandDs: [], safeHeightMM: 5, vFloorStepMM: 0.15 })
     // The floor lap and the loops where the end mill can't reach. A stub a corner makes it 11.
-    expect(plunges(vbitSegs)).toBe(7)
+    expect(plunges(vbitSegs)).toBe(5)
   })
 
   it('still runs up into every sharp corner, which the floor lap cannot form', async () => {

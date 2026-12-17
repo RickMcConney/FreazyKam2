@@ -41,21 +41,30 @@ const LAP: [number, number, number][] = [[5, 5, -3], [45, 5, -3], [45, 45, -3], 
 describe('joining the runs of a V-carve', () => {
   it('drops a run whose cut another already makes', () => {
     const inside = runs(LAP, [[20, 5, -3], [20, 4, -2]])
-    const out = joinVCarveRuns(inside, 1, 0, SAFE)
+    const out = joinVCarveRuns([{ segs: inside }], 1, 0, SAFE)
     expect(out.some((s) => Math.abs(s.y - 4) < 1e-9)).toBe(false)
     expect(plunges(out)).toBe(1)
   })
 
+  it('finishes a stage before the next, though a run of the next starts where the tool stands', () => {
+    const middle = runs([[10, 8, -3], [40, 8, -3]], [[40, 12, -3], [10, 12, -3]])
+    const walls = runs([[40, 8, -3], [90, 8, -3]])
+    const out = joinVCarveRuns([{ segs: middle, inOrder: true }, { segs: walls }], 1, 0, SAFE)
+    const at = (x: number, y: number) => out.findIndex((s) => !s.rapid && Math.hypot(s.x - x, s.y - y) < 1e-9)
+    expect(at(10, 12)).toBeGreaterThan(-1)
+    expect(at(90, 8)).toBeGreaterThan(at(10, 12))
+  })
+
   it('keeps one of two runs that cut the same', () => {
     const twice = runs(LAP, [[20, 5, -3], [20, 1, -2]], [[20, 1, -2], [20, 5, -3]])
-    const out = joinVCarveRuns(twice, 1, 0, SAFE)
+    const out = joinVCarveRuns([{ segs: twice }], 1, 0, SAFE)
     expect(worstDiff(carve(out, 1), carve(twice, 1))).toBeLessThan(0.03)
     expect(out.filter((s) => Math.abs(s.y - 1) < 1e-9)).toHaveLength(1)
   })
 
   it('cuts a spur into a corner from the lap it leaves, out and back, without a lift', () => {
     const spurs = runs(LAP, [[45, 5, -3], [48, 2, 0]], [[20, 1, -2], [20, 5, -3]])
-    const out = joinVCarveRuns(spurs, 1, 0, SAFE)
+    const out = joinVCarveRuns([{ segs: spurs }], 1, 0, SAFE)
     expect(plunges(spurs)).toBe(3)
     expect(plunges(out)).toBe(1)
     expect(worstDiff(carve(out, 1), carve(spurs, 1))).toBeLessThan(0.03)
@@ -64,7 +73,7 @@ describe('joining the runs of a V-carve', () => {
   it('lifts where going straight across would cut what the carve leaves standing', () => {
     // The spur starts 4 mm from the lap, with a ridge between that nothing else cuts.
     const apart = runs(LAP, [[20, 1, -1], [24, 1, -1]])
-    const out = joinVCarveRuns(apart, 1, 0, SAFE)
+    const out = joinVCarveRuns([{ segs: apart }], 1, 0, SAFE)
     expect(plunges(out)).toBe(2)
     expect(worstDiff(carve(out, 1), carve(apart, 1))).toBeLessThan(0.03)
   })
@@ -72,7 +81,7 @@ describe('joining the runs of a V-carve', () => {
   it('leaves the same cut with a taper, whose tip is a ball', () => {
     const tan = Math.tan((15 * Math.PI) / 180)
     const spurs = runs(LAP, [[45, 5, -3], [46, 4, -1]], [[20, 4.2, -2], [20, 5, -3]], [[30, 5, -3], [30, 5.1, -2.5]])
-    const out = joinVCarveRuns(spurs, tan, 0.5, SAFE)
+    const out = joinVCarveRuns([{ segs: spurs }], tan, 0.5, SAFE)
     expect(plunges(out)).toBe(1)
     expect(worstDiff(carve(out, tan, 0.5), carve(spurs, tan, 0.5))).toBeLessThan(0.03)
   })
@@ -80,7 +89,7 @@ describe('joining the runs of a V-carve', () => {
   it('keeps each move\'s own flags when it turns a run round', () => {
     const exact = runs(LAP, [[20, 1, -2], [20, 5, -3]])
     exact[exact.length - 2].exact = true
-    const out = joinVCarveRuns(exact, 1, 0, SAFE)
+    const out = joinVCarveRuns([{ segs: exact }], 1, 0, SAFE)
     const i = out.findIndex((s) => Math.abs(s.y - 1) < 1e-9)
     expect(out[i].exact).toBe(true)       // out along the spur
     expect(out[i + 1].exact).toBe(true)   // and back
@@ -95,8 +104,9 @@ const VB = (over: Partial<Tool> = {}): Tool => ({ id: 'v', name: 'V', type: 'vbi
 const EM = VB({ id: 'e', type: 'endmill', diameterMM: 2 })
 
 describe('a V-bit on strokes just wider than its two walls', () => {
-  // 12, 8 and 8 runs as the generator makes them.
-  it.each([[90, 4, 8], [60, 4, 6], [90, 2, 3]])('a %i° bit %i mm deep is cut in %i runs at most', async (angleDeg, maxDepthMM, most) => {
+  // 12, 8 and 8 runs as the generator makes them. The floor is cleared before the walls and
+  // no run crosses from one to the other, which costs the last case its fourth.
+  it.each([[90, 4, 8], [60, 4, 6], [90, 2, 4]])('a %i° bit %i mm deep is cut in %i runs at most', async (angleDeg, maxDepthMM, most) => {
     const segs = await generateFlatVCarve(FRAME, EM, VB({ vbitAngleDeg: angleDeg }), {
       angleDeg, maxDepthMM, islandDs: [], stepDownMM: 2, stepoverPercent: 30, safeHeightMM: SAFE,
     }, 'vbit')

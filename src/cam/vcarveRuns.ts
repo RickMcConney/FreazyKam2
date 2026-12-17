@@ -22,15 +22,20 @@ const LINK_REACH_MM = 5
 
 type Pt = MotionSegment   // its flags belong to the move that ENDS at it
 interface Kid { s: number; run: Run; fromEnd: boolean }
-interface Run { pts: Pt[]; cum: number[]; closed: boolean; kids: Kid[] }
+interface Run { pts: Pt[]; cum: number[]; closed: boolean; kids: Kid[]; stage: number }
+
+/** A part of the carve that is finished before the next is begun: a region's floor, then its
+ *  walls. `inOrder`: its runs are cut as given and the way round given — floor loops, which
+ *  work outward from the middle. The rest may be cut in any order. */
+export interface RunStage { segs: MotionSegment[]; inOrder?: boolean }
 interface Seg { a: Pt; b: Pt; run: Run; i: number }
 
 const dist3 = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
-function makeRun(pts: Pt[]): Run {
+function makeRun(pts: Pt[], stage: number): Run {
   const cum = [0]
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist3(pts[i - 1], pts[i]))
-  return { pts, cum, closed: pts.length > 3 && dist3(pts[0], pts[pts.length - 1]) < 1e-6, kids: [] }
+  return { pts, cum, closed: pts.length > 3 && dist3(pts[0], pts[pts.length - 1]) < 1e-6, kids: [], stage }
 }
 const lengthOf = (r: Run) => r.cum[r.cum.length - 1]
 const lerp = (a: Pt, b: Pt, t: number): Pt => ({ ...b, x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y), z: a.z + t * (b.z - a.z) })
@@ -42,7 +47,7 @@ function reversed(r: Run): Run {
     const p = r.pts[n - 1 - k], flags = r.pts[Math.min(n - 1, n - k)]
     return { ...flags, x: p.x, y: p.y, z: p.z }
   })
-  return { ...makeRun(pts), closed: r.closed, kids: r.kids.map((k) => ({ ...k, s: L - k.s })) }
+  return { ...makeRun(pts, r.stage), closed: r.closed, kids: r.kids.map((k) => ({ ...k, s: L - k.s })) }
 }
 
 /** A closed run begun at distance `s0` along it. */
@@ -52,7 +57,7 @@ function startedAt(r: Run, s0: number): Run {
   let i = 1
   while (r.cum[i] < s0) i++
   const p = lerp(r.pts[i - 1], r.pts[i], (s0 - r.cum[i - 1]) / (r.cum[i] - r.cum[i - 1]))
-  const out = makeRun([p, ...r.pts.slice(i), ...r.pts.slice(1, i), p])
+  const out = makeRun([p, ...r.pts.slice(i), ...r.pts.slice(1, i), p], r.stage)
   out.closed = true
   out.kids = r.kids.map((k) => ({ ...k, s: (k.s - s0 + L) % L }))
   return out
@@ -112,17 +117,21 @@ class Cut {
 }
 
 /**
- * The same carve in fewer runs. `segs` is a V-cutter's path with its surface at Z0, all moves
- * straight; `tan`/`tipR` are the cutter's (cam/geom). Returned untouched if it holds anything else.
+ * The same carve in fewer runs. `stages` is a V-cutter's path with its surface at Z0, all moves
+ * straight, in the stages it is to be cut in — no run leaves its stage, or the walls would be
+ * formed before the floor beside them is open; `tan`/`tipR` are the cutter's (cam/geom). Returned untouched if it holds anything else.
  */
-export function joinVCarveRuns(segs: MotionSegment[], tan: number, tipR: number, safeZ: number): MotionSegment[] {
+export function joinVCarveRuns(stages: RunStage[], tan: number, tipR: number, safeZ: number): MotionSegment[] {
+  const segs = stages.flatMap((s) => s.segs)
   if (segs.some((s) => s.arc || s.toolChange || s.travel)) return segs
   const all: Run[] = []
-  let open: Pt[] | null = null
-  for (const s of segs) {
-    if (s.rapid) { if (open) all.push(makeRun(open)); open = null } else (open ??= []).push(s)
-  }
-  if (open) all.push(makeRun(open))
+  stages.forEach((stage, k) => {
+    let open: Pt[] | null = null
+    for (const s of stage.segs) {
+      if (s.rapid) { if (open) all.push(makeRun(open, k)); open = null } else (open ??= []).push(s)
+    }
+    if (open) all.push(makeRun(open, k))
+  })
   if (all.length < 2) return segs
 
   const zMin = segs.reduce((m, s) => Math.min(m, s.z), 0)
@@ -148,12 +157,13 @@ export function joinVCarveRuns(segs: MotionSegment[], tan: number, tipR: number,
   const under = (r: Run, top: Run): boolean => { for (let h: Run | undefined = r; h; h = host.get(h)) if (h === top) return true; return false }
   for (const r of [...kept].sort((p, q) => lengthOf(p) - lengthOf(q))) {
     if (lengthOf(r) > 2 * (safeZ - zMin)) break
+    if (stages[r.stage].inOrder) continue
     const ends = r.closed ? [false] : [false, true]
     const spots: { d: number; s: number; at: Pt; h: Run; fromEnd: boolean }[] = []
     for (const fromEnd of ends) {
       const e = fromEnd ? r.pts[r.pts.length - 1] : r.pts[0]
       for (const { a, b, run: h, i } of cut.near(e.x, e.y)) {
-        if (under(h, r)) continue
+        if (h.stage !== r.stage || under(h, r)) continue
         const L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 + (b.z - a.z) ** 2
         const t = L2 > 0 ? Math.max(0, Math.min(1, ((e.x - a.x) * (b.x - a.x) + (e.y - a.y) * (b.y - a.y) + (e.z - a.z) * (b.z - a.z)) / L2)) : 0
         const at = lerp(a, b, t), d = dist3(at, e)
@@ -177,9 +187,12 @@ export function joinVCarveRuns(segs: MotionSegment[], tan: number, tipR: number,
     if (at) {
       const from: Pt = at
       const near: { d: number; k: number; run: () => Run }[] = []
+      const { stage } = left[0], { inOrder } = stages[stage]
       left.forEach((r, k) => {
+        if (r.stage !== stage || (inOrder && k > 0)) return
         const offer = (p: Pt, run: () => Run) => { const d = dist3(from, p); if (d <= LINK_REACH_MM) near.push({ d, k, run }) }
-        if (r.closed) {
+        if (inOrder) offer(r.pts[0], () => r)
+        else if (r.closed) {
           let best = 0
           r.pts.forEach((p, i) => { if (dist3(from, p) < dist3(from, r.pts[best])) best = i })
           offer(r.pts[best], () => startedAt(r, r.cum[best]))
