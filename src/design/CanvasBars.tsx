@@ -174,7 +174,7 @@ export function ToolpathDock() {
           moreActive ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:bg-hover hover:text-primary')}
         trigger={<>More<ChevronDown size={14} className="text-icon" /></>}
         items={MORE.map(([t, l]) => ({
-          label: <span className="flex items-center gap-2"><OpGlyph type={t} color={opColor({ type: t })} size={12} />{l}</span>,
+          label: l, icon: <OpGlyph type={t} color={opColor({ type: t })} size={12} />,
           onSelect: () => openForm(t),
         }))} />
     </div>

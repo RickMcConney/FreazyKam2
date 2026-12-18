@@ -241,18 +241,27 @@ export type MenuItem =
   | { kind: 'separator' }
   | { kind: 'label'; label: ReactNode }
 
-/** A button that opens a list of actions under it. */
+/** A button that opens a list of actions under it — or above it, when there is not room
+ *  below (the toolpath dock sits on the canvas's bottom edge). */
 export function Menu({ trigger, items, align = 'left', className, buttonClassName, title, help }: {
   trigger: ReactNode; items: MenuItem[]; align?: 'left' | 'right'; className?: string; buttonClassName?: string; title?: string
   help?: Record<string, string>
 }) {
   const [open, setOpen] = useState(false)
   const btn = useRef<HTMLButtonElement>(null)
-  const [pos, setPos] = useState<{ top: number; left?: number; right?: number }>({ top: 0 })
+  const list = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<CSSProperties>({ top: 0, visibility: 'hidden' })
+  // Measured before paint: the list is first laid out hidden, then placed on whichever side
+  // of the button it fits — below by preference — and scrolls if it fits on neither.
   useLayoutEffect(() => {
     if (!open || !btn.current) return
     const r = btn.current.getBoundingClientRect()
-    setPos(align === 'left' ? { top: r.bottom + 4, left: r.left } : { top: r.bottom + 4, right: window.innerWidth - r.right })
+    const h = list.current?.scrollHeight ?? 0
+    const below = window.innerHeight - r.bottom - 12
+    const above = r.top - 12
+    const up = h > below && above > below
+    const x = align === 'left' ? { left: r.left } : { right: window.innerWidth - r.right }
+    setPos({ ...x, ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }), maxHeight: up ? above : below })
   }, [open, align])
   useEffect(() => {
     if (!open) return
@@ -273,7 +282,7 @@ export function Menu({ trigger, items, align = 'left', className, buttonClassNam
       {open && createPortal(
         <>
           <div className="fixed inset-0 z-50" onClick={() => setOpen(false)} />
-          <div role="menu" className="fixed z-50 min-w-[220px] py-1 rounded-lg bg-raised border border-default shadow-xl" style={pos}>
+          <div ref={list} role="menu" className="fixed z-50 min-w-[220px] py-1 rounded-lg bg-raised border border-default shadow-xl overflow-y-auto" style={pos}>
             {items.map((it, i) => {
               if (it.kind === 'separator') return <div key={i} className="my-1 h-px bg-subtle" />
               if (it.kind === 'label') return <div key={i} className="px-3 pt-2 pb-1 text-section uppercase text-tertiary">{it.label}</div>
