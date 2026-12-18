@@ -7,7 +7,7 @@
 import { useMemo } from 'react'
 import { useToolpathStore, type AnyOperation, type MotionSegment } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
-import { useWorkpieceStore, MATERIAL_INFO, feedValue, feedUnit, lenValue } from '../store/workpieceStore'
+import { useWorkpieceStore, feedValue, feedUnit, lenValue } from '../store/workpieceStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useUIStore } from '../store/uiStore'
 import { feedsForTool, aimChipLoad, toolChipCeilingMM, minChipLoad, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from '../cam/feeds'
@@ -15,6 +15,7 @@ import { goSimulate } from '../sim/startSimulation'
 import { useOpRunTimes } from './useOpRunTimes'
 import { fmtMinSec } from './format'
 import { Button, cx } from '../ui'
+import { materialInfo, useMaterialLibrary } from '../store/materialStore'
 
 const Section = ({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) => (
   <section className="px-4 py-3.5 border-t border-subtle flex flex-col gap-2.5">
@@ -89,6 +90,7 @@ function measure(segments: MotionSegment[]): { lengthMM: number; deepestMM: numb
 }
 
 export default function OpReadouts({ opId }: { opId: string }) {
+  useMaterialLibrary()   // the aim follows the material's numbers
   const op = useToolpathStore((s) => s.operations.find((o) => o.id === opId)) as AnyOperation | undefined
   const operations = useToolpathStore((s) => s.operations)
   const tools = useToolStore((s) => s.tools)
@@ -112,7 +114,7 @@ export default function OpReadouts({ opId }: { opId: string }) {
   const badge = (
     <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-raised text-[11px] text-secondary">
       <span className={cx('w-1.5 h-1.5 rounded-full', wp.autoFeedEnabled ? 'bg-ok' : 'bg-tertiary')} />
-      {wp.autoFeedEnabled ? `Auto · ${MATERIAL_INFO[wp.material].label}` : 'From the tool'}
+      {wp.autoFeedEnabled ? `Auto · ${materialInfo(wp.material).label}` : 'From the tool'}
     </span>
   )
 
@@ -132,7 +134,7 @@ export default function OpReadouts({ opId }: { opId: string }) {
         {!isDrill && chip > 0 && <ChipGauge chipMM={chip} aimMM={aim} minMM={minChip} ratedMM={ceiling} units={u} />}
         <p className="text-[11px] text-tertiary">
           Worked out from the tool, the stock and the machine. Change them in the{' '}
-          <button type="button" className="underline hover:text-primary" onClick={() => useUIStore.getState().setSheet('tools')}>Tool library</button>{' '}or{' '}
+          <button type="button" className="underline hover:text-primary" onClick={() => useUIStore.getState().openLibrary('tools')}>Tool library</button>{' '}or{' '}
           <button type="button" className="underline hover:text-primary" onClick={() => useUIStore.getState().setSetupPanelOpen(true)}>Setup</button>.
         </p>
       </Section>

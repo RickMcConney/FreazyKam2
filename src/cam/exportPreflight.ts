@@ -6,7 +6,7 @@ import { sheetLayoutNow } from '../canvas/useSheets'
 import { useToolpathStore, nothingToCut, type AnyOperation } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
-import { useWorkpieceStore, fmtLen, zDatumOffsetMM, machineMotionLimits, MATERIAL_INFO, type Material } from '../store/workpieceStore'
+import { useWorkpieceStore, fmtLen, zDatumOffsetMM, machineMotionLimits, type Material } from '../store/workpieceStore'
 import { feedsForTool, aimChipLoad, toolChipCeilingMM, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from './feeds'
 import { feedDiameterMM } from './geom'
 import { generateGcodeWithOps, initialToolId, programToolRuns } from './gcode'
@@ -15,6 +15,7 @@ import { parseGcode, segTool, toolTypeOf, feedDiameterOf, type ParsedGcode } fro
 import { lengthBelowSpeed } from '../sim/motionPlanner'
 import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
 import { findRapidGouges } from '../sim/rapidGouge'
+import { materialInfo } from '../store/materialStore'
 
 interface PreflightWarning {
   level: 'warn' | 'info'
@@ -401,7 +402,7 @@ export function buildExportPreflight(): ExportPreflight {
       : (perSheet ?? []).flatMap((s) => (s ? [{ parsed: s.parsed, opStarts: s.prog.opStarts }] : []))
     const slowed = slowedCutsAcross(runs, zDatumOffsetMM(zOrigin, thicknessMM), material, machineRigidity)
     if (slowed.length > 0) {
-      const plastic = MATERIAL_INFO[material].kind === 'plastic'
+      const plastic = materialInfo(material).kind === 'plastic'
       const list = slowed.slice(0, 4).map((o) => {
         const name = operations.find((op) => op.id === o.opId)?.name ?? 'operation'
         return `${name} ${Math.round(o.fraction * 100)}%`
@@ -410,7 +411,7 @@ export function buildExportPreflight(): ExportPreflight {
         level: 'warn',
         text: `The machine slows below a cutting chip on part of ${slowed.length} operation${nS(slowed.length)} (${list} of the cut) — ` +
           `corners and short moves it cannot reach full feed on, with the spindle still at full speed. ` +
-          (plastic ? `In ${MATERIAL_INFO[material].label} that is where it melts. ` : `That is where it burns. `) +
+          (plastic ? `In ${materialInfo(material).label} that is where it melts. ` : `That is where it burns. `) +
           // FIXES IN THE JOB, NEVER IN THE MACHINE. Acceleration and junction deviation are
           // the controller's tuning — set for what the machine can actually do — and raising
           // them to save a cut buys lost steps, ringing or a crash. Chip load is

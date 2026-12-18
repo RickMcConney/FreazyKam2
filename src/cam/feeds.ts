@@ -1,7 +1,8 @@
 import type { Tool, ToolType } from '../store/toolStore'
 import { maxCutRadiusMM, feedDiameterMM } from './geom'
-import { useWorkpieceStore, MATERIAL_INFO, type Material, type MaterialKind } from '../store/workpieceStore'
+import { useWorkpieceStore, type Material, type MaterialKind } from '../store/workpieceStore'
 import { clamp } from '../util/num'
+import { materialInfo } from '../store/materialStore'
 
 // ─── Centralized feed, spindle & step-down calculation ─────────────────────────
 //
@@ -79,7 +80,7 @@ export function rigidityFeedCeilingMmMin(rigidity: number): number {
 // Without it the feed sat on the ceiling in every wood, and oak was cut as fast as
 // cedar with only the spindle turning faster.
 export function materialFeedFactor(material: Material): number {
-  const h = MATERIAL_INFO[material].hardness
+  const h = materialInfo(material).hardness
   return h > 1 ? 1 / Math.sqrt(h) : 1
 }
 export function feedCeilingMmMin(rigidity: number, material: Material): number {
@@ -130,7 +131,7 @@ export function toolChipCeilingMM(tool: Tool): number | undefined {
 const RATING_REFERENCE_CHIP_MM = 0.10
 const RATING_MAX_SCALE = 1.3
 export function ratedChipInMaterialMM(ceilingMM: number, material: Material): number {
-  return ceilingMM * Math.min(MATERIAL_INFO[material].chipLoadMM / RATING_REFERENCE_CHIP_MM, RATING_MAX_SCALE)
+  return ceilingMM * Math.min(materialInfo(material).chipLoadMM / RATING_REFERENCE_CHIP_MM, RATING_MAX_SCALE)
 }
 
 // Intrinsic recommended chip load (mm per tooth) for a tool in a given material —
@@ -140,7 +141,7 @@ export function ratedChipInMaterialMM(ceilingMM: number, material: Material): nu
 // whatever the material would take. Everything else — the rigidity-trimmed aim, the
 // rubbing floor — is derived from this, so the ceiling reaches all of them.
 export function targetChipLoad(toolType: ToolType, diameterMM: number, material: Material, ceilingMM?: number): number {
-  const fz = MATERIAL_INFO[material].chipLoadMM * (CHIP_LOAD_FACTOR[toolType] ?? 1) * chipDiameterScale(diameterMM)
+  const fz = materialInfo(material).chipLoadMM * (CHIP_LOAD_FACTOR[toolType] ?? 1) * chipDiameterScale(diameterMM)
   return ceilingMM !== undefined && ceilingMM > 0 ? Math.min(fz, ratedChipInMaterialMM(ceilingMM, material)) : fz
 }
 
@@ -159,7 +160,7 @@ export function aimChipLoad(toolType: ToolType, diameterMM: number, material: Ma
 
 // The thinnest chip this tool should ever run in this material before it rubs.
 export function minChipLoad(toolType: ToolType, diameterMM: number, material: Material, ceilingMM?: number): number {
-  return targetChipLoad(toolType, diameterMM, material, ceilingMM) * MIN_CHIP_FRACTION[MATERIAL_INFO[material].kind]
+  return targetChipLoad(toolType, diameterMM, material, ceilingMM) * MIN_CHIP_FRACTION[materialInfo(material).kind]
 }
 
 /** The chip-load gauge's two edges, as fractions of the aimed chip: under RUBBING the cut
@@ -224,7 +225,7 @@ function computeFeeds(input: FeedCalcInput): FeedCalcResult {
   }
 
   const R = clamp(rigidity, 1, 5)
-  const info = MATERIAL_INFO[material]
+  const info = materialInfo(material)
   const hardness = info.hardness > 0 ? info.hardness : 1
   const flutes = tool.fluteCount > 0 ? tool.fluteCount : 1
 

@@ -4,7 +4,7 @@
 // Setup, an object selects it, a program row opens its operation in the inspector.
 import { useMemo, type ReactNode } from 'react'
 import { Plus, SlidersHorizontal, Timer, Wrench, Type, PenTool, Shapes, Settings2, Upload } from 'lucide-react'
-import { useWorkpieceStore, MATERIAL_INFO, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
+import { useWorkpieceStore, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore, pathIdsOf, type AnyOperation } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
@@ -23,6 +23,7 @@ import { fmtMinSec, compactOpName } from './format'
 import { toolHues } from './toolHue'
 import { Menu, cx } from '../ui'
 import { helpAttr } from '../help/helpTopics'
+import { materialInfo, materialLook, useMaterialLibrary } from '../store/materialStore'
 
 const ORIGIN_LABEL: Record<OriginPosition, string> = {
   'top-left': 'top left', 'top-center': 'top centre', 'top-right': 'top right',
@@ -33,7 +34,7 @@ const ORIGIN_LABEL: Record<OriginPosition, string> = {
 // The material swatch: the colour the stock has elsewhere in the app (MATERIAL_COLORS), as a
 // two-stop gradient — a light face over a darker edge.
 const swatchOf = (m: Material) => {
-  const c = MATERIAL_COLORS[m].light
+  const c = MATERIAL_COLORS[materialLook(m)].light
   return `linear-gradient(${c}, color-mix(in srgb, ${c} 78%, black))`
 }
 
@@ -42,6 +43,7 @@ const num = (mm: number, u: 'mm' | 'in') => String(Number(lenValue(mm, u, 2)))
 
 function StockCard() {
   const wp = useWorkpieceStore()
+  useMaterialLibrary()
   const u = wp.units
   const size = `${num(wp.widthMM, u)} × ${num(wp.heightMM, u)} × ${num(wp.thicknessMM, u)} ${u === 'in' ? 'in' : 'mm'}`
   return (
@@ -51,7 +53,7 @@ function StockCard() {
         className="w-full flex items-center gap-2.5 p-2.5 rounded-lg bg-raised border border-subtle hover:border-default text-left">
         <span className="w-7 h-7 rounded-[5px] flex-shrink-0" style={{ background: swatchOf(wp.material) }} />
         <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-          <span className="text-body font-semibold text-primary truncate">{MATERIAL_INFO[wp.material].label} · {size}</span>
+          <span className="text-body font-semibold text-primary truncate">{materialInfo(wp.material).label} · {size}</span>
           <span className="text-section font-normal tracking-normal text-tertiary truncate">
             Origin {ORIGIN_LABEL[wp.origin]} · Z0 {wp.zOrigin === 'top' ? 'top' : 'bottom'}
           </span>

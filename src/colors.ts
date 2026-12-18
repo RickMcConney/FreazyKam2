@@ -1,6 +1,6 @@
 // Central color palette — edit here to retheme the whole app.
 
-import type { Material } from './store/workpieceStore'
+import type { BuiltinMaterial } from './store/workpieceStore'
 import { COLOR_TOKENS, type Theme } from './tokens'
 
 // The theme the canvas, the 3D view and the lists draw in right now. App's useTheme sets it
@@ -30,7 +30,7 @@ export const LAYER_COLORS = ['#60a5fa', '#f87171', '#fbbf24', '#34d399', '#c084f
 //   three        — 3D workpiece color (Three.js integer 0xRRGGBB), tuned for
 //                  lit rendering so it differs slightly from the flat 2D fills
 //   opacity      — optional 3D stock opacity (1 when absent); only clear stock sets it
-export const MATERIAL_COLORS: Record<Material, { light: string; dark: string; three: number; opacity?: number }> = {
+export const MATERIAL_COLORS: Record<BuiltinMaterial, { light: string; dark: string; three: number; opacity?: number }> = {
   pine:      { light: '#e8c98a', dark: '#7a5828', three: 0xd4a86a },
   cedar:     { light: '#d9a878', dark: '#6a4326', three: 0xc88a5a },
   basswood:  { light: '#f2e4c4', dark: '#8a7650', three: 0xeedcb4 },

@@ -9,7 +9,7 @@
 // rest are dimmed — and the footer says what chip the picked one would cut, with Cancel
 // and Use. Editing a tool there edits the library, as it would from the top bar.
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, CircleHelp, CopyPlus, Folder, FolderInput, FolderOpen, FolderPlus, Import, ListRestart, Plus, Search, Share, Trash2 } from 'lucide-react'
 import { NumericInput } from '../components/NumericInput'
 import { NUMERIC_HINT } from '../components/parseNumeric'
@@ -21,12 +21,16 @@ import { toolIdsOf } from '../io/toolMerge'
 import { useUIStore } from '../store/uiStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { useToolStore, folderNames, folderOf, MY_TOOLS, type Tool, type ToolType, type ToolSortKey } from '../store/toolStore'
-import { useWorkpieceStore, toMM, fromMM, feedFromMM, feedToMM, feedStep, feedUnit as feedUnitOf, MATERIAL_INFO, type Material, type Units } from '../store/workpieceStore'
+import { useWorkpieceStore, toMM, fromMM, feedFromMM, feedToMM, feedStep, feedUnit as feedUnitOf, type Material, type Units } from '../store/workpieceStore'
 import { SPINDLE_INFO, spindleDialSetting, spindleHasDial } from '../store/spindle'
 import { aimChipLoad, autoFeedsIn, feedsForTool, toolChipCeilingMM, CHIP_HEAVY_RATIO, CHIP_RUBBING_RATIO } from '../cam/feeds'
 import { TOOL_TYPE_ICON, TOOL_TYPE_LABEL, TYPE_ORDER } from './toolTypes'
 import { Button, Menu, Sheet, cx, type MenuItem } from '../ui'
 import { helpAttr } from '../help/helpTopics'
+import { materialInfo, useMaterialLibrary } from '../store/materialStore'
+import { Labeled, fieldCls, th, thousands } from './libraryParts'
+import { LibraryTabs } from './LibraryTabs'
+import MaterialLibrarySheet from './MaterialLibrary'
 
 export interface ToolChooser {
   /** The tools the operation can cut with: the only ones Use accepts. */
@@ -49,16 +53,17 @@ const COMPARE: Record<ToolSortKey, (a: Tool, b: Tool) => number> = {
 // sheet goods and the plastics people cut most.
 const FEED_MATERIALS: Material[] = ['pine', 'oak', 'mdf', 'plywood', 'acrylic', 'hdpe', 'aluminum']
 
-const thousands = (n: number) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
-const th = 'px-2 h-9 text-left text-section uppercase text-tertiary font-semibold select-none whitespace-nowrap'
-const fieldCls = 'h-8 w-full rounded-md bg-app border border-default px-2.5 text-body text-primary font-mono tabular-nums focus:outline-none focus:border-strong'
 
 export default function ToolLibrarySheet({ open, onClose, chooser }: { open: boolean; onClose: () => void; chooser?: ToolChooser }) {
+  const tab = useUIStore((s) => s.libraryTab)
   if (!open) return null
+  // Choosing a tool for a form is the Tools tab alone.
+  if (!chooser && tab === 'materials') return <MaterialLibrarySheet onClose={onClose} />
   return <ToolLibrary onClose={onClose} chooser={chooser} />
 }
 
 function ToolLibrary({ onClose, chooser }: { onClose: () => void; chooser?: ToolChooser }) {
+  useMaterialLibrary()
   const allTools = useToolStore((s) => s.tools)
   const store = useToolStore()
   const units = useWorkpieceStore((s) => s.units)
@@ -164,12 +169,12 @@ function ToolLibrary({ onClose, chooser }: { onClose: () => void; chooser?: Tool
     const band = chip < aim * CHIP_RUBBING_RATIO ? 'too thin — it will rub' : chip < aim * 0.9 ? 'on the light side'
       : chip <= aim * CHIP_HEAVY_RATIO ? 'in the sweet spot' : 'heavy'
     const c = units === 'in' ? `${(chip / 25.4).toFixed(4)} in` : `${chip.toFixed(3)} mm`
-    return `Chip load at ${thousands(f.rpm)} rpm and ${feedN(f.xyFeedMmMin)} ${feedUnitOf(units, ft)}: ${c}, ${band} for ${MATERIAL_INFO[material].label.toLowerCase()}`
+    return `Chip load at ${thousands(f.rpm)} rpm and ${feedN(f.xyFeedMmMin)} ${feedUnitOf(units, ft)}: ${c}, ${band} for ${materialInfo(material).label.toLowerCase()}`
   }
 
   return (
-    <Sheet open onClose={onClose} title={title} width={1200} actions={actions} footer={footer}
-      subtitle={chooser ? "Tool library · saved with the project and in this browser" : "Saved with the project and in this browser"}>
+    <Sheet open onClose={onClose} title={chooser ? title : 'Library'} tabs={chooser ? undefined : <LibraryTabs />} width={1200} actions={actions} footer={footer}
+      subtitle={chooser ? "Tool library · saved with the project and in this browser" : "Tools · saved with the project and in this browser"}>
       {importing && <ToolImportDialog file={importing} onClose={() => setImporting(null)} />}
       {deleting && (
         <ConfirmSettingsDialog title={`Delete the folder "${deleting.folder}"?`} confirmLabel="Delete folder"
@@ -359,14 +364,6 @@ function SortTh({ label, k, sortBy, onSort, width }: {
   )
 }
 
-function Labeled({ label, children, title }: { label: string; children: ReactNode; title?: string }) {
-  return (
-    <label className="flex flex-col gap-1.5 min-w-0" title={title}>
-      <span className="text-label text-secondary">{label}</span>
-      {children}
-    </label>
-  )
-}
 
 function ToolDetail({ tool, units, usedBy, folders, canDelete, onNewFolder, onCopied, onDeleted }: {
   tool: Tool; units: Units; usedBy: number; folders: string[]; canDelete: boolean
@@ -489,7 +486,7 @@ function ToolDetail({ tool, units, usedBy, folders, canDelete, onNewFolder, onCo
           return (
             <div key={m} className="flex items-center h-9 px-3 border-t border-subtle text-body">
               <span className={cx('flex-1', m === material ? 'text-primary font-medium' : 'text-secondary')}>
-                {MATERIAL_INFO[m].label}
+                {materialInfo(m).label}
                 {m === material && <span className="ml-2 text-label text-tint-ok-text">current stock</span>}
               </span>
               <span className="font-mono text-[12px] tabular-nums text-primary">{fmtF(f.xyFeedMmMin)} / {fmtF(f.plungeMmMin)}</span>

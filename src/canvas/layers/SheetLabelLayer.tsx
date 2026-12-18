@@ -1,12 +1,13 @@
 import { memo } from 'react'
 import { Label, Tag, Text } from 'react-konva'
 import type { Viewport } from '../viewport'
-import { useWorkpieceStore, MATERIAL_INFO, lenValue } from '../../store/workpieceStore'
+import { useWorkpieceStore, lenValue } from '../../store/workpieceStore'
 import { canvasTheme } from '../../theme'
 import { token } from '../../tokens'
 import { useUIStore } from '../../store/uiStore'
 import { cellKey, cellOffset } from '../../cam/sheets'
 import { sheetName, useActiveSheet } from '../useSheets'
+import { materialInfo, useMaterialLibrary } from '../../store/materialStore'
 
 const FONT_PX = 12
 const LIFT_PX = 4
@@ -26,6 +27,7 @@ export const SheetLabelLayer = memo(function SheetLabelLayer({ viewport }: { vie
   const dark = useUIStore((s) => s.darkMode)
   const ds = useWorkpieceStore((s) => s.doubleSided)
   const material = useWorkpieceStore((s) => s.material)
+  useMaterialLibrary()
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
   const units = useWorkpieceStore((s) => s.units)
   // One sheet: the stock's own label over its corner, "Pine · 100 × 100 × 3 mm".
@@ -33,7 +35,7 @@ export const SheetLabelLayer = memo(function SheetLabelLayer({ viewport }: { vie
     if (!cells.length) return null
     const o = cellOffset(cells[0], { widthMM, heightMM })
     const n = (mm: number) => String(Number(lenValue(mm, units, 2)))
-    const text = `${MATERIAL_INFO[material].label} · ${n(widthMM)} × ${n(heightMM)} × ${n(thicknessMM)} ${units}`
+    const text = `${materialInfo(material).label} · ${n(widthMM)} × ${n(heightMM)} × ${n(thicknessMM)} ${units}`
     return (
       <Text x={viewport.x + o.x * viewport.scale} y={viewport.y - (o.y + heightMM) * viewport.scale - 18}
         text={text} fontSize={11} fontFamily="Inter, system-ui, sans-serif" fill={canvasTheme(dark).workpiece.label} listening={false} />

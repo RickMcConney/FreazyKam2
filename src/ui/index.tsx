@@ -199,9 +199,11 @@ export function Divider({ vertical, className }: { vertical?: boolean; className
 // ─── Sheet ──────────────────────────────────────────────────────────────────
 
 /** A large panel over the workspace (Tool library, Post-processor). Esc and the scrim close it. */
-export function Sheet({ open, onClose, title, subtitle, children, footer, actions, width = 1040 }: {
+export function Sheet({ open, onClose, title, subtitle, children, footer, actions, tabs, width = 1040 }: {
   open: boolean; onClose: () => void; title: ReactNode; subtitle?: ReactNode
   children: ReactNode; footer?: ReactNode; width?: number
+  /** Beside the title: the sheet's tabs, when it has several faces. */
+  tabs?: ReactNode
   /** Beside the close button: a search, the sheet's own commands. */
   actions?: ReactNode
 }) {
@@ -222,6 +224,7 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, action
             <h2 className="text-title text-primary truncate">{title}</h2>
             {subtitle && <p className="text-label text-tertiary truncate">{subtitle}</p>}
           </div>
+          {tabs && <div className="ml-3 flex-shrink-0">{tabs}</div>}
           <div className="flex-1" />
           {actions}
           <IconButton label="Close (Esc)" onClick={onClose}><X size={16} /></IconButton>

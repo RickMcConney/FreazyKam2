@@ -6,7 +6,6 @@ import { RestoreMachineButton } from '../components/RestoreButtons'
 import InfoPopover from '../components/InfoPopover'
 import {
   useWorkpieceStore,
-  MATERIAL_INFO,
   type OriginPosition,
   type Units,
   type Material,
@@ -34,6 +33,7 @@ import { useMachineStore } from '../machine/machineStore'
 import { AXIS_COLORS } from '../colors'
 import { mapRotationFor } from '../machine/mapRotation'
 import ImportSettingsDialog from '../components/ImportSettingsDialog'
+import { materialGroups, materialInfo, useMaterialLibrary } from '../store/materialStore'
 
 function DimInput({
   label,
@@ -188,16 +188,7 @@ function Section({
   )
 }
 
-// Grouped wood → plastic → metal (the kind decides how thin a chip the material
-// tolerates), then ordered softest → hardest within each group.
-const KIND_ORDER: MaterialKind[] = ['wood', 'plastic', 'metal']
 const KIND_LABELS: Record<MaterialKind, string> = { wood: 'Wood', plastic: 'Plastic', metal: 'Metal' }
-const MATERIAL_GROUPS = KIND_ORDER.map((kind) => ({
-  kind,
-  materials: (Object.keys(MATERIAL_INFO) as Material[])
-    .filter((m) => MATERIAL_INFO[m].kind === kind)
-    .sort((a, b) => MATERIAL_INFO[a].hardness - MATERIAL_INFO[b].hardness),
-}))
 
 const settingsBtnCls = 'flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded text-body border border-strong text-secondary hover:bg-hover'
 
@@ -272,6 +263,7 @@ const X_DIR_HELP =
 
 
 export default function WorkpiecePanel() {
+  useMaterialLibrary()
   const {
     widthMM, heightMM, thicknessMM, units, origin, zOrigin, material,
     tableLimitWidthMM, tableLimitHeightMM, tableLimitDepthMM, safeHeightMM,
@@ -334,20 +326,25 @@ export default function WorkpiecePanel() {
           onChange={(e) => setMaterial(e.target.value as Material)}
           className="w-full bg-raised border border-strong rounded px-2 py-1.5 text-body text-primary focus:border-tint-select-fg focus:outline-none"
         >
-          {MATERIAL_GROUPS.map((g) => (
+          {materialGroups().map((g) => (
             <optgroup key={g.kind} label={KIND_LABELS[g.kind]}>
               {g.materials.map((m) => (
                 <option key={m} value={m}>
-                  {MATERIAL_INFO[m].label} (hardness {MATERIAL_INFO[m].hardness.toFixed(1)})
+                  {materialInfo(m).label} (hardness {materialInfo(m).hardness.toFixed(1)})
                 </option>
               ))}
             </optgroup>
           ))}
         </select>
         <p className="text-body text-secondary mt-1.5">
-          {KIND_LABELS[MATERIAL_INFO[material].kind]} · hardness {MATERIAL_INFO[material].hardness.toFixed(1)}
+          {KIND_LABELS[materialInfo(material).kind]} · hardness {materialInfo(material).hardness.toFixed(1)}
           <span className="text-secondary"> (used for auto feeds &amp; speeds)</span>
         </p>
+        <button type="button" onClick={() => useUIStore.getState().openLibrary('materials')}
+          className="mt-1 text-body text-tint-select-fg hover:underline"
+          title="The material library: edit a material's numbers, or add your own">
+          Manage materials…
+        </button>
       </Section>
 
       <Section title="Feeds &amp; Speeds">

@@ -9,6 +9,7 @@
 // (settingsMerge.ts — nothing of theirs is overwritten), the rest REPLACE and start
 // unticked. The pure half lives in settingsMerge.ts.
 
+import { materialExists, materialLibrarySection, planMaterialMerge, useMaterialStore } from '../store/materialStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { normalizeCustomDial, clampToChartedRange } from '../store/spindle'
 import { useToolStore, DEFAULT_TOOLS, MY_TOOLS, folderOf, withFolder, withRatedChip, type Tool } from '../store/toolStore'
@@ -54,6 +55,7 @@ export function buildSettings(): string {
   return fileOf({
     tools: useToolStore.getState().tools,
     postProcessors: { profiles, activeId },
+    materials: materialLibrarySection(),
     machine: pick(useWorkpieceStore.getState(), MACHINE_KEYS),
     stock: pick(useWorkpieceStore.getState(), STOCK_KEYS),
     formDefaults: useFormDefaultsStore.getState().defaults,
@@ -171,8 +173,8 @@ export function planSummary(r: { added: string[]; copied: string[]; same: number
 
 /** What each section of `file` holds, as the import dialog lists it. */
 export function describeSection(file: SettingsFile, key: SectionKey): string {
-  if (key !== 'tools' && key !== 'postProcessors') return ''
-  const r = planMerge(file, key)
+  if (key !== 'tools' && key !== 'postProcessors' && key !== 'materials') return ''
+  const r = key === 'materials' ? planMaterialMerge(file.sections.materials) : planMerge(file, key)
   const adds = r.added.length + r.copied.length
   // Always both counts, the to-add one even at 0: "13 already in yours · 0 to add" is
   // the answer to "will this give me two of everything?", which is the question asked.
@@ -193,8 +195,8 @@ export function describeReplace(file: SettingsFile, key: 'tools' | 'postProcesso
 }
 
 /** Whether importing this merge section would add anything at all. */
-export function sectionAddsAnything(file: SettingsFile, key: 'tools' | 'postProcessors'): boolean {
-  const r = planMerge(file, key)
+export function sectionAddsAnything(file: SettingsFile, key: 'tools' | 'postProcessors' | 'materials'): boolean {
+  const r = key === 'materials' ? planMaterialMerge(file.sections.materials) : planMerge(file, key)
   return r.added.length + r.copied.length > 0
 }
 
@@ -372,6 +374,12 @@ export function applySettings(file: SettingsFile, keys: SectionKey[], modes: Par
         merged('Post-processors', r)
         break
       }
+      case 'materials': {
+        const r = planMaterialMerge(s.materials)
+        useMaterialStore.setState({ overrides: r.overrides, custom: r.custom })
+        merged('Materials', r)
+        break
+      }
       case 'machine':
         {
           const v = pickKnown(pick(useWorkpieceStore.getState(), MACHINE_KEYS), s.machine)
@@ -394,7 +402,8 @@ export function applySettings(file: SettingsFile, keys: SectionKey[], modes: Par
         if (v.units !== undefined) ws.setUnits(v.units)
         if (v.origin !== undefined) ws.setOrigin(v.origin)
         if (v.zOrigin !== undefined) ws.setZOrigin(v.zOrigin)
-        if (v.material !== undefined) ws.setMaterial(v.material)
+        // Only a material this library has: the materials section, if ticked, came in first.
+        if (v.material !== undefined && materialExists(v.material)) ws.setMaterial(v.material)
         if (v.safeHeightMM !== undefined) ws.setSafeHeight(v.safeHeightMM)
         out.push('Stock defaults replaced')
         break

@@ -15,7 +15,7 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
   // Merge sections start ticked only when they would add something: one that would add
   // nothing has nothing to tick for.
   const [chosen, setChosen] = useState<Set<SectionKey>>(() => new Set(present
-    .filter((s) => s.mode === 'merge' && sectionAddsAnything(file, s.key as 'tools' | 'postProcessors'))
+    .filter((s) => s.mode === 'merge' && sectionAddsAnything(file, s.key as 'tools' | 'postProcessors' | 'materials'))
     .map((s) => s.key)))
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
             return (
               <div key={mode}>
                 <p className="text-xs font-semibold uppercase tracking-wider text-tertiary mb-1">
-                  {mode === 'merge' ? 'Tools and post-processors' : 'Replace yours'}
+                  {mode === 'merge' ? 'Libraries' : 'Replace yours'}
                 </p>
                 <p className="text-xs text-tertiary mb-1.5">
                   {mode === 'merge'
@@ -66,7 +66,7 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
                     : 'Your current settings are swapped for the file\'s.'}
                 </p>
                 {rows.map((s) => {
-                  const lib = s.mode === 'merge' ? s.key as 'tools' | 'postProcessors' : null
+                  const lib = s.key === 'tools' || s.key === 'postProcessors' ? s.key : null
                   const detail = lib && modes[lib] === 'replace' ? describeReplace(file, lib) : describeSection(file, s.key)
                   return (
                     <div key={s.key} className="flex items-center gap-2 py-0.5">

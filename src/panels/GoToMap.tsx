@@ -18,6 +18,7 @@ import { workToMap } from '../machine/mapRotation'
 import { useWorkpieceStore, lenValue, MM_PER_INCH } from '../store/workpieceStore'
 import { useUIStore } from '../store/uiStore'
 import { MATERIAL_COLORS } from '../colors'
+import { materialLook } from '../store/materialStore'
 
 // A 1-2-5 grid step giving roughly ten lines across the larger side, in the
 // display unit so an inch user gets an inch grid.
@@ -48,7 +49,7 @@ export default function GoToMap({ enabled, onStockBox }: Props) {
   // The stock in its material's colour, as the canvas draws it — the amber this
   // replaced read as a warning on a tab where amber and red mean Hold and Alarm.
   const darkMode = useUIStore((s) => s.darkMode)
-  const stockFill = MATERIAL_COLORS[material][darkMode ? 'dark' : 'light']
+  const stockFill = MATERIAL_COLORS[materialLook(material)][darkMode ? 'dark' : 'light']
   const svgRef = useRef<SVGSVGElement>(null)
   const groupRef = useRef<SVGGElement>(null)
   const stockRef = useRef<SVGRectElement>(null)

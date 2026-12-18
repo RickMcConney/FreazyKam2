@@ -3,10 +3,11 @@
 // player (its read-out and warnings) and the Simulate step's operation card, so the two
 // never disagree. (Lifted out of SimulationPlayer, unchanged.)
 import { useSimStore } from '../store/simStore'
-import { useWorkpieceStore, MATERIAL_INFO, MM_PER_INCH, feedValue, feedUnit } from '../store/workpieceStore'
+import { useWorkpieceStore, MM_PER_INCH, feedValue, feedUnit } from '../store/workpieceStore'
 import type { ToolType } from '../store/toolStore'
 import { targetChipLoad, aimChipLoad, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from '../cam/feeds'
 import { getCurrentSegIdx, interpolatePos, segTool, segFeedAt, toolTypeOf, feedDiameterOf } from './gcodeParser'
+import { materialInfo, useMaterialLibrary } from '../store/materialStore'
 
 // Chip-load bands: actual / target ratio → colour + meaning.
 export const CHIP_STATUS = {
@@ -35,6 +36,7 @@ export const progSurf = (mMin: number, inch: boolean) =>
 
 /** Re-renders on every clock tick: use it where the numbers are on show. */
 export function useSimInstant() {
+  useMaterialLibrary()   // the chip is judged against the material's numbers
   const elapsedTimeS = useSimStore((s) => s.elapsedTimeS)
   const segments = useSimStore((s) => s.segments)
   const toolStates = useSimStore((s) => s.toolStates)
@@ -83,7 +85,7 @@ export function useSimInstant() {
     status === 'heavy'   && sweetFeed > 0 ? `lower feed to ~${progFeed(sweetFeed)} ${fUnit} (or raise RPM / more flutes)` : ''
 
   // Surface-speed (Vc) check: metals carry a safe cutting-speed ceiling.
-  const vcCeilingMMin = MATERIAL_INFO[material].maxSurfaceSpeedMMin
+  const vcCeilingMMin = materialInfo(material).maxSurfaceSpeedMMin
   const dia = ts?.toolDiameterMM ?? 0
   const surfaceSpeedMMin = dia > 0 && spindleRpm > 0 ? (Math.PI * dia * spindleRpm) / 1000 : 0
   const spindleTooFast = !!vcCeilingMMin && Math.round(surfaceSpeedMMin) > vcCeilingMMin
@@ -91,8 +93,8 @@ export function useSimInstant() {
   const maxBitMM = vcCeilingMMin && minSpindleRpm > 0 ? (vcCeilingMMin * 1000) / (Math.PI * minSpindleRpm) : 0
   const machineConstrained = spindleTooFast && safeRpm > 0 && safeRpm < minSpindleRpm
   const spindleHint = !spindleTooFast ? '' : machineConstrained
-    ? `${MATERIAL_INFO[material].label} should stay under ${progSurf(vcCeilingMMin!, inch)}, but a Ø${progLen(dia, inch)} ${units} tool reaches that at ${safeRpm} RPM — below your machine's ${minSpindleRpm} RPM minimum. The spindle can't slow down enough, so lowering RPM won't help: use a tool ≤ ${progLen(maxBitMM, inch)} ${units}, or fit a spindle that runs slower.`
-    : `${MATERIAL_INFO[material].label} should stay under ${progSurf(vcCeilingMMin!, inch)}. Lower the spindle to ≤ ${safeRpm} RPM for this Ø${progLen(dia, inch)} ${units} tool (or turn on auto feeds & speeds to set it automatically).`
+    ? `${materialInfo(material).label} should stay under ${progSurf(vcCeilingMMin!, inch)}, but a Ø${progLen(dia, inch)} ${units} tool reaches that at ${safeRpm} RPM — below your machine's ${minSpindleRpm} RPM minimum. The spindle can't slow down enough, so lowering RPM won't help: use a tool ≤ ${progLen(maxBitMM, inch)} ${units}, or fit a spindle that runs slower.`
+    : `${materialInfo(material).label} should stay under ${progSurf(vcCeilingMMin!, inch)}. Lower the spindle to ≤ ${safeRpm} RPM for this Ø${progLen(dia, inch)} ${units} tool (or turn on auto feeds & speeds to set it automatically).`
 
   return {
     inch, units, fUnit, progFeed,

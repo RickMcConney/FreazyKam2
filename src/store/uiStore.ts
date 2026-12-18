@@ -21,6 +21,8 @@ interface StatusMessage {
 export type Step = 'design' | 'toolpaths' | 'simulate' | 'machine'
 export type SimView = '2d' | '3d'
 export type SheetId = 'tools' | 'post'
+/** The Tool library sheet's tabs: the cutters, the spindles that turn them, what they cut. */
+export type LibraryTab = 'tools' | 'spindles' | 'materials'
 // 'constrain' is the Constrain tool: click a point on one part, then a point on
 // another, and the constraint holding them where they stand is created — see
 // canvas/layers/ConstraintPickLayer.tsx.
@@ -68,6 +70,7 @@ interface UIState {
   step: Step
   simView: SimView
   sheet: SheetId | null
+  libraryTab: LibraryTab
   snapEnabled: boolean
   /** Parts cannot be dragged by their outline — only by the selection handles, the arrow
    *  keys and typed values. Shift-drag overrides it. A press-and-drag on a part draws a
@@ -299,6 +302,9 @@ interface UIState {
   setStep: (step: Step) => void
   setSimView: (view: SimView) => void
   setSheet: (sheet: SheetId | null) => void
+  /** The Tool library sheet, open on one of its tabs. */
+  openLibrary: (tab: LibraryTab) => void
+  setLibraryTab: (tab: LibraryTab) => void
   toggleSnap: () => void
   setSnap: (enabled: boolean) => void
   toggleMoveLock: () => void
@@ -344,6 +350,7 @@ export const useUIStore = create<UIState>()(
   step: 'design',
   simView: '2d',
   sheet: null,
+  libraryTab: 'tools',
   snapEnabled: true,
   moveLocked: false,
   activeTool: 'select',
@@ -481,6 +488,8 @@ export const useUIStore = create<UIState>()(
     : { step, machineFormActive: false, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null, setupPanelOpen: false, activeTool: 'select', nodeEditPathId: null }),
   setSimView: (simView) => set({ simView }),
   setSheet: (sheet) => set({ sheet }),
+  openLibrary: (tab) => set({ sheet: 'tools', libraryTab: tab }),
+  setLibraryTab: (tab) => set({ libraryTab: tab }),
   toggleSnap: () => set((s) => ({ snapEnabled: !s.snapEnabled })),
   setSnap: (enabled) => set({ snapEnabled: enabled }),
   toggleMoveLock: () => set((s) => ({ moveLocked: !s.moveLocked })),

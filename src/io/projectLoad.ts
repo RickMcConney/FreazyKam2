@@ -3,6 +3,7 @@ import { regenerateAll } from '../cam/regenerate'
 import { abortGeneration } from '../workers/abortGeneration'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
+import { adoptProjectMaterial } from '../store/materialStore'
 import { useToolStore } from '../store/toolStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -39,6 +40,8 @@ interface SavedWorkpiece {
   tiling?: unknown
   bridges?: unknown
   material: Material
+  /** Since the material library: the numbers the material had when saved. */
+  materialDef?: unknown
   tableLimitWidthMM: number
   tableLimitHeightMM: number
   tableLimitDepthMM: number
@@ -205,7 +208,7 @@ function installProject(project: ParsedProject, fileName?: string) {
   wps.setUnits(wp.units ?? 'mm')
   wps.setOrigin(wp.origin ?? 'bottom-left')
   wps.setZOrigin(wp.zOrigin ?? 'top')
-  wps.setMaterial(wp.material ?? 'mdf')
+  wps.setMaterial(adoptProjectMaterial(typeof wp.material === 'string' && wp.material ? wp.material : 'mdf', wp.materialDef))
   // A project saved before double-sided jobs, or an ordinary one, has none.
   wps.setDoubleSided(normalizeDoubleSided(wp.doubleSided))
   wps.setTiling(normalizeTiling(wp.tiling))

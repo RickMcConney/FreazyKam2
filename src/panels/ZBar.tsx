@@ -15,6 +15,7 @@ import { useMachineStore } from '../machine/machineStore'
 import { useWorkpieceStore, lenValue, zDatumOffsetMM } from '../store/workpieceStore'
 import { useUIStore } from '../store/uiStore'
 import { MATERIAL_COLORS } from '../colors'
+import { materialLook } from '../store/materialStore'
 import type { StockBox } from './GoToMap'
 
 export default function ZBar({ stockBox }: { stockBox: StockBox | null }) {
@@ -65,7 +66,7 @@ function ProbeZBar({ stockBox, view }: { stockBox: StockBox | null; view: { star
   const plateMM = useMachineStore((s) => s.probePlateMM)
   const { material, units, zOrigin, thicknessMM } = useWorkpieceStore(useShallow((s) => ({ material: s.material, units: s.units, zOrigin: s.zOrigin, thicknessMM: s.thicknessMM })))
   const darkMode = useUIStore((s) => s.darkMode)
-  const stockFill = MATERIAL_COLORS[material][darkMode ? 'dark' : 'light']
+  const stockFill = MATERIAL_COLORS[materialLook(material)][darkMode ? 'dark' : 'light']
   const fmt = (mm: number) => lenValue(mm, units, 1)
 
   // In work Z as the probe will set it: the stock top at 0 (or its thickness, Z0 on the
@@ -154,7 +155,7 @@ function StockZBar({ stockBox }: { stockBox: StockBox | null }) {
   const job = useMachineStore((s) => s.job)
   const { thicknessMM, zOrigin, safeHeightMM, material, units } = useWorkpieceStore(useShallow((s) => ({ thicknessMM: s.thicknessMM, zOrigin: s.zOrigin, safeHeightMM: s.safeHeightMM, material: s.material, units: s.units })))
   const darkMode = useUIStore((s) => s.darkMode)
-  const stockFill = MATERIAL_COLORS[material][darkMode ? 'dark' : 'light']
+  const stockFill = MATERIAL_COLORS[materialLook(material)][darkMode ? 'dark' : 'light']
 
   const zOff = zDatumOffsetMM(zOrigin, thicknessMM)
   const top = zOff, bottom = zOff - thicknessMM

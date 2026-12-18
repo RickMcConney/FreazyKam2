@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from 'react'
 import {
   Folder, ChevronDown, PenTool, Route, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download,
   FilePlus, FolderOpen, Save, Upload, Share, Pencil, Plug, Wrench, FileCode2, Check,
+  Layers,
 } from 'lucide-react'
 import { useProjectStore } from '../store/projectStore'
 import { useUIStore, type Step } from '../store/uiStore'
@@ -96,7 +97,8 @@ function ProjectMenu({ onRename, onMcp }: { onRename: () => void; onMcp: () => v
     { label: 'Import file…', icon: <Upload size={14} />, title: 'SVG, DXF, STL, image or G-code', onSelect: () => importRef.current?.click() },
     { label: 'Export SVG or DXF…', icon: <Share size={14} />, title: 'The selected paths, or all of them', onSelect: () => useSaveDialogStore.getState().openSaveDialog('drawing') },
     { kind: 'separator' },
-    { label: 'Tool library', icon: <Wrench size={14} />, onSelect: () => setSheet('tools') },
+    { label: 'Tool library', icon: <Wrench size={14} />, onSelect: () => useUIStore.getState().openLibrary('tools') },
+    { label: 'Materials', icon: <Layers size={14} />, title: 'The material library: what you cut, and the numbers Auto Feeds works from', onSelect: () => useUIStore.getState().openLibrary('materials') },
     { label: 'Post-processor', icon: <FileCode2 size={14} />, onSelect: () => setSheet('post') },
     { kind: 'separator' },
     { label: <span className="flex items-center gap-2">AI assistant (MCP) <span className={cx('w-2 h-2 rounded-full', DOT[mcp])} /></span>, icon: <Plug size={14} />, onSelect: onMcp },

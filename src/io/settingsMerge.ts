@@ -12,6 +12,7 @@ export const SETTINGS_VERSION = 1
 export const SETTINGS_SECTIONS = [
   { key: 'tools', label: 'Tool library', mode: 'merge' },
   { key: 'postProcessors', label: 'Post-processors', mode: 'merge' },
+  { key: 'materials', label: 'Material library', mode: 'merge' },
   { key: 'machine', label: 'Machine (limits, feeds & speeds, motion, spindle)', mode: 'replace' },
   { key: 'stock', label: 'Stock defaults (size, units, origin, material, safe height)', mode: 'replace' },
   { key: 'formDefaults', label: 'Last-used form values (what each form opens with)', mode: 'replace' },

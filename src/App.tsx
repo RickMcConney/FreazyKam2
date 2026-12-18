@@ -29,6 +29,7 @@ import { useToolStore } from './store/toolStore'
 import { useTimelineStore } from './timeline/timelineStore'
 import { regenerateOperation, regenerateMany } from './cam/regenerate'
 import { opsWithStaleStepDown } from './cam/feedDependents'
+import { useMaterialStore, materialInfo, sameMaterial } from './store/materialStore'
 import { opsAffectedByStockChange } from './cam/stockDependents'
 import { useSimStore } from './store/simStore'
 import { installSimAutoReload } from './sim/simAutoReload'
@@ -216,6 +217,16 @@ function useStockDependentSync() {
     return useWorkpieceStore.subscribe((state, prev) => {
       if (state.material === prev.material && state.machineRigidity === prev.machineRigidity &&
         state.autoFeedEnabled === prev.autoFeedEnabled) return
+      const stale = opsWithStaleStepDown(useToolpathStore.getState().operations, useToolStore.getState().tools)
+      if (stale.length > 0) regenerateMany(stale)
+    })
+  }, [])
+  // The same goes for editing the stock's material in the material library: new numbers
+  // under the same id move the auto step-downs just as switching to another material does.
+  useEffect(() => {
+    return useMaterialStore.subscribe((state, prev) => {
+      const id = useWorkpieceStore.getState().material
+      if (sameMaterial(materialInfo(id, state), materialInfo(id, prev))) return
       const stale = opsWithStaleStepDown(useToolpathStore.getState().operations, useToolStore.getState().tools)
       if (stale.length > 0) regenerateMany(stale)
     })

@@ -30,6 +30,7 @@ import { decodeStlMesh, type StlMesh } from '../importers/stlImporter'
 import { placeStlModel } from '../cam/stlPlacement'
 import type { StlModelBounds } from '../importers/stlImporter'
 import { toolMeshParams } from './toolMeshParams'
+import { materialLook } from '../store/materialStore'
 
 // Time constant of the Follow Tool camera low-pass, in ms — the time the target
 // takes to close ~63% of its distance to the tool. Larger is calmer and laggier.
@@ -708,7 +709,7 @@ function rebuildHeightfield(refs: SceneRefs) {
   // program that is playing: with nothing loaded the stock is shown bare, as before.
   const under = segments.length > 0 ? otherSideProgram() : null
   refs.underKey = under ? otherSideKey() : []
-  const hf = new HeightfieldMaterial(W, H, T, segments, toolStates, org.x, org.y, getWoodTexture(material), woodTileMM(material), zOrigin, paintedCuts, MATERIAL_COLORS[material].opacity ?? 1, under, toolStarts.map((s) => s.segIdx))
+  const hf = new HeightfieldMaterial(W, H, T, segments, toolStates, org.x, org.y, getWoodTexture(materialLook(material)), woodTileMM(materialLook(material)), zOrigin, paintedCuts, MATERIAL_COLORS[materialLook(material)].opacity ?? 1, under, toolStarts.map((s) => s.segIdx))
   refs.heightfield = hf
   refs.scene.add(hf.group)
   perfLog(`[heightfield] built ${hf.topZ.length.toLocaleString()} samples @ ${hf.cellMM.toFixed(3)}mm cell`)
