@@ -1,18 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Circle, RefreshCw, Target, CircleDot, Layers, Star, Box,
-  Image as ImageIcon,
-  FileCode, Wrench, Loader2, AlertCircle, Eye, EyeOff, ArrowRightLeft, Combine, GripVertical, Trash2, CircleSlash, Route,
+  Wrench, Loader2, AlertCircle, Eye, EyeOff, ArrowRightLeft, Combine, GripVertical, Trash2, CircleSlash, Route,
   ChevronDown, ChevronRight, Folder, FolderOpen, Pencil,
 } from 'lucide-react'
 import { ICON } from '../theme'
-import { FlutingIcon } from './pathToolIcons'
 import { useToolpathStore, batchOf, pathIdsOf, nothingToCut, GCODE_IMPORT_TOOL_ID, type AnyOperation } from '../store/toolpathStore'
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { useUIStore } from '../store/uiStore'
 import { opColor, TOOL_BAND_HUES } from '../colors'
-import { InlayIcon } from './MachinePanel'
+import { OP_ICONS } from '../icons/registry'
 import { toolRuns, startToolOf, groupedByTool, sameOrder, reorderedFor, groupBySheet, type Run, type RunRow } from './operationsOrder'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
@@ -48,14 +45,8 @@ import { pathCell, sheetName, useActiveSheet } from '../canvas/useSheets'
 // canvas (`uiStore.hoverOpIds`, drawn by HoverHighlightLayer), so a toolpath can be found
 // on a crowded drawing before it is clicked to edit.
 
-type ChipIcon = React.ComponentType<{ size?: number; style?: React.CSSProperties }>
 
 // Same per-op icons as the operations menu and the timeline chips.
-const OP_ICONS: Record<string, ChipIcon> = {
-  profile: Circle, trochoidal: RefreshCw, pocket: Target, drill: CircleDot,
-  surface: Layers, vcarve: Star, inlay: InlayIcon, profile3d: Box, gcode: FileCode,
-  photovcarve: ImageIcon, fluting: FlutingIcon,
-}
 
 // Band tint for a tool. Keyed by the tool's position in the library rather than a hash of
 // its id, so two tools can't collide on the same hue while both are in use. Imported

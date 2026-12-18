@@ -3,7 +3,7 @@
 export const ICON = {
   xs:  12,   // status indicators inline with text
   sm:  15,   // action buttons inside panels
-  md:  32,   // toolbar / shape palette buttons
+  md:  16,   // toolbar / rail / palette buttons — the design draws every interface icon at 16
   lg:  22,   // empty-state illustrations
 } as const
 

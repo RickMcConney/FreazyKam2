@@ -3,12 +3,11 @@ import {
   ChevronDown, ChevronUp,
   Shapes, Wrench, Square, Squircle, Circle, Ellipse, Hexagon,
   Star, Heart, Shield, Orbit, Grid3x3, Cog, Snail, Type, PenTool, Import, SquaresUnite,
-  SquareSquare, PencilSparkles, LayoutGrid, Target, CircleDot, Layers, Box, RefreshCw, FileCode,
-  X, Image as ImageIcon, Weight, Clock, VectorSquare, Group, TrainTrack,
-  RulerDimensionLine, Webhook, Blocks, Package, Columns3, FlipHorizontal2, Link2,
+  LayoutGrid, X, Image as ImageIcon, Weight, Clock, Group, TrainTrack,
+  RulerDimensionLine, Webhook, Package, Columns3, FlipHorizontal2, Link2,
 } from 'lucide-react'
 import { linkedOriginalOf } from '../tools/duplicateFollow'
-import { TabsIcon, AlongPathIcon, FlutingIcon } from './pathToolIcons'
+import { TabsIcon, AlongPathIcon } from './pathToolIcons'
 import { SignIcon, SlotIcon, BoardIcon, EscapementIcon, FingerJointIcon, DovetailIcon, BowtieIcon } from './draw/shapeIcons'
 import { usePathsStore, clearCorners, outerGroupOf, type ImportedPath } from '../store/pathsStore'
 import { useToolpathStore, pathIdsOf, type AnyOperation } from '../store/toolpathStore'
@@ -19,7 +18,7 @@ import { useWorkpieceStore, fmtLen } from '../store/workpieceStore'
 import { shapeDisplayName } from '../shapes/shapeGenerators'
 import { useUIStore } from '../store/uiStore'
 import { OP_TYPE_COLORS, PATH_COLOR } from '../colors'
-import { InlayIcon } from './MachinePanel'
+import { OP_ICONS, PATH_TOOL_ICONS } from '../icons/registry'
 import { regenerateAffectedMany } from '../cam/regenerate'
 import { isTilePinPath } from '../canvas/selectionUtils'
 import type { DoubleSided } from '../cam/doubleSided'
@@ -56,12 +55,7 @@ const SHAPE_ICONS: Record<string, ChipIcon> = {
   box: Package, fingerjoint: FingerJointIcon, dovetail: DovetailIcon, bowtie: BowtieIcon,
 }
 
-// … and the CAM operations menu (MachinePanel AddOperationMenu)
-const OP_ICONS: Record<string, ChipIcon> = {
-  profile: Circle, trochoidal: RefreshCw, pocket: Target, drill: CircleDot,
-  surface: Layers, vcarve: Star, inlay: InlayIcon, profile3d: Box, gcode: FileCode,
-  photovcarve: ImageIcon, fluting: FlutingIcon,
-}
+// … and the operation and path-tool icons from the one register (icons/registry).
 
 // What a BATCH of operations is called. One operation carries its own name, which
 // names the path it cuts; a batch cut several, so it is named for the kind of cut.
@@ -134,11 +128,11 @@ function pathVisual(p: ImportedPath): { label: string; Icon: ChipIcon; color?: s
     // NO TINT: what a generator leaves is an ordinary path, and a chip's colour is the
     // colour its thing has on the canvas — the icon says what made it.
     if (def.kind === 'boolean') return { label: 'Boolean', Icon: SquaresUnite }
-    if (def.kind === 'offset') return { label: 'Offset', Icon: SquareSquare }
+    if (def.kind === 'offset') return { label: 'Offset', Icon: PATH_TOOL_ICONS.offset }
     if (def.kind === 'pattern') return { label: 'Pattern', Icon: LayoutGrid }
-    if (def.kind === 'trace') return { label: 'Trace', Icon: PencilSparkles }
+    if (def.kind === 'trace') return { label: 'Trace', Icon: PATH_TOOL_ICONS.trace }
     if (def.kind === 'along') return { label: 'Text on Path', Icon: AlongPathIcon }
-    if (def.kind === 'fill') return { label: 'Nest', Icon: Blocks }
+    if (def.kind === 'fill') return { label: 'Nest', Icon: PATH_TOOL_ICONS.nest }
     // A DUPLICATE reads as what it is a copy OF — a copied circle is a Circle, as a copied
     // boolean is a Boolean — so it falls through to the shape's own icon and name. The
     // definition is history (where it was copied from), not a kind of object.
@@ -218,7 +212,7 @@ export function buildChips(
   }
   for (const [nest, ids] of nests) {
     out.push({
-      key: `nest:${nest}`, label: `Nest \u00d7${ids.length}`, Icon: Blocks,
+      key: `nest:${nest}`, label: `Nest \u00d7${ids.length}`, Icon: PATH_TOOL_ICONS.nest,
       family: 'attached', pathIds: ids, form: 'nest', nestId: nest,
     })
   }
@@ -544,7 +538,7 @@ function attachedChips(p: ImportedPath, tabs: TabChipIndex, paths: readonly Impo
   if (t > 0 && !linkedOriginalOf(paths, p)) out.push({
     // PATH_COLOR, as the Corners button wears (colors.ts): a treatment leaves an ordinary
     // path. The 'attached' family's purple matched nothing on the canvas.
-    key: `corners:${p.id}`, label: t === 1 ? 'Corner' : `Corners ×${t}`, Icon: VectorSquare,
+    key: `corners:${p.id}`, label: t === 1 ? 'Corner' : `Corners ×${t}`, Icon: PATH_TOOL_ICONS.nodeedit,
     color: PATH_COLOR, family: 'attached', pathIds: [p.id], form: 'nodeedit',
   })
   return out
