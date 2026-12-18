@@ -13,7 +13,7 @@ import { useActiveSheet } from '../canvas/useSheets'
 import { pathVisual } from '../panels/TimelinePanel'
 import { opColor } from '../colors'
 import { OpGlyph } from '../icons/registry'
-import { withShortcut } from '../shortcuts'
+import { shortcutLabel, withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { Menu, cx } from '../ui'
 import { RULER_H, RULER_W } from '../canvas/types'
@@ -118,8 +118,8 @@ export function SelectionBar() {
           { label: 'Boolean', onSelect: () => openForm('boolean'), disabled: n < 2 },
           { label: 'Nest', onSelect: () => openForm('nest') },
           { kind: 'separator' },
-          { label: 'Group', shortcut: '⌘G', onSelect: () => paths.groupSelected(), disabled: n < 2 },
-          { label: 'Ungroup', shortcut: '⇧⌘G', onSelect: () => paths.ungroupSelected() },
+          { label: 'Group', shortcut: shortcutLabel('group'), onSelect: () => paths.groupSelected(), disabled: n < 2 },
+          { label: 'Ungroup', shortcut: shortcutLabel('ungroup'), onSelect: () => paths.ungroupSelected() },
           { kind: 'separator' },
           { label: 'Delete', shortcut: '⌫', danger: true, onSelect: () => paths.deleteSelected() },
         ]} />

@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react'
 import { perfLog } from '../debug'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { installTrackpadGestures } from './trackpadGestures'
 import { registerCameraAim } from './cameraAim'
 import { useSimStore } from '../store/simStore'
 import { useToolpathStore, type MotionSegment } from '../store/toolpathStore'
@@ -204,6 +205,10 @@ export default function ThreeView() {
       MIDDLE: THREE.MOUSE.DOLLY,
       RIGHT: THREE.MOUSE.PAN,
     }
+    // Zoom towards what is under the cursor, as the 2D canvas does.
+    controls.zoomToCursor = true
+    // Trackpad: two fingers pan, Shift + two fingers orbit, a pinch zooms (trackpadGestures.ts).
+    const removeTrackpadGestures = installTrackpadGestures(container, camera, controls)
 
     const workpieceGroup = new THREE.Group()
     const toolpathGroup  = new THREE.Group()
@@ -577,6 +582,7 @@ export default function ThreeView() {
       refs.gridHelper.geometry.dispose()
       ;(refs.gridHelper.material as THREE.Material).dispose()
       controls.removeEventListener('change', wake)
+      removeTrackpadGestures()
       controls.dispose()
       // Give the GL context back NOW. dispose() frees what the renderer allocated but leaves
       // the context to the garbage collector, and a browser keeps only ~16 alive: past that

@@ -8,12 +8,17 @@
 // A pinch zooms by how far the fingers moved, the scroll pans the drawing, and the mouse
 // wheel keeps zooming a step at a time, as it always did.
 //
-// Telling the scroll from the wheel is a heuristic, because the event does not say. In
-// Chrome and Safari a trackpad's legacy `wheelDeltaY` is exactly −3 × deltaY; a mouse's
-// is a multiple of 120. Firefox has no wheelDelta: there a mouse scrolls in lines
-// (deltaMode 1) and a trackpad in pixels. Any sideways movement is a trackpad. A gesture
-// keeps the kind it started as — momentum after lifting the fingers must not turn into
-// zoom halfway through — until the events pause.
+// Telling the scroll from the wheel is a heuristic, because the event does not say:
+//   • any sideways movement is a trackpad;
+//   • a mouse wheel notch is a multiple of 120 in the legacy `wheelDeltaY`, on macOS and
+//     Windows alike, in Chrome, Edge and Safari;
+//   • a Mac trackpad's `wheelDeltaY` is exactly −3 × deltaY (Chrome, Safari), even when
+//     that comes out at 120; a Windows precision touchpad's is small and seldom 120;
+//   • Firefox has no wheelDelta: a mouse scrolls in lines (deltaMode 1) or in whole steps
+//     of 50 px and more, a touchpad in small or fractional pixels.
+// A gesture keeps the kind it started as — momentum after lifting the fingers must not
+// turn into zoom halfway through — until the events pause. Ctrl + wheel always zooms, so
+// a mouse whose free-spinning wheel reads as a touchpad still has a way to zoom.
 
 export type WheelKind = 'pinch' | 'pan' | 'zoom'
 
@@ -36,7 +41,10 @@ export function looksLikeTrackpad(e: WheelLike): boolean {
   if (e.deltaMode !== 0) return false
   if (e.deltaX !== 0) return true
   const w = e.wheelDeltaY
-  if (typeof w === 'number' && w !== 0) return Math.abs(w + 3 * e.deltaY) < 1
+  if (typeof w === 'number' && w !== 0) {
+    if (Math.abs(w + 3 * e.deltaY) < 1) return true
+    return w % 120 !== 0
+  }
   return !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 50
 }
 
@@ -56,9 +64,11 @@ export function wheelClassifier() {
 
 /** How much a pinch event zooms: smooth, and the same in both directions. */
 export function pinchFactor(e: Pick<WheelLike, 'deltaY' | 'deltaMode'>): number {
-  const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
-  // Bounded per event, so one big jump from a mouse with Ctrl held stays one step.
-  return Math.exp(-Math.max(-50, Math.min(50, px)) * 0.01)
+  // Ctrl + a mouse wheel notch (lines in Firefox, 100 px and up in Chrome and Edge on
+  // Windows) is one ordinary zoom step; a pinch's deltas are a few pixels a frame and
+  // zoom by exactly that much.
+  if (e.deltaMode !== 0 || Math.abs(e.deltaY) >= 50) return e.deltaY < 0 ? 1.12 : 1 / 1.12
+  return Math.exp(-e.deltaY * 0.01)
 }
 
 /** A pan in screen pixels, for a scroll in lines or pages as well as pixels. */

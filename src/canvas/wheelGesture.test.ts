@@ -11,6 +11,11 @@ describe('wheel gestures', () => {
     expect(looksLikeTrackpad(ev({ deltaX: 3, deltaY: 1 }))).toBe(true)             // anything sideways
     expect(looksLikeTrackpad(ev({ deltaY: 3, deltaMode: 1 }))).toBe(false)         // Firefox mouse, in lines
     expect(looksLikeTrackpad(ev({ deltaY: 2.5 }))).toBe(true)                      // Firefox trackpad
+    expect(looksLikeTrackpad(ev({ deltaY: 40, wheelDeltaY: -120 }))).toBe(true)    // Mac trackpad at exactly 120
+    expect(looksLikeTrackpad(ev({ deltaY: 125, wheelDeltaY: -120 }))).toBe(false)  // Windows mouse at 125% scaling
+    expect(looksLikeTrackpad(ev({ deltaY: 200, wheelDeltaY: -240 }))).toBe(false)  // Windows mouse, two notches
+    expect(looksLikeTrackpad(ev({ deltaY: 8.33, wheelDeltaY: -10 }))).toBe(true)   // Windows precision touchpad
+    expect(looksLikeTrackpad(ev({ deltaY: 102 }))).toBe(false)                     // Firefox mouse in pixels
   })
 
   it('keeps a gesture what it began as, momentum and all, and starts afresh after a pause', () => {
@@ -25,7 +30,9 @@ describe('wheel gestures', () => {
   it('zooms a pinch smoothly and symmetrically, a bounded step per event', () => {
     expect(pinchFactor({ deltaY: -10, deltaMode: 0 })).toBeGreaterThan(1)
     expect(pinchFactor({ deltaY: 10, deltaMode: 0 }) * pinchFactor({ deltaY: -10, deltaMode: 0 })).toBeCloseTo(1)
-    expect(pinchFactor({ deltaY: -1000, deltaMode: 0 })).toBeCloseTo(Math.exp(0.5))
+    // Ctrl + a mouse wheel notch (Windows) is one ordinary step, not a leap.
+    expect(pinchFactor({ deltaY: -100, deltaMode: 0 })).toBeCloseTo(1.12)
+    expect(pinchFactor({ deltaY: 3, deltaMode: 1 })).toBeCloseTo(1 / 1.12)
   })
 
   it('pans in pixels whatever unit the scroll came in', () => {

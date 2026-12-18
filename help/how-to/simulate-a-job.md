@@ -14,6 +14,16 @@ the other side's cuts underneath.
 
 ![The 3D simulation](../../docs/images/01-sim-3d.png)
 
+Move around the 3D view:
+
+| To | Mouse | Trackpad |
+|---|---|---|
+| Turn it | Drag | **Shift** + swipe with two fingers, or click and drag |
+| Move it | Right-drag | Swipe with two fingers |
+| Zoom | Scroll the wheel, or middle-drag | Pinch |
+
+It zooms towards the pointer.
+
 In the **2D View** it plays flat, with a trail coloured by chip load behind the tool —
 the quicker read for travel moves and the order of the cuts.
 
