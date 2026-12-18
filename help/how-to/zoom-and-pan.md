@@ -2,16 +2,15 @@
 
 | To | Do |
 |---|---|
-| Zoom | Scroll the mouse wheel. It zooms on the cursor |
-| Pan | Drag with the middle mouse button, or hold **Space** and drag |
+| Zoom | Scroll the mouse wheel, or pinch on a trackpad. It zooms on the cursor |
+| Pan | Swipe with two fingers on a trackpad, drag with the middle mouse button, or hold **Space** and drag |
 
 ## Zoom buttons
 
 The buttons at the bottom right of the canvas:
 
 - **Zoom in** and **zoom out** step the zoom. With something selected they zoom on it,
-  otherwise on the middle of the view. Handy on a trackpad, where pinching over the
-  canvas is awkward.
+  otherwise on the middle of the view.
 - The **arrows** between them fit the whole stock on screen.
 
 ## See parts at real size
