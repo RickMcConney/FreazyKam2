@@ -23,7 +23,7 @@
 | Simulate | [Simulate a job](../how-to/simulate-a-job.md). Turns into **Stop** while a simulation is open |
 | Project name | Click to rename the project |
 | mm / in, /min / /s | [Switch between mm and inches](../how-to/switch-units.md) |
-| Magnet | [Snap to the grid and to other parts](../how-to/snap-to-grid.md) (S) |
+| Magnet | [Snap to the grid and to other parts](../how-to/snap-to-grid.md) (G) |
 | Lock | [Stop parts moving by accident](../how-to/lock-dragging.md) (L) |
 | Ruler | [Measure a distance](../how-to/measure-a-distance.md) (M) |
 | Sun / moon | [Light or dark theme](#light-or-dark-theme) |

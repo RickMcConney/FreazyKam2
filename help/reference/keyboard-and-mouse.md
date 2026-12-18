@@ -29,7 +29,7 @@ Also listed in the app under the **?** button.
 |---|---|
 | Scroll | Zoom |
 | Middle-drag, or Space + drag | Pan |
-| S | Snap to grid on/off |
+| G | Snap to grid on/off |
 | L | Lock dragging on/off: parts can still be selected, but not dragged, resized or rotated by mistake |
 | M | Measure tool: click two points to measure between them |
 | C | Constrain tool |

@@ -10,7 +10,7 @@ import {
 } from '../mcp/bridgeClient'
 import { DEFAULT_PORT } from '../mcp/protocol'
 
-const DOT: Record<BridgeState, string> = {
+export const DOT: Record<BridgeState, string> = {
   off: 'bg-gray-400 bg-hover',
   waiting: 'bg-amber-500',
   connecting: 'bg-amber-500',
@@ -74,7 +74,7 @@ function CopyBlock({ text }: { text: string }) {
   )
 }
 
-function McpDialog({ onClose }: { onClose: () => void }) {
+export function McpDialog({ onClose }: { onClose: () => void }) {
   const { enabled, state, detail, port, lastCall } = useMcpBridgeStore()
   const [portText, setPortText] = useState(String(port))
   const code = (t: string) => <code className={codeCls}>{t}</code>

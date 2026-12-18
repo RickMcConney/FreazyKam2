@@ -17,7 +17,11 @@ interface StatusMessage {
   kind: StatusKind
   seq: number
 }
-export type WorkspaceTab = '2d' | '3d' | 'tools' | 'postprocessor' | 'machine'
+// THE WORKFLOW (top bar): draw, plan the cut, check it, run it. Simulate shows the 2D canvas
+// or the 3D view (simView). The Tool library and the post-processor are sheets over any step.
+export type Step = 'design' | 'toolpaths' | 'simulate' | 'machine'
+export type SimView = '2d' | '3d'
+export type SheetId = 'tools' | 'post'
 // 'constrain' is the Constrain tool: click a point on one part, then a point on
 // another, and the constraint holding them where they stand is created — see
 // canvas/layers/ConstraintPickLayer.tsx.
@@ -40,7 +44,9 @@ export type PenNode = {
 
 interface UIState {
   sidebarTab: SidebarTab
-  workspaceTab: WorkspaceTab
+  step: Step
+  simView: SimView
+  sheet: SheetId | null
   snapEnabled: boolean
   /** Parts cannot be dragged by their outline — only by the selection handles, the arrow
    *  keys and typed values. Shift-drag overrides it. A press-and-drag on a part draws a
@@ -259,7 +265,9 @@ interface UIState {
   setRequestTabsMode: (mode: 'tabs' | 'bridges' | null) => void
   flashProperties: () => void
   setSidebarTab: (tab: SidebarTab) => void
-  setWorkspaceTab: (tab: WorkspaceTab) => void
+  setStep: (step: Step) => void
+  setSimView: (view: SimView) => void
+  setSheet: (sheet: SheetId | null) => void
   toggleSnap: () => void
   setSnap: (enabled: boolean) => void
   toggleMoveLock: () => void
@@ -303,7 +311,9 @@ export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
   sidebarTab: 'draw',
-  workspaceTab: '2d',
+  step: 'design',
+  simView: '2d',
+  sheet: null,
   snapEnabled: true,
   moveLocked: false,
   activeTool: 'select',
@@ -427,7 +437,9 @@ export const useUIStore = create<UIState>()(
   setRequestTabsMode: (mode) => set({ requestTabsMode: mode }),
   flashProperties: () => set((s) => ({ propertiesFlashSeq: s.propertiesFlashSeq + 1 })),
   setSidebarTab: (tab) => set({ sidebarTab: tab, activeTool: 'select' }),
-  setWorkspaceTab: (tab) => set({ workspaceTab: tab }),
+  setStep: (step) => set({ step }),
+  setSimView: (simView) => set({ simView }),
+  setSheet: (sheet) => set({ sheet }),
   toggleSnap: () => set((s) => ({ snapEnabled: !s.snapEnabled })),
   setSnap: (enabled) => set({ snapEnabled: enabled }),
   toggleMoveLock: () => set((s) => ({ moveLocked: !s.moveLocked })),
@@ -475,3 +487,27 @@ export const useUIStore = create<UIState>()(
     }
   )
 )
+
+/** Does the workspace show the 2D canvas right now? (Design, Toolpaths, Simulate in 2D.) */
+export function showsCanvas(s: { step: Step; simView: SimView }): boolean {
+  return s.step === 'design' || s.step === 'toolpaths' || (s.step === 'simulate' && s.simView === '2d')
+}
+
+/** Back to a step that shows the drawing, from the Machine step — what an import or a
+ *  project load does so the new paths are on screen. Design, Toolpaths and Simulate stay. */
+export function showDrawing() {
+  const ui = useUIStore.getState()
+  if (ui.step === 'machine') ui.setStep('design')
+  if (ui.sheet) ui.setSheet(null)
+}
+
+/** The shape picker (rail button, S): over whatever form or designer was open. */
+export function openShapes() {
+  const ui = useUIStore.getState()
+  if (ui.step !== 'design') ui.setStep('design')
+  ui.setSidebarTab('draw')
+  ui.setMachineFormActive(false)
+  ui.setClockPanelOpen(false)
+  ui.setSetupPanelOpen(false)
+  ui.setShapesPanelOpen(true)
+}

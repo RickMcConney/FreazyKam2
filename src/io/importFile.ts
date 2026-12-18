@@ -5,7 +5,7 @@ import { getMultiBBox, translateD } from '../canvas/selectionUtils'
 import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
 import { usePathsStore } from '../store/pathsStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
-import { useUIStore } from '../store/uiStore'
+import { useUIStore, showDrawing } from '../store/uiStore'
 import { useSimStore, parseGcodeForDrawing } from '../store/simStore'
 import { useProjectStore } from '../store/projectStore'
 import { useToolpathStore, GCODE_IMPORT_TOOL_ID, type GcodeOperation, type MotionSegment } from '../store/toolpathStore'
@@ -239,8 +239,7 @@ export function importFile(file: File): void {
       if (!simState.gcodeViewerOpen) simState.toggleGcodeViewer()
 
       useUIStore.getState().setSidebarTab('draw')
-      const cur = useUIStore.getState().workspaceTab
-      if (cur !== '2d' && cur !== '3d') useUIStore.getState().setWorkspaceTab('2d')
+      showDrawing()
     }).catch(readFailed).finally(() => {
       // Show the whole imported set, every file of the drop appended to any already loaded.
       if (--gcodeImportsPending === 0) loadImportedGcode()

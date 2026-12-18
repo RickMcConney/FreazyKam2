@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { DraftingCompass, Route, SlidersHorizontal, X } from 'lucide-react'
 import { ICON } from '../theme'
-import { useUIStore, type SidebarTab } from '../store/uiStore'
+import { useUIStore, showDrawing, type SidebarTab } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useSimStore } from '../store/simStore'
 import PathsPanel from '../panels/PathsPanel'
@@ -68,7 +68,7 @@ function PathsTab() {
 }
 
 export default function Sidebar() {
-  const { sidebarTab, setSidebarTab, setMachineFormActive, setShapesPanelOpen, setClockPanelOpen, setSetupPanelOpen, setWorkspaceTab } = useUIStore(useShallow((s) => ({ sidebarTab: s.sidebarTab, setSidebarTab: s.setSidebarTab, setMachineFormActive: s.setMachineFormActive, setShapesPanelOpen: s.setShapesPanelOpen, setClockPanelOpen: s.setClockPanelOpen, setSetupPanelOpen: s.setSetupPanelOpen, setWorkspaceTab: s.setWorkspaceTab })))
+  const { sidebarTab, setSidebarTab, setMachineFormActive, setShapesPanelOpen, setClockPanelOpen, setSetupPanelOpen } = useUIStore(useShallow((s) => ({ sidebarTab: s.sidebarTab, setSidebarTab: s.setSidebarTab, setMachineFormActive: s.setMachineFormActive, setShapesPanelOpen: s.setShapesPanelOpen, setClockPanelOpen: s.setClockPanelOpen, setSetupPanelOpen: s.setSetupPanelOpen })))
   const selectedIds = usePathsStore((s) => s.selectedIds)
   const gcodeViewerOpen = useSimStore((s) => s.gcodeViewerOpen)
   const hasGcode = useSimStore((s) => !!s.gcode)
@@ -78,7 +78,7 @@ export default function Sidebar() {
   const setupPanelOpen = useUIStore((s) => s.setupPanelOpen)
   const activeTool = useUIStore((s) => s.activeTool)
   const focusConstraintId = useUIStore((s) => s.focusConstraintId)
-  const workspaceTab = useUIStore((s) => s.workspaceTab)
+  const step = useUIStore((s) => s.step)
 
   const pathsView = useUIStore((s) => s.pathsView)
   // The Toolpaths list is about the program, not the drawing: a canvas selection there
@@ -142,7 +142,7 @@ export default function Sidebar() {
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
       {/* While the machine is being driven there is nothing to draw: the SD card's
           file list and the job controls take the whole sidebar. */}
-      {workspaceTab === 'machine' ? (
+      {step === 'machine' ? (
         <SdCardPanel />
       ) : hasGcode && gcodeViewerOpen ? (
         <GcodeViewer fill />
@@ -192,8 +192,7 @@ export default function Sidebar() {
             <button
               {...helpAttr('setup')}
               onClick={() => {
-                const tab = useUIStore.getState().workspaceTab
-                if (tab !== '2d' && tab !== '3d') setWorkspaceTab('2d')
+                showDrawing()
                 setSetupPanelOpen(true)
               }}
               title="Setup — stock size, origin, material, machine limits"

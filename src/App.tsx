@@ -1,11 +1,12 @@
 import { useEffect, lazy, Suspense } from 'react'
 import { preloadFonts, loadFont, SINGLE_LINE_FONT_FAMILY } from './shapes/textGenerator'
-import Toolbar from './components/Toolbar'
+import TopBar from './components/TopBar'
+import { Segmented, Sheet } from './ui'
 import Sidebar from './components/Sidebar'
 import StatusBar from './components/StatusBar'
 import ToolLibraryPanel from './panels/ToolLibraryPanel'
 import PostProcessorPanel from './panels/PostProcessorPanel'
-import { useUIStore, type WorkspaceTab } from './store/uiStore'
+import { useUIStore, showsCanvas, openShapes } from './store/uiStore'
 import { usePostProcessorStore } from './store/postProcessorStore'
 import { activeSpindleReversed, opsWithSpindleHand } from './cam/spindleHand'
 import { usePathsStore } from './store/pathsStore'
@@ -15,7 +16,6 @@ import SaveDialog from './components/SaveDialog'
 import EscapementInfoPanel from './panels/EscapementInfoPanel'
 import ClockInfoPanel from './panels/ClockInfoPanel'
 import MachineControlPanel from './panels/MachineControlPanel'
-import { useMachineStore } from './machine/machineStore'
 import { useWorkpieceStore } from './store/workpieceStore'
 import { useToolpathStore, pathIdsOf, type AnyOperation } from './store/toolpathStore'
 import { useTabStore } from './store/tabStore'
@@ -29,85 +29,79 @@ import { installSimAutoReload } from './sim/simAutoReload'
 import { installRegistrationSync } from './tools/registrationOps'
 import { installPathClipboard } from './io/pathClipboard'
 import { HelpMode, HelpModeBanner } from './help/HelpMode'
-import { helpAttr, type HelpTopic } from './help/helpTopics'
+import { helpAttr } from './help/helpTopics'
 import { installAutosave, armAutosave, readSnapshot, clearSnapshot, applySnapshot, pruneSnapshots, tabWasDiscarded } from './io/autosave'
 import { token } from './tokens'
+import { matchShortcut } from './shortcuts'
 import { setActiveTheme } from './colors'
 
 const CanvasStage = lazy(() => import('./canvas/CanvasStage'))
 const ThreeView = lazy(() => import('./three/ThreeView'))
 const TimelinePanel = lazy(() => import('./panels/TimelinePanel'))
 
-const WORKSPACE_TABS: { id: WorkspaceTab; label: string; help: HelpTopic }[] = [
-  { id: '2d', label: '2D View', help: 'view-2d' },
-  { id: '3d', label: '3D View', help: 'view-3d' },
-  { id: 'tools', label: 'Tool Library', help: 'tool-library' },
-  { id: 'postprocessor', label: 'Post-Processor', help: 'post-processor' },
-  { id: 'machine', label: 'Machine', help: 'machine-tab' },
-]
+function SimViewToggle() {
+  const simView = useUIStore((s) => s.simView)
+  const setSimView = useUIStore((s) => s.setSimView)
+  return (
+    <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20" {...helpAttr(simView === '3d' ? 'view-3d' : 'view-2d')}>
+      <Segmented size="sm" value={simView} onChange={setSimView}
+        options={[{ value: '2d', label: '2D', title: 'The cut drawn on the canvas' }, { value: '3d', label: '3D', title: 'The carved stock in 3D' }]} />
+    </div>
+  )
+}
 
 function MainWorkspace() {
   // Individual selectors — whole-store destructuring re-rendered the entire
   // workspace on every uiStore change (bugs.md H5).
-  const workspaceTab = useUIStore((s) => s.workspaceTab)
-  const setWorkspaceTab = useUIStore((s) => s.setWorkspaceTab)
-  const machineConnected = useMachineStore((s) => s.link === 'connected')
+  const step = useUIStore((s) => s.step)
+  const simView = useUIStore((s) => s.simView)
+  const canvas = useUIStore((s) => showsCanvas(s))
 
   return (
-    <main className="flex-1 flex flex-col overflow-hidden">
-      {/* Tab bar */}
-      <div className="flex border-b border-default bg-hover flex-shrink-0">
-        {WORKSPACE_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            {...helpAttr(tab.help)}
-            onClick={() => setWorkspaceTab(tab.id)}
-            className={[
-              'px-4 py-1.5 text-body border-r border-default transition-colors',
-              workspaceTab === tab.id
-                ? 'bg-raised text-primary border-b-2 border-b-tint-select-fg -mb-px'
-                : 'text-secondary hover:text-primary hover:bg-hover',
-            ].join(' ')}
-          >
-            {tab.label}
-            {/* The connection outlives the tab, so the tab shows that it is up. */}
-            {tab.id === 'machine' && machineConnected && (
-              <span className="inline-block w-2 h-2 ml-1.5 rounded-full bg-green-500 align-middle" title="Connected" />
-            )}
-          </button>
-        ))}
-      </div>
-
-      {/* Content area (flex-col: canvas takes remaining space, viewer is fixed-height below) */}
-      <div className="flex-1 flex flex-col overflow-hidden bg-canvas">
-        {/* Canvas + overlays */}
-        <div className="flex-1 relative overflow-hidden">
-          <HelpModeBanner />
-          {workspaceTab === '2d' && (
-            <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-secondary text-body">Loading canvas…</div>}>
-              <CanvasStage />
-            </Suspense>
-          )}
-
-          {workspaceTab === '3d' && (
-            <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-secondary text-body">Loading 3D view…</div>}>
-              <ThreeView />
-            </Suspense>
-          )}
-          {workspaceTab === 'tools' && <div className="contents" {...helpAttr('tool-library')}><ToolLibraryPanel /></div>}
-          {workspaceTab === 'postprocessor' && <div className="contents" {...helpAttr('post-processor')}><PostProcessorPanel /></div>}
-          {workspaceTab === 'machine' && <div className="contents" {...helpAttr('machine-tab')}><MachineControlPanel /></div>}
-        </div>
-
-        {workspaceTab === '2d' && (
-          <div className="contents" {...helpAttr('objects-strip')}>
-            <Suspense fallback={null}>
-              <TimelinePanel />
-            </Suspense>
-          </div>
+    <main className="flex-1 min-w-0 flex flex-col overflow-hidden bg-canvas">
+      <div className="flex-1 relative overflow-hidden">
+        <HelpModeBanner />
+        {/* ONE canvas for Design, Toolpaths and Simulate in 2D: it stays mounted between
+            them, so the zoom and the view survive a step change. */}
+        {canvas && (
+          <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-secondary text-body">Loading canvas…</div>}>
+            <CanvasStage />
+          </Suspense>
         )}
+        {step === 'simulate' && simView === '3d' && (
+          <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-secondary text-body">Loading 3D view…</div>}>
+            <ThreeView />
+          </Suspense>
+        )}
+        {step === 'simulate' && <SimViewToggle />}
+        {step === 'machine' && <div className="contents" {...helpAttr('machine-tab')}><MachineControlPanel /></div>}
       </div>
+
+      {canvas && step !== 'simulate' && (
+        <div className="contents" {...helpAttr('objects-strip')}>
+          <Suspense fallback={null}>
+            <TimelinePanel />
+          </Suspense>
+        </div>
+      )}
     </main>
+  )
+}
+
+// The Tool library and the post-processor open as sheets over whatever step is on show.
+function Sheets() {
+  const sheet = useUIStore((s) => s.sheet)
+  const setSheet = useUIStore((s) => s.setSheet)
+  const close = () => setSheet(null)
+  return (
+    <>
+      <Sheet open={sheet === 'tools'} onClose={close} title="Tool library" width={1200}>
+        <div className="flex-1 min-w-0 flex flex-col" {...helpAttr('tool-library')}><ToolLibraryPanel /></div>
+      </Sheet>
+      <Sheet open={sheet === 'post'} onClose={close} title="Post-processor" width={1100}>
+        <div className="flex-1 min-w-0 flex flex-col" {...helpAttr('post-processor')}><PostProcessorPanel /></div>
+      </Sheet>
+    </>
   )
 }
 
@@ -125,70 +119,56 @@ function useKeyboardShortcuts() {
         target.isContentEditable
       if (inInput && !e.ctrlKey && !e.metaKey) return
 
-      const mod = e.ctrlKey || e.metaKey
+      const ui = useUIStore.getState()
+      const sc = matchShortcut(e, { step: ui.step, canvas: showsCanvas(ui) && !ui.sheet })
+      if (!sc) return
+      // In a field only the file shortcuts work; undo there is the field's own.
+      if (inInput && !['save', 'open', 'new'].includes(sc.id)) return
 
-      if (mod && (e.key === 's' || e.key === 'S')) { e.preventDefault(); void triggerProjectSave(); return }
-      if (mod && e.key === 'o') { e.preventDefault(); void openProjectFile(); return }
-      if (mod && e.key === 'n') { e.preventDefault(); requestNewProject(); return }
+      const toggleTool = (tool: 'pen' | 'text' | 'measure' | 'constrain') =>
+        ui.setActiveTool(ui.activeTool === tool ? 'select' : tool)
 
-      if (inInput) return
-
-      if (mod && e.key === 'z') {
-        e.preventDefault()
-        // Local (node-edit/pen/drill) undo only while it has something to undo;
-        // otherwise fall through to timeline undo — e.g. a cross-path join clears
-        // the local stack and is undone via the timeline event it wrote.
-        const { nodeEditUndo, nodeEditCanUndo } = useUIStore.getState()
-        if (nodeEditUndo && nodeEditCanUndo) { nodeEditUndo(); return }
-        useTimelineStore.getState().undo()
-        return
-      }
-      if (mod && (e.key === 'y' || e.key === 'Z')) {
-        e.preventDefault()
-        const { nodeEditRedo, nodeEditCanRedo } = useUIStore.getState()
-        if (nodeEditRedo && nodeEditCanRedo) { nodeEditRedo(); return }
-        useTimelineStore.getState().redo()
-        return
-      }
-      // Duplicate is a STAMP: copies follow the cursor and each click places one (useStampTool);
-      // Cmd+D again, Esc or another tool ends it.
-      if (mod && e.key === 'd') { e.preventDefault(); useUIStore.getState().toggleStamp(usePathsStore.getState().selectedIds); return }
-      // Group / Ungroup. Shift+G arrives as 'G' on most layouts, so both are tested.
-      if (mod && (e.key === 'g' || e.key === 'G')) {
-        e.preventDefault()
-        const ps = usePathsStore.getState()
-        if (e.shiftKey) ps.ungroupSelected(); else ps.groupSelected()
-        return
-      }
-
-      // EVERYTHING BELOW IS A BARE LETTER, so a held modifier disqualifies it.
-      // Without this line the single-key tool shortcuts also fired for the
-      // browser's own chords: Ctrl+C / Cmd+C copied the selection AND toggled
-      // the Constrain tool on the way past.
-      if (mod) return
-
-      if (e.code === 'Space') {
-        const sim = useSimStore.getState()
-        if (sim.gcode) { e.preventDefault(); sim.playing ? sim.pause() : sim.play(); return }
-      }
-      if (e.key === 's' || e.key === 'S') { useUIStore.getState().toggleSnap(); return }
-      if (e.key === 'l' || e.key === 'L') { useUIStore.getState().toggleMoveLock(); return }
-      // C enters (and leaves) the Constrain tool. Escape also leaves it, so this
-      // is the shortcut for turning it ON without the toolbar.
-      if (e.key === 'c' || e.key === 'C') {
-        const ui = useUIStore.getState()
-        ui.setActiveTool(ui.activeTool === 'constrain' ? 'select' : 'constrain')
-        return
-      }
-      // M enters (and leaves) the Measure tool.
-      if (e.key === 'm' || e.key === 'M') {
-        const ui = useUIStore.getState()
-        ui.setActiveTool(ui.activeTool === 'measure' ? 'select' : 'measure')
-        return
-      }
-      if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (!useUIStore.getState().nodeEditPathId) usePathsStore.getState().deleteSelected()
-        return
+      switch (sc.id) {
+        case 'save': e.preventDefault(); void triggerProjectSave(); return
+        case 'open': e.preventDefault(); void openProjectFile(); return
+        case 'new': e.preventDefault(); requestNewProject(); return
+        case 'undo': {
+          e.preventDefault()
+          // Local (node-edit/pen/drill) undo only while it has something to undo;
+          // otherwise fall through to timeline undo — e.g. a cross-path join clears
+          // the local stack and is undone via the timeline event it wrote.
+          if (ui.nodeEditUndo && ui.nodeEditCanUndo) { ui.nodeEditUndo(); return }
+          useTimelineStore.getState().undo()
+          return
+        }
+        case 'redo': case 'redo-alt': {
+          e.preventDefault()
+          if (ui.nodeEditRedo && ui.nodeEditCanRedo) { ui.nodeEditRedo(); return }
+          useTimelineStore.getState().redo()
+          return
+        }
+        // Duplicate is a STAMP: copies follow the cursor and each click places one (useStampTool);
+        // Cmd+D again, Esc or another tool ends it.
+        case 'duplicate': e.preventDefault(); ui.toggleStamp(usePathsStore.getState().selectedIds); return
+        case 'group': e.preventDefault(); usePathsStore.getState().groupSelected(); return
+        case 'ungroup': e.preventDefault(); usePathsStore.getState().ungroupSelected(); return
+        case 'play': {
+          const sim = useSimStore.getState()
+          if (sim.gcode) { e.preventDefault(); sim.playing ? sim.pause() : sim.play() }
+          return
+        }
+        case 'select': ui.setActiveTool('select'); return
+        case 'pen': toggleTool('pen'); return
+        case 'text': toggleTool('text'); return
+        case 'shapes': openShapes(); return
+        case 'snap': ui.toggleSnap(); return
+        case 'lock': ui.toggleMoveLock(); return
+        // C and M enter and leave their tool; Escape also leaves it.
+        case 'constrain': toggleTool('constrain'); return
+        case 'measure': toggleTool('measure'); return
+        case 'delete':
+          if (!ui.nodeEditPathId) usePathsStore.getState().deleteSelected()
+          return
       }
     }
     window.addEventListener('keydown', onKey)
@@ -378,13 +358,14 @@ export default function App() {
     if (activeTool === 'gear') loadFont(SINGLE_LINE_FONT_FAMILY)
   }, [activeTool])
   return (
-    <div className="h-screen w-screen flex flex-col bg-raised text-primary overflow-hidden">
-      <Toolbar />
+    <div className="h-screen w-screen flex flex-col bg-app text-primary overflow-hidden">
+      <TopBar />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />
         <MainWorkspace />
       </div>
       <div className="contents" {...helpAttr('status-bar')}><StatusBar /></div>
+      <Sheets />
       <SaveDialog />
       <HelpMode />
       {/* Floats over everything and takes no focus — it is a readout being

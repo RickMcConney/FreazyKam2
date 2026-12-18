@@ -92,6 +92,7 @@ export default function CanvasStage() {
   // for itself (ConstraintLayerLive, PenLengthOverlay).
   const setCursorMM = useCanvasStore((s) => s.setCursorMM)
   const selectPath = usePathsStore((s) => s.selectPath)
+  const inSimulate = useUIStore((s) => s.step === 'simulate')
   const nodeEditPathId = useUIStore((s) => s.nodeEditPathId)
   // A running mesh animation draws the whole group itself, in mesh, so the
   // group's own paths step aside for it — an escapement's wheel and anchor, or a
@@ -711,7 +712,8 @@ useNudge(gesture)
             the whole cost of a 2D sim. Drawn above everything in layer 1, so the previews
             that sat after it there (shape, trace, pen, drill points) now sit under it. */}
         <Layer x={viewport.x} y={viewport.y} scaleX={viewport.scale} scaleY={-viewport.scale} listening={false}>
-          <SimulationLayer viewport={viewport} />
+          {/* The cut is shown in the Simulate step only; Design and Toolpaths show the drawing. */}
+          {inSimulate && <SimulationLayer viewport={viewport} />}
           {/* Over the sim, for the same reason it has this layer: it changes as fast as
               the pointer runs down the Toolpaths list, and on layer 1 every change would
               repaint the whole drawing. */}
@@ -820,7 +822,7 @@ useNudge(gesture)
         skewLocked={selectionSkewLocked}
       />
 
-      <SimulationPlayer />
+      {inSimulate && <SimulationPlayer />}
 
       <ZoomControls zoomBy={zoomBy} fitToWorkpiece={fitToWorkpiece} zoomToActualSize={zoomToActualSize} realPx={realPx} />
     </div>

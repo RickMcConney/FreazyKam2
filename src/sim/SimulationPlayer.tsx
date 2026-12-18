@@ -112,7 +112,7 @@ export default function SimulationPlayer() {
   const minSpindleRpm = useWorkpieceStore((s) => s.minSpindleRpm)
   const spindleType = useWorkpieceStore((s) => s.spindleType)
   const customDialRpm = useWorkpieceStore((s) => s.customDialRpm)
-  const workspaceTab = useUIStore((s) => s.workspaceTab)
+  const simView = useUIStore((s) => s.simView)
   const { play, pause, stop, seekToTime, setSpeed, toggleGcodeViewer } = useSimStore()
 
   // Animation loop — reads fresh store state each frame to avoid stale closures
@@ -445,7 +445,7 @@ export default function SimulationPlayer() {
 
       {/* Key to the 2D trail's heat map (sim/cutTrail.ts heatBand): chip load against the
           gauge's aim, at the speed the machine really reaches. The 3D view has no trail. */}
-      {workspaceTab === '2d' && (
+      {simView === '2d' && (
         <div className="bg-raised/95 border border-default rounded-md px-3 py-1 text-body text-secondary flex items-center gap-2.5 whitespace-nowrap pointer-events-none">
           <span className="text-tertiary">Trail · chip vs aim</span>
           {HEAT_KEY.map(([band, label]) => (

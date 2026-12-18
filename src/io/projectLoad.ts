@@ -392,7 +392,7 @@ export function reloadWouldLoseWork(): boolean {
 export function newProject() {
   useUIStore.getState().setConfirmNewProject(false)
   leaveDocument()
-  useUIStore.getState().setWorkspaceTab('2d')
+  useUIStore.setState({ step: 'design', sheet: null })
   useUIStore.getState().setSidebarTab('draw')
   useUIStore.getState().setHelpOpen(false)
   usePathsStore.getState().replacePaths([])

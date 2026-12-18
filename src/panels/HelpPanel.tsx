@@ -1,64 +1,54 @@
 import { X, BookOpen } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useUIStore } from '../store/uiStore'
+import { SHORTCUTS as TABLE, shortcutLabel } from '../shortcuts'
 
 type Section = {
   title: string
   rows: { keys: string[]; desc: string }[]
 }
 
-const SHORTCUTS: Section[] = [
-  {
-    title: 'File',
-    rows: [
-      { keys: ['Ctrl+N'], desc: 'New project' },
-      { keys: ['Ctrl+O'], desc: 'Open project' },
-      { keys: ['Ctrl+S'], desc: 'Save project' },
-    ],
-  },
-  {
-    title: 'Edit',
-    rows: [
-      { keys: ['Ctrl+Z'], desc: 'Undo' },
-      { keys: ['Ctrl+Y'], desc: 'Redo' },
-      { keys: ['Ctrl+C'], desc: 'Copy selected paths (paste into any project)' },
-      { keys: ['Ctrl+V'], desc: 'Paste paths' },
-      { keys: ['Ctrl+X'], desc: 'Cut selected paths' },
-      { keys: ['Ctrl+D'], desc: 'Duplicate selected: copies follow the mouse, click to place each one, Esc (or Ctrl+D again) to finish' },
-      { keys: ['Ctrl+G'], desc: 'Group selected paths' },
-      { keys: ['Ctrl+Shift+G'], desc: 'Ungroup' },
-      { keys: ['Delete', 'Backspace'], desc: 'Delete selected' },
-      { keys: ['Arrow keys'], desc: 'Nudge selected 1 mm (0.1") — Shift ×10, Alt ÷10' },
-      { keys: ['Escape'], desc: 'Deselect / cancel operation' },
-    ],
-  },
-  {
-    title: 'Canvas',
-    rows: [
-      { keys: ['Scroll'], desc: 'Zoom in / out' },
-      { keys: ['Middle mouse', 'Space+drag'], desc: 'Pan' },
-      { keys: ['S'], desc: 'Toggle snap to grid' },
-      { keys: ['L'], desc: 'Lock dragging — parts move only by Shift-drag, handles, arrow keys or typed values; a drag on a part draws a selection box' },
-      { keys: ['Shift+drag part'], desc: 'Move a part (works while dragging is locked)' },
-      { keys: ['C'], desc: 'Constrain tool — hold one part relative to another' },
-      { keys: ['?'], desc: 'Help mode — click any button or panel to open its help page; Esc to cancel' },
-    ],
-  },
-  {
-    title: 'Point Edit',
-    rows: [
-      { keys: ['Double-click path'], desc: 'Enter point edit mode' },
-      { keys: ['Click segment'], desc: 'Insert point' },
-      { keys: ['Hover point + Delete'], desc: 'Remove point' },
-      { keys: ['Escape'], desc: 'Commit and exit point edit' },
-    ],
-  },
-]
+// The table's shortcuts (src/shortcuts.ts) by group, plus the mouse and the keys the canvas
+// handles itself, which are not commands with a single key.
+const EXTRA: Record<string, Section['rows']> = {
+  Edit: [
+    { keys: ['Ctrl+C'], desc: 'Copy selected paths (paste into any project)' },
+    { keys: ['Ctrl+V'], desc: 'Paste paths' },
+    { keys: ['Ctrl+X'], desc: 'Cut selected paths' },
+    { keys: ['Arrow keys'], desc: 'Nudge selected 1 mm (0.1") — Shift ×10, Alt ÷10' },
+    { keys: ['Escape'], desc: 'Deselect / cancel operation' },
+  ],
+  Canvas: [
+    { keys: ['Scroll'], desc: 'Zoom in / out' },
+    { keys: ['Middle mouse', 'Space+drag'], desc: 'Pan' },
+    { keys: ['Shift+drag part'], desc: 'Move a part (works while dragging is locked)' },
+    { keys: ['?'], desc: 'Help mode — click any button or panel to open its help page; Esc to cancel' },
+  ],
+}
+
+const SHORTCUTS: Section[] = (['File', 'Edit', 'Tools', 'Canvas', 'Simulate'] as const).map((group): Section => ({
+  title: group,
+  rows: [
+    ...TABLE.filter((sc) => sc.group === group && sc.id !== 'redo-alt').map((sc) => ({
+      keys: sc.id === 'delete' ? ['Delete', 'Backspace'] : [shortcutLabel(sc.id)],
+      desc: sc.label,
+    })),
+    ...(EXTRA[group] ?? []),
+  ],
+})).concat([{
+  title: 'Point Edit',
+  rows: [
+    { keys: ['Double-click path'], desc: 'Enter point edit mode' },
+    { keys: ['Click segment'], desc: 'Insert point' },
+    { keys: ['Hover point + Delete'], desc: 'Remove point' },
+    { keys: ['Escape'], desc: 'Commit and exit point edit' },
+  ],
+}])
 
 const FEATURES = [
   {
     title: 'Select tool',
-    desc: 'Click to select, drag empty area to box-select, which ADDS to the selection (hold Shift to remove from it; click empty canvas to clear) — drag RIGHT and the box takes everything it touches (dashed), drag back LEFT and it takes only what lies wholly inside (solid). Shift-click to toggle membership in a multi-selection. Drag a part to move it, or drag handles to scale or rotate. Turn on Lock Dragging (the lock in the top bar, or L) if parts get moved by mistake: a part then moves only by Shift-drag, the handles, the arrow keys or typed values, and a drag that starts on a part draws a selection box instead. Hold Shift while dragging a middle (edge) handle to skew (shear) instead of scale; Shift on a corner handle scales uniformly.',
+    desc: 'Click to select, drag empty area to box-select, which ADDS to the selection (hold Shift to remove from it; click empty canvas to clear) — drag RIGHT and the box takes everything it touches (dashed), drag back LEFT and it takes only what lies wholly inside (solid). Shift-click to toggle membership in a multi-selection. Drag a part to move it, or drag handles to scale or rotate. Turn on Lock Dragging (the lock over the canvas, or L) if parts get moved by mistake: a part then moves only by Shift-drag, the handles, the arrow keys or typed values, and a drag that starts on a part draws a selection box instead. Hold Shift while dragging a middle (edge) handle to skew (shear) instead of scale; Shift on a corner handle scales uniformly.',
   },
   {
     title: 'Export SVG',

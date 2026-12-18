@@ -1,0 +1,296 @@
+// The redesign's building blocks (00 Foundations). Everything is drawn from the design
+// tokens (tailwind.config.js), so the two themes come for free.
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
+import { X, ChevronDown } from 'lucide-react'
+
+export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
+
+// ─── Buttons ────────────────────────────────────────────────────────────────
+
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
+
+const BUTTON: Record<ButtonVariant, string> = {
+  // The one strong action of a place (Export, Regenerate, Use): inverse, so it reads in both themes.
+  primary: 'bg-inverse text-on-inverse hover:bg-inverse/90 font-semibold',
+  secondary: 'bg-raised text-primary border border-default hover:bg-hover font-medium',
+  ghost: 'text-secondary hover:text-primary hover:bg-hover',
+  danger: 'bg-danger text-white hover:bg-danger/90 font-semibold',
+}
+
+export function Button({ variant = 'secondary', size = 'md', icon, children, className, ...rest }:
+  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: 'sm' | 'md' | 'lg'; icon?: ReactNode }) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      className={cx(
+        'inline-flex items-center justify-center gap-2 rounded-md text-body transition-colors select-none whitespace-nowrap',
+        'disabled:opacity-40 disabled:cursor-not-allowed',
+        size === 'sm' ? 'h-7 px-2.5' : size === 'lg' ? 'h-10 px-4' : 'h-8 px-3',
+        BUTTON[variant], className,
+      )}
+    >
+      {icon}{children}
+    </button>
+  )
+}
+
+/** A square icon button. `active` is the pressed look of a toggle or a tool in use. */
+export function IconButton({ label, active, size = 32, className, children, ...rest }:
+  ButtonHTMLAttributes<HTMLButtonElement> & { label: string; active?: boolean; size?: number }) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      {...rest}
+      style={{ width: size, height: size, ...rest.style }}
+      className={cx(
+        'inline-flex items-center justify-center rounded-md transition-colors flex-shrink-0',
+        'disabled:opacity-40 disabled:cursor-not-allowed',
+        active ? 'bg-hover text-primary' : 'text-icon hover:text-primary hover:bg-hover',
+        className,
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+// ─── Segmented control ──────────────────────────────────────────────────────
+
+export function Segmented<T extends string>({ value, options, onChange, size = 'md', className, title }: {
+  value: T
+  options: { value: T; label: ReactNode; title?: string; icon?: ReactNode }[]
+  onChange: (v: T) => void
+  size?: 'sm' | 'md'
+  className?: string
+  title?: string
+}) {
+  return (
+    <div title={title} className={cx('inline-flex items-center gap-0.5 p-0.5 rounded-md bg-raised border border-subtle', className)}>
+      {options.map((o) => (
+        <button
+          type="button"
+          key={o.value}
+          title={o.title}
+          onClick={() => onChange(o.value)}
+          aria-pressed={o.value === value}
+          className={cx(
+            'inline-flex items-center justify-center gap-1.5 rounded-[5px] transition-colors whitespace-nowrap',
+            size === 'sm' ? 'h-6 px-2 text-label' : 'h-7 px-2.5 text-body',
+            o.value === value ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary',
+          )}
+        >
+          {o.icon}{o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ─── Switch ─────────────────────────────────────────────────────────────────
+
+export function Switch({ checked, onChange, label, disabled, title }: {
+  checked: boolean; onChange: (v: boolean) => void; label?: string; disabled?: boolean; title?: string
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      title={title ?? label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cx(
+        'relative inline-flex w-7 h-4 rounded-full transition-colors flex-shrink-0 disabled:opacity-40',
+        checked ? 'bg-inverse' : 'bg-hover border border-default',
+      )}
+    >
+      <span
+        className={cx('absolute top-0.5 w-3 h-3 rounded-full transition-transform',
+          checked ? 'bg-panel translate-x-[13px]' : 'bg-icon translate-x-0.5')}
+        style={checked ? undefined : { top: 1 }}
+      />
+    </button>
+  )
+}
+
+// ─── Fields ─────────────────────────────────────────────────────────────────
+
+/** A label over a control, with an optional hint under it. */
+export function Field({ label, hint, children, className }: { label?: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <label className={cx('flex flex-col gap-1.5 min-w-0', className)}>
+      {label && <span className="text-label text-secondary">{label}</span>}
+      {children}
+      {hint && <span className="text-label text-tertiary">{hint}</span>}
+    </label>
+  )
+}
+
+/** The look of an input box: a raised well with a unit on the right. */
+export const inputCls = 'h-8 w-full rounded-md bg-raised border border-default px-2.5 text-body text-primary font-mono tabular-nums placeholder:text-tertiary focus:outline-none focus:border-strong focus:ring-1 focus:ring-strong disabled:opacity-50'
+
+// ─── Section, card, chip ────────────────────────────────────────────────────
+
+/** An inspector section: an 11 px caps header, then its body. */
+export function Section({ title, aside, children, className, bodyClassName }: {
+  title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string
+}) {
+  return (
+    <section className={cx('px-4 py-4 border-b border-subtle', className)}>
+      {(title || aside) && (
+        <header className="flex items-center gap-2 mb-3 min-h-[16px]">
+          {title && <h3 className="text-section uppercase text-tertiary">{title}</h3>}
+          <div className="flex-1" />
+          {aside}
+        </header>
+      )}
+      <div className={cx('flex flex-col gap-3', bodyClassName)}>{children}</div>
+    </section>
+  )
+}
+
+export function SectionLabel({ children, className }: { children: ReactNode; className?: string }) {
+  return <h3 className={cx('text-section uppercase text-tertiary', className)}>{children}</h3>
+}
+
+export function Card({ children, className, onClick, title }: { children: ReactNode; className?: string; onClick?: () => void; title?: string }) {
+  const Tag = onClick ? 'button' : 'div'
+  return (
+    <Tag
+      type={onClick ? 'button' : undefined}
+      title={title}
+      onClick={onClick}
+      className={cx('rounded-lg bg-raised border border-subtle text-left', onClick && 'hover:border-default transition-colors', className)}
+    >
+      {children}
+    </Tag>
+  )
+}
+
+/** A small pill: an operation tag, a status, a count. Tinted when given a colour. */
+export function Chip({ children, color, className, title, style }: { children: ReactNode; color?: string; className?: string; title?: string; style?: CSSProperties }) {
+  return (
+    <span
+      title={title}
+      className={cx('inline-flex items-center gap-1.5 h-5 px-1.5 rounded text-label whitespace-nowrap', !color && 'bg-raised text-secondary', className)}
+      style={color ? { color, backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`, ...style } : style}
+    >
+      {children}
+    </span>
+  )
+}
+
+export function Dot({ color, className, size = 6 }: { color?: string; className?: string; size?: number }) {
+  return <span className={cx('inline-block rounded-full flex-shrink-0', className)} style={{ width: size, height: size, backgroundColor: color }} />
+}
+
+export function Divider({ vertical, className }: { vertical?: boolean; className?: string }) {
+  return vertical
+    ? <span className={cx('w-px h-4 bg-default flex-shrink-0', className)} />
+    : <div className={cx('h-px bg-subtle', className)} />
+}
+
+// ─── Sheet ──────────────────────────────────────────────────────────────────
+
+/** A large panel over the workspace (Tool library, Post-processor). Esc and the scrim close it. */
+export function Sheet({ open, onClose, title, subtitle, children, footer, width = 1040 }: {
+  open: boolean; onClose: () => void; title: ReactNode; subtitle?: ReactNode
+  children: ReactNode; footer?: ReactNode; width?: number
+}) {
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [open, onClose])
+  if (!open) return null
+  return createPortal(
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-6" role="dialog" aria-modal>
+      <div className="absolute inset-0 bg-black/55" onClick={onClose} />
+      <div className="relative flex flex-col max-h-full w-full rounded-lg bg-panel border border-default shadow-2xl overflow-hidden"
+        style={{ maxWidth: width, height: 'min(100%, 760px)' }}>
+        <header className="flex items-center gap-3 h-14 px-5 border-b border-subtle flex-shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-title text-primary truncate">{title}</h2>
+            {subtitle && <p className="text-label text-tertiary truncate">{subtitle}</p>}
+          </div>
+          <div className="flex-1" />
+          <IconButton label="Close (Esc)" onClick={onClose}><X size={16} /></IconButton>
+        </header>
+        <div className="flex-1 min-h-0 flex">{children}</div>
+        {footer && <footer className="flex items-center gap-2 h-14 px-5 border-t border-subtle flex-shrink-0">{footer}</footer>}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+// ─── Menu ───────────────────────────────────────────────────────────────────
+
+export type MenuItem =
+  | { kind?: 'item'; label: ReactNode; icon?: ReactNode; shortcut?: string; onSelect: () => void; disabled?: boolean; danger?: boolean; title?: string }
+  | { kind: 'separator' }
+  | { kind: 'label'; label: ReactNode }
+
+/** A button that opens a list of actions under it. */
+export function Menu({ trigger, items, align = 'left', className, buttonClassName, title, help }: {
+  trigger: ReactNode; items: MenuItem[]; align?: 'left' | 'right'; className?: string; buttonClassName?: string; title?: string
+  help?: Record<string, string>
+}) {
+  const [open, setOpen] = useState(false)
+  const btn = useRef<HTMLButtonElement>(null)
+  const [pos, setPos] = useState<{ top: number; left?: number; right?: number }>({ top: 0 })
+  useLayoutEffect(() => {
+    if (!open || !btn.current) return
+    const r = btn.current.getBoundingClientRect()
+    setPos(align === 'left' ? { top: r.bottom + 4, left: r.left } : { top: r.bottom + 4, right: window.innerWidth - r.right })
+  }, [open, align])
+  useEffect(() => {
+    if (!open) return
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key !== 'Escape') return
+      setOpen(false)
+    }
+    window.addEventListener('keydown', close)
+    window.addEventListener('resize', close)
+    return () => { window.removeEventListener('keydown', close); window.removeEventListener('resize', close) }
+  }, [open])
+  return (
+    <div className={cx('relative', className)}>
+      <button ref={btn} type="button" title={title} {...help} onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        className={cx('inline-flex items-center gap-1.5 rounded-md transition-colors', open ? 'bg-hover text-primary' : 'hover:bg-hover', buttonClassName)}>
+        {trigger}
+      </button>
+      {open && createPortal(
+        <>
+          <div className="fixed inset-0 z-50" onClick={() => setOpen(false)} />
+          <div role="menu" className="fixed z-50 min-w-[220px] py-1 rounded-lg bg-raised border border-default shadow-xl" style={pos}>
+            {items.map((it, i) => {
+              if (it.kind === 'separator') return <div key={i} className="my-1 h-px bg-subtle" />
+              if (it.kind === 'label') return <div key={i} className="px-3 pt-2 pb-1 text-section uppercase text-tertiary">{it.label}</div>
+              return (
+                <button key={i} type="button" role="menuitem" disabled={it.disabled} title={it.title}
+                  onClick={() => { setOpen(false); it.onSelect() }}
+                  className={cx('w-full flex items-center gap-2.5 h-8 px-3 text-body text-left disabled:opacity-40',
+                    it.danger ? 'text-danger hover:bg-hover' : 'text-primary hover:bg-hover')}>
+                  <span className="w-4 flex justify-center text-icon">{it.icon}</span>
+                  <span className="flex-1 truncate">{it.label}</span>
+                  {it.shortcut && <span className="text-label text-tertiary font-mono">{it.shortcut}</span>}
+                </button>
+              )
+            })}
+          </div>
+        </>,
+        document.body,
+      )}
+    </div>
+  )
+}
+
+export { ChevronDown }
