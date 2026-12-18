@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ICON } from '../theme'
-import { X, Copy, Check, ListStart } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { X, Copy, Check, ListStart, Search, ChevronUp, ChevronDown } from 'lucide-react'
+import { usePostProcessorStore } from '../store/postProcessorStore'
+import { IconButton, cx } from '../ui'
 import { useSimStore } from '../store/simStore'
 import { getCurrentSegIdx, lineAt } from '../sim/gcodeParser'
 import ResumeDialog from '../components/ResumeDialog'
@@ -22,6 +23,21 @@ export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
     const idx = getCurrentSegIdx(s.segments, s.elapsedTimeS)
     return idx >= 0 ? (s.segments[idx]?.lineIdx ?? -1) : -1
   })
+
+  // SEARCH: the lines holding the text, case ignored. Finding one scrolls it into view and
+  // rings it; it does not move the playhead (a click on the line still does).
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [hit, setHit] = useState(0)
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return [] as number[]
+    const out: number[] = []
+    for (let i = 0; i < lineCount; i++) if (lineAt(gcode, lineStarts, i).toLowerCase().includes(q)) out.push(i)
+    return out
+  }, [gcode, lineStarts, lineCount, query])
+  const hitLine = matches.length > 0 ? matches[Math.min(hit, matches.length - 1)] : -1
+  const post = usePostProcessorStore((s) => s.profiles.find((p) => p.id === s.activeId)?.name ?? '').replace(/\s*\(.*\)\s*$/, '')
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const [scrollTop, setScrollTop] = useState(0)
@@ -68,6 +84,14 @@ export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
     el.scrollTop = Math.max(0, top - visibleH / 2)
   }, [currentLineIdx, playing, visibleH])
 
+  // A search hit is brought into view, in the middle.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el || hitLine < 0) return
+    el.scrollTop = Math.max(0, hitLine * ROW_H - visibleH / 2)
+  }, [hitLine, visibleH])
+  const step = (d: number) => matches.length > 0 && setHit((h) => (Math.min(h, matches.length - 1) + d + matches.length) % matches.length)
+
   const lineNumCh = String(lineCount).length + 1
 
   const buffer = 6
@@ -76,39 +100,40 @@ export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
   const totalH = lineCount * ROW_H
 
   return (
-    <div className={`${fill ? 'flex-1 min-h-0' : 'h-40 flex-shrink-0'} flex flex-col border-t border-default bg-raised`}>
-      {/* Header */}
-      <div className="flex items-center px-3 py-1 border-b border-default flex-shrink-0 bg-raised">
-        {/* No title: the room goes to the Resume button, and the lines say what this is. */}
-        <span className="text-body text-secondary">{lineCount} lines</span>
-        {/* Resume from the highlighted line — the simulator is showing the stock as it
-            stands there, so pick the line by scrubbing or clicking. Not while playing:
-            the line would be gone by the time the button was pressed. */}
-        {!playing && currentLineIdx >= 0 && (
-          <button
-            onClick={() => setResumeLine(currentLineIdx + 1)}
-            className="ml-auto flex items-center gap-1.5 px-2 py-1 rounded border border-tint-select-fg/60 bg-tint-select-bg text-body font-medium text-tint-select-fg hover:bg-tint-select-bg transition-colors"
-            title="Restart the job: carry on from the highlighted line, redo its pass or part, or skip to the next part"
-          >
-            <ListStart size={ICON.lg} />
-            Resume from line {currentLineIdx + 1}
-          </button>
+    <div className={`${fill ? 'flex-1 min-h-0' : 'h-40 flex-shrink-0 border-t border-default'} flex flex-col bg-panel`}>
+      <div className="flex items-center gap-2 h-12 pl-4 pr-2 border-b border-subtle flex-shrink-0">
+        <span className="text-title font-semibold text-primary">G-code</span>
+        <span className="flex-1 min-w-0 truncate text-label text-tertiary font-mono">
+          {lineCount.toLocaleString()} lines{post ? ` · ${post}` : ''}
+        </span>
+        <IconButton label="Search the program" size={28} active={searchOpen}
+          onClick={() => { setSearchOpen((o) => !o); if (searchOpen) setQuery('') }}>
+          <Search size={16} />
+        </IconButton>
+        <IconButton label={copied ? 'Copied' : 'Copy the program'} size={28} onClick={copyToClipboard}>
+          {copied ? <Check size={16} className="text-ok" /> : <Copy size={16} />}
+        </IconButton>
+        {!fill && (
+          <IconButton label="Close" size={28} onClick={toggleGcodeViewer}><X size={16} /></IconButton>
         )}
-        <button
-          onClick={copyToClipboard}
-          className={`${!playing && currentLineIdx >= 0 ? 'ml-2' : 'ml-auto'} text-secondary hover:text-secondary transition-colors`}
-          title="Copy to clipboard"
-        >
-          {copied ? <Check size={ICON.sm} className="text-ok" /> : <Copy size={ICON.sm} />}
-        </button>
-        <button
-          onClick={toggleGcodeViewer}
-          className="ml-2 text-secondary hover:text-secondary transition-colors"
-          title="Close"
-        >
-          <X size={ICON.sm} />
-        </button>
       </div>
+      {searchOpen && (
+        <div className="flex items-center gap-1.5 px-3 py-2 border-b border-subtle flex-shrink-0">
+          <input autoFocus value={query} placeholder="Find in program (e.g. M6, T2, Z-3)"
+            onChange={(e) => { setQuery(e.target.value); setHit(0) }}
+            onKeyDown={(e) => {
+              e.stopPropagation()
+              if (e.key === 'Enter') step(e.shiftKey ? -1 : 1)
+              else if (e.key === 'Escape') { setQuery(''); setSearchOpen(false) }
+            }}
+            className="flex-1 min-w-0 h-7 rounded-md bg-app border border-default px-2 font-mono text-[12px] text-primary placeholder:text-tertiary focus:outline-none focus:border-strong" />
+          <span className="w-14 text-right font-mono text-label text-tertiary tabular">
+            {query.trim() ? (matches.length ? `${Math.min(hit, matches.length - 1) + 1}/${matches.length}` : '0') : ''}
+          </span>
+          <IconButton label="Previous match (Shift+Enter)" size={24} onClick={() => step(-1)}><ChevronUp size={14} /></IconButton>
+          <IconButton label="Next match (Enter)" size={24} onClick={() => step(1)}><ChevronDown size={14} /></IconButton>
+        </div>
+      )}
 
       {/* Virtual scroll area */}
       <div
@@ -135,15 +160,16 @@ export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
                   key={lineIdx}
                   style={{ height: ROW_H }}
                   onClick={() => seekToLine(lineIdx)}
-                  className={[
-                    'flex items-center px-3 text-body font-mono cursor-pointer overflow-hidden whitespace-nowrap',
-                    isActive ? 'bg-yellow-500/20' : 'hover:bg-hover',
-                  ].join(' ')}
+                  className={cx(
+                    'flex items-center pl-3 pr-3 font-mono text-[12px] cursor-pointer overflow-hidden whitespace-nowrap border-l-2',
+                    isActive ? 'bg-tint-select-bg border-tint-select-fg' : 'border-transparent hover:bg-hover',
+                    lineIdx === hitLine && 'outline outline-1 -outline-offset-1 outline-warn',
+                  )}
                 >
-                  <span className="text-secondary shrink-0 text-right select-none mr-3" style={{ minWidth: `${lineNumCh}ch` }}>
+                  <span className={cx('shrink-0 text-right select-none mr-3 tabular', isActive ? 'text-tint-select-fg' : 'text-tertiary')} style={{ minWidth: `${lineNumCh}ch` }}>
                     {lineIdx + 1}
                   </span>
-                  <span className={isActive ? 'text-yellow-100' : 'text-secondary'}>
+                  <span className={isActive ? 'text-primary' : 'text-secondary'}>
                     {/* Axis words in the axes' own colours, as the canvas draws them. */}
                     {axisPieces(line).map((p, k) => p.axis
                       ? <span key={k} style={{ color: AXIS_COLORS[p.axis] }}>{p.text}</span>
@@ -154,6 +180,19 @@ export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
             })}
           </div>
         </div>
+      </div>
+      {/* Where the playhead is, and restarting a job from there. Not while playing: the
+          line would be gone by the time the button was pressed. */}
+      <div className="flex items-center gap-2 h-9 px-4 border-t border-subtle flex-shrink-0 text-label text-tertiary">
+        <span className="flex-1 truncate">{playing ? 'Following the playhead' : 'Synced to playhead'}</span>
+        {!playing && currentLineIdx >= 0 && (
+          <button onClick={() => setResumeLine(currentLineIdx + 1)}
+            className="flex items-center gap-1 text-secondary hover:text-primary"
+            title="Restart the job: carry on from the highlighted line, redo its pass or part, or skip to the next part">
+            <ListStart size={14} />Resume here
+          </button>
+        )}
+        <span className="font-mono tabular">Ln {currentLineIdx >= 0 ? (currentLineIdx + 1).toLocaleString() : '—'}</span>
       </div>
       {resumeLine !== null && <ResumeDialog key={resumeLine} gcode={gcode} line={resumeLine} onClose={() => setResumeLine(null)} />}
     </div>

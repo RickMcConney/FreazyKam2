@@ -53,6 +53,18 @@ export interface ToolpathView {
   direction: boolean
 }
 
+export interface Sim3dView {
+  axes: boolean
+  toolpaths: boolean
+  stock: boolean
+  tool: boolean
+  shapes: boolean
+  /** The camera follows the tool. */
+  follow: boolean
+  /** The player and its read-outs; off for a clean picture of the carve. */
+  readout: boolean
+}
+
 interface UIState {
   sidebarTab: SidebarTab
   step: Step
@@ -149,6 +161,9 @@ interface UIState {
   /** How the Toolpaths step draws the program (its canvas filter bar). View state only. */
   tpView: ToolpathView
   setTpView: (patch: Partial<ToolpathView>) => void
+  /** What the Simulate step's 3D view shows (its top bar and More menu). View state only. */
+  sim3d: Sim3dView
+  setSim3d: (patch: Partial<Sim3dView>) => void
   /** The export review (preflight) dialog: the top bar's Export and the preflight line open it. */
   exportOpen: boolean
   setExportOpen: (open: boolean) => void
@@ -370,6 +385,8 @@ export const useUIStore = create<UIState>()(
   editOpId: null,
   tpView: { scope: 'all', rapids: true, width: false, direction: false },
   setTpView: (patch) => set((st) => ({ tpView: { ...st.tpView, ...patch } })),
+  sim3d: { axes: false, toolpaths: false, stock: true, tool: true, shapes: true, follow: false, readout: true },
+  setSim3d: (patch) => set((st) => ({ sim3d: { ...st.sim3d, ...patch } })),
   exportOpen: false,
   setExportOpen: (open) => set({ exportOpen: open }),
   clockPanelOpen: false,

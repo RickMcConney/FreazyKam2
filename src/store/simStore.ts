@@ -6,6 +6,7 @@ import { useUIStore } from './uiStore'
 import { STOCK_CELL, type Cell } from '../cam/sheets'
 import { tileOffset } from '../cam/tiling'
 import { findRapidGougesInSlices, type RapidGouge } from '../sim/rapidGouge'
+import type { OpStart } from '../cam/gcode'
 
 export type SimSpeed = 1 | 5 | 20 | 100
 
@@ -29,6 +30,11 @@ interface SimState {
   // it is a carve of the whole program, and the player should not wait for it — so it is
   // empty for a moment on every load.
   rapidGouges: RapidGouge[]
+  /** The rapid check has run for this program (rapidGouges is its answer, not a placeholder). */
+  rapidChecked: boolean
+  // Where each operation's section starts, for a program the app generated (empty for an
+  // imported file): the player's coloured timeline and the Simulate step's program list.
+  opStarts: OpStart[]
   totalTimeS: number
   playing: boolean
   speed: SimSpeed
@@ -86,7 +92,7 @@ interface SimState {
  *    defaulted: a caller that forgot it got the stock, and on a multi-sheet job that program
  *    was then hidden as another sheet's — no error, just a simulation that never appeared.
  */
-export type LoadGcodeOpts = { autoReload: false } | { autoReload?: true; sheet: Cell; tile?: number }
+export type LoadGcodeOpts = { autoReload: false } | { autoReload?: true; sheet: Cell; tile?: number; opStarts?: OpStart[] }
 
 // Where a tile's program goes back on the board: its window's start (cam/tiling).
 function tilePlacement(opts: LoadGcodeOpts): { tile: number | null; tileAt: { x: number; y: number } } {
@@ -118,7 +124,7 @@ export function parseGcodeForDrawing(text: string): ReturnType<typeof parseGcode
 
 // Fresh arrays per call — the cleared state is handed to consumers, not shared.
 const emptyProgram = (): Partial<SimState> => ({
-  gcode: '', lineStarts: new Uint32Array(0), segments: [], toolStates: [], messages: [], toolStarts: [], rapidGouges: [],
+  gcode: '', lineStarts: new Uint32Array(0), segments: [], toolStates: [], messages: [], toolStarts: [], rapidGouges: [], rapidChecked: false, opStarts: [],
   totalTimeS: 0, elapsedTimeS: 0, playing: false, genZOff: 0, programUnits: 'mm', sheet: STOCK_CELL, tile: null, tileAt: { x: 0, y: 0 },
 })
 
@@ -130,6 +136,8 @@ export const useSimStore = create<SimState>()((set, get) => ({
   messages: [],
   toolStarts: [],
   rapidGouges: [],
+  rapidChecked: false,
+  opStarts: [],
   totalTimeS: 0,
   playing: false,
   speed: 20,
@@ -157,6 +165,8 @@ export const useSimStore = create<SimState>()((set, get) => ({
       messages: parsed.messages,
       toolStarts: parsed.toolStarts,
       rapidGouges: [],
+      rapidChecked: false,
+      opStarts: 'sheet' in opts ? opts.opStarts ?? [] : [],
       programUnits: parsed.units,
       totalTimeS: parsed.totalTimeS,
       // A loaded program shows its RESULT: the finished part, every cut made. That is
@@ -183,7 +193,7 @@ export const useSimStore = create<SimState>()((set, get) => ({
       const org = originWorldXY(origin, widthMM, heightMM)
       const rapidGouges = await findRapidGougesInSlices(segments, parsed.toolStates,
         { widthMM, heightMM, thicknessMM, orgX: org.x, orgY: org.y }, () => get().segments !== segments)
-      if (rapidGouges && get().segments === segments) set({ rapidGouges })
+      if (rapidGouges && get().segments === segments) set({ rapidGouges, rapidChecked: true })
     }, 0)
   },
 

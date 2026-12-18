@@ -2,7 +2,7 @@ import { cellOffset, opCell, sameCell, type Cell } from '../cam/sheets'
 import type { ImportedPath } from '../importers/svgImporter'
 import { currentSheet, pathCell, simProgramIsStaleNow } from '../canvas/useSheets'
 import { useUIStore } from '../store/uiStore'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { perfLog } from '../debug'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -137,14 +137,15 @@ export default function ThreeView() {
   const sceneRef = useRef<SceneRefs | null>(null)
   const fpsRef = useRef<HTMLSpanElement>(null)
 
-  const [showAxes, setShowAxes] = useState(false)
-  const [showToolpaths, setShowToolpaths] = useState(false)
-  const [showWorkpiece, setShowWorkpiece] = useState(true)
-  const [showTool, setShowTool] = useState(true)
-  const [showShapes, setShowShapes] = useState(true)
-  const [followTool, setFollowTool] = useState(false)
+  // What to show: the Simulate step's top bar sets these (uiStore.sim3d).
+  const showAxes = useUIStore((s) => s.sim3d.axes)
+  const showToolpaths = useUIStore((s) => s.sim3d.toolpaths)
+  const showWorkpiece = useUIStore((s) => s.sim3d.stock)
+  const showTool = useUIStore((s) => s.sim3d.tool)
+  const showShapes = useUIStore((s) => s.sim3d.shapes)
+  const followTool = useUIStore((s) => s.sim3d.follow)
   // The simulator's readout and controls, hidden for a clean screenshot of the carve.
-  const [showReadout, setShowReadout] = useState(true)
+  const showReadout = useUIStore((s) => s.sim3d.readout)
 
   const showAxesRef      = useRef(showAxes)
   const showToolpathsRef = useRef(showToolpaths)
@@ -588,37 +589,13 @@ export default function ThreeView() {
 
   return (
     <div ref={containerRef} className="w-full h-full relative overflow-hidden">
-      {/* Hidden, not unmounted: the player owns the playback loop, so a carve keeps
-          running (and Space still plays and pauses) while its readout is out of the shot. */}
+      {/* Hidden, not unmounted: a carve keeps running (and Space still plays and pauses)
+          while its readout is out of the shot. */}
       <div className={showReadout ? undefined : 'hidden'}>
         <SimulationPlayer />
         <span ref={fpsRef} className="absolute top-2 left-2 text-xs text-tertiary pointer-events-none select-none" />
       </div>
 
-      <div className="absolute top-2 right-2 z-10 flex flex-col gap-1">
-        {([
-          ['Axes',        showAxes,      setShowAxes],
-          ['Toolpaths',   showToolpaths, setShowToolpaths],
-          ['Stock',       showWorkpiece, setShowWorkpiece],
-          ['Tool',        showTool,      setShowTool],
-          ['Shapes',      showShapes,    setShowShapes],
-          ['Follow Tool', followTool,    setFollowTool],
-          ['Readout',     showReadout,   setShowReadout],
-        ] as [string, boolean, (v: boolean) => void][]).map(([label, val, set]) => (
-          <button
-            key={label}
-            onClick={() => set(!val)}
-            className={[
-              'px-2 py-0.5 text-xs rounded border transition-colors',
-              val
-                ? 'bg-inverse border-tint-select-fg text-on-inverse'
-                : 'bg-neutral-800/80 border-strong text-tertiary',
-            ].join(' ')}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
     </div>
   )
 }

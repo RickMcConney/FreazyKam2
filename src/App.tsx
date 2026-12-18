@@ -1,10 +1,11 @@
 import { useEffect, lazy, Suspense } from 'react'
 import { preloadFonts, loadFont, SINGLE_LINE_FONT_FAMILY } from './shapes/textGenerator'
 import TopBar from './components/TopBar'
-import { Segmented, Sheet } from './ui'
+import { Sheet } from './ui'
 import LeftPanel from './design/LeftPanel'
 import ToolRail from './design/ToolRail'
 import Inspector from './design/Inspector'
+import SimulatePanel, { SimViewBar } from './design/SimulatePanel'
 import ToolpathsPanel from './panels/ToolpathsPanel'
 import GcodeViewer from './panels/GcodeViewer'
 import SdCardPanel from './panels/SdCardPanel'
@@ -31,6 +32,7 @@ import { opsWithStaleStepDown } from './cam/feedDependents'
 import { opsAffectedByStockChange } from './cam/stockDependents'
 import { useSimStore } from './store/simStore'
 import { installSimAutoReload } from './sim/simAutoReload'
+import { useSimClock } from './sim/useSimClock'
 import { installRegistrationSync } from './tools/registrationOps'
 import { installPathClipboard } from './io/pathClipboard'
 import { HelpMode, HelpModeBanner } from './help/HelpMode'
@@ -42,17 +44,6 @@ import { setActiveTheme } from './colors'
 
 const CanvasStage = lazy(() => import('./canvas/CanvasStage'))
 const ThreeView = lazy(() => import('./three/ThreeView'))
-
-function SimViewToggle() {
-  const simView = useUIStore((s) => s.simView)
-  const setSimView = useUIStore((s) => s.setSimView)
-  return (
-    <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20" {...helpAttr(simView === '3d' ? 'view-3d' : 'view-2d')}>
-      <Segmented size="sm" value={simView} onChange={setSimView}
-        options={[{ value: '2d', label: '2D', title: 'The cut drawn on the canvas' }, { value: '3d', label: '3D', title: 'The carved stock in 3D' }]} />
-    </div>
-  )
-}
 
 function MainWorkspace() {
   // Individual selectors — whole-store destructuring re-rendered the entire
@@ -77,7 +68,7 @@ function MainWorkspace() {
             <ThreeView />
           </Suspense>
         )}
-        {step === 'simulate' && <SimViewToggle />}
+        {step === 'simulate' && <SimViewBar />}
         {step === 'machine' && <div className="contents" {...helpAttr('machine-tab')}><MachineControlPanel /></div>}
       </div>
     </main>
@@ -93,7 +84,7 @@ function LeftColumn() {
   const hasGcode = useSimStore((s) => !!s.gcode)
   const column = 'w-[304px] flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
   if (step === 'machine') return <aside className={column} aria-label="Files"><SdCardPanel /></aside>
-  if (step === 'simulate') return hasGcode ? <aside className={column} aria-label="G-code"><GcodeViewer fill /></aside> : null
+  if (step === 'simulate') return hasGcode ? <aside className={column.replace('w-[304px]', 'w-[320px]')} aria-label="G-code"><GcodeViewer fill /></aside> : null
   if (step === 'toolpaths') return <aside className={column.replace('w-[304px]', 'w-[384px]')} aria-label="Program" {...helpAttr('toolpaths-list')}><ToolpathsPanel /></aside>
   return (
     <>
@@ -105,6 +96,7 @@ function LeftColumn() {
 
 function RightColumn() {
   const step = useUIStore((s) => s.step)
+  if (step === 'simulate') return <SimulatePanel />
   return step === 'design' || step === 'toolpaths' ? <Inspector /> : null
 }
 
@@ -359,6 +351,7 @@ function useTheme() {
 }
 
 export default function App() {
+  useSimClock()
   useKeyboardShortcuts()
   useStockDependentSync()
   useSpindleHandSync()

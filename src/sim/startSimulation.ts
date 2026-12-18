@@ -2,7 +2,7 @@ import { useToolpathStore } from '../store/toolpathStore'
 import { useUIStore } from '../store/uiStore'
 import { useSimStore } from '../store/simStore'
 import { useProjectStore } from '../store/projectStore'
-import { generateGcode } from '../cam/gcode'
+import { generateGcodeWithOps } from '../cam/gcode'
 import { reachesProgram } from '../cam/programOps'
 import { buildGcodeInputs } from '../io/gcodeExport'
 import { loadImportedGcode } from '../io/importFile'
@@ -27,8 +27,8 @@ export async function startSimulation(): Promise<void> {
     return
   }
   const { operations: ops, toolsById, profile, cell, tile } = await buildGcodeInputs()
-  const gcode = generateGcode(ops, toolsById, useProjectStore.getState().name, profile)
-  useSimStore.getState().loadGcode(gcode, { sheet: cell, tile })
+  const { gcode, opStarts } = generateGcodeWithOps(ops, toolsById, useProjectStore.getState().name, profile)
+  useSimStore.getState().loadGcode(gcode, { sheet: cell, tile, opStarts })
 }
 
 /** Go to the Simulate step, loading the program when nothing is loaded yet. */
