@@ -10,7 +10,7 @@ import ToolpathsPanel from './panels/ToolpathsPanel'
 import GcodeViewer from './panels/GcodeViewer'
 import SdCardPanel from './panels/SdCardPanel'
 import StatusBar from './components/StatusBar'
-import ToolLibraryPanel from './panels/ToolLibraryPanel'
+import ToolLibrarySheet from './panels/ToolLibrary'
 import PostProcessorPanel from './panels/PostProcessorPanel'
 import { useUIStore, showsCanvas, openShapes } from './store/uiStore'
 import { usePostProcessorStore } from './store/postProcessorStore'
@@ -107,9 +107,7 @@ function Sheets() {
   const close = () => setSheet(null)
   return (
     <>
-      <Sheet open={sheet === 'tools'} onClose={close} title="Tool library" width={1200}>
-        <div className="flex-1 min-w-0 flex flex-col" {...helpAttr('tool-library')}><ToolLibraryPanel /></div>
-      </Sheet>
+      <ToolLibrarySheet open={sheet === 'tools'} onClose={close} />
       <Sheet open={sheet === 'post'} onClose={close} title="Post-processor" width={1100}>
         <div className="flex-1 min-w-0 flex flex-col" {...helpAttr('post-processor')}><PostProcessorPanel /></div>
       </Sheet>

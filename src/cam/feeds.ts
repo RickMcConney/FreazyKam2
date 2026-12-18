@@ -342,6 +342,15 @@ export function feedsForTool(tool: Tool): ToolFeeds {
   return { xyFeedMmMin, plungeMmMin, rpm, rpmAdjusted, spindleTooFast }
 }
 
+/** What Auto Feeds would cut `tool` at in `material` on this machine — for the Tool
+ *  library's per-material table. Read-only: always the automatic figures, whether or not
+ *  Auto Feeds is on, and nothing that cuts reads it. */
+export function autoFeedsIn(tool: Tool, material: Material): ToolFeeds {
+  const { machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm } = useWorkpieceStore.getState()
+  const r = computeFeeds({ tool, material, rigidity: machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, userStepDownMM: 0, totalDepthMM: 0, enabled: true })
+  return { xyFeedMmMin: r.xyFeedMmMin, plungeMmMin: r.plungeMmMin, rpm: r.rpm, rpmAdjusted: r.rpmAdjusted, spindleTooFast: r.spindleTooFast }
+}
+
 // Effective step-down for a generator call — used at every toolpath call site.
 // `totalDepthMM` is the operation's intended cut depth (for whole-division).
 // `radialEngagementFraction` (WOC / D) lets low-engagement ops (trochoidal, an adaptive

@@ -4,6 +4,7 @@ import { AlertTriangle, Info, CheckCircle2, X } from 'lucide-react'
 import { ICON } from '../theme'
 import { rigidityInfo } from '../rigidity'
 import { useProjectStore } from '../store/projectStore'
+import { useUIStore } from '../store/uiStore'
 import type { ExportPreflight } from '../cam/exportPreflight'
 import { fmtLen, fmtFeed, useWorkpieceStore } from '../store/workpieceStore'
 
@@ -108,7 +109,15 @@ export default function ExportPreflightDialog({
               {/* Machine settings */}
               <section>
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-secondary mb-1">Machine</h3>
-                <Row label="Post-processor" value={machine.profileName} />
+                {/* The post decides what the file says, so it is one click away from here. */}
+                <div className="flex justify-between gap-4 py-0.5">
+                  <span className="text-tertiary">Post-processor</span>
+                  <button type="button" className="text-primary text-right font-mono underline decoration-dotted underline-offset-2 hover:text-tint-select-fg"
+                    title="Open the post-processor settings"
+                    onClick={() => { onCancel(); useUIStore.getState().setSheet('post') }}>
+                    {machine.profileName}
+                  </button>
+                </div>
                 <Row label="Output units" value={machine.outputUnits === 'in' ? 'inch' : 'mm'} />
                 <Row label="Work origin (XY)" value={machine.origin.replace(/-/g, ' ')} />
                 <Row

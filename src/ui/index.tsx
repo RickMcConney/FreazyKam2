@@ -199,9 +199,11 @@ export function Divider({ vertical, className }: { vertical?: boolean; className
 // ─── Sheet ──────────────────────────────────────────────────────────────────
 
 /** A large panel over the workspace (Tool library, Post-processor). Esc and the scrim close it. */
-export function Sheet({ open, onClose, title, subtitle, children, footer, width = 1040 }: {
+export function Sheet({ open, onClose, title, subtitle, children, footer, actions, width = 1040 }: {
   open: boolean; onClose: () => void; title: ReactNode; subtitle?: ReactNode
   children: ReactNode; footer?: ReactNode; width?: number
+  /** Beside the close button: a search, the sheet's own commands. */
+  actions?: ReactNode
 }) {
   useEffect(() => {
     if (!open) return
@@ -214,17 +216,18 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, width 
     <div className="fixed inset-0 z-40 flex items-center justify-center p-6" role="dialog" aria-modal>
       <div className="absolute inset-0 bg-black/55" onClick={onClose} />
       <div className="relative flex flex-col max-h-full w-full rounded-lg bg-panel border border-default shadow-2xl overflow-hidden"
-        style={{ maxWidth: width, height: 'min(100%, 760px)' }}>
-        <header className="flex items-center gap-3 h-14 px-5 border-b border-subtle flex-shrink-0">
+        style={{ maxWidth: width, height: 'min(100%, 780px)' }}>
+        <header className="flex items-center gap-3 h-[60px] px-5 border-b border-subtle flex-shrink-0">
           <div className="min-w-0">
             <h2 className="text-title text-primary truncate">{title}</h2>
             {subtitle && <p className="text-label text-tertiary truncate">{subtitle}</p>}
           </div>
           <div className="flex-1" />
+          {actions}
           <IconButton label="Close (Esc)" onClick={onClose}><X size={16} /></IconButton>
         </header>
         <div className="flex-1 min-h-0 flex">{children}</div>
-        {footer && <footer className="flex items-center gap-2 h-14 px-5 border-t border-subtle flex-shrink-0">{footer}</footer>}
+        {footer && <footer className="flex items-center gap-2 h-[60px] px-5 border-t border-subtle flex-shrink-0">{footer}</footer>}
       </div>
     </div>,
     document.body,
