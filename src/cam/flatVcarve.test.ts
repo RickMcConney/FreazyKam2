@@ -216,16 +216,19 @@ describe('a V-carve whose V-bit clears the floor itself', () => {
     expect(Math.min(...vb.filter((s) => !s.rapid).map((s) => Math.hypot(s.x - S / 2, s.y - S / 2)))).toBeLessThan(0.2)
   })
 
-  it('clears from the middle out, so the walls are formed last with the floor beside them open', async () => {
+  it('clears from the middle out, so each wall is formed after the floor beside it is open', async () => {
     const vb = await generateFlatVCarve(OUTER, null, VB, { ...P, vFloorStepMM: step }, 'vbit')
     const hw = D * TAN
     const fromWall = (s: MotionSegment) => Math.min(s.x, W - s.x, s.y, H - s.y, Math.hypot(s.x - CX, s.y - CY) - IR)
-    const cuts = vb.filter((s) => !s.rapid)
-    const firstOnWall = cuts.findIndex((s) => fromWall(s) < hw + 0.02)
-    // A spur up into a corner starts 0.3 mm in, on floor already cut.
-    const lastInside = cuts.reduce((m, s, i) => (fromWall(s) > hw + 3 * step ? i : m), -1)
-    expect(lastInside).toBeGreaterThan(0)
-    expect(firstOnWall).toBeGreaterThan(lastInside)
+    const cuts = vb.filter((s) => !s.rapid && s.z < 0)
+    // No floor a few loops in from a wall is cut after the wall beside it — beside meaning
+    // close enough that the two cuts overlap.
+    const wall = cuts.map((s, i) => ({ s, i })).filter(({ s }) => fromWall(s) < hw + 0.02)
+    const inside = cuts.map((s, i) => ({ s, i })).filter(({ s }) => fromWall(s) > hw + 3 * step)
+    expect(wall.length).toBeGreaterThan(0)
+    let late = 0
+    for (const f of inside) if (wall.some((w) => w.i < f.i && Math.hypot(w.s.x - f.s.x, w.s.y - f.s.y) < hw)) late++
+    expect(late).toBe(0)
     // And outward all the way: the floor's middle is cut before the loop beside the wall.
     const deepest = cuts.findIndex((s) => fromWall(s) > 4.5)
     expect(deepest).toBeGreaterThanOrEqual(0)

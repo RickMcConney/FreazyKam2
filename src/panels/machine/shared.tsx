@@ -3,6 +3,7 @@
 import CloseButton from '../../components/CloseButton'
 import { createContext, useContext, useEffect, useMemo, useState, useId } from 'react'
 import { LengthField } from '../../components/LengthField'
+import { NumericInput } from '../../components/NumericInput'
 import { NUMERIC_HINT } from '../../components/parseNumeric'
 import { ICON } from '../../theme'
 import { AlertCircle, AlertTriangle, Loader2, RotateCcw, Square } from 'lucide-react'
@@ -438,6 +439,39 @@ export function StartRow({ value, onChange, resolved, opId, brief = false }: {
           Nothing checks this — over uncut stock the first pass cuts full depth.
         </p>
       )}
+    </div>
+  )
+}
+
+/**
+ * A STEPOVER IS TYPED, NOT SLID. It was a range input in 5 % notches: no 33 %, no matching a
+ * feeds chart, fiddly on a tablet, and silent about what it means on THIS bit. Typed as a
+ * percentage of the tool's diameter, with that width in length units beside it.
+ */
+export function StepoverField({ id, label = 'Stepover', percent, onPercent, minPct = 5, maxPct = 100, toolDiaMM }: {
+  id: string
+  label?: string
+  percent: number
+  onPercent: (v: number) => void
+  minPct?: number
+  maxPct?: number
+  /** The diameter the percentage is of; the width it comes to is shown when given. */
+  toolDiaMM?: number
+}) {
+  const units = useWorkpieceStore((s) => s.units)
+  return (
+    <div>
+      <label htmlFor={id} className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">{label}</label>
+      <div className="flex items-center gap-1">
+        <NumericInput id={id} value={percent} min={minPct} max={maxPct} step={5}
+          onChange={onPercent} className={FIELD_CLS} title={NUMERIC_HINT} />
+        <span className="text-label text-gray-600 dark:text-neutral-400">%</span>
+        {toolDiaMM != null && toolDiaMM > 0 && (
+          <span className="text-label text-gray-600 dark:text-neutral-400 ml-1">
+            ({fmtLen(toolDiaMM * percent / 100, units, 2)})
+          </span>
+        )}
+      </div>
     </div>
   )
 }

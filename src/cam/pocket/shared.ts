@@ -426,22 +426,32 @@ export function assignHoles(outers: Pt2[][], holes: Pt2[][]): { outer: Pt2[]; ho
 // in a cusp there, and the planners' inset of a grown cusp let morph graze the drawn corner
 // by 55 µm (it is ~20 µm on the drawn shape, as at the step of any L).
 // A region whose inset does not split is returned as it came, untouched.
+//
+// THE HOLES PINCH IT TOO. The inset is taken of the outline WITH its holes: a logo's floor
+// round a hole in its middle, narrower than the tool between three lobes, is three pockets.
+// Insetting the outline alone found one, so the planners cut it as one — lobe A, B, C, then
+// back to A for its wall pass, B, C, at every depth: a 1/8" bit wandering over the whole logo.
 export function splitAtToolWaist(outer: Pt2[], holes: Pt2[][], toolRadius: number): { outer: Pt2[]; holes: Pt2[][] }[] {
-  const pieces = offsetRingPieces(outer, -toolRadius, JoinType.Round)
-    .filter((p) => Math.abs(signedArea(p)) > MIN_PIECE_AREA_MM2)
+  // The holes pinch a region as much as its outline does: a ring of floor round a hole,
+  // narrower than the tool somewhere, is as many pockets as the tool-centre area has pieces.
+  const region = [toCP(ensureWinding(outer, true)), ...holes.map((h) => toCP(ensureWinding(h, false)))]
+  const inset = inflatePathsD(region, -toolRadius, JoinType.Round, EndType.Polygon, 2, 6).map(fromCP)
+  const pieces = inset.filter((p) => signedArea(p) > MIN_PIECE_AREA_MM2)
   if (pieces.length <= 1) return [{ outer, holes }]
-  const outerCP = [toCP(ensureWinding(outer, true))]
-  const reach = pieces.map((p) => inflatePathsD([toCP(ensureWinding(p, true))], toolRadius, JoinType.Round, EndType.Polygon, 2, 6))
-  const subOuters: Pt2[][] = []
+  const pieceHoles = inset.filter((p) => signedArea(p) < 0)
+  const reach = pieces.map((p) => inflatePathsD([toCP(p), ...pieceHoles.filter((h) => { const q = interiorPoint([h]); return q && pointInPolygon(q[0], q[1], p) }).map(toCP)],
+    toolRadius, JoinType.Round, EndType.Polygon, 2, 6))
+  const out: { outer: Pt2[]; holes: Pt2[][] }[] = []
   pieces.forEach((p, i) => {
     const others = reach.flatMap((r, j) => (j === i ? [] : r))
     const at = interiorPoint([p])
     if (!at) return
-    for (const r of differenceD(outerCP, others, FillRule.NonZero, 6).map(fromCP)) {
-      if (r.length >= 3 && signedArea(r) > MIN_PIECE_AREA_MM2 && pointInPolygon(at[0], at[1], r)) subOuters.push(r)
-    }
+    const rings = differenceD(region, others, FillRule.NonZero, 6).map(fromCP).filter((r) => r.length >= 3)
+    const outers = rings.filter((r) => signedArea(r) > MIN_PIECE_AREA_MM2)
+    const mine = outers.filter((r) => pointInPolygon(at[0], at[1], r))
+    if (mine.length) out.push(...assignHoles(mine, rings.filter((r) => signedArea(r) < 0)))
   })
-  return subOuters.length > 1 ? assignHoles(subOuters, holes) : [{ outer, holes }]
+  return out.length > 1 ? out : [{ outer, holes }]
 }
 
 // Shrink polygon inward by delta. Returns [] if it collapses or inverts.
@@ -1002,7 +1012,17 @@ function pickRingStart(
     const safe = order.find(i => isTravelSafe(from, ring[i], travelObstacles))
     if (safe !== undefined) s0 = cum[safe]
   }
-  return ringStartingAtArc(ring, cum, total, s0 + bestLeadOffset(ring, cum, total, s0, from, fromDir, leadDiameterMM))
+  // THE LEAD MAY NEVER COST A LIFT. Aiming downstream moves the entry along the ring, and in a
+  // narrow stroke or round a bend the straight line to the moved entry leaves the pocket where
+  // the line to the nearest point did not: the link was refused, and the tool rose to safe
+  // height, rapided a few millimetres and ramped back down to the depth it had just left. A
+  // lead the tool cannot reach at depth is shortened until it can, down to none.
+  let lead = bestLeadOffset(ring, cum, total, s0, from, fromDir, leadDiameterMM)
+  if (travelObstacles && lead !== 0 && isTravelSafe(from, ringPointAtArc(ring, cum, total, s0), travelObstacles)) {
+    for (let k = 0; k < 4 && !isTravelSafe(from, ringPointAtArc(ring, cum, total, s0 + lead), travelObstacles); k++) lead /= 2
+    if (!isTravelSafe(from, ringPointAtArc(ring, cum, total, s0 + lead), travelObstacles)) lead = 0
+  }
+  return ringStartingAtArc(ring, cum, total, s0 + lead)
 }
 
 export function chooseNextContourRing(

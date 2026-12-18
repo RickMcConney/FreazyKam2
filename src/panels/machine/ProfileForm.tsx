@@ -283,9 +283,9 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
           )}
         </div>
       )}
-      <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)}
         maxDepthMM={selectedTool?.maxDepthMM} startZMM={startZ.zMM} />
+      <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <ToolSection id="profile-tool" title="Tool" pickerId="profile-tool-pick"
         picker={<ToolPicker id="profile-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
         values={!selectedTool ? [] : [

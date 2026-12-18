@@ -8,7 +8,7 @@ import type { PocketParams } from './pocket/shared'
 import { estimateMinutes } from './sharedLineProfile'
 import { generateVCarve } from './vcarve'
 import { inDepthPasses, type DepthPasses } from './depthPasses'
-import { joinVCarveRuns, type RunStage } from './vcarveRuns'
+import { joinVCarveRuns } from './vcarveRuns'
 import { inflatePathsD, differenceD, intersectD, FillRule, JoinType, EndType } from 'clipper2-ts'
 import { applyCornerTreatment } from '../tools/cornerTreatment'
 import { polylineToD } from '../shapes/polyOps'
@@ -1240,7 +1240,6 @@ async function insideClear(
       pushAll(vcarveSegs, finish.loops)
       lap = finish.lap
     } catch (e) { skipTooSmall(e, 'socket floor finish') }
-    const vbitFloorCount = vcarveSegs.length
 
     const wallRegionD = subtractD(socketD, [vcarveIslandD, ...protrusionDs, ...plugDs])
     try {
@@ -1292,7 +1291,7 @@ async function insideClear(
 
     if ((only === 'vbit' ? vcarveSegs.length : pocketSegs.length + vcarveSegs.length) === 0)
       throw new GeometryTooSmallError('Inlay socket is too small for the selected tools')
-    return { endmillSegs: pocketSegs, vbitSegs: vcarveSegs, vbitFloorCount }
+    return { endmillSegs: pocketSegs, vbitSegs: vcarveSegs }
   }
 
   // ── End-mill walls: round corners, raster pocket, step-down finish contours. ──
@@ -1669,15 +1668,12 @@ export async function generateFlatVCarve(
   }
   if (!endmill && only === 'endmill') return []
   let out: MotionSegment[] = []
-  const stages: RunStage[] = []
   const boundaries = boundariesOf(d, splitRegions(d), params.islandDs)
   let lastErr: unknown = null
   for (const { boundaryD, islandDs } of boundaries) {
     try {
       const r = await insideClear(boundaryD, islandDs, endmill ?? vbit, vbit, inlayParams, [], true, only)
       pushAll(out, only === 'endmill' ? r.endmillSegs : r.vbitSegs)
-      const n = r.vbitFloorCount ?? 0
-      stages.push({ segs: r.vbitSegs.slice(0, n), inOrder: true }, { segs: r.vbitSegs.slice(n) })
     } catch (e) {
       if (boundaries.length === 1 || !(e instanceof GeometryTooSmallError)) throw e
       addNote({ kind: 'subcut-skipped', short: 'V-Carve: a region too small to cut' })
@@ -1687,10 +1683,12 @@ export async function generateFlatVCarve(
   if (only === 'vbit' && out.length === 0)
     throw (lastErr ?? new GeometryTooSmallError('V-Carve: the shape is too small for the selected tools'))
 
-  // The V-bit's bands, laps and loops as one path wherever it can stay down.
+  // The V-bit's bands, laps and loops as one path wherever it can stay down, ordered from the
+  // ground farthest from the drawn outline out to the walls (cam/vcarveRuns).
   if (only === 'vbit') {
     const wg = wallGeom(vbit, params.angleDeg)
-    out = joinVCarveRuns(stages, wg.tanHalf, wg.tipR, params.safeHeightMM ?? 5)
+    const outline = [d, ...params.islandDs].flatMap((s) => flattenPath(s, 0.05)).filter((r) => r.length >= 3)
+    out = joinVCarveRuns(out, wg.tanHalf, wg.tipR, params.safeHeightMM ?? 5, outline)
   }
 
   // Down onto the surface the carve starts from. Moves at safe height (and tool-change
@@ -1706,8 +1704,6 @@ export async function generateFlatVCarve(
 export interface InlaySplitResult {
   vbitSegs: MotionSegment[]
   endmillSegs: MotionSegment[]
-  /** How many of vbitSegs, from the first, clear the floor; the rest form the walls. */
-  vbitFloorCount?: number
 }
 
 /**

@@ -1,5 +1,5 @@
 // ─── Inlay form ───────────────────────────────────────────────────────────────
-import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError, ToggleRow, CheckRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls } from './shared'
+import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError, ToggleRow, CheckRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls, StepoverField } from './shared'
 import { FLOOR_STRATEGIES, FLOOR_STRATEGY_LABEL, FLOOR_STRATEGY_NOTES } from './opDefaults'
 import InfoPopover from '../../components/InfoPopover'
 import { ToolPicker } from './ToolPicker'
@@ -156,13 +156,11 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
         }}
         emptyText="No end mill — add one in the Tool Library" />}
       values={!pocketTool ? [] : [
-        stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: fresh.stepDownMM, units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
         { label: 'Strategy', value: FLOOR_STRATEGY_LABEL[form.floorStrategy], changed: toDefault('floorStrategy', (v) => FLOOR_STRATEGY_LABEL[v]) },
         { label: 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
+        stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: fresh.stepDownMM, units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
         { label: 'Ramp In', value: onOff(form.rampIn), changed: toDefault('rampIn', onOff) },
       ]}>
-      <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)} minMM={0.1}
-        autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
       {/* How the end mill clears: the socket floor (female) or the background, counters and
           holes round the plug (male) — every inlay pocket goes through cam/inlay pocketFloor,
           as the flat-bottomed V-carve's floor does. */}
@@ -171,15 +169,10 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
           onChange={(v) => up('floorStrategy', v)} />
         <p className={`${noteCls} mt-0.5`}>{FLOOR_STRATEGY_NOTES[form.floorStrategy]}</p>
       </div>
-      <div>
-        <label htmlFor="inlay-stepover" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-          Stepover <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.stepoverPercent}%</span>
-        </label>
-        <input id="inlay-stepover" type="range" min={10} max={90} step={5} value={form.stepoverPercent}
-          onChange={(e) => up('stepoverPercent', parseInt(e.target.value))}
-          className="w-full accent-blue-500"
-        />
-      </div>
+      <StepoverField id="inlay-stepover" percent={form.stepoverPercent} onPercent={(v) => up('stepoverPercent', v)}
+        minPct={10} maxPct={90} toolDiaMM={pocketTool?.diameterMM} />
+      <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)} minMM={0.1}
+        autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
       {/* Angled/helical entry on clearing pockets and end-mill wall passes */}
       <CheckRow id="inlay-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
         label="Ramp In" hint="2× dia, 50% feed" />

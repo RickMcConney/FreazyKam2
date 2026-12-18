@@ -1,5 +1,5 @@
 // ─── 3D Profile form ──────────────────────────────────────────────────────────
-import { FormShell, StepDownField, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, FormError, useSingleGenerate, ToggleRow, CheckRow, ToolSection, defaultsFor, stepDownValue, type SectionValue, noteCls } from './shared'
+import { FormShell, StepDownField, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, FormError, useSingleGenerate, ToggleRow, CheckRow, ToolSection, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField } from './shared'
 import { ToolPicker } from './ToolPicker'
 import InfoPopover from '../../components/InfoPopover'
 import { useState, useEffect, useMemo } from 'react'
@@ -321,80 +321,9 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
         <InfoPopover text={RAMP_HELP} />
       </div>
 
-      {/* ── A box per tool, in cutting order ─────────────────────────────────── */}
-      <ToolSection id="p3d-roughing" title="Roughing" pickerId="p3d-roughing-tool-optional"
-        picker={<ToolPicker id="p3d-roughing-tool-optional"
-          tools={roughTools}
-          value={form.roughingToolId}
-          onChange={(id) => { up('roughingToolId', id); up('stepDownManual', false) }}
-          none={{ value: '', label: 'None — single pass' }} />}
-        values={!hasRoughing ? [] : [
-          stepDownValue({ valueMM: form.roughingStepDownMM, manual: form.stepDownManual, autoMM: autoRoughStepMM, freshMM: fresh.roughingStepDownMM, units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('roughingStepDownMM', v) }),
-          { label: 'Stepover', value: `${form.roughingStepoverPercent}%`, changed: toDefault('roughingStepoverPercent', (v) => `${v}%`) },
-          { label: 'Allowance', value: fmtLen(form.roughingStockAllowanceMM, units, 2), changed: toDefault('roughingStockAllowanceMM', (v) => fmtLen(v, units, 2)) },
-          { label: 'Angle', value: `${form.roughingRasterAngleDeg === '' ? form.rasterAngleDeg + 90 : form.roughingRasterAngleDeg}°`, changed: toDefault('roughingRasterAngleDeg', () => `Auto (${form.rasterAngleDeg + 90}°)`) },
-          directionValue('roughingDirection'),
-        ]}>
-        <p className={noteCls}>
-          Cuts in levels of increasing depth; the finishing tool then takes off what is left.
-        </p>
-        <StepDownField stepDownMM={form.roughingStepDownMM}
-          onStep={(v) => up('roughingStepDownMM', v)} minMM={0.1} maxMM={50}
-          autoMM={autoRoughStepMM}
-          manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
-        <div>
-          <label htmlFor="p3d-roughing-stepover" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-            Stepover
-          </label>
-          <div className="flex items-center gap-1">
-            <NumericInput id="p3d-roughing-stepover"
-              value={form.roughingStepoverPercent}
-              min={5} max={100} step={5}
-              onChange={(v) => up('roughingStepoverPercent', v)}
-              className="flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0"
-            />
-            <span className="text-label text-gray-600 dark:text-neutral-400">%</span>
-            {roughingTool && (
-              <span className="text-label text-gray-600 dark:text-neutral-400 ml-1">
-                ({fmtLen(roughingTool.diameterMM * form.roughingStepoverPercent / 100, units)})
-              </span>
-            )}
-          </div>
-        </div>
-        <div>
-          <label htmlFor="p3d-roughing-angle" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-            Angle
-          </label>
-          <div className="flex items-center gap-1">
-            {/* Blank means auto, so this is the one numeric field that can legally
-                be emptied — `onEmpty` is what says so. `value` is the angle auto
-                resolves to, which is what a stepper nudges off. */}
-            <NumericInput id="p3d-roughing-angle"
-              value={form.roughingRasterAngleDeg === '' ? form.rasterAngleDeg + 90 : form.roughingRasterAngleDeg}
-              isEmpty={form.roughingRasterAngleDeg === ''}
-              onEmpty={() => up('roughingRasterAngleDeg', '')}
-              min={-180} max={180} step={15}
-              placeholder={`auto (${form.rasterAngleDeg + 90}°)`}
-              onChange={(v) => up('roughingRasterAngleDeg', v)}
-              title={NUMERIC_HINT}
-              className="flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0"
-            />
-            <span className="text-label text-gray-600 dark:text-neutral-400">°</span>
-          </div>
-        </div>
-        <ToggleRow label="Direction" options={PASS_DIRECTIONS} value={form.roughingDirection}
-          onChange={(v) => up('roughingDirection', v)} />
-        {form.roughingDirection !== 'mixed' && <p className={`${noteCls} -mt-1`}>{ONE_HAND_NOTE}</p>}
-        <div>
-          <label htmlFor="p3d-stock-allowance" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-            Stock Allowance
-          </label>
-          <LengthInput id="p3d-stock-allowance" valueMM={form.roughingStockAllowanceMM} minMM={0} maxMM={2} stepMM={0.1}
-            onChangeMM={(v) => up('roughingStockAllowanceMM', v)} />
-        </div>
-      </ToolSection>
-
-      <ToolSection id="p3d-finishing" title={hasRoughing ? 'Finishing' : 'Carving'} pickerId="p3d-f7"
+      {/* ── A box per tool: the carving tool first, since the operation cannot run without it;
+          roughing is optional and says it cuts first ─────────────────────────────── */}
+      <ToolSection id="p3d-finishing" title="Carving" pickerId="p3d-f7"
         picker={<>
           <ToolPicker id="p3d-f7"
             tools={finishTools}
@@ -441,25 +370,8 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
             </p>
           )}
         </div>
-        <div>
-          <label htmlFor="p3d-xy" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-            Stepover (XY)
-          </label>
-          <div className="flex items-center gap-1">
-            <NumericInput id="p3d-xy"
-              value={form.stepoverPercent}
-              min={1} max={100} step={5}
-              onChange={(v) => up('stepoverPercent', v)}
-              className="flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0"
-            />
-            <span className="text-label text-gray-600 dark:text-neutral-400">%</span>
-            {selectedTool && (
-              <span className="text-label text-gray-600 dark:text-neutral-400 ml-1">
-                ({fmtLen(selectedTool.diameterMM * form.stepoverPercent / 100, units)})
-              </span>
-            )}
-          </div>
-        </div>
+        <StepoverField id="p3d-xy" label="Stepover (XY)" percent={form.stepoverPercent}
+          onPercent={(v) => up('stepoverPercent', v)} minPct={1} maxPct={100} toolDiaMM={selectedTool?.diameterMM} />
         {strategy === 'raster' && <div>
           <label htmlFor="p3d-angle" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Angle</label>
           <div className="flex items-center gap-1">
@@ -478,6 +390,61 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
           <p className={`${noteCls} -mt-1`}>{strategy === 'raster' ? ONE_HAND_NOTE : 'Every waterline ring is turned to cut that way.'}</p>
         )}
       </ToolSection>
+      <ToolSection id="p3d-roughing" title={hasRoughing ? 'Roughing — cuts first' : 'Roughing'} pickerId="p3d-roughing-tool-optional"
+        picker={<ToolPicker id="p3d-roughing-tool-optional"
+          tools={roughTools}
+          value={form.roughingToolId}
+          onChange={(id) => { up('roughingToolId', id); up('stepDownManual', false) }}
+          none={{ value: '', label: 'None — single pass' }} />}
+        values={!hasRoughing ? [] : [
+          { label: 'Stepover', value: `${form.roughingStepoverPercent}%`, changed: toDefault('roughingStepoverPercent', (v) => `${v}%`) },
+          stepDownValue({ valueMM: form.roughingStepDownMM, manual: form.stepDownManual, autoMM: autoRoughStepMM, freshMM: fresh.roughingStepDownMM, units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('roughingStepDownMM', v) }),
+          { label: 'Allowance', value: fmtLen(form.roughingStockAllowanceMM, units, 2), changed: toDefault('roughingStockAllowanceMM', (v) => fmtLen(v, units, 2)) },
+          { label: 'Angle', value: `${form.roughingRasterAngleDeg === '' ? form.rasterAngleDeg + 90 : form.roughingRasterAngleDeg}°`, changed: toDefault('roughingRasterAngleDeg', () => `Auto (${form.rasterAngleDeg + 90}°)`) },
+          directionValue('roughingDirection'),
+        ]}>
+        <p className={noteCls}>
+          Cuts in levels of increasing depth; the finishing tool then takes off what is left.
+        </p>
+        <StepoverField id="p3d-roughing-stepover" percent={form.roughingStepoverPercent}
+          onPercent={(v) => up('roughingStepoverPercent', v)} minPct={5} maxPct={100} toolDiaMM={roughingTool?.diameterMM} />
+        <StepDownField stepDownMM={form.roughingStepDownMM}
+          onStep={(v) => up('roughingStepDownMM', v)} minMM={0.1} maxMM={50}
+          autoMM={autoRoughStepMM}
+          manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
+        <div>
+          <label htmlFor="p3d-roughing-angle" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+            Angle
+          </label>
+          <div className="flex items-center gap-1">
+            {/* Blank means auto, so this is the one numeric field that can legally
+                be emptied — `onEmpty` is what says so. `value` is the angle auto
+                resolves to, which is what a stepper nudges off. */}
+            <NumericInput id="p3d-roughing-angle"
+              value={form.roughingRasterAngleDeg === '' ? form.rasterAngleDeg + 90 : form.roughingRasterAngleDeg}
+              isEmpty={form.roughingRasterAngleDeg === ''}
+              onEmpty={() => up('roughingRasterAngleDeg', '')}
+              min={-180} max={180} step={15}
+              placeholder={`auto (${form.rasterAngleDeg + 90}°)`}
+              onChange={(v) => up('roughingRasterAngleDeg', v)}
+              title={NUMERIC_HINT}
+              className="flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0"
+            />
+            <span className="text-label text-gray-600 dark:text-neutral-400">°</span>
+          </div>
+        </div>
+        <ToggleRow label="Direction" options={PASS_DIRECTIONS} value={form.roughingDirection}
+          onChange={(v) => up('roughingDirection', v)} />
+        {form.roughingDirection !== 'mixed' && <p className={`${noteCls} -mt-1`}>{ONE_HAND_NOTE}</p>}
+        <div>
+          <label htmlFor="p3d-stock-allowance" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+            Stock Allowance
+          </label>
+          <LengthInput id="p3d-stock-allowance" valueMM={form.roughingStockAllowanceMM} minMM={0} maxMM={2} stepMM={0.1}
+            onChangeMM={(v) => up('roughingStockAllowanceMM', v)} />
+        </div>
+      </ToolSection>
+
 
       <FormError msg={errorMsg} />
       <GenerateBtn

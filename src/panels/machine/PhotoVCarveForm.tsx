@@ -143,8 +143,6 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
         )}
       </div>
 
-      <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
-
       {/* Depth range — the greyscale maps onto this band */}
       <div className="grid grid-cols-2 gap-2">
         <div>
@@ -165,6 +163,7 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
           Exceeds tool Max Z ({fmtLen(selectedTool.maxDepthMM, units)})
         </p>
       )}
+      <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
 
       <ToolSection id="photov-tool" title="Tool" pickerId="photov-tool-pick"
         picker={<>

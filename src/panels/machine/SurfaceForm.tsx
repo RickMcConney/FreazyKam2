@@ -1,5 +1,5 @@
 // ─── Surface form ─────────────────────────────────────────────────────────────
-import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useSingleGenerate } from './shared'
+import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useSingleGenerate, StepoverField } from './shared'
 import { ToolPicker } from './ToolPicker'
 import { useState } from 'react'
 import { useToolStore } from '../../store/toolStore'
@@ -77,23 +77,14 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
       <ToolSection id="surface-tool" title="Tool" pickerId="surface-tool-pick"
         picker={<ToolPicker id="surface-tool-pick" tools={endMills} value={form.toolId} onChange={handleToolChange} />}
         values={!selectedTool ? [] : [
-          stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
           { label: 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
+          stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
           { label: 'Angle', value: `${form.passAngleDeg}°`, changed: toDefault('passAngleDeg', (v) => `${v}°`) },
         ]}>
+        <StepoverField id="surface-stepover" percent={form.stepoverPercent} onPercent={(v) => up('stepoverPercent', v)}
+          minPct={10} maxPct={90} toolDiaMM={selectedTool?.diameterMM} />
         <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)}
           autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
-        <div>
-          <label htmlFor="surface-stepover" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-            Stepover <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.stepoverPercent}%</span>
-          </label>
-          <input id="surface-stepover"
-            type="range" min={10} max={90} step={5}
-            value={form.stepoverPercent}
-            onChange={(e) => up('stepoverPercent', parseInt(e.target.value))}
-            className="w-full accent-blue-500"
-          />
-        </div>
         <div>
           <label htmlFor="surface-angle" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
             Angle <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.passAngleDeg}°</span>

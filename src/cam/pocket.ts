@@ -182,7 +182,17 @@ export function generatePocket(
   const PLAN_SHARE = 0.8
   let lastPos: Pt2 | null = null
   let skippedRegions = 0
+  // Separate areas are cut NEAREST FIRST from wherever the tool stands (the entry hint for the
+  // first), each to full depth before the next — not in the order the outline listed them.
+  regions = [...regions]
   for (let bi = 0; bi < regions.length; bi++) {
+    const from: Pt2 | null = lastPos ?? (params.startNear ? [params.startNear.x, params.startNear.y] : null)
+    if (from) {
+      const gap = (r: { outer: Pt2[] }) => r.outer.reduce((m, [x, y]) => Math.min(m, (x - from[0]) ** 2 + (y - from[1]) ** 2), Infinity)
+      let best = bi
+      for (let k = bi + 1; k < regions.length; k++) if (gap(regions[k]) < gap(regions[best])) best = k
+      if (best !== bi) [regions[bi], regions[best]] = [regions[best], regions[bi]]
+    }
     const boundary = regions[bi].outer
     const bLo = bi / regions.length
     const bHi = (bi + 1) / regions.length

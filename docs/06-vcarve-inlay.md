@@ -34,7 +34,8 @@ neither of which a flat cutter can produce.*
 tool bottoming out in the widest parts of a broad shape. If your letters come out looking
 flat-bottomed and blunt, that limit is what you're hitting.
 
-Below Max Depth there is a box per tool, in the order they cut. Each lists its settings under the
+Below Max Depth the V-bit's box comes first. An optional clearing end mill has its box after it,
+titled *Clearing — cuts first*: it runs before the V-bit even though it is listed after it. Each box lists its settings under the
 tool, with the ones you have changed in blue; click the list to edit them and read what they do.
 
 The V-bit's settings tell you the consequence of the depth you typed — *"cuts at most 4.00 mm wide

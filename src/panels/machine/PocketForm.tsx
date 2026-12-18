@@ -1,5 +1,5 @@
 // ─── Pocket form ──────────────────────────────────────────────────────────────
-import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList } from './shared'
+import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { useState } from 'react'
 import { useToolStore, type CuttingDirection } from '../../store/toolStore'
@@ -323,17 +323,17 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
       {nested && (
         <CheckRow id="pocket-invert" checked={form.invert} onChange={(v) => up('invert', v)} label="Invert Pocket" />
       )}
-      <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)}
         // Both tools go to the bottom, and the finishing one is usually the shorter.
         maxDepthMM={selectedTool && Math.min(selectedTool.maxDepthMM, finishTool?.maxDepthMM ?? Infinity)} startZMM={startZ.zMM} />
+      <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       {/* A box per tool, in cutting order — see VCarveForm. */}
       <ToolSection id="pocket-tool" title="Clearing" pickerId="pocket-tool-pick"
         picker={<ToolPicker id="pocket-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
         values={!selectedTool ? [] : [
-          stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
           { label: 'Strategy', value: strategyName(form.strategy), changed: form.strategy !== fresh.strategy && { to: strategyName(fresh.strategy), reset: () => handleStrategyChange(fresh.strategy) } },
           { label: adaptiveStrategy ? 'Engagement' : 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
+          stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
           ...(hasAngle ? [{
             label: 'Angle', value: autoPassAngle ? 'Auto' : `${form.passAngleDeg}°`,
             changed: form.strategy === 'hybrid' ? toDefault('autoAngle', () => 'Auto') : toDefault('passAngleDeg', (v) => `${v}°`),
@@ -342,25 +342,17 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
           ...(adaptiveStrategy ? [] : [{ label: 'Ramp In', value: onOff(form.rampIn), changed: toDefault('rampIn', onOff) }]),
           directionValue(form.direction, toDefault('direction', capital)),
         ]}>
-        <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)}
-          autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
         {/* 'hybrid' is shown as "Auto" — it picks per area: raster the open ground, contour
             around islands, adaptive on the junctions between them. Listed first as the one to
             reach for by default.
             'adaptive' is FreeCAD's Adaptive2d algorithm (cam/adaptiveFC).
             The ids are what saved projects store, so they stay as they are. */}
         <ToggleRow wrap label="Strategy" options={['hybrid', 'raster', 'contour', 'morph', 'adaptive'] as PocketStrategy[]} value={form.strategy} onChange={handleStrategyChange} labels={STRATEGY_LABELS} />
-        <div>
-          <label htmlFor="pocket-f1" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-            {adaptiveStrategy ? 'Engagement' : 'Stepover'} <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.stepoverPercent}%</span>
-          </label>
-          <input id="pocket-f1"
-            type="range" min={adaptiveStrategy ? 5 : 10} max={adaptiveStrategy ? 60 : 90} step={5}
-            value={form.stepoverPercent}
-            onChange={(e) => up('stepoverPercent', parseInt(e.target.value))}
-            className="w-full accent-blue-500"
-          />
-        </div>
+        <StepoverField id="pocket-f1" label={adaptiveStrategy ? 'Engagement' : 'Stepover'} percent={form.stepoverPercent}
+          onPercent={(v) => up('stepoverPercent', v)} minPct={adaptiveStrategy ? 5 : 10} maxPct={adaptiveStrategy ? 60 : 90}
+          toolDiaMM={selectedTool?.diameterMM} />
+        <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)}
+          autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
         {/* Pass angle — the raster strategy, and Auto where it drives the raster sub-areas.
             Auto picks the angle per area that makes its passes longest; pin it when the cut
             direction matters for its own sake (grain, for instance). */}
@@ -414,10 +406,10 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
             { value: FINISH_SELF, label: 'Same tool — no tool change' },
           ]} />}
         values={!finishTool ? [] : [
-          stepDownValue({ valueMM: form.finishStepDownMM, manual: form.finishStepDownManual, autoMM: finishStepMM, freshMM: seedStepDownMM(finishTool), units, onManual: (v) => up('finishStepDownManual', v), onStep: (v) => up('finishStepDownMM', v) }),
           { label: 'Floor', value: form.finishFloor ? mm2(form.floorStockMM) : 'Off', changed: form.finishFloor && { to: 'Off', reset: () => { up('finishFloor', false); up('floorStockMM', fresh.floorStockMM) } } },
           { label: 'Walls', value: mm2(form.wallStockMM), changed: toDefault('wallStockMM', mm2) },
           { label: 'Stepover', value: `${form.finishStepoverPercent}%`, changed: toDefault('finishStepoverPercent', (v) => `${v}%`) },
+          stepDownValue({ valueMM: form.finishStepDownMM, manual: form.finishStepDownManual, autoMM: finishStepMM, freshMM: seedStepDownMM(finishTool), units, onManual: (v) => up('finishStepDownManual', v), onStep: (v) => up('finishStepDownMM', v) }),
           { label: 'Spring Pass', value: onOff(form.springPass), changed: toDefault('springPass', onOff) },
           ...(form.finishFloor ? [{ label: 'Strategy', value: strategyName(form.finishStrategy), changed: toDefault('finishStrategy', strategyName) }] : []),
         ]}>
@@ -427,15 +419,10 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
             : 'Cuts the walls in one lap at full depth. A smaller tool would also reach further into the corners.'}
           {' '}An area too narrow to leave stock in gets no lap.
         </p>
+        <StepoverField id="pocket-finish-stepover" percent={form.finishStepoverPercent}
+          onPercent={(v) => up('finishStepoverPercent', v)} minPct={5} maxPct={60} toolDiaMM={finishTool?.diameterMM} />
         <StepDownField stepDownMM={form.finishStepDownMM} onStep={(v) => up('finishStepDownMM', v)}
           autoMM={finishStepMM} manual={form.finishStepDownManual} onManual={(v) => up('finishStepDownManual', v)} />
-        <div>
-          <label htmlFor="pocket-finish-stepover" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-            Stepover <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.finishStepoverPercent}%</span>
-          </label>
-          <input id="pocket-finish-stepover" type="range" min={5} max={60} step={5} value={form.finishStepoverPercent}
-            onChange={(e) => up('finishStepoverPercent', parseInt(e.target.value))} className="w-full accent-blue-500" />
-        </div>
         <div>
           <label htmlFor="pocket-wall-stock" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Leave on Walls</label>
           <LengthInput id="pocket-wall-stock" valueMM={form.wallStockMM} minMM={0.05} maxMM={3} stepMM={0.05}
