@@ -157,9 +157,9 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
     regenerateAffectedMany(targets.map((p) => p.id))
   }
 
-  const inputCls = 'flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0'
-  const labelCls = 'block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1'
-  const clearBtnCls = 'w-full py-1 rounded text-label border border-gray-400 dark:border-neutral-600 text-gray-600 dark:text-neutral-400 hover:text-red-400 hover:border-red-400 transition-colors'
+  const inputCls = 'flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0'
+  const labelCls = 'block text-label text-secondary uppercase tracking-wider mb-1'
+  const clearBtnCls = 'w-full py-1 rounded text-label border border-strong text-secondary hover:text-danger hover:border-red-400 transition-colors'
   const lineCount = bridges?.lines.length ?? 0
   // The strips holding the SELECTED parts — what the remove button takes, as it takes only
   // the selected paths' tabs. A chip selects its own paths, so it removes only its own.
@@ -187,11 +187,11 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
         {singlePath ? (
           <PathChip path={singlePath} label="selected" />
         ) : targets.length > 1 ? (
-          <p className="text-body text-gray-700 dark:text-neutral-300">{targets.length} selected paths</p>
+          <p className="text-body text-secondary">{targets.length} selected paths</p>
         ) : placing ? (
-          <p className="text-body text-gray-600 dark:text-neutral-400">None selected — clicking on the canvas places them one at a time</p>
+          <p className="text-body text-secondary">None selected — clicking on the canvas places them one at a time</p>
         ) : (
-          <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1"><AlertCircle size={ICON.sm} /> Select one or more paths first, or click to place</p>
+          <p className="text-body text-warn flex items-center gap-1"><AlertCircle size={ICON.sm} /> Select one or more paths first, or click to place</p>
         )}
       </div>
       {/* Hand placement, beside the automatic one: one strip or tab per click. */}
@@ -201,13 +201,13 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
           className={[
             'w-full flex items-center justify-center gap-1.5 py-1 text-body rounded border transition-colors',
             placing
-              ? 'bg-blue-600 border-blue-500 text-white'
-              : 'bg-gray-50 dark:bg-neutral-900 border-gray-400 dark:border-neutral-700 text-gray-700 dark:text-neutral-300 hover:text-gray-900 dark:hover:text-neutral-100',
+              ? 'bg-inverse border-tint-select-fg text-on-inverse'
+              : 'bg-raised border-strong text-secondary hover:text-primary',
           ].join(' ')}>
           <MousePointerClick size={ICON.sm} />{placing ? 'Click to Place — on' : 'Click to Place'}
         </button>
         {placing && (
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+          <p className="text-label text-secondary mt-0.5">
             {form.mode === 'bridges'
               ? 'Click between two parts for a strip joining them, or on an outline facing open stock for a strip into it. Strips hold wherever the profile cuts through the stock.'
               : 'Click on an outline for a tab there.'}
@@ -224,14 +224,14 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
                 className={[
                   'flex-1 py-1 text-body rounded border transition-colors',
                   mode === m
-                    ? 'bg-blue-600 border-blue-500 text-white'
-                    : 'bg-gray-50 dark:bg-neutral-900 border-gray-400 dark:border-neutral-700 text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200',
+                    ? 'bg-inverse border-tint-select-fg text-on-inverse'
+                    : 'bg-raised border-strong text-tertiary hover:text-primary',
                 ].join(' ')}>
                 {m === 'bridges' ? 'Joined by strips' : 'Tabs on each path'}
               </button>
             ))}
           </div>
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+          <p className="text-label text-secondary mt-0.5">
             {mode === 'bridges'
               ? 'Short holding strips join each part to its neighbours, square across the gaps, so every part hangs through the others on the sheet\'s edge. A large hole\'s slug is held to its part the same way.'
               : 'Each path gets its own tabs. On a tight nest a neighbour\'s cut can sweep them away — use holding strips there.'}
@@ -258,9 +258,9 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
           <label htmlFor="tabs-length" className={labelCls}>Length</label>
           <LengthInput id="tabs-length" valueMM={form.lengthMM} minMM={0.5} stepMM={1}
             onChangeMM={(v) => up('lengthMM', v)} className={inputCls} />
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">Tab width along the path edge</p>
+          <p className="text-label text-secondary mt-0.5">Tab width along the path edge</p>
           {modelTargets > 0 && (
-            <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+            <p className="text-label text-secondary mt-0.5">
               On a 3D model the tabs go on its outline as seen from above. A 3D Profile that cuts through the stock leaves each one as a bar from the cut in to the model.
             </p>
           )}
@@ -271,13 +271,13 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
           <label htmlFor="bridge-width" className={labelCls}>Width</label>
           <LengthInput id="bridge-width" valueMM={form.bridgeWidthMM} minMM={0.5} stepMM={1}
             onChangeMM={(v) => up('bridgeWidthMM', v)} className={inputCls} />
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+          <p className="text-label text-secondary mt-0.5">
             How wide each strip is across the gap it joins{bridges ? ` — strips already placed are ${fmtLen(bridges.widthMM, units)}, and a placed one matches them` : ''}
           </p>
         </div>
       )}
       {mode === 'bridges' && (
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           {joinable === 0
             ? 'None of the selected paths is a part outline — only closed outlines not inside another are joined.'
             : `Joining ${joinable} part${joinable !== 1 ? 's' : ''}${slugHoles > 0 ? ` and holding the slug in ${slugHoles} hole${slugHoles !== 1 ? 's' : ''}` : ''}${joinable + slugHoles < targets.length ? ` — the other ${targets.length - joinable - slugHoles} selected paths (labels, small holes) are left out` : ''}. Strips hold wherever the profile cuts through the stock.`}
@@ -288,7 +288,7 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
           : `${retab ? 'Regenerate' : 'Apply'} Tabs${targets.length > 1 ? ` on ${targets.length} Paths` : ''}`} />
       {mode === 'bridges' && bridges && lineCount > 0 && (
         <div className="space-y-1">
-          <p className="text-label text-gray-600 dark:text-neutral-400">
+          <p className="text-label text-secondary">
             {lineCount} holding strip{lineCount !== 1 ? 's' : ''}, {fmtLen(bridges.widthMM, units)} wide and {fmtLen(bridges.heightMM, units)} high.
             Re-placing replaces them all.
           </p>
@@ -296,14 +296,14 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
       )}
       {mode === 'tabs' && pathTabs.length > 0 && (
         <div className="space-y-1">
-          <div className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider">
-            Current Tabs <span className="normal-case text-gray-500 dark:text-neutral-400">({pathTabs.length})</span>
+          <div className="block text-label text-secondary uppercase tracking-wider">
+            Current Tabs <span className="normal-case text-tertiary">({pathTabs.length})</span>
           </div>
           {pathTabs.map((tab, i) => (
-            <div key={tab.id} className="flex items-center gap-1.5 text-body text-gray-700 dark:text-neutral-300 bg-gray-50 dark:bg-neutral-900 rounded px-2 py-1">
+            <div key={tab.id} className="flex items-center gap-1.5 text-body text-secondary bg-raised rounded px-2 py-1">
               <span className="flex-1">Tab {i + 1} — {(tab.t * 100).toFixed(0)}% along path</span>
               <button onClick={() => handleDelete(tab.id)}
-                className="p-0.5 rounded hover:bg-red-900/40 text-gray-600 dark:text-neutral-400 hover:text-red-400 transition-colors flex-shrink-0">
+                className="p-0.5 rounded hover:bg-danger/40 text-secondary hover:text-danger transition-colors flex-shrink-0">
                 <Trash2 size={ICON.xs} />
               </button>
             </div>
@@ -312,7 +312,7 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
       )}
       {/* Several paths: no per-tab rows (hundreds of them), just the count. */}
       {!singlePath && targetTabs.length > 0 && (
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           {targetTabs.length} tab{targetTabs.length !== 1 ? 's' : ''} on {tabsOn.size} of the {targets.length} selected paths
         </p>
       )}

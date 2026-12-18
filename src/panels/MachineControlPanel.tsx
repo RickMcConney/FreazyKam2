@@ -31,12 +31,12 @@ const AXES = ['X', 'Y', 'Z']
 
 const STATE_CLASS: Record<string, string> = {
   Idle: 'bg-green-600 text-white',
-  Run: 'bg-blue-600 text-white',
-  Jog: 'bg-blue-600 text-white',
-  Home: 'bg-blue-600 text-white',
-  Hold: 'bg-amber-500 text-black',
-  Door: 'bg-amber-500 text-black',
-  Alarm: 'bg-red-600 text-white',
+  Run: 'bg-inverse text-on-inverse',
+  Jog: 'bg-inverse text-on-inverse',
+  Home: 'bg-inverse text-on-inverse',
+  Hold: 'bg-amber-500 text-primary',
+  Door: 'bg-amber-500 text-primary',
+  Alarm: 'bg-danger text-white',
 }
 
 // Pad icons nearly fill the fixed 36 px (h-9) button: a lucide arrow only draws
@@ -68,9 +68,9 @@ const XY_PAD: { dx: number; dy: number; icon: React.ReactNode }[] = [
 // more harm at 74 % than a clear channel did at 62 % — so amber says "may", not "will".
 function WifiSignal({ wifi }: { wifi: WifiStatus }) {
   const pct = wifi.signalPct
-  const [Icon, cls] = pct >= 60 ? [Wifi, 'text-green-600 dark:text-green-400']
-    : pct >= 45 ? [WifiLow, 'text-amber-600 dark:text-amber-400']
-      : [WifiOff, 'text-red-600 dark:text-red-400']
+  const [Icon, cls] = pct >= 60 ? [Wifi, 'text-ok']
+    : pct >= 45 ? [WifiLow, 'text-warn']
+      : [WifiOff, 'text-danger']
   const detail = [wifi.ssid, wifi.channel ? `channel ${wifi.channel}` : '', `${Math.round(wifi.rssiDbm)} dBm`].filter(Boolean).join(' · ')
   return (
     <span className={`flex items-center gap-1 text-xs tabular-nums flex-shrink-0 ${cls}`}
@@ -80,12 +80,12 @@ function WifiSignal({ wifi }: { wifi: WifiStatus }) {
   )
 }
 
-const sectionCls = 'rounded-lg border border-gray-300 dark:border-neutral-700 bg-gray-100 dark:bg-neutral-800'
-const headCls = 'px-3 py-1.5 border-b border-gray-300 dark:border-neutral-700 text-label font-semibold uppercase tracking-wider text-gray-600 dark:text-neutral-400'
-const padBtnCls = 'flex items-center justify-center h-9 rounded border border-gray-400 dark:border-neutral-600 text-gray-700 dark:text-neutral-200 hover:bg-gray-200 dark:hover:bg-neutral-700 disabled:opacity-40 disabled:hover:bg-transparent'
-const zStepBtnCls = 'flex-1 h-full flex items-center text-sm text-gray-700 dark:text-neutral-200 hover:bg-gray-200 dark:hover:bg-neutral-700 disabled:opacity-30 disabled:hover:bg-transparent'
-const inputCls = 'min-w-0 flex-1 px-2 py-1 rounded border border-gray-400 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-gray-800 dark:text-neutral-200 text-sm'
-const btnCls = 'px-3 py-1 rounded text-sm border border-gray-400 dark:border-neutral-600 text-gray-700 dark:text-neutral-200 hover:bg-gray-200 dark:hover:bg-neutral-700 disabled:opacity-40'
+const sectionCls = 'rounded-lg border border-default bg-raised'
+const headCls = 'px-3 py-1.5 border-b border-default text-label font-semibold uppercase tracking-wider text-secondary'
+const padBtnCls = 'flex items-center justify-center h-9 rounded border border-strong text-secondary hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent'
+const zStepBtnCls = 'flex-1 h-full flex items-center text-sm text-secondary hover:bg-hover disabled:opacity-30 disabled:hover:bg-transparent'
+const inputCls = 'min-w-0 flex-1 px-2 py-1 rounded border border-strong bg-panel text-primary text-sm'
+const btnCls = 'px-3 py-1 rounded text-sm border border-strong text-secondary hover:bg-hover disabled:opacity-40'
 
 export default function MachineControlPanel() {
   const m = useMachineStore()
@@ -154,7 +154,7 @@ export default function MachineControlPanel() {
   }
 
   return (
-    <div className="flex h-full gap-3 p-3 bg-gray-50 dark:bg-neutral-900 text-sm">
+    <div className="flex h-full gap-3 p-3 bg-raised text-sm">
       {setupOpen && <RelaySetupDialog address={m.address} onClose={() => setSetupOpen(false)} />}
       <div className="w-[22rem] flex-shrink-0 space-y-2 overflow-y-auto">
         {/* STOP lives in the Go to panel now (StopButton), at its bottom-left corner. */}
@@ -162,7 +162,7 @@ export default function MachineControlPanel() {
             without scrolling; it opens again by itself when the link is lost. */}
         <section className={sectionCls}>
           <div className={`${headCls} flex items-center gap-2`}>
-            <button className="flex-1 min-w-0 flex items-center gap-1 text-left uppercase tracking-wider hover:text-gray-800 dark:hover:text-neutral-200"
+            <button className="flex-1 min-w-0 flex items-center gap-1 text-left uppercase tracking-wider hover:text-primary"
               onClick={() => setConnOpen(!connOpen)}
               title={connOpen ? 'Collapse to one line' : `Show the address and Disconnect${m.info?.firmware ? ` — ${m.info.firmware}` : ''}`}>
               {connOpen ? <ChevronDown size={ICON.xs} /> : <ChevronRight size={ICON.xs} />}
@@ -179,7 +179,7 @@ export default function MachineControlPanel() {
               </span>
             )}
             {connOpen && (
-              <button className="normal-case tracking-normal font-normal hover:text-gray-800 dark:hover:text-neutral-200 hover:underline"
+              <button className="normal-case tracking-normal font-normal hover:text-primary hover:underline"
                 onClick={() => setSetupOpen(true)} title="How to put the relay on the controller (once per controller)">
                 Set up…
               </button>
@@ -204,20 +204,20 @@ export default function MachineControlPanel() {
                 way to get it is on show whenever there is no link — not only after a
                 failed Connect, and not only behind the small "Set up…" in the header. */}
             {m.link === 'disconnected' && (
-              <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-neutral-400">
+              <div className="flex items-center gap-2 text-xs text-secondary">
                 <span>First time on this controller?</span>
-                <button className="inline-flex items-center gap-1 text-blue-600 dark:text-sky-400 hover:underline"
+                <button className="inline-flex items-center gap-1 text-tint-select-fg hover:underline"
                   onClick={() => downloadRelay()} title={`Download the relay, already named ${RELAY_FILE_NAME}, to copy onto the controller's flash (FluidNC v4+; for v3 see How to install)`}>
                   <Download size={ICON.xs} /> Download {RELAY_FILE_NAME}
                 </button>
                 <span>·</span>
-                <button className="text-blue-600 dark:text-sky-400 hover:underline" onClick={() => setSetupOpen(true)}>
+                <button className="text-tint-select-fg hover:underline" onClick={() => setSetupOpen(true)}>
                   How to install
                 </button>
               </div>
             )}
             {m.error && (
-              <p className="text-red-600 dark:text-red-400">
+              <p className="text-danger">
                 {m.error}
                 {m.relayMissing && (
                   <> {' '}<button className="underline font-semibold" onClick={() => setSetupOpen(true)}>Set up the relay</button></>
@@ -229,7 +229,7 @@ export default function MachineControlPanel() {
                 <span className={`px-2 py-0.5 rounded text-xs font-semibold ${STATE_CLASS[p.state] && connected ? STATE_CLASS[p.state] : 'bg-gray-300 dark:bg-neutral-600 text-gray-700 dark:text-neutral-200'}`}>
                   {state}
                 </span>
-                {m.info?.firmware && <span className="text-xs text-gray-600 dark:text-neutral-400 truncate">{m.info.firmware}</span>}
+                {m.info?.firmware && <span className="text-xs text-secondary truncate">{m.info.firmware}</span>}
                 {connected && m.wifi && <WifiSignal wifi={m.wifi} />}
                 {connected && p.state === 'Alarm' && (
                   <button className={`${btnCls} ml-auto py-0.5 text-xs`} onClick={() => m.command('$X')} title="Clear the alarm ($X)">Unlock</button>
@@ -237,7 +237,7 @@ export default function MachineControlPanel() {
               </div>
             ) : connected && p.state === 'Alarm' && (
               <div className="flex items-center gap-2">
-                <span className="text-xs text-red-600 dark:text-red-400">In Alarm</span>
+                <span className="text-xs text-danger">In Alarm</span>
                 <button className={`${btnCls} ml-auto py-0.5 text-xs`} onClick={() => m.command('$X')} title="Clear the alarm ($X)">Unlock</button>
               </div>
             )}
@@ -248,7 +248,7 @@ export default function MachineControlPanel() {
           <div className={headCls}>Position</div>
           <div className="px-3 py-2">
             <table className={`w-full tabular-nums ${connected ? '' : 'opacity-40'}`}>
-              <thead className="text-xs text-gray-600 dark:text-neutral-400">
+              <thead className="text-xs text-secondary">
                 <tr>
                   <th />
                   <th className="text-right font-normal">Work ({units})</th>
@@ -258,7 +258,7 @@ export default function MachineControlPanel() {
               <tbody>
                 {AXES.map((a, i) => (
                   <tr key={a}>
-                    <td className="text-lg font-semibold text-gray-700 dark:text-neutral-200">{a}</td>
+                    <td className="text-lg font-semibold text-secondary">{a}</td>
                     {/* Not zeroed on this connection: the number is the controller's stored
                         offset, which may no longer be where the stock is — shown, since
                         homing can make it good again, but dimmed so it is not read as one. */}
@@ -266,7 +266,7 @@ export default function MachineControlPanel() {
                       title={m.zeroed[a.toLowerCase() as Axis] ? undefined : `${a} is not zeroed on this connection — the controller's stored work offset, not checked against the stock. Zero ${a} or home to trust it.`}>
                       {len(p.wpos[i])}
                     </td>
-                    <td className="text-right font-mono text-gray-600 dark:text-neutral-400">{len(p.mpos[i])}</td>
+                    <td className="text-right font-mono text-secondary">{len(p.mpos[i])}</td>
                   </tr>
                 ))}
               </tbody>
@@ -281,7 +281,7 @@ export default function MachineControlPanel() {
               <div className="grid grid-cols-3 gap-1 flex-1">
                 {XY_PAD.map(({ dx, dy, icon }) => {
                   if (dx === 0 && dy === 0) return (
-                    <button key="cancel" className={`${padBtnCls} text-red-600 dark:text-red-400`}
+                    <button key="cancel" className={`${padBtnCls} text-danger`}
                       onClick={m.jogCancel} disabled={!connected} title="Stop jogging">
                       <OctagonX size={JOG_ICON} strokeWidth={JOG_STROKE} />
                     </button>
@@ -300,7 +300,7 @@ export default function MachineControlPanel() {
                         + (inStock ? ' — the tool is below the stock surface, so this jog will cut' : '')}>
                       {icon}
                       {axisTag && (
-                        <span className="absolute top-0.5 left-1 text-[13px] font-bold leading-none text-gray-900 dark:text-neutral-100">{axisTag}</span>
+                        <span className="absolute top-0.5 left-1 text-[13px] font-bold leading-none text-primary">{axisTag}</span>
                       )}
                     </button>
                   )
@@ -312,20 +312,20 @@ export default function MachineControlPanel() {
                 </button>
                 {/* Z's own step, so the big XY step that crosses the stock is never
                     the one Z− plunges by. */}
-                <div className="flex flex-col items-center justify-center h-9 leading-none text-gray-600 dark:text-neutral-400"
+                <div className="flex flex-col items-center justify-center h-9 leading-none text-secondary"
                   role="group" aria-label="Z jog step">
                   <span className="text-[10px] mb-0.5">Z step</span>
                   {/* Sideways on purpose: up/down marks here, between Z+ and Z−, would read as jogs. */}
                   {/* Each half is its button, so the target runs to the middle; the
                       value sits over the seam and lets clicks through. */}
-                  <div className="relative flex w-full h-5 rounded border border-gray-400 dark:border-neutral-600 overflow-hidden">
+                  <div className="relative flex w-full h-5 rounded border border-strong overflow-hidden">
                     <button className={`${zStepBtnCls} justify-start pl-1`} onClick={() => m.setJogStepIndexZ(stepZIndex - 1)} disabled={stepZIndex === 0}
                       title={stepZIndex === 0 ? 'Smallest Z step' : `Smaller Z step (${stepLabel(stepsZ[stepZIndex - 1])} ${units})`}
                       aria-label="Smaller Z step">−</button>
                     <button className={`${zStepBtnCls} justify-end pr-1`} onClick={() => m.setJogStepIndexZ(stepZIndex + 1)} disabled={stepZIndex === stepsZ.length - 1}
                       title={stepZIndex === stepsZ.length - 1 ? 'Largest Z step' : `Larger Z step (${stepLabel(stepsZ[stepZIndex + 1])} ${units})`}
                       aria-label="Larger Z step">+</button>
-                    <span className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-semibold tabular-nums text-gray-800 dark:text-neutral-100">
+                    <span className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-semibold tabular-nums text-primary">
                       {stepLabel(stepZMM)}
                     </span>
                   </div>
@@ -339,7 +339,7 @@ export default function MachineControlPanel() {
             </div>
 
             {/* The XY step. Z has its own, in the Z column's middle slot. */}
-            <div className="flex items-center gap-1 text-xs text-gray-600 dark:text-neutral-400" role="radiogroup" aria-label="XY jog step">
+            <div className="flex items-center gap-1 text-xs text-secondary" role="radiogroup" aria-label="XY jog step">
               <span className="w-5">XY</span>
               {steps.map((st, i) => (
                 <button key={i} role="radio" aria-checked={i === m.jogStepIndex}
@@ -353,7 +353,7 @@ export default function MachineControlPanel() {
               <span className="pl-1">{units}</span>
             </div>
 
-            <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-1.5 text-xs text-gray-600 dark:text-neutral-400"
+            <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-1.5 text-xs text-secondary"
               title={`Jog feeds, ${feedUnit}`}>
               <span>XY</span>
               <NumericInput value={feedFromMM(m.jogFeedXY, units, ft)} min={0} unit={feedUnit} title={`XY jog feed (${feedUnit}). ${NUMERIC_HINT}`}
@@ -375,7 +375,7 @@ export default function MachineControlPanel() {
         <div className={`${headCls} flex items-center`}>
           <span className="flex-1">Go to</span>
           {/* Turn the map to match the table as seen from where you sit. */}
-          <button className="flex items-center gap-1 normal-case tracking-normal font-normal hover:text-gray-800 dark:hover:text-neutral-200"
+          <button className="flex items-center gap-1 normal-case tracking-normal font-normal hover:text-primary"
             onClick={m.rotateMap}
             title="Turn the map a quarter-turn clockwise, to match the table as you see it from where you sit. Positions and clicks are unchanged">
             <RotateCw size={ICON.xs} /> Rotate · {m.mapRotation}°
@@ -397,11 +397,11 @@ export default function MachineControlPanel() {
       <section className={`${sectionCls} flex-[2] min-h-0 flex flex-col`}>
         <div className={`${headCls} flex items-center`}>
           <span className="flex-1">Console</span>
-          <button className="normal-case tracking-normal font-normal hover:text-gray-800 dark:hover:text-neutral-200" onClick={m.clearLog}>Clear</button>
+          <button className="normal-case tracking-normal font-normal hover:text-primary" onClick={m.clearLog}>Clear</button>
         </div>
         <div
           ref={logRef}
-          className="flex-1 min-h-0 overflow-y-auto m-2 mb-0 rounded bg-white dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 px-2 py-1 font-mono text-xs text-gray-700 dark:text-neutral-300 whitespace-pre-wrap"
+          className="flex-1 min-h-0 overflow-y-auto m-2 mb-0 rounded bg-panel border border-default px-2 py-1 font-mono text-xs text-secondary whitespace-pre-wrap"
         >
           {/* Button actions (realtime control bytes) are set apart from what was typed
               or sent as a line, so nobody tries to type "Feed override +10 %" back in. */}

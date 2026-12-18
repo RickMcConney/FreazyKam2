@@ -116,7 +116,7 @@ const FEATURES = [
 
 function Kbd({ children }: { children: string }) {
   return (
-    <kbd className="inline-block px-1.5 py-0.5 rounded text-xs font-mono bg-gray-100 dark:bg-neutral-700 border border-gray-300 dark:border-neutral-600 text-gray-800 dark:text-neutral-200">
+    <kbd className="inline-block px-1.5 py-0.5 rounded text-xs font-mono bg-raised border border-default text-primary">
       {children}
     </kbd>
   )
@@ -132,12 +132,12 @@ export default function HelpPanel() {
       onClick={() => setHelpOpen(false)}
     >
       <div
-        className="bg-white dark:bg-neutral-800 rounded-lg shadow-2xl border border-gray-200 dark:border-neutral-700 w-[680px] max-h-[80vh] flex flex-col"
+        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[680px] max-h-[80vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-neutral-700 flex-shrink-0">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-neutral-100">FreazyKam Help</h2>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-subtle flex-shrink-0">
+          <h2 className="text-base font-semibold text-primary">FreazyKam Help</h2>
           <div className="flex items-center gap-4">
             {/* This panel is the quick reference; the way in to everything longer is the
                 help site (help/*.md, served at /help/) — tutorials, how-to, reference and
@@ -146,14 +146,14 @@ export default function HelpPanel() {
               href="/help/"
               target="_blank"
               rel="noopener"
-              className="flex items-center gap-1.5 text-sm text-blue-600 dark:text-blue-400 hover:underline"
+              className="flex items-center gap-1.5 text-sm text-tint-select-fg hover:underline"
             >
               <BookOpen size={15} />
               Help &amp; how-to
             </a>
             <button
               onClick={() => setHelpOpen(false)}
-              className="text-gray-600 hover:text-gray-800 dark:hover:text-neutral-200 transition-colors"
+              className="text-secondary hover:text-primary transition-colors"
             >
               <X size={18} />
             </button>
@@ -165,13 +165,13 @@ export default function HelpPanel() {
 
           {/* Keyboard shortcuts */}
           <section>
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-neutral-300 mb-3 uppercase tracking-wide">
+            <h3 className="text-sm font-semibold text-secondary mb-3 uppercase tracking-wide">
               Keyboard Shortcuts
             </h3>
             <div className="grid grid-cols-2 gap-x-8 gap-y-5">
               {SHORTCUTS.map((section) => (
                 <div key={section.title}>
-                  <div className="text-xs font-medium text-gray-600 dark:text-neutral-400 mb-1.5">{section.title}</div>
+                  <div className="text-xs font-medium text-secondary mb-1.5">{section.title}</div>
                   <table className="w-full text-sm">
                     <tbody>
                       {section.rows.map((row) => (
@@ -181,7 +181,7 @@ export default function HelpPanel() {
                               {row.keys.map((k) => <Kbd key={k}>{k}</Kbd>)}
                             </span>
                           </td>
-                          <td className="pb-1 text-gray-600 dark:text-neutral-400">{row.desc}</td>
+                          <td className="pb-1 text-secondary">{row.desc}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -193,23 +193,23 @@ export default function HelpPanel() {
 
           {/* Feature overview */}
           <section>
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-neutral-300 mb-3 uppercase tracking-wide">
+            <h3 className="text-sm font-semibold text-secondary mb-3 uppercase tracking-wide">
               Features
             </h3>
             <div className="grid grid-cols-2 gap-x-8 gap-y-3">
               {FEATURES.map((f) => (
                 <div key={f.title}>
-                  <div className="text-sm font-medium text-gray-800 dark:text-neutral-200 mb-0.5">{f.title}</div>
-                  <div className="text-xs text-gray-500 dark:text-neutral-400 leading-relaxed">{f.desc}</div>
+                  <div className="text-sm font-medium text-primary mb-0.5">{f.title}</div>
+                  <div className="text-xs text-tertiary leading-relaxed">{f.desc}</div>
                 </div>
               ))}
             </div>
           </section>
 
           {/* Coordinate system note */}
-          <section className="bg-gray-50 dark:bg-neutral-700/40 rounded-md px-4 py-3">
-            <div className="text-xs font-medium text-gray-600 dark:text-neutral-300 mb-1">Coordinate system</div>
-            <p className="text-xs text-gray-500 dark:text-neutral-400 leading-relaxed">
+          <section className="bg-raised rounded-md px-4 py-3">
+            <div className="text-xs font-medium text-secondary mb-1">Coordinate system</div>
+            <p className="text-xs text-tertiary leading-relaxed">
               All dimensions are in CNC space (mm, Y-up, origin at stock bottom-left by default).
               The canvas applies a Y-flip so positive Y appears upward on screen, matching conventional
               CAD orientation. If your machine&apos;s axes run another way (X away from you, say), set

@@ -55,8 +55,8 @@ function ToolbarButton({
         'flex items-center justify-center w-8 h-8 rounded transition-colors',
         'disabled:opacity-40 disabled:cursor-not-allowed',
         active
-          ? 'bg-blue-600 text-white hover:bg-blue-500'
-          : 'text-gray-600 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200 hover:bg-gray-300 dark:hover:bg-neutral-600',
+          ? 'bg-inverse text-on-inverse hover:bg-inverse'
+          : 'text-secondary hover:text-primary hover:bg-hover',
       ].join(' ')}
     >
       {icon}
@@ -65,7 +65,7 @@ function ToolbarButton({
 }
 
 function Sep() {
-  return <div className="w-px h-5 bg-gray-300 dark:bg-neutral-600 mx-1" />
+  return <div className="w-px h-5 bg-hover mx-1" />
 }
 
 // A two-position pill: `right` says which half is lit.
@@ -78,10 +78,10 @@ function PillToggle({ left, rightLabel, right, title, onClick, width, help }: {
       {...helpAttr(help)}
       title={title}
       onClick={onClick}
-      className={`relative flex items-center cursor-pointer select-none rounded-full h-7 ${width} bg-gray-300 dark:bg-neutral-700 flex-shrink-0`}
+      className={`relative flex items-center cursor-pointer select-none rounded-full h-7 ${width} bg-hover flex-shrink-0`}
     >
       <div
-        className="absolute top-0.5 bottom-0.5 rounded-full bg-blue-600 transition-transform duration-150 ease-in-out"
+        className="absolute top-0.5 bottom-0.5 rounded-full bg-inverse transition-transform duration-150 ease-in-out"
         style={{
           left: 2,
           width: 'calc(50% - 2px)',
@@ -156,7 +156,7 @@ function ProjectNameEditor() {
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={onKeyDown}
-        className="ml-3 text-sm bg-gray-300 dark:bg-neutral-700 text-gray-900 dark:text-neutral-100 rounded px-2 py-0.5 w-52 focus:outline-none focus:ring-1 focus:ring-blue-500"
+        className="ml-3 text-sm bg-hover text-primary rounded px-2 py-0.5 w-52 focus:outline-none focus:ring-1 focus:ring-tint-select-fg"
         autoFocus
       />
     )
@@ -167,7 +167,7 @@ function ProjectNameEditor() {
       {...helpAttr('project-file')}
       onClick={startEdit}
       title="Click to rename project"
-      className="ml-3 text-gray-700 dark:text-neutral-300 text-sm truncate max-w-52 hover:text-gray-900 dark:hover:text-neutral-100 hover:underline text-left"
+      className="ml-3 text-secondary text-sm truncate max-w-52 hover:text-primary hover:underline text-left"
     >
       {name}
     </button>
@@ -250,7 +250,7 @@ export default function Toolbar() {
 
 
   return (
-    <header className="h-10 bg-gray-200 dark:bg-neutral-800 border-b border-gray-300 dark:border-neutral-700 flex items-center px-2 gap-0.5 flex-shrink-0 select-none">
+    <header className="h-10 bg-hover border-b border-default flex items-center px-2 gap-0.5 flex-shrink-0 select-none">
 
       {/* File */}
       <div style={{ display: 'flex', gap: '12px' }}>
@@ -316,14 +316,14 @@ export default function Toolbar() {
 
         {simOpen ? (
           <ToolbarButton
-            icon={<CircleStop size={ICON.md} className="text-red-600 dark:text-red-400" />}
+            icon={<CircleStop size={ICON.md} className="text-danger" />}
             label="Stop simulation"
             help="simulate"
             onClick={closeSimulation}
           />
         ) : (
           <ToolbarButton
-            icon={<SimulateIcon size={ICON.md} className={hasToolpaths ? 'text-green-600 dark:text-green-400' : undefined} />}
+            icon={<SimulateIcon size={ICON.md} className={hasToolpaths ? 'text-ok' : undefined} />}
             label={hasToolpaths ? 'Simulate G-code' : 'Simulate G-code (no toolpaths)'}
             help="simulate"
             onClick={handleSimulate}

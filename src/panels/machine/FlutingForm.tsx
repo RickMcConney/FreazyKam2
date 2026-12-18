@@ -100,7 +100,7 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
         stepManual={form.stepDownManual} onStepManual={(v) => up('stepDownManual', v)}
         maxDepthMM={selectedTool?.maxDepthMM} tool={selectedTool} />
       {selectedTool && (
-        <p className="text-label text-gray-600 dark:text-neutral-400 -mt-1">
+        <p className="text-label text-secondary -mt-1">
           Groove {fmtLen(widestMM, units)} wide at full depth
         </p>
       )}

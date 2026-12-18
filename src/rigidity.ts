@@ -6,9 +6,9 @@ import { Snail, Turtle, Rabbit, Zap, Rocket, type LucideIcon } from 'lucide-reac
 export const RIGIDITY_INFO: Record<number, { label: string; Icon: LucideIcon; color: string }> = {
   1: { label: 'Hobby',      Icon: Snail,  color: 'text-emerald-500' },
   2: { label: 'Light hobby', Icon: Turtle, color: 'text-lime-500' },
-  3: { label: 'Prosumer',   Icon: Rabbit, color: 'text-amber-500' },
+  3: { label: 'Prosumer',   Icon: Rabbit, color: 'text-warn' },
   4: { label: 'Heavy',      Icon: Zap,    color: 'text-orange-500' },
-  5: { label: 'Commercial', Icon: Rocket, color: 'text-red-500' },
+  5: { label: 'Commercial', Icon: Rocket, color: 'text-danger' },
 }
 
 export const rigidityInfo = (level: number) => RIGIDITY_INFO[level] ?? RIGIDITY_INFO[3]

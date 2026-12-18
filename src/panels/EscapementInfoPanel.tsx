@@ -29,10 +29,10 @@ import { useDraggablePanel } from './useDraggablePanel'
 const INITIAL_POS = { left: 340, bottom: 120 }
 
 const TONE_CLASS: Record<Tone, string> = {
-  plain: 'text-gray-600 dark:text-neutral-300',
-  note: 'text-blue-500 dark:text-blue-400',
+  plain: 'text-secondary',
+  note: 'text-tint-select-fg',
   warn: 'text-yellow-600 dark:text-yellow-500',
-  error: 'text-red-600 dark:text-red-400 font-medium',
+  error: 'text-danger font-medium',
 }
 
 export default function EscapementInfoPanel() {
@@ -88,19 +88,19 @@ export default function EscapementInfoPanel() {
       /* Wide enough that every stat sits on ONE line — the longest is the span /
          arbors / pallet-radius row, about 75 characters. The red warnings are
          sentences and are meant to wrap. */
-      className="fixed z-40 w-[44rem] max-w-[calc(100vw-2rem)] rounded-lg shadow-2xl border border-gray-300 dark:border-neutral-700 bg-gray-100 dark:bg-neutral-800"
+      className="fixed z-40 w-[44rem] max-w-[calc(100vw-2rem)] rounded-lg shadow-2xl border border-default bg-raised"
       style={panel.style}
     >
       <div
-        className="flex items-center gap-2 px-3 py-2 border-b border-gray-300 dark:border-neutral-700 cursor-move select-none touch-none"
+        className="flex items-center gap-2 px-3 py-2 border-b border-default cursor-move select-none touch-none"
         onPointerDown={panel.onHeaderPointerDown}
       >
-        <GripHorizontal size={ICON.sm} className="text-gray-600 dark:text-neutral-400" />
-        <span className="flex-1 text-sm font-semibold text-gray-700 dark:text-neutral-200">Escapement</span>
+        <GripHorizontal size={ICON.sm} className="text-secondary" />
+        <span className="flex-1 text-sm font-semibold text-secondary">Escapement</span>
         <button
           onClick={() => setOpen(false)}
           title="Close"
-          className="text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-200 transition-colors"
+          className="text-secondary hover:text-secondary transition-colors"
         >
           <X size={ICON.sm} />
         </button>

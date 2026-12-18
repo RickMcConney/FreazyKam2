@@ -126,11 +126,11 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
     <FormShell title="Corners" onClose={onClose}>
       {/* Selected path */}
       <div>
-        <div className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Path</div>
+        <div className="block text-label text-secondary uppercase tracking-wider mb-1">Path</div>
         {activePath ? (
           <PathChip path={activePath} label="selected" />
         ) : (
-          <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1">
+          <p className="text-body text-warn flex items-center gap-1">
             <AlertCircle size={ICON.sm} /> Select exactly one path on canvas
           </p>
         )}
@@ -138,7 +138,7 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
 
       {/* Corner treatment section */}
       <div>
-        <div className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Corner Treatment</div>
+        <div className="block text-label text-secondary uppercase tracking-wider mb-1">Corner Treatment</div>
         <div className="grid grid-cols-2 gap-1">
           {CORNER_TREATMENTS.map(({ type, label, desc }) => (
             <button
@@ -148,8 +148,8 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
               className={[
                 'py-1.5 px-2 rounded border text-body text-left transition-colors',
                 form.treatmentType === type
-                  ? 'border-blue-500 bg-blue-500/20 text-blue-300'
-                  : 'border-gray-400 dark:border-neutral-600 text-gray-500 dark:text-neutral-400 hover:bg-gray-100 dark:hover:bg-neutral-700',
+                  ? 'border-tint-select-fg bg-inverse/20 text-tint-select-fg'
+                  : 'border-strong text-tertiary hover:bg-hover',
               ].join(' ')}
             >
               {label}
@@ -162,7 +162,7 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
       <div>
         {form.treatmentType !== 'none' && (
           <>
-            <label htmlFor="nodeedit-f3" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+            <label htmlFor="nodeedit-f3" className="block text-label text-secondary uppercase tracking-wider mb-1">
               {form.treatmentType === 'dogbone' ? 'Tool Radius' : 'Radius'}
             </label>
             <LengthInput id="nodeedit-f3"
@@ -170,11 +170,11 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
               minMM={0.01}
               stepMM={0.5}
               onChangeMM={(v) => up('radiusMM', v)}
-              className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 font-mono focus:outline-none focus:border-blue-500"
+              className="w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary font-mono focus:outline-none focus:border-tint-select-fg"
             />
           </>
         )}
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+        <p className="text-label text-secondary mt-0.5">
           {form.treatmentType === 'none'
             ? 'Removes the treatment from the picked corners (or all corners if none are picked), restoring the original sharp corners.'
             : 'Click corner markers on the canvas to pick specific corners; with none picked, all sharp corners are treated. Treated corners (green) stay pickable — re-applying replaces their treatment. Use Undo to revert.'}
@@ -182,11 +182,11 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
       </div>
 
       {selectedCorners.length > 0 && (
-        <div className="flex items-center justify-between text-body text-gray-500 dark:text-neutral-400">
+        <div className="flex items-center justify-between text-body text-tertiary">
           <span>{selectedCorners.length} corner{selectedCorners.length === 1 ? '' : 's'} selected</span>
           <button
             onClick={clearSelectedCorners}
-            className="text-label text-blue-400 hover:text-blue-300 transition-colors"
+            className="text-label text-tint-select-fg hover:text-tint-select-fg transition-colors"
           >
             Clear
           </button>
@@ -196,7 +196,7 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
       <button
         disabled={!activePath}
         onClick={handleApply}
-        className="w-full py-1.5 rounded text-body font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-blue-600 hover:bg-blue-500 text-white"
+        className="w-full py-1.5 rounded text-body font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-inverse hover:bg-inverse text-on-inverse"
       >
         {selectedCorners.length > 0
           ? `Apply to ${selectedCorners.length} Selected Corner${selectedCorners.length === 1 ? '' : 's'}`

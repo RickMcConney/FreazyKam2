@@ -120,17 +120,17 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
       <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="troch-loop-amplitude" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Loop Amplitude</label>
+          <label htmlFor="troch-loop-amplitude" className="block text-label text-secondary uppercase tracking-wider mb-1">Loop Amplitude</label>
           <LengthInput id="troch-loop-amplitude" valueMM={form.trochRadiusMM} minMM={0.1} stepMM={0.1}
             onChangeMM={(v) => up('trochRadiusMM', v)} />
         </div>
         <div>
-          <label htmlFor="troch-step-loop" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Step / Loop</label>
+          <label htmlFor="troch-step-loop" className="block text-label text-secondary uppercase tracking-wider mb-1">Step / Loop</label>
           <LengthInput id="troch-step-loop" valueMM={form.trochStepMM} minMM={0.01} stepMM={0.05}
             onChangeMM={(v) => up('trochStepMM', v)} />
         </div>
       </div>
-      <p className="text-label text-gray-600 dark:text-neutral-400 -mt-1">
+      <p className="text-label text-secondary -mt-1">
         Cuts {fmtLen(form.trochRadiusMM * 2, units)} wide · {selectedTool ? Math.round(form.trochStepMM / selectedTool.diameterMM * 100) : '—'}% tool dia per loop
       </p>
       <CheckRow id="troch-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}

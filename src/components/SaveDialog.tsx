@@ -60,15 +60,15 @@ export default function SaveDialog() {
       onClick={closeSaveDialog}
     >
       <div
-        className="bg-white dark:bg-neutral-800 rounded-lg shadow-2xl border border-gray-200 dark:border-neutral-700 w-[420px] flex flex-col"
+        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[420px] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-neutral-700">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-neutral-100">{meta.title}</h2>
+        <div className="flex items-center justify-between px-5 py-3 border-b border-subtle">
+          <h2 className="text-base font-semibold text-primary">{meta.title}</h2>
           <button
             onClick={closeSaveDialog}
-            className="text-gray-600 hover:text-gray-800 dark:hover:text-neutral-200 transition-colors"
+            className="text-secondary hover:text-primary transition-colors"
           >
             <X size={18} />
           </button>
@@ -76,7 +76,7 @@ export default function SaveDialog() {
 
         {/* Body */}
         <div className="px-5 py-4 flex flex-col gap-2">
-          <label htmlFor="save-file-name" className="text-sm text-gray-600 dark:text-neutral-400">File name</label>
+          <label htmlFor="save-file-name" className="text-sm text-secondary">File name</label>
           <div className="flex items-center">
             <input
               id="save-file-name"
@@ -85,19 +85,19 @@ export default function SaveDialog() {
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKeyDown}
               placeholder={kind === 'drawing' ? 'drawing' : 'project'}
-              className="flex-1 text-sm bg-gray-100 dark:bg-neutral-700 text-gray-900 dark:text-neutral-100 rounded-l px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="flex-1 text-sm bg-raised text-primary rounded-l px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-tint-select-fg"
               autoFocus
             />
-            <span className="text-sm text-gray-500 dark:text-neutral-400 bg-gray-200 dark:bg-neutral-600 px-2.5 py-1.5 rounded-r border-l border-gray-300 dark:border-neutral-500">
+            <span className="text-sm text-tertiary bg-hover px-2.5 py-1.5 rounded-r border-l border-default">
               {ext}
             </span>
           </div>
           {kind === 'drawing' && (
             <>
-              <span className="text-sm text-gray-600 dark:text-neutral-400 mt-2">Format</span>
+              <span className="text-sm text-secondary mt-2">Format</span>
               <div role="radiogroup" aria-label="Format" className="flex flex-col gap-1">
                 {(Object.keys(DRAWING_FORMATS) as DrawingFormat[]).map((f) => (
-                  <label key={f} className="flex items-baseline gap-2 text-sm text-gray-900 dark:text-neutral-100 cursor-pointer">
+                  <label key={f} className="flex items-baseline gap-2 text-sm text-primary cursor-pointer">
                     <input
                       type="radio"
                       name="drawing-format"
@@ -106,12 +106,12 @@ export default function SaveDialog() {
                       onKeyDown={onKeyDown}
                     />
                     <span className="font-medium w-9">{DRAWING_FORMATS[f].label}</span>
-                    <span className="text-xs text-gray-500 dark:text-neutral-400">{DRAWING_FORMATS[f].hint}</span>
+                    <span className="text-xs text-tertiary">{DRAWING_FORMATS[f].hint}</span>
                   </label>
                 ))}
               </div>
               {going && (
-                <p className="text-xs text-gray-500 dark:text-neutral-400 mt-1">
+                <p className="text-xs text-tertiary mt-1">
                   {going.paths.length} path{going.paths.length === 1 ? '' : 's'}
                   {going.fromSelection ? ' from the selection' : ', everything visible'}, in mm
                   {going.skipped > 0 && ` — ${going.skipped} image/STL path${going.skipped > 1 ? 's' : ''} left out`}
@@ -122,17 +122,17 @@ export default function SaveDialog() {
         </div>
 
         {/* Footer */}
-        <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-200 dark:border-neutral-700">
+        <div className="flex justify-end gap-2 px-5 py-3 border-t border-subtle">
           <button
             onClick={closeSaveDialog}
-            className="px-3 py-1.5 text-sm rounded text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors"
+            className="px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={confirm}
             disabled={going?.paths.length === 0}
-            className="px-3 py-1.5 text-sm rounded bg-blue-600 hover:bg-blue-500 text-white transition-colors disabled:opacity-50 disabled:pointer-events-none"
+            className="px-3 py-1.5 text-sm rounded bg-inverse hover:bg-inverse text-on-inverse transition-colors disabled:opacity-50 disabled:pointer-events-none"
           >
             {meta.verb}
           </button>

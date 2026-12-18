@@ -251,7 +251,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
         stepManual={form.stepDownManual} onStepManual={(v) => up('stepDownManual', v)}
         maxDepthMM={selectedTool?.maxDepthMM} tool={selectedTool} startZMM={startZ.zMM} />
       {taperHint && (
-        <p className="text-label text-gray-500 dark:text-neutral-400 normal-case">{taperHint}</p>
+        <p className="text-label text-tertiary normal-case">{taperHint}</p>
       )}
       <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
       {/* Hidden for centerline: there is no side for stock to be left on, and a field that
@@ -262,7 +262,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
             label="Optimize Path" hint="one routed cut for all parts" />
           {form.sharedLines && (
             <>
-              <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+              <p className="text-label text-secondary mt-0.5">
                 One operation for the whole sheet. The cuts are joined into as few continuous
                 toolpaths as possible, carrying straight on through junctions so the machine need
                 not slow for a corner, and the tool stays down in kerf already cut instead of
@@ -276,7 +276,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
                   <>
                     <LengthInput id="profile-bridge-max" valueMM={form.bridgeMaxMM} minMM={1} maxMM={500} stepMM={1}
                       onChangeMM={(v) => up('bridgeMaxMM', v)} />
-                    <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+                    <p className="text-label text-secondary mt-0.5">
                       May cut straight across a gap between two parts, up to {fmtLen(form.bridgeMaxMM, units)},
                       when that joins two toolpaths and saves time. Never closer to a part than its own
                       cut, never through a tab, never out into free stock. Waste a bridge cuts free is
@@ -291,10 +291,10 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       )}
       {form.side !== 'centerline' && (
         <div>
-          <label htmlFor="profile-stock-allowance" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Stock Allowance</label>
+          <label htmlFor="profile-stock-allowance" className="block text-label text-secondary uppercase tracking-wider mb-1">Stock Allowance</label>
           <LengthInput id="profile-stock-allowance" valueMM={form.allowanceMM} minMM={-5} maxMM={5} stepMM={0.05}
             onChangeMM={(v) => up('allowanceMM', v)} />
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+          <p className="text-label text-secondary mt-0.5">
             {allowanceHint}
           </p>
         </div>
@@ -309,7 +309,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
             <>
               <LengthInput id="profile-finish-pass-mm" valueMM={form.finishPassMM} minMM={0.05} maxMM={3} stepMM={0.05}
                 onChangeMM={(v) => up('finishPassMM', v)} />
-              <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+              <p className="text-label text-secondary mt-0.5">
                 The depth passes stay {fmtLen(form.finishPassMM, units)} off the wall; one pass at full
                 depth then takes it off, so the wall is cut in a single light sweep with no step
                 lines. It runs after every depth pass, so a part is finished while its tabs still
@@ -332,7 +332,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
             <>
               <LengthInput id="profile-corner-tolerance" valueMM={form.cornerToleranceMM} minMM={0.01} maxMM={2} stepMM={0.05}
                 onChangeMM={(v) => up('cornerToleranceMM', v)} />
-              <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+              <p className="text-label text-secondary mt-0.5">
                 The tool is round, so an inside corner already has its radius. Rounding the
                 path lets the machine keep its feed through the corner instead of braking
                 with the spindle running. It can leave up to {fmtLen(form.cornerToleranceMM, units)} in
@@ -347,13 +347,13 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
           label="Ramp Over Tabs" hint="so the machine need not stop" />
         {form.rampTabs && (
           <>
-            <label htmlFor="profile-tab-ramp-deg" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mt-1">
-              Ramp Angle <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.tabRampDeg}°</span>
+            <label htmlFor="profile-tab-ramp-deg" className="block text-label text-secondary uppercase tracking-wider mt-1">
+              Ramp Angle <span className="text-tertiary normal-case">{form.tabRampDeg}°</span>
             </label>
             <input id="profile-tab-ramp-deg" type="range" min={5} max={45} step={1} value={form.tabRampDeg}
               onChange={(e) => up('tabRampDeg', parseInt(e.target.value))}
-              className="w-full accent-blue-500" />
-            <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+              className="w-full accent-tint-select-fg" />
+            <p className="text-label text-secondary mt-0.5">
               The tool climbs over each tab and back down while it keeps moving, instead of
               stopping to lift straight up and drop. A ramp leaves a wedge of stock at each
               tab's foot, about {fmtLen((units === 'in' ? 3.175 : 1) / Math.tan(form.tabRampDeg * Math.PI / 180), units)} long per 1{units === 'in' ? '/8"' : ' mm'} of

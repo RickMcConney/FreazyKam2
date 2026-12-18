@@ -266,7 +266,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
     <FormShell title={editOp ? `Edit Drill${editBatch.length > 1 ? ` — ${editBatch.length} paths` : ''}` : 'New Drill'} onClose={handleClose}>
       {/* Mode toggle — read-only when editing hand-placed points */}
       <div>
-        <div className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Mode</div>
+        <div className="block text-label text-secondary uppercase tracking-wider mb-1">Mode</div>
         <div className="flex gap-1">
           {(['peck', 'helical'] as const).map((m) => (
             <button key={m} onClick={() => { if (canSwitchMode && m !== form.drillMode) up('drillMode', m) }}
@@ -274,8 +274,8 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
               className={[
                 'flex-1 py-1 text-body rounded border transition-colors capitalize',
                 form.drillMode === m
-                  ? 'bg-blue-600 border-blue-500 text-white'
-                  : 'bg-gray-50 dark:bg-neutral-900 border-gray-400 dark:border-neutral-700 text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200',
+                  ? 'bg-inverse border-tint-select-fg text-on-inverse'
+                  : 'bg-raised border-strong text-tertiary hover:text-primary',
                 canSwitchMode ? '' : 'opacity-60 cursor-default',
               ].join(' ')}>
               {m === 'peck' ? 'Peck at Points' : 'Helical (Circle)'}
@@ -287,34 +287,34 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
       {/* Peck: auto-placing — just show count + clear */}
       {form.drillMode === 'peck' && (
         <div>
-          <div className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Drill Points</div>
+          <div className="block text-label text-secondary uppercase tracking-wider mb-1">Drill Points</div>
           {editOp ? (
-            <p className="text-body text-gray-700 dark:text-neutral-300 bg-gray-100 dark:bg-neutral-800 rounded px-2 py-1">
+            <p className="text-body text-secondary bg-raised rounded px-2 py-1">
               {editHoleCount} stored point{editHoleCount !== 1 ? 's' : ''}
               {editBatch.length > 1 ? ` on ${editBatch.length} paths` : ''}
             </p>
           ) : pendingDrillPoints.length > 0 ? (
             <div className="flex items-center gap-2">
-              <span className="text-body text-gray-700 dark:text-neutral-300">
+              <span className="text-body text-secondary">
                 {pendingDrillPoints.length} point{pendingDrillPoints.length !== 1 ? 's' : ''}
               </span>
-              <button onClick={clearDrillPoints} className="p-0.5 rounded hover:bg-gray-200 dark:hover:bg-neutral-700 text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300">
+              <button onClick={clearDrillPoints} className="p-0.5 rounded hover:bg-hover text-secondary hover:text-secondary">
                 <X size={ICON.xs} />
               </button>
             </div>
           ) : sessionPeckOp ? (
-            <p className="text-label text-gray-600 dark:text-neutral-400">
+            <p className="text-label text-secondary">
               {sessionPeckOp.points.length} point{sessionPeckOp.points.length !== 1 ? 's' : ''} in the generated operation — Update regenerates them, or click the canvas to start a new set.
             </p>
           ) : peckFromCircles ? (
-            <p className="text-label text-gray-600 dark:text-neutral-400">
+            <p className="text-label text-secondary">
               {holeCount} hole centre{holeCount !== 1 ? 's' : ''} from {selectedHoles.length === 1 ? selectedHoles[0].path.name : `${selectedHoles.length} selected paths`} — or click the canvas to place points instead.
             </p>
           ) : (
-            <p className="text-label text-gray-600 dark:text-neutral-400">Click on the canvas to place drill points — a click near a circle uses its centre.</p>
+            <p className="text-label text-secondary">Click on the canvas to place drill points — a click near a circle uses its centre.</p>
           )}
           {peckToolWarning && (
-            <p className="text-label text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1">
+            <p className="text-label text-warn mt-1 flex items-center gap-1">
               <AlertCircle size={ICON.xs} /> {peckToolWarning}
             </p>
           )}
@@ -324,32 +324,32 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
       {/* Helical: list all selected circles */}
       {form.drillMode === 'helical' && (
         <div>
-          <div className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-            Source Circles {!editOp && holeCount > 0 && <span className="normal-case text-gray-500 dark:text-neutral-400">
+          <div className="block text-label text-secondary uppercase tracking-wider mb-1">
+            Source Circles {!editOp && holeCount > 0 && <span className="normal-case text-tertiary">
               ({holeCount} hole{holeCount !== 1 ? 's' : ''}{selectedHoles.length > 1 ? ` on ${selectedHoles.length} paths — one operation each` : ''})
             </span>}
           </div>
           {editOp && editHoles ? (
-            <div className="text-body text-gray-800 dark:text-neutral-200 bg-gray-100 dark:bg-neutral-800 rounded px-2 py-1 space-y-0.5">
+            <div className="text-body text-primary bg-raised rounded px-2 py-1 space-y-0.5">
               <div>
                 {editHoleCount} hole{editHoleCount !== 1 ? 's' : ''}
                 {editBatch.length > 1 ? ` on ${editBatch.length} paths` : `, Ø${fmtLen(editHoles[0].radiusMM * 2, units)}`}
               </div>
               {editBatch.length === 1 && editHoles.length === 1
                 ? <div>Center: ({fmtLen(editHoles[0].cx, units, 1)}, {fmtLen(editHoles[0].cy, units, 1)})</div>
-                : <div className="text-gray-500 dark:text-neutral-400 text-label">Re-read from the source path{editBatch.length > 1 ? 's' : ''} on every regenerate.</div>}
+                : <div className="text-tertiary text-label">Re-read from the source path{editBatch.length > 1 ? 's' : ''} on every regenerate.</div>}
             </div>
           ) : selectedHoles.length > 0 ? (
             // The circles themselves are listed under the Generate button, where every form
             // keeps its path list, so the button is not pushed off the bottom by a long one.
             null
           ) : (
-            <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1">
+            <p className="text-body text-warn flex items-center gap-1">
               <AlertCircle size={ICON.sm} /> Select one or more circular paths first
             </p>
           )}
           {helicalTools.length === 0 && (
-            <p className="text-label text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1">
+            <p className="text-label text-warn mt-1 flex items-center gap-1">
               <AlertCircle size={ICON.xs} /> Helical drilling needs an end mill — add one in the Tool Library.
             </p>
           )}
@@ -382,13 +382,13 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
                 <div className="flex items-center gap-1.5">
                   {/* Cut order — the order the paths were picked in. */}
                   {selectedHoles.length > 1 && (
-                    <span className="flex-shrink-0 tabular-nums text-gray-500 dark:text-neutral-400">{hi + 1}.</span>
+                    <span className="flex-shrink-0 tabular-nums text-tertiary">{hi + 1}.</span>
                   )}
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: path.color }} />
                   {path.name}
-                  {holes.length > 1 && <span className="text-gray-500 dark:text-neutral-400 text-label">×{holes.length}</span>}
+                  {holes.length > 1 && <span className="text-tertiary text-label">×{holes.length}</span>}
                 </div>
-                <div className="text-gray-500 dark:text-neutral-400 text-label mt-0.5">
+                <div className="text-tertiary text-label mt-0.5">
                   Hole Ø {dias.length === 1 ? fmtLen(holes[0].radiusMM * 2, units) : dias.map((v) => fmtLen(v, units)).join(', ')}
                   {r0 > 0 ? ` · Toolpath Ø ${fmtLen(r0 * 2, units)}` : ' · center-drill (tool wider than hole)'}
                 </div>
@@ -425,7 +425,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
 function HoleRow({ pathId, children }: { pathId: string; children: React.ReactNode }) {
   const toggle = usePathToggle(pathId)
   return (<>
-    <div className={`text-body text-gray-800 dark:text-neutral-200 bg-gray-100 dark:bg-neutral-800 rounded px-2 py-1 ${toggle.className}`}
+    <div className={`text-body text-primary bg-raised rounded px-2 py-1 ${toggle.className}`}
       {...toggle.props}>
       {children}
     </div>

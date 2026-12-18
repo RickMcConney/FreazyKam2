@@ -60,10 +60,10 @@ export function useSessionOps() {
 export function FormShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useExcludedPathsScope()
   return (
-    <div className="border border-gray-400 dark:border-neutral-600 rounded-lg mx-3 mt-3 mb-2 overflow-hidden">
-      <div className="flex items-center justify-between px-3 py-2 bg-gray-200 dark:bg-neutral-800 border-b border-gray-300 dark:border-neutral-600">
-        <span className="text-body font-semibold text-gray-700 dark:text-neutral-300">{title}</span>
-        <button onClick={onClose} className="text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300 text-sm leading-none">✕</button>
+    <div className="border border-strong rounded-lg mx-3 mt-3 mb-2 overflow-hidden">
+      <div className="flex items-center justify-between px-3 py-2 bg-hover border-b border-default">
+        <span className="text-body font-semibold text-secondary">{title}</span>
+        <button onClick={onClose} className="text-secondary hover:text-secondary text-sm leading-none">✕</button>
       </div>
       <div className="p-3 space-y-2.5">{children}</div>
     </div>
@@ -91,19 +91,19 @@ export function PathChip({ path, label, state, index }: {
   const tone = state === 'added'
     ? 'text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/40'
     : state === 'removed' || state === 'excluded'
-      ? 'text-gray-500 dark:text-neutral-500 bg-gray-100 dark:bg-neutral-800 line-through'
-      : 'text-gray-800 dark:text-neutral-200 bg-gray-100 dark:bg-neutral-800'
+      ? 'text-tertiary bg-raised line-through'
+      : 'text-primary bg-raised'
   const toggle = usePathToggle(path.id)
   return (<>
     <div className={`text-body rounded px-2 py-1 flex items-center gap-1.5 ${tone} ${toggle.className}`}
       {...toggle.props}>
       {state && state !== 'excluded' && <span className="flex-shrink-0 no-underline">{state === 'added' ? '+' : '−'}</span>}
       {index !== undefined && (
-        <span className="flex-shrink-0 tabular-nums text-gray-500 dark:text-neutral-400 no-underline">{index}.</span>
+        <span className="flex-shrink-0 tabular-nums text-tertiary no-underline">{index}.</span>
       )}
       <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: path.color }} />
       <span className="truncate">{path.name}</span>
-      {label && <span className="text-gray-600 dark:text-neutral-400 flex-shrink-0">({label})</span>}
+      {label && <span className="text-secondary flex-shrink-0">({label})</span>}
     </div>
     <ExcludedAfter id={path.id} />
   </>)
@@ -116,7 +116,7 @@ export function PathChip({ path, label, state, index }: {
 export function PathRevisionHint({ added, removed }: { added: number; removed: number }) {
   if (added === 0 && removed === 0) {
     return (
-      <p className="text-label text-gray-600 dark:text-neutral-400 normal-case mt-1">
+      <p className="text-label text-secondary normal-case mt-1">
         Shift-click on the canvas to add or remove paths, then Regenerate.
       </p>
     )
@@ -126,7 +126,7 @@ export function PathRevisionHint({ added, removed }: { added: number; removed: n
     removed > 0 ? `${removed} removed` : '',
   ].filter(Boolean).join(', ')
   return (
-    <p className="text-label text-amber-600 dark:text-amber-400 normal-case mt-1">
+    <p className="text-label text-warn normal-case mt-1">
       {bits} — Regenerate Toolpath to apply.
     </p>
   )
@@ -176,7 +176,7 @@ export function usePathToggle(id: string): { className: string; props: React.HTM
   const ctx = useContext(PathToggleContext)
   if (!ctx) return { className: '', props: { 'data-path-id': id } }
   return {
-    className: 'cursor-pointer hover:ring-1 hover:ring-gray-400 dark:hover:ring-neutral-500',
+    className: 'cursor-pointer hover:ring-1 hover:ring-strong',
     props: {
       'data-path-id': id,
       onClick: (e) => togglePathInSelection(id, rowAbove(e.currentTarget)),
@@ -229,10 +229,10 @@ export function PathListSection({ count, toggle = false, listed, children }: {
   }, [toggle, selectedIds, entries, paths, listedKey])
   if (count === 0 && entries.length === 0) return null
   return (
-    <div className="pt-1 border-t border-gray-300 dark:border-neutral-700">
-      <div className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-        Paths{count > 1 && <span className="normal-case text-gray-500 dark:text-neutral-400"> ({count})</span>}
-        {toggle && <span className="normal-case tracking-normal text-gray-500 dark:text-neutral-400"> · click to include/exclude</span>}
+    <div className="pt-1 border-t border-default">
+      <div className="block text-label text-secondary uppercase tracking-wider mb-1">
+        Paths{count > 1 && <span className="normal-case text-tertiary"> ({count})</span>}
+        {toggle && <span className="normal-case tracking-normal text-tertiary"> · click to include/exclude</span>}
       </div>
       <PathToggleContext.Provider value={ctx}>
         <div data-path-list className="space-y-0.5 max-h-[30vh] overflow-y-auto overscroll-contain">
@@ -258,7 +258,7 @@ export function ToolSelector({ tools, value, onChange }: {
   const id = useId()
   return (
     <div>
-      <label className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1" htmlFor={id}>Tool</label>
+      <label className="block text-label text-secondary uppercase tracking-wider mb-1" htmlFor={id}>Tool</label>
       <ToolPicker id={id} tools={tools} value={value} onChange={onChange} />
     </div>
   )
@@ -275,15 +275,15 @@ export function ToggleRow<T extends string>({ label, options, value, onChange, l
   const groupId = useId()
   return (
     <div>
-      <div className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1" id={groupId}>{label}</div>
+      <div className="block text-label text-secondary uppercase tracking-wider mb-1" id={groupId}>{label}</div>
       <div className="flex gap-1" role="group" aria-labelledby={groupId}>
         {options.map((o) => (
           <button key={o} onClick={() => onChange(o)}
             className={[
               'flex-1 py-1 text-body rounded border transition-colors capitalize',
               value === o
-                ? 'bg-blue-600 border-blue-500 text-white'
-                : 'bg-gray-50 dark:bg-neutral-900 border-gray-400 dark:border-neutral-700 text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200',
+                ? 'bg-inverse border-tint-select-fg text-on-inverse'
+                : 'bg-raised border-strong text-tertiary hover:text-primary',
             ].join(' ')}>
             {labels?.[o] ?? o}
           </button>
@@ -297,7 +297,7 @@ export function ToggleRow<T extends string>({ label, options, value, onChange, l
 
 // The class every numeric field in every operation form wears. Exported so a form that
 // lays its own field out still matches the ones built from LengthInput.
-export const FIELD_CLS = 'flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0'
+export const FIELD_CLS = 'flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0'
 
 // A length field: held in mm, shown and typed in the user's chosen units.
 //
@@ -327,14 +327,14 @@ export function AutoStepField({ label, valueMM }: { label: string; valueMM: numb
   const units = useWorkpieceStore((s) => s.units)
   return (
     <div>
-      <div className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-        {label} <span className="text-blue-500 dark:text-blue-400 normal-case">(auto)</span>
+      <div className="block text-label text-secondary uppercase tracking-wider mb-1">
+        {label} <span className="text-tint-select-fg normal-case">(auto)</span>
       </div>
       <div className="flex items-center gap-1">
-        <div className="flex-1 bg-gray-100 dark:bg-neutral-800 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-500 dark:text-neutral-400 min-w-0 font-mono">
+        <div className="flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-tertiary min-w-0 font-mono">
           {lenValue(valueMM, units)}
         </div>
-        <span className="flex-shrink-0 text-label text-gray-600 dark:text-neutral-400 select-none">{units}</span>
+        <span className="flex-shrink-0 text-label text-secondary select-none">{units}</span>
       </div>
     </div>
   )
@@ -382,7 +382,7 @@ export function StartRow({ value, onChange, resolved, opId }: {
   const startId = useId()
   return (
     <div>
-      <label className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1" htmlFor={startId}>
+      <label className="block text-label text-secondary uppercase tracking-wider mb-1" htmlFor={startId}>
         Start <span className={`normal-case ${resolved.zMM < 0 ? 'text-blue-500 dark:text-blue-400' : 'text-gray-500 dark:text-neutral-400'}`}>
           Z {fmtLen(resolved.zMM, units)}
         </span>
@@ -397,7 +397,7 @@ export function StartRow({ value, onChange, resolved, opId }: {
             else if (v === 'manual') onChange({ mode: 'manual', zMM: resolved.zMM })
             else onChange({ mode: v as 'auto' | 'stock' })
           }}
-          className="flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0"
+          className="flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0"
         >
           <option value="auto">Auto (from earlier cuts)</option>
           <option value="stock">Stock top</option>
@@ -410,7 +410,7 @@ export function StartRow({ value, onChange, resolved, opId }: {
           <>
             <LengthInput valueMM={mode.zMM} maxMM={0} stepMM={0.5}
               onChangeMM={(v) => onChange({ mode: 'manual', zMM: Math.min(0, v) })}
-              className="w-20 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0"
+              className="w-20 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0"
             />
           </>
         )}
@@ -420,10 +420,10 @@ export function StartRow({ value, onChange, resolved, opId }: {
           overlapping earlier cut) vs "reaches uncut stock" (overlapping, but this cut
           extends past its edge). */}
       {mode.mode === 'auto' && (
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">{resolved.label}</p>
+        <p className="text-label text-secondary mt-0.5">{resolved.label}</p>
       )}
       {mode.mode === 'manual' && mode.zMM < 0 && (
-        <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+        <p className="text-label text-warn flex items-center gap-1 mt-0.5">
           <AlertCircle size={10} className="shrink-0" />
           Nothing checks this — over uncut stock the first pass cuts full depth.
         </p>
@@ -456,16 +456,16 @@ export function StepDownField({ label = 'Step Down', stepDownMM, onStep, autoMM,
     return (
       <div>
         <div className="flex items-center justify-between mb-1">
-          <label className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider" htmlFor={id}>
+          <label className="block text-label text-secondary uppercase tracking-wider" htmlFor={id}>
             {label}{' '}
             {manual
-              ? <span className="text-amber-600 dark:text-amber-500 normal-case">(manual)</span>
-              : <span className="text-blue-500 dark:text-blue-400 normal-case">(auto)</span>}
+              ? <span className="text-warn normal-case">(manual)</span>
+              : <span className="text-tint-select-fg normal-case">(auto)</span>}
           </label>
           {manual && (
             <button type="button" onClick={() => onManual(false)}
               title={`Back to the auto-calculated step down (${fmtLen(autoMM, units)})`}
-              className="flex items-center gap-0.5 text-label text-blue-600 dark:text-blue-400 hover:underline">
+              className="flex items-center gap-0.5 text-label text-tint-select-fg hover:underline">
               <RotateCcw size={10} /> Auto
             </button>
           )}
@@ -473,7 +473,7 @@ export function StepDownField({ label = 'Step Down', stepDownMM, onStep, autoMM,
         <LengthInput id={id} valueMM={manual ? stepDownMM : autoMM} minMM={minMM} maxMM={maxMM} stepMM={0.5}
           onChangeMM={(v) => { onStep(v); if (!manual) onManual(true) }} />
         {manual && (
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">Auto would use {fmtLen(autoMM, units)}</p>
+          <p className="text-label text-secondary mt-0.5">Auto would use {fmtLen(autoMM, units)}</p>
         )}
       </div>
     )
@@ -481,7 +481,7 @@ export function StepDownField({ label = 'Step Down', stepDownMM, onStep, autoMM,
   if (autoMM != null) return <AutoStepField label={label} valueMM={autoMM} />
   return (
     <div>
-      <label className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1" htmlFor={id}>{label}</label>
+      <label className="block text-label text-secondary uppercase tracking-wider mb-1" htmlFor={id}>{label}</label>
       <LengthInput id={id} valueMM={stepDownMM} minMM={minMM} maxMM={maxMM} stepMM={0.5} onChangeMM={onStep} />
     </div>
   )
@@ -523,16 +523,16 @@ export function DepthRow({ depthMM, stepDownMM, onDepth, onStep, stepManual = fa
   return (
     <div className="grid grid-cols-2 gap-2">
       <div>
-        <label className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1" htmlFor={depthId}>Depth</label>
+        <label className="block text-label text-secondary uppercase tracking-wider mb-1" htmlFor={depthId}>Depth</label>
         <LengthInput id={depthId} valueMM={depthMM} minMM={0.01} stepMM={0.5} onChangeMM={onDepth} />
         {depthExceeds && (
-          <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+          <p className="text-label text-warn flex items-center gap-1 mt-0.5">
             <AlertCircle size={10} className="shrink-0" />
             Exceeds tool Max Z ({fmtLen(maxDepthMM, units)})
           </p>
         )}
         {cutsPastStock && (
-          <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+          <p className="text-label text-warn flex items-center gap-1 mt-0.5">
             <AlertCircle size={10} className="shrink-0" />
             {fmtLen(pastStockMM, units)} past stock bottom ({fmtLen(thicknessMM, units)})
           </p>
@@ -566,7 +566,7 @@ export function DepthRow({ depthMM, stepDownMM, onDepth, onStep, stepManual = fa
 export function FormNotice({ msg }: { msg: string | null }) {
   if (!msg) return null
   return (
-    <p className="text-body text-amber-700 dark:text-amber-400 flex items-start gap-1.5">
+    <p className="text-body text-warn flex items-start gap-1.5">
       <AlertTriangle size={ICON.sm} className="mt-0.5 shrink-0" />{msg}
     </p>
   )
@@ -575,7 +575,7 @@ export function FormNotice({ msg }: { msg: string | null }) {
 export function FormError({ msg }: { msg: string | null }) {
   if (!msg) return null
   return (
-    <p className="text-body text-red-600 dark:text-red-400 flex items-start gap-1.5">
+    <p className="text-body text-danger flex items-start gap-1.5">
       <AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{msg}
     </p>
   )
@@ -624,12 +624,12 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
 
   const main = (
     <button onClick={onClick} disabled={disabled || generating} title={title}
-      className="relative flex-1 min-w-0 py-1.5 rounded text-body font-medium bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1.5 overflow-hidden">
+      className="relative flex-1 min-w-0 py-1.5 rounded text-body font-medium bg-inverse hover:bg-inverse text-on-inverse disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1.5 overflow-hidden">
       {/* Fill behind the label, so the button itself is the progress bar. */}
       {showBar && (
         <span
           aria-hidden
-          className="absolute inset-y-0 left-0 bg-blue-400/60 transition-[width] duration-150 ease-linear"
+          className="absolute inset-y-0 left-0 bg-tint-select-bg/60 transition-[width] duration-150 ease-linear"
           style={{ width: `${Math.round(pct * 100)}%` }}
         />
       )}
@@ -649,7 +649,7 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
       {/* Generating is not disabled-looking: it is the progress, so it stays at full colour. */}
       <div className="flex-1 min-w-0 flex [&>button:disabled]:opacity-100 [&>button:disabled]:cursor-default">{main}</div>
       <button onClick={() => { if (abortGeneration() === 0) useUIStore.getState().showStatus('Generation stopped') }} title="Stop generating — finished toolpaths are kept; the rest are left to regenerate"
-        className="shrink-0 px-2.5 py-1.5 rounded text-body font-medium bg-red-600 hover:bg-red-500 text-white transition-colors flex items-center gap-1.5">
+        className="shrink-0 px-2.5 py-1.5 rounded text-body font-medium bg-danger hover:bg-danger text-white transition-colors flex items-center gap-1.5">
         <Square size={ICON.sm} className="fill-current" />Stop
       </button>
     </div>
@@ -705,7 +705,7 @@ export function generateLabel(editing: boolean, updating: boolean): string {
 /** Shown above the form while there is nothing to cut. */
 export function NoPathBanner({ editing, closed = false }: { editing: boolean; closed?: boolean }) {
   return (
-    <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1">
+    <p className="text-body text-warn flex items-center gap-1">
       <AlertCircle size={ICON.sm} /> {editing ? 'Path not found' : closed ? 'Select a closed path first' : 'Select a path first'}
     </p>
   )
@@ -718,9 +718,9 @@ export function CheckRow({ id, checked, onChange, label, hint }: {
   return (
     <div className="flex items-center gap-2">
       <input type="checkbox" id={id} checked={checked}
-        onChange={(e) => onChange(e.target.checked)} className="accent-blue-500" />
-      <label htmlFor={id} className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer">
-        {label}{hint && <> <span className="text-gray-600 dark:text-neutral-400 normal-case">({hint})</span></>}
+        onChange={(e) => onChange(e.target.checked)} className="accent-tint-select-fg" />
+      <label htmlFor={id} className="text-body text-secondary cursor-pointer">
+        {label}{hint && <> <span className="text-secondary normal-case">({hint})</span></>}
       </label>
     </div>
   )

@@ -32,7 +32,7 @@ export default function InfoPopover({ text }: { text: string }) {
         type="button"
         aria-label="More info"
         onClick={toggle}
-        className="inline-flex text-gray-600 dark:text-neutral-400 hover:text-blue-500 dark:hover:text-blue-400 transition-colors cursor-pointer"
+        className="inline-flex text-secondary hover:text-tint-select-fg transition-colors cursor-pointer"
       >
         <Info size={ICON.xs} />
       </button>
@@ -44,10 +44,10 @@ export default function InfoPopover({ text }: { text: string }) {
           <div
             role="dialog"
             onClick={() => setOpen(false)}
-            className="fixed z-50 bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-lg shadow-2xl p-4 overflow-y-auto cursor-pointer"
+            className="fixed z-50 bg-panel border border-subtle rounded-lg shadow-2xl p-4 overflow-y-auto cursor-pointer"
             style={{ top: pos.top, left: pos.left, width: POPOVER_WIDTH, maxHeight: pos.maxHeight }}
           >
-            <p className="text-base leading-relaxed text-gray-700 dark:text-neutral-200 whitespace-pre-line">
+            <p className="text-base leading-relaxed text-secondary whitespace-pre-line">
               {text}
             </p>
           </div>

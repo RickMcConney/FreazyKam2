@@ -177,13 +177,13 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
   // read off the bit's own profile, so a taper's ball tip counts.
   const vFloorStepField = (what: string) => (
     <div>
-      <label htmlFor="vcarve-vfloor-step" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-        V-bit Stepover <span className="text-gray-500 dark:text-neutral-400 normal-case">{fmtLen(form.vFloorStepMM, units, 2)}</span>
+      <label htmlFor="vcarve-vfloor-step" className="block text-label text-secondary uppercase tracking-wider mb-1">
+        V-bit Stepover <span className="text-tertiary normal-case">{fmtLen(form.vFloorStepMM, units, 2)}</span>
       </label>
       <input id="vcarve-vfloor-step" type="range" min={V_FLOOR_STEP_MIN_MM} max={V_FLOOR_STEP_MAX_MM} step={0.05}
         value={form.vFloorStepMM}
         onChange={(e) => up('vFloorStepMM', parseFloat(e.target.value))} className="w-full" />
-      <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+      <p className="text-label text-secondary mt-0.5">
         The V-bit clears {what} in passes this far apart, leaving ridges
         {' '}{fmtLen(selectedTool ? toolProfileHeightMM(selectedTool, form.vFloorStepMM / 2) : 0, units, 2)} high. Wider is faster.
       </p>
@@ -252,19 +252,19 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
       {groups.length === 0 && <NoPathBanner editing={!!editOp} closed />}
       <ToolSelector tools={vbits} value={form.toolId} onChange={handleToolChange} />
       {(!selectedTool || !isVCutter(selectedTool)) && (
-        <p className="text-label text-amber-600 dark:text-amber-400 flex items-center gap-1">
+        <p className="text-label text-warn flex items-center gap-1">
           <AlertCircle size={ICON.xs} /> V-Carve requires a V-bit or taper tool.
         </p>
       )}
       {selectedTool && isVCutter(selectedTool) && (
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           {selectedTool.type === 'taper'
             ? `Taper: ${selectedTool.vbitAngleDeg ?? 5}° per side, Ø${fmtLen(tipDiaMM, units)} tip (set on tool)`
             : `V-bit angle: ${angleDeg}° (set on tool)`}
         </p>
       )}
       <div>
-        <label htmlFor="vcarve-clear-tool" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Clearing Tool</label>
+        <label htmlFor="vcarve-clear-tool" className="block text-label text-secondary uppercase tracking-wider mb-1">Clearing Tool</label>
         <ToolPicker id="vcarve-clear-tool" tools={endmills} value={form.clearToolId}
           onChange={(id) => {
             const t = tools.find((x) => x.id === id)
@@ -275,7 +275,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
             { value: NO_CLEAR, label: 'None — centre line only' },
             { value: CLEAR_SELF, label: 'Same V-bit — no tool change' },
           ]} />
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+        <p className="text-label text-secondary mt-0.5">
           {clearTool
             ? `Flat bottom at Max Depth: the end mill clears anything wider than ${fmtLen(flatWidthMM, units)}, then the V-bit cuts the walls.`
             : clearSelf
@@ -285,18 +285,18 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
       </div>
       <StartRow value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <div>
-        <label htmlFor="vcarve-max-depth" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Max Depth</label>
+        <label htmlFor="vcarve-max-depth" className="block text-label text-secondary uppercase tracking-wider mb-1">Max Depth</label>
         <LengthInput id="vcarve-max-depth" valueMM={form.maxDepthMM} minMM={0.1} stepMM={0.5}
           onChangeMM={(v) => up('maxDepthMM', v)} />
         {/* Reach from stock top: starting on a pocket floor adds that much to the total. */}
         {selectedTool && form.maxDepthMM - startZ.zMM > selectedTool.maxDepthMM && (
-          <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+          <p className="text-label text-warn flex items-center gap-1 mt-0.5">
             <AlertCircle size={10} className="shrink-0" />
             Exceeds tool Max Z ({fmtLen(selectedTool.maxDepthMM, units)})
           </p>
         )}
         {selectedTool && form.maxDepthMM > coneDepthMM + 1e-3 && (
-          <p className="text-label text-amber-600 dark:text-amber-500 flex items-start gap-1 mt-0.5">
+          <p className="text-label text-warn flex items-start gap-1 mt-0.5">
             <AlertCircle size={10} className="shrink-0 mt-0.5" />
             <span>
               Deeper than this bit's cone: it is at its full {fmtLen(selectedTool.diameterMM, units)} width
@@ -305,7 +305,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
             </span>
           </p>
         )}
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+        <p className="text-label text-secondary mt-0.5">
           Cuts at most {fmtLen(selectedTool ? 2 * toolRadiusAtHeight(selectedTool, form.maxDepthMM) : 0, units)} wide at full depth.
         </p>
       </div>
@@ -317,7 +317,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
           <>
             <StepDownField label="V-bit Step Down" stepDownMM={form.carveStepMM} onStep={(v) => up('carveStepMM', v)} minMM={0.1}
               autoMM={autoCarveStepMM} manual={form.carveStepManual} onManual={(v) => up('carveStepManual', v)} />
-            <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+            <p className="text-label text-secondary mt-0.5">
               {carvePassCount > 1
                 ? `Up to ${carvePassCount} passes, for deep carves in hard wood or on a light machine. Each cuts only what the last one left, so shallow parts are cut once.`
                 : 'One pass reaches Max Depth at this step down.'}
@@ -332,7 +332,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
           <>
             <LengthInput id="vcarve-finish-pass-mm" valueMM={form.carveFinishMM} minMM={0.05} maxMM={3} stepMM={0.05}
               onChangeMM={(v) => up('carveFinishMM', v)} />
-            <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+            <p className="text-label text-secondary mt-0.5">
               The carve first stops {fmtLen(form.carveFinishMM, units, 2)} short of its depth, leaving
               {' '}{fmtLen(form.carveFinishMM * Math.sin((angleDeg / 2) * (Math.PI / 180)), units, 2)} on the walls. One
               pass over the whole shape then takes that off.
@@ -347,8 +347,8 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
             autoMM={autoFeedEnabled ? effectiveStepDownMM(clearTool, form.stepDownMM, form.maxDepthMM) : null}
             manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
           <div>
-            <label htmlFor="vcarve-stepover" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-              Stepover <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.stepoverPercent}%</span>
+            <label htmlFor="vcarve-stepover" className="block text-label text-secondary uppercase tracking-wider mb-1">
+              Stepover <span className="text-tertiary normal-case">{form.stepoverPercent}%</span>
             </label>
             <input id="vcarve-stepover" type="range" min={10} max={90} step={5} value={form.stepoverPercent}
               onChange={(e) => up('stepoverPercent', parseInt(e.target.value))} className="w-full" />
@@ -356,14 +356,14 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
           <div>
             <ToggleRow label="Clearing Strategy" options={FLOOR_STRATEGIES} value={form.floorStrategy}
               onChange={(v) => up('floorStrategy', v)} />
-            <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">{FLOOR_STRATEGY_NOTES[form.floorStrategy]}</p>
+            <p className="text-label text-secondary mt-0.5">{FLOOR_STRATEGY_NOTES[form.floorStrategy]}</p>
           </div>
           <CheckRow id="vcarve-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
             label="Ramp In" hint="2× dia, 50% feed" />
           <CheckRow id="vcarve-vfloor-clear" checked={form.vFloorClear} onChange={(v) => up('vFloorClear', v)}
             label="Clear Floor with V-bit" />
           {form.vFloorClear ? vFloorStepField('floor too narrow for the end mill') : (
-            <p className="text-label text-gray-600 dark:text-neutral-400">
+            <p className="text-label text-secondary">
               The V-bit cuts the walls only. Floor narrower than the end mill, and its inside corners, are left standing between them.
             </p>
           )}

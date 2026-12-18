@@ -26,9 +26,9 @@ export function SheetPicker() {
   const label = tiling ? `Tile ${active + 1} of ${tiles}`
     : ds ? sheetName(cells[active], active, ds) : `Sheet ${active + 1} of ${count}`
   const what = tiling ? 'tile' : 'sheet'
-  const btn = 'p-1 rounded text-gray-600 dark:text-neutral-300 hover:bg-gray-200 dark:hover:bg-neutral-700 disabled:opacity-30 disabled:hover:bg-transparent'
+  const btn = 'p-1 rounded text-secondary hover:bg-hover disabled:opacity-30 disabled:hover:bg-transparent'
   return (
-    <div className="flex items-center gap-0.5 text-body text-gray-700 dark:text-neutral-300"
+    <div className="flex items-center gap-0.5 text-body text-secondary"
       title={`The ${what} Simulate plays and the machine panel runs. Export writes every ${what}.`}>
       <button className={btn} disabled={active === 0} onClick={() => setActive(active - 1)} aria-label={`Previous ${what}`}>
         <ChevronLeft size={ICON.sm} />

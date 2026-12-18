@@ -162,14 +162,14 @@ export default function GoToMap({ enabled, onStockBox }: Props) {
       >
         <g ref={groupRef} transform={`rotate(${rotation}) scale(1,-1)`}>
           <rect ref={stockRef} x={stock.minX} y={stock.minY} width={widthMM} height={heightMM}
-            fill={stockFill} className="stroke-black/40 dark:stroke-white/40" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+            fill={stockFill} className="stroke-primary/40" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
           {gridLines.xs.map((x) => (
             <line key={`x${x}`} x1={x} x2={x} y1={stock.minY} y2={stock.maxY}
-              className="stroke-black/15 dark:stroke-white/15" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              className="stroke-primary/15" strokeWidth={1} vectorEffect="non-scaling-stroke" />
           ))}
           {gridLines.ys.map((y) => (
             <line key={`y${y}`} y1={y} y2={y} x1={stock.minX} x2={stock.maxX}
-              className="stroke-black/15 dark:stroke-white/15" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              className="stroke-primary/15" strokeWidth={1} vectorEffect="non-scaling-stroke" />
           ))}
           {jobPolys.map((pts, i) => (
             <polyline key={`j${i}`} points={pts} fill="none" strokeLinejoin="round"
@@ -193,29 +193,29 @@ export default function GoToMap({ enabled, onStockBox }: Props) {
           )}
         </g>
       </svg>
-      <div className="absolute top-1 left-2 text-xs tabular-nums text-gray-600 dark:text-neutral-400 pointer-events-none">
+      <div className="absolute top-1 left-2 text-xs tabular-nums text-secondary pointer-events-none">
         {hover ? `X ${fmt(hover.x)}  Y ${fmt(hover.y)} ${units}` : `Grid ${String(Number(lenValue(step, units, 1)))} ${units}`}
       </div>
       {job && (
         <div className="absolute top-1 right-2 text-xs text-right pointer-events-none">
-          <div className="text-blue-700 dark:text-sky-400 font-mono">{job.name}</div>
+          <div className="text-tint-select-fg font-mono">{job.name}</div>
           {jb && (
-            <div className="tabular-nums text-gray-600 dark:text-neutral-400">
+            <div className="tabular-nums text-secondary">
               X {fmt(jb.minX)}…{fmt(jb.maxX)}  Y {fmt(jb.minY)}…{fmt(jb.maxY)} {units}
             </div>
           )}
-          {offStock && <div className="text-amber-700 dark:text-amber-400">Runs off the stock</div>}
+          {offStock && <div className="text-warn">Runs off the stock</div>}
         </div>
       )}
       {!job && (
         // The design is never drawn here (it is not on the machine until sent and loaded),
         // so the corner says what IS shown: nothing yet.
-        <div className="absolute top-1 right-2 text-xs text-right pointer-events-none text-gray-500 dark:text-neutral-500">
+        <div className="absolute top-1 right-2 text-xs text-right pointer-events-none text-tertiary">
           No job loaded
         </div>
       )}
       {reason && (
-        <div className="absolute bottom-1 left-2 text-xs text-amber-700 dark:text-amber-400 pointer-events-none">{reason}</div>
+        <div className="absolute bottom-1 left-2 text-xs text-warn pointer-events-none">{reason}</div>
       )}
     </div>
   )

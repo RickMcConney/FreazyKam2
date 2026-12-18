@@ -11,12 +11,12 @@ import {
 import { DEFAULT_PORT } from '../mcp/protocol'
 
 const DOT: Record<BridgeState, string> = {
-  off: 'bg-gray-400 dark:bg-neutral-500',
+  off: 'bg-gray-400 bg-hover',
   waiting: 'bg-amber-500',
   connecting: 'bg-amber-500',
   connected: 'bg-green-500',
-  replaced: 'bg-gray-400 dark:bg-neutral-500',
-  error: 'bg-red-500',
+  replaced: 'bg-gray-400 bg-hover',
+  error: 'bg-danger',
 }
 
 function stateText(state: BridgeState, detail: string | null): string {
@@ -38,7 +38,7 @@ export function McpButton() {
       <button
         title="Connect an AI assistant to this tab (MCP)"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 h-8 px-2 rounded text-sm transition-colors text-gray-600 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200 hover:bg-gray-300 dark:hover:bg-neutral-600"
+        className="flex items-center gap-1.5 h-8 px-2 rounded text-sm transition-colors text-secondary hover:text-primary hover:bg-hover"
       >
         <Plug size={ICON.md} />
         <span>MCP</span>
@@ -49,15 +49,15 @@ export function McpButton() {
   )
 }
 
-const numCls = 'flex-shrink-0 w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-semibold flex items-center justify-center'
-const codeCls = 'px-1 rounded bg-gray-100 dark:bg-neutral-900 font-mono text-[0.85em]'
-const noteCls = 'text-xs text-gray-500 dark:text-neutral-400'
+const numCls = 'flex-shrink-0 w-6 h-6 rounded-full bg-inverse text-on-inverse text-xs font-semibold flex items-center justify-center'
+const codeCls = 'px-1 rounded bg-raised font-mono text-[0.85em]'
+const noteCls = 'text-xs text-tertiary'
 
 function CopyBlock({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
   return (
     <div className="relative">
-      <pre className="p-2 pr-9 rounded bg-gray-100 dark:bg-neutral-900 font-mono text-xs whitespace-pre-wrap break-all">{text}</pre>
+      <pre className="p-2 pr-9 rounded bg-raised font-mono text-xs whitespace-pre-wrap break-all">{text}</pre>
       <button
         title="Copy"
         onClick={() => {
@@ -66,7 +66,7 @@ function CopyBlock({ text }: { text: string }) {
             setTimeout(() => setCopied(false), 1500)
           })
         }}
-        className="absolute top-1.5 right-1.5 p-1 rounded text-gray-500 hover:text-gray-800 hover:bg-gray-200 dark:hover:bg-neutral-700 dark:hover:text-neutral-200"
+        className="absolute top-1.5 right-1.5 p-1 rounded text-tertiary hover:text-primary hover:bg-hover"
       >
         {copied ? <Check size={14} /> : <Copy size={14} />}
       </button>
@@ -96,17 +96,17 @@ function McpDialog({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
       <div
-        className="bg-white dark:bg-neutral-800 rounded-lg shadow-2xl border border-gray-200 dark:border-neutral-700 w-[560px] max-h-[90vh] flex flex-col"
+        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[560px] max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-neutral-700">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-neutral-100">Connect an AI assistant (MCP)</h2>
-          <button onClick={onClose} className="text-gray-600 hover:text-gray-800 dark:hover:text-neutral-200 transition-colors">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-subtle">
+          <h2 className="text-base font-semibold text-primary">Connect an AI assistant (MCP)</h2>
+          <button onClick={onClose} className="text-secondary hover:text-primary transition-colors">
             <X size={18} />
           </button>
         </div>
 
-        <div className="px-5 py-4 overflow-y-auto space-y-4 text-sm text-gray-700 dark:text-neutral-300">
+        <div className="px-5 py-4 overflow-y-auto space-y-4 text-sm text-secondary">
           <p>
             An AI assistant that supports MCP — Claude, ChatGPT, Cursor and others — can work with
             the project open in this tab, through a small program on this computer: the FreazyKam
@@ -119,7 +119,7 @@ function McpDialog({ onClose }: { onClose: () => void }) {
             Allow AI assistants to connect to this tab
           </label>
 
-          <div className="flex items-start gap-2 p-2 rounded bg-gray-50 dark:bg-neutral-900/60">
+          <div className="flex items-start gap-2 p-2 rounded bg-raised">
             <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${DOT[state]}`} />
             <div className="flex-1 space-y-1">
               <p>{stateText(state, detail)}</p>
@@ -131,17 +131,17 @@ function McpDialog({ onClose }: { onClose: () => void }) {
               )}
             </div>
             {(state === 'replaced' || state === 'waiting' || state === 'error') && (
-              <button onClick={reconnectMcpBridge} className="px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs">
+              <button onClick={reconnectMcpBridge} className="px-2 py-0.5 rounded bg-inverse hover:bg-inverse text-on-inverse text-xs">
                 {state === 'replaced' ? 'Take over' : 'Retry now'}
               </button>
             )}
           </div>
 
-          <h3 className="font-semibold text-gray-900 dark:text-neutral-100">One-time setup</h3>
+          <h3 className="font-semibold text-primary">One-time setup</h3>
           <ol className="space-y-4">
             <li className="flex gap-3">
               <span className={numCls}>1</span>
-              <p>Install <a className="text-blue-600 dark:text-sky-400 hover:underline" href="https://nodejs.org" target="_blank" rel="noreferrer">Node.js</a> 18 or later, if you don't have it.</p>
+              <p>Install <a className="text-tint-select-fg hover:underline" href="https://nodejs.org" target="_blank" rel="noreferrer">Node.js</a> 18 or later, if you don't have it.</p>
             </li>
             <li className="flex gap-3">
               <span className={numCls}>2</span>
@@ -170,7 +170,7 @@ function McpDialog({ onClose }: { onClose: () => void }) {
             <div className="mt-2 flex items-center gap-2">
               <span>The server listens on 127.0.0.1 port</span>
               <input
-                className="w-20 px-1 py-0.5 rounded border border-gray-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-gray-800 dark:text-neutral-200"
+                className="w-20 px-1 py-0.5 rounded border border-default bg-panel text-primary"
                 value={portText}
                 inputMode="numeric"
                 onChange={(e) => setPortText(e.target.value)}

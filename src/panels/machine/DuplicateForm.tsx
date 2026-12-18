@@ -30,18 +30,18 @@ export function DuplicateForm({ onClose }: { onClose: () => void }) {
 
   return (
     <FormShell title="Duplicate" onClose={onClose}>
-      <p className="text-body text-gray-600 dark:text-neutral-400">
+      <p className="text-body text-secondary">
         Copies of the selected paths follow the mouse. Click on the canvas to place each copy —
         it snaps to the edges and corners of other parts, so copies can be butted together.
         Press Esc to finish. Shortcut: Ctrl/⌘+D.
       </p>
       {!stamping && selPaths.length === 0 && (
-        <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1">
+        <p className="text-body text-warn flex items-center gap-1">
           <AlertCircle size={ICON.sm} /> Select one or more paths to duplicate
         </p>
       )}
       {stamping && (
-        <p className="text-body text-blue-600 dark:text-blue-400">
+        <p className="text-body text-tint-select-fg">
           Placing copies of {count} path{count === 1 ? '' : 's'} — click the canvas, Esc to finish
         </p>
       )}

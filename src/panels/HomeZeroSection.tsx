@@ -13,12 +13,12 @@ import type { Axis } from '../machine/fluidnc/jog'
 // sidebar's job box) is or is not ready. Home stays with Zero because homing can bring
 // back a zero set earlier in the session, and the ✓ marks show it.
 
-const sectionCls = 'rounded-lg border border-gray-300 dark:border-neutral-700 bg-gray-100 dark:bg-neutral-800'
-const headCls = 'px-3 py-1.5 border-b border-gray-300 dark:border-neutral-700 text-label font-semibold uppercase tracking-wider text-gray-600 dark:text-neutral-400'
+const sectionCls = 'rounded-lg border border-default bg-raised'
+const headCls = 'px-3 py-1.5 border-b border-default text-label font-semibold uppercase tracking-wider text-secondary'
 // A compact number field for the probe's settings, in the display units.
-const fieldCls = 'w-full min-w-0 px-1 py-0.5 rounded border border-gray-400 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-gray-800 dark:text-neutral-200 text-xs text-right'
+const fieldCls = 'w-full min-w-0 px-1 py-0.5 rounded border border-strong bg-panel text-primary text-xs text-right'
 
-const smallBtnCls = 'flex items-center justify-center gap-1 h-7 rounded text-xs font-semibold border border-gray-400 dark:border-neutral-600 text-gray-700 dark:text-neutral-200 hover:bg-gray-200 dark:hover:bg-neutral-700 disabled:opacity-40 disabled:hover:bg-transparent'
+const smallBtnCls = 'flex items-center justify-center gap-1 h-7 rounded text-xs font-semibold border border-strong text-secondary hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent'
 
 export default function HomeZeroSection() {
   const m = useMachineStore()
@@ -43,7 +43,7 @@ export default function HomeZeroSection() {
     const feed = key === 'probeFeedMmMin' || key === 'probeSlowMmMin'
     const show = (mm: number) => (feed ? feedFromMM(mm, units, ft) : fromMM(mm, units))
     return (
-    <label className="flex items-center gap-1 text-xs text-gray-600 dark:text-neutral-400" title={title}>
+    <label className="flex items-center gap-1 text-xs text-secondary" title={title}>
       <span className="w-20 flex-shrink-0">{label}</span>
       <NumericInput value={show(m[key])} min={show(minMM)} step={step}
         onChange={(v) => m.setProbe({ [key]: feed ? feedToMM(v, units, ft) : toMM(v, units) })} className={fieldCls} title={NUMERIC_HINT} />
@@ -77,7 +77,7 @@ export default function HomeZeroSection() {
         <div className="grid grid-cols-[2.5rem_repeat(4,1fr)] items-center gap-1">
           {m.hasHoming && (
             <>
-              <span className="text-xs text-gray-600 dark:text-neutral-400">Home</span>
+              <span className="text-xs text-secondary">Home</span>
               <button className={smallBtnCls} onClick={() => m.home()} disabled={!canHome} title="Home all axes ($H)">
                 <Home size={ICON.xs} /> All
               </button>
@@ -88,7 +88,7 @@ export default function HomeZeroSection() {
               ))}
             </>
           )}
-          <span className="text-xs text-gray-600 dark:text-neutral-400">Zero</span>
+          <span className="text-xs text-secondary">Zero</span>
           <button className={smallBtnCls} onClick={() => m.zero(['x', 'y', 'z'])} disabled={!idle}
             title="Make the current position work X0 Y0 Z0">
             All
@@ -97,13 +97,13 @@ export default function HomeZeroSection() {
             <button key={a} className={smallBtnCls} onClick={() => m.zero([a])} disabled={!idle}
               title={`Make the current ${a.toUpperCase()} position work ${a.toUpperCase()}0`}>
               {a.toUpperCase()}
-              {m.zeroed[a] && <Check size={ICON.xs} className="text-green-600 dark:text-green-400" />}
+              {m.zeroed[a] && <Check size={ICON.xs} className="text-ok" />}
             </button>
           ))}
           {/* Z touch plate: its settings and any probe error sit right under it. The probe
               light is on the go-to map above STOP (ProbeLight), big enough to read from the
               machine. */}
-          <span className="text-xs text-gray-600 dark:text-neutral-400">Probe</span>
+          <span className="text-xs text-secondary">Probe</span>
           <button className={`${smallBtnCls} col-span-2`} onClick={() => void m.probeZ()} disabled={!canProbe}
             title={probeTitle}>
             <ArrowDownToLine size={ICON.xs} /> {m.probing ? 'Probing…' : 'Probe Z'}
@@ -115,7 +115,7 @@ export default function HomeZeroSection() {
             {probeOpen ? <ChevronDown size={ICON.xs} /> : <ChevronRight size={ICON.xs} />} Settings
           </button>
           {probeOpen && (
-            <div className="col-span-5 space-y-1 rounded border border-gray-300 dark:border-neutral-700 p-1.5">
+            <div className="col-span-5 space-y-1 rounded border border-default p-1.5">
               {probeField('probePlateMM', 'Plate', lenUnit, 0, units === 'in' ? 0.001 : 0.1,
                 'Touch plate thickness — measure yours: Z0 is set this far below where the bit touches the plate')}
               {probeField('probeSearchMM', 'Search', lenUnit, 1, units === 'in' ? 0.1 : 1, 'How far down to look for the plate before giving up')}
@@ -123,8 +123,8 @@ export default function HomeZeroSection() {
               {probeField('probeSlowMmMin', 'Slow feed', feedUnit, 1, feedStep(1, units, ft), 'The second touch, for accuracy')}
             </div>
           )}
-          {m.probeError && <p className="col-span-5 text-xs text-red-600 dark:text-red-400">{m.probeError}</p>}
-          <span className="text-xs text-gray-600 dark:text-neutral-400">Motors</span>
+          {m.probeError && <p className="col-span-5 text-xs text-danger">{m.probeError}</p>}
+          <span className="text-xs text-secondary">Motors</span>
           <button className={`${smallBtnCls} col-span-2 ${m.motorsCommanded === 'enabled' ? 'ring-1 ring-green-600' : ''}`}
             onClick={() => m.setMotors(true)} disabled={!canHome}
             title="Power the stepper motors ($ME) — they hold position">
@@ -135,7 +135,7 @@ export default function HomeZeroSection() {
             title="Release the stepper motors ($MD) so the axes can be moved by hand. Any jog, go-to or job switches them back on.">
             <PowerOff size={ICON.xs} /> Disable
           </button>
-          <span className="text-xs text-gray-600 dark:text-neutral-400">Go</span>
+          <span className="text-xs text-secondary">Go</span>
           <button className={`${smallBtnCls} col-span-4`} onClick={() => void m.goToOrigin()}
             disabled={!idle || !m.zeroed.x || !m.zeroed.y || !m.zeroed.z}
             title={m.zeroed.x && m.zeroed.y && m.zeroed.z
@@ -144,7 +144,7 @@ export default function HomeZeroSection() {
             <ArrowUp size={ICON.xs} /> Safe Z, then X0 Y0
           </button>
         </div>
-        <p className="text-xs text-gray-600 dark:text-neutral-400">
+        <p className="text-xs text-secondary">
           Zero at the stock's {origin.replace('-', ' ')}, Z on the {zOrigin === 'bottom' ? 'stock bottom' : 'top surface'}.
         </p>
       </div>

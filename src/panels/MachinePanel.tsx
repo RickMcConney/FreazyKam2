@@ -30,12 +30,12 @@ export const InlayIcon = ({ size = 24 }: { size?: number }) => (
 type OpType = 'profile' | 'trochoidal' | 'fluting' | 'pocket' | 'drill' | 'surface' | 'vcarve' | 'photovcarve' | 'inlay' | 'profile3d' | 'boolean' | 'offset' | 'pattern' | 'nest' | 'tabs' | 'nodeedit' | 'trace' | 'along' | 'duplicate' | 'doublesided' | 'tiling'
 type FormState = null | 'menu' | OpType
 
-const opBtnCls = 'flex flex-col items-center gap-0.5 py-1.5 rounded text-body transition-colors border border-gray-400 dark:border-neutral-600 hover:bg-gray-100 dark:hover:bg-neutral-700'
+const opBtnCls = 'flex flex-col items-center gap-0.5 py-1.5 rounded text-body transition-colors border border-strong hover:bg-hover'
 
 function AddOperationMenu({ onSelect }: { onSelect: (t: OpType) => void }) {
   return (
-    <div className="px-3 py-2 space-y-2 border-b border-gray-300 dark:border-neutral-700">
-      <p className="text-label font-semibold text-gray-600 dark:text-neutral-400 uppercase tracking-wider">CAM Operations</p>
+    <div className="px-3 py-2 space-y-2 border-b border-default">
+      <p className="text-label font-semibold text-secondary uppercase tracking-wider">CAM Operations</p>
       <div className="grid grid-cols-3 gap-1">
         {([
           ['profile', 'Profile', 'Cut along path edge', <Circle size={ICON.md} />],
@@ -53,11 +53,11 @@ function AddOperationMenu({ onSelect }: { onSelect: (t: OpType) => void }) {
         ] as [OpType, string, string, React.ReactNode][]).map(([type, name, desc, icon]) => (
           <button key={type} {...helpAttr(type)} onClick={() => onSelect(type)} title={desc} className={opBtnCls}>
             <span style={{ color: OP_TYPE_COLORS[type] }}>{icon}</span>
-            <span className="text-label text-gray-500 dark:text-neutral-400">{name}</span>
+            <span className="text-label text-tertiary">{name}</span>
           </button>
         ))}
       </div>
-      <p className="text-label font-semibold text-gray-600 dark:text-neutral-400 uppercase tracking-wider">Path Tools</p>
+      <p className="text-label font-semibold text-secondary uppercase tracking-wider">Path Tools</p>
       <div className="grid grid-cols-3 gap-1">
         {([
           ['boolean', 'Boolean', 'Union, intersect, or subtract paths', <SquaresUnite size={ICON.md} />],
@@ -76,7 +76,7 @@ function AddOperationMenu({ onSelect }: { onSelect: (t: OpType) => void }) {
                 paths, so it wears the path colour — except Tabs, which draws its tabs in
                 its own. The toolpath row above follows the same rule. */}
             <span style={{ color: type === 'tabs' ? OP_TYPE_COLORS.tabs : PATH_COLOR }}>{icon}</span>
-            <span className="text-label text-gray-500 dark:text-neutral-400">{name}</span>
+            <span className="text-label text-tertiary">{name}</span>
           </button>
         ))}
       </div>

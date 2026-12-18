@@ -60,7 +60,7 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
 
       {/* Tool active indicator */}
       {activeTool === 'drill' && (
-        <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-blue-600/90 text-white text-body px-3 py-1 rounded-full pointer-events-none">
+        <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-inverse/90 text-on-inverse text-body px-3 py-1 rounded-full pointer-events-none">
           Drill Point Mode — click to place points, Esc to exit
         </div>
       )}
@@ -88,22 +88,22 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
         </div>
       )}
       {activeTool === 'region' && (
-        <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-blue-600/90 text-white text-body px-3 py-1 rounded-full pointer-events-none">
+        <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-inverse/90 text-on-inverse text-body px-3 py-1 rounded-full pointer-events-none">
           {REGION_HINT[regionPickOp ?? 'pocket'][0]} — click a path to select it, or click inside any area the lines enclose to {REGION_HINT[regionPickOp ?? 'pocket'][1]} that area · Shift to add
         </div>
       )}
       {activeTool === 'measure' && (
-        <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-blue-600/90 text-white text-body px-3 py-1 rounded-full pointer-events-none">
+        <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-inverse/90 text-on-inverse text-body px-3 py-1 rounded-full pointer-events-none">
           Measure — click two points · Shift for 15° steps · Esc to clear, Esc again to leave
         </div>
       )}
       {activeTool === 'stamp' && (
-        <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-blue-600/90 text-white text-body px-3 py-1 rounded-full pointer-events-none">
+        <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-inverse/90 text-on-inverse text-body px-3 py-1 rounded-full pointer-events-none">
           Duplicate — click to place copies · Esc to finish
         </div>
       )}
       {activeTool !== 'select' && activeTool !== 'drill' && activeTool !== 'pen' && activeTool !== 'constrain' && activeTool !== 'region' && activeTool !== 'measure' && activeTool !== 'stamp' && (
-        <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-blue-600/90 text-white text-body px-3 py-1 rounded-full pointer-events-none">
+        <div className="absolute top-2 left-1/2 -translate-x-1/2 bg-inverse/90 text-on-inverse text-body px-3 py-1 rounded-full pointer-events-none">
           Drawing {shapeDisplayName(activeTool as ShapeType)} — {SCALE_LOCKED_SHAPES.has(activeTool as ShapeType)
             ? 'click to place at its designed size, as many as you like · Esc to finish'
             : `click to place, drag to size${shapeFromCenterPref ? ' from the centre' : ''} · Esc to finish`}

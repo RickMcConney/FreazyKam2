@@ -73,21 +73,21 @@ export default function ResumeDialog({ gcode, line, onClose }: { gcode: string; 
 
   return (
     <div
-      className="fixed z-40 w-[26rem] max-w-[calc(100vw-2rem)] rounded-lg shadow-2xl border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-800"
+      className="fixed z-40 w-[26rem] max-w-[calc(100vw-2rem)] rounded-lg shadow-2xl border border-default bg-panel"
       style={panel.style}
     >
       <div
-        className="flex items-center gap-2 px-3 py-2 border-b border-gray-300 dark:border-neutral-700 cursor-move select-none touch-none"
+        className="flex items-center gap-2 px-3 py-2 border-b border-default cursor-move select-none touch-none"
         onPointerDown={panel.onHeaderPointerDown}
       >
-        <GripHorizontal size={ICON.sm} className="text-gray-600 dark:text-neutral-400" />
-        <span className="flex-1 text-sm font-semibold text-gray-700 dark:text-neutral-200">Restart the job</span>
-        <button onClick={cancel} title="Close" className="text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-200 transition-colors">
+        <GripHorizontal size={ICON.sm} className="text-secondary" />
+        <span className="flex-1 text-sm font-semibold text-secondary">Restart the job</span>
+        <button onClick={cancel} title="Close" className="text-secondary hover:text-secondary transition-colors">
           <X size={ICON.sm} />
         </button>
       </div>
       <div className="px-4 py-3 max-h-[calc(100vh-8rem)] overflow-y-auto">
-        <p className="text-sm text-gray-500 dark:text-neutral-400 mb-3">
+        <p className="text-sm text-tertiary mb-3">
           The job stopped at line {line}. Choose where to restart; the simulator moves to show where it begins.
         </p>
 
@@ -104,15 +104,15 @@ export default function ResumeDialog({ gcode, line, onClose }: { gcode: string; 
                 onClick={() => choose(o)}
                 className={[
                   'text-left rounded border px-3 py-2 transition-colors',
-                  on ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30' : 'border-gray-300 dark:border-neutral-600',
-                  ok ? 'hover:border-blue-400' : 'opacity-60 cursor-not-allowed',
+                  on ? 'border-tint-select-fg bg-tint-select-bg' : 'border-default',
+                  ok ? 'hover:border-tint-select-fg' : 'opacity-60 cursor-not-allowed',
                 ].join(' ')}
               >
-                <div className="text-sm font-medium text-gray-900 dark:text-neutral-100">{LABEL[o.kind].title}</div>
-                <div className="text-sm text-gray-600 dark:text-neutral-400">{detail(o)}</div>
+                <div className="text-sm font-medium text-primary">{LABEL[o.kind].title}</div>
+                <div className="text-sm text-secondary">{detail(o)}</div>
                 {o.result && !o.result.ok
-                  ? <div className="text-sm text-amber-700 dark:text-amber-400">{o.result.reason}</div>
-                  : ok && <div className="text-sm text-gray-500 dark:text-neutral-400">{LABEL[o.kind].how}</div>}
+                  ? <div className="text-sm text-warn">{o.result.reason}</div>
+                  : ok && <div className="text-sm text-tertiary">{LABEL[o.kind].how}</div>}
               </button>
             )
           })}
@@ -121,11 +121,11 @@ export default function ResumeDialog({ gcode, line, onClose }: { gcode: string; 
         {r && (
           <>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm mb-3">
-              {r.tool && (<><dt className="text-gray-500 dark:text-neutral-400">Tool</dt><dd className="text-gray-900 dark:text-neutral-100">{r.tool.replace(/^Tool:\s*/, '')}</dd></>)}
-              <dt className="text-gray-500 dark:text-neutral-400">Enters at</dt>
-              <dd className="text-gray-900 dark:text-neutral-100 font-mono">X{+r.entry.x.toFixed(4)} Y{+r.entry.y.toFixed(4)} Z{+r.entry.z.toFixed(4)}</dd>
-              <dt className="text-gray-500 dark:text-neutral-400">Path</dt>
-              <dd className="text-gray-900 dark:text-neutral-100">
+              {r.tool && (<><dt className="text-tertiary">Tool</dt><dd className="text-primary">{r.tool.replace(/^Tool:\s*/, '')}</dd></>)}
+              <dt className="text-tertiary">Enters at</dt>
+              <dd className="text-primary font-mono">X{+r.entry.x.toFixed(4)} Y{+r.entry.y.toFixed(4)} Z{+r.entry.z.toFixed(4)}</dd>
+              <dt className="text-tertiary">Path</dt>
+              <dd className="text-primary">
                 Up to Z{+r.safeZ.toFixed(4)}{u && ` ${u}`}, across,{' '}
                 {r.plungeFeed !== null
                   ? `down at ${+r.plungeFeed.toFixed(1)}${u ? ` ${u}/min` : ''}`
@@ -133,16 +133,16 @@ export default function ResumeDialog({ gcode, line, onClose }: { gcode: string; 
               </dd>
             </dl>
             {r.warnings.length > 0 && (
-              <ul className="text-sm text-amber-700 dark:text-amber-400 mb-3 list-disc pl-5 space-y-1">
+              <ul className="text-sm text-warn mb-3 list-disc pl-5 space-y-1">
                 {r.warnings.map((w) => <li key={w}>{w}</li>)}
               </ul>
             )}
-            <p className="text-sm text-gray-700 dark:text-neutral-300 mb-3">
+            <p className="text-sm text-secondary mb-3">
               Before running it, X, Y and Z must be zeroed exactly as for the original run. If the
               machine lost power, alarmed or the stock moved, find zero again first.
             </p>
             {r.spindleOn && (
-              <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-neutral-300 mb-4">
+              <label className="flex items-center gap-2 text-sm text-secondary mb-4">
                 <input type="checkbox" checked={pause} onChange={(e) => setPause(e.target.checked)} />
                 Pause after the spindle command, to check the router is running
               </label>
@@ -154,11 +154,11 @@ export default function ResumeDialog({ gcode, line, onClose }: { gcode: string; 
           <button
             disabled={!r}
             onClick={() => { if (r) { downloadGcode(r.text, `${programName(gcode)}-resume-L${r.line}`); onClose() } }}
-            className="flex-1 px-3 py-2 rounded bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:hover:bg-blue-600 text-sm font-medium text-white transition-colors"
+            className="flex-1 px-3 py-2 rounded bg-inverse hover:bg-inverse disabled:opacity-50 disabled:hover:bg-inverse text-sm font-medium text-on-inverse transition-colors"
           >
             Download resume file
           </button>
-          <button onClick={cancel} className="px-3 py-2 rounded bg-gray-100 dark:bg-neutral-700 text-sm text-gray-800 dark:text-neutral-200">Cancel</button>
+          <button onClick={cancel} className="px-3 py-2 rounded bg-raised text-sm text-primary">Cancel</button>
         </div>
       </div>
     </div>

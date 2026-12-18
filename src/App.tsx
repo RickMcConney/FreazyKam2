@@ -31,6 +31,8 @@ import { installPathClipboard } from './io/pathClipboard'
 import { HelpMode, HelpModeBanner } from './help/HelpMode'
 import { helpAttr, type HelpTopic } from './help/helpTopics'
 import { installAutosave, armAutosave, readSnapshot, clearSnapshot, applySnapshot, pruneSnapshots, tabWasDiscarded } from './io/autosave'
+import { token } from './tokens'
+import { setActiveTheme } from './colors'
 
 const CanvasStage = lazy(() => import('./canvas/CanvasStage'))
 const ThreeView = lazy(() => import('./three/ThreeView'))
@@ -54,17 +56,17 @@ function MainWorkspace() {
   return (
     <main className="flex-1 flex flex-col overflow-hidden">
       {/* Tab bar */}
-      <div className="flex border-b border-gray-300 dark:border-neutral-700 bg-gray-200 dark:bg-neutral-800 flex-shrink-0">
+      <div className="flex border-b border-default bg-hover flex-shrink-0">
         {WORKSPACE_TABS.map((tab) => (
           <button
             key={tab.id}
             {...helpAttr(tab.help)}
             onClick={() => setWorkspaceTab(tab.id)}
             className={[
-              'px-4 py-1.5 text-body border-r border-gray-300 dark:border-neutral-700 transition-colors',
+              'px-4 py-1.5 text-body border-r border-default transition-colors',
               workspaceTab === tab.id
-                ? 'bg-gray-50 dark:bg-neutral-900 text-gray-900 dark:text-neutral-100 border-b-2 border-b-blue-500 -mb-px'
-                : 'text-gray-600 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200 hover:bg-gray-300 dark:hover:bg-neutral-800',
+                ? 'bg-raised text-primary border-b-2 border-b-tint-select-fg -mb-px'
+                : 'text-secondary hover:text-primary hover:bg-hover',
             ].join(' ')}
           >
             {tab.label}
@@ -77,18 +79,18 @@ function MainWorkspace() {
       </div>
 
       {/* Content area (flex-col: canvas takes remaining space, viewer is fixed-height below) */}
-      <div className="flex-1 flex flex-col overflow-hidden bg-[#eceef1] dark:bg-neutral-900">
+      <div className="flex-1 flex flex-col overflow-hidden bg-canvas">
         {/* Canvas + overlays */}
         <div className="flex-1 relative overflow-hidden">
           <HelpModeBanner />
           {workspaceTab === '2d' && (
-            <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-gray-600 dark:text-neutral-400 text-sm">Loading canvas…</div>}>
+            <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-secondary text-sm">Loading canvas…</div>}>
               <CanvasStage />
             </Suspense>
           )}
 
           {workspaceTab === '3d' && (
-            <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-gray-600 dark:text-neutral-400 text-sm">Loading 3D view…</div>}>
+            <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-secondary text-sm">Loading 3D view…</div>}>
               <ThreeView />
             </Suspense>
           )}
@@ -345,10 +347,14 @@ function useBuiltinUpdateNotice() {
   }, [])
 }
 
-function useDarkMode() {
+// The theme is an attribute on <html> that tokens.css keys on; app/index.html sets it before
+// the first paint from the same persisted preference, so a light-theme reload doesn't flash.
+function useTheme() {
   const darkMode = useUIStore((s) => s.darkMode)
+  setActiveTheme(darkMode ? 'dark' : 'light')
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', darkMode)
+    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light'
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', token('bg/app', darkMode ? 'dark' : 'light'))
   }, [darkMode])
 }
 
@@ -362,7 +368,7 @@ export default function App() {
   useAutosave()
   useLeaveGuard()
   useBuiltinUpdateNotice()
-  useDarkMode()
+  useTheme()
   const activeTool = useUIStore(s => s.activeTool)
   useEffect(() => {
     if (activeTool === 'text') preloadFonts()
@@ -372,7 +378,7 @@ export default function App() {
     if (activeTool === 'gear') loadFont(SINGLE_LINE_FONT_FAMILY)
   }, [activeTool])
   return (
-    <div className="h-screen w-screen flex flex-col bg-gray-50 dark:bg-neutral-900 text-gray-900 dark:text-neutral-100 overflow-hidden">
+    <div className="h-screen w-screen flex flex-col bg-raised text-primary overflow-hidden">
       <Toolbar />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />

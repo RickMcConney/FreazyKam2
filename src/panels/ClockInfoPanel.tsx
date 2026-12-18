@@ -79,19 +79,19 @@ export default function ClockInfoPanel() {
     <div
       /* Wide enough for the parts table's five columns and for the warnings,
          which are sentences and are meant to wrap. */
-      className="fixed z-40 w-[46rem] max-w-[calc(100vw-2rem)] rounded-lg shadow-2xl border border-gray-300 dark:border-neutral-700 bg-gray-100 dark:bg-neutral-800"
+      className="fixed z-40 w-[46rem] max-w-[calc(100vw-2rem)] rounded-lg shadow-2xl border border-default bg-raised"
       style={panel.style}
     >
       <div
-        className="flex items-center gap-2 px-3 py-2 border-b border-gray-300 dark:border-neutral-700 cursor-move select-none touch-none"
+        className="flex items-center gap-2 px-3 py-2 border-b border-default cursor-move select-none touch-none"
         onPointerDown={panel.onHeaderPointerDown}
       >
-        <GripHorizontal size={ICON.sm} className="text-gray-600 dark:text-neutral-400" />
-        <span className="flex-1 text-sm font-semibold text-gray-700 dark:text-neutral-200">Clock</span>
+        <GripHorizontal size={ICON.sm} className="text-secondary" />
+        <span className="flex-1 text-sm font-semibold text-secondary">Clock</span>
         <button
           onClick={() => setOpen(false)}
           title="Close"
-          className="text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-200 transition-colors"
+          className="text-secondary hover:text-secondary transition-colors"
         >
           <X size={ICON.sm} />
         </button>
@@ -100,7 +100,7 @@ export default function ClockInfoPanel() {
       <div className="px-3 py-2 max-h-[70vh] overflow-y-auto space-y-3 text-sm leading-relaxed">
         {r.sections.map((sec) => (
           <div key={sec.title} className="space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-neutral-400">
+            <p className="text-xs font-semibold uppercase tracking-wider text-secondary">
               {sec.title}
             </p>
             {sec.lines.map((l, i) => <p key={i} className={TONE_CLASS[l.tone]}>{l.text}</p>)}
@@ -109,7 +109,7 @@ export default function ClockInfoPanel() {
             {sec.title === 'Parts' && (
               <div className="overflow-x-auto">
                 <table className="w-full tabular-nums">
-                  <thead className="text-gray-600 dark:text-neutral-400">
+                  <thead className="text-secondary">
                     <tr>
                       <th className="text-left font-normal pr-2">Part</th>
                       <th className="text-left font-normal pr-2">Counts</th>
@@ -118,10 +118,10 @@ export default function ClockInfoPanel() {
                       <th className="text-right font-normal">Arbor</th>
                     </tr>
                   </thead>
-                  <tbody className="text-gray-600 dark:text-neutral-300">
+                  <tbody className="text-secondary">
                     {r.rows.map((row) => (
                       <tr key={row.name}>
-                        <td className="pr-2 text-gray-700 dark:text-neutral-200">{row.name}</td>
+                        <td className="pr-2 text-secondary">{row.name}</td>
                         <td className="pr-2">{row.counts}</td>
                         <td className="pr-2 text-right">{len(row.size)}</td>
                         <td className="pr-2 text-right">{fmtPeriod(row.period)}</td>

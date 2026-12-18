@@ -17,7 +17,7 @@ import { flattenPath } from '../cam/pathFlattener'
 import { modelPreviewTrim } from '../cam/profile3d'
 import { arcAngles, cornerRadiusMM, fluteHelixFromName, includedAngleDeg, isVCutter, maxCutRadiusMM, type FluteHelix } from '../cam/geom'
 import { getBBox } from '../canvas/selectionUtils'
-import { opColor, THREE_BG_COLOR_THREE, MATERIAL_COLORS } from '../colors'
+import { opColor, threeColors, MATERIAL_COLORS } from '../colors'
 import { HeightfieldMaterial } from './HeightfieldMaterial'
 import { buildToolMesh } from './toolMesh'
 import { getWoodTexture, setWoodTextureListener, woodTileMM } from './woodTexture'
@@ -174,11 +174,11 @@ export default function ThreeView() {
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     renderer.setSize(container.clientWidth, container.clientHeight)
-    renderer.setClearColor(THREE_BG_COLOR_THREE)
+    renderer.setClearColor(threeColors().bg)
     container.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(THREE_BG_COLOR_THREE)
+    scene.background = new THREE.Color(threeColors().bg)
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.6))
     const sun = new THREE.DirectionalLight(0xffffff, 1.0)
@@ -500,6 +500,23 @@ export default function ThreeView() {
       refs.simStale = simProgramIsStaleNow()
       wake()
     })
+    // A theme switch recolours the background, the floor grid and the toolpath lines in
+    // place: the scene, the carve and the camera stay as they are.
+    const unsubTheme = useUIStore.subscribe((s, p) => {
+      if (s.darkMode === p.darkMode) return
+      const theme = s.darkMode ? 'dark' : 'light'
+      const { bg, grid } = threeColors(theme)
+      renderer.setClearColor(bg)
+      ;(scene.background as THREE.Color).set(bg)
+      ;(refs.gridHelper.material as THREE.LineBasicMaterial).color.set(grid)
+      for (const op of useToolpathStore.getState().operations) {
+        const entry = refs.toolpathLines.get(op.id)
+        if (!entry) continue
+        entry.color = opColor(op, theme)
+        ;(entry.line.material as THREE.LineBasicMaterial).color.set(entry.color)
+      }
+      wake()
+    })
     const unsubSheet = useUIStore.subscribe((s, p) => {
       if (sameCell(s.activeSheet, p.activeSheet) && s.activeTile === p.activeTile) return
       rebuildShapes(refs)
@@ -538,7 +555,7 @@ export default function ThreeView() {
       window.removeEventListener('focus', onVisible)
       ro.disconnect()
       setWoodTextureListener(null)
-      unsubWP(); unsubTP(); unsubSim(); unsubPaths(); unsubSheet()
+      unsubWP(); unsubTP(); unsubSim(); unsubPaths(); unsubSheet(); unsubTheme()
       if (underTimer) clearTimeout(underTimer)
       if (refs.heightfield) refs.heightfield.dispose()
       if (refs.toolMesh) disposeObject3D(refs.toolMesh)
@@ -575,7 +592,7 @@ export default function ThreeView() {
           running (and Space still plays and pauses) while its readout is out of the shot. */}
       <div className={showReadout ? undefined : 'hidden'}>
         <SimulationPlayer />
-        <span ref={fpsRef} className="absolute top-2 left-2 text-xs text-neutral-500 pointer-events-none select-none" />
+        <span ref={fpsRef} className="absolute top-2 left-2 text-xs text-tertiary pointer-events-none select-none" />
       </div>
 
       <div className="absolute top-2 right-2 z-10 flex flex-col gap-1">
@@ -594,8 +611,8 @@ export default function ThreeView() {
             className={[
               'px-2 py-0.5 text-xs rounded border transition-colors',
               val
-                ? 'bg-blue-600 border-blue-500 text-white'
-                : 'bg-neutral-800/80 border-neutral-600 text-neutral-400',
+                ? 'bg-inverse border-tint-select-fg text-on-inverse'
+                : 'bg-neutral-800/80 border-strong text-tertiary',
             ].join(' ')}
           >
             {label}
@@ -633,7 +650,7 @@ function buildRectGrid(W: number, H: number, step: number): THREE.LineSegments {
   }
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3))
-  return new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x2a2a2a }))
+  return new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: threeColors().grid }))
 }
 
 function clearGroup(group: THREE.Group) {

@@ -20,7 +20,7 @@ import type { ReactNode } from 'react'
  *  clipped, at the cost of its own row's box. */
 export const UNIT_COL_W = 'min-w-[1.5rem]'
 
-const unitCls = `flex-shrink-0 text-label text-gray-600 dark:text-neutral-400 select-none ${UNIT_COL_W}`
+const unitCls = `flex-shrink-0 text-label text-secondary select-none ${UNIT_COL_W}`
 
 /** The unit itself, in the reserved column. Renders the column even with no
  *  children, which is the whole point — see the header. */
@@ -48,7 +48,7 @@ export const UnitSpacer = () => <span aria-hidden className={`flex-shrink-0 ${UN
  */
 export const SliderValue = ({ children }: { children: ReactNode }) => (
   <span className="flex items-center gap-1 flex-shrink-0">
-    <span className="text-gray-500 dark:text-neutral-400 text-label font-mono tabular-nums min-w-[2rem] text-right">{children}</span>
+    <span className="text-tertiary text-label font-mono tabular-nums min-w-[2rem] text-right">{children}</span>
     <UnitSpacer />
   </span>
 )

@@ -16,10 +16,10 @@ import { LengthField } from '../../components/LengthField'
 import { UnitSpacer } from '../../components/UnitColumn'
 export { UnitSpacer, SliderValue } from '../../components/UnitColumn'
 
-export const inputCls = 'flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-1.5 py-0.5 text-body text-gray-800 dark:text-neutral-200 font-mono w-0'
-export const labelCls = 'text-gray-600 dark:text-neutral-400 text-label w-14 flex-shrink-0'
+export const inputCls = 'flex-1 bg-raised border border-strong rounded px-1.5 py-0.5 text-body text-primary font-mono w-0'
+export const labelCls = 'text-secondary text-label w-14 flex-shrink-0'
 export const selectCls = inputCls + ' cursor-pointer'
-export const noteCls = 'text-label text-gray-600 dark:text-neutral-400'
+export const noteCls = 'text-label text-secondary'
 
 /**
  * A number field. `integer` marks a COUNT — teeth, spokes, pins — which is
@@ -83,10 +83,10 @@ export function Select<T extends string>({ label, value, options, onChange }: {
 export function Check({ label, checked, onChange, title }: { label: string; checked: boolean; onChange: (v: boolean) => void; title?: string }) {
   return (
     <label className="flex items-center justify-between gap-1.5 cursor-pointer" title={title}>
-      <span className="text-gray-600 dark:text-neutral-400 text-label">{label}</span>
+      <span className="text-secondary text-label">{label}</span>
       <span className="flex items-center gap-1 flex-shrink-0">
         <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)}
-          className="accent-blue-500 w-3.5 h-3.5" />
+          className="accent-tint-select-fg w-3.5 h-3.5" />
         <UnitSpacer />
       </span>
     </label>
@@ -97,8 +97,8 @@ export function Check({ label, checked, onChange, title }: { label: string; chec
 // container div whose children are the actual buttons.
 export const toolBtnState = (active: boolean) =>
   active
-    ? 'border-blue-500 bg-blue-500/20'
-    : 'border-gray-400 dark:border-neutral-600 hover:bg-gray-100 dark:hover:bg-neutral-700'
+    ? 'border-tint-select-fg bg-inverse/20'
+    : 'border-strong hover:bg-hover'
 
 // justify-center so a tile stays centred when the grid stretches it to match a
 // taller sibling (the shape cell is taller: it carries a chevron strip).

@@ -36,7 +36,7 @@ function UpdateButton() {
   if (!ready) return null
   return (
     <button
-      className="flex-shrink-0 whitespace-nowrap flex items-center gap-1 font-medium text-blue-500 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 disabled:text-gray-500 dark:disabled:text-neutral-500"
+      className="flex-shrink-0 whitespace-nowrap flex items-center gap-1 font-medium text-tint-select-fg hover:text-tint-select-fg disabled:text-tertiary"
       disabled={linked}
       title={linked
         ? 'Reloading would drop the machine connection. Disconnect first; a job keeps running but the app could not reconnect until it ends.'
@@ -104,17 +104,17 @@ export default function StatusBar() {
   }, [statusMessage, clearStatus])
 
   const msgColor =
-    statusMessage?.kind === 'error' ? 'text-red-600 dark:text-red-500 dark:text-red-400'
-    : statusMessage?.kind === 'warn' ? 'text-amber-600 dark:text-amber-400'
-    : 'text-blue-500 dark:text-blue-400'
+    statusMessage?.kind === 'error' ? 'text-danger'
+    : statusMessage?.kind === 'warn' ? 'text-warn'
+    : 'text-tint-select-fg'
 
   return (
-    <footer className="h-7 bg-gray-100 dark:bg-neutral-900 border-t border-gray-300 dark:border-neutral-700 flex items-center px-3 text-[15px] text-gray-600 dark:text-neutral-400 select-none flex-shrink-0">
+    <footer className="h-7 bg-raised border-t border-default flex items-center px-3 text-[15px] text-secondary select-none flex-shrink-0">
       {/* Left section */}
       <div className="flex-1 min-w-0 flex items-center gap-4">
         <span>Mode: {mode}</span>
 
-        {snapEnabled && <span className="text-blue-400 font-medium">SNAP</span>}
+        {snapEnabled && <span className="text-tint-select-fg font-medium">SNAP</span>}
 
         {workspaceTab === '2d' && cnc && (
           <span className="font-mono">
@@ -148,14 +148,14 @@ export default function StatusBar() {
             style={{ backgroundColor: swatch }}
           />
           <span>{MATERIAL_INFO[material].label}</span>
-          <span className="text-gray-600 dark:text-neutral-400">·</span>
+          <span className="text-secondary">·</span>
           <span className="font-mono">{dims}</span>
         </span>
 
         {/* Machine rigidity — icon + color escalate with how aggressive the auto
             feeds/speeds get, so a wrong setting is easy to catch. */}
         <span
-          className="flex items-center gap-1.5 pl-3 border-l border-gray-300 dark:border-neutral-700"
+          className="flex items-center gap-1.5 pl-3 border-l border-default"
           title={`Machine rigidity ${machineRigidity} of 5 · ${rig.label} — sets how aggressive auto feeds & speeds are`}
         >
           <RigIcon size={16} className={rig.color} />
@@ -183,7 +183,7 @@ export default function StatusBar() {
             recalibrates, and on a display never calibrated it is the way in. */}
         {workspaceTab === '2d' && (
           <button
-            className="font-mono hover:text-gray-900 dark:hover:text-neutral-100"
+            className="font-mono hover:text-primary"
             title={realPx === null ? 'Calibrate this screen so the 1:1 button shows parts at real size' : 'Zoom against real size on this screen — click to recalibrate'}
             onClick={() => setScreenCalibrationOpen(true)}
             {...helpAttr('actual-size')}

@@ -43,24 +43,24 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-white dark:bg-neutral-800 rounded-lg shadow-2xl border border-gray-200 dark:border-neutral-700 w-[460px] flex flex-col"
+      <div className="bg-panel rounded-lg shadow-2xl border border-subtle w-[460px] flex flex-col"
         onClick={(e) => e.stopPropagation()}>
-        <div className="px-5 py-3 border-b border-gray-200 dark:border-neutral-700">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-neutral-100">Import Settings</h2>
-          {saved && <p className="text-xs text-gray-500 dark:text-neutral-400 mt-0.5">Exported {saved}{file.build ? ` · FreazyKam build ${file.build}` : ''}</p>}
+        <div className="px-5 py-3 border-b border-subtle">
+          <h2 className="text-base font-semibold text-primary">Import Settings</h2>
+          {saved && <p className="text-xs text-tertiary mt-0.5">Exported {saved}{file.build ? ` · FreazyKam build ${file.build}` : ''}</p>}
         </div>
 
         <div className="px-5 py-4 space-y-3">
-          {present.length === 0 && <p className="text-sm text-gray-600 dark:text-neutral-400">This file has no settings in it.</p>}
+          {present.length === 0 && <p className="text-sm text-secondary">This file has no settings in it.</p>}
           {(['merge', 'replace'] as const).map((mode) => {
             const rows = present.filter((s) => s.mode === mode)
             if (!rows.length) return null
             return (
               <div key={mode}>
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-neutral-400 mb-1">
+                <p className="text-xs font-semibold uppercase tracking-wider text-tertiary mb-1">
                   {mode === 'merge' ? 'Tools and post-processors' : 'Replace yours'}
                 </p>
-                <p className="text-xs text-gray-500 dark:text-neutral-400 mb-1.5">
+                <p className="text-xs text-tertiary mb-1.5">
                   {mode === 'merge'
                     ? 'Add: new ones join yours, and one with your name but different contents comes in as a copy. Replace: yours are swapped for the file\'s — tools the open project uses are kept.'
                     : 'Your current settings are swapped for the file\'s.'}
@@ -70,15 +70,15 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
                   const detail = lib && modes[lib] === 'replace' ? describeReplace(file, lib) : describeSection(file, s.key)
                   return (
                     <div key={s.key} className="flex items-center gap-2 py-0.5">
-                      <label className="flex-1 min-w-0 flex items-center gap-2 text-sm text-gray-800 dark:text-neutral-200 cursor-pointer">
-                        <input type="checkbox" checked={chosen.has(s.key)} onChange={() => toggle(s.key)} className="accent-blue-500" />
+                      <label className="flex-1 min-w-0 flex items-center gap-2 text-sm text-primary cursor-pointer">
+                        <input type="checkbox" checked={chosen.has(s.key)} onChange={() => toggle(s.key)} className="accent-tint-select-fg" />
                         <span className="min-w-0">
                           {s.label}
                           {detail && <span className={`block text-xs ${lib && modes[lib] === 'replace' ? 'text-red-700 dark:text-red-400' : 'text-gray-500 dark:text-neutral-400'}`}>{detail}</span>}
                         </span>
                       </label>
                       {lib && (
-                        <div className="flex flex-shrink-0 rounded border border-gray-300 dark:border-neutral-600 overflow-hidden text-xs" role="radiogroup" aria-label={`${s.label}: add or replace`}>
+                        <div className="flex flex-shrink-0 rounded border border-default overflow-hidden text-xs" role="radiogroup" aria-label={`${s.label}: add or replace`}>
                           {(['merge', 'replace'] as const).map((m) => (
                             <button key={m} role="radio" aria-checked={modes[lib] === m} onClick={() => setMode(lib, m)}
                               className={`px-2 py-0.5 ${modes[lib] === m
@@ -97,15 +97,15 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
           })}
         </div>
 
-        <div className="flex items-center gap-2 px-5 py-3 border-t border-gray-200 dark:border-neutral-700">
+        <div className="flex items-center gap-2 px-5 py-3 border-t border-subtle">
           {replacing && (
             <button onClick={exportSettings} title="Download every setting as it is now, as a .fkset file you can import to get them back"
-              className="px-3 py-1.5 text-sm rounded text-blue-700 dark:text-sky-400 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors">
+              className="px-3 py-1.5 text-sm rounded text-tint-select-fg hover:bg-hover transition-colors">
               Export a backup
             </button>
           )}
           <span className="flex-1" />
-          <button onClick={onClose} className="px-3 py-1.5 text-sm rounded text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors">
+          <button onClick={onClose} className="px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors">
             Cancel
           </button>
           <button onClick={doImport} disabled={chosen.size === 0} autoFocus={!replacing}

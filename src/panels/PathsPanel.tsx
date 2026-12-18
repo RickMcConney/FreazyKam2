@@ -26,8 +26,8 @@ import { sourceTree, type SourceItem } from './sourceTree'
 // A row's buttons show on hover — and STAY while the row is selected, since a tablet has no
 // hover: there a tap selects the row, and its buttons are then there to be tapped.
 const reveal = (shown: boolean) => (shown ? 'opacity-100' : 'opacity-0 group-hover:opacity-100')
-const iconBtn = (shown: boolean) => `${reveal(shown)} p-0.5 rounded hover:bg-gray-300 dark:hover:bg-neutral-600 text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200 transition-opacity`
-const deleteBtn = (shown: boolean) => `${reveal(shown)} p-0.5 rounded hover:bg-red-900/40 text-gray-500 dark:text-neutral-400 hover:text-red-400 transition-opacity`
+const iconBtn = (shown: boolean) => `${reveal(shown)} p-0.5 rounded hover:bg-hover text-tertiary hover:text-primary transition-opacity`
+const deleteBtn = (shown: boolean) => `${reveal(shown)} p-0.5 rounded hover:bg-danger/40 text-tertiary hover:text-danger transition-opacity`
 // The list is ALPHABETICAL at every level, folders before rows — natural order, so
 // "Part 2" comes before "Part 10". Document order still lives in the Objects strip.
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
@@ -62,7 +62,7 @@ function NameField({ name, editing, onDone, className }: {
         else if (e.key === 'Escape') onDone(null)
       }}
       onBlur={() => onDone(draft)}
-      className="flex-1 min-w-0 px-1 h-5 rounded border border-blue-500 bg-white dark:bg-neutral-900 text-body text-gray-900 dark:text-neutral-100 focus:outline-none" />
+      className="flex-1 min-w-0 px-1 h-5 rounded border border-tint-select-fg bg-panel text-body text-primary focus:outline-none" />
   )
 }
 
@@ -95,23 +95,23 @@ function PathRow({ p }: { p: ImportedPath }) {
       className={[
         'flex items-center gap-1.5 px-2 py-1 rounded cursor-pointer group',
         p.hidden ? 'opacity-40' : '',
-        selected ? 'bg-blue-600/20 text-blue-300' : 'hover:bg-gray-300/50 dark:hover:bg-neutral-700/50',
+        selected ? 'bg-inverse/20 text-tint-select-fg' : 'hover:bg-hover/50',
       ].join(' ')}
       onMouseEnter={() => hover([p.id])} onMouseLeave={() => hover([])}
       onClick={(e) => selectPath(selected && onlySelected ? null : p.id, e.shiftKey)}
     >
       {p.stlSrc
-        ? <Box size={ICON.sm} className="flex-shrink-0 text-gray-600 dark:text-neutral-400" />
+        ? <Box size={ICON.sm} className="flex-shrink-0 text-secondary" />
         : p.imageSrc
-          ? <Image size={ICON.sm} className="flex-shrink-0 text-gray-600 dark:text-neutral-400" />
+          ? <Image size={ICON.sm} className="flex-shrink-0 text-secondary" />
           : <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }} />}
-      <NameField name={p.name} editing={renaming} className="text-body text-gray-800 dark:text-neutral-200"
+      <NameField name={p.name} editing={renaming} className="text-body text-primary"
         onDone={(name) => { setRenaming(false); if (name !== null) renamePath(p.id, name) }} />
       {!renaming && <RenameButton shown={selected} onClick={() => setRenaming(true)} />}
       {p.hidden ? (
         <button title="Restore (un-hide from boolean op)"
           onClick={(e) => { e.stopPropagation(); showPath(p.id) }}
-          className={`${reveal(selected)} p-0.5 rounded hover:bg-gray-300 dark:hover:bg-neutral-600 text-amber-600 dark:text-amber-400 transition-opacity`}>
+          className={`${reveal(selected)} p-0.5 rounded hover:bg-hover text-warn transition-opacity`}>
           <Eye size={ICON.sm} />
         </button>
       ) : (
@@ -153,7 +153,7 @@ function SourceItems({ items, open, onToggle }: {
             <div
               className={[
                 'flex items-center gap-1 px-1 py-1 rounded cursor-pointer group select-none',
-                anySelected ? 'bg-blue-600/10' : 'hover:bg-gray-300/50 dark:hover:bg-neutral-700/50',
+                anySelected ? 'bg-inverse/10' : 'hover:bg-hover/50',
               ].join(' ')}
               title="Click to select this group's paths; shift-click to add them"
               onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
@@ -163,14 +163,14 @@ function SourceItems({ items, open, onToggle }: {
             >
               <button title={isOpen ? 'Collapse' : 'Expand'}
                 onClick={(e) => { e.stopPropagation(); onToggle(it.id) }}
-                className="text-gray-600 dark:text-neutral-400 flex-shrink-0">
+                className="text-secondary flex-shrink-0">
                 {isOpen ? <ChevronDown size={ICON.sm} /> : <ChevronRight size={ICON.sm} />}
               </button>
-              <span className="text-gray-600 dark:text-neutral-400 flex-shrink-0">
+              <span className="text-secondary flex-shrink-0">
                 {isOpen ? <FolderOpen size={ICON.sm} /> : <Folder size={ICON.sm} />}
               </span>
-              <span className="flex-1 text-body truncate text-gray-700 dark:text-neutral-300" title={it.name}>{it.name}</span>
-              <span className="text-xs text-gray-600 dark:text-neutral-400 flex-shrink-0 mr-1">{it.paths.length}</span>
+              <span className="flex-1 text-body truncate text-secondary" title={it.name}>{it.name}</span>
+              <span className="text-xs text-secondary flex-shrink-0 mr-1">{it.paths.length}</span>
               <button title={allVisible ? 'Hide group' : 'Show group'}
                 onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(anySelected)}>
                 {allVisible ? <Eye size={ICON.sm} /> : <EyeOff size={ICON.sm} />}
@@ -208,20 +208,20 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
       <div
         className={[
           'flex items-center gap-1 px-1 py-1 rounded cursor-pointer group select-none',
-          anySelected ? 'bg-blue-600/10' : 'hover:bg-gray-300/50 dark:hover:bg-neutral-700/50',
+          anySelected ? 'bg-inverse/10' : 'hover:bg-hover/50',
         ].join(' ')}
         onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
         onClick={() => toggleGroupCollapsed(groupId)}
       >
-        <span className="text-gray-600 dark:text-neutral-400 flex-shrink-0">
+        <span className="text-secondary flex-shrink-0">
           {collapsed ? <ChevronRight size={ICON.sm} /> : <ChevronDown size={ICON.sm} />}
         </span>
-        <span className="text-gray-600 dark:text-neutral-400 flex-shrink-0">
+        <span className="text-secondary flex-shrink-0">
           {collapsed ? <Folder size={ICON.sm} /> : <FolderOpen size={ICON.sm} />}
         </span>
-        <NameField name={name} editing={renaming} className="text-body text-gray-700 dark:text-neutral-300 font-medium"
+        <NameField name={name} editing={renaming} className="text-body text-secondary font-medium"
           onDone={(n) => { setRenaming(false); if (n !== null) renameGroup(groupId, n) }} />
-        <span className="text-xs text-gray-600 dark:text-neutral-400 flex-shrink-0 mr-1">{members.length}</span>
+        <span className="text-xs text-secondary flex-shrink-0 mr-1">{members.length}</span>
         {!renaming && <RenameButton shown={anySelected} onClick={() => setRenaming(true)} />}
         <button title={allVisible ? 'Hide group' : 'Show group'}
           onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(anySelected)}>
@@ -312,10 +312,10 @@ export default function PathsPanel() {
   return (
     <div className="flex flex-col h-full overflow-y-auto">
       {/* Path list */}
-      <p className="px-3 pt-2 pb-1 text-label font-semibold text-gray-600 dark:text-neutral-400 uppercase tracking-wider">Paths</p>
+      <p className="px-3 pt-2 pb-1 text-label font-semibold text-secondary uppercase tracking-wider">Paths</p>
 
       {paths.length === 0 ? (
-        <div className="px-3 py-6 text-body text-gray-600 dark:text-neutral-400 text-center">
+        <div className="px-3 py-6 text-body text-secondary text-center">
           <Layers size={ICON.lg} className="mx-auto mb-2 opacity-30" />
           No paths yet. Use the Import button in the toolbar.
         </div>
@@ -337,11 +337,11 @@ export default function PathsPanel() {
                 <div onClick={() => toggleFold(g.key)}
                   onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
                   title={`${name} — ${n} path${n === 1 ? '' : 's'}${active ? '. The sheet Simulate plays.' : ''}\nClick to ${open ? 'fold' : 'unfold'}`}
-                  className="group flex items-center gap-1 h-7 px-1 rounded cursor-pointer select-none bg-gray-200/70 dark:bg-neutral-800 hover:bg-gray-200 dark:hover:bg-neutral-700 text-gray-800 dark:text-neutral-200">
+                  className="group flex items-center gap-1 h-7 px-1 rounded cursor-pointer select-none bg-hover/70 hover:bg-hover text-primary">
                   {open ? <ChevronDown size={ICON.sm} className="flex-shrink-0" /> : <ChevronRight size={ICON.sm} className="flex-shrink-0" />}
-                  {open ? <FolderOpen size={ICON.sm} className="flex-shrink-0 text-gray-500 dark:text-neutral-400" /> : <Folder size={ICON.sm} className="flex-shrink-0 text-gray-500 dark:text-neutral-400" />}
+                  {open ? <FolderOpen size={ICON.sm} className="flex-shrink-0 text-tertiary" /> : <Folder size={ICON.sm} className="flex-shrink-0 text-tertiary" />}
                   <span className={`flex-1 min-w-0 truncate text-[12px] ${active ? 'font-bold' : 'font-semibold'}`}>{name}</span>
-                  <span className="text-xs text-gray-600 dark:text-neutral-400 flex-shrink-0 mr-1">{n}</span>
+                  <span className="text-xs text-secondary flex-shrink-0 mr-1">{n}</span>
                   <button title={allVisible ? `Hide all ${n} on ${name}` : `Show all ${n} on ${name}`}
                     onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(false)}>
                     {allVisible ? <Eye size={ICON.sm} /> : <EyeOff size={ICON.sm} />}

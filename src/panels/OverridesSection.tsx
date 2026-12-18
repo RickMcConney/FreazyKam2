@@ -14,10 +14,10 @@ import { SPINDLE_INFO, spindleDialLabel, spindleHasDial } from '../store/spindle
 
 interface Props { sectionCls: string; headCls: string }
 
-const stepBtn = 'flex items-center justify-center px-1.5 py-0.5 rounded text-xs border tabular-nums border-gray-400 dark:border-neutral-600 text-gray-700 dark:text-neutral-200 hover:bg-gray-200 dark:hover:bg-neutral-700 disabled:opacity-40 disabled:hover:bg-transparent'
+const stepBtn = 'flex items-center justify-center px-1.5 py-0.5 rounded text-xs border tabular-nums border-strong text-secondary hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent'
 const labelCol = 'flex-1 min-w-0 flex flex-col leading-tight'
-const labelCls = 'text-xs text-gray-600 dark:text-neutral-400'
-const liveCls = 'text-[10px] tabular-nums text-gray-500 dark:text-neutral-500 whitespace-nowrap'
+const labelCls = 'text-xs text-secondary'
+const liveCls = 'text-[10px] tabular-nums text-tertiary whitespace-nowrap'
 
 
 export default function OverridesSection({ sectionCls, headCls }: Props) {
@@ -73,11 +73,11 @@ export default function OverridesSection({ sectionCls, headCls }: Props) {
           <span className={labelCls}>{spindleHasDial(spindleType) ? 'Router' : 'Spindle'}</span>
           <span className={liveCls}>set by hand</span>
         </div>
-        <span className="text-sm font-semibold tabular-nums text-gray-800 dark:text-neutral-100">
+        <span className="text-sm font-semibold tabular-nums text-primary">
           {asked > 0 ? (dial ? `${dial[0].toUpperCase()}${dial.slice(1)}` : `${Math.round(asked)} rpm`) : '—'}
         </span>
-        {asked > 0 && dial && <span className="text-xs tabular-nums text-gray-600 dark:text-neutral-400">({Math.round(asked).toLocaleString()} rpm)</span>}
-        {asked <= 0 && <span className="text-xs text-gray-500 dark:text-neutral-500">no speed asked for yet</span>}
+        {asked > 0 && dial && <span className="text-xs tabular-nums text-secondary">({Math.round(asked).toLocaleString()} rpm)</span>}
+        {asked <= 0 && <span className="text-xs text-tertiary">no speed asked for yet</span>}
       </div>
     )
     : row('spindle', 'Spindle', ov.spindle, `${Math.round(spindle)} rpm`)

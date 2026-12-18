@@ -26,10 +26,10 @@ export function downloadRelay(name: string = RELAY_FILE_NAME) {
   downloadText(relayHtml, name, 'text/html')
 }
 
-const numCls = 'flex-shrink-0 w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-semibold flex items-center justify-center'
-const codeCls = 'px-1 rounded bg-gray-100 dark:bg-neutral-900 font-mono text-[0.85em]'
-const linkCls = 'inline-flex items-center gap-1 text-blue-600 dark:text-sky-400 hover:underline'
-const noteCls = 'text-xs text-gray-500 dark:text-neutral-400'
+const numCls = 'flex-shrink-0 w-6 h-6 rounded-full bg-inverse text-on-inverse text-xs font-semibold flex items-center justify-center'
+const codeCls = 'px-1 rounded bg-raised font-mono text-[0.85em]'
+const linkCls = 'inline-flex items-center gap-1 text-tint-select-fg hover:underline'
+const noteCls = 'text-xs text-tertiary'
 
 export default function RelaySetupDialog({ address, onClose }: Props) {
   let origin = 'http://fluidnc.local'
@@ -40,17 +40,17 @@ export default function RelaySetupDialog({ address, onClose }: Props) {
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
       <div
-        className="bg-white dark:bg-neutral-800 rounded-lg shadow-2xl border border-gray-200 dark:border-neutral-700 w-[540px] max-h-[90vh] flex flex-col"
+        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[540px] max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 dark:border-neutral-700">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-neutral-100">Set up the controller link</h2>
-          <button onClick={onClose} className="text-gray-600 hover:text-gray-800 dark:hover:text-neutral-200 transition-colors">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-subtle">
+          <h2 className="text-base font-semibold text-primary">Set up the controller link</h2>
+          <button onClick={onClose} className="text-secondary hover:text-primary transition-colors">
             <X size={18} />
           </button>
         </div>
 
-        <div className="px-5 py-4 overflow-y-auto space-y-4 text-sm text-gray-700 dark:text-neutral-300">
+        <div className="px-5 py-4 overflow-y-auto space-y-4 text-sm text-secondary">
           <p>
             FreazyKam talks to a FluidNC controller through a small page, the <b>relay</b>, kept on the
             controller itself. Copy it there once per controller.
@@ -62,7 +62,7 @@ export default function RelaySetupDialog({ address, onClose }: Props) {
               <div className="space-y-1.5">
                 <p>Download the relay. It is saved as {code(RELAY_FILE_NAME)} — keep that name.</p>
                 <button onClick={() => downloadRelay()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-sm">
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-inverse hover:bg-inverse text-on-inverse text-sm">
                   <Download size={15} /> Download {RELAY_FILE_NAME}
                 </button>
                 <p className={noteCls}>
@@ -128,7 +128,7 @@ export default function RelaySetupDialog({ address, onClose }: Props) {
             </li>
           </ol>
 
-          <div className="rounded border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 space-y-1 text-xs text-amber-900 dark:text-amber-200">
+          <div className="rounded border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 space-y-1 text-xs text-warn">
             <p className="font-semibold">Good to know</p>
             <p>On FluidNC v3 the controller must be on your WiFi network (station mode). In access-point mode v3 answers with its captive portal instead of the relay.</p>
             <p>Connect before starting a job: while the machine is moving, FluidNC will not serve pages from its flash.</p>
@@ -136,9 +136,9 @@ export default function RelaySetupDialog({ address, onClose }: Props) {
           </div>
         </div>
 
-        <div className="flex justify-end px-5 py-3 border-t border-gray-200 dark:border-neutral-700">
+        <div className="flex justify-end px-5 py-3 border-t border-subtle">
           <button onClick={onClose}
-            className="px-4 py-1.5 rounded text-sm border border-gray-400 dark:border-neutral-600 text-gray-700 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700">
+            className="px-4 py-1.5 rounded text-sm border border-strong text-secondary hover:bg-hover">
             Done
           </button>
         </div>

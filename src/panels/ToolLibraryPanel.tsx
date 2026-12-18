@@ -60,7 +60,7 @@ function sortTools(tools: Tool[], key: SortKey, dir: 'asc' | 'desc'): Tool[] {
   return dir === 'asc' ? sorted : sorted.reverse()
 }
 
-const cellCls = 'bg-transparent border-0 text-body text-gray-800 dark:text-neutral-200 w-full focus:outline-none focus:ring-1 focus:ring-blue-500 rounded px-1 py-0.5'
+const cellCls = 'bg-transparent border-0 text-body text-primary w-full focus:outline-none focus:ring-1 focus:ring-tint-select-fg rounded px-1 py-0.5'
 
 // A numeric input whose value is stored in mm but displayed/edited in the user's
 // chosen units. `kind` only affects the inch-mode arrow-key step (lengths want a
@@ -121,7 +121,7 @@ function ToolRow({ tool, units, spindleType, selected, folders, onNewFolder }: {
         const onControl = !!(e.target as HTMLElement).closest('input, select, button')
         selectTool(selected && !onControl ? null : tool.id)
       }}
-      className={`border-b border-gray-300/60 dark:border-neutral-700/60 group cursor-pointer ${
+      className={`border-b border-default/60 group cursor-pointer ${
         selected ? 'bg-blue-600/20' : 'hover:bg-gray-100/40 dark:hover:bg-neutral-800/40'
       }`}>
       <td className="px-2 py-1">
@@ -144,7 +144,7 @@ function ToolRow({ tool, units, spindleType, selected, folders, onNewFolder }: {
               return
             }
             up(seed !== undefined && !tool.vbitAngleDeg ? { type, vbitAngleDeg: seed } : { type })
-          }} className={cellCls + ' bg-gray-100 dark:bg-neutral-800'}>
+          }} className={cellCls + ' bg-raised'}>
           <option value="endmill">End Mill</option>
           <option value="bullnose">Bull Nose</option>
           <option value="ballnose">Ball Nose</option>
@@ -166,7 +166,7 @@ function ToolRow({ tool, units, spindleType, selected, folders, onNewFolder }: {
       <td className="px-2 py-1">
         {tool.type === 'drill' ? (
           // A drill plunges; it takes no side-cutting chip to rate.
-          <div className="text-right pr-[19px] text-gray-600 dark:text-neutral-400">—</div>
+          <div className="text-right pr-[19px] text-secondary">—</div>
         ) : (
           // In the display units, like every length here; blank means no rating.
           <NumericInput
@@ -189,7 +189,7 @@ function ToolRow({ tool, units, spindleType, selected, folders, onNewFolder }: {
       {/* The dial setting has a column of its own: as a second line under the RPM it
           was the one thing making every row taller than one field. */}
       {hasDial && (
-        <td className="px-2 py-1 text-right text-gray-600 dark:text-neutral-400 tabular-nums">{dial ?? '—'}</td>
+        <td className="px-2 py-1 text-right text-secondary tabular-nums">{dial ?? '—'}</td>
       )}
       <td className="px-2 py-1">
         <DimInput valueMM={tool.xyFeedMmMin} onChangeMM={(mm) => up({ xyFeedMmMin: mm })}
@@ -230,7 +230,7 @@ function ToolRow({ tool, units, spindleType, selected, folders, onNewFolder }: {
         ) : (
           // Right-aligned under the angles, which end left of NumericInput's stepper:
           // the field's own px-1 plus the stepper's ml-1 + 11 px chevrons = 19 px.
-          <div className="text-right pr-[19px] text-gray-600 dark:text-neutral-400">—</div>
+          <div className="text-right pr-[19px] text-secondary">—</div>
         )}
       </td>
       <td className="px-2 py-1 text-center whitespace-nowrap">
@@ -238,7 +238,7 @@ function ToolRow({ tool, units, spindleType, selected, folders, onNewFolder }: {
             menu is the platform's own and needs no popover of ours. Folder options are
             'f:'-prefixed because My Tools is the folder '' — the same as the placeholder,
             so picking it would not register as a change. */}
-        <span className="relative inline-block opacity-0 group-hover:opacity-100 focus-within:opacity-100 p-0.5 rounded text-gray-600 dark:text-neutral-400 hover:text-blue-500 hover:bg-blue-900/20 transition-colors"
+        <span className="relative inline-block opacity-0 group-hover:opacity-100 focus-within:opacity-100 p-0.5 rounded text-secondary hover:text-tint-select-fg hover:bg-inverse/20 transition-colors"
           title="Move to another folder">
           <FolderInput size={ROW_ICON} />
           <select value="" aria-label="Move to another folder"
@@ -261,7 +261,7 @@ function ToolRow({ tool, units, spindleType, selected, folders, onNewFolder }: {
           // A catalogue is for browsing; the bits the user actually owns belong in their rack.
           <button onClick={(e) => { e.stopPropagation(); copyToMyTools(tool.id) }}
             title={`Copy to ${MY_TOOLS} — this folder keeps its own`}
-            className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-gray-600 dark:text-neutral-400 hover:text-blue-500 hover:bg-blue-900/20 transition-colors">
+            className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-secondary hover:text-tint-select-fg hover:bg-inverse/20 transition-colors">
             <CopyPlus size={ROW_ICON} />
           </button>
         )}
@@ -269,7 +269,7 @@ function ToolRow({ tool, units, spindleType, selected, folders, onNewFolder }: {
             delete and leave selectedToolId pointing at the removed tool. */}
         <button onClick={(e) => { e.stopPropagation(); if (canDelete) deleteTool(tool.id) }} disabled={!canDelete}
           title={canDelete ? 'Delete tool' : 'Cannot delete the last tool'}
-          className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-gray-600 dark:text-neutral-400 hover:text-red-400 hover:bg-red-900/20 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
+          className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-secondary hover:text-danger hover:bg-danger/20 disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
           <Trash2 size={ROW_ICON} />
         </button>
       </td>
@@ -277,7 +277,7 @@ function ToolRow({ tool, units, spindleType, selected, folders, onNewFolder }: {
   )
 }
 
-const headBtnCls = 'flex items-center gap-1.5 px-2.5 py-1 rounded text-body bg-gray-200 dark:bg-neutral-700 hover:bg-gray-300 dark:hover:bg-neutral-600 text-gray-700 dark:text-neutral-300 transition-colors'
+const headBtnCls = 'flex items-center gap-1.5 px-2.5 py-1 rounded text-body bg-hover hover:bg-hover text-secondary transition-colors'
 
 export default function ToolLibraryPanel() {
   const { tools: allTools, addTool, selectedToolId, sortBy, setSortBy, openFolder: wantFolder, setOpenFolder, renameFolder } = useToolStore()
@@ -309,7 +309,7 @@ export default function ToolLibraryPanel() {
     setSortBy(sortBy?.key !== key ? { key, dir: 'asc' } : sortBy.dir === 'asc' ? { key, dir: 'desc' } : null)
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-neutral-900">
+    <div className="flex flex-col h-full bg-raised">
       {importing && <ToolImportDialog file={importing} onClose={() => setImporting(null)} />}
       {deleting && (
         <ConfirmSettingsDialog title={`Delete the folder "${deleting.folder}"?`} confirmLabel="Delete folder"
@@ -327,8 +327,8 @@ export default function ToolLibraryPanel() {
               : `"${deleting.folder}" holds every tool in the library — add one to ${MY_TOOLS} before deleting it.`, ok ? 'info' : 'warn')
           }} />
       )}
-      <div className="flex items-center justify-between px-4 py-2 border-b border-gray-300 dark:border-neutral-700 flex-shrink-0">
-        <span className="text-body font-semibold text-gray-500 dark:text-neutral-400 uppercase tracking-wider">
+      <div className="flex items-center justify-between px-4 py-2 border-b border-default flex-shrink-0">
+        <span className="text-body font-semibold text-tertiary uppercase tracking-wider">
           Tool Library — {folderLabel} — {tools.length} tool{tools.length !== 1 ? 's' : ''}
         </span>
         <div className="flex items-center gap-2">
@@ -353,7 +353,7 @@ export default function ToolLibraryPanel() {
           title={selectedTool
             ? `Add a copy of "${selectedTool.name}" — click the selected row to deselect and add a plain end mill instead`
             : 'Add a new end mill'}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded text-body bg-gray-200 dark:bg-neutral-700 hover:bg-gray-300 dark:hover:bg-neutral-600 text-gray-700 dark:text-neutral-300 transition-colors">
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded text-body bg-hover hover:bg-hover text-secondary transition-colors">
           <Plus size={ICON.sm} />
           Add Tool
         </button>
@@ -363,7 +363,7 @@ export default function ToolLibraryPanel() {
       {/* The folders. My Tools is always first and is the user's own; every other folder
           is a tool set imported beside it. The open one renames on double-click. */}
       {(folders.length > 0 || openFolder || newFolderFor) && (
-        <div className="flex items-center gap-1 px-3 py-1.5 border-b border-gray-300 dark:border-neutral-700 flex-shrink-0 overflow-x-auto">
+        <div className="flex items-center gap-1 px-3 py-1.5 border-b border-default flex-shrink-0 overflow-x-auto">
           {['', ...folders].map((f) => {
             const open = f === openFolder
             const n = allTools.filter((t) => folderOf(t) === f).length
@@ -374,7 +374,7 @@ export default function ToolLibraryPanel() {
                   if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
                   if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null) }
                 }}
-                className="px-2 py-0.5 rounded text-body bg-white dark:bg-neutral-900 border border-blue-500 text-gray-900 dark:text-neutral-100 focus:outline-none w-48" />
+                className="px-2 py-0.5 rounded text-body bg-panel border border-tint-select-fg text-primary focus:outline-none w-48" />
             ) : (
               // An imported folder's tab carries its own delete, shown on hover (always on
               // the open one) — the bar's Delete button alone sat far from the tabs and only
@@ -388,12 +388,12 @@ export default function ToolLibraryPanel() {
                   className={`flex items-center gap-1.5 py-0.5 text-body whitespace-nowrap ${f ? 'pl-2.5 pr-1' : 'px-2.5'}`}>
                   {open ? <FolderOpen size={FOLDER_ICON} /> : <Folder size={FOLDER_ICON} />}
                   {f || MY_TOOLS}
-                  <span className={open ? 'text-blue-100' : 'text-gray-500 dark:text-neutral-500'}>{n}</span>
+                  <span className={open ? 'text-tint-select-fg' : 'text-tertiary'}>{n}</span>
                 </button>
                 {f && (
                   <button onClick={() => setDeleting(planDeleteFolder(f))}
                     title={`Delete the folder "${f}" and its tools`}
-                    className={`mr-1 p-0.5 rounded hover:bg-red-600 hover:text-white transition-opacity ${
+                    className={`mr-1 p-0.5 rounded hover:bg-danger hover:text-white transition-opacity ${
                       open ? 'opacity-80' : 'opacity-0 group-hover/tab:opacity-100'
                     }`}>
                     <Trash2 size={ICON.sm} />
@@ -403,7 +403,7 @@ export default function ToolLibraryPanel() {
             )
           })}
           {newFolderFor && (
-            <span className="flex items-center gap-1 text-gray-700 dark:text-neutral-300">
+            <span className="flex items-center gap-1 text-secondary">
               <FolderPlus size={FOLDER_ICON} />
               <input autoFocus placeholder="New folder name"
                 onBlur={(e) => {
@@ -419,13 +419,13 @@ export default function ToolLibraryPanel() {
                   if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
                   if (e.key === 'Escape') { e.stopPropagation(); (e.target as HTMLInputElement).value = ''; (e.target as HTMLInputElement).blur() }
                 }}
-                className="px-2 py-0.5 rounded text-body bg-white dark:bg-neutral-900 border border-blue-500 text-gray-900 dark:text-neutral-100 focus:outline-none w-48" />
+                className="px-2 py-0.5 rounded text-body bg-panel border border-tint-select-fg text-primary focus:outline-none w-48" />
             </span>
           )}
           {openFolder && (
             <button onClick={() => setDeleting(planDeleteFolder(openFolder))}
               title={`Delete the folder "${openFolder}" and its tools`}
-              className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded text-body text-gray-600 dark:text-neutral-400 hover:text-red-400 hover:bg-red-900/20 transition-colors whitespace-nowrap">
+              className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded text-body text-secondary hover:text-danger hover:bg-danger/20 transition-colors whitespace-nowrap">
               <Trash2 size={ICON.sm} />
               Delete folder
             </button>
@@ -436,7 +436,7 @@ export default function ToolLibraryPanel() {
       <div className="flex-1 overflow-auto">
         <table className="w-full table-fixed border-collapse text-body" style={{ minWidth: hasDial ? `calc(${TABLE_MIN_W} + ${DIAL_W}rem)` : TABLE_MIN_W }}>
           <thead>
-            <tr className="border-b border-gray-200 dark:border-neutral-600 sticky top-0 bg-gray-100 dark:bg-neutral-800">
+            <tr className="border-b border-subtle sticky top-0 bg-raised">
               <th className="px-2 py-1.5" style={{ width: '5.5rem' }} />
               {COLUMNS.map((col) => (
                 <Fragment key={col.key}>
@@ -450,13 +450,13 @@ export default function ToolLibraryPanel() {
                   }`}>
                   {col.label}
                   {(col.key === 'diameterMM' || col.key === 'maxDepthMM') && (
-                    <span className="block text-gray-600 dark:text-neutral-400 normal-case font-normal tracking-normal">{lenUnit}</span>
+                    <span className="block text-secondary normal-case font-normal tracking-normal">{lenUnit}</span>
                   )}
                   {col.key === 'chipLoadMM' && (
-                    <span className="block text-gray-600 dark:text-neutral-400 normal-case font-normal tracking-normal">{lenUnit}/tooth</span>
+                    <span className="block text-secondary normal-case font-normal tracking-normal">{lenUnit}/tooth</span>
                   )}
                   {(col.key === 'xyFeedMmMin' || col.key === 'zFeedMmMin') && (
-                    <span className="block text-gray-600 dark:text-neutral-400 normal-case font-normal tracking-normal">{feedUnit}</span>
+                    <span className="block text-secondary normal-case font-normal tracking-normal">{feedUnit}</span>
                   )}
                   {sortBy && sortBy.key === col.sort && (
                     sortBy.dir === 'asc'
@@ -467,21 +467,21 @@ export default function ToolLibraryPanel() {
                 {col.key === 'rpm' && hasDial && (
                   <th title={`Speed dial setting on the ${SPINDLE_INFO[spindleType].label}, to the half detent`}
                     style={{ width: `${DIAL_W}rem` }}
-                    className="px-2 py-1.5 align-bottom text-right text-label font-semibold uppercase tracking-wider select-none text-gray-600 dark:text-neutral-400">
+                    className="px-2 py-1.5 align-bottom text-right text-label font-semibold uppercase tracking-wider select-none text-secondary">
                     Dial
                   </th>
                 )}
                 </Fragment>
               ))}
               <th title="V-bit: included angle · Taper: angle per side · Bull nose: corner radius" style={{ width: '5rem' }}
-                className="px-2 py-1.5 text-right text-label font-semibold text-gray-600 dark:text-neutral-400 uppercase tracking-wider whitespace-nowrap select-none">
+                className="px-2 py-1.5 text-right text-label font-semibold text-secondary uppercase tracking-wider whitespace-nowrap select-none">
                 Angle<span className="ml-0.5 normal-case font-normal tracking-normal">° / R</span>
               </th>
               {/* Named, because the icons under it only show on hover — unlabelled, the
                   column read as empty space after the table. */}
               <th title="Move to another folder · Copy to My Tools · Delete — hover a row to see them"
                 style={{ width: '5.5rem' }}
-                className="px-2 py-1.5 text-center text-label font-semibold text-gray-600 dark:text-neutral-400 uppercase tracking-wider whitespace-nowrap select-none">
+                className="px-2 py-1.5 text-center text-label font-semibold text-secondary uppercase tracking-wider whitespace-nowrap select-none">
                 Actions
               </th>
             </tr>

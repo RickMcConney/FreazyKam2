@@ -11,60 +11,50 @@ export const ICON = {
 // source of truth shared with the 3D view. Import them from there.
 
 // ─── Canvas (Konva) colors ──────────────────────────────────────────────────
-// Konva draws to a bitmap canvas — it can't use CSS variables.
-// Call canvasTheme(darkMode) to get the correct set for the active theme.
+// Konva draws to a bitmap canvas — it can't use CSS variables, so it reads the same design
+// tokens from tokens.ts. Call canvasTheme(darkMode) for the active theme's set.
 
-const CANVAS_LIGHT = {
-  bg: '#eceef1',   // the canvas container's background (App.tsx) — keep the two in step
-  ruler: {
-    bg:     '#f3f4f6',
-    border: '#d1d5db',
-    corner: '#e5e7eb',
-    tickMj: '#9ca3af',
-    tickMn: '#d1d5db',
-    label:  '#374151',
-  },
-  grid: {
-    originLine: '#ef4444',
-    axisMj:     '#9ca3af',
-    axisNorm:   '#d1d5db',
-    axisMn:     '#d4d7dd',   // must stay visible against the canvas bg above
-    mmLabel:    '#9ca3af',
-  },
-  workpiece: {},
-  path: {
-    selected: '#000000',   // black, the light-theme mirror of dark mode's white
-  },
-  // The shape tool's previews (hover and drag-out). Blue-400 at 60% vanished on the
-  // light canvas, so each theme gets its own: a dark blue on light, a pale one on dark.
-  shapePreview: { stroke: '#1d4ed8', fill: 'rgba(37, 99, 235, 0.10)' },
+import { COLOR_TOKENS, type Theme } from './tokens'
+
+function canvasColors(theme: Theme) {
+  const t = COLOR_TOKENS[theme]
+  return {
+    bg: t['bg/canvas'],   // the canvas container's background (App) uses the same token
+    ruler: {
+      bg:     t['bg/panel'],
+      border: t['border/subtle'],
+      corner: t['bg/panel'],
+      tickMj: t['text/tertiary'],
+      tickMn: t['border/default'],
+      label:  t['text/secondary'],
+    },
+    grid: {
+      originLine: t['axis/x'],
+      originX:    t['canvas/axis-x'],   // the X axis line through the origin
+      originY:    t['canvas/axis-y'],
+      axisMj:     t['canvas/grid-major'],
+      axisNorm:   t['canvas/grid-major'],
+      axisMn:     t['canvas/grid-minor'],
+      mmLabel:    t['text/tertiary'],
+      guide:      t['canvas/guide'],
+    },
+    workpiece: {
+      fill:  t['material/stock-fill'],
+      edge:  t['material/stock-edge'],
+      label: t['material/stock-label'],
+    },
+    path: {
+      selected: t['text/primary'],
+    },
+    rapid: t['canvas/rapid'],
+    // The shape tool's previews (hover and drag-out).
+    shapePreview: { stroke: t['tint/select-fg'], fill: theme === 'dark' ? 'rgba(147, 197, 253, 0.16)' : 'rgba(29, 78, 216, 0.10)' },
+  }
 }
 
-const CANVAS_DARK = {
-  bg: '#171717',   // neutral-900
-  ruler: {
-    bg:     '#262626',
-    border: '#404040',
-    corner: '#404040',
-    tickMj: '#737373',
-    tickMn: '#404040',
-    label:  '#d4d4d4',
-  },
-  grid: {
-    originLine: '#ef4444',
-    axisMj:     '#525252',
-    axisNorm:   '#404040',
-    axisMn:     '#333333',
-    mmLabel:    '#737373',
-  },
-  workpiece: {},
-  path: {
-    selected: '#ffffff',
-  },
-  shapePreview: { stroke: '#93c5fd', fill: 'rgba(96, 165, 250, 0.16)' },
-}
+const CANVAS_DARK = canvasColors('dark')
+const CANVAS_LIGHT = canvasColors('light')
 
 export function canvasTheme(dark: boolean) {
   return dark ? CANVAS_DARK : CANVAS_LIGHT
 }
-

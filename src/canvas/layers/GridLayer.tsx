@@ -87,17 +87,18 @@ export const GridLayer = memo(function GridLayer({ viewport, stageWidth, stageHe
 
           c.stroke()
 
-          // ── Origin axis lines (full-canvas, semi-transparent) ────────
-          c.strokeStyle = C.grid.originLine
+          // ── Origin axis lines (full-canvas): X in the canvas's muted red, Y in green ──
           c.lineWidth = 1 / scale
-          c.globalAlpha = 0.35
+          c.strokeStyle = C.grid.originX
           c.beginPath()
-          c.moveTo(ox, cncYMin)
-          c.lineTo(ox, cncYMax)
           c.moveTo(cncXMin, oy)
           c.lineTo(cncXMax, oy)
           c.stroke()
-          c.globalAlpha = 1
+          c.strokeStyle = C.grid.originY
+          c.beginPath()
+          c.moveTo(ox, cncYMin)
+          c.lineTo(ox, cncYMax)
+          c.stroke()
 
           // ── Labels along axes ─────────────────────────────────────────
           // Clamp the label row/column to the visible area so labels remain

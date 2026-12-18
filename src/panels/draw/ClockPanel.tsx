@@ -402,13 +402,13 @@ export default function ClockPanel() {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-300 dark:border-neutral-700 flex-shrink-0">
-        <span className="flex items-center gap-1.5 text-body font-semibold text-gray-700 dark:text-neutral-300">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-default flex-shrink-0">
+        <span className="flex items-center gap-1.5 text-body font-semibold text-secondary">
           <Clock size={ICON.sm} /> {clockEditId ? 'Edit clock' : 'Clock'}
         </span>
         <button
           onClick={() => setClockPanelOpen(false)}
-          className="text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300 text-sm leading-none"
+          className="text-secondary hover:text-secondary text-sm leading-none"
         >
           ✕
         </button>
@@ -597,7 +597,7 @@ export default function ClockPanel() {
         <button
           onClick={run}
           disabled={busy}
-          className="w-full py-1.5 rounded text-body bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white transition-colors"
+          className="w-full py-1.5 rounded text-body bg-inverse hover:bg-inverse disabled:opacity-50 text-on-inverse transition-colors"
         >
           {busy ? 'Building…' : clockEditId ? 'Update clock' : 'Add clock'}
         </button>

@@ -26,7 +26,7 @@ export class CrashBoundary extends Component<{ children: ReactNode }, State> {
     const { entry } = this.state
     if (!entry) return this.props.children
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-gray-50 dark:bg-neutral-900 text-gray-900 dark:text-neutral-100 p-6">
+      <div className="h-screen w-screen flex items-center justify-center bg-raised text-primary p-6">
         <div className="max-w-2xl w-full space-y-3">
           <h1 className="text-lg font-semibold">Something went wrong</h1>
           <p className="text-body">
@@ -35,15 +35,15 @@ export class CrashBoundary extends Component<{ children: ReactNode }, State> {
           </p>
           <div className="flex gap-2">
             <button onClick={() => this.setState({ entry: null })}
-              className="flex items-center gap-1.5 px-3 py-1 rounded bg-blue-600 text-white hover:bg-blue-700">
+              className="flex items-center gap-1.5 px-3 py-1 rounded bg-inverse text-on-inverse hover:bg-inverse">
               <Play size={14} /> Continue
             </button>
             <button onClick={() => location.reload()}
-              className="flex items-center gap-1.5 px-3 py-1 rounded border border-gray-300 dark:border-neutral-600 hover:bg-gray-100 dark:hover:bg-neutral-800">
+              className="flex items-center gap-1.5 px-3 py-1 rounded border border-default hover:bg-hover">
               <RotateCcw size={14} /> Reload
             </button>
           </div>
-          <pre className="text-xs whitespace-pre-wrap break-words max-h-[50vh] overflow-auto rounded border border-gray-300 dark:border-neutral-700 p-2 bg-white dark:bg-neutral-950 select-text">
+          <pre className="text-xs whitespace-pre-wrap break-words max-h-[50vh] overflow-auto rounded border border-default p-2 bg-panel select-text">
             {entry.message}
             {entry.hiddenForS !== null ? `\n\nPage had been hidden ${entry.hiddenForS} s, visible again ${entry.sinceVisibleS} s before this.` : ''}
             {entry.stack ? `\n\n${entry.stack}` : ''}

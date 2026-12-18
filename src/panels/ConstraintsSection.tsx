@@ -37,8 +37,8 @@ import { NumericInput } from '../components/NumericInput'
 // it hangs off, which end a typed number moves, and which pair of numbers states
 // it are all settled by the two clicks that made it — see `ConstraintRow`.
 
-const fieldCls = 'flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-600 rounded px-1.5 py-0.5 text-body text-gray-800 dark:text-neutral-200 font-mono w-0 focus:outline-none focus:border-blue-500'
-const btnCls = 'flex-1 text-label py-1 rounded border transition-colors border-gray-400 dark:border-neutral-600 text-gray-500 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300'
+const fieldCls = 'flex-1 bg-raised border border-strong rounded px-1.5 py-0.5 text-body text-primary font-mono w-0 focus:outline-none focus:border-tint-select-fg'
+const btnCls = 'flex-1 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary'
 
 /** The distinct bodies the selection covers, in the order they were clicked. */
 function selectedBodies(selected: ImportedPath[], paths: ImportedPath[]): { key: string; path: ImportedPath }[] {
@@ -92,7 +92,7 @@ function HeldField({ label, title, value, unit, step, min, onChange, onToggle, l
     <div ref={box} className="flex items-center gap-1 flex-1 min-w-0">
       <button
         className={['text-label font-mono flex-shrink-0 leading-none',
-          on ? 'text-gray-700 dark:text-neutral-200' : 'text-gray-400 dark:text-neutral-500'].join(' ')}
+          on ? 'text-secondary' : 'text-tertiary'].join(' ')}
         title={on ? `${title} — held. Click to release it.` : `${title} — not held. Click to hold it here.`}
         onClick={() => onToggle(!on)}
       >
@@ -159,9 +159,9 @@ function ConstraintRow({ c, paths, units, stock, badIds, focus }: {
       onFocus={() => setHover(c.id)}
       onBlur={() => setHover(null)}
       className={['rounded border px-1 py-0.5 flex items-center gap-1',
-        bad ? 'border-red-500/60 bg-red-500/10'
+        bad ? 'border-red-500/60 bg-danger/10'
           : hovered ? 'border-amber-500 bg-amber-500/10'
-          : 'border-gray-300 dark:border-neutral-700'].join(' ')}
+          : 'border-default'].join(' ')}
     >
       {xy ? (<>
         <HeldField
@@ -212,8 +212,8 @@ function ConstraintRow({ c, paths, units, stock, badIds, focus }: {
           })}
           className={['flex-shrink-0 w-4 h-4 flex items-center justify-center rounded',
             c.alignDeg === undefined
-              ? 'text-gray-400 dark:text-neutral-500 hover:text-gray-700 dark:hover:text-neutral-300'
-              : 'text-blue-600 dark:text-blue-400'].join(' ')}
+              ? 'text-tertiary hover:text-secondary'
+              : 'text-tint-select-fg'].join(' ')}
         >
           <RotateCw size={11} />
         </button>
@@ -223,8 +223,8 @@ function ConstraintRow({ c, paths, units, stock, badIds, focus }: {
           ? 'Not applied — see the status bar. Delete this constraint (the parts stay where they are).'
           : 'Delete this constraint (the parts stay where they are)'}
         onClick={() => deleteConstraints([c.id])}
-        className={['flex-shrink-0 w-4 h-4 flex items-center justify-center rounded hover:text-white hover:bg-red-500',
-          bad ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-neutral-400'].join(' ')}
+        className={['flex-shrink-0 w-4 h-4 flex items-center justify-center rounded hover:text-white hover:bg-danger',
+          bad ? 'text-danger' : 'text-tertiary'].join(' ')}
       >
         <Trash2 size={11} />
       </button>
@@ -298,7 +298,7 @@ export default function ConstraintsSection() {
 
   return (
     <div className="mt-2">
-      <p className="text-label font-semibold text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1 flex items-center gap-1">
+      <p className="text-label font-semibold text-secondary uppercase tracking-wider mb-1 flex items-center gap-1">
         <RulerDimensionLine size={14} /> Constraints
       </p>
 
@@ -309,14 +309,14 @@ export default function ConstraintsSection() {
           point on another, type. This button and the C key are the way into it,
           and the mode it will use is the one thing worth setting first. */}
       <div className="flex gap-1.5 mb-1">
-        {constraining && <div className="flex flex-1 rounded border border-gray-400 dark:border-neutral-600 overflow-hidden">
+        {constraining && <div className="flex flex-1 rounded border border-strong overflow-hidden">
           {(['xy', 'polar'] as const).map((m) => (
             <button
               key={m}
               className={['flex-1 text-label py-1 transition-colors',
                 constrainMode === m
-                  ? 'bg-blue-500/20 text-blue-600 dark:text-blue-400'
-                  : 'text-gray-500 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300',
+                  ? 'bg-inverse/20 text-tint-select-fg'
+                  : 'text-tertiary hover:text-secondary',
               ].join(' ')}
               title={m === 'xy'
                 ? 'New constraints hold an X and a Y offset'
@@ -338,7 +338,7 @@ export default function ConstraintsSection() {
             different control. */}
         <button
           className={btnCls + (constraining
-            ? ' !border-blue-500 !text-blue-600 dark:!text-blue-400 bg-blue-500/10'
+            ? ' !border-blue-500 !text-blue-600 dark:!text-blue-400 bg-inverse/10'
             : '')}
           title={constraining
             ? 'Finish constraining and go back to the select tool — Escape does the same, or drops a half-made constraint first'
@@ -350,19 +350,19 @@ export default function ConstraintsSection() {
       </div>
 
       {constraining && mine.length === 0 && (
-        <p className="text-label text-blue-600 dark:text-blue-400 mb-1">
+        <p className="text-label text-tint-select-fg mb-1">
           Click a corner, edge or centre on one part, then on another.
         </p>
       )}
 
       {dragNote && (
-        <p className="mt-1.5 text-label text-gray-500 dark:text-neutral-400">{dragNote}</p>
+        <p className="mt-1.5 text-label text-tertiary">{dragNote}</p>
       )}
 
       {!constraining && mine.length > 0 && (
         <p className={'mt-1.5 text-label ' + (mineBad > 0
-          ? 'text-red-600 dark:text-red-400'
-          : 'text-gray-500 dark:text-neutral-400')}>
+          ? 'text-danger'
+          : 'text-tertiary')}>
           {mine.length === 1 ? '1 constraint' : `A chain of ${mine.length} constraints`}
           {mineBad > 0 ? ` (${mineBad} not being kept)` : ''} — Constrain to see or edit.
         </p>

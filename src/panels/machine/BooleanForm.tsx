@@ -77,15 +77,15 @@ export function BooleanForm({ onClose, editCtx }: { onClose: () => void; editCtx
   return (
     <FormShell title={editCtx ? 'Edit Boolean' : 'Boolean'} onClose={onClose}>
       {!canApply && (
-        <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1">
+        <p className="text-body text-warn flex items-center gap-1">
           <AlertCircle size={ICON.sm} /> {editCtx ? 'Source paths no longer exist' : 'Select 2 or more paths first'}
         </p>
       )}
       {editCtx && !resultExists && (
-        <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1"><AlertCircle size={ICON.sm} /> Result path no longer exists</p>
+        <p className="text-body text-warn flex items-center gap-1"><AlertCircle size={ICON.sm} /> Result path no longer exists</p>
       )}
       <ToggleRow label="Operation" options={['union', 'intersect', 'subtract'] as BooleanOpType[]} value={form.opType} onChange={(v) => setForm((f) => ({ ...f, opType: v }))} />
-      {error && <p className="text-body text-red-600 dark:text-red-400 flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}</p>}
+      {error && <p className="text-body text-danger flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}</p>}
       <GenerateBtn
         disabled={!canApply || (!!editCtx && !resultExists)}
         generating={false}

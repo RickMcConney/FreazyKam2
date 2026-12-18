@@ -11,7 +11,7 @@ const ZOOM_BUTTON_STEP = 1.4
 // any stylesheet, so these buttons had no fill and no border colour — just `border`'s
 // default gray-200, which reads on a dark canvas and disappears on a light one. Same
 // treatment as the simulator's floating controls, which sit over the same canvas.
-const ZOOM_BTN_CLASS = 'bg-gray-50/95 dark:bg-neutral-900/95 hover:bg-gray-200 dark:hover:bg-neutral-800 border border-gray-400 dark:border-neutral-700 rounded p-1.5 text-gray-600 dark:text-neutral-300 transition-colors'
+const ZOOM_BTN_CLASS = 'bg-raised/95 hover:bg-hover border border-strong rounded p-1.5 text-secondary transition-colors'
 
 export function ZoomControls({ zoomBy, fitToWorkpiece, zoomToActualSize, realPx }: {
   zoomBy: (factor: number) => void

@@ -72,7 +72,7 @@ const OP_TYPE_NAMES: Record<string, string> = {
 }
 
 const FAMILY_STYLE: Record<ObjectChip['family'], string> = {
-  path: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/40',
+  path: 'bg-inverse/15 text-tint-select-fg border-tint-select-fg/40',
   clock: 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/40',
   // Tabs and corner treatments belong TO a path — they follow it in the strip
   // and share a colour, so they read as attached rather than as things of their
@@ -80,7 +80,7 @@ const FAMILY_STYLE: Record<ObjectChip['family'], string> = {
   attached: 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/40',
   // Never seen in practice: every operation chip carries its type's colour, which wins
   // (see `chipTint`). Neutral rather than amber — amber is the tabs.
-  op: 'bg-gray-500/15 text-gray-700 dark:text-neutral-300 border-gray-500/40',
+  op: 'bg-gray-500/15 text-secondary border-strong/40',
 }
 
 /**
@@ -583,8 +583,8 @@ function Chip({ chip, selected, compact, onDelete }: {
       onMouseLeave={() => hover(false)}
       className={[
         'group relative flex items-center gap-1 px-1.5 h-6 rounded border text-[13px] whitespace-nowrap flex-shrink-0',
-        chipTint(color) ? 'text-gray-700 dark:text-neutral-200' : FAMILY_STYLE[chip.family],
-        selected ? 'ring-2 ring-blue-500' : '',
+        chipTint(color) ? 'text-secondary' : FAMILY_STYLE[chip.family],
+        selected ? 'ring-2 ring-tint-select-fg' : '',
       ].join(' ')}
       style={chipTint(color)}
     >
@@ -596,7 +596,7 @@ function Chip({ chip, selected, compact, onDelete }: {
       {onDelete && <button
         title={`Delete ${chip.label}`}
         onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); onDelete() }}
-        className="absolute -top-1.5 -right-1.5 z-10 hidden group-hover:flex items-center justify-center w-4 h-4 rounded-full shadow-sm border border-gray-400 dark:border-neutral-400 bg-white dark:bg-neutral-800 text-gray-800 dark:text-neutral-100 hover:text-white hover:bg-red-500 hover:border-red-500"
+        className="absolute -top-1.5 -right-1.5 z-10 hidden group-hover:flex items-center justify-center w-4 h-4 rounded-full shadow-sm border border-strong bg-panel text-primary hover:text-white hover:bg-danger hover:border-red-500"
       >
         <X size={10} />
       </button>}
@@ -781,9 +781,9 @@ export default function TimelinePanel() {
 
   if (!timelineOpen) {
     return (
-      <div className="border-t border-gray-300 dark:border-neutral-700 bg-gray-200 dark:bg-neutral-800 flex-shrink-0 select-none">
+      <div className="border-t border-default bg-hover flex-shrink-0 select-none">
         <button
-          className="flex items-center gap-1 px-2 h-7 text-[13px] text-gray-600 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200"
+          className="flex items-center gap-1 px-2 h-7 text-[13px] text-secondary hover:text-primary"
           onClick={() => setTimelineOpen(true)}
           title="Show objects"
         >
@@ -794,11 +794,11 @@ export default function TimelinePanel() {
     )
   }
 
-  const btnCls = 'p-1 rounded text-gray-600 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200 hover:bg-gray-300 dark:hover:bg-neutral-700 disabled:opacity-30 disabled:pointer-events-none'
+  const btnCls = 'p-1 rounded text-secondary hover:text-primary hover:bg-hover disabled:opacity-30 disabled:pointer-events-none'
   const selSet = new Set(selectedIds)
 
   return (
-    <div className="border-t border-gray-300 dark:border-neutral-700 bg-gray-200 dark:bg-neutral-800 flex-shrink-0 select-none">
+    <div className="border-t border-default bg-hover flex-shrink-0 select-none">
       <div className="flex items-center h-14 px-2 gap-1">
         {/* Mouse handling lives on the container so any point over the strip's
             full height targets the chip at that x position */}
@@ -809,7 +809,7 @@ export default function TimelinePanel() {
           className="timeline-strip flex-1 flex items-center gap-1 overflow-x-auto px-1 min-w-0 h-full cursor-pointer"
         >
           {chips.length === 0 && (
-            <span className="ml-1.5 text-[13px] text-gray-600 dark:text-neutral-400">
+            <span className="ml-1.5 text-[13px] text-secondary">
               Nothing yet — draw or import a path and it appears here.
             </span>
           )}
@@ -824,7 +824,7 @@ export default function TimelinePanel() {
           ))}
         </div>
 
-        <span className="text-[13px] text-gray-600 dark:text-neutral-400 font-mono px-1 flex-shrink-0">
+        <span className="text-[13px] text-secondary font-mono px-1 flex-shrink-0">
           {chips.length}
         </span>
         <button className={btnCls} title="Hide objects" onClick={() => setTimelineOpen(false)}>

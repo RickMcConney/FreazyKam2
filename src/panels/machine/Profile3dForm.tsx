@@ -152,16 +152,16 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
     <FormShell title={editOp ? 'Edit 3D Profile' : 'New 3D Profile'} onClose={onClose}>
       {/* Model: an STL, or a picture read as a depth map */}
       <div>
-        <label htmlFor="p3d-stl-model" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Model</label>
+        <label htmlFor="p3d-stl-model" className="block text-label text-secondary uppercase tracking-wider mb-1">Model</label>
         {modelPaths.length === 0 ? (
-          <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1">
+          <p className="text-body text-warn flex items-center gap-1">
             <AlertCircle size={ICON.sm} /> Import an STL or a depth map image first
           </p>
         ) : (
           <select id="p3d-stl-model"
             value={form.pathId}
             onChange={(e) => up('pathId', e.target.value)}
-            className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500"
+            className="w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg"
           >
             {stlPaths.length > 0 && <optgroup label="STL">
               {stlPaths.map((p) => (
@@ -180,20 +180,20 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
       {/* A depth map's height comes from brightness: how tall, and which way up */}
       {isDepthMap && (
         <div>
-          <label htmlFor="p3d-relief" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Relief Depth</label>
+          <label htmlFor="p3d-relief" className="block text-label text-secondary uppercase tracking-wider mb-1">Relief Depth</label>
           <LengthInput id="p3d-relief" valueMM={form.reliefDepthMM} minMM={0.1} stepMM={0.5}
             onChangeMM={(v) => up('reliefDepthMM', v)} />
-          <label className="flex items-center gap-2 mt-1 text-body text-gray-700 dark:text-neutral-300 cursor-pointer">
+          <label className="flex items-center gap-2 mt-1 text-body text-secondary cursor-pointer">
             <input type="checkbox" checked={form.invertDepth}
               onChange={(e) => up('invertDepth', e.target.checked)} />
             Dark is high
           </label>
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+          <p className="text-label text-secondary mt-0.5">
             {form.invertDepth ? 'Black' : 'White'} is the top of the relief; the background is {fmtLen(form.reliefDepthMM, units)} below it, and anything {form.invertDepth ? 'lighter' : 'darker'} is cut flat there.
             {floorLevel !== null && <> Background: grey {form.invertDepth ? 255 - floorLevel : floorLevel}{form.invertDepth ? ' and above' : ' and below'}.</>}
           </p>
           {form.modelTopMM + form.reliefDepthMM > depthCutMM + 1e-9 && !nothingReached && (
-            <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+            <p className="text-label text-warn flex items-center gap-1 mt-0.5">
               <AlertCircle size={10} className="shrink-0" /> Deeper than Max Depth — the lowest parts are cut flat at {fmtLen(depthCutMM, units)}
             </p>
           )}
@@ -202,7 +202,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
 
       {/* Where the cut may go */}
       <div>
-        <label htmlFor="p3d-boundary" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Boundary</label>
+        <label htmlFor="p3d-boundary" className="block text-label text-secondary uppercase tracking-wider mb-1">Boundary</label>
         <select id="p3d-boundary"
           value={form.boundary === 'path' ? `path:${form.boundaryPathId}` : form.boundary}
           onChange={(e) => {
@@ -210,7 +210,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
             if (v.startsWith('path:')) setForm((f) => ({ ...f, boundary: 'path', boundaryPathId: v.slice(5) }))
             else setForm((f) => ({ ...f, boundary: v as 'model' | 'outline' | 'outlineInside' | 'stock' }))
           }}
-          className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500"
+          className="w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg"
         >
           <option value="model">Model box</option>
           {/* A depth map's outline is its box: only an STL has one of its own. */}
@@ -222,11 +222,11 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
           ))}
         </select>
         {boundaryPaths.length === 0 && (
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+          <p className="text-label text-secondary mt-0.5">
             Draw a closed shape around the model to clear to it.
           </p>
         )}
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+        <p className="text-label text-secondary mt-0.5">
           {form.boundary === 'model'
             ? 'Cuts down to the model\'s base all round it, the tool running its radius past the model\'s box so the sides come out clean.'
             : form.boundary === 'outline'
@@ -244,12 +244,12 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
               const r = createModelOutline(selectedPath)
               useUIStore.getState().showStatus('error' in r ? r.error : `Added ${r.paths[0].name} — profile it outside to cut the sides`, 'error' in r ? 'error' : 'info')
             }}
-            className="w-full mt-1 flex items-center justify-center gap-1.5 py-1 text-body rounded border transition-colors bg-gray-50 dark:bg-neutral-900 border-gray-400 dark:border-neutral-700 text-gray-700 dark:text-neutral-300 hover:text-gray-900 dark:hover:text-neutral-100">
+            className="w-full mt-1 flex items-center justify-center gap-1.5 py-1 text-body rounded border transition-colors bg-raised border-strong text-secondary hover:text-primary">
             <Spline size={ICON.sm} />Make Outline Path
           </button>
         )}
         {form.boundary === 'path' && !boundaryPaths.some((p) => p.id === form.boundaryPathId) && (
-          <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+          <p className="text-label text-warn flex items-center gap-1 mt-0.5">
             <AlertCircle size={10} className="shrink-0" /> Pick a path
           </p>
         )}
@@ -257,26 +257,26 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
 
       {/* How far below the stock top the model sits */}
       <div>
-        <label htmlFor="p3d-model-top" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Model Top Below Stock</label>
+        <label htmlFor="p3d-model-top" className="block text-label text-secondary uppercase tracking-wider mb-1">Model Top Below Stock</label>
         <LengthInput id="p3d-model-top" valueMM={form.modelTopMM} minMM={0} stepMM={0.5}
           onChangeMM={(v) => up('modelTopMM', v)} />
       </div>
 
       {/* Ground already at the stock top: a flush face, read through a mesh a hair off true */}
       <div>
-        <label className="flex items-center gap-2 text-body text-gray-700 dark:text-neutral-300 cursor-pointer">
+        <label className="flex items-center gap-2 text-body text-secondary cursor-pointer">
           <input type="checkbox" checked={form.skipFlatTolMM > 0}
             onChange={(e) => up('skipFlatTolMM', e.target.checked ? skipTolLast : 0)} />
           Skip finished top
         </label>
         {form.skipFlatTolMM > 0 && (
           <div className="mt-1">
-            <label htmlFor="p3d-skip-tol" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Tolerance</label>
+            <label htmlFor="p3d-skip-tol" className="block text-label text-secondary uppercase tracking-wider mb-1">Tolerance</label>
             <LengthInput id="p3d-skip-tol" valueMM={form.skipFlatTolMM} minMM={0.001} maxMM={1} stepMM={0.01}
               onChangeMM={(v) => { up('skipFlatTolMM', v); setSkipTolLast(v) }} />
           </div>
         )}
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+        <p className="text-label text-secondary mt-0.5">
           {form.skipFlatTolMM > 0
             ? `Surface within ${fmtLen(form.skipFlatTolMM, units)} of the stock top counts as done and is not cut.`
             : 'Surface at the stock top is never cut. Tick to also skip a face a mesh puts a hair below it.'}
@@ -284,10 +284,10 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
       </div>
 
       {/* ── Roughing pass (optional) ─────────────────────────────────────────── */}
-      <div className="border border-gray-400 dark:border-neutral-700 rounded p-2 space-y-2">
+      <div className="border border-strong rounded p-2 space-y-2">
         <div>
-          <label htmlFor="p3d-roughing-tool-optional" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-            Roughing Tool <span className="normal-case text-gray-600 dark:text-neutral-400">(optional)</span>
+          <label htmlFor="p3d-roughing-tool-optional" className="block text-label text-secondary uppercase tracking-wider mb-1">
+            Roughing Tool <span className="normal-case text-secondary">(optional)</span>
           </label>
           <ToolPicker id="p3d-roughing-tool-optional"
             tools={roughTools}
@@ -299,7 +299,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
         {hasRoughing && (
           <>
             <div>
-              <label htmlFor="p3d-roughing-stepover" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+              <label htmlFor="p3d-roughing-stepover" className="block text-label text-secondary uppercase tracking-wider mb-1">
                 Roughing Stepover
               </label>
               <div className="flex items-center gap-1">
@@ -307,11 +307,11 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
                   value={form.roughingStepoverPercent}
                   min={5} max={100} step={5}
                   onChange={(v) => up('roughingStepoverPercent', v)}
-                  className="flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0"
+                  className="flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0"
                 />
-                <span className="text-label text-gray-600 dark:text-neutral-400">%</span>
+                <span className="text-label text-secondary">%</span>
                 {roughingTool && (
-                  <span className="text-label text-gray-600 dark:text-neutral-400 ml-1">
+                  <span className="text-label text-secondary ml-1">
                     ({fmtLen(roughingTool.diameterMM * form.roughingStepoverPercent / 100, units)})
                   </span>
                 )}
@@ -322,7 +322,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
               autoMM={autoFeedEnabled && roughingTool ? effectiveStepDownMM(roughingTool, form.roughingStepDownMM, profile3dDepthMM(form.maxDepthMM, thicknessMM)) : null}
               manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
             <div>
-              <label htmlFor="p3d-roughing-angle" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+              <label htmlFor="p3d-roughing-angle" className="block text-label text-secondary uppercase tracking-wider mb-1">
                 Roughing Angle
               </label>
               <div className="flex items-center gap-1">
@@ -337,21 +337,21 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
                   placeholder={`auto (${form.rasterAngleDeg + 90}°)`}
                   onChange={(v) => up('roughingRasterAngleDeg', v)}
                   title={NUMERIC_HINT}
-                  className="flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0"
+                  className="flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0"
                 />
-                <span className="text-label text-gray-600 dark:text-neutral-400">°</span>
+                <span className="text-label text-secondary">°</span>
               </div>
             </div>
             <ToggleRow label="Roughing Direction" options={PASS_DIRECTIONS} value={form.roughingDirection}
               onChange={(v) => up('roughingDirection', v)} />
             <div>
-              <label htmlFor="p3d-stock-allowance" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+              <label htmlFor="p3d-stock-allowance" className="block text-label text-secondary uppercase tracking-wider mb-1">
                 Stock Allowance
               </label>
               <LengthInput id="p3d-stock-allowance" valueMM={form.roughingStockAllowanceMM} minMM={0} maxMM={2} stepMM={0.1}
                 onChangeMM={(v) => up('roughingStockAllowanceMM', v)} />
             </div>
-            <p className="text-label text-blue-400 dark:text-blue-500">
+            <p className="text-label text-tint-select-fg">
               Roughing makes multiple passes at increasing depth; finishing cleans up to final surface
             </p>
           </>
@@ -360,7 +360,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
 
       {/* ── Finishing bit ────────────────────────────────────────────────────── */}
       <div>
-        <label htmlFor="p3d-f7" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+        <label htmlFor="p3d-f7" className="block text-label text-secondary uppercase tracking-wider mb-1">
           {hasRoughing ? 'Finishing Tool' : 'Tool'}
         </label>
         <ToolPicker id="p3d-f7"
@@ -372,26 +372,26 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
       </div>
       {selectedTool && selectedTool.type === 'taper' && (
         // The stepover comes off the TIP, so a fine taper asks for a great many passes.
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           Taper: passes are spaced off the Ø{fmtLen(selectedTool.diameterMM, units)} tip.
         </p>
       )}
       {selectedTool && selectedTool.type === 'endmill' && (
         // Flat-bottomed: right for flats, terraces and straight walls; on a curve every
         // pass leaves a step a stepover wide.
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           End mill: flats and walls finish clean; curved surfaces are left stepped.
         </p>
       )}
       {selectedTool && !PROFILE3D_FINISH_TOOL_TYPES.includes(selectedTool.type) && (
-        <p className="text-label text-amber-600 dark:text-amber-400 flex items-center gap-1">
+        <p className="text-label text-warn flex items-center gap-1">
           <AlertCircle size={ICON.xs} /> 3D Profile needs a ball nose, bull nose, taper or end mill
         </p>
       )}
 
       {/* Stepover */}
       <div>
-        <label htmlFor="p3d-xy" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+        <label htmlFor="p3d-xy" className="block text-label text-secondary uppercase tracking-wider mb-1">
           {hasRoughing ? 'Finishing Stepover' : 'Stepover'} (XY)
         </label>
         <div className="flex items-center gap-1">
@@ -399,11 +399,11 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
             value={form.stepoverPercent}
             min={1} max={100} step={5}
             onChange={(v) => up('stepoverPercent', v)}
-            className="flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0"
+            className="flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0"
           />
-          <span className="text-label text-gray-600 dark:text-neutral-400">%</span>
+          <span className="text-label text-secondary">%</span>
           {selectedTool && (
-            <span className="text-label text-gray-600 dark:text-neutral-400 ml-1">
+            <span className="text-label text-secondary ml-1">
               ({fmtLen(selectedTool.diameterMM * form.stepoverPercent / 100, units)})
             </span>
           )}
@@ -412,19 +412,19 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
 
       {/* Finishing strategy */}
       <div>
-        <label htmlFor="p3d-finish-strategy" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+        <label htmlFor="p3d-finish-strategy" className="block text-label text-secondary uppercase tracking-wider mb-1">
           {hasRoughing ? 'Finishing Strategy' : 'Strategy'}
         </label>
         <select id="p3d-finish-strategy"
           value={strategy}
           onChange={(e) => up('finishStrategy', e.target.value as 'raster' | 'waterline')}
-          className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500"
+          className="w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg"
         >
           <option value="raster">Raster</option>
           <option value="waterline" disabled={isDepthMap}>Waterline</option>
         </select>
         {isDepthMap && (
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+          <p className="text-label text-secondary mt-0.5">
             A depth map is finished with Raster.
           </p>
         )}
@@ -435,7 +435,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
         onChange={(v) => up('finishDirection', v)} />
       {(form.finishDirection !== 'mixed' || (hasRoughing && form.roughingDirection !== 'mixed')) && (
         // The one-hand modes cost a lift and a rapid back per pass, on purpose.
-        <p className="text-label text-gray-600 dark:text-neutral-400 -mt-1">
+        <p className="text-label text-secondary -mt-1">
           {strategy === 'raster' || (hasRoughing && form.roughingDirection !== 'mixed')
             ? 'Climb / Conventional: every pass cut the same way, lifting and rapiding back to start the next. Mixed zigzags with no lift.'
             : 'Climb / Conventional: every waterline ring turned to cut that way.'}
@@ -445,43 +445,43 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
       <CheckRow id="p3d-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
         label="Ramp In" hint={hasRoughing ? 'both passes, 50% feed' : '50% feed'} />
       {!form.rampIn && (
-        <p className="text-label text-gray-600 dark:text-neutral-400 -mt-1">
+        <p className="text-label text-secondary -mt-1">
           Plunges straight down into each cut. A ball nose hardly cuts at its tip.
         </p>
       )}
 
       {/* Raster angle */}
       {strategy === 'raster' && <div>
-        <label htmlFor="p3d-angle" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Angle</label>
+        <label htmlFor="p3d-angle" className="block text-label text-secondary uppercase tracking-wider mb-1">Angle</label>
         <div className="flex items-center gap-1">
           <NumericInput id="p3d-angle"
             value={form.rasterAngleDeg}
             min={-90} max={90} step={15}
             onChange={(v) => up('rasterAngleDeg', v)}
-            className="flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0"
+            className="flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0"
           />
-          <span className="text-label text-gray-600 dark:text-neutral-400">°</span>
+          <span className="text-label text-secondary">°</span>
         </div>
       </div>}
 
       {/* Max depth */}
       <div>
-        <label htmlFor="p3d-max-depth" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Max Depth</label>
+        <label htmlFor="p3d-max-depth" className="block text-label text-secondary uppercase tracking-wider mb-1">Max Depth</label>
         <LengthInput id="p3d-max-depth" valueMM={form.maxDepthMM} minMM={0.1} stepMM={0.5}
           onChangeMM={(v) => up('maxDepthMM', v)} />
         {nothingReached && (
-          <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+          <p className="text-label text-warn flex items-center gap-1 mt-0.5">
             <AlertCircle size={10} className="shrink-0" /> {MODEL_BELOW_CUT_MSG}
           </p>
         )}
         {depthCutMM < form.maxDepthMM && (
           // Not a problem, so not amber: the cut simply stops at the bottom of the stock.
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+          <p className="text-label text-secondary mt-0.5">
             Past the stock's {fmtLen(thicknessMM, units)} — cuts to its bottom. Set a smaller Max Depth to leave a skin under the part.
           </p>
         )}
         {selectedTool && form.maxDepthMM > selectedTool.maxDepthMM && (
-          <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+          <p className="text-label text-warn flex items-center gap-1 mt-0.5">
             <AlertCircle size={10} className="shrink-0" />
             Exceeds tool Max Z ({fmtLen(selectedTool.maxDepthMM, units)})
           </p>

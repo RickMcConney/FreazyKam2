@@ -76,18 +76,18 @@ export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
   const totalH = lineCount * ROW_H
 
   return (
-    <div className={`${fill ? 'flex-1 min-h-0' : 'h-40 flex-shrink-0'} flex flex-col border-t border-gray-300 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-900`}>
+    <div className={`${fill ? 'flex-1 min-h-0' : 'h-40 flex-shrink-0'} flex flex-col border-t border-default bg-raised`}>
       {/* Header */}
-      <div className="flex items-center px-3 py-1 border-b border-gray-300 dark:border-neutral-700 flex-shrink-0 bg-gray-50 dark:bg-neutral-900">
+      <div className="flex items-center px-3 py-1 border-b border-default flex-shrink-0 bg-raised">
         {/* No title: the room goes to the Resume button, and the lines say what this is. */}
-        <span className="text-body text-gray-600 dark:text-neutral-400">{lineCount} lines</span>
+        <span className="text-body text-secondary">{lineCount} lines</span>
         {/* Resume from the highlighted line — the simulator is showing the stock as it
             stands there, so pick the line by scrubbing or clicking. Not while playing:
             the line would be gone by the time the button was pressed. */}
         {!playing && currentLineIdx >= 0 && (
           <button
             onClick={() => setResumeLine(currentLineIdx + 1)}
-            className="ml-auto flex items-center gap-1.5 px-2 py-1 rounded border border-blue-400/60 bg-blue-50 dark:bg-blue-900/30 text-sm font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
+            className="ml-auto flex items-center gap-1.5 px-2 py-1 rounded border border-tint-select-fg/60 bg-tint-select-bg text-sm font-medium text-tint-select-fg hover:bg-tint-select-bg transition-colors"
             title="Restart the job: carry on from the highlighted line, redo its pass or part, or skip to the next part"
           >
             <ListStart size={ICON.lg} />
@@ -96,14 +96,14 @@ export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
         )}
         <button
           onClick={copyToClipboard}
-          className={`${!playing && currentLineIdx >= 0 ? 'ml-2' : 'ml-auto'} text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300 transition-colors`}
+          className={`${!playing && currentLineIdx >= 0 ? 'ml-2' : 'ml-auto'} text-secondary hover:text-secondary transition-colors`}
           title="Copy to clipboard"
         >
-          {copied ? <Check size={ICON.sm} className="text-green-500" /> : <Copy size={ICON.sm} />}
+          {copied ? <Check size={ICON.sm} className="text-ok" /> : <Copy size={ICON.sm} />}
         </button>
         <button
           onClick={toggleGcodeViewer}
-          className="ml-2 text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300 transition-colors"
+          className="ml-2 text-secondary hover:text-secondary transition-colors"
           title="Close"
         >
           <X size={ICON.sm} />
@@ -137,13 +137,13 @@ export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
                   onClick={() => seekToLine(lineIdx)}
                   className={[
                     'flex items-center px-3 text-body font-mono cursor-pointer overflow-hidden whitespace-nowrap',
-                    isActive ? 'bg-yellow-500/20' : 'hover:bg-gray-100 dark:hover:bg-neutral-800',
+                    isActive ? 'bg-yellow-500/20' : 'hover:bg-hover',
                   ].join(' ')}
                 >
-                  <span className="text-gray-600 dark:text-neutral-400 shrink-0 text-right select-none mr-3" style={{ minWidth: `${lineNumCh}ch` }}>
+                  <span className="text-secondary shrink-0 text-right select-none mr-3" style={{ minWidth: `${lineNumCh}ch` }}>
                     {lineIdx + 1}
                   </span>
-                  <span className={isActive ? 'text-yellow-100' : 'text-gray-600 dark:text-neutral-400'}>
+                  <span className={isActive ? 'text-yellow-100' : 'text-secondary'}>
                     {/* Axis words in the axes' own colours, as the canvas draws them. */}
                     {axisPieces(line).map((p, k) => p.axis
                       ? <span key={k} style={{ color: AXIS_COLORS[p.axis] }}>{p.text}</span>

@@ -804,7 +804,7 @@ useNudge(gesture)
       {shiftRing && (
         <div className="absolute pointer-events-none rounded-full border-2 border-amber-400 bg-amber-400/15"
           style={{ left: shiftRing.x - 32, top: shiftRing.y - 32, width: 64, height: 64 }}>
-          <span className="absolute -top-6 left-1/2 -translate-x-1/2 text-[11px] font-semibold text-amber-500">Shift</span>
+          <span className="absolute -top-6 left-1/2 -translate-x-1/2 text-[11px] font-semibold text-warn">Shift</span>
         </div>
       )}
 

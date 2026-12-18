@@ -26,10 +26,10 @@ const AXES = ['y', 'x'] as const
 const machineAxisOf = (axis: TileAxis, axes: ReturnType<typeof drawingAxes>) => axis === 'x' ? axes.across : axes.up
 const axisLabels = (axes: ReturnType<typeof drawingAxes>): Record<TileAxis, string> =>
   ({ y: `Along ${axes.up}`, x: `Along ${axes.across}` })
-const LABEL_CLS = 'block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1'
-const HINT_CLS = 'text-label text-gray-600 dark:text-neutral-400'
-const BTN_CLS = 'w-full py-1.5 rounded text-body font-medium border border-gray-400 dark:border-neutral-600 text-gray-800 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700 disabled:opacity-40 disabled:hover:bg-transparent transition-colors'
-const SMALL_BTN = 'px-2 py-0.5 rounded border border-gray-400 dark:border-neutral-600 text-body text-gray-800 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700 disabled:opacity-40'
+const LABEL_CLS = 'block text-label text-secondary uppercase tracking-wider mb-1'
+const HINT_CLS = 'text-label text-secondary'
+const BTN_CLS = 'w-full py-1.5 rounded text-body font-medium border border-strong text-primary hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent transition-colors'
+const SMALL_BTN = 'px-2 py-0.5 rounded border border-strong text-body text-primary hover:bg-hover disabled:opacity-40'
 
 export function TilingForm({ onClose }: { onClose: () => void }) {
   const raw = useWorkpieceStore((s) => s.tiling)
@@ -131,7 +131,7 @@ function TilingSettings({ t, onClose }: { t: Tiling; onClose: () => void }) {
         <div className={LABEL_CLS}>Tiles</div>
         <div className="flex items-center gap-2 mb-1">
           <button className={SMALL_BTN} disabled={n <= 1} onClick={() => setTileCount(n - 1)} aria-label="Fewer tiles">−</button>
-          <span className="text-body text-gray-800 dark:text-neutral-200 tabular-nums">{n} tile{n === 1 ? '' : 's'}</span>
+          <span className="text-body text-primary tabular-nums">{n} tile{n === 1 ? '' : 's'}</span>
           <button className={SMALL_BTN} onClick={() => setTileCount(n + 1)} aria-label="More tiles">+</button>
           <button className={SMALL_BTN} onClick={() => setTileCount(n)} title="Space the seams evenly">Even</button>
         </div>

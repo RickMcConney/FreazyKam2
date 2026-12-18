@@ -49,14 +49,14 @@ function PathsTab() {
   const seg = (id: 'paths' | 'toolpaths', label: string, title: string) => (
     <button key={id} {...helpAttr(id === 'paths' ? 'paths-list' : 'toolpaths-list')} onClick={() => setView(id)} title={title}
       className={['flex-1 px-2 py-1 text-body rounded transition-colors',
-        view === id ? 'bg-white dark:bg-neutral-700 text-gray-800 dark:text-neutral-100 shadow-sm font-medium'
-          : 'text-gray-600 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200'].join(' ')}>
+        view === id ? 'bg-panel text-primary shadow-sm font-medium'
+          : 'text-secondary hover:text-primary'].join(' ')}>
       {label}
     </button>
   )
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      <div className="flex gap-0.5 m-2 mb-0 p-0.5 rounded bg-gray-200 dark:bg-neutral-900 flex-shrink-0">
+      <div className="flex gap-0.5 m-2 mb-0 p-0.5 rounded bg-hover flex-shrink-0">
         {seg('paths', 'Paths', 'Everything drawn in the document')}
         {seg('toolpaths', `Toolpaths${opCount ? ` · ${opCount}` : ''}`, 'The program — every toolpath in the order the machine cuts it, with its time')}
       </div>
@@ -134,7 +134,7 @@ export default function Sidebar() {
 
   return (
     <aside
-      className="bg-gray-200 dark:bg-neutral-800 border-r border-gray-300 dark:border-neutral-700 flex flex-row flex-shrink-0 overflow-hidden"
+      className="bg-hover border-r border-default flex flex-row flex-shrink-0 overflow-hidden"
       style={{ width }}
     >
       {/* Content column — its scrollbar lands at this column's right edge, to the
@@ -150,12 +150,12 @@ export default function Sidebar() {
         /* Setup fills the sidebar so stock / origin / material edits are visible
            live in the 2D or 3D view while the panel stays open. */
         <div className="flex-1 flex flex-col overflow-hidden" {...helpAttr('setup')}>
-          <div className="flex items-center justify-between px-3 py-2 border-b border-gray-300 dark:border-neutral-700 flex-shrink-0">
-            <span className="text-sm font-semibold text-gray-700 dark:text-neutral-300">Setup</span>
+          <div className="flex items-center justify-between px-3 py-2 border-b border-default flex-shrink-0">
+            <span className="text-sm font-semibold text-secondary">Setup</span>
             <button
               onClick={() => setSetupPanelOpen(false)}
               title="Close setup"
-              className="text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300 transition-colors"
+              className="text-secondary hover:text-secondary transition-colors"
             >
               <X size={ICON.sm} />
             </button>
@@ -167,7 +167,7 @@ export default function Sidebar() {
       ) : (
         <>
           {/* Tab bar */}
-          <div className="flex border-b border-gray-300 dark:border-neutral-700 flex-shrink-0">
+          <div className="flex border-b border-default flex-shrink-0">
             {TABS.map((tab) => (
               <button
                 key={tab.id}
@@ -177,8 +177,8 @@ export default function Sidebar() {
                 className={[
                   'flex-1 flex flex-col items-center gap-0.5 py-2 text-body transition-colors border-b-2',
                   sidebarTab === tab.id
-                    ? 'border-blue-500 text-blue-400'
-                    : 'border-transparent text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200',
+                    ? 'border-tint-select-fg text-tint-select-fg'
+                    : 'border-transparent text-tertiary hover:text-primary',
                 ].join(' ')}
               >
                 {tab.icon}
@@ -197,7 +197,7 @@ export default function Sidebar() {
                 setSetupPanelOpen(true)
               }}
               title="Setup — stock size, origin, material, machine limits"
-              className="flex-1 flex flex-col items-center gap-0.5 py-2 text-body transition-colors border-b-2 border-transparent text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200"
+              className="flex-1 flex flex-col items-center gap-0.5 py-2 text-body transition-colors border-b-2 border-transparent text-tertiary hover:text-primary"
             >
               <SlidersHorizontal size={ICON.md} />
               <span>Setup</span>
@@ -238,7 +238,7 @@ export default function Sidebar() {
               can grow takes the space, and whatever is above it stops growing
               (see the `showConstrain` arm of the class above). */}
           {showConstrain && (
-            <div className="border-t border-gray-300 dark:border-neutral-700 px-3 py-2 flex-1 min-h-0 overflow-y-auto">
+            <div className="border-t border-default px-3 py-2 flex-1 min-h-0 overflow-y-auto">
               <ConstraintsSection />
             </div>
           )}
@@ -251,7 +251,7 @@ export default function Sidebar() {
       <div
         onPointerDown={onHandlePointerDown}
         title="Drag to resize sidebar"
-        className="w-1.5 flex-shrink-0 touch-none cursor-col-resize bg-transparent hover:bg-blue-500/40 transition-colors"
+        className="w-1.5 flex-shrink-0 touch-none cursor-col-resize bg-transparent hover:bg-inverse/40 transition-colors"
       />
     </aside>
   )

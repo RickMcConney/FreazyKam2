@@ -37,13 +37,13 @@ function motionWarning(template: string): string | undefined {
 }
 
 const inputCls =
-  'w-full bg-gray-100 dark:bg-neutral-800 border border-gray-200 dark:border-neutral-600 rounded px-2 py-1 text-body text-gray-800 dark:text-neutral-200 focus:outline-none focus:ring-1 focus:ring-blue-500'
+  'w-full bg-raised border border-subtle rounded px-2 py-1 text-body text-primary focus:outline-none focus:ring-1 focus:ring-tint-select-fg'
 
 const textareaCls =
-  'w-full bg-gray-100 dark:bg-neutral-800 border border-gray-200 dark:border-neutral-600 rounded px-2 py-1.5 text-body text-gray-800 dark:text-neutral-200 font-mono focus:outline-none focus:ring-1 focus:ring-blue-500 resize-y min-h-[64px]'
+  'w-full bg-raised border border-subtle rounded px-2 py-1.5 text-body text-primary font-mono focus:outline-none focus:ring-1 focus:ring-tint-select-fg resize-y min-h-[64px]'
 
-const headBtnCls = 'flex items-center gap-1.5 px-2.5 py-1 rounded text-body bg-gray-200 dark:bg-neutral-700 hover:bg-gray-300 dark:hover:bg-neutral-600 text-gray-700 dark:text-neutral-300 transition-colors'
-const labelCls = 'block text-label font-semibold text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1'
+const headBtnCls = 'flex items-center gap-1.5 px-2.5 py-1 rounded text-body bg-hover hover:bg-hover text-secondary transition-colors'
+const labelCls = 'block text-label font-semibold text-secondary uppercase tracking-wider mb-1'
 
 function Field({
   label,
@@ -63,9 +63,9 @@ function Field({
   return (
     <div>
       <label className={labelCls} htmlFor={id}>{label}</label>
-      {hint && <p className="text-label text-gray-600 dark:text-neutral-400 mb-1">{hint}</p>}
+      {hint && <p className="text-label text-secondary mb-1">{hint}</p>}
       {React.cloneElement(children, { id } as Partial<unknown>)}
-      {warn && <p className="mt-1 text-label text-amber-700 dark:text-amber-400">{warn}</p>}
+      {warn && <p className="mt-1 text-label text-warn">{warn}</p>}
     </div>
   )
 }
@@ -135,38 +135,38 @@ function ProfileEditor({ profile }: { profile: PostProcessorProfile }) {
 
       <div>
         <label className="flex items-center gap-2 cursor-pointer select-none">
-          <input type="checkbox" checked={linksAsRapids(profile)} onChange={(e) => up({ linksAsRapids: e.target.checked })} className="accent-blue-500" />
-          <span className="text-body text-gray-700 dark:text-neutral-300">Links as rapids (G0)</span>
+          <input type="checkbox" checked={linksAsRapids(profile)} onChange={(e) => up({ linksAsRapids: e.target.checked })} className="accent-tint-select-fg" />
+          <span className="text-body text-secondary">Links as rapids (G0)</span>
         </label>
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5 ml-6">
+        <p className="text-label text-secondary mt-0.5 ml-6">
           Stay-down moves over already-cut floor run as G0. Only for a controller whose G0 is a straight line (Grbl, FluidNC) — not one that moves each axis at its own speed (Mach3/4), which can clip a wall.
         </p>
       </div>
 
       <div>
         <label className="flex items-center gap-2 cursor-pointer select-none">
-          <input type="checkbox" checked={omitsModalWords(profile)} onChange={(e) => up({ modalOutput: e.target.checked })} className="accent-blue-500" />
-          <span className="text-body text-gray-700 dark:text-neutral-300">Compact G-code</span>
+          <input type="checkbox" checked={omitsModalWords(profile)} onChange={(e) => up({ modalOutput: e.target.checked })} className="accent-tint-select-fg" />
+          <span className="text-body text-secondary">Compact G-code</span>
         </label>
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5 ml-6">
+        <p className="text-label text-secondary mt-0.5 ml-6">
           Each move writes only the G, X, Y, Z and F that changed — a smaller file the controller reads the same. Turn off for a firmware that needs every word on every line.
         </p>
       </div>
 
       <div>
         <label className="flex items-center gap-2 cursor-pointer select-none">
-          <input type="checkbox" checked={profile.thumbnails ?? false} onChange={(e) => up({ thumbnails: e.target.checked })} className="accent-blue-500" />
-          <span className="text-body text-gray-700 dark:text-neutral-300">Thumbnail in file header (Klipper)</span>
+          <input type="checkbox" checked={profile.thumbnails ?? false} onChange={(e) => up({ thumbnails: e.target.checked })} className="accent-tint-select-fg" />
+          <span className="text-body text-secondary">Thumbnail in file header (Klipper)</span>
         </label>
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5 ml-6">
+        <p className="text-label text-secondary mt-0.5 ml-6">
           Exported files start with a picture of the finished part (32×32 and 300×300 PNG) that Mainsail and Fluidd show in their file list. Written as ; comment lines whatever the comment style — adds about 30 KB.
         </p>
       </div>
 
       <div>
         <label className="flex items-center gap-2 cursor-pointer select-none">
-          <input type="checkbox" checked={profile.outputArcs} onChange={(e) => up({ outputArcs: e.target.checked })} className="accent-blue-500" />
-          <span className="text-body text-gray-700 dark:text-neutral-300">Output arc moves (G2/G3)</span>
+          <input type="checkbox" checked={profile.outputArcs} onChange={(e) => up({ outputArcs: e.target.checked })} className="accent-tint-select-fg" />
+          <span className="text-body text-secondary">Output arc moves (G2/G3)</span>
         </label>
       </div>
 
@@ -192,12 +192,12 @@ export default function PostProcessorPanel() {
   const canDelete = profiles.length > 1
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-neutral-900">
+    <div className="flex flex-col h-full bg-raised">
       {importing && <ImportPreviewDialog file={importing} sectionKey="postProcessors" onClose={() => setImporting(null)} />}
       {/* The same top bar as the Tool Library: labelled buttons, not a row of 15 px icons
           squeezed into the profile list's header. */}
-      <div className="flex items-center justify-between px-4 py-2 border-b border-gray-300 dark:border-neutral-700 flex-shrink-0">
-        <span className="text-body font-semibold text-gray-500 dark:text-neutral-400 uppercase tracking-wider">
+      <div className="flex items-center justify-between px-4 py-2 border-b border-default flex-shrink-0">
+        <span className="text-body font-semibold text-tertiary uppercase tracking-wider">
           Post-Processors — {profiles.length} profile{profiles.length !== 1 ? 's' : ''}
         </span>
         <div className="flex items-center gap-2">
@@ -230,7 +230,7 @@ export default function PostProcessorPanel() {
           </button>
           <button onClick={() => deleteProfile(activeId)} disabled={!canDelete}
             title={canDelete ? `Delete "${active.name}"` : 'Cannot delete the last profile'}
-            className={headBtnCls + ' hover:text-red-500 dark:hover:text-red-400 disabled:opacity-40 disabled:cursor-not-allowed'}>
+            className={headBtnCls + ' hover:text-danger disabled:opacity-40 disabled:cursor-not-allowed'}>
             <Trash2 size={ICON.sm} />
             Delete
           </button>
@@ -239,19 +239,19 @@ export default function PostProcessorPanel() {
 
       <div className="flex flex-1 min-h-0">
       {/* Profile list sidebar */}
-      <div className="w-52 flex flex-col flex-shrink-0 border-r border-gray-300 dark:border-neutral-700">
+      <div className="w-52 flex flex-col flex-shrink-0 border-r border-default">
         <div className="flex-1 overflow-y-auto py-1">
           {profiles.map((p) => (
             <button key={p.id} onClick={() => setActiveId(p.id)}
               className={[
                 'w-full text-left px-3 py-2 text-body transition-colors',
                 p.id === activeId
-                  ? 'bg-blue-600/20 text-blue-300 border-r-2 border-blue-500'
-                  : 'text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-800 hover:text-gray-900 dark:hover:text-neutral-100',
+                  ? 'bg-inverse/20 text-tint-select-fg border-r-2 border-tint-select-fg'
+                  : 'text-secondary hover:bg-hover hover:text-primary',
               ].join(' ')}
             >
               <div className="font-medium truncate">{p.name}</div>
-              <div className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">{p.unitMode}</div>
+              <div className="text-label text-secondary mt-0.5">{p.unitMode}</div>
             </button>
           ))}
         </div>
@@ -259,16 +259,16 @@ export default function PostProcessorPanel() {
 
       {/* Editor */}
       <div className="flex-1 overflow-y-auto">
-        <div className="flex items-center justify-between px-4 py-2 border-b border-gray-300 dark:border-neutral-700 flex-shrink-0">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-default flex-shrink-0">
           {/* Clicking a profile in the list SELECTS it for every export as well as opening it,
               and a highlighted row does not say so, so browsing the list silently changed the
               post-processor. This heading is what says which one is in use. */}
           <span className="flex items-center gap-2" title="G-code is written with this profile. Clicking one in the list switches to it.">
-            <span className="text-body text-gray-700 dark:text-neutral-300">
-              Using post-processor: <span className="font-semibold text-blue-600 dark:text-blue-300">{active.name}</span>
+            <span className="text-body text-secondary">
+              Using post-processor: <span className="font-semibold text-tint-select-fg">{active.name}</span>
             </span>
             {active.builtin && (
-              <span className="text-label text-gray-600 dark:text-neutral-400 border border-gray-300 dark:border-neutral-600 rounded px-1.5 py-0.5 uppercase tracking-wider">Built-in</span>
+              <span className="text-label text-secondary border border-default rounded px-1.5 py-0.5 uppercase tracking-wider">Built-in</span>
             )}
           </span>
           <span className="flex items-center gap-3">
@@ -281,7 +281,7 @@ export default function PostProcessorPanel() {
                 <RotateCcw size={ICON.sm} /> Reset
               </button>
             )}
-            <span className="text-label text-gray-600 dark:text-neutral-400">
+            <span className="text-label text-secondary">
               Placeholders: {'{x}'} {'{y}'} {'{z}'} {'{f}'} {'{s}'}
             </span>
           </span>

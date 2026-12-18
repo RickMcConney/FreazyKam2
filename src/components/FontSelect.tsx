@@ -133,10 +133,10 @@ export default function FontSelect({ value, onChange, previewText, className = '
   const selectedLabel = AVAILABLE_FONTS.find(f => f.family === value)?.label ?? value
 
   const btnCls =
-    'w-full flex items-center justify-between gap-1 bg-gray-50 dark:bg-neutral-900 ' +
-    'border border-gray-300 dark:border-neutral-700 rounded px-1.5 py-0.5 text-body ' +
-    'text-gray-800 dark:text-neutral-200 text-left hover:border-gray-400 ' +
-    'dark:hover:border-neutral-500 focus:outline-none focus:border-blue-500'
+    'w-full flex items-center justify-between gap-1 bg-raised ' +
+    'border border-default rounded px-1.5 py-0.5 text-body ' +
+    'text-primary text-left hover:border-strong ' +
+    'hover:border-strong focus:outline-none focus:border-tint-select-fg'
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
@@ -151,7 +151,7 @@ export default function FontSelect({ value, onChange, previewText, className = '
       {open && createPortal(
         <div
           ref={menuRef}
-          className="fixed z-50 bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-600 rounded shadow-lg"
+          className="fixed z-50 bg-panel border border-subtle rounded shadow-lg"
           style={{
             left: pos.left,
             width: pos.width,
@@ -173,10 +173,10 @@ export default function FontSelect({ value, onChange, previewText, className = '
                   className={[
                     'w-full px-2 py-1 text-body text-left',
                     active
-                      ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                      ? 'bg-tint-select-bg text-tint-select-fg'
                       : hovered
-                        ? 'bg-gray-100 dark:bg-neutral-700 text-gray-800 dark:text-neutral-200'
-                        : 'text-gray-800 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700',
+                        ? 'bg-raised text-primary'
+                        : 'text-primary hover:bg-hover',
                   ].join(' ')}
                 >
                   {f.label}
@@ -186,11 +186,11 @@ export default function FontSelect({ value, onChange, previewText, className = '
           </div>
 
           {/* Preview zone */}
-          <div className="border-t border-gray-200 dark:border-neutral-600 px-2 py-1.5 min-h-[52px] flex items-center">
+          <div className="border-t border-subtle px-2 py-1.5 min-h-[52px] flex items-center">
             {previewSVG
-              ? <span className="text-gray-800 dark:text-neutral-200"
+              ? <span className="text-primary"
                   dangerouslySetInnerHTML={{ __html: previewSVG }} />
-              : <span className="text-label text-gray-600 dark:text-neutral-400 italic">
+              : <span className="text-label text-secondary italic">
                   {hoveredFamily ? 'Loading…' : 'Hover a font to preview'}
                 </span>
             }

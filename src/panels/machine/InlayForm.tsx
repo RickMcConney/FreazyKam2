@@ -133,11 +133,11 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
   return (
     <FormShell title={editOp ? `Edit Inlay (${editOp.role})` : 'New Inlay'} onClose={onClose}>
       {groups.length === 0 && (
-        <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1"><AlertCircle size={ICON.sm} /> Select a closed path first</p>
+        <p className="text-body text-warn flex items-center gap-1"><AlertCircle size={ICON.sm} /> Select a closed path first</p>
       )}
       {/* Roughing tool */}
       <div>
-        <label htmlFor="inlay-roughing-tool-end" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Roughing Tool (End Mill)</label>
+        <label htmlFor="inlay-roughing-tool-end" className="block text-label text-secondary uppercase tracking-wider mb-1">Roughing Tool (End Mill)</label>
         <ToolPicker id="inlay-roughing-tool-end"
           tools={endmills}
           value={form.pocketToolId}
@@ -150,7 +150,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       </div>
       {/* Finish tool */}
       <div>
-        <label htmlFor="inlay-finishing-tool" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Finishing Tool</label>
+        <label htmlFor="inlay-finishing-tool" className="block text-label text-secondary uppercase tracking-wider mb-1">Finishing Tool</label>
         {/* None skips the wall-finish pass — the roughing bit alone forms the socket / plug walls. */}
         <ToolPicker id="inlay-finishing-tool"
           tools={finishers}
@@ -158,10 +158,10 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
           onChange={(id) => up('vbitToolId', id)}
           none={{ value: INLAY_NO_FINISH, label: 'None — roughing only' }} />
         {finishIsNone && (
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">No finish pass — flat walls left by the roughing tool (corners at its radius).</p>
+          <p className="text-label text-secondary mt-0.5">No finish pass — flat walls left by the roughing tool (corners at its radius).</p>
         )}
         {vbitTool && isVCutter(vbitTool) && (
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+          <p className="text-label text-secondary mt-0.5">
             {vbitTool.type === 'taper' ? 'Taper — sloped bevel walls, rounded at the foot' : 'V-bit — sloped bevel walls'}
           </p>
         )}
@@ -170,16 +170,16 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
              but the tip ball rounds the foot of the PLUG wall while the socket's own
              rounding sits at its deep end — so the two do not meet at the finished face.
              A V-bit's cone is its own mirror image and closes completely. */
-          <p className="text-label text-amber-600 dark:text-amber-500 mt-0.5">
+          <p className="text-label text-warn mt-0.5">
             Leaves a hairline gap around the inlay at the finished face, up to the Ø{fmtLen(vbitTool.diameterMM, units)} tip&rsquo;s radius. A V-bit closes fully.
           </p>
         )}
         {vbitTool && !isVCutter(vbitTool) && (
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">End mill — flat walls, corners auto-rounded to Ø{fmtLen(vbitTool.diameterMM, units)}</p>
+          <p className="text-label text-secondary mt-0.5">End mill — flat walls, corners auto-rounded to Ø{fmtLen(vbitTool.diameterMM, units)}</p>
         )}
       </div>
       {vbitTool && isVCutter(vbitTool) && (
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           {vbitTool.type === 'taper'
             ? `Taper: ${vbitTool.vbitAngleDeg ?? 5}° per side, Ø${fmtLen(vbitTool.diameterMM, units)} tip (set on tool)`
             : `V-bit angle: ${includedAngleDeg(vbitTool)}° (set on tool)`}
@@ -188,7 +188,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       {/* Depth */}
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="inlay-inlay-depth" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Inlay Depth</label>
+          <label htmlFor="inlay-inlay-depth" className="block text-label text-secondary uppercase tracking-wider mb-1">Inlay Depth</label>
           <LengthInput id="inlay-inlay-depth" valueMM={form.pocketDepthMM} minMM={0.5} stepMM={0.5}
             onChangeMM={(v) => up('pocketDepthMM', v)} />
         </div>
@@ -198,12 +198,12 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       </div>
       {/* Stepover */}
       <div>
-        <label htmlFor="inlay-stepover" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-          Stepover <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.stepoverPercent}%</span>
+        <label htmlFor="inlay-stepover" className="block text-label text-secondary uppercase tracking-wider mb-1">
+          Stepover <span className="text-tertiary normal-case">{form.stepoverPercent}%</span>
         </label>
         <input id="inlay-stepover" type="range" min={10} max={90} step={5} value={form.stepoverPercent}
           onChange={(e) => up('stepoverPercent', parseInt(e.target.value))}
-          className="w-full accent-blue-500"
+          className="w-full accent-tint-select-fg"
         />
       </div>
       {/* How the end mill clears: the socket floor (female) or the background, counters and
@@ -213,18 +213,18 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
         <div>
           <ToggleRow label="Clearing Strategy" options={FLOOR_STRATEGIES} value={form.floorStrategy}
             onChange={(v) => up('floorStrategy', v)} />
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">{FLOOR_STRATEGY_NOTES[form.floorStrategy]}</p>
+          <p className="text-label text-secondary mt-0.5">{FLOOR_STRATEGY_NOTES[form.floorStrategy]}</p>
         </div>
       )}
       {/* Glue + clearance */}
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="inlay-glue-gap" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Glue Gap</label>
+          <label htmlFor="inlay-glue-gap" className="block text-label text-secondary uppercase tracking-wider mb-1">Glue Gap</label>
           <LengthInput id="inlay-glue-gap" valueMM={form.glueLineMM} minMM={0} stepMM={0.05}
             onChangeMM={(v) => up('glueLineMM', v)} />
         </div>
         <div>
-          <label htmlFor="inlay-clearance" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Clearance</label>
+          <label htmlFor="inlay-clearance" className="block text-label text-secondary uppercase tracking-wider mb-1">Clearance</label>
           <LengthInput id="inlay-clearance" valueMM={form.clearanceMM} minMM={-1} maxMM={1} stepMM={0.05}
             onChangeMM={(v) => up('clearanceMM', v)} />
         </div>
@@ -238,7 +238,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
         const tall = ridge > form.glueLineMM + 1e-9
         return (
           <div>
-            <label htmlFor="inlay-vfloor-step" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">V-bit Floor Step</label>
+            <label htmlFor="inlay-vfloor-step" className="block text-label text-secondary uppercase tracking-wider mb-1">V-bit Floor Step</label>
             <LengthInput id="inlay-vfloor-step" valueMM={form.vFloorStepMM} minMM={0.01} maxMM={5} stepMM={0.05}
               onChangeMM={(v) => up('vFloorStepMM', v)} />
             <p className={`text-label mt-0.5 ${tall ? 'text-amber-600 dark:text-amber-400' : 'text-gray-600 dark:text-neutral-400'}`}>
@@ -250,21 +250,21 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       })()}
       {!editOp && (
         <div>
-          <div className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Generate</div>
+          <div className="block text-label text-secondary uppercase tracking-wider mb-1">Generate</div>
           <div className="flex gap-1">
             {(['female', 'male'] as const).map((r) => (
               <button key={r} onClick={() => up('role', r)}
                 className={[
                   'flex-1 py-1 text-body rounded border transition-colors capitalize',
                   form.role === r
-                    ? 'bg-blue-600 border-blue-500 text-white'
-                    : 'bg-gray-50 dark:bg-neutral-900 border-gray-400 dark:border-neutral-700 text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200',
+                    ? 'bg-inverse border-tint-select-fg text-on-inverse'
+                    : 'bg-raised border-strong text-tertiary hover:text-primary',
                 ].join(' ')}>
                 {r === 'female' ? 'Female' : 'Male'}
               </button>
             ))}
           </div>
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-1">
+          <p className="text-label text-secondary mt-1">
             {isEndmillMode
               ? (form.role === 'female' ? 'Socket only — flat pocket, corners rounded to bit radius.' : 'Plug only — flat-sided plug, corners rounded to bit radius.')
               : (form.role === 'female' ? 'Socket only — pocket + V-carved walls.' : 'Plug only — V-carved bevel + profile cutout.')}
@@ -278,12 +278,12 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
         <div>
           <div className="flex items-center gap-2">
             <input type="checkbox" id="inlay-invert" checked={form.invert}
-              onChange={(e) => up('invert', e.target.checked)} className="accent-blue-500" />
-            <label htmlFor="inlay-invert" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer">
+              onChange={(e) => up('invert', e.target.checked)} className="accent-tint-select-fg" />
+            <label htmlFor="inlay-invert" className="text-body text-secondary cursor-pointer">
               Invert
             </label>
           </div>
-          <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+          <p className="text-label text-secondary mt-0.5">
             {form.invert
               ? 'The inner shapes are the plug — they end up in the male board’s wood on a field of the female’s.'
               : 'The field around the inner shapes is the plug — the shapes end up in the female board’s wood.'}
@@ -294,9 +294,9 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       {/* Ramp In — angled/helical entry on roughing pockets and end-mill finish passes */}
       <div className="flex items-center gap-2">
         <input type="checkbox" id="inlay-ramp-in" checked={form.rampIn}
-          onChange={(e) => up('rampIn', e.target.checked)} className="accent-blue-500" />
-        <label htmlFor="inlay-ramp-in" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer">
-          Ramp In <span className="text-gray-600 dark:text-neutral-400 normal-case">(2× dia, 50% feed)</span>
+          onChange={(e) => up('rampIn', e.target.checked)} className="accent-tint-select-fg" />
+        <label htmlFor="inlay-ramp-in" className="text-body text-secondary cursor-pointer">
+          Ramp In <span className="text-secondary normal-case">(2× dia, 50% feed)</span>
         </label>
       </div>
 
@@ -304,9 +304,9 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       {isMale && (
         <div className="flex items-center gap-2">
           <input type="checkbox" id="inlay-mirror" checked={form.mirrorX}
-            onChange={(e) => up('mirrorX', e.target.checked)} className="accent-blue-500" />
-          <label htmlFor="inlay-mirror" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer">
-            Mirror <span className="text-gray-600 dark:text-neutral-400 normal-case">(flip horizontally — for asymmetric shapes inserted reversed)</span>
+            onChange={(e) => up('mirrorX', e.target.checked)} className="accent-tint-select-fg" />
+          <label htmlFor="inlay-mirror" className="text-body text-secondary cursor-pointer">
+            Mirror <span className="text-secondary normal-case">(flip horizontally — for asymmetric shapes inserted reversed)</span>
           </label>
         </div>
       )}
@@ -315,13 +315,13 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
         <div>
           <div className="flex items-center gap-2">
             <input type="checkbox" id="inlay-cutout" checked={form.cutout}
-              onChange={(e) => up('cutout', e.target.checked)} className="accent-blue-500" />
-            <label htmlFor="inlay-cutout" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer">
-              Cut-out Outline <span className="text-gray-600 dark:text-neutral-400 normal-case">(a path round the plug to free it)</span>
+              onChange={(e) => up('cutout', e.target.checked)} className="accent-tint-select-fg" />
+            <label htmlFor="inlay-cutout" className="text-body text-secondary cursor-pointer">
+              Cut-out Outline <span className="text-secondary normal-case">(a path round the plug to free it)</span>
             </label>
           </div>
           {form.cutout && (
-            <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+            <p className="text-label text-secondary mt-0.5">
               Draws a path round the plug — its own outline for one shape, a band round all of
               them for lettering — clears everything inside it to the plug depth, and adds an
               outside Profile on it right through the stock to cut the piece free. That profile is

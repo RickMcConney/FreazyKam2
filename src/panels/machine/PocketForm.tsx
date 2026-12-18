@@ -251,14 +251,14 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
           The ids are what saved projects store, so they stay as they are. */}
       <ToggleRow label="Strategy" options={['hybrid', 'raster', 'contour', 'morph', 'adaptive'] as PocketStrategy[]} value={form.strategy} onChange={handleStrategyChange} labels={STRATEGY_LABELS} />
       <div>
-        <label htmlFor="pocket-f1" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-          {adaptiveStrategy ? 'Engagement' : 'Stepover'} <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.stepoverPercent}%</span>
+        <label htmlFor="pocket-f1" className="block text-label text-secondary uppercase tracking-wider mb-1">
+          {adaptiveStrategy ? 'Engagement' : 'Stepover'} <span className="text-tertiary normal-case">{form.stepoverPercent}%</span>
         </label>
         <input id="pocket-f1"
           type="range" min={adaptiveStrategy ? 5 : 10} max={adaptiveStrategy ? 60 : 90} step={5}
           value={form.stepoverPercent}
           onChange={(e) => up('stepoverPercent', parseInt(e.target.value))}
-          className="w-full accent-blue-500"
+          className="w-full accent-tint-select-fg"
         />
       </div>
       {/* Pass angle — the raster strategy, and Auto where it drives the raster sub-areas.
@@ -266,15 +266,15 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
           direction matters for its own sake (grain, for instance). */}
       {(form.strategy === 'raster' || form.strategy === 'hybrid') && (
         <div>
-          <label htmlFor="pocket-angle" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-            Angle <span className="text-gray-500 dark:text-neutral-400 normal-case">{autoPassAngle ? 'auto' : `${form.passAngleDeg}°`}</span>
+          <label htmlFor="pocket-angle" className="block text-label text-secondary uppercase tracking-wider mb-1">
+            Angle <span className="text-tertiary normal-case">{autoPassAngle ? 'auto' : `${form.passAngleDeg}°`}</span>
           </label>
           {form.strategy === 'hybrid' && (
             <div className="flex items-center gap-2 mb-1">
               <input type="checkbox" id="pocket-auto-angle" checked={form.autoAngle}
-                onChange={(e) => up('autoAngle', e.target.checked)} className="accent-blue-500" />
-              <label htmlFor="pocket-auto-angle" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer">
-                Auto <span className="text-gray-600 dark:text-neutral-400">(longest passes per area)</span>
+                onChange={(e) => up('autoAngle', e.target.checked)} className="accent-tint-select-fg" />
+              <label htmlFor="pocket-auto-angle" className="text-body text-secondary cursor-pointer">
+                Auto <span className="text-secondary">(longest passes per area)</span>
               </label>
             </div>
           )}
@@ -284,7 +284,7 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
             value={form.passAngleDeg}
             disabled={autoPassAngle}
             onChange={(e) => up('passAngleDeg', parseInt(e.target.value))}
-            className="w-full accent-blue-500 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-full accent-tint-select-fg disabled:opacity-40 disabled:cursor-not-allowed"
           />
         </div>
       )}
@@ -296,13 +296,13 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
         maxDepthMM={selectedTool?.maxDepthMM} tool={selectedTool} startZMM={startZ.zMM} />
       <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
       <div>
-        <label htmlFor="pocket-stock-allowance" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Stock Allowance</label>
+        <label htmlFor="pocket-stock-allowance" className="block text-label text-secondary uppercase tracking-wider mb-1">Stock Allowance</label>
         <LengthInput id="pocket-stock-allowance" valueMM={form.allowanceMM} minMM={-5} maxMM={5} stepMM={0.05}
           onChangeMM={(v) => up('allowanceMM', v)} />
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">Stock left on walls; negative grows the pocket.</p>
+        <p className="text-label text-secondary mt-0.5">Stock left on walls; negative grows the pocket.</p>
       </div>
       {adaptiveStrategy ? (
-        <p className="text-label text-gray-600 dark:text-neutral-400">Adaptive always enters on a helix — its deeper step down is no place for a plunge.</p>
+        <p className="text-label text-secondary">Adaptive always enters on a helix — its deeper step down is no place for a plunge.</p>
       ) : (
         <CheckRow id="pocket-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
           label="Ramp In" hint="2× dia, 50% feed" />

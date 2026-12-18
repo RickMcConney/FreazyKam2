@@ -244,7 +244,7 @@ export default function SimulationPlayer() {
     <div className="absolute bottom-12 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 select-none">
       {/* Rapids that cut into the stock (sim/rapidGouge.ts) — click a line to go to it */}
       {worstGouges.length > 0 && (
-        <div className="max-w-md bg-red-50/95 dark:bg-red-950/90 border border-red-300 dark:border-red-800 rounded-md px-3 py-1.5 text-body text-red-700 dark:text-red-300 text-center whitespace-normal">
+        <div className="max-w-md bg-red-50/95 dark:bg-red-950/90 border border-red-300 dark:border-red-800 rounded-md px-3 py-1.5 text-body text-danger text-center whitespace-normal">
           ⚠ {rapidGouges.length} rapid (G0) move{rapidGouges.length === 1 ? '' : 's'} run{rapidGouges.length === 1 ? 's' : ''} into
           stock at full speed. Often it is stock a later pass clears anyway; in 3D, red marks
           any the finished part keeps.
@@ -254,7 +254,7 @@ export default function SimulationPlayer() {
                 key={g.segIdx}
                 title="Go to this move"
                 onClick={() => seekToTime(segments[g.segIdx]?.startTimeS ?? 0)}
-                className="underline decoration-dotted hover:text-red-900 dark:hover:text-red-100"
+                className="underline decoration-dotted hover:text-danger"
               >
                 line {g.lineIdx + 1} · {progLen(g.depthMM, inch)} {units}
               </button>
@@ -266,14 +266,14 @@ export default function SimulationPlayer() {
 
       {/* Surface-speed warning — explains the red spindle and how (or whether) to fix it */}
       {spindleTooFast && spindleHint && (
-        <div className="max-w-md bg-red-50/95 dark:bg-red-950/90 border border-red-300 dark:border-red-800 rounded-md px-3 py-1.5 text-body text-red-700 dark:text-red-300 text-center whitespace-normal pointer-events-none">
+        <div className="max-w-md bg-red-50/95 dark:bg-red-950/90 border border-red-300 dark:border-red-800 rounded-md px-3 py-1.5 text-body text-danger text-center whitespace-normal pointer-events-none">
           ⚠ Spindle too fast ({progSurf(surfaceSpeedMMin, inch)}) — {spindleHint}
         </div>
       )}
 
       {/* How to get the chip load back into the sweet spot */}
       {suggestion && (
-        <div className="max-w-md bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-3 py-1 text-body text-gray-600 dark:text-neutral-400 text-center whitespace-normal pointer-events-none">
+        <div className="max-w-md bg-raised/95 border border-default rounded-md px-3 py-1 text-body text-secondary text-center whitespace-normal pointer-events-none">
           {suggestion}
         </div>
       )}
@@ -281,18 +281,18 @@ export default function SimulationPlayer() {
       {/* Operator messages, (MSG, …) and (PRINT, …): the latest few the run has reached.
           Click one to jump to where it is sent. */}
       {shownMessages.length > 0 && (
-        <div className="max-w-md bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-2 py-1 text-body flex flex-col gap-0.5">
+        <div className="max-w-md bg-raised/95 border border-default rounded-md px-2 py-1 text-body flex flex-col gap-0.5">
           {shownMessages.map((m, i) => (
             <button
               key={`${m.lineIdx}-${i}`}
               title={`Line ${m.lineIdx + 1} — click to go there`}
               onClick={() => seekToTime(m.segIdx < segments.length ? segments[m.segIdx].startTimeS : totalTimeS)}
               className={[
-                'flex items-baseline gap-2 text-left truncate hover:text-blue-600 dark:hover:text-blue-400',
-                i < shownMessages.length - 1 ? 'text-gray-500 dark:text-neutral-500' : 'text-gray-800 dark:text-neutral-200',
+                'flex items-baseline gap-2 text-left truncate hover:text-tint-select-fg',
+                i < shownMessages.length - 1 ? 'text-tertiary' : 'text-primary',
               ].join(' ')}
             >
-              <span className="font-mono text-gray-500 dark:text-neutral-400 shrink-0">{MESSAGE_LABEL[m.kind]}</span>
+              <span className="font-mono text-tertiary shrink-0">{MESSAGE_LABEL[m.kind]}</span>
               <span className="truncate">{m.text}</span>
             </button>
           ))}
@@ -300,12 +300,12 @@ export default function SimulationPlayer() {
       )}
 
       {/* Stats bar */}
-      <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-3 py-1 text-body font-mono text-gray-700 dark:text-neutral-300 flex gap-3 whitespace-nowrap pointer-events-none">
+      <div className="bg-raised/95 border border-default rounded-md px-3 py-1 text-body font-mono text-secondary flex gap-3 whitespace-nowrap pointer-events-none">
         <span>Line: <Slot ch={wLine}>{currentLineNum || '—'}</Slot></span>
         <span>Z: <Slot ch={W_Z}>{pos ? progLen(pos.z + genZOff, inch) : '—'}</Slot> {units}</span>
         {/* 'rapid' is the feed's VALUE, not a replacement label — swapping the label out
             was half the flicker, and it moved the clock beside it. */}
-        <span className={curSeg?.rapid ? 'text-gray-600 dark:text-neutral-400' : ''}>
+        <span className={curSeg?.rapid ? 'text-secondary' : ''}>
           {/* The speed the machine actually reaches, then the programmed feed: they part
               company on every short move and every corner. */}
           F: <Slot ch={wFeed}>
@@ -318,19 +318,19 @@ export default function SimulationPlayer() {
               the clock beside it, which is the flicker this bar is built to avoid. */}
           <Slot ch={W_UNIT} align="left">{curSeg && !curSeg.rapid ? ` ${fUnit}` : ''}</Slot>
         </span>
-        <span className="text-gray-500 dark:text-neutral-400">
+        <span className="text-tertiary">
           <Slot ch={totalTimeStr.length}>{formatSimTime(elapsedTimeS)}</Slot> / {totalTimeStr}
         </span>
       </div>
 
       {/* Controls */}
-      <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-xl">
+      <div className="bg-raised/95 border border-default rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-xl">
         {/* Back to the tool change before this point, else the start */}
         <button
           title={prevTool ? `Back to tool: ${prevTool.name}` : 'Back to the start'}
           aria-label="Previous tool change"
           onClick={stepBack}
-          className="text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-neutral-100 transition-colors p-0.5"
+          className="text-tertiary hover:text-primary transition-colors p-0.5"
         >
           <Rewind size={ICON.md} />
         </button>
@@ -339,7 +339,7 @@ export default function SimulationPlayer() {
         <button
           title={playing ? 'Pause (Space)' : 'Play (Space)'}
           onClick={() => (playing ? pause() : play())}
-          className="w-7 h-7 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center transition-colors"
+          className="w-7 h-7 rounded-full bg-inverse hover:bg-inverse text-on-inverse flex items-center justify-center transition-colors"
         >
           {playing ? <Pause size={ICON.sm} /> : <Play size={ICON.sm} className="ml-0.5" />}
         </button>
@@ -349,7 +349,7 @@ export default function SimulationPlayer() {
           title={nextTool ? `Next tool: ${nextTool.name}` : 'To the end'}
           aria-label="Next tool change"
           onClick={stepForward}
-          className="text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-neutral-100 transition-colors p-0.5"
+          className="text-tertiary hover:text-primary transition-colors p-0.5"
         >
           <FastForward size={ICON.md} />
         </button>
@@ -362,7 +362,7 @@ export default function SimulationPlayer() {
             max={1000}
             value={Math.round(progress * 1000)}
             onChange={(e) => seekToTime((parseInt(e.target.value) / 1000) * totalTimeS)}
-            className="w-full h-1 accent-blue-500 cursor-pointer"
+            className="w-full h-1 accent-tint-select-fg cursor-pointer"
           />
           {toolChanges.map((c) => (
             <button
@@ -388,7 +388,7 @@ export default function SimulationPlayer() {
               onClick={() => setSpeed(s)}
               className={[
                 'text-body px-1.5 py-0.5 rounded transition-colors',
-                speed === s ? 'bg-blue-600 text-white' : 'text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200',
+                speed === s ? 'bg-inverse text-on-inverse' : 'text-tertiary hover:text-primary',
               ].join(' ')}
             >
               {s}×
@@ -402,19 +402,19 @@ export default function SimulationPlayer() {
           onClick={toggleGcodeViewer}
           className={[
             'p-0.5 transition-colors',
-            gcodeViewerOpen ? 'text-blue-400' : 'text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-neutral-100',
+            gcodeViewerOpen ? 'text-tint-select-fg' : 'text-tertiary hover:text-primary',
           ].join(' ')}
         >
           <FileText size={ICON.md} />
         </button>
 
-        <div className="w-px h-4 bg-gray-200 dark:bg-neutral-700 mx-0.5" />
+        <div className="w-px h-4 bg-hover mx-0.5" />
 
         {/* Close simulation — from the 3D view this also returns to 2D */}
         <button
           title="Close simulation"
           onClick={closeSimulation}
-          className="text-gray-600 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200 transition-colors p-0.5"
+          className="text-secondary hover:text-primary transition-colors p-0.5"
         >
           <X size={ICON.sm} />
         </button>
@@ -422,8 +422,8 @@ export default function SimulationPlayer() {
 
       {/* Spindle + chip-load feedback. Always mounted: it used to unmount between moves,
           which made the bar blink in and out and shifted the controls above it. */}
-      <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-3 py-1 text-body font-mono text-gray-700 dark:text-neutral-300 flex items-center gap-3 whitespace-nowrap pointer-events-none">
-        <span className={spindleTooFast ? 'text-red-600 dark:text-red-500 font-semibold' : ''}>
+      <div className="bg-raised/95 border border-default rounded-md px-3 py-1 text-body font-mono text-secondary flex items-center gap-3 whitespace-nowrap pointer-events-none">
+        <span className={spindleTooFast ? 'text-danger font-semibold' : ''}>
           {/* The surface speed moved to the warning banner rather than being appended
               here — it only ever appeared when something was wrong, so it dragged the
               whole row sideways exactly when the numbers mattered most. */}
@@ -446,8 +446,8 @@ export default function SimulationPlayer() {
       {/* Key to the 2D trail's heat map (sim/cutTrail.ts heatBand): chip load against the
           gauge's aim, at the speed the machine really reaches. The 3D view has no trail. */}
       {workspaceTab === '2d' && (
-        <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-3 py-1 text-body text-gray-700 dark:text-neutral-300 flex items-center gap-2.5 whitespace-nowrap pointer-events-none">
-          <span className="text-gray-500 dark:text-neutral-400">Trail · chip vs aim</span>
+        <div className="bg-raised/95 border border-default rounded-md px-3 py-1 text-body text-secondary flex items-center gap-2.5 whitespace-nowrap pointer-events-none">
+          <span className="text-tertiary">Trail · chip vs aim</span>
           {HEAT_KEY.map(([band, label]) => (
             <span key={band} className="flex items-center gap-1">
               <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: SIM_HEAT_COLORS[band] }} />

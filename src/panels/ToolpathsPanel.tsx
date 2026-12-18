@@ -160,7 +160,7 @@ function RowButton({ title, onClick, className, children }: {
     <button title={title}
       onMouseDown={(e) => { e.stopPropagation(); e.preventDefault() }}
       onClick={(e) => { e.stopPropagation(); onClick() }}
-      className={`flex items-center justify-center w-6 h-6 rounded flex-shrink-0 text-gray-500 dark:text-neutral-400 ${className}`}>
+      className={`flex items-center justify-center w-6 h-6 rounded flex-shrink-0 text-tertiary ${className}`}>
       {children}
     </button>
   )
@@ -224,8 +224,8 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
       onMouseEnter={() => onHover([op.id])} onMouseLeave={() => onHover([])}
       className={[
         'group relative flex items-center gap-1.5 pl-1 pr-1 h-7 rounded cursor-grab active:cursor-grabbing',
-        selected ? 'bg-blue-100 dark:bg-blue-900/40 border' : 'bg-white/70 dark:bg-neutral-900/60 hover:bg-white dark:hover:bg-neutral-700 border',
-        hidden ? 'border-dashed border-gray-300 dark:border-neutral-600' : 'border-transparent',
+        selected ? 'bg-tint-select-bg border' : 'bg-panel/70 hover:bg-panel border',
+        hidden ? 'border-dashed border-default' : 'border-transparent',
         dragging ? 'opacity-30' : '', ring,
       ].join(' ')}
       style={{ borderLeftColor: color, borderLeftWidth: 3, borderLeftStyle: 'solid' }}>
@@ -249,32 +249,32 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
               else if (e.key === 'Escape') { setDraft(op.name); setRenaming(false) }
             }}
             onBlur={commitName}
-            className="flex-1 min-w-0 px-1 h-5 rounded border border-blue-500 bg-white dark:bg-neutral-900 text-body text-gray-900 dark:text-neutral-100 focus:outline-none" />
+            className="flex-1 min-w-0 px-1 h-5 rounded border border-tint-select-fg bg-panel text-body text-primary focus:outline-none" />
         ) : (
-          <span className="flex-1 min-w-0 truncate text-body text-gray-800 dark:text-neutral-200">{stage === 'rough' ? 'Roughing · ' : stage === 'finish' ? 'Finishing · ' : ''}{op.name}</span>
+          <span className="flex-1 min-w-0 truncate text-body text-primary">{stage === 'rough' ? 'Roughing · ' : stage === 'finish' ? 'Finishing · ' : ''}{op.name}</span>
         )}
-        {op.status === 'generating' && <Loader2 size={11} className="animate-spin text-blue-400 flex-shrink-0" />}
-        {op.status === 'needs-update' && <AlertCircle size={11} className="text-amber-600 dark:text-amber-500 flex-shrink-0" />}
-        {op.status === 'error' && <AlertCircle size={11} className="text-red-600 dark:text-red-500 flex-shrink-0" />}
-        {noCut && <CircleSlash size={11} className="text-gray-500 dark:text-neutral-400 flex-shrink-0" />}
-        {hidden && <EyeOff size={11} className="text-gray-500 dark:text-neutral-400 flex-shrink-0" />}
+        {op.status === 'generating' && <Loader2 size={11} className="animate-spin text-tint-select-fg flex-shrink-0" />}
+        {op.status === 'needs-update' && <AlertCircle size={11} className="text-warn flex-shrink-0" />}
+        {op.status === 'error' && <AlertCircle size={11} className="text-danger flex-shrink-0" />}
+        {noCut && <CircleSlash size={11} className="text-tertiary flex-shrink-0" />}
+        {hidden && <EyeOff size={11} className="text-tertiary flex-shrink-0" />}
         {timed && (
-          <span className={`flex-shrink-0 text-[11px] tabular-nums text-right text-gray-600 dark:text-neutral-400 ${stage === 'rough' ? '' : selected ? 'hidden' : 'group-hover:hidden'}`}>
-            {fmtDurationShort(timeS!)}<span className="inline-block w-9 text-gray-500 dark:text-neutral-500">{pct(share)}</span>
+          <span className={`flex-shrink-0 text-[11px] tabular-nums text-right text-secondary ${stage === 'rough' ? '' : selected ? 'hidden' : 'group-hover:hidden'}`}>
+            {fmtDurationShort(timeS!)}<span className="inline-block w-9 text-tertiary">{pct(share)}</span>
           </span>
         )}
       </span>
       <span className={renaming || stage === 'rough' ? 'hidden' : selected ? 'flex items-center gap-1.5' : 'hidden group-hover:flex items-center gap-1.5'}>
         <RowButton title="Rename — the name the G-code and the machine's display show for this toolpath"
-          onClick={() => { setDraft(op.name); setRenaming(true) }} className="hover:text-blue-600 dark:hover:text-blue-300">
+          onClick={() => { setDraft(op.name); setRenaming(true) }} className="hover:text-tint-select-fg">
           <Pencil size={15} />
         </RowButton>
         <RowButton title={hidden ? 'Show — include in exported G-code' : 'Hide — exclude from exported G-code'}
-          onClick={() => useToolpathStore.getState().toggleVisibility(op.id)} className="hover:text-blue-600 dark:hover:text-blue-300">
+          onClick={() => useToolpathStore.getState().toggleVisibility(op.id)} className="hover:text-tint-select-fg">
           {hidden ? <Eye size={15} /> : <EyeOff size={15} />}
         </RowButton>
         <RowButton title={`Delete "${op.name}"`} onClick={() => useToolpathStore.getState().deleteOperation(op.id)}
-          className="hover:text-red-600 dark:hover:text-red-300">
+          className="hover:text-danger">
           <Trash2 size={15} />
         </RowButton>
       </span>
@@ -504,7 +504,7 @@ export default function ToolpathsPanel() {
 
   if (operations.length === 0) {
     return (
-      <div className="px-3 py-6 text-body text-gray-600 dark:text-neutral-400 text-center">
+      <div className="px-3 py-6 text-body text-secondary text-center">
         <Route size={ICON.lg} className="mx-auto mb-2 opacity-30" />
         No toolpaths yet — generate one from CAM Operations in the Draw tab.
       </div>
@@ -545,14 +545,14 @@ export default function ToolpathsPanel() {
             title={`${toolLabel(run.toolId, tool)} — drag to move ${n === 0 ? 'the 3D profile it roughs for' : `all ${n} operation${n === 1 ? '' : 's'}`}`}
             className="group/run flex items-center gap-1 h-6 px-0.5 cursor-grab active:cursor-grabbing">
             <GripVertical size={12} className="flex-shrink-0 opacity-50" />
-            <span className="flex-1 min-w-0 truncate text-[12px] font-semibold text-gray-700 dark:text-neutral-200">
+            <span className="flex-1 min-w-0 truncate text-[12px] font-semibold text-secondary">
               {toolLabel(run.toolId, tool)}
             </span>
             {n > 0 && <span className="hidden group-hover/run:flex items-center gap-1.5 mr-1.5">
               {/* One event for the whole run rather than one per operation. */}
               <RowButton title={runVisible ? `Hide all ${n} — excluded from exported G-code` : `Show all ${n}`}
                 onClick={() => useToolpathStore.getState().setOperationsVisible(runIds, !runVisible)}
-                className="hover:text-blue-600 dark:hover:text-blue-300">
+                className="hover:text-tint-select-fg">
                 {runVisible ? <EyeOff size={15} /> : <Eye size={15} />}
               </RowButton>
             </span>}
@@ -563,13 +563,13 @@ export default function ToolpathsPanel() {
                 setConfirmRun(null)
                 useToolpathStore.getState().deleteOperations(runIds)
               }}
-              className={confirmRun === confirmKey ? '!flex text-white bg-red-500' : 'hidden group-hover/run:flex hover:text-red-600 dark:hover:text-red-300'}>
+              className={confirmRun === confirmKey ? '!flex text-white bg-danger' : 'hidden group-hover/run:flex hover:text-danger'}>
               <Trash2 size={15} />
             </RowButton>}
             {runTimeS > 0 && (
-              <span className={`flex-shrink-0 text-[11px] tabular-nums text-right font-medium text-gray-700 dark:text-neutral-300 ${n > 0 ? 'group-hover/run:hidden' : ''}`}
+              <span className={`flex-shrink-0 text-[11px] tabular-nums text-right font-medium text-secondary ${n > 0 ? 'group-hover/run:hidden' : ''}`}
                 title={`${fmtDuration(runTimeS)} on this tool — ${pct(runTimeS / totalTimeS)} of the program`}>
-                {fmtDurationShort(runTimeS)}<span className="inline-block w-9 text-gray-500 dark:text-neutral-400">{pct(runTimeS / totalTimeS)}</span>
+                {fmtDurationShort(runTimeS)}<span className="inline-block w-9 text-tertiary">{pct(runTimeS / totalTimeS)}</span>
               </span>
             )}
           </div>
@@ -591,15 +591,15 @@ export default function ToolpathsPanel() {
     <div className="flex flex-col h-full min-h-0 select-none">
       {/* The program at a glance: what it costs in tool changes and time, and the one
           action that cuts tool changes. */}
-      <div className="sticky top-0 z-20 flex items-center gap-2 px-3 py-1.5 border-b border-gray-300 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-900 text-[12px] text-gray-600 dark:text-neutral-400 flex-shrink-0">
+      <div className="sticky top-0 z-20 flex items-center gap-2 px-3 py-1.5 border-b border-default bg-raised text-[12px] text-secondary flex-shrink-0">
         <span className="font-mono" title={`${operations.length} operations, ${toolChanges} tool change${toolChanges === 1 ? '' : 's'}`
           + (foldered ? ` over ${sheets.length} sheets` : '')
           + (totalTimeS > 0 ? `\n${fmtDuration(totalTimeS)} to run the program (no time for tool changes)` : '')}>
           {operations.length} op{operations.length === 1 ? '' : 's'} · {toolChanges} TC
-          {totalTimeS > 0 && <> · <span className="text-gray-800 dark:text-neutral-200">{fmtDuration(totalTimeS)}</span></>}
+          {totalTimeS > 0 && <> · <span className="text-primary">{fmtDuration(totalTimeS)}</span></>}
         </span>
         {staleCount > 0 && (
-          <span className="flex items-center gap-1 text-amber-600 dark:text-amber-500"
+          <span className="flex items-center gap-1 text-warn"
             title={`${staleCount} operation${staleCount === 1 ? '' : 's'} need regenerating`}>
             <AlertCircle size={12} />{staleCount}
           </span>
@@ -621,7 +621,7 @@ export default function ToolpathsPanel() {
         {/* Drop indicator — absolutely positioned so inserting it never reflows the rows
             out from under the pointer mid-drag. */}
         {dropY !== null && (
-          <div className="absolute left-1 right-1 h-0.5 bg-blue-500 rounded pointer-events-none z-10" style={{ top: dropY }} />
+          <div className="absolute left-1 right-1 h-0.5 bg-inverse rounded pointer-events-none z-10" style={{ top: dropY }} />
         )}
         {!foldered
           ? renderRuns(toolRuns(operations), sheets[0]?.key ?? cellKey(STOCK_CELL))
@@ -643,23 +643,23 @@ export default function ToolpathsPanel() {
                   title={`${name} — ${n} operation${n === 1 ? '' : 's'}, ${tc} tool change${tc === 1 ? '' : 's'}`
                     + (sheetTimeS > 0 ? `, ${fmtDuration(sheetTimeS)}` : '')
                     + `\nIts own G-code file.${active ? ' The sheet Simulate plays.' : ''}\nClick to ${open ? 'fold' : 'unfold'}`}
-                  className="group/sheet flex items-center gap-1 h-7 px-1 rounded cursor-pointer bg-gray-200/70 dark:bg-neutral-800 hover:bg-gray-200 dark:hover:bg-neutral-700 text-gray-800 dark:text-neutral-200">
+                  className="group/sheet flex items-center gap-1 h-7 px-1 rounded cursor-pointer bg-hover/70 hover:bg-hover text-primary">
                   {open ? <ChevronDown size={12} className="flex-shrink-0" /> : <ChevronRight size={12} className="flex-shrink-0" />}
-                  <FolderIcon size={13} className="flex-shrink-0 text-gray-500 dark:text-neutral-400" />
+                  <FolderIcon size={13} className="flex-shrink-0 text-tertiary" />
                   <span className={`truncate text-[12px] ${active ? 'font-bold' : 'font-semibold'}`}>{name}</span>
-                  <span className="flex-1 min-w-0 truncate text-[11px] text-gray-500 dark:text-neutral-400">
+                  <span className="flex-1 min-w-0 truncate text-[11px] text-tertiary">
                     {n} op{n === 1 ? '' : 's'} · {tc} TC
                   </span>
                   <span className="hidden group-hover/sheet:flex items-center gap-1.5">
                     <RowButton title={visible ? `Hide all ${n} on ${name} — excluded from exported G-code` : `Show all ${n} on ${name}`}
                       onClick={() => useToolpathStore.getState().setOperationsVisible(ids, !visible)}
-                      className="hover:text-blue-600 dark:hover:text-blue-300">
+                      className="hover:text-tint-select-fg">
                       {visible ? <EyeOff size={15} /> : <Eye size={15} />}
                     </RowButton>
                   </span>
                   {sheetTimeS > 0 && (
-                    <span className="flex-shrink-0 text-[11px] tabular-nums text-right font-medium text-gray-700 dark:text-neutral-300 group-hover/sheet:hidden">
-                      {fmtDurationShort(sheetTimeS)}<span className="inline-block w-9 text-gray-500 dark:text-neutral-400">{pct(sheetTimeS / totalTimeS)}</span>
+                    <span className="flex-shrink-0 text-[11px] tabular-nums text-right font-medium text-secondary group-hover/sheet:hidden">
+                      {fmtDurationShort(sheetTimeS)}<span className="inline-block w-9 text-tertiary">{pct(sheetTimeS / totalTimeS)}</span>
                     </span>
                   )}
                 </div>

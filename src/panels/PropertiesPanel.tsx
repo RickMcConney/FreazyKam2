@@ -34,10 +34,10 @@ import ConstraintsSectionBase from './ConstraintsSection'
 // needs are its own store subscriptions' — not one per frame of a drag in this panel.
 const ConstraintsSection = memo(ConstraintsSectionBase)
 
-const fieldCls = 'flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-600 rounded px-1.5 py-0.5 text-body text-gray-800 dark:text-neutral-200 font-mono w-0 focus:outline-none focus:border-blue-500'
-const labelCls = 'text-gray-600 dark:text-neutral-400 text-label w-5 flex-shrink-0'
+const fieldCls = 'flex-1 bg-raised border border-strong rounded px-1.5 py-0.5 text-body text-primary font-mono w-0 focus:outline-none focus:border-tint-select-fg'
+const labelCls = 'text-secondary text-label w-5 flex-shrink-0'
 // For a label spelled out in full (Rotate, Scale) rather than a letter or two.
-const wideLabelCls = 'text-gray-600 dark:text-neutral-400 text-label flex-shrink-0'
+const wideLabelCls = 'text-secondary text-label flex-shrink-0'
 
 function ReadField({ label, value, units, wide }: { label: string; value: string; units?: string; wide?: boolean }) {
   return (
@@ -115,7 +115,7 @@ function RawField({ label, value, onChange, suffix, step = 0.01, min, max }: {
 // from nothing.
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-label font-semibold text-gray-600 dark:text-neutral-400 uppercase tracking-wider mt-2 mb-1">
+    <p className="text-label font-semibold text-secondary uppercase tracking-wider mt-2 mb-1">
       {children}
     </p>
   )
@@ -311,7 +311,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
             onPointerDown={holdShapeDefaults}
             onPointerUp={() => regenerateAffectedMany(groupIds())}
             onKeyUp={() => regenerateAffectedMany(groupIds())}
-            className="flex-1 w-0 accent-blue-500"
+            className="flex-1 w-0 accent-tint-select-fg"
           />
           <SliderValue>{spirographLoops(params.ratio)}</SliderValue>
         </div>
@@ -323,7 +323,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
             onPointerDown={holdShapeDefaults}
             onPointerUp={() => regenerateAffectedMany(groupIds())}
             onKeyUp={() => regenerateAffectedMany(groupIds())}
-            className="flex-1 w-0 accent-blue-500"
+            className="flex-1 w-0 accent-tint-select-fg"
           />
           <SliderValue>{params.p.toFixed(2)}</SliderValue>
         </div>
@@ -343,7 +343,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
           <button
             onClick={() => update({ ...params, seed: 1 + Math.floor(Math.random() * 999999) })}
             title="New maze"
-            className="p-1 rounded text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-200 hover:bg-gray-200/70 dark:hover:bg-neutral-700 flex-shrink-0"
+            className="p-1 rounded text-secondary hover:text-secondary hover:bg-hover/70 flex-shrink-0"
           >
             <Dices size={14} />
           </button>
@@ -358,7 +358,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
             onPointerDown={holdShapeDefaults}
             onPointerUp={() => regenerateAffectedMany(groupIds())}
             onKeyUp={() => regenerateAffectedMany(groupIds())}
-            className="flex-1 w-0 accent-blue-500"
+            className="flex-1 w-0 accent-tint-select-fg"
           />
           <SliderValue>{Math.round(params.loops * 100)}%</SliderValue>
         </div>
@@ -408,7 +408,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
           <label className="flex items-center gap-1.5 cursor-pointer">
             <span className={labelCls}>Hole</span>
             <input type="checkbox" checked={params.hole} onChange={(e) => update({ ...params, hole: e.target.checked })}
-              className="accent-blue-500 w-3.5 h-3.5" />
+              className="accent-tint-select-fg w-3.5 h-3.5" />
           </label>
         )}
         {!BOARD_HANDLE_HAS_INSET[params.handle] && params.hole
@@ -417,7 +417,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
         <label className="flex items-center gap-1.5 cursor-pointer">
           <span className={labelCls}>Grv</span>
           <input type="checkbox" checked={params.groove} onChange={(e) => update({ ...params, groove: e.target.checked })}
-            className="accent-blue-500 w-3.5 h-3.5" />
+            className="accent-tint-select-fg w-3.5 h-3.5" />
         </label>
         {params.groove
           ? <EditField label="In" valueMM={params.grooveInset} units={u} onChange={(grooveInset) => update({ ...params, grooveInset })} />
@@ -507,7 +507,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
           <span className={labelCls}>Driven</span>
           <input type="checkbox" checked={driven}
             onChange={(e) => updateGear({ ...params, drivenByPins: e.target.checked, actingSense: (params.actingSense === 1 ? -1 : 1) })}
-            className="accent-blue-500 w-3.5 h-3.5" />
+            className="accent-tint-select-fg w-3.5 h-3.5" />
         </label>}
         {/* The same field, and it means two different things. On a cycloidal
             wheel the mate SHAPES the teeth — the face is conjugate to one
@@ -520,8 +520,8 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
         {cyc && <label className="flex items-center gap-1.5 col-span-2 cursor-pointer">
           <input type="checkbox" checked={!!params.emitPinion}
             onChange={(e) => updateGear({ ...params, emitPinion: e.target.checked })}
-            className="accent-blue-500 w-3.5 h-3.5" />
-          <span className="text-label text-gray-600 dark:text-neutral-400">Emit the lantern pinion</span>
+            className="accent-tint-select-fg w-3.5 h-3.5" />
+          <span className="text-label text-secondary">Emit the lantern pinion</span>
         </label>}
         <EditField label="Ø"   valueMM={params.bore} units={u} min={0} onChange={(bore) => updateGear({ ...params, bore })} />
         <EditField label="Hub" valueMM={params.hubDia} units={u} min={0} onChange={(hubDia) => updateGear({ ...params, hubDia })} />
@@ -542,17 +542,17 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
           <span className={labelCls}>#</span>
           <input type="checkbox" checked={!!params.toothLabel}
             onChange={(e) => updateGear({ ...params, toothLabel: e.target.checked })}
-            className="accent-blue-500 w-3.5 h-3.5" />
+            className="accent-tint-select-fg w-3.5 h-3.5" />
         </label>
         <label className="flex items-center gap-1.5 cursor-pointer">
           <span className={labelCls}>P○</span>
           <input type="checkbox" checked={params.pitchCircle}
             onChange={(e) => updateGear({ ...params, pitchCircle: e.target.checked })}
-            className="accent-blue-500 w-3.5 h-3.5" />
+            className="accent-tint-select-fg w-3.5 h-3.5" />
         </label>
         {/* Base Ø is m·z·cos α — derived from the three above it, so it is a
             readout, not a field. */}
-        <div className="col-span-2 text-label text-gray-600 dark:text-neutral-400 leading-tight">
+        <div className="col-span-2 text-label text-secondary leading-tight">
           {cyc ? <>Pitch {N(d.pitchDia)} · Describing {N(d.describingDia)}</> : <>Pitch {N(d.pitchDia)} · Base {N(d.baseDia)}</>}
           <br />
           OD {fromMM(d.outsideDia, u as 'mm' | 'in').toFixed(2)} · Root {fromMM(d.rootDia, u as 'mm' | 'in').toFixed(2)} {u}
@@ -560,19 +560,19 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
           Meshes at {fromMM(d.pitchDia / 2, u as 'mm' | 'in').toFixed(2)} + {fromMM(mesh.matePitchRadius, u as 'mm' | 'in').toFixed(2)} ({mesh.mateTeeth}{cyc ? '-pin' : 'T'} mate) = {fromMM(mesh.centreDistance, u as 'mm' | 'in').toFixed(2)}
           <br />
           Tooth {fromMM(d.toothThickness, u as 'mm' | 'in').toFixed(2)} at pitch
-          {hub.grown && <><br /><span className="text-blue-400">Hub grown to {fromMM(hub.dia, u as 'mm' | 'in').toFixed(2)} {hubGrownWhy(hub, params.spokes)}.</span></>}
+          {hub.grown && <><br /><span className="text-tint-select-fg">Hub grown to {fromMM(hub.dia, u as 'mm' | 'in').toFixed(2)} {hubGrownWhy(hub, params.spokes)}.</span></>}
           {params.spokes >= 2 && !hub.spoked && <><br /><span className="text-yellow-500">
             {hub.maxSpokes >= 2 ? `Max ${hub.maxSpokes} spokes here — cut solid.` : 'No room for spokes — cut solid.'}
           </span></>}
-          {params.toothLabel && lab && <><br />Engraves &ldquo;{lab.text}&rdquo;{lab.sizeMM < TOOTH_LABEL_SIZE - 0.05 && <span className="text-blue-400"> at {fromMM(lab.sizeMM, u as 'mm' | 'in').toFixed(2)} — all the spoke takes</span>}</>}
+          {params.toothLabel && lab && <><br />Engraves &ldquo;{lab.text}&rdquo;{lab.sizeMM < TOOTH_LABEL_SIZE - 0.05 && <span className="text-tint-select-fg"> at {fromMM(lab.sizeMM, u as 'mm' | 'in').toFixed(2)} — all the spoke takes</span>}</>}
           {params.toothLabel && !lab && isFontLoaded(SINGLE_LINE_FONT_FAMILY) && <><br /><span className="text-yellow-500">No room beside the bore for a legible marking — none engraved.</span></>}
           {params.pitchCircle && <><br /><span className="text-yellow-500">Pitch circle is a reference — delete before cutting.</span></>}
           {d.pointed && <><br /><span className="text-yellow-500">Teeth pointed — OD reduced.</span></>}
-          {!cyc && d.undercut && <><br /><span className="text-gray-600 dark:text-neutral-400">Undercut — roots hobbed, flank waisted below the base circle.</span></>}
-          {cyc && d.pinTooFat && <><br /><span className="text-red-400">
+          {!cyc && d.undercut && <><br /><span className="text-secondary">Undercut — roots hobbed, flank waisted below the base circle.</span></>}
+          {cyc && d.pinTooFat && <><br /><span className="text-danger">
             Ø{N(params.pinDia)} pins take the whole {N(d.circularPitch)} pitch — no tooth left to drive with. Thinner pins, or a bigger module.
           </span></>}
-          {rootByPin && <><br /><span className="text-blue-400">Root cut to {N(d.rootDia)} — just clears the pins.</span></>}
+          {rootByPin && <><br /><span className="text-tint-select-fg">Root cut to {N(d.rootDia)} — just clears the pins.</span></>}
           {cyc && <><br />Cut for a {params.mateTeeth}-pin lantern at Ø{N(params.pinDia)}.</>}
           {cyc && relief > 0 && <><br />Back of each tooth cut away
             {relief >= 100 ? ' to the middle of the tip' : ` by ${relief}% of the tip`} — turns
@@ -586,7 +586,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
             {carried.gap < 1 && <><br /><span className="text-yellow-500">
               Only {N(Math.max(0, carried.gap))} between those holes — fewer or thinner pins.
             </span></>}
-            {carried.pinCircleDia / 2 - carried.pinDia / 2 < params.bore / 2 + 1 && <><br /><span className="text-red-400">
+            {carried.pinCircleDia / 2 - carried.pinDia / 2 < params.bore / 2 + 1 && <><br /><span className="text-danger">
               Those holes break into the Ø{N(params.bore)} arbor hole — a bigger pin circle, or a smaller bore.
             </span></>}
           </>}
@@ -653,7 +653,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
           <span className={labelCls}>CW</span>
           <input type="checkbox" checked={params.clockwise}
             onChange={(ev) => update({ ...params, clockwise: ev.target.checked })}
-            className="accent-blue-500 w-3.5 h-3.5" />
+            className="accent-tint-select-fg w-3.5 h-3.5" />
         </label>
         {/* The readout used to sit here, a dozen lines of numbers in the
             smallest type the app has, wrapped under the very controls being
@@ -685,7 +685,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
         <EditField label="Bob W" valueMM={params.bobRx * 2} units={u} min={1} onChange={(w) => update({ ...params, bobRx: w / 2 })} />
         <EditField label="Bob H" valueMM={params.bobRy * 2} units={u} min={1} onChange={(h) => update({ ...params, bobRy: h / 2 })} />
         <EditField label="Hole"  valueMM={params.bore} units={u} min={0} onChange={(bore) => update({ ...params, bore })} />
-        <div className="col-span-2 text-label text-gray-600 dark:text-neutral-400 leading-snug">
+        <div className="col-span-2 text-label text-secondary leading-snug">
           Beats {dm.beatSeconds.toFixed(4)} s · period {dm.periodSeconds.toFixed(4)} s
           <br />
           Rod {L(dm.rodLength)} {u} overall · Len is the hole to the BOB CENTRE
@@ -708,7 +708,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
         <EditField label="LvrW" valueMM={params.handleWidth} units={u} min={0.5} onChange={(handleWidth) => update({ ...params, handleWidth })} />
         {/* Rise is per REVOLUTION — the spiral's slope. What it lifts is that over
             its own sweep, which is the number worth reading back. */}
-        <div className="col-span-2 text-label text-gray-600 dark:text-neutral-400 leading-tight">
+        <div className="col-span-2 text-label text-secondary leading-tight">
           Stroke {N(dm.usableStroke)} over {params.sweepDeg}° · {N(dm.liftPerDeg)} {u}/°
           <br />
           Base {N(dm.baseDia)} → crest {N(dm.maxDia)}
@@ -744,7 +744,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
         <EditField label="Pin"  valueMM={params.pivotDia} units={u} min={0} onChange={(pivotDia) => update({ ...params, pivotDia })} />
         <EditField label="Clr"  valueMM={params.clearance} units={u} min={0} onChange={(clearance) => update({ ...params, clearance })} />
         <EditField label="Tool" valueMM={params.toolDia} units={u} min={0} onChange={(toolDia) => update({ ...params, toolDia })} />
-        <div className="col-span-2 text-label text-gray-600 dark:text-neutral-400 leading-tight">
+        <div className="col-span-2 text-label text-secondary leading-tight">
           Locks every {dm.pitchDeg.toFixed(1)}° · root {N(2 * dm.rootR)}
           <br />
           Lifts {N(params.toothDepth)} ({dm.liftDeg.toFixed(1)}°) per tooth
@@ -754,10 +754,10 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
           Pivots on Ø{N(2 * dm.pivotR)}
           <br />
           Housing Ø{N(2 * dm.housingR)} · stops pawls at {dm.stopDeg.toFixed(1)}°{dm.heeled ? ' (heel)' : ''}
-          {dm.teethRounded && <><br /><span className="text-blue-400">Cut with {dm.teeth} teeth, a multiple of the pawls.</span></>}
-          {dm.mayNotEngage && <><br /><span className="text-red-400">Can stop with no pawl in — more pawls.</span></>}
-          {dm.cannotClear && <><br /><span className="text-red-400">Pawls can't lift clear of the teeth — longer pawls.</span></>}
-          {dm.pawlsCollide && <><br /><span className="text-red-400">Pawls overlap — fewer or shorter.</span></>}
+          {dm.teethRounded && <><br /><span className="text-tint-select-fg">Cut with {dm.teeth} teeth, a multiple of the pawls.</span></>}
+          {dm.mayNotEngage && <><br /><span className="text-danger">Can stop with no pawl in — more pawls.</span></>}
+          {dm.cannotClear && <><br /><span className="text-danger">Pawls can't lift clear of the teeth — longer pawls.</span></>}
+          {dm.pawlsCollide && <><br /><span className="text-danger">Pawls overlap — fewer or shorter.</span></>}
           {dm.bossThin && <><br /><span className="text-yellow-500">Little wood round the pin — a wider pawl.</span></>}
           {dm.toothTooShallow && <><br /><span className="text-yellow-500">Cutter rounds off most of each tooth face.</span></>}
           {dm.boreTooBig && <><br /><span className="text-yellow-500">Bore leaves no wall inside the root.</span></>}
@@ -856,13 +856,13 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
               treads: e.target.checked,
               treadPitch: params.treadPitch ?? BRIO.treadPitch,
             })}
-            className="accent-blue-500 w-3.5 h-3.5" />
+            className="accent-tint-select-fg w-3.5 h-3.5" />
         </label>
         {params.treads
           ? <EditField label="Ptch" valueMM={params.treadPitch} units={u} min={1} onChange={(treadPitch) => update({ ...params, treadPitch })} />
           : <span />}
 
-        <div className="col-span-2 text-label text-gray-600 dark:text-neutral-400 leading-tight">
+        <div className="col-span-2 text-label text-secondary leading-tight">
           {params.kind === 'curve'
             ? <>Chord {N(dm.pitch)} · inner {N(dm.innerRadius)} / outer {N(dm.outerRadius)}</>
             : <>Pitch {N(dm.pitch)} · {N(dm.overall)} overall</>}
@@ -972,16 +972,16 @@ function DuplicateLink({ selected }: { selected: ImportedPath[] }) {
   })
   const origs = [...new Map(linked.map(({ orig }) => [orig.id, orig])).values()]
   const name = origs.length === 1 ? (origs[0].groupName ?? origs[0].name) : `${origs.length} originals`
-  const btn = 'flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded border border-blue-500/50 hover:bg-blue-500/10'
+  const btn = 'flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded border border-tint-select-fg/50 hover:bg-inverse/10'
   return (
-    <div className="mb-2 space-y-1 text-label text-blue-600 dark:text-blue-400">
+    <div className="mb-2 space-y-1 text-label text-tint-select-fg">
       {linked.length > 0 && (
         <div className="flex items-center gap-1.5">
           <Link2 size={13} className="flex-shrink-0" />
           <span className="flex-1 min-w-0 truncate">
             Linked to{' '}
             <button
-              className="underline decoration-dotted underline-offset-2 hover:text-green-600 dark:hover:text-green-400"
+              className="underline decoration-dotted underline-offset-2 hover:text-ok"
               title="Select the original — change it and every linked copy changes to match"
               onClick={() => select(origs.map((o) => o.id))}
             >
@@ -1207,12 +1207,12 @@ export default function PropertiesPanel() {
     >
       <input
         type="checkbox"
-        className="accent-blue-500 w-3.5 h-3.5"
+        className="accent-tint-select-fg w-3.5 h-3.5"
         checked={selectedPaths.every((p) => p.fromCenter)}
         onChange={(e) => usePathsStore.getState().batchUpdatePaths(
           selectedPaths.map((p) => ({ id: p.id, d: p.d, fromCenter: e.target.checked })))}
       />
-      <span className="text-label text-gray-500 dark:text-neutral-400">Resize from centre</span>
+      <span className="text-label text-tertiary">Resize from centre</span>
     </label>
   ) : null
 
@@ -1231,10 +1231,10 @@ export default function PropertiesPanel() {
     // (`min-h-0 overflow-y-auto`). Its top edge is then fixed by whatever sits
     // above, which does not move, and a warning grows into the space below.
     <div className={[
-      'border-t border-gray-300 dark:border-neutral-700 px-3 py-2 flex-1 min-h-0 overflow-y-auto transition-shadow duration-300',
-      flashing ? 'ring-2 ring-inset ring-blue-500' : '',
+      'border-t border-default px-3 py-2 flex-1 min-h-0 overflow-y-auto transition-shadow duration-300',
+      flashing ? 'ring-2 ring-inset ring-tint-select-fg' : '',
     ].join(' ')}>
-      <p className="text-label font-semibold text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+      <p className="text-label font-semibold text-secondary uppercase tracking-wider mb-1.5">
         {selectedPaths.length === 1 ? selectedPaths[0].name : `${selectedPaths.length} paths`}
       </p>
 
@@ -1327,9 +1327,9 @@ export default function PropertiesPanel() {
                   className="col-span-2 flex items-center gap-1.5 cursor-pointer"
                   title={`Scale applies to each of the ${objects.length} objects about its own centre, so they grow where they stand instead of spreading apart`}
                 >
-                  <input type="checkbox" className="accent-blue-500 w-3.5 h-3.5"
+                  <input type="checkbox" className="accent-tint-select-fg w-3.5 h-3.5"
                     checked={scaleEach} onChange={(e) => setScaleEach(e.target.checked)} />
-                  <span className="text-label text-gray-500 dark:text-neutral-400">Scale each ({objects.length}) about its own centre</span>
+                  <span className="text-label text-tertiary">Scale each ({objects.length}) about its own centre</span>
                 </label>
               )}
             </div>
@@ -1341,14 +1341,14 @@ export default function PropertiesPanel() {
         <button
           onClick={() => applyMirror('x')}
           title="Mirror horizontally (flip left/right)"
-          className="flex-1 text-label py-1 rounded border transition-colors border-gray-400 dark:border-neutral-600 text-gray-500 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300"
+          className="flex-1 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
         >
           <span className="inline-block">↔</span> Mirror X
         </button>
         <button
           onClick={() => applyMirror('y')}
           title="Mirror vertically (flip up/down)"
-          className="flex-1 text-label py-1 rounded border transition-colors border-gray-400 dark:border-neutral-600 text-gray-500 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300"
+          className="flex-1 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
         >
           <span className="inline-block rotate-90">↔</span> Mirror Y
         </button>
@@ -1365,14 +1365,14 @@ export default function PropertiesPanel() {
             <button
               onClick={() => usePathsStore.getState().setPathsVisible(ids, !allVisible)}
               title={allVisible ? 'Hide on the canvas (the path is kept)' : 'Show on the canvas again'}
-              className="flex-1 flex items-center justify-center gap-1.5 text-label py-1 rounded border transition-colors border-gray-400 dark:border-neutral-600 text-gray-500 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300"
+              className="flex-1 flex items-center justify-center gap-1.5 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
             >
               {allVisible ? <><EyeOff size={ICON.sm} /> Hide</> : <><Eye size={ICON.sm} /> Show</>}
             </button>
             <button
               onClick={() => usePathsStore.getState().deleteSelected()}
               title={ids.length > 1 ? `Delete the ${ids.length} selected paths` : 'Delete this path'}
-              className="flex-1 flex items-center justify-center gap-1.5 text-label py-1 rounded border transition-colors border-gray-400 dark:border-neutral-600 text-gray-500 dark:text-neutral-400 hover:text-red-600 hover:border-red-500 dark:hover:text-red-400"
+              className="flex-1 flex items-center justify-center gap-1.5 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-danger hover:border-red-500"
             >
               <Trash2 size={ICON.sm} /> Delete
             </button>
@@ -1396,7 +1396,7 @@ export default function PropertiesPanel() {
               <button
                 onClick={() => usePathsStore.getState().groupSelected()}
                 title="Group the selected paths so they select and move as one"
-                className="flex-1 text-label py-1 rounded border transition-colors border-gray-400 dark:border-neutral-600 text-gray-500 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300"
+                className="flex-1 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
               >
                 Group
               </button>
@@ -1405,7 +1405,7 @@ export default function PropertiesPanel() {
               <button
                 onClick={() => usePathsStore.getState().ungroupSelected()}
                 title="Break the group up into its separate paths"
-                className="flex-1 text-label py-1 rounded border transition-colors border-gray-400 dark:border-neutral-600 text-gray-500 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300"
+                className="flex-1 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
               >
                 Ungroup
               </button>
@@ -1421,7 +1421,7 @@ export default function PropertiesPanel() {
         return (
           <button
             onClick={() => usePathsStore.getState().splitPath(p.id, splitCompoundPath(p.d))}
-            className="mt-2 w-full text-label py-1 rounded border transition-colors border-gray-400 dark:border-neutral-600 text-gray-500 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300"
+            className="mt-2 w-full text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
           >
             Split Paths
           </button>
@@ -1432,7 +1432,7 @@ export default function PropertiesPanel() {
         <button
           onClick={() => useUIStore.getState().setRequestMachineForm('trace')}
           title="Turn this picture into vector outlines you can cut"
-          className="mt-2 w-full flex items-center justify-center gap-1.5 text-label py-1 rounded border transition-colors border-gray-400 dark:border-neutral-600 text-gray-500 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300"
+          className="mt-2 w-full flex items-center justify-center gap-1.5 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
         >
           <PencilSparkles size={ICON.sm} /> Trace Image
         </button>

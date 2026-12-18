@@ -146,7 +146,7 @@ function ShapeConfig({ type, config, onChange, units }: {
               const ratio = spirographLoops(parseFloat(e.target.value))
               onChange({ ...c, spirograph: { ...c.spirograph, ratio, p: Math.min(p, ratio) } })
             }}
-            className="flex-1 w-0 accent-blue-500"
+            className="flex-1 w-0 accent-tint-select-fg"
           />
           <SliderValue>{loops}</SliderValue>
         </div>
@@ -158,11 +158,11 @@ function ShapeConfig({ type, config, onChange, units }: {
           <input
             type="range" min={0} max={loops} step={0.01} value={p}
             onChange={(e) => onChange({ ...c, spirograph: { ...c.spirograph, p: parseFloat(e.target.value) } })}
-            className="flex-1 w-0 accent-blue-500"
+            className="flex-1 w-0 accent-tint-select-fg"
           />
           <SliderValue>{p.toFixed(2)}</SliderValue>
         </div>
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           Ring {fmtLen(R, u as 'mm' | 'in')} / wheel {fmtLen(r, u as 'mm' | 'in')} · R/r {loops}
           <br />
           centre at p {spirographCentrePen(loops).toFixed(2)}
@@ -186,7 +186,7 @@ function ShapeConfig({ type, config, onChange, units }: {
           <button
             onClick={() => set({ seed: 1 + Math.floor(Math.random() * 999999) })}
             title="New maze"
-            className="p-1 rounded text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-200 hover:bg-gray-200/70 dark:hover:bg-neutral-700 flex-shrink-0"
+            className="p-1 rounded text-secondary hover:text-secondary hover:bg-hover/70 flex-shrink-0"
           >
             <Dices size={ICON.sm} />
           </button>
@@ -195,12 +195,12 @@ function ShapeConfig({ type, config, onChange, units }: {
           <span className={labelCls}>Loops</span>
           <input type="range" min={0} max={1} step={0.05} value={loops}
             onChange={(e) => set({ loops: parseFloat(e.target.value) })}
-            className="flex-1 w-0 accent-blue-500" />
+            className="flex-1 w-0 accent-tint-select-fg" />
           <SliderValue>{Math.round(loops * 100)}%</SliderValue>
         </div>
         {/* The pitch is what the walls are actually left at — it rounds up from
             Spacing to fit whole cells, so show it rather than the request. */}
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           {g.cols} × {g.rows} cells · pitch {fmtLen(g.dx, u as 'mm' | 'in')} × {fmtLen(g.dy, u as 'mm' | 'in')}
           <br />
           Wall = pitch − cutter Ø
@@ -236,7 +236,7 @@ function ShapeConfig({ type, config, onChange, units }: {
         </>)}
         <Check label="Groove" checked={b.groove} onChange={(groove) => set({ groove })} />
         {b.groove && <NumInput label="Inset" valueMM={b.grooveInset} units={u} onChange={(grooveInset) => set({ grooveInset })} />}
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           Size is the cutting field; a paddle adds to it.
           <br />
           Double-click to split outline / groove / hole.
@@ -325,7 +325,7 @@ function ShapeConfig({ type, config, onChange, units }: {
         <Check label="Pitch ○" checked={g.pitchCircle} onChange={(pitchCircle) => set({ pitchCircle })} />
         {/* Base Ø is m·z·cos α — derived, never dialled in, so it is shown
             rather than offered as a field. */}
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           {cyc
             ? <>Pitch {L(d.pitchDia)} · Describing {L(d.describingDia)}</>
             : <>Pitch {L(d.pitchDia)} · Base {L(d.baseDia)}</>}
@@ -341,12 +341,12 @@ function ShapeConfig({ type, config, onChange, units }: {
           <br />
           Play at the mesh {L(mesh.playAtPitch)}
         </p>
-        {cyc && d.pinTooFat && <p className="text-label text-red-400">
+        {cyc && d.pinTooFat && <p className="text-label text-danger">
           Ø{L(g.pinDia)} pins take the whole {L(d.circularPitch)} circular pitch — there is no tooth left to drive with.
           Thinner pins, or a bigger module.
         </p>}
-        {hub.grown && <p className="text-label text-blue-400">Hub grown to {L(hub.dia)} {hubGrownWhy(hub, g.spokes)}.</p>}
-        {(!(g.spokeWidth! > 0) || !(g.rimWidth! > 0)) && <p className="text-label text-gray-600 dark:text-neutral-400">
+        {hub.grown && <p className="text-label text-tint-select-fg">Hub grown to {L(hub.dia)} {hubGrownWhy(hub, g.spokes)}.</p>}
+        {(!(g.spokeWidth! > 0) || !(g.rimWidth! > 0)) && <p className="text-label text-secondary">
           {!(g.spokeWidth! > 0) && !(g.rimWidth! > 0) ? 'Spoke and rim follow the module' : !(g.spokeWidth! > 0) ? 'Spoke follows the module' : 'Rim follows the module'} at 2.5&times; — type a figure to pin it, 0 to let go.
         </p>}
         {g.spokes >= 2 && !hub.spoked && (
@@ -356,8 +356,8 @@ function ShapeConfig({ type, config, onChange, units }: {
           </p>
         )}
         {g.toothLabel && lab && (lab.sizeMM < TOOTH_LABEL_SIZE - 0.05
-          ? <p className="text-label text-blue-400">Engraves &ldquo;{lab.text}&rdquo; at {L(lab.sizeMM)} — all the spoke will take.</p>
-          : <p className="text-label text-gray-600 dark:text-neutral-400">Engraves &ldquo;{lab.text}&rdquo; along the right-hand spoke.</p>)}
+          ? <p className="text-label text-tint-select-fg">Engraves &ldquo;{lab.text}&rdquo; at {L(lab.sizeMM)} — all the spoke will take.</p>
+          : <p className="text-label text-secondary">Engraves &ldquo;{lab.text}&rdquo; along the right-hand spoke.</p>)}
         {g.toothLabel && !lab && labFontReady &&
           <p className="text-label text-yellow-500">No room beside the bore for a legible marking — none engraved.</p>}
         {g.pitchCircle && <p className="text-label text-yellow-500">
@@ -365,10 +365,10 @@ function ShapeConfig({ type, config, onChange, units }: {
           {cyc && g.emitPinion ? ' They run through the pin centres and are tangent at the right spacing.' : ''}
         </p>}
         {d.pointed && <p className="text-label text-yellow-500">Teeth come to a point — OD reduced.</p>}
-        {!cyc && d.undercut && <p className="text-label text-gray-600 dark:text-neutral-400">Under {Math.ceil(2 / Math.sin((g.pressureAngle * Math.PI) / 180) ** 2)} teeth at {g.pressureAngle}° — roots hobbed with an undercut, flank waisted below the base circle.</p>}
+        {!cyc && d.undercut && <p className="text-label text-secondary">Under {Math.ceil(2 / Math.sin((g.pressureAngle * Math.PI) / 180) ** 2)} teeth at {g.pressureAngle}° — roots hobbed with an undercut, flank waisted below the base circle.</p>}
 
-        {rootByPin && <p className="text-label text-blue-400">Root cut to {L(d.rootDia)} — just clears the pins.</p>}
-        {cyc && <p className="text-label text-gray-600 dark:text-neutral-400">
+        {rootByPin && <p className="text-label text-tint-select-fg">Root cut to {L(d.rootDia)} — just clears the pins.</p>}
+        {cyc && <p className="text-label text-secondary">
           Faces cut for this {g.mateTeeth}-pin lantern pinion at Ø{L(g.pinDia)} — another pinion wants another wheel.
           {relief > 0 && <><br />
             Back of each tooth cut away{relief >= 100 ? ' to the middle of the tip' : ` by ${relief}% of the tip`} —
@@ -376,7 +376,7 @@ function ShapeConfig({ type, config, onChange, units }: {
             running it the other way turns the relieved side into the acting one.
           </>}
         </p>}
-        {cyc && g.emitPinion && pin && <p className="text-label text-gray-600 dark:text-neutral-400">
+        {cyc && g.emitPinion && pin && <p className="text-label text-secondary">
           Pinion: cheek {L(pin.cheekDia)} · pins on {L(pin.pinCircleDia)}
           <br />
           Cut TWO cheeks — the wheel runs between them, so it must be thinner than their gap.
@@ -448,7 +448,7 @@ function ShapeConfig({ type, config, onChange, units }: {
         <NumInput label="Bob W"   valueMM={pd.bobRx * 2} units={u} min={1} onChange={(w) => set({ bobRx: w / 2 })} />
         <NumInput label="Bob H"   valueMM={pd.bobRy * 2} units={u} min={1} onChange={(h) => set({ bobRy: h / 2 })} />
         <NumInput label="Hole Ø"  valueMM={pd.bore} units={u} min={0} onChange={(bore) => set({ bore })} />
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           Beats {dm.beatSeconds.toFixed(4)} s · period {dm.periodSeconds.toFixed(4)} s
           <br />
           Rod {L(dm.rodLength)} overall · hangs from the hole
@@ -459,7 +459,7 @@ function ShapeConfig({ type, config, onChange, units }: {
             oscillation above the bob centre. It always runs fast; the rating nut
             is what fixes it. Saying so is the honest version of a beat readout
             quoted to four places. */}
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           A real rod runs a little fast — regulate by raising the bob.
         </p>
         {dm.boreTooBig && <p className="text-label text-yellow-500">
@@ -488,7 +488,7 @@ function ShapeConfig({ type, config, onChange, units }: {
         <NumInput label="Bore Ø"  valueMM={m.boreDia} units={u} min={0} onChange={(boreDia) => set({ boreDia })} />
         <NumInput label="Lever"   valueMM={m.handleLength} units={u} min={1} onChange={(handleLength) => set({ handleLength })} />
         <NumInput label="Lever W" valueMM={m.handleWidth} units={u} min={0.5} onChange={(handleWidth) => set({ handleWidth })} />
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           Stroke {L(dm.usableStroke)} over {m.sweepDeg}° · {L(dm.liftPerDeg)}/°
           <br />
           Base {L(dm.baseDia)} → crest {L(dm.maxDia)}
@@ -528,7 +528,7 @@ function ShapeConfig({ type, config, onChange, units }: {
         <NumInput label="Pin Ø"    valueMM={m.pivotDia} units={u} min={0} onChange={(pivotDia) => set({ pivotDia })} />
         <NumInput label="Clearance" valueMM={m.clearance} units={u} min={0} step={0.05} onChange={(clearance) => set({ clearance })} />
         <NumInput label="Cutter Ø" valueMM={m.toolDia} units={u} min={0} step={0.5} onChange={(toolDia) => set({ toolDia })} />
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           Locks every {dm.pitchDeg.toFixed(1)}° · root Ø {L(2 * dm.rootR)}
           <br />
           Pawls lift {L(m.toothDepth)} ({dm.liftDeg.toFixed(1)}°) per tooth
@@ -539,16 +539,16 @@ function ShapeConfig({ type, config, onChange, units }: {
           <br />
           Housing pocket Ø{L(2 * dm.housingR)} — its wall stops each pawl at {dm.stopDeg.toFixed(1)}°{dm.heeled ? ' (on a heel)' : ''}.
         </p>
-        {dm.teethRounded && <p className="text-label text-blue-400">
+        {dm.teethRounded && <p className="text-label text-tint-select-fg">
           Cut with {dm.teeth} teeth — a multiple of the pawls, so every pawl seats at once.
         </p>}
-        {dm.mayNotEngage && <p className="text-label text-red-400">
+        {dm.mayNotEngage && <p className="text-label text-danger">
           The gear can stop where no pawl is high enough to fall in — more pawls.
         </p>}
-        {dm.cannotClear && <p className="text-label text-red-400">
+        {dm.cannotClear && <p className="text-label text-danger">
           The pawls can't lift clear of the teeth — their pivot ends reach into them. Longer pawls, or a narrower pivot end.
         </p>}
-        {dm.pawlsCollide && <p className="text-label text-red-400">
+        {dm.pawlsCollide && <p className="text-label text-danger">
           Pawls overlap — fewer or shorter pawls, or a bigger wheel.
         </p>}
         {dm.bossThin && <p className="text-label text-yellow-500">
@@ -639,7 +639,7 @@ function ShapeConfig({ type, config, onChange, units }: {
             the joint between two pieces where a mark would have been. */}
         {m.treads &&
           <NumInput label="Tread pitch" valueMM={m.treadPitch} units={u} min={1} onChange={(treadPitch) => set({ treadPitch })} />}
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           {m.kind === 'curve'
             ? <>Chord {L(dm.pitch)} · inner {L(dm.innerRadius)} / outer {L(dm.outerRadius)}</>
             : <>Pitch {L(dm.pitch)} · {L(dm.overall)} overall</>}
@@ -820,11 +820,11 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
   if (fill) {
     return (
       <div className="flex flex-col flex-1 overflow-hidden" {...helpAttr('shape')}>
-        <div className="flex items-center justify-between px-3 py-2 border-b border-gray-300 dark:border-neutral-700 flex-shrink-0">
-          <span className="text-body font-semibold text-gray-700 dark:text-neutral-300">Shapes</span>
+        <div className="flex items-center justify-between px-3 py-2 border-b border-default flex-shrink-0">
+          <span className="text-body font-semibold text-secondary">Shapes</span>
           <button
             onClick={() => { setShapesPanelOpen(false); if (isShapeTool) setActiveTool('select') }}
-            className="text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300 text-sm leading-none"
+            className="text-secondary hover:text-secondary text-sm leading-none"
           >
             ✕
           </button>
@@ -843,7 +843,7 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
                 className={toolBtnCls(activeTool === type)}
               >
                 <span style={{ color: PATH_COLOR }}>{icon}</span>
-                <span className="text-label text-gray-500 dark:text-neutral-400">{label}</span>
+                <span className="text-label text-tertiary">{label}</span>
               </button>
             ))}
             {/* Not a shape tool, and so not in SHAPES: a clock is a whole train
@@ -856,7 +856,7 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
               className={toolBtnCls(false)}
             >
               <span style={{ color: PATH_COLOR }}><Clock size={ICON.md} /></span>
-              <span className="text-label text-gray-500 dark:text-neutral-400">Clock</span>
+              <span className="text-label text-tertiary">Clock</span>
             </button>
           </div>
         </div>
@@ -866,8 +866,8 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
 
   // ── Normal draw tool row ───────────────────────────────────────────────────
   return (
-    <div className="px-3 py-2 space-y-2 border-b border-gray-300 dark:border-neutral-700" {...helpAttr('shape')}>
-      <p className="text-label font-semibold text-gray-600 dark:text-neutral-400 uppercase tracking-wider">Draw</p>
+    <div className="px-3 py-2 space-y-2 border-b border-default" {...helpAttr('shape')}>
+      <p className="text-label font-semibold text-secondary uppercase tracking-wider">Draw</p>
       <div className="grid grid-cols-3 gap-1">
         <button
           {...helpAttr('pen')}
@@ -876,7 +876,7 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
           className={toolBtnCls(activeTool === 'pen')}
         >
           <span style={{ color: PATH_COLOR }}><PenTool size={ICON.md} /></span>
-          <span className="text-label text-gray-500 dark:text-neutral-400">Pen</span>
+          <span className="text-label text-tertiary">Pen</span>
         </button>
         <button
           {...helpAttr('text')}
@@ -885,7 +885,7 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
           className={toolBtnCls(activeTool === 'text')}
         >
           <span style={{ color: PATH_COLOR }}><Type size={ICON.md} /></span>
-          <span className="text-label text-gray-500 dark:text-neutral-400">Text</span>
+          <span className="text-label text-tertiary">Text</span>
         </button>
         {/* Split control: the tile activates the last shape, the strip below opens
             the picker. The chevron used to float in the tile's top-right corner at
@@ -901,12 +901,12 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
             className="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5"
           >
             <span style={{ color: PATH_COLOR }}>{lastShape.icon}</span>
-            <span className="text-label text-gray-500 dark:text-neutral-400">{lastShape.label}</span>
+            <span className="text-label text-tertiary">{lastShape.label}</span>
           </button>
           <button
             onClick={() => setShapesPanelOpen(true)}
             title="Pick a different shape"
-            className="h-6 flex items-center justify-center border-t border-inherit rounded-b text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-200 hover:bg-gray-200/70 dark:hover:bg-neutral-700"
+            className="h-6 flex items-center justify-center border-t border-inherit rounded-b text-secondary hover:text-secondary hover:bg-hover/70"
           >
             <ChevronDown size={ICON.sm} />
           </button>
@@ -915,7 +915,7 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
 
       {isShapeTool && showDefaults && (
         <div className="space-y-1.5 pt-0.5">
-          <p className="text-label text-gray-600 dark:text-neutral-400 font-medium">Next {shapeDisplayName(activeTool as ShapeType).toLowerCase()}</p>
+          <p className="text-label text-secondary font-medium">Next {shapeDisplayName(activeTool as ShapeType).toLowerCase()}</p>
           <ShapeConfig type={activeTool as ShapeType} config={shapeToolConfig} onChange={updateConfig} units={units} />
           {!SCALE_LOCKED_SHAPES.has(activeTool as ShapeType) &&
             <FromCentreCheck checked={shapeFromCenter} onChange={setShapeFromCenter} />}
@@ -924,7 +924,7 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
 
       {activeTool === 'text' && showDefaults && (
         <div className="space-y-1.5 pt-0.5">
-          <p className="text-label text-gray-600 dark:text-neutral-400 font-medium">Next text</p>
+          <p className="text-label text-secondary font-medium">Next text</p>
           {!fontReady && <p className="text-label text-yellow-500">Loading font…</p>}
           <ShapeConfig type="text" config={shapeToolConfig} onChange={updateConfig} units={units} />
           <FromCentreCheck checked={shapeFromCenter} onChange={setShapeFromCenter} />
@@ -933,7 +933,7 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
 
       {activeTool === 'pen' && (
         <div className="space-y-1.5 pt-0.5">
-          <p className="text-label text-gray-600 dark:text-neutral-400 font-medium">Curve type</p>
+          <p className="text-label text-secondary font-medium">Curve type</p>
           <div className="grid grid-cols-3 gap-1">
             {([
               ['linear',       'Linear' ],
@@ -951,7 +951,7 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
               </button>
             ))}
           </div>
-          <p className="text-label text-gray-600 dark:text-neutral-400">Shift-click: straight segment</p>
+          <p className="text-label text-secondary">Shift-click: straight segment</p>
         </div>
       )}
     </div>

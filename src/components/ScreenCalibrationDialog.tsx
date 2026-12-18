@@ -55,21 +55,21 @@ function CalibrationBody({ close }: { close: () => void }) {
     close()
   }
   const widthPx = refMM * px
-  const btn = 'px-3 py-1.5 text-sm rounded text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors'
-  const fineBtn = 'p-1.5 rounded border border-gray-300 dark:border-neutral-600 text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700'
+  const btn = 'px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors'
+  const fineBtn = 'p-1.5 rounded border border-default text-secondary hover:bg-hover'
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={close}>
       <div
-        className="bg-white dark:bg-neutral-800 rounded-lg shadow-2xl border border-gray-200 dark:border-neutral-700 w-[760px] max-w-[95vw] flex flex-col"
+        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[760px] max-w-[95vw] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-3 border-b border-gray-200 dark:border-neutral-700">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-neutral-100">Calibrate Screen</h2>
+        <div className="px-5 py-3 border-b border-subtle">
+          <h2 className="text-base font-semibold text-primary">Calibrate Screen</h2>
         </div>
 
         <div className="px-5 py-4 flex flex-col gap-4">
-          <p className="text-sm text-gray-600 dark:text-neutral-400">
+          <p className="text-sm text-secondary">
             Hold a bank card (or any ID-sized card) flat against the screen, its left edge on the
             line, and drag the slider until the outline is exactly as long as the card. A ruler
             works too — set the length you are matching. Used by the canvas's <b>1:1</b> button
@@ -79,7 +79,7 @@ function CalibrationBody({ close }: { close: () => void }) {
           {/* The thing to match. Left-aligned so the card has an edge to butt against. */}
           <div className="overflow-hidden py-1">
             <div
-              className="border-2 border-blue-500 bg-blue-500/10 flex items-center justify-center text-sm text-blue-700 dark:text-blue-300"
+              className="border-2 border-tint-select-fg bg-inverse/10 flex items-center justify-center text-sm text-tint-select-fg"
               style={{
                 width: widthPx,
                 height: card ? CARD_SHORT_MM * px : 40,
@@ -97,7 +97,7 @@ function CalibrationBody({ close }: { close: () => void }) {
             <input
               type="range" min={MIN_PX} max={MAX_PX} step={0.001} value={px}
               onChange={(e) => setPx(+e.target.value)}
-              className="flex-1 accent-blue-500"
+              className="flex-1 accent-tint-select-fg"
               aria-label="Outline length"
             />
             <button className={fineBtn} title="Longer by a tenth of a millimetre" onClick={() => setPx((v) => clamp(v * (1 + FINE)))}>
@@ -105,13 +105,13 @@ function CalibrationBody({ close }: { close: () => void }) {
             </button>
           </div>
 
-          <div className="flex items-center gap-3 text-sm text-gray-600 dark:text-neutral-400">
+          <div className="flex items-center gap-3 text-sm text-secondary">
             <label htmlFor="cal-ref">Matching</label>
             <div className="w-28">
               <LengthInput id="cal-ref" valueMM={refMM} onChangeMM={setRefMM} minMM={20} maxMM={160} stepMM={1} />
             </div>
             {!card && (
-              <button className="text-blue-600 dark:text-blue-400 hover:underline" onClick={() => setRefMM(CARD_MM)}>
+              <button className="text-tint-select-fg hover:underline" onClick={() => setRefMM(CARD_MM)}>
                 Use a card
               </button>
             )}
@@ -121,14 +121,14 @@ function CalibrationBody({ close }: { close: () => void }) {
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-200 dark:border-neutral-700">
+        <div className="flex justify-end gap-2 px-5 py-3 border-t border-subtle">
           {current !== null && (
             <button onClick={forget} className={`${btn} mr-auto`} title="Forget this display's calibration">
               Clear
             </button>
           )}
           <button onClick={close} className={btn}>Cancel</button>
-          <button onClick={save} autoFocus className="px-3 py-1.5 text-sm rounded bg-blue-600 hover:bg-blue-500 text-white transition-colors">
+          <button onClick={save} autoFocus className="px-3 py-1.5 text-sm rounded bg-inverse hover:bg-inverse text-on-inverse transition-colors">
             Save
           </button>
         </div>
