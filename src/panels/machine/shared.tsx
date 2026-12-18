@@ -4,7 +4,11 @@ import { createContext, useContext, useEffect, useMemo, useState, useId } from '
 import { LengthField } from '../../components/LengthField'
 import { NUMERIC_HINT } from '../../components/parseNumeric'
 import { ICON } from '../../theme'
-import { AlertCircle, AlertTriangle, Loader2, RotateCcw, Square } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Loader2, RotateCcw, Square, X } from 'lucide-react'
+import { OP_ICONS, PATH_TOOL_ICONS, OpGlyph } from '../../icons/registry'
+import { opColor } from '../../colors'
+import OpReadouts from '../../design/OpReadouts'
+import { pathVisual } from '../TimelinePanel'
 import { abortGeneration } from '../../workers/abortGeneration'
 import { useUIStore } from '../../store/uiStore'
 import type { Tool } from '../../store/toolStore'
@@ -57,15 +61,47 @@ export function useSessionOps() {
   }
 }
 
+/** The head of a form in the inspector: its kind as a tile, its name, what it works on. */
+function FormHeader({ title, onClose }: { title: string; onClose: () => void }) {
+  const form = useUIStore((s) => s.openFormId) ?? ''
+  const editing = useUIStore((s) => s.editOpId !== null)
+  const selected = usePathsStore((s) => s.selectedIds.length)
+  const first = usePathsStore((s) => (s.selectedIds.length === 1 ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
+  const isOp = form in OP_ICONS && !(form in PATH_TOOL_ICONS)
+  const color = isOp ? opColor({ type: form }) : undefined
+  const ToolIcon = PATH_TOOL_ICONS[form]
+  const name = title.replace(/^Edit\s+/, '')
+  // What it works on: "Text · FreazyKam" for one path, "4 paths" for several.
+  const kind = first ? pathVisual(first).label : ''
+  const what = first ? (kind && kind !== first.name ? `${kind} · ${first.name}` : first.name)
+    : selected ? `${selected} paths` : ''
+  const subtitle = what || (isOp ? (editing ? 'No paths' : 'Select what to cut') : 'Path tool')
+  return (
+    <header className="flex items-center gap-2.5 pl-4 pr-3 py-3 border-b border-subtle">
+      <span className="w-8 h-8 rounded-[7px] flex items-center justify-center flex-shrink-0 bg-raised"
+        style={color ? { background: `color-mix(in srgb, ${color} 18%, transparent)` } : undefined}>
+        {isOp ? <OpGlyph type={form} color={color!} size={14} /> : ToolIcon ? <ToolIcon size={16} className="text-icon-strong" /> : null}
+      </span>
+      <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+        <span className="text-[14px] leading-[17px] font-semibold text-primary truncate">{name}</span>
+        <span className="text-[11px] text-tertiary truncate">{subtitle}</span>
+      </span>
+      <button type="button" onClick={onClose} title="Close" aria-label="Close"
+        className="w-7 h-7 flex items-center justify-center rounded-md text-icon hover:bg-hover hover:text-icon-strong">
+        <X size={16} />
+      </button>
+    </header>
+  )
+}
+
 export function FormShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useExcludedPathsScope()
+  const editOpId = useUIStore((s) => s.editOpId)
   return (
-    <div className="border border-strong rounded-lg mx-3 mt-3 mb-2 overflow-hidden">
-      <div className="flex items-center justify-between px-3 py-2 bg-hover border-b border-default">
-        <span className="text-body font-semibold text-secondary">{title}</span>
-        <button onClick={onClose} className="text-secondary hover:text-secondary text-body leading-none">✕</button>
-      </div>
-      <div className="p-3 space-y-2.5">{children}</div>
+    <div className="flex flex-col">
+      <FormHeader title={title} onClose={onClose} />
+      <div className="px-4 py-3.5 space-y-3">{children}</div>
+      {editOpId && <OpReadouts opId={editOpId} />}
     </div>
   )
 }
@@ -230,7 +266,7 @@ export function PathListSection({ count, toggle = false, listed, children }: {
   if (count === 0 && entries.length === 0) return null
   return (
     <div className="pt-1 border-t border-default">
-      <div className="block text-label text-secondary uppercase tracking-wider mb-1">
+      <div className="block text-section uppercase text-tertiary mb-1">
         Paths{count > 1 && <span className="normal-case text-tertiary"> ({count})</span>}
         {toggle && <span className="normal-case tracking-normal text-tertiary"> · click to include/exclude</span>}
       </div>
@@ -258,7 +294,7 @@ export function ToolSelector({ tools, value, onChange }: {
   const id = useId()
   return (
     <div>
-      <label className="block text-label text-secondary uppercase tracking-wider mb-1" htmlFor={id}>Tool</label>
+      <label className="block text-section uppercase text-tertiary mb-1" htmlFor={id}>Tool</label>
       <ToolPicker id={id} tools={tools} value={value} onChange={onChange} />
     </div>
   )
@@ -275,15 +311,15 @@ export function ToggleRow<T extends string>({ label, options, value, onChange, l
   const groupId = useId()
   return (
     <div>
-      <div className="block text-label text-secondary uppercase tracking-wider mb-1" id={groupId}>{label}</div>
-      <div className="flex gap-1" role="group" aria-labelledby={groupId}>
+      <div className="block text-section uppercase text-tertiary mb-1" id={groupId}>{label}</div>
+      <div className="flex gap-0.5 p-0.5 rounded-md bg-app border border-default" role="group" aria-labelledby={groupId}>
         {options.map((o) => (
-          <button key={o} onClick={() => onChange(o)}
+          <button key={o} onClick={() => onChange(o)} aria-pressed={value === o}
             className={[
-              'flex-1 py-1 text-body rounded border transition-colors capitalize',
+              'flex-1 h-[26px] text-label rounded-[5px] transition-colors capitalize',
               value === o
-                ? 'bg-inverse border-tint-select-fg text-on-inverse'
-                : 'bg-raised border-strong text-tertiary hover:text-primary',
+                ? 'bg-hover text-primary font-semibold shadow-sm'
+                : 'text-secondary hover:text-primary',
             ].join(' ')}>
             {labels?.[o] ?? o}
           </button>
@@ -297,7 +333,7 @@ export function ToggleRow<T extends string>({ label, options, value, onChange, l
 
 // The class every numeric field in every operation form wears. Exported so a form that
 // lays its own field out still matches the ones built from LengthInput.
-export const FIELD_CLS = 'flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0'
+export const FIELD_CLS = 'flex-1 h-[30px] bg-app border border-default rounded-md px-2.5 font-mono text-[12px] text-primary focus:outline-none focus:border-strong min-w-0'
 
 // A length field: held in mm, shown and typed in the user's chosen units.
 //
@@ -327,11 +363,11 @@ export function AutoStepField({ label, valueMM }: { label: string; valueMM: numb
   const units = useWorkpieceStore((s) => s.units)
   return (
     <div>
-      <div className="block text-label text-secondary uppercase tracking-wider mb-1">
+      <div className="block text-section uppercase text-tertiary mb-1">
         {label} <span className="text-tint-select-fg normal-case">(auto)</span>
       </div>
       <div className="flex items-center gap-1">
-        <div className="flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-tertiary min-w-0 font-mono">
+        <div className="flex-1 h-[30px] flex items-center bg-app border border-default rounded-md px-2.5 font-mono text-[12px] text-tertiary min-w-0">
           {lenValue(valueMM, units)}
         </div>
         <span className="flex-shrink-0 text-label text-secondary select-none">{units}</span>
@@ -382,7 +418,7 @@ export function StartRow({ value, onChange, resolved, opId }: {
   const startId = useId()
   return (
     <div>
-      <label className="block text-label text-secondary uppercase tracking-wider mb-1" htmlFor={startId}>
+      <label className="block text-section uppercase text-tertiary mb-1" htmlFor={startId}>
         Start <span className={`normal-case ${resolved.zMM < 0 ? 'text-blue-500 dark:text-blue-400' : 'text-gray-500 dark:text-neutral-400'}`}>
           Z {fmtLen(resolved.zMM, units)}
         </span>
@@ -397,7 +433,7 @@ export function StartRow({ value, onChange, resolved, opId }: {
             else if (v === 'manual') onChange({ mode: 'manual', zMM: resolved.zMM })
             else onChange({ mode: v as 'auto' | 'stock' })
           }}
-          className="flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0"
+          className="flex-1 h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0"
         >
           <option value="auto">Auto (from earlier cuts)</option>
           <option value="stock">Stock top</option>
@@ -410,7 +446,7 @@ export function StartRow({ value, onChange, resolved, opId }: {
           <>
             <LengthInput valueMM={mode.zMM} maxMM={0} stepMM={0.5}
               onChangeMM={(v) => onChange({ mode: 'manual', zMM: Math.min(0, v) })}
-              className="w-20 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0"
+              className="w-20 h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0"
             />
           </>
         )}
@@ -456,7 +492,7 @@ export function StepDownField({ label = 'Step Down', stepDownMM, onStep, autoMM,
     return (
       <div>
         <div className="flex items-center justify-between mb-1">
-          <label className="block text-label text-secondary uppercase tracking-wider" htmlFor={id}>
+          <label className="block text-section uppercase text-tertiary" htmlFor={id}>
             {label}{' '}
             {manual
               ? <span className="text-warn normal-case">(manual)</span>
@@ -481,7 +517,7 @@ export function StepDownField({ label = 'Step Down', stepDownMM, onStep, autoMM,
   if (autoMM != null) return <AutoStepField label={label} valueMM={autoMM} />
   return (
     <div>
-      <label className="block text-label text-secondary uppercase tracking-wider mb-1" htmlFor={id}>{label}</label>
+      <label className="block text-section uppercase text-tertiary mb-1" htmlFor={id}>{label}</label>
       <LengthInput id={id} valueMM={stepDownMM} minMM={minMM} maxMM={maxMM} stepMM={0.5} onChangeMM={onStep} />
     </div>
   )
@@ -523,7 +559,7 @@ export function DepthRow({ depthMM, stepDownMM, onDepth, onStep, stepManual = fa
   return (
     <div className="grid grid-cols-2 gap-2">
       <div>
-        <label className="block text-label text-secondary uppercase tracking-wider mb-1" htmlFor={depthId}>Depth</label>
+        <label className="block text-section uppercase text-tertiary mb-1" htmlFor={depthId}>Depth</label>
         <LengthInput id={depthId} valueMM={depthMM} minMM={0.01} stepMM={0.5} onChangeMM={onDepth} />
         {depthExceeds && (
           <p className="text-label text-warn flex items-center gap-1 mt-0.5">
@@ -624,7 +660,7 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
 
   const main = (
     <button onClick={onClick} disabled={disabled || generating} title={title}
-      className="relative flex-1 min-w-0 py-1.5 rounded text-body font-medium bg-inverse hover:bg-inverse text-on-inverse disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1.5 overflow-hidden">
+      className="relative flex-1 min-w-0 h-[34px] rounded-md text-body font-semibold bg-inverse hover:opacity-90 text-on-inverse disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1.5 overflow-hidden">
       {/* Fill behind the label, so the button itself is the progress bar. */}
       {showBar && (
         <span
@@ -711,17 +747,20 @@ export function NoPathBanner({ editing, closed = false }: { editing: boolean; cl
   )
 }
 
-/** A labelled checkbox — Ramp In, Finishing pass, Invert Pocket. */
+/** A labelled on/off — Ramp In, Finishing pass, Invert Pocket — as a toggle row: the words
+ *  on the left, a switch on the right. Still a checkbox underneath, so the label clicks it. */
+export const SWITCH_CLS = "appearance-none flex-shrink-0 w-7 h-4 rounded-full bg-hover border border-strong relative cursor-pointer transition-colors checked:bg-inverse checked:border-inverse before:content-[''] before:absolute before:top-px before:left-px before:w-3 before:h-3 before:rounded-full before:bg-icon before:transition-transform checked:before:translate-x-3 checked:before:bg-panel disabled:opacity-40 disabled:cursor-not-allowed"
+
 export function CheckRow({ id, checked, onChange, label, hint }: {
   id: string; checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string
 }) {
   return (
-    <div className="flex items-center gap-2">
-      <input type="checkbox" id={id} checked={checked}
-        onChange={(e) => onChange(e.target.checked)} className="accent-tint-select-fg" />
-      <label htmlFor={id} className="text-body text-secondary cursor-pointer">
-        {label}{hint && <> <span className="text-secondary normal-case">({hint})</span></>}
+    <div className="flex items-center gap-2.5">
+      <label htmlFor={id} className="flex-1 min-w-0 flex flex-col gap-0.5 cursor-pointer">
+        <span className="text-label text-primary">{label}</span>
+        {hint && <span className="text-[11px] text-tertiary">{hint.charAt(0).toUpperCase() + hint.slice(1)}</span>}
       </label>
+      <input type="checkbox" id={id} checked={checked} onChange={(e) => onChange(e.target.checked)} className={SWITCH_CLS} />
     </div>
   )
 }

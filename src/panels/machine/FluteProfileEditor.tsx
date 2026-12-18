@@ -25,7 +25,7 @@ export const MAX_BREAKPOINTS = 24
 const sx = (t: number) => PAD_X + t * PLOT_W
 const sy = (depth: number) => PAD_TOP + depth * PLOT_H
 
-const labelCls = 'block text-label text-secondary uppercase tracking-wider mb-1'
+const labelCls = 'block text-section uppercase text-tertiary mb-1'
 
 export function FluteProfileEditor({ profile, smooth, depthMM, onChange }: {
   profile: FluteBreakpoint[]

@@ -157,8 +157,8 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
     regenerateAffectedMany(targets.map((p) => p.id))
   }
 
-  const inputCls = 'flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0'
-  const labelCls = 'block text-label text-secondary uppercase tracking-wider mb-1'
+  const inputCls = 'flex-1 h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0'
+  const labelCls = 'block text-section uppercase text-tertiary mb-1'
   const clearBtnCls = 'w-full py-1 rounded text-label border border-strong text-secondary hover:text-danger hover:border-red-400 transition-colors'
   const lineCount = bridges?.lines.length ?? 0
   // The strips holding the SELECTED parts — what the remove button takes, as it takes only
@@ -296,7 +296,7 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
       )}
       {mode === 'tabs' && pathTabs.length > 0 && (
         <div className="space-y-1">
-          <div className="block text-label text-secondary uppercase tracking-wider">
+          <div className="block text-section uppercase text-tertiary">
             Current Tabs <span className="normal-case text-tertiary">({pathTabs.length})</span>
           </div>
           {pathTabs.map((tab, i) => (

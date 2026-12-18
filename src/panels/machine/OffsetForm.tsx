@@ -137,7 +137,7 @@ export function OffsetForm({ onClose, editCtx }: { onClose: () => void; editCtx?
     save('offset', form)
   }
 
-  const inputCls = 'flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0'
+  const inputCls = 'flex-1 h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0'
 
   return (
     <FormShell title={editCtx ? 'Edit Offset' : 'Offset'} onClose={onClose}>
@@ -147,7 +147,7 @@ export function OffsetForm({ onClose, editCtx }: { onClose: () => void; editCtx?
         </p>
       )}
       <div>
-        <label htmlFor="offset-distance" className="block text-label text-secondary uppercase tracking-wider mb-1">Distance</label>
+        <label htmlFor="offset-distance" className="block text-section uppercase text-tertiary mb-1">Distance</label>
         <LengthInput id="offset-distance" valueMM={form.distanceMM} stepMM={0.5}
           onChangeMM={(v) => up('distanceMM', v)} className={inputCls} />
         <p className="text-label text-secondary mt-0.5">Positive = outset, negative = inset</p>

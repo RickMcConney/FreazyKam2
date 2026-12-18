@@ -124,7 +124,7 @@ export function AlongPathForm({ onClose, editCtx }: { onClose: () => void; editC
         </p>
       )}
       <div>
-        <label className="block text-label text-secondary uppercase tracking-wider mb-1">Letters</label>
+        <label className="block text-section uppercase text-tertiary mb-1">Letters</label>
         <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Letters">
           {([['out', closed ? 'Outside' : 'Above'], ['on', 'On Line'], ['in', closed ? 'Inside' : 'Below']] as [AlongSide, string][]).map(([v, label]) => (
             <Choice key={v} on={f.side === v} label={label} onClick={() => up('side', v)}>
@@ -135,7 +135,7 @@ export function AlongPathForm({ onClose, editCtx }: { onClose: () => void; editC
       </div>
       <div>
         <div className="flex items-baseline justify-between mb-1">
-          <label htmlFor="along-at" className="text-label text-secondary uppercase tracking-wider">Position</label>
+          <label htmlFor="along-at" className="text-section uppercase text-tertiary">Position</label>
           <span className="text-label text-secondary">
             {closed ? roundName(f.at) : `${Math.round(f.at * 100)}%`}
           </span>
@@ -157,11 +157,11 @@ export function AlongPathForm({ onClose, editCtx }: { onClose: () => void; editC
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="along-spacing" className="block text-label text-secondary uppercase tracking-wider mb-1">Letter Spacing</label>
+          <label htmlFor="along-spacing" className="block text-section uppercase text-tertiary mb-1">Letter Spacing</label>
           <LengthInput id="along-spacing" valueMM={f.spacingMM} minMM={-50} maxMM={200} stepMM={0.5} onChangeMM={(v) => up('spacingMM', v)} />
         </div>
         <div>
-          <label htmlFor="along-gap" className="block text-label text-secondary uppercase tracking-wider mb-1">Gap From Line</label>
+          <label htmlFor="along-gap" className="block text-section uppercase text-tertiary mb-1">Gap From Line</label>
           <LengthInput id="along-gap" valueMM={f.gapMM} minMM={-50} maxMM={200} stepMM={0.5} onChangeMM={(v) => up('gapMM', v)} />
         </div>
       </div>

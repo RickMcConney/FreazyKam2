@@ -11,9 +11,9 @@ import { useUIStore } from '../store/uiStore'
 import { opColor, TOOL_BAND_HUES } from '../colors'
 import { OP_ICONS } from '../icons/registry'
 import { toolRuns, startToolOf, groupedByTool, sameOrder, reorderedFor, groupBySheet, type Run, type RunRow } from './operationsOrder'
-import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
-import { opStageTimesS, fmtDuration, fmtDurationShort } from '../cam/opTime'
+import { fmtDuration, fmtDurationShort } from '../cam/opTime'
+import { useOpRunTimes } from '../design/useOpRunTimes'
 import { cellKey, opCell, opCentre, sameCell, STOCK_CELL, type Cell, type Stock } from '../cam/sheets'
 import { pathCell, sheetName, useActiveSheet } from '../canvas/useSheets'
 
@@ -96,24 +96,6 @@ function gcodeDetail(op: AnyOperation): string | null {
  * everything the estimate reads: the ops, the tools, the post-processor, and the machine
  * settings auto-feeds computes from.
  */
-function useOpRunTimes(operations: AnyOperation[], tools: Tool[]): ReturnType<typeof opStageTimesS> {
-  const profile = usePostProcessorStore((s) => s.profiles.find((p) => p.id === s.activeId))
-  const material = useWorkpieceStore((s) => s.material)
-  const rigidity = useWorkpieceStore((s) => s.machineRigidity)
-  const maxFeed = useWorkpieceStore((s) => s.maxFeedMmMin)
-  const minRpm = useWorkpieceStore((s) => s.minSpindleRpm)
-  const maxRpm = useWorkpieceStore((s) => s.maxSpindleRpm)
-  const autoFeed = useWorkpieceStore((s) => s.autoFeedEnabled)
-  const [times, setTimes] = useState<ReturnType<typeof opStageTimesS>>(() => ({ total: new Map(), rough: new Map() }))
-  useEffect(() => {
-    const t = setTimeout(() => {
-      const toolsById = Object.fromEntries(tools.map((x) => [x.id, x]))
-      setTimes(opStageTimesS(operations, toolsById, usePostProcessorStore.getState().getActiveProfile()))
-    }, 300)
-    return () => clearTimeout(t)
-  }, [operations, tools, profile, material, rigidity, maxFeed, minRpm, maxRpm, autoFeed])
-  return times
-}
 
 // One line per fact, worst news first. A failure is the reason someone hovers a ringed
 // row, so it leads and says what it costs — an errored op has no segments, and

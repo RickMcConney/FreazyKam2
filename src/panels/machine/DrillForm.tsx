@@ -266,7 +266,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
     <FormShell title={editOp ? `Edit Drill${editBatch.length > 1 ? ` — ${editBatch.length} paths` : ''}` : 'New Drill'} onClose={handleClose}>
       {/* Mode toggle — read-only when editing hand-placed points */}
       <div>
-        <div className="block text-label text-secondary uppercase tracking-wider mb-1">Mode</div>
+        <div className="block text-section uppercase text-tertiary mb-1">Mode</div>
         <div className="flex gap-1">
           {(['peck', 'helical'] as const).map((m) => (
             <button key={m} onClick={() => { if (canSwitchMode && m !== form.drillMode) up('drillMode', m) }}
@@ -287,7 +287,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
       {/* Peck: auto-placing — just show count + clear */}
       {form.drillMode === 'peck' && (
         <div>
-          <div className="block text-label text-secondary uppercase tracking-wider mb-1">Drill Points</div>
+          <div className="block text-section uppercase text-tertiary mb-1">Drill Points</div>
           {editOp ? (
             <p className="text-body text-secondary bg-raised rounded px-2 py-1">
               {editHoleCount} stored point{editHoleCount !== 1 ? 's' : ''}
@@ -324,7 +324,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
       {/* Helical: list all selected circles */}
       {form.drillMode === 'helical' && (
         <div>
-          <div className="block text-label text-secondary uppercase tracking-wider mb-1">
+          <div className="block text-section uppercase text-tertiary mb-1">
             Source Circles {!editOp && holeCount > 0 && <span className="normal-case text-tertiary">
               ({holeCount} hole{holeCount !== 1 ? 's' : ''}{selectedHoles.length > 1 ? ` on ${selectedHoles.length} paths — one operation each` : ''})
             </span>}

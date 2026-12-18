@@ -12,7 +12,7 @@
 // Hovering a row or any folder lights its paths up on the canvas (`uiStore.hoverPathIds`,
 // HoverHighlightLayer). The pencil renames a path or a top-level folder in place
 // (tools/renamePaths — a path's toolpaths are renamed with it).
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, createContext, useContext } from 'react'
 import { ICON } from '../theme'
 import { Eye, EyeOff, Trash2, Layers, ChevronRight, ChevronDown, FolderOpen, Folder, Image, Box, Pencil } from 'lucide-react'
 import { usePathsStore, groupKeyOf, outerGroupOf, type ImportedPath } from '../store/pathsStore'
@@ -21,6 +21,9 @@ import { useWorkpieceStore } from '../store/workpieceStore'
 import { cellKey, sameCell, type Cell } from '../cam/sheets'
 import { pathCell, sheetName, useActiveSheet } from '../canvas/useSheets'
 import { renamePath, renameGroup } from '../tools/renamePaths'
+import { OpTags, useOpsByPath } from '../design/OpTags'
+import { pathVisual } from './TimelinePanel'
+import type { AnyOperation } from '../store/toolpathStore'
 import { sourceTree, type SourceItem } from './sourceTree'
 
 // A row's buttons show on hover — and STAY while the row is selected, since a tablet has no
@@ -49,7 +52,7 @@ function NameField({ name, editing, onDone, className }: {
 }) {
   const [draft, setDraft] = useState(name)
   useEffect(() => { if (editing) setDraft(name) }, [editing, name])
-  if (!editing) return <span className={`flex-1 min-w-0 truncate ${className}`} title={name}>{name}</span>
+  if (!editing) return <span className={`min-w-0 truncate ${className}`} title={name}>{name}</span>
   return (
     <input autoFocus value={draft} aria-label="Name"
       onChange={(e) => setDraft(e.target.value)}
@@ -85,7 +88,23 @@ function selectedSet(ids: string[]): Set<string> {
   return set
 }
 
+// Operations by path, for the tags on each row (design/OpTags); computed once per list.
+const OpsCtx = createContext<Map<string, AnyOperation[]>>(new Map())
+
+// What made a path, as the row's grey second word ("offset", "text", "pen path").
+function metaOf(p: ImportedPath): string {
+  const k = p.definition?.kind
+  if (k === 'fill') return 'nest'
+  if (k) return k === 'along' ? 'on path' : k
+  if (p.shapeParams?.type === 'text') return 'text'
+  if (p.id.startsWith('pen')) return 'pen path'
+  if (p.stlSrc) return 'STL'
+  if (p.imageSrc) return 'image'
+  return ''
+}
+
 function PathRow({ p }: { p: ImportedPath }) {
+  const byPath = useContext(OpsCtx)
   const selected = usePathsStore((s) => selectedSet(s.selectedIds).has(p.id))
   const onlySelected = usePathsStore((s) => s.selectedIds.length === 1)
   const { selectPath, toggleVisibility, deletePath, showPath } = usePathsStore.getState()
@@ -93,36 +112,37 @@ function PathRow({ p }: { p: ImportedPath }) {
   return (
     <li
       className={[
-        'flex items-center gap-1.5 px-2 py-1 rounded cursor-pointer group',
-        p.hidden ? 'opacity-40' : '',
-        selected ? 'bg-inverse/20 text-tint-select-fg' : 'hover:bg-hover/50',
+        'flex items-center gap-2 h-8 pl-2.5 pr-2 rounded-md cursor-pointer group border',
+        p.hidden || !p.visible ? 'opacity-50' : '',
+        selected ? 'bg-hover border-default' : 'border-transparent hover:bg-hover/60',
       ].join(' ')}
       onMouseEnter={() => hover([p.id])} onMouseLeave={() => hover([])}
       onClick={(e) => selectPath(selected && onlySelected ? null : p.id, e.shiftKey)}
     >
-      {p.stlSrc
-        ? <Box size={ICON.sm} className="flex-shrink-0 text-secondary" />
-        : p.imageSrc
-          ? <Image size={ICON.sm} className="flex-shrink-0 text-secondary" />
-          : <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }} />}
-      <NameField name={p.name} editing={renaming} className="text-body text-primary"
+      <PathIcon p={p} selected={selected} />
+      <NameField name={p.name} editing={renaming} className={selected ? 'text-body text-primary font-semibold' : 'text-body text-primary'}
         onDone={(name) => { setRenaming(false); if (name !== null) renamePath(p.id, name) }} />
-      {!renaming && <RenameButton shown={selected} onClick={() => setRenaming(true)} />}
+      {!renaming && metaOf(p) && <span className="text-label text-tertiary truncate flex-shrink min-w-0">{metaOf(p)}</span>}
+      <span className="flex-1" />
+      {!renaming && <span className="group-hover:hidden flex"><OpTags ids={[p.id]} byPath={byPath} selected={selected} /></span>}
+      {!renaming && <span className="hidden group-hover:flex items-center gap-0.5 flex-shrink-0">
+      <RenameButton shown onClick={() => setRenaming(true)} />
       {p.hidden ? (
         <button title="Restore (un-hide from boolean op)"
           onClick={(e) => { e.stopPropagation(); showPath(p.id) }}
-          className={`${reveal(selected)} p-0.5 rounded hover:bg-hover text-warn transition-opacity`}>
+          className={`${reveal(true)} p-0.5 rounded hover:bg-hover text-warn transition-opacity`}>
           <Eye size={ICON.sm} />
         </button>
       ) : (
         <button title={p.visible ? 'Hide path' : 'Show path'}
-          onClick={(e) => { e.stopPropagation(); toggleVisibility(p.id) }} className={iconBtn(selected)}>
+          onClick={(e) => { e.stopPropagation(); toggleVisibility(p.id) }} className={iconBtn(true)}>
           {p.visible ? <Eye size={ICON.sm} /> : <EyeOff size={ICON.sm} />}
         </button>
       )}
-      <button title="Delete path" onClick={(e) => { e.stopPropagation(); deletePath(p.id) }} className={deleteBtn(selected)}>
+      <button title="Delete path" onClick={(e) => { e.stopPropagation(); deletePath(p.id) }} className={deleteBtn(true)}>
         <Trash2 size={ICON.sm} />
       </button>
+      </span>}
     </li>
   )
 }
@@ -188,10 +208,18 @@ function SourceItems({ items, open, onToggle }: {
 }
 
 /** A top-level folder: an import, a multi-part shape, or a group the user tied together. */
+function PathIcon({ p, selected }: { p: ImportedPath; selected: boolean }) {
+  if (p.stlSrc) return <Box size={16} className="flex-shrink-0 text-icon" />
+  if (p.imageSrc) return <Image size={16} className="flex-shrink-0 text-icon" />
+  const { Icon } = pathVisual(p)
+  return <span className={selected ? 'text-icon-strong flex-shrink-0' : 'text-icon flex-shrink-0'}><Icon size={16} /></span>
+}
+
 function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
   groupId: string; name: string; members: ImportedPath[]
   openSource: ReadonlySet<string>; toggleSource: (id: string) => void
 }) {
+  const byPath = useContext(OpsCtx)
   const collapsed = usePathsStore((s) => s.collapsedGroups.has(groupId))
   // Only whether ANY member is selected: subscribing to the whole selection re-rendered
   // every folder, and rebuilt its sourceTree, on every click anywhere.
@@ -207,8 +235,8 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
     <li>
       <div
         className={[
-          'flex items-center gap-1 px-1 py-1 rounded cursor-pointer group select-none',
-          anySelected ? 'bg-inverse/10' : 'hover:bg-hover/50',
+          'flex items-center gap-1.5 h-8 px-1 rounded-md cursor-pointer group select-none',
+          anySelected ? 'bg-hover/60' : 'hover:bg-hover/60',
         ].join(' ')}
         onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
         onClick={() => toggleGroupCollapsed(groupId)}
@@ -221,7 +249,9 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
         </span>
         <NameField name={name} editing={renaming} className="text-body text-secondary font-medium"
           onDone={(n) => { setRenaming(false); if (n !== null) renameGroup(groupId, n) }} />
-        <span className="text-xs text-secondary flex-shrink-0 mr-1">{members.length}</span>
+        <span className="text-label text-tertiary flex-shrink-0 mr-1">×{members.length}</span>
+        <span className="flex-1" />
+        {!renaming && <span className="group-hover:hidden flex"><OpTags ids={ids} byPath={byPath} /></span>}
         {!renaming && <RenameButton shown={anySelected} onClick={() => setRenaming(true)} />}
         <button title={allVisible ? 'Hide group' : 'Show group'}
           onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(anySelected)}>
@@ -272,8 +302,11 @@ function PathTree({ paths, openSource, toggleSource }: {
   )
 }
 
-export default function PathsPanel() {
+/** The document's paths as a tree. `embedded`: the Objects section of the left panel, which
+ *  owns the heading and the scrolling. */
+export default function PathsPanel({ embedded = false }: { embedded?: boolean }) {
   const paths = usePathsStore((s) => s.paths)
+  const byPath = useOpsByPath()
   const widthMM = useWorkpieceStore((s) => s.widthMM)
   const heightMM = useWorkpieceStore((s) => s.heightMM)
   const doubleSided = useWorkpieceStore((s) => s.doubleSided)
@@ -310,14 +343,14 @@ export default function PathsPanel() {
   const { setPathsVisible } = usePathsStore.getState()
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto">
-      {/* Path list */}
-      <p className="px-3 pt-2 pb-1 text-label font-semibold text-secondary uppercase tracking-wider">Paths</p>
+    <OpsCtx.Provider value={byPath}>
+    <div className={embedded ? 'flex flex-col' : 'flex flex-col h-full overflow-y-auto'}>
+      {!embedded && <p className="px-3 pt-2 pb-1 text-label font-semibold text-secondary uppercase tracking-wider">Paths</p>}
 
       {paths.length === 0 ? (
-        <div className="px-3 py-6 text-body text-secondary text-center">
+        <div className="px-3 py-6 text-body text-tertiary text-center">
           <Layers size={ICON.lg} className="mx-auto mb-2 opacity-30" />
-          No paths yet. Use the Import button in the toolbar.
+          Nothing drawn yet. Draw with the tools on the left, or import a file.
         </div>
       ) : sheets.length <= 1 ? (
         <ul className="px-2 pb-2 space-y-0.5" onMouseLeave={() => hover([])}>
@@ -359,5 +392,6 @@ export default function PathsPanel() {
       )}
 
     </div>
+    </OpsCtx.Provider>
   )
 }

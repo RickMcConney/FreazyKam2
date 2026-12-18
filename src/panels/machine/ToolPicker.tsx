@@ -18,7 +18,7 @@ import { TOOL_TYPE_ICON, TOOL_TYPE_LABEL, TYPE_ORDER } from '../toolTypes'
 // tools this form can cut with are offered — the same `tools` the dropdown gets.
 
 const BROWSE = '\u0000browse'
-const selectCls = 'w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg disabled:opacity-60'
+const selectCls = 'w-full h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong disabled:opacity-60'
 
 export function ToolPicker({ id, tools, value, onChange, none, emptyText, label }: {
   id?: string

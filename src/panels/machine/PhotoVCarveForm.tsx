@@ -117,7 +117,7 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
     <FormShell title={editOp ? 'Edit Photo V-Carve' : 'New Photo V-Carve'} onClose={onClose}>
       {/* Source image */}
       <div>
-        <label htmlFor="photov-image" className="block text-label text-secondary uppercase tracking-wider mb-1">Image</label>
+        <label htmlFor="photov-image" className="block text-section uppercase text-tertiary mb-1">Image</label>
         {imagePaths.length === 0 ? (
           <p className="text-body text-warn flex items-center gap-1">
             <AlertCircle size={ICON.sm} /> Import a PNG, JPEG or WebP first
@@ -126,7 +126,7 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
           <select id="photov-image"
             value={form.pathId}
             onChange={(e) => up('pathId', e.target.value)}
-            className="w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg"
+            className="w-full h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong"
           >
             {imagePaths.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
@@ -158,7 +158,7 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
           Lines have no direction of their own, so 180° is 0° again and the range covers
           every distinct raster orientation. */}
       <div>
-        <label htmlFor="photov-angle" className="block text-label text-secondary uppercase tracking-wider mb-1">
+        <label htmlFor="photov-angle" className="block text-section uppercase text-tertiary mb-1">
           Angle <span className="text-tertiary normal-case">{form.passAngleDeg}°</span>
         </label>
         <input id="photov-angle"
@@ -172,12 +172,12 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
       {/* Depth range — the greyscale maps onto this band */}
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="photov-depth-at-white" className="block text-label text-secondary uppercase tracking-wider mb-1">Depth at White</label>
+          <label htmlFor="photov-depth-at-white" className="block text-section uppercase text-tertiary mb-1">Depth at White</label>
           <LengthInput id="photov-depth-at-white" valueMM={form.minDepthMM} minMM={0} stepMM={0.1}
             onChangeMM={(v) => up('minDepthMM', v)} />
         </div>
         <div>
-          <label htmlFor="photov-depth-at-black" className="block text-label text-secondary uppercase tracking-wider mb-1">Depth at Black</label>
+          <label htmlFor="photov-depth-at-black" className="block text-section uppercase text-tertiary mb-1">Depth at Black</label>
           <LengthInput id="photov-depth-at-black" valueMM={form.maxDepthMM} minMM={0.05} stepMM={0.1}
             onChangeMM={(v) => up('maxDepthMM', v)} />
         </div>
@@ -186,11 +186,11 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
           darkest lines just meet and nothing is cut twice. Shown, not editable: the depth
           above is the resolution control, and this is what it bought. */}
       <div>
-        <div className="block text-label text-secondary uppercase tracking-wider mb-1">
+        <div className="block text-section uppercase text-tertiary mb-1">
           Line Spacing <span className="text-tint-select-fg normal-case">(from depth)</span>
         </div>
         <div className="flex items-center gap-1">
-          <div className="flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-tertiary min-w-0 font-mono">
+          <div className="flex-1 h-[30px] flex items-center bg-app border border-default rounded-md px-2.5 font-mono text-[12px] text-tertiary min-w-0">
             {lenValue(spacingMM, units)}
           </div>
           <span className="flex-shrink-0 text-label text-secondary select-none">{units}</span>

@@ -82,7 +82,10 @@ function AddOperationMenu({ onSelect }: { onSelect: (t: OpType) => void }) {
 
 // ─── Main panel ───────────────────────────────────────────────────────────────
 
-export default function MachinePanel({ fill = false }: { fill?: boolean }) {
+/** The form host. In the inspector it stays mounted (so the rail, the dock and the lists can
+ *  open a form through uiStore's requests) and shows nothing until a form is open: the menu
+ *  it used to show is the tool rail and the Add toolpath dock now (`menu={false}`). */
+export default function MachinePanel({ fill = false, menu = true }: { fill?: boolean; menu?: boolean }) {
   const { machineFormActive, setMachineFormActive, setActiveTool, setTabsFormActive } = useUIStore(useShallow((s) => ({ machineFormActive: s.machineFormActive, setMachineFormActive: s.setMachineFormActive, setActiveTool: s.setActiveTool, setTabsFormActive: s.setTabsFormActive })))
   const [activeForm, setActiveForm] = useState<FormState>('menu')
   // Editing an EXISTING operation in this panel (timeline op-chip click):
@@ -101,6 +104,8 @@ export default function MachinePanel({ fill = false }: { fill?: boolean }) {
 
   useEffect(() => () => { setMachineFormActive(false); setTabsFormActive(false) }, [setMachineFormActive, setTabsFormActive])
   useEffect(() => { setTabsFormActive(activeForm === 'tabs') }, [activeForm, setTabsFormActive])
+  useEffect(() => { useUIStore.setState({ openFormId: activeForm === 'menu' || !activeForm ? null : activeForm }) }, [activeForm])
+  useEffect(() => { useUIStore.setState({ editOpId: activeForm && activeForm !== 'menu' && editOp ? editOp.id : null }) }, [activeForm, editOp?.id])
   useEffect(() => { if (!machineFormActive) { setActiveForm('menu'); clearEditCtx() } }, [machineFormActive]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const startForm = (t: FormState) => {
@@ -163,6 +168,11 @@ export default function MachinePanel({ fill = false }: { fill?: boolean }) {
     startForm(requestMachineForm as FormState)
   }, [requestMachineForm]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The operation being edited was deleted (from a list, by undo): put its form away.
+  useEffect(() => {
+    if (editOpId && !editOp && activeForm !== 'menu') { clearEditCtx(); setActiveForm('menu'); setMachineFormActive(false) }
+  }, [editOpId, editOp]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const openForm = (t: FormState) => { clearEditCtx(); startForm(t) }
   const closeForm = () => {
     clearEditCtx(); setActiveForm('menu'); setMachineFormActive(false)
@@ -170,6 +180,8 @@ export default function MachinePanel({ fill = false }: { fill?: boolean }) {
     const ui = useUIStore.getState()
     if (ui.returnToToolpaths) { ui.setReturnToToolpaths(false); ui.setPathsView('toolpaths'); ui.setSidebarTab('paths') }
   }
+
+  if (!menu && activeForm === 'menu') return null
 
   return (
     <div className={fill ? 'flex-1 overflow-y-auto' : ''}>

@@ -2,7 +2,12 @@ import { useEffect, lazy, Suspense } from 'react'
 import { preloadFonts, loadFont, SINGLE_LINE_FONT_FAMILY } from './shapes/textGenerator'
 import TopBar from './components/TopBar'
 import { Segmented, Sheet } from './ui'
-import Sidebar from './components/Sidebar'
+import LeftPanel from './design/LeftPanel'
+import ToolRail from './design/ToolRail'
+import Inspector from './design/Inspector'
+import ToolpathsPanel from './panels/ToolpathsPanel'
+import GcodeViewer from './panels/GcodeViewer'
+import SdCardPanel from './panels/SdCardPanel'
 import StatusBar from './components/StatusBar'
 import ToolLibraryPanel from './panels/ToolLibraryPanel'
 import PostProcessorPanel from './panels/PostProcessorPanel'
@@ -37,7 +42,6 @@ import { setActiveTheme } from './colors'
 
 const CanvasStage = lazy(() => import('./canvas/CanvasStage'))
 const ThreeView = lazy(() => import('./three/ThreeView'))
-const TimelinePanel = lazy(() => import('./panels/TimelinePanel'))
 
 function SimViewToggle() {
   const simView = useUIStore((s) => s.simView)
@@ -76,16 +80,32 @@ function MainWorkspace() {
         {step === 'simulate' && <SimViewToggle />}
         {step === 'machine' && <div className="contents" {...helpAttr('machine-tab')}><MachineControlPanel /></div>}
       </div>
-
-      {canvas && step !== 'simulate' && (
-        <div className="contents" {...helpAttr('objects-strip')}>
-          <Suspense fallback={null}>
-            <TimelinePanel />
-          </Suspense>
-        </div>
-      )}
     </main>
   )
+}
+
+// What sits left of the main view in each step: in Design the tool rail and the stock,
+// objects and program; in Toolpaths the program; in Simulate the G-code; on the Machine
+// the card's files. A G-code file opened in Design shows its listing in place of the panel.
+function LeftColumn() {
+  const step = useUIStore((s) => s.step)
+  const gcodeOpen = useSimStore((s) => s.gcodeViewerOpen && !!s.gcode)
+  const hasGcode = useSimStore((s) => !!s.gcode)
+  const column = 'w-[304px] flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
+  if (step === 'machine') return <aside className={column} aria-label="Files"><SdCardPanel /></aside>
+  if (step === 'simulate') return hasGcode ? <aside className={column} aria-label="G-code"><GcodeViewer fill /></aside> : null
+  if (step === 'toolpaths') return <aside className={column} aria-label="Program" {...helpAttr('toolpaths-list')}><ToolpathsPanel /></aside>
+  return (
+    <>
+      <ToolRail />
+      {gcodeOpen ? <aside className={column} aria-label="G-code"><GcodeViewer fill /></aside> : <LeftPanel />}
+    </>
+  )
+}
+
+function RightColumn() {
+  const step = useUIStore((s) => s.step)
+  return step === 'design' || step === 'toolpaths' ? <Inspector /> : null
 }
 
 // The Tool library and the post-processor open as sheets over whatever step is on show.
@@ -361,8 +381,9 @@ export default function App() {
     <div className="h-screen w-screen flex flex-col bg-app text-primary overflow-hidden">
       <TopBar />
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
+        <LeftColumn />
         <MainWorkspace />
+        <RightColumn />
       </div>
       <div className="contents" {...helpAttr('status-bar')}><StatusBar /></div>
       <Sheets />

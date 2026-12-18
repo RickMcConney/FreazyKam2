@@ -126,7 +126,7 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
     <FormShell title="Corners" onClose={onClose}>
       {/* Selected path */}
       <div>
-        <div className="block text-label text-secondary uppercase tracking-wider mb-1">Path</div>
+        <div className="block text-section uppercase text-tertiary mb-1">Path</div>
         {activePath ? (
           <PathChip path={activePath} label="selected" />
         ) : (
@@ -138,7 +138,7 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
 
       {/* Corner treatment section */}
       <div>
-        <div className="block text-label text-secondary uppercase tracking-wider mb-1">Corner Treatment</div>
+        <div className="block text-section uppercase text-tertiary mb-1">Corner Treatment</div>
         <div className="grid grid-cols-2 gap-1">
           {CORNER_TREATMENTS.map(({ type, label, desc }) => (
             <button
@@ -162,7 +162,7 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
       <div>
         {form.treatmentType !== 'none' && (
           <>
-            <label htmlFor="nodeedit-f3" className="block text-label text-secondary uppercase tracking-wider mb-1">
+            <label htmlFor="nodeedit-f3" className="block text-section uppercase text-tertiary mb-1">
               {form.treatmentType === 'dogbone' ? 'Tool Radius' : 'Radius'}
             </label>
             <LengthInput id="nodeedit-f3"
@@ -170,7 +170,7 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
               minMM={0.01}
               stepMM={0.5}
               onChangeMM={(v) => up('radiusMM', v)}
-              className="w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary font-mono focus:outline-none focus:border-tint-select-fg"
+              className="w-full h-[30px] bg-app border border-default rounded-md px-2.5 font-mono text-[12px] text-primary focus:outline-none focus:border-strong"
             />
           </>
         )}

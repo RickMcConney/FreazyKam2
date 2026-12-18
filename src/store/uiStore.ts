@@ -129,6 +129,15 @@ interface UIState {
     | { kind: 'tab'; x: number; y: number; tx: number; ty: number; lengthMM: number; heightMM: number; outSide: 1 | -1 }
     | null
   shapesPanelOpen: boolean
+  /** Which half of the picker the rail opened: plain shapes (S) or the parametric parts. */
+  shapesPicker: 'shapes' | 'parts'
+  /** The form open in the inspector (MachinePanel's form type), for the rail and the dock to light up. */
+  openFormId: string | null
+  /** The operation the open form edits (MachinePanel publishes it), for the inspector's read-outs. */
+  editOpId: string | null
+  /** The export review (preflight) dialog: the top bar's Export and the preflight line open it. */
+  exportOpen: boolean
+  setExportOpen: (open: boolean) => void
   // The clock designer (panels/draw/ClockPanel). Its own flag rather than an
   // activeTool, because a clock is not one shape placed by a click — it works
   // out a whole train and emits five independent shapes, one chip each.
@@ -342,6 +351,11 @@ export const useUIStore = create<UIState>()(
   tabPlace: null,
   holdPreview: null,
   shapesPanelOpen: false,
+  shapesPicker: 'shapes',
+  openFormId: null,
+  editOpId: null,
+  exportOpen: false,
+  setExportOpen: (open) => set({ exportOpen: open }),
   clockPanelOpen: false,
   clockEditId: null,
   setupPanelOpen: false,
@@ -385,13 +399,16 @@ export const useUIStore = create<UIState>()(
   setTabsFormActive: (active) => set(active ? { tabsFormActive: true } : { tabsFormActive: false, tabPlace: null, holdPreview: null }),
   setTabPlace: (v) => set(v ? { tabPlace: v } : { tabPlace: null, holdPreview: null }),
   setHoldPreview: (v) => set((s) => (v === null && s.holdPreview === null ? s : { holdPreview: v })),
-  setShapesPanelOpen: (open) => set({ shapesPanelOpen: open }),
+  // THE INSPECTOR SHOWS ONE THING (design/Inspector): opening the shapes, the clock designer
+  // or Setup puts an open form away. The old sidebar did that by unmounting MachinePanel;
+  // the inspector keeps it mounted, so it is said here.
+  setShapesPanelOpen: (open) => set(open ? { shapesPanelOpen: true, machineFormActive: false, setupPanelOpen: false } : { shapesPanelOpen: false }),
   // Closing the designer always drops the edit target, so the next time it is
   // opened from the shapes grid it starts a NEW clock rather than silently
   // rewriting the last one.
-  setClockPanelOpen: (open) => set({ clockPanelOpen: open, ...(open ? {} : { clockEditId: null }) }),
+  setClockPanelOpen: (open) => set({ clockPanelOpen: open, ...(open ? { machineFormActive: false, shapesPanelOpen: false, setupPanelOpen: false } : { clockEditId: null }) }),
   setClockEdit: (clockId) => set({ clockEditId: clockId }),
-  setSetupPanelOpen: (open) => set({ setupPanelOpen: open }),
+  setSetupPanelOpen: (open) => set(open ? { setupPanelOpen: true, machineFormActive: false, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null } : { setupPanelOpen: false }),
   closeDrawPanels: () => set({
     setupPanelOpen: false, shapesPanelOpen: false, machineFormActive: false,
     clockPanelOpen: false, clockEditId: null,
@@ -437,7 +454,11 @@ export const useUIStore = create<UIState>()(
   setRequestTabsMode: (mode) => set({ requestTabsMode: mode }),
   flashProperties: () => set((s) => ({ propertiesFlashSeq: s.propertiesFlashSeq + 1 })),
   setSidebarTab: (tab) => set({ sidebarTab: tab, activeTool: 'select' }),
-  setStep: (step) => set({ step }),
+  // Simulate and Machine have no inspector: an open form or panel is put away on the way
+  // there, so no canvas mode (tabs, region picking) stays armed behind them.
+  setStep: (step) => set(step === 'design' || step === 'toolpaths'
+    ? { step }
+    : { step, machineFormActive: false, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null, setupPanelOpen: false, activeTool: 'select', nodeEditPathId: null }),
   setSimView: (simView) => set({ simView }),
   setSheet: (sheet) => set({ sheet }),
   toggleSnap: () => set((s) => ({ snapEnabled: !s.snapEnabled })),
@@ -501,13 +522,19 @@ export function showDrawing() {
   if (ui.sheet) ui.setSheet(null)
 }
 
-/** The shape picker (rail button, S): over whatever form or designer was open. */
-export function openShapes() {
+/** The shape picker (rail, S), or its parametric parts half: over whatever was open. */
+export function openShapes(kind: 'shapes' | 'parts' = 'shapes') {
   const ui = useUIStore.getState()
   if (ui.step !== 'design') ui.setStep('design')
-  ui.setSidebarTab('draw')
-  ui.setMachineFormActive(false)
   ui.setClockPanelOpen(false)
-  ui.setSetupPanelOpen(false)
+  useUIStore.setState({ shapesPicker: kind })
   ui.setShapesPanelOpen(true)
+}
+
+/** Open a path tool's or an operation's form in the inspector (rail, dock, selection bar). */
+export function openForm(form: string) {
+  const ui = useUIStore.getState()
+  if (ui.step !== 'design' && ui.step !== 'toolpaths') ui.setStep('design')
+  useUIStore.setState({ shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null, setupPanelOpen: false })
+  ui.setRequestMachineForm(form)
 }

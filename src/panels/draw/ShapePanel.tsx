@@ -743,7 +743,13 @@ function FromCentreCheck({ checked, onChange }: { checked: boolean; onChange: (v
 
 // ─── Main ShapePanel ──────────────────────────────────────────────────────────
 
-export default function ShapePanel({ fill = false }: { fill?: boolean }) {
+// The parametric parts the rail's Parts button opens; the Shapes button (S) opens the rest.
+const PART_TYPES = new Set(['board', 'gear', 'cam', 'ratchet', 'escapement', 'pendulum', 'track', 'box', 'fingerjoint', 'dovetail', 'bowtie'])
+
+/** `fill`: the picker. Otherwise the drawing tool's options; `palette` adds the old Draw grid
+ *  (Pen, Text, last shape), which the tool rail replaces in the redesign. */
+export default function ShapePanel({ fill = false, palette = true }: { fill?: boolean; palette?: boolean }) {
+  const picker = useUIStore((s) => s.shapesPicker)
   const { activeTool, setActiveTool, shapeToolConfig, setShapeToolConfig, setShapesPanelOpen, setClockPanelOpen, penCurveType, setPenCurveType, lastShapeType, setLastShapeType, shapeFromCenter, setShapeFromCenter } = useUIStore(useShallow((s) => ({ activeTool: s.activeTool, setActiveTool: s.setActiveTool, shapeToolConfig: s.shapeToolConfig, setShapeToolConfig: s.setShapeToolConfig, setShapesPanelOpen: s.setShapesPanelOpen, setClockPanelOpen: s.setClockPanelOpen, penCurveType: s.penCurveType, setPenCurveType: s.setPenCurveType, lastShapeType: s.lastShapeType, setLastShapeType: s.setLastShapeType, shapeFromCenter: s.shapeFromCenter, setShapeFromCenter: s.setShapeFromCenter })))
   const { units } = useWorkpieceStore(useShallow((s) => ({ units: s.units })))
   const isShapeTool = SHAPES.some((s) => s.type === activeTool)
@@ -821,7 +827,7 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
     return (
       <div className="flex flex-col flex-1 overflow-hidden" {...helpAttr('shape')}>
         <div className="flex items-center justify-between px-3 py-2 border-b border-default flex-shrink-0">
-          <span className="text-body font-semibold text-secondary">Shapes</span>
+          <span className="text-body font-semibold text-secondary">{picker === 'parts' ? 'Parts' : 'Shapes'}</span>
           <button
             onClick={() => { setShapesPanelOpen(false); if (isShapeTool) setActiveTool('select') }}
             className="text-secondary hover:text-secondary text-body leading-none"
@@ -831,7 +837,7 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
           <div className="grid grid-cols-3 gap-2">
-            {SHAPES.map(({ type, label, icon }) => (
+            {SHAPES.filter(({ type }) => PART_TYPES.has(type) === (picker === 'parts')).map(({ type, label, icon }) => (
               <button
                 key={type}
                 onClick={() => {
@@ -850,14 +856,14 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
                 worked out from the beat, emitted as five INDEPENDENT shapes with
                 a chip each. It lives here because this is where a user looks for
                 the gear and the escapement it is built from. */}
-            <button
+            {picker === 'parts' && <button
               onClick={() => { setActiveTool('select'); setShapesPanelOpen(false); setClockPanelOpen(true) }}
               title="Clock — a whole going train from the beat"
               className={toolBtnCls(false)}
             >
               <span style={{ color: PATH_COLOR }}><Clock size={ICON.md} /></span>
               <span className="text-label text-tertiary">Clock</span>
-            </button>
+            </button>}
           </div>
         </div>
       </div>
@@ -865,8 +871,11 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
   }
 
   // ── Normal draw tool row ───────────────────────────────────────────────────
+  if (!palette && !isShapeTool && activeTool !== 'text' && activeTool !== 'pen') return null
+
   return (
     <div className="px-3 py-2 space-y-2 border-b border-default" {...helpAttr('shape')}>
+      {palette && <>
       <p className="text-label font-semibold text-secondary uppercase tracking-wider">Draw</p>
       <div className="grid grid-cols-3 gap-1">
         <button
@@ -912,6 +921,7 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
           </button>
         </div>
       </div>
+      </>}
 
       {isShapeTool && showDefaults && (
         <div className="space-y-1.5 pt-0.5">

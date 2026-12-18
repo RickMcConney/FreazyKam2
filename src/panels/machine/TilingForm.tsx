@@ -26,7 +26,7 @@ const AXES = ['y', 'x'] as const
 const machineAxisOf = (axis: TileAxis, axes: ReturnType<typeof drawingAxes>) => axis === 'x' ? axes.across : axes.up
 const axisLabels = (axes: ReturnType<typeof drawingAxes>): Record<TileAxis, string> =>
   ({ y: `Along ${axes.up}`, x: `Along ${axes.across}` })
-const LABEL_CLS = 'block text-label text-secondary uppercase tracking-wider mb-1'
+const LABEL_CLS = 'block text-section uppercase text-tertiary mb-1'
 const HINT_CLS = 'text-label text-secondary'
 const BTN_CLS = 'w-full py-1.5 rounded text-body font-medium border border-strong text-primary hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent transition-colors'
 const SMALL_BTN = 'px-2 py-0.5 rounded border border-strong text-body text-primary hover:bg-hover disabled:opacity-40'

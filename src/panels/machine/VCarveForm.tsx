@@ -177,7 +177,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
   // read off the bit's own profile, so a taper's ball tip counts.
   const vFloorStepField = (what: string) => (
     <div>
-      <label htmlFor="vcarve-vfloor-step" className="block text-label text-secondary uppercase tracking-wider mb-1">
+      <label htmlFor="vcarve-vfloor-step" className="block text-section uppercase text-tertiary mb-1">
         V-bit Stepover <span className="text-tertiary normal-case">{fmtLen(form.vFloorStepMM, units, 2)}</span>
       </label>
       <input id="vcarve-vfloor-step" type="range" min={V_FLOOR_STEP_MIN_MM} max={V_FLOOR_STEP_MAX_MM} step={0.05}
@@ -264,7 +264,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
         </p>
       )}
       <div>
-        <label htmlFor="vcarve-clear-tool" className="block text-label text-secondary uppercase tracking-wider mb-1">Clearing Tool</label>
+        <label htmlFor="vcarve-clear-tool" className="block text-section uppercase text-tertiary mb-1">Clearing Tool</label>
         <ToolPicker id="vcarve-clear-tool" tools={endmills} value={form.clearToolId}
           onChange={(id) => {
             const t = tools.find((x) => x.id === id)
@@ -285,7 +285,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
       </div>
       <StartRow value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <div>
-        <label htmlFor="vcarve-max-depth" className="block text-label text-secondary uppercase tracking-wider mb-1">Max Depth</label>
+        <label htmlFor="vcarve-max-depth" className="block text-section uppercase text-tertiary mb-1">Max Depth</label>
         <LengthInput id="vcarve-max-depth" valueMM={form.maxDepthMM} minMM={0.1} stepMM={0.5}
           onChangeMM={(v) => up('maxDepthMM', v)} />
         {/* Reach from stock top: starting on a pocket floor adds that much to the total. */}
@@ -347,7 +347,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
             autoMM={autoFeedEnabled ? effectiveStepDownMM(clearTool, form.stepDownMM, form.maxDepthMM) : null}
             manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
           <div>
-            <label htmlFor="vcarve-stepover" className="block text-label text-secondary uppercase tracking-wider mb-1">
+            <label htmlFor="vcarve-stepover" className="block text-section uppercase text-tertiary mb-1">
               Stepover <span className="text-tertiary normal-case">{form.stepoverPercent}%</span>
             </label>
             <input id="vcarve-stepover" type="range" min={10} max={90} step={5} value={form.stepoverPercent}

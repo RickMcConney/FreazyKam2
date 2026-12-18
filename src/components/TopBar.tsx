@@ -2,7 +2,7 @@
 // steps in the middle, and undo, units, theme, help and Export on the right. Everything the
 // old toolbar did has a place here or in the project menu; snap, lock and the sheet picker
 // moved to the canvas, measure to the tool rail.
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Folder, ChevronDown, PenTool, Route, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download,
   FilePlus, FolderOpen, Save, Upload, Share, Pencil, Plug, Wrench, FileCode2, Check,
@@ -158,7 +158,11 @@ export default function TopBar() {
   const canUndo = useTimelineStore((s) => s.cursor > 0)
   const canRedo = useTimelineStore((s) => s.cursor < s.events.length)
   const hasToolpaths = useToolpathStore((s) => s.operations.some((o) => o.status === 'done' && o.visible))
-  const [preflight, setPreflight] = useState<ExportPreflight | null>(null)
+  const exportOpen = useUIStore((s) => s.exportOpen)
+  const setExportOpen = useUIStore((s) => s.setExportOpen)
+  // Built when the dialog opens, not on every render: it generates the whole program.
+  const preflight = useMemo<ExportPreflight | null>(() => (exportOpen ? buildExportPreflight() : null), [exportOpen])
+  const setPreflight = (_: null) => setExportOpen(false)
   const [renaming, setRenaming] = useState(false)
   const [mcpOpen, setMcpOpen] = useState(false)
 
@@ -196,7 +200,7 @@ export default function TopBar() {
             active={helpMode} size={28} onClick={() => setHelpMode(!helpMode)}><CircleHelp size={16} /></IconButton>
         </span>
         <span className="w-3" />
-        <button type="button" {...helpAttr('export-gcode')} onClick={() => setPreflight(buildExportPreflight())}
+        <button type="button" {...helpAttr('export-gcode')} onClick={() => setExportOpen(true)}
           title={hasToolpaths ? 'Export G-code' : 'Export G-code (no toolpaths yet)'}
           className="flex items-center gap-2 h-8 px-3 rounded-md bg-inverse text-on-inverse text-body font-semibold hover:bg-inverse/90 transition-colors">
           <Download size={16} />

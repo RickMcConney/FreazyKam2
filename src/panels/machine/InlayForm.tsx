@@ -137,7 +137,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       )}
       {/* Roughing tool */}
       <div>
-        <label htmlFor="inlay-roughing-tool-end" className="block text-label text-secondary uppercase tracking-wider mb-1">Roughing Tool (End Mill)</label>
+        <label htmlFor="inlay-roughing-tool-end" className="block text-section uppercase text-tertiary mb-1">Roughing Tool (End Mill)</label>
         <ToolPicker id="inlay-roughing-tool-end"
           tools={endmills}
           value={form.pocketToolId}
@@ -150,7 +150,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       </div>
       {/* Finish tool */}
       <div>
-        <label htmlFor="inlay-finishing-tool" className="block text-label text-secondary uppercase tracking-wider mb-1">Finishing Tool</label>
+        <label htmlFor="inlay-finishing-tool" className="block text-section uppercase text-tertiary mb-1">Finishing Tool</label>
         {/* None skips the wall-finish pass — the roughing bit alone forms the socket / plug walls. */}
         <ToolPicker id="inlay-finishing-tool"
           tools={finishers}
@@ -188,7 +188,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       {/* Depth */}
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="inlay-inlay-depth" className="block text-label text-secondary uppercase tracking-wider mb-1">Inlay Depth</label>
+          <label htmlFor="inlay-inlay-depth" className="block text-section uppercase text-tertiary mb-1">Inlay Depth</label>
           <LengthInput id="inlay-inlay-depth" valueMM={form.pocketDepthMM} minMM={0.5} stepMM={0.5}
             onChangeMM={(v) => up('pocketDepthMM', v)} />
         </div>
@@ -198,7 +198,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       </div>
       {/* Stepover */}
       <div>
-        <label htmlFor="inlay-stepover" className="block text-label text-secondary uppercase tracking-wider mb-1">
+        <label htmlFor="inlay-stepover" className="block text-section uppercase text-tertiary mb-1">
           Stepover <span className="text-tertiary normal-case">{form.stepoverPercent}%</span>
         </label>
         <input id="inlay-stepover" type="range" min={10} max={90} step={5} value={form.stepoverPercent}
@@ -219,12 +219,12 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       {/* Glue + clearance */}
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="inlay-glue-gap" className="block text-label text-secondary uppercase tracking-wider mb-1">Glue Gap</label>
+          <label htmlFor="inlay-glue-gap" className="block text-section uppercase text-tertiary mb-1">Glue Gap</label>
           <LengthInput id="inlay-glue-gap" valueMM={form.glueLineMM} minMM={0} stepMM={0.05}
             onChangeMM={(v) => up('glueLineMM', v)} />
         </div>
         <div>
-          <label htmlFor="inlay-clearance" className="block text-label text-secondary uppercase tracking-wider mb-1">Clearance</label>
+          <label htmlFor="inlay-clearance" className="block text-section uppercase text-tertiary mb-1">Clearance</label>
           <LengthInput id="inlay-clearance" valueMM={form.clearanceMM} minMM={-1} maxMM={1} stepMM={0.05}
             onChangeMM={(v) => up('clearanceMM', v)} />
         </div>
@@ -238,7 +238,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
         const tall = ridge > form.glueLineMM + 1e-9
         return (
           <div>
-            <label htmlFor="inlay-vfloor-step" className="block text-label text-secondary uppercase tracking-wider mb-1">V-bit Floor Step</label>
+            <label htmlFor="inlay-vfloor-step" className="block text-section uppercase text-tertiary mb-1">V-bit Floor Step</label>
             <LengthInput id="inlay-vfloor-step" valueMM={form.vFloorStepMM} minMM={0.01} maxMM={5} stepMM={0.05}
               onChangeMM={(v) => up('vFloorStepMM', v)} />
             <p className={`text-label mt-0.5 ${tall ? 'text-amber-600 dark:text-amber-400' : 'text-gray-600 dark:text-neutral-400'}`}>
@@ -250,7 +250,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       })()}
       {!editOp && (
         <div>
-          <div className="block text-label text-secondary uppercase tracking-wider mb-1">Generate</div>
+          <div className="block text-section uppercase text-tertiary mb-1">Generate</div>
           <div className="flex gap-1">
             {(['female', 'male'] as const).map((r) => (
               <button key={r} onClick={() => up('role', r)}

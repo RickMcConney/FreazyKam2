@@ -38,7 +38,7 @@ export interface PatternEditCtx {
 function PatternField({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-label text-secondary uppercase tracking-wider mb-1">{label}</label>
+      <label htmlFor={id} className="block text-section uppercase text-tertiary mb-1">{label}</label>
       {children}
     </div>
   )
@@ -140,7 +140,7 @@ export function PatternForm({ onClose, editCtx }: { onClose: () => void; editCtx
     save('pattern', form)
   }
 
-  const inputCls = 'flex-1 bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg min-w-0'
+  const inputCls = 'flex-1 h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0'
   const fid = useId()
 
   return (

@@ -179,14 +179,14 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="nest-spacing" className="block text-label text-secondary uppercase tracking-wider mb-1">Part Gap</label>
+          <label htmlFor="nest-spacing" className="block text-section uppercase text-tertiary mb-1">Part Gap</label>
           {sharing
             ? <p id="nest-spacing" className="text-body text-secondary py-1">{fmtLen(gapMM, units)} (cutter)</p>
             : <LengthInput id="nest-spacing" valueMM={form.spacingMM} minMM={0} stepMM={0.5}
                 onChangeMM={(mm) => up('spacingMM', mm)} />}
         </div>
         <div>
-          <label htmlFor="nest-margin" className="block text-label text-secondary uppercase tracking-wider mb-1">Edge Margin</label>
+          <label htmlFor="nest-margin" className="block text-section uppercase text-tertiary mb-1">Edge Margin</label>
           <LengthInput id="nest-margin" valueMM={form.marginMM} minMM={0} stepMM={0.5}
             onChangeMM={(mm) => up('marginMM', mm)} />
         </div>
@@ -240,7 +240,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
           {filling && (
             <div className="mt-1.5 space-y-1.5">
               <div className="flex items-center gap-2">
-                <label htmlFor="nest-count" className="text-label text-secondary uppercase tracking-wider w-16 shrink-0">
+                <label htmlFor="nest-count" className="text-section uppercase text-tertiary w-16 shrink-0">
                   Parts
                 </label>
                 <NumericInput id="nest-count" value={form.fillCount > 0 ? form.fillCount : 2} min={2} step={1} integer

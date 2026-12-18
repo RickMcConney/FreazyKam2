@@ -71,7 +71,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
       </div>
       <ToolSelector tools={endMills} value={form.toolId} onChange={handleToolChange} />
       <div>
-        <label htmlFor="surface-stepover" className="block text-label text-secondary uppercase tracking-wider mb-1">
+        <label htmlFor="surface-stepover" className="block text-section uppercase text-tertiary mb-1">
           Stepover <span className="text-tertiary normal-case">{form.stepoverPercent}%</span>
         </label>
         <input id="surface-stepover"
@@ -82,7 +82,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
         />
       </div>
       <div>
-        <label htmlFor="surface-angle" className="block text-label text-secondary uppercase tracking-wider mb-1">
+        <label htmlFor="surface-angle" className="block text-section uppercase text-tertiary mb-1">
           Angle <span className="text-tertiary normal-case">{form.passAngleDeg}°</span>
         </label>
         <input id="surface-angle"

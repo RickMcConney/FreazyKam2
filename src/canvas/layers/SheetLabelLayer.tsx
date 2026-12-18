@@ -1,7 +1,9 @@
 import { memo } from 'react'
 import { Label, Tag, Text } from 'react-konva'
 import type { Viewport } from '../viewport'
-import { useWorkpieceStore } from '../../store/workpieceStore'
+import { useWorkpieceStore, MATERIAL_INFO, lenValue } from '../../store/workpieceStore'
+import { canvasTheme } from '../../theme'
+import { token } from '../../tokens'
 import { useUIStore } from '../../store/uiStore'
 import { cellKey, cellOffset } from '../../cam/sheets'
 import { sheetName, useActiveSheet } from '../useSheets'
@@ -23,7 +25,21 @@ export const SheetLabelLayer = memo(function SheetLabelLayer({ viewport }: { vie
   const heightMM = useWorkpieceStore((s) => s.heightMM)
   const dark = useUIStore((s) => s.darkMode)
   const ds = useWorkpieceStore((s) => s.doubleSided)
-  if (cells.length < 2) return null
+  const material = useWorkpieceStore((s) => s.material)
+  const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
+  const units = useWorkpieceStore((s) => s.units)
+  // One sheet: the stock's own label over its corner, "Pine · 100 × 100 × 3 mm".
+  if (cells.length < 2) {
+    if (!cells.length) return null
+    const o = cellOffset(cells[0], { widthMM, heightMM })
+    const n = (mm: number) => String(Number(lenValue(mm, units, 2)))
+    const text = `${MATERIAL_INFO[material].label} · ${n(widthMM)} × ${n(heightMM)} × ${n(thicknessMM)} ${units}`
+    return (
+      <Text x={viewport.x + o.x * viewport.scale} y={viewport.y - (o.y + heightMM) * viewport.scale - 18}
+        text={text} fontSize={11} fontFamily="Inter, system-ui, sans-serif" fill={canvasTheme(dark).workpiece.label} listening={false} />
+    )
+  }
+  const theme = dark ? 'dark' : 'light'
   return (
     <>
       {cells.map((cell, k) => {
@@ -33,10 +49,10 @@ export const SheetLabelLayer = memo(function SheetLabelLayer({ viewport }: { vie
         const sy = viewport.y - (o.y + heightMM) * viewport.scale
         return (
           <Label key={cellKey(cell)} x={sx} y={sy - LIFT_PX - FONT_PX - 4}>
-            <Tag fill={dark ? '#262626' : '#f3f4f6'} opacity={0.9} cornerRadius={3} />
+            <Tag fill={token('bg/raised', theme)} opacity={0.9} cornerRadius={3} />
             <Text text={sheetName(cell, k, ds)} fontSize={FONT_PX} padding={2}
               fontStyle={k === active ? 'bold' : 'normal'}
-              fill={k === active ? (dark ? '#ffffff' : '#111827') : (dark ? '#a3a3a3' : '#4b5563')} />
+              fill={token(k === active ? 'text/primary' : 'text/secondary', theme)} />
           </Label>
         )
       })}

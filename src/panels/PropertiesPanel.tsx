@@ -927,12 +927,12 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
         if (newParams.type === 'text') loadFont(newParams.fontFamily).then(() => update(newParams))
       }
       return (<>
-        <div className="flex items-center gap-1.5 col-span-2">
+        <div className="flex items-center gap-1.5 col-span-2" data-inspector-field="text">
           <span className={labelCls}>T</span>
           <input type="text" value={params.text} onChange={(e) => updateText({ ...params, text: e.target.value })} className={fieldCls} />
         </div>
         <EditField label="Sz" valueMM={params.fontSize} units={u} min={0.1} onChange={(fontSize) => updateText({ ...params, fontSize })} />
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5" data-inspector-field="font">
           <span className={labelCls}>Fnt</span>
           <FontSelect
             value={params.fontFamily}

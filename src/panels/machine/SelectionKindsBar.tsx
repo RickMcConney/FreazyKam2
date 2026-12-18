@@ -146,7 +146,7 @@ export function SelectionKindsBar() {
   return (
     <div className="px-3 py-2 border-b border-default space-y-1">
       <div className="flex items-center justify-between">
-        <span className="text-label text-secondary uppercase tracking-wider">Select Only</span>
+        <span className="text-section uppercase text-tertiary">Select Only</span>
         {narrowed && (
           <button onClick={restore} title="Put back the whole selection"
             className="flex items-center gap-1 text-label text-tint-select-fg hover:underline">

@@ -91,7 +91,7 @@ function chipTint(color: string | undefined): React.CSSProperties | undefined {
   return { backgroundColor: `${color}26`, borderColor: `${color}73` }   // 15% and 45% alpha
 }
 
-interface ObjectChip {
+export interface ObjectChip {
   key: string
   label: string
   Icon: ChipIcon
@@ -122,7 +122,7 @@ interface ObjectChip {
 
 // How a path is drawn and named in the strip, matching how the same thing is
 // drawn elsewhere in the app.
-function pathVisual(p: ImportedPath): { label: string; Icon: ChipIcon; color?: string } {
+export function pathVisual(p: ImportedPath): { label: string; Icon: ChipIcon; color?: string } {
   const def = p.definition
   if (def) {
     // NO TINT: what a generator leaves is an ordinary path, and a chip's colour is the
@@ -598,6 +598,107 @@ function Chip({ chip, selected, compact, onDelete }: {
   )
 }
 
+/** What a click on a chip (or an Objects row standing for one) does: select its paths and
+ *  open what edits it — its operation, its form, the clock designer, the constraint. */
+export function activateChip(chip: ObjectChip) {
+  const ui = useUIStore.getState()
+  // Clear the draw tab first, whatever the chip turns out to be — then exactly
+  // one branch below opens what that chip edits. Closing them one at a time at
+  // each branch is what let the clock designer stay open over another chip.
+  ui.closeDrawPanels()
+  ui.setSidebarTab('draw')
+
+  if (chip.opIds) {
+    // Any member opens the form; it edits the whole batch through `batchOf`.
+    // Select what that form edits — the paths of every member — for the same two
+    // reasons the program strip does: the canvas shows which geometry the chip cuts,
+    // and ProfileForm and DrillForm read their path list back out of the selection.
+    const ops = useToolpathStore.getState().operations.filter((o) => chip.opIds!.includes(o.id))
+    const live = new Set(usePathsStore.getState().paths.map((p) => p.id))
+    const ids = [...new Set(ops.flatMap(pathIdsOf))].filter((id) => live.has(id))
+    if (ids.length > 0) usePathsStore.getState().setSelectedIds(ids)
+    ui.setRequestEditOpId(chip.opIds[0])
+    return
+  }
+  if (chip.clockId) {
+    // Reopens the designer on the spec the clock's parts carry, so a different
+    // beat or tooth count can be tried on the SAME clock.
+    ui.setClockEdit(chip.clockId)
+    ui.setClockPanelOpen(true)
+    return
+  }
+  if (chip.constraintIds) {
+    // A constraint chip opens the CONSTRAIN TOOL, the way an operation chip
+    // opens its form: the chip stands for a chain, and what you want on
+    // reaching it is to see that chain drawn and to add to it or edit it.
+    // The tool clears the selection itself (handles over a part swallow the
+    // clicks it needs) and draws every constraint while it is on, so the whole
+    // chain is on screen without anything being selected.
+    // Which chain, so the panel lists it — the tool leaves the selection
+    // empty, so `focusConstraintId` is how the section is told what to show.
+    ui.setFocusConstraint(chip.constraintIds[0])
+    ui.setActiveTool('constrain')
+    ui.flashProperties()
+    return
+  }
+  usePathsStore.getState().setSelectedIds(chip.pathIds)
+  if (chip.form) {
+    // Tabs and Corners edit the SELECTION, which the line above just set. A job's form
+    // edits the job, and the selection shows its holes.
+    // The Tabs form opens on the kind the chip stands for, not on whichever it was left on.
+    if (chip.form === 'tabs') ui.setRequestTabsMode(chip.key === 'job:bridges' ? 'bridges' : 'tabs')
+    ui.setRequestMachineForm(chip.form)
+    return
+  }
+  if (chip.editPathId) {
+    // A generated path (offset/pattern/boolean) reopens its generator form in
+    // edit mode — change the parameters and the result is reworked in place.
+    ui.setRequestEditPathId(chip.editPathId)
+    return
+  }
+  // Everything else is edited in the properties panel — flash it so it is easy
+  // to find.
+  ui.flashProperties()
+}
+
+/** What a chip's × removes, or null when it has none (a clock). */
+export function chipDeleter(chip: ObjectChip): (() => void) | null {
+  // Deleting a batch chip deletes the whole batch — it is the one thing the chip
+  // stands for, and one Generate click is what put all of it there.
+  if (chip.opIds) return () => useToolpathStore.getState().deleteOperations(chip.opIds!)
+  // A clock is five separate shapes; deleting it from one chip would be a much
+  // bigger action than the chip looks, so it is left to the parts.
+  if (chip.clockId) return null
+  // Deleting an attached chip removes what it stands for, not the path: the
+  // tabs go, or the corner treatments are undone back to the sharp outline.
+  // Both change what the machine would cut, so both regenerate — the tabs
+  // here, the corners inside the path edit clearCorners makes.
+  if (chip.key === 'job:bridges') return removeBridges
+  if (chip.form === 'tabs') return () => {
+    useTabStore.getState().deleteTabsOf(chip.pathIds)
+    regenerateAffectedMany(chip.pathIds)
+  }
+  if (chip.form === 'nodeedit') return () => clearCorners(chip.pathIds[0])
+  // A nest's chip forgets the nest: the parts stay exactly where it put them.
+  if (chip.nestId) return () => forgetNest(chip.nestId!)
+  // A job's chip ENDS the job: its holes and their drilling go with it, the parts stay.
+  if (chip.form === 'doublesided') return () => {
+    const ds = useWorkpieceStore.getState().doubleSided
+    if (ds) makeSingleSided(ds)
+  }
+  if (chip.form === 'tiling') return () => {
+    const t = useWorkpieceStore.getState().tiling
+    if (t) removeTiling(t)
+  }
+  // Deleting the chip releases the whole chain and leaves every part exactly
+  // where it stands — nothing is cut differently, so nothing regenerates.
+  if (chip.constraintIds) return () => useConstraintsStore.getState().deleteConstraints(chip.constraintIds!)
+  return () => usePathsStore.getState().applyPathEdit({ deleteIds: chip.deleteIds ?? chip.pathIds, label: `Delete ${chip.label}` })
+}
+
+// Plain vertical wheel scrolls the strip horizontally — no need to aim for
+// the scrollbar at all (trackpad horizontal pans keep working natively).
+
 export default function TimelinePanel() {
   const paths = usePathsStore((s) => s.paths)
   const selectedIds = usePathsStore((s) => s.selectedIds)
@@ -670,103 +771,11 @@ export default function TimelinePanel() {
     if (onScrollbar(e)) return
     e.preventDefault()
     const chip = chipAtX(e.clientX)
-    if (!chip) return
-    const ui = useUIStore.getState()
-    // Clear the draw tab first, whatever the chip turns out to be — then exactly
-    // one branch below opens what that chip edits. Closing them one at a time at
-    // each branch is what let the clock designer stay open over another chip.
-    ui.closeDrawPanels()
-    ui.setSidebarTab('draw')
-
-    if (chip.opIds) {
-      // Any member opens the form; it edits the whole batch through `batchOf`.
-      // Select what that form edits — the paths of every member — for the same two
-      // reasons the program strip does: the canvas shows which geometry the chip cuts,
-      // and ProfileForm and DrillForm read their path list back out of the selection.
-      const ops = useToolpathStore.getState().operations.filter((o) => chip.opIds!.includes(o.id))
-      const live = new Set(usePathsStore.getState().paths.map((p) => p.id))
-      const ids = [...new Set(ops.flatMap(pathIdsOf))].filter((id) => live.has(id))
-      if (ids.length > 0) usePathsStore.getState().setSelectedIds(ids)
-      ui.setRequestEditOpId(chip.opIds[0])
-      return
-    }
-    if (chip.clockId) {
-      // Reopens the designer on the spec the clock's parts carry, so a different
-      // beat or tooth count can be tried on the SAME clock.
-      ui.setClockEdit(chip.clockId)
-      ui.setClockPanelOpen(true)
-      return
-    }
-    if (chip.constraintIds) {
-      // A constraint chip opens the CONSTRAIN TOOL, the way an operation chip
-      // opens its form: the chip stands for a chain, and what you want on
-      // reaching it is to see that chain drawn and to add to it or edit it.
-      // The tool clears the selection itself (handles over a part swallow the
-      // clicks it needs) and draws every constraint while it is on, so the whole
-      // chain is on screen without anything being selected.
-      // Which chain, so the panel lists it — the tool leaves the selection
-      // empty, so `focusConstraintId` is how the section is told what to show.
-      ui.setFocusConstraint(chip.constraintIds[0])
-      ui.setActiveTool('constrain')
-      ui.flashProperties()
-      return
-    }
-    usePathsStore.getState().setSelectedIds(chip.pathIds)
-    if (chip.form) {
-      // Tabs and Corners edit the SELECTION, which the line above just set. A job's form
-      // edits the job, and the selection shows its holes.
-      // The Tabs form opens on the kind the chip stands for, not on whichever it was left on.
-      if (chip.form === 'tabs') ui.setRequestTabsMode(chip.key === 'job:bridges' ? 'bridges' : 'tabs')
-      ui.setRequestMachineForm(chip.form)
-      return
-    }
-    if (chip.editPathId) {
-      // A generated path (offset/pattern/boolean) reopens its generator form in
-      // edit mode — change the parameters and the result is reworked in place.
-      ui.setRequestEditPathId(chip.editPathId)
-      return
-    }
-    // Everything else is edited in the properties panel — flash it so it is easy
-    // to find.
-    ui.flashProperties()
+    if (chip) activateChip(chip)
   }
 
-  const deleterFor = (chip: ObjectChip): (() => void) | null => {
-    // Deleting a batch chip deletes the whole batch — it is the one thing the chip
-    // stands for, and one Generate click is what put all of it there.
-    if (chip.opIds) return () => useToolpathStore.getState().deleteOperations(chip.opIds!)
-    // A clock is five separate shapes; deleting it from one chip would be a much
-    // bigger action than the chip looks, so it is left to the parts.
-    if (chip.clockId) return null
-    // Deleting an attached chip removes what it stands for, not the path: the
-    // tabs go, or the corner treatments are undone back to the sharp outline.
-    // Both change what the machine would cut, so both regenerate — the tabs
-    // here, the corners inside the path edit clearCorners makes.
-    if (chip.key === 'job:bridges') return removeBridges
-    if (chip.form === 'tabs') return () => {
-      useTabStore.getState().deleteTabsOf(chip.pathIds)
-      regenerateAffectedMany(chip.pathIds)
-    }
-    if (chip.form === 'nodeedit') return () => clearCorners(chip.pathIds[0])
-    // A nest's chip forgets the nest: the parts stay exactly where it put them.
-    if (chip.nestId) return () => forgetNest(chip.nestId!)
-    // A job's chip ENDS the job: its holes and their drilling go with it, the parts stay.
-    if (chip.form === 'doublesided') return () => {
-      const ds = useWorkpieceStore.getState().doubleSided
-      if (ds) makeSingleSided(ds)
-    }
-    if (chip.form === 'tiling') return () => {
-      const t = useWorkpieceStore.getState().tiling
-      if (t) removeTiling(t)
-    }
-    // Deleting the chip releases the whole chain and leaves every part exactly
-    // where it stands — nothing is cut differently, so nothing regenerates.
-    if (chip.constraintIds) return () => useConstraintsStore.getState().deleteConstraints(chip.constraintIds!)
-    return () => usePathsStore.getState().applyPathEdit({ deleteIds: chip.deleteIds ?? chip.pathIds, label: `Delete ${chip.label}` })
-  }
+  const deleterFor = chipDeleter
 
-  // Plain vertical wheel scrolls the strip horizontally — no need to aim for
-  // the scrollbar at all (trackpad horizontal pans keep working natively).
   const onStripWheel = (e: React.WheelEvent) => {
     const strip = stripRef.current
     if (!strip) return

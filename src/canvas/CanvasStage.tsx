@@ -60,6 +60,7 @@ import { useRegionPick } from './useRegionPick'
 import { useSelectionInfo } from './useSelectionInfo'
 import { useShapeDraw } from './useShapeDraw'
 import { useTouchInput } from './useTouchInput'
+import { CanvasControls, CanvasBottomBars } from '../design/CanvasBars'
 import { useTransformGestures } from './useTransformGestures'
 import { screenToCNC } from './viewport'
 
@@ -73,7 +74,7 @@ export type { Viewport } from './viewport'
  */
 export default function CanvasStage() {
   const selection = useSelectionInfo()
-  const { selectionBBox, selectionScaleLocked, selectionSkewLocked, centreResize } = selection
+  const { selectionBBox, selectionScaleLocked } = selection
   const view = useCanvasView(selection.selectionBBoxRef)
   const {
     containerRef, stageRef, size, viewport, viewportRef, setViewport,
@@ -93,6 +94,7 @@ export default function CanvasStage() {
   const setCursorMM = useCanvasStore((s) => s.setCursorMM)
   const selectPath = usePathsStore((s) => s.selectPath)
   const inSimulate = useUIStore((s) => s.step === 'simulate')
+  const inDesign = useUIStore((s) => s.step === 'design')
   const nodeEditPathId = useUIStore((s) => s.nodeEditPathId)
   // A running mesh animation draws the whole group itself, in mesh, so the
   // group's own paths step aside for it — an escapement's wheel and anchor, or a
@@ -818,12 +820,12 @@ useNudge(gesture)
         hoverSegIdx={hoverSegIdx}
         penClosing={penClosing}
         pickHeld={pickHeld}
-        centreResize={centreResize}
-        skewLocked={selectionSkewLocked}
       />
 
       {inSimulate && <SimulationPlayer />}
 
+      {!inSimulate && <CanvasControls />}
+      {inDesign && <CanvasBottomBars />}
       <ZoomControls zoomBy={zoomBy} fitToWorkpiece={fitToWorkpiece} zoomToActualSize={zoomToActualSize} realPx={realPx} />
     </div>
   )

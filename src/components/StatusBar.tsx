@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { RefreshCw } from 'lucide-react'
 import { useUIStore, showsCanvas } from '../store/uiStore'
 import { useCanvasStore } from '../store/canvasStore'
+import { usePathsStore } from '../store/pathsStore'
 import { useWorkpieceStore, MM_PER_INCH } from '../store/workpieceStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { RIGIDITY_INFO } from '../rigidity'
@@ -50,10 +51,13 @@ function UpdateButton() {
 }
 
 // One line on what the pointer does in this mode (01 Design › StatusBar).
-function modeHint(activeTool: string, nodeEditPathId: string | null): string {
+function modeHint(activeTool: string, nodeEditPathId: string | null, selected: boolean, locked: boolean): string {
   if (nodeEditPathId) return 'Drag a point to move it · Click a segment to add one · Esc to finish'
   switch (activeTool) {
-    case 'select': return 'Drag to move · Shift to keep proportions'
+    case 'select':
+      if (selected && locked) return 'Dragging locked (L) · Shift-drag to move · arrow keys nudge'
+      if (selected) return 'Drag to move · corner handles scale (Shift keeps proportions) · rotate handle turns · Shift+middle handle skews'
+      return 'Click a part to select it · drag across the canvas to select several'
     case 'pen': return 'Click to add points · Drag for a curve · Double-click to finish'
     case 'text': return 'Click where the text goes'
     case 'constrain': return 'Click a point on one part, then a point on another'
@@ -70,6 +74,8 @@ export default function StatusBar() {
   const statusMessage = useUIStore((s) => s.statusMessage)
   const clearStatus = useUIStore((s) => s.clearStatus)
   const snapEnabled = useUIStore((s) => s.snapEnabled)
+  const moveLocked = useUIStore((s) => s.moveLocked)
+  const hasSelection = usePathsStore((s) => s.selectedIds.length > 0)
   const cursorMM = useCanvasStore((s) => s.cursorMM)
   // Stored under the name zoomPct, but the value is the viewport scale in px/mm.
   const viewScale = useCanvasStore((s) => s.zoomPct)
@@ -112,7 +118,7 @@ export default function StatusBar() {
             {statusMessage.text}
           </span>
         ) : showCanvas && (
-          <span className="truncate min-w-0">{modeHint(activeTool, nodeEditPathId)}</span>
+          <span className="truncate min-w-0">{modeHint(activeTool, nodeEditPathId, hasSelection, moveLocked)}</span>
         )}
       </div>
 

@@ -246,7 +246,7 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
       {!centerline && <ToggleRow label="Tones" options={['2', '3', '4'] as const} value={String(tones) as '2' | '3' | '4'}
         onChange={(v) => setTones(parseInt(v))} />}
       {!centerline && tones > 2 && <div>
-        <label className="block text-label text-secondary uppercase tracking-wider mb-1">
+        <label className="block text-section uppercase text-tertiary mb-1">
           Break Points <span className="text-tertiary normal-case">
             {shownCuts ? shownCuts.join(', ') : '…'}{form.autoThreshold && ' (auto)'}
           </span>
@@ -262,7 +262,7 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
       </div>}
 
       {(centerline || tones === 2) && <div>
-        <label htmlFor="trace-threshold" className="block text-label text-secondary uppercase tracking-wider mb-1">
+        <label htmlFor="trace-threshold" className="block text-section uppercase text-tertiary mb-1">
           Threshold <span className="text-tertiary normal-case">
             {form.autoThreshold ? (autoT !== null ? `${autoT} (auto)` : 'auto') : form.threshold}
           </span>
@@ -276,7 +276,7 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
       </div>}
 
       <div>
-        <label htmlFor="trace-smooth" className="block text-label text-secondary uppercase tracking-wider mb-1">
+        <label htmlFor="trace-smooth" className="block text-section uppercase text-tertiary mb-1">
           Smoothing <span className="text-tertiary normal-case">{form.smoothing === 0 ? 'off — straight lines' : form.smoothing}</span>
         </label>
         <input id="trace-smooth" type="range" min={0} max={100} step={5}
@@ -285,7 +285,7 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
       </div>
 
       <div>
-        <label htmlFor="trace-speck" className="block text-label text-secondary uppercase tracking-wider mb-1">
+        <label htmlFor="trace-speck" className="block text-section uppercase text-tertiary mb-1">
           Ignore Specks Under <span className="text-tertiary normal-case">{form.minSpeckMM === 0 ? 'off' : fmtLen(form.minSpeckMM, units)}</span>
         </label>
         <input id="trace-speck" type="range" min={0} max={maxSpeckMM} step={maxSpeckMM / 100}
@@ -295,7 +295,7 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
       </div>
 
       {!centerline && <div>
-        <label htmlFor="trace-thicken" className="block text-label text-secondary uppercase tracking-wider mb-1">
+        <label htmlFor="trace-thicken" className="block text-section uppercase text-tertiary mb-1">
           Thicken Lines <span className="text-tertiary normal-case">{(form.thickenMM ?? 0) === 0 ? 'off' : `+${fmtLen(form.thickenMM ?? 0, units)}`}</span>
         </label>
         <input id="trace-thicken" type="range" min={0} max={maxThickenMM} step={maxThickenMM / 100}

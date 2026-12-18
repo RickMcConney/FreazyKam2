@@ -251,7 +251,7 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
           The ids are what saved projects store, so they stay as they are. */}
       <ToggleRow label="Strategy" options={['hybrid', 'raster', 'contour', 'morph', 'adaptive'] as PocketStrategy[]} value={form.strategy} onChange={handleStrategyChange} labels={STRATEGY_LABELS} />
       <div>
-        <label htmlFor="pocket-f1" className="block text-label text-secondary uppercase tracking-wider mb-1">
+        <label htmlFor="pocket-f1" className="block text-section uppercase text-tertiary mb-1">
           {adaptiveStrategy ? 'Engagement' : 'Stepover'} <span className="text-tertiary normal-case">{form.stepoverPercent}%</span>
         </label>
         <input id="pocket-f1"
@@ -266,7 +266,7 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
           direction matters for its own sake (grain, for instance). */}
       {(form.strategy === 'raster' || form.strategy === 'hybrid') && (
         <div>
-          <label htmlFor="pocket-angle" className="block text-label text-secondary uppercase tracking-wider mb-1">
+          <label htmlFor="pocket-angle" className="block text-section uppercase text-tertiary mb-1">
             Angle <span className="text-tertiary normal-case">{autoPassAngle ? 'auto' : `${form.passAngleDeg}°`}</span>
           </label>
           {form.strategy === 'hybrid' && (
@@ -296,7 +296,7 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
         maxDepthMM={selectedTool?.maxDepthMM} tool={selectedTool} startZMM={startZ.zMM} />
       <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
       <div>
-        <label htmlFor="pocket-stock-allowance" className="block text-label text-secondary uppercase tracking-wider mb-1">Stock Allowance</label>
+        <label htmlFor="pocket-stock-allowance" className="block text-section uppercase text-tertiary mb-1">Stock Allowance</label>
         <LengthInput id="pocket-stock-allowance" valueMM={form.allowanceMM} minMM={-5} maxMM={5} stepMM={0.05}
           onChangeMM={(v) => up('allowanceMM', v)} />
         <p className="text-label text-secondary mt-0.5">Stock left on walls; negative grows the pocket.</p>

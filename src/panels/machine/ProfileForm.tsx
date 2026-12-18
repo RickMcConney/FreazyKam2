@@ -291,7 +291,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       )}
       {form.side !== 'centerline' && (
         <div>
-          <label htmlFor="profile-stock-allowance" className="block text-label text-secondary uppercase tracking-wider mb-1">Stock Allowance</label>
+          <label htmlFor="profile-stock-allowance" className="block text-section uppercase text-tertiary mb-1">Stock Allowance</label>
           <LengthInput id="profile-stock-allowance" valueMM={form.allowanceMM} minMM={-5} maxMM={5} stepMM={0.05}
             onChangeMM={(v) => up('allowanceMM', v)} />
           <p className="text-label text-secondary mt-0.5">
@@ -347,7 +347,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
           label="Ramp Over Tabs" hint="so the machine need not stop" />
         {form.rampTabs && (
           <>
-            <label htmlFor="profile-tab-ramp-deg" className="block text-label text-secondary uppercase tracking-wider mt-1">
+            <label htmlFor="profile-tab-ramp-deg" className="block text-section uppercase text-tertiary mt-1">
               Ramp Angle <span className="text-tertiary normal-case">{form.tabRampDeg}°</span>
             </label>
             <input id="profile-tab-ramp-deg" type="range" min={5} max={45} step={1} value={form.tabRampDeg}
