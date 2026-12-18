@@ -15,7 +15,7 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
   // Merge sections start ticked only when they would add something: one that would add
   // nothing has nothing to tick for.
   const [chosen, setChosen] = useState<Set<SectionKey>>(() => new Set(present
-    .filter((s) => s.mode === 'merge' && sectionAddsAnything(file, s.key as 'tools' | 'postProcessors' | 'materials'))
+    .filter((s) => s.mode === 'merge' && sectionAddsAnything(file, s.key as 'tools' | 'postProcessors' | 'materials' | 'spindles'))
     .map((s) => s.key)))
 
   useEffect(() => {

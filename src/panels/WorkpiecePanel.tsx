@@ -19,7 +19,8 @@ import {
   type FeedTime,
   rapidRateMmMin,
 } from '../store/workpieceStore'
-import { SPINDLE_INFO, customDialValid, spindleHasDial, type SpindleType } from '../store/spindle'
+import { BUILTIN_SPINDLES, SPINDLE_INFO, isBuiltinSpindle, spindleDialTable, spindleHasDial, type SpindleType } from '../store/spindle'
+import { useSpindleStore } from '../store/spindleStore'
 import { NumericInput } from '../components/NumericInput'
 import { LengthField } from '../components/LengthField'
 import { NUMERIC_HINT } from '../components/parseNumeric'
@@ -217,11 +218,6 @@ const SPINDLE_HELP =
   "max if a material burns at high speed. Choosing a router with a speed dial sets this range " +
   "to its dial 1 and dial 6 speeds; you can still narrow it."
 
-const CUSTOM_DIAL_HELP =
-  "Type your router's speed at each dial setting, from the speed chart in its manual. " +
-  "Spindle speeds then show the dial setting to turn to, and auto feeds keeps to the " +
-  "dial 1–6 range."
-
 const X_DIR_LABELS: Record<MachineXDir, string> = {
   right: '+X right, +Y up', up: '+X up, +Y left', left: '+X left, +Y down', down: '+X down, +Y right',
 }
@@ -273,9 +269,11 @@ export default function WorkpiecePanel() {
     setAccelXY, setAccelZ, setMaxRateZ, setJunctionDeviation,
     setWidth, setHeight, setThickness, setOrigin, setZOrigin, setMaterial,
     setTableLimitWidth, setTableLimitHeight, setTableLimitDepth, setSafeHeight,
-    setMachineRigidity, setMaxFeed, setMinSpindleRpm, setMaxSpindleRpm, setSpindleType, setCustomDialRpm, setAutoFeedEnabled,
-  } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, units: s.units, origin: s.origin, zOrigin: s.zOrigin, material: s.material, tableLimitWidthMM: s.tableLimitWidthMM, tableLimitHeightMM: s.tableLimitHeightMM, tableLimitDepthMM: s.tableLimitDepthMM, safeHeightMM: s.safeHeightMM, machineRigidity: s.machineRigidity, maxFeedMmMin: s.maxFeedMmMin, minSpindleRpm: s.minSpindleRpm, maxSpindleRpm: s.maxSpindleRpm, spindleType: s.spindleType, customDialRpm: s.customDialRpm, autoFeedEnabled: s.autoFeedEnabled, accelXYMmS2: s.accelXYMmS2, accelZMmS2: s.accelZMmS2, maxRateZMmMin: s.maxRateZMmMin, junctionDeviationMM: s.junctionDeviationMM, machineXDir: s.machineXDir, setMachineXDir: s.setMachineXDir, feedTime: s.feedTime, rapidRateXYMmMin: s.rapidRateXYMmMin, setRapidRateXY: s.setRapidRateXY, setAccelXY: s.setAccelXY, setAccelZ: s.setAccelZ, setMaxRateZ: s.setMaxRateZ, setJunctionDeviation: s.setJunctionDeviation, setWidth: s.setWidth, setHeight: s.setHeight, setThickness: s.setThickness, setOrigin: s.setOrigin, setZOrigin: s.setZOrigin, setMaterial: s.setMaterial, setTableLimitWidth: s.setTableLimitWidth, setTableLimitHeight: s.setTableLimitHeight, setTableLimitDepth: s.setTableLimitDepth, setSafeHeight: s.setSafeHeight, setMachineRigidity: s.setMachineRigidity, setMaxFeed: s.setMaxFeed, setMinSpindleRpm: s.setMinSpindleRpm, setMaxSpindleRpm: s.setMaxSpindleRpm, setSpindleType: s.setSpindleType, setCustomDialRpm: s.setCustomDialRpm, setAutoFeedEnabled: s.setAutoFeedEnabled })))
+    setMachineRigidity, setMaxFeed, setMinSpindleRpm, setMaxSpindleRpm, setSpindleType, setAutoFeedEnabled,
+  } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, units: s.units, origin: s.origin, zOrigin: s.zOrigin, material: s.material, tableLimitWidthMM: s.tableLimitWidthMM, tableLimitHeightMM: s.tableLimitHeightMM, tableLimitDepthMM: s.tableLimitDepthMM, safeHeightMM: s.safeHeightMM, machineRigidity: s.machineRigidity, maxFeedMmMin: s.maxFeedMmMin, minSpindleRpm: s.minSpindleRpm, maxSpindleRpm: s.maxSpindleRpm, spindleType: s.spindleType, customDialRpm: s.customDialRpm, autoFeedEnabled: s.autoFeedEnabled, accelXYMmS2: s.accelXYMmS2, accelZMmS2: s.accelZMmS2, maxRateZMmMin: s.maxRateZMmMin, junctionDeviationMM: s.junctionDeviationMM, machineXDir: s.machineXDir, setMachineXDir: s.setMachineXDir, feedTime: s.feedTime, rapidRateXYMmMin: s.rapidRateXYMmMin, setRapidRateXY: s.setRapidRateXY, setAccelXY: s.setAccelXY, setAccelZ: s.setAccelZ, setMaxRateZ: s.setMaxRateZ, setJunctionDeviation: s.setJunctionDeviation, setWidth: s.setWidth, setHeight: s.setHeight, setThickness: s.setThickness, setOrigin: s.setOrigin, setZOrigin: s.setZOrigin, setMaterial: s.setMaterial, setTableLimitWidth: s.setTableLimitWidth, setTableLimitHeight: s.setTableLimitHeight, setTableLimitDepth: s.setTableLimitDepth, setSafeHeight: s.setSafeHeight, setMachineRigidity: s.setMachineRigidity, setMaxFeed: s.setMaxFeed, setMinSpindleRpm: s.setMinSpindleRpm, setMaxSpindleRpm: s.setMaxSpindleRpm, setSpindleType: s.setSpindleType, setAutoFeedEnabled: s.setAutoFeedEnabled })))
   const feedId = useId()
+  const mySpindles = useSpindleStore((s) => s.spindles)
+  const dialTable = spindleDialTable(spindleType, customDialRpm)
   const [importing, setImporting] = useState<SettingsFile | null>(null)
 
   return (
@@ -398,61 +396,53 @@ export default function WorkpiecePanel() {
             onChange={(e) => setSpindleType(e.target.value as SpindleType)}
             className="w-full bg-raised border border-strong rounded px-2 py-1.5 text-body text-primary focus:border-tint-select-fg focus:outline-none"
           >
-            {(Object.keys(SPINDLE_INFO) as SpindleType[]).map((t) => (
-              <option key={t} value={t}>{SPINDLE_INFO[t].label}</option>
-            ))}
+            <optgroup label="Built-in">
+              {BUILTIN_SPINDLES.filter((t) => t !== 'custom' || spindleType === 'custom').map((t) => (
+                <option key={t} value={t}>{SPINDLE_INFO[t].label}</option>
+              ))}
+            </optgroup>
+            {mySpindles.length > 0 && (
+              <optgroup label="My spindles">
+                {mySpindles.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </optgroup>
+            )}
+            {!isBuiltinSpindle(spindleType) && !mySpindles.some((d) => d.id === spindleType) && (
+              <option value={spindleType}>Unknown spindle</option>
+            )}
           </select>
-          {SPINDLE_INFO[spindleType].custom && (
-            <div className="mt-2">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-tertiary text-body">Speed at each dial setting</span>
-                <InfoPopover text={CUSTOM_DIAL_HELP} />
-              </div>
-              <div className="grid grid-cols-3 gap-x-2 gap-y-1.5">
-                {customDialRpm.map((rpm, i) => (
-                  <div key={i} className="flex items-center gap-1">
-                    <label htmlFor={`${feedId}-dial-${i}`} className="text-tertiary text-body w-3 shrink-0 text-right">{i + 1}</label>
-                    <NumericInput
-                      id={`${feedId}-dial-${i}`}
-                      value={rpm}
-                      min={1000}
-                      step={1000}
-                      integer
-                      title={`RPM at dial ${i + 1}`}
-                      onChange={(v) => setCustomDialRpm(customDialRpm.map((r, j) => (j === i ? v : r)))}
-                      className="w-full min-w-0 bg-raised border border-strong rounded px-1.5 py-1 text-body text-primary focus:border-tint-select-fg focus:outline-none font-mono"
-                    />
-                  </div>
-                ))}
-              </div>
-              {!customDialValid(customDialRpm) && (
-                <p className="text-body text-warn mt-1">
-                  Each setting must be faster than the one before it. Dial settings are not shown until it is.
-                </p>
-              )}
-            </div>
-          )}
-          {SPINDLE_INFO[spindleType].dial && (
+          {dialTable && (
             <div className="mt-2">
               <span className="block text-tertiary text-body mb-1">Speed at each dial setting</span>
               <div className="grid grid-cols-3 gap-x-2 gap-y-1.5">
-                {SPINDLE_INFO[spindleType].dial!.map((d) => (
+                {dialTable.map((d) => (
                   <div key={d.setting} className="flex items-center gap-1" title={`RPM at dial ${d.setting}`}>
-                    <span className="text-tertiary text-body w-3 shrink-0 text-right">{d.setting}</span>
+                    <span className="text-tertiary text-body w-4 shrink-0 text-right">{d.setting}</span>
                     <span className="w-full min-w-0 border border-default rounded px-1.5 py-1 text-body text-secondary font-mono">{d.rpm}</span>
                   </div>
                 ))}
               </div>
               <p className="text-body text-secondary mt-1">
-                The router's published chart. If yours measures differently, choose Custom router and type its speeds.
+                {isBuiltinSpindle(spindleType) && spindleType !== 'custom'
+                  ? "The router's published chart. If yours measures differently, duplicate it in the spindle library and type its speeds."
+                  : 'From your spindle library.'}
               </p>
             </div>
           )}
-          {spindleHasDial(spindleType) && (
-            <p className="text-body text-secondary mt-1">
-              Spindle speeds also show the equivalent dial setting (1–6) in the tool table and simulation.
+          {spindleHasDial(spindleType) && !dialTable && (
+            <p className="text-body text-warn mt-1">
+              This router's dial speeds do not rise with the setting, so no dial settings are shown. Correct them in the spindle library.
             </p>
           )}
+          {dialTable && (
+            <p className="text-body text-secondary mt-1">
+              Spindle speeds also show the equivalent dial setting (1–{dialTable.length}) in the tool table and simulation.
+            </p>
+          )}
+          <button type="button" onClick={() => useUIStore.getState().openLibrary('spindles')}
+            className="mt-1 text-body text-tint-select-fg hover:underline"
+            title="The spindle library: add your own spindle or router, with its speed range and dial">
+            Manage spindles…
+          </button>
         </div>
 
         {([

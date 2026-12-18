@@ -2,12 +2,13 @@
 // materials they cut. One sheet, so the numbers Auto Feeds works from are all in one place.
 
 import type { ReactNode } from 'react'
-import { Layers, Wrench } from 'lucide-react'
+import { Cylinder, Layers, Wrench } from 'lucide-react'
 import { Segmented } from '../ui'
 import { useUIStore, type LibraryTab } from '../store/uiStore'
 
 const TABS: { value: LibraryTab; label: string; icon: ReactNode; title: string }[] = [
   { value: 'tools', label: 'Tools', icon: <Wrench size={14} />, title: 'The cutters: sizes, flutes and the chip load each is rated for' },
+  { value: 'spindles', label: 'Spindles', icon: <Cylinder size={14} />, title: 'The spindles and routers: their speed range, and the dial of one set by hand' },
   { value: 'materials', label: 'Materials', icon: <Layers size={14} />, title: 'What you cut: the hardness and chip load Auto Feeds works from' },
 ]
 

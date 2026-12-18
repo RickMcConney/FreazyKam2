@@ -4,7 +4,7 @@ import { perfLog } from '../debug'
 import type { Tool } from '../store/toolStore'
 import { linksAsRapids, omitsModalWords, type PostProcessorProfile } from '../store/postProcessorStore'
 import { useWorkpieceStore, zDatumOffsetMM, MM_PER_INCH as MM_PER_IN } from '../store/workpieceStore'
-import { SPINDLE_INFO, spindleDialLabel } from '../store/spindle'
+import { spindleInfo, spindleDialLabel } from '../store/spindle'
 import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
 import { feedsForTool, toolChipCeilingMM } from './feeds'
 import { arcAngles, cornerRadiusMM, includedAngleDeg, isVCutter, maxCutRadiusMM } from './geom'
@@ -503,7 +503,7 @@ export function generateGcodeWithOps(
   const dialComment = (rpm: number): string => {
     const label = spindleDialLabel(spindleType, rpm, customDialRpm)
     // Setting first: the pendant shows the start of a line, and the dial is what to act on.
-    return label ? `${label[0].toUpperCase()}${label.slice(1)} - ${rpm} RPM - ${SPINDLE_INFO[spindleType].label}` : ''
+    return label ? `${label[0].toUpperCase()}${label.slice(1)} - ${rpm} RPM - ${spindleInfo(spindleType).label}` : ''
   }
 
   const doneOps = operations.filter(reachesProgram)

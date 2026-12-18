@@ -22,7 +22,7 @@ import { useUIStore } from '../store/uiStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { useToolStore, folderNames, folderOf, MY_TOOLS, type Tool, type ToolType, type ToolSortKey } from '../store/toolStore'
 import { useWorkpieceStore, toMM, fromMM, feedFromMM, feedToMM, feedStep, feedUnit as feedUnitOf, type Material, type Units } from '../store/workpieceStore'
-import { SPINDLE_INFO, spindleDialSetting, spindleHasDial } from '../store/spindle'
+import { spindleInfo, spindleDialSetting, spindleHasDial } from '../store/spindle'
 import { aimChipLoad, autoFeedsIn, feedsForTool, toolChipCeilingMM, CHIP_HEAVY_RATIO, CHIP_RUBBING_RATIO } from '../cam/feeds'
 import { TOOL_TYPE_ICON, TOOL_TYPE_LABEL, TYPE_ORDER } from './toolTypes'
 import { Button, Menu, Sheet, cx, type MenuItem } from '../ui'
@@ -31,6 +31,7 @@ import { materialInfo, useMaterialLibrary } from '../store/materialStore'
 import { Labeled, fieldCls, th, thousands } from './libraryParts'
 import { LibraryTabs } from './LibraryTabs'
 import MaterialLibrarySheet from './MaterialLibrary'
+import SpindleLibrarySheet from './SpindleLibrary'
 
 export interface ToolChooser {
   /** The tools the operation can cut with: the only ones Use accepts. */
@@ -59,6 +60,7 @@ export default function ToolLibrarySheet({ open, onClose, chooser }: { open: boo
   if (!open) return null
   // Choosing a tool for a form is the Tools tab alone.
   if (!chooser && tab === 'materials') return <MaterialLibrarySheet onClose={onClose} />
+  if (!chooser && tab === 'spindles') return <SpindleLibrarySheet onClose={onClose} />
   return <ToolLibrary onClose={onClose} chooser={chooser} />
 }
 
@@ -460,7 +462,7 @@ function ToolDetail({ tool, units, usedBy, folders, canDelete, onNewFolder, onCo
         </Labeled>
         <Labeled label="Max depth">{len(tool.maxDepthMM, (mm) => up({ maxDepthMM: mm }), 0.01, 0.5)}</Labeled>
         <Labeled label={dial !== null ? `RPM · dial ${dial}` : 'RPM'}
-          title={dial !== null ? `Speed dial setting on the ${SPINDLE_INFO[spindleType].label}, to the half detent` : undefined}>
+          title={dial !== null ? `Speed dial setting on the ${spindleInfo(spindleType).label}, to the half detent` : undefined}>
           <NumericInput value={tool.rpm} min={0} step={100} onChange={(rpm) => up({ rpm })} className={fieldCls} title={NUMERIC_HINT} />
         </Labeled>
         {tool.type !== 'drill' && (

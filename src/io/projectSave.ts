@@ -1,5 +1,6 @@
 import { useProjectStore } from '../store/projectStore'
 import { materialInfo } from '../store/materialStore'
+import { librarySpindle } from '../store/spindleStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useToolStore } from '../store/toolStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -60,6 +61,9 @@ export function buildProjectData() {
       tableLimitWidthMM, tableLimitHeightMM, tableLimitDepthMM,
       machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, autoFeedEnabled,
       safeHeightMM, spindleType, customDialRpm,
+      // A spindle of the user's own library travels with the project, so the file names
+      // a spindle the other computer can add (never select: see projectLoad).
+      ...(librarySpindle(spindleType) ? { spindleDef: librarySpindle(spindleType) } : {}),
     },
     tools,
     paths,

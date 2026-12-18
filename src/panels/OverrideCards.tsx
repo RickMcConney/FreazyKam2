@@ -6,7 +6,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import { useMachineStore } from '../machine/machineStore'
 import { useWorkpieceStore, fmtFeed, feedValue } from '../store/workpieceStore'
-import { SPINDLE_INFO, spindleDialLabel, spindleHasDial } from '../store/spindle'
+import { spindleInfo, spindleDialLabel, spindleHasDial, spindleSetByHand } from '../store/spindle'
 import { cx } from '../ui'
 
 const cardCls = 'flex-1 min-w-[220px] rounded-xl border border-subtle bg-raised px-4 py-3 flex flex-col gap-2'
@@ -65,14 +65,14 @@ export default function OverrideCards() {
   // A router set by its own dial ignores S, so a spindle override would change a number
   // nothing reads. Say instead what to turn the dial to for the speed the program asks
   // for — the thing an operator can act on mid-job.
-  const byHand = spindleType !== 'vfd'
+  const byHand = spindleSetByHand(spindleType)
   // The reported speed includes any spindle override left over; the dial wants the program's S.
   const asked = ov.spindle > 0 ? spindle / (ov.spindle / 100) : spindle
   const dial = asked > 0 ? spindleDialLabel(spindleType, asked, customDialRpm) : null
   const spindleCard = byHand
     ? (
       <div className={cx(cardCls, !connected && 'opacity-50')}
-        title={`${SPINDLE_INFO[spindleType].label}: its speed is set by hand, so a spindle override would do nothing. Change the spindle type in Setup if the controller drives it.`}>
+        title={`${spindleInfo(spindleType).label}: its speed is set by hand, so a spindle override would do nothing. Change the spindle type in Setup if the controller drives it.`}>
         {head(spindleHasDial(spindleType) ? 'Router' : 'Spindle', null, 'set by hand')}
         <div className="flex-1 flex items-baseline gap-2">
           <span className="font-mono text-[20px] leading-6 font-semibold tabular-nums text-primary">

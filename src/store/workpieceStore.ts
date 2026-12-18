@@ -4,7 +4,7 @@ import type { MotionLimits } from '../sim/motionPlanner'
 import { nextMachineXDir, turnedOrigin, type MachineXDir } from '../cam/machineFrame'
 import { useTimelineStore } from '../timeline/timelineStore'
 import type { WorkpieceEventChanges } from '../timeline/events'
-import { DEFAULT_CUSTOM_DIAL_RPM, normalizeCustomDial, spindleDialRange, clampToChartedRange, type SpindleType } from './spindle'
+import { DEFAULT_CUSTOM_DIAL_RPM, normalizeCustomDial, spindleRpmRange, clampToChartedRange, type SpindleType } from './spindle'
 import { normalizeDoubleSided, type DoubleSided } from '../cam/doubleSided'
 import { normalizeTiling, type Tiling } from '../cam/tiling'
 import { normalizeBridges, type BridgeSet } from '../cam/bridges'
@@ -392,7 +392,7 @@ export function mergePersistedWorkpiece<S extends WorkpieceState>(persisted: unk
 }
 
 function dialRangeOf(t: SpindleType, customDialRpm: number[]): Partial<WorkpieceState> {
-  const range = spindleDialRange(t, customDialRpm)
+  const range = spindleRpmRange(t, customDialRpm)
   return range ? { minSpindleRpm: range.min, maxSpindleRpm: range.max } : {}
 }
 

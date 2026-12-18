@@ -11,6 +11,7 @@ import GcodeViewer from './panels/GcodeViewer'
 import SdCardPanel from './panels/SdCardPanel'
 import StatusBar from './components/StatusBar'
 import ToolLibrarySheet from './panels/ToolLibrary'
+import { SpindleLink } from './panels/SpindleLibrary'
 import PostProcessorPanel from './panels/PostProcessorPanel'
 import { useUIStore, showsCanvas, openShapes } from './store/uiStore'
 import { usePostProcessorStore } from './store/postProcessorStore'
@@ -30,6 +31,8 @@ import { useTimelineStore } from './timeline/timelineStore'
 import { regenerateOperation, regenerateMany } from './cam/regenerate'
 import { opsWithStaleStepDown } from './cam/feedDependents'
 import { useMaterialStore, materialInfo, sameMaterial } from './store/materialStore'
+import { useSpindleStore } from './store/spindleStore'
+import { migrateCustomSpindle, syncActiveSpindleRange } from './store/spindleMigrate'
 import { opsAffectedByStockChange } from './cam/stockDependents'
 import { useSimStore } from './store/simStore'
 import { installSimAutoReload } from './sim/simAutoReload'
@@ -109,7 +112,7 @@ function Sheets() {
   return (
     <>
       <ToolLibrarySheet open={sheet === 'tools'} onClose={close} />
-      <Sheet open={sheet === 'post'} onClose={close} title="Post-processor" width={1100}>
+      <Sheet open={sheet === 'post'} onClose={close} title="Post-processor" width={1100} actions={<SpindleLink />}>
         <div className="flex-1 min-w-0 flex flex-col" {...helpAttr('post-processor')}><PostProcessorPanel /></div>
       </Sheet>
     </>
@@ -248,6 +251,17 @@ function useSpindleHandSync() {
   }, [])
 }
 
+// The spindle library: a router from before it existed moves in, and editing the spindle
+// in use moves the speed range Auto Feeds works in (store/spindleMigrate.ts).
+function useSpindleLibrarySync() {
+  useEffect(() => {
+    migrateCustomSpindle()
+    return useSpindleStore.subscribe((state, prev) => {
+      if (state.spindles !== prev.spindles) syncActiveSpindleRange(prev.spindles)
+    })
+  }, [])
+}
+
 // While the simulator is up, keep it in step with the program — see sim/simAutoReload.ts.
 function useSimAutoReload() {
   useEffect(() => installSimAutoReload(), [])
@@ -364,6 +378,7 @@ export default function App() {
   useKeyboardShortcuts()
   useStockDependentSync()
   useSpindleHandSync()
+  useSpindleLibrarySync()
   useSimAutoReload()
   useRegistrationSync()
   usePathClipboard()
