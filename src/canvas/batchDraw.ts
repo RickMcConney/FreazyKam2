@@ -28,6 +28,8 @@ export interface StrokeStyle {
   color: string
   /** Screen pixels. */
   widthPx: number
+  /** Drawing units instead: a width that scales with the drawing (a tool's cut). Wins over widthPx. */
+  widthMM?: number
   opacity?: number
   /** Screen pixels. */
   dashPx?: number[]
@@ -133,7 +135,7 @@ export function strokeBatches(ctx: Konva.Context, shape: Konva.Shape, batches: S
     c.save()
     c.globalAlpha = s.opacity ?? 1
     c.strokeStyle = s.color
-    c.lineWidth = s.widthPx / ppu
+    c.lineWidth = s.widthMM ?? s.widthPx / ppu
     if (s.round) { c.lineJoin = 'round'; c.lineCap = 'round' }
     if (s.dashPx) c.setLineDash(s.dashPx.map((v) => v / ppu))
     c.stroke(p)

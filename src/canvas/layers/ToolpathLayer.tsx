@@ -3,9 +3,11 @@ import { opColor } from '../../colors'
 import { Group, Shape } from 'react-konva'
 import type Konva from 'konva'
 import type { Viewport } from '../viewport'
-import { useToolpathStore, type MotionSegment, type AnyOperation } from '../../store/toolpathStore'
+import { useToolpathStore, pathIdsOf, type MotionSegment, type AnyOperation } from '../../store/toolpathStore'
 import { usePostProcessorStore, linksAsRapids } from '../../store/postProcessorStore'
 import { useToolStore, type Tool } from '../../store/toolStore'
+import { useUIStore, type ToolpathView } from '../../store/uiStore'
+import { usePathsStore } from '../../store/pathsStore'
 import { arcAngles, maxCutRadiusMM } from '../../cam/geom'
 import { makeBatch, groupInto, runBox, strokeBatches, drawFrame, nativeCtx, type Box, type BatchItem, type StrokeBatch } from '../batchDraw'
 
@@ -136,6 +138,8 @@ interface Dot { x: number; y: number }
 
 interface Drawn {
   strokes: StrokeBatch[]
+  /** Cut runs of the operations in focus, for the direction arrows: [colour, runs]. */
+  arrows: [string, number[][]][]
   /** Drill holes at the tool's radius, in mm — a batch per colour. */
   holes: StrokeBatch[]
   /** Start markers by colour: filled, white-rimmed, 3.5 px. */
@@ -144,7 +148,18 @@ interface Drawn {
   looseHoles: Map<string, Dot[]>
 }
 
-function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean): Drawn {
+/** What the Toolpaths step's filters ask of the drawing. Design passes the default. */
+interface BuildOpts {
+  /** Operations drawn faint: outside the filter's scope. Null = none. */
+  faint: Set<string> | null
+  rapids: boolean
+  width: boolean
+  direction: boolean
+}
+const PLAIN: BuildOpts = { faint: null, rapids: true, width: false, direction: false }
+const FAINT_ALPHA = 0.18
+
+function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean, opts: BuildOpts = PLAIN): Drawn {
   const visible = operations.filter((o) => o.visible && o.status === 'done' && o.segments.length > 0)
   const entries: { key: string; item: BatchItem }[] = []
   const holeEntries: { key: string; item: BatchItem }[] = []
@@ -155,17 +170,27 @@ function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean): 
     if (l) l.push(d)
     else m.set(k, [d])
   }
+  const widthEntries: { key: string; item: BatchItem }[] = []
+  const arrows: [string, number[][]][] = []
   for (const op of visible) {
     const g = groupsFor(op.segments)
     const color = opColor(op)
+    const faint = opts.faint?.has(op.id) ?? false
     const add = (style: Style, color: string) => {
       const item = itemOfRuns(g[style])
-      if (item) entries.push({ key: `${style}|${color}`, item })
+      if (item) entries.push({ key: `${style}|${color}|${faint ? 1 : 0}`, item })
     }
     add('cutting', color)
-    add('rapid', '#e53e3e')
+    if (opts.rapids) add('rapid', '#e53e3e')
     add('bridge', '#f97316')
-    add('travel', rapidLinks ? '#e53e3e' : '#38a169')
+    if (opts.rapids || !rapidLinks) add('travel', rapidLinks ? '#e53e3e' : '#38a169')
+    if (!faint && opts.width && op.type !== 'drill') {
+      const tool = tools.find((t) => t.id === op.toolId)
+      const d = tool ? maxCutRadiusMM(tool) * 2 : 0
+      const item = d > 0 ? itemOfRuns(g.cutting) : null
+      if (item) widthEntries.push({ key: `${color}|${d}`, item })
+    }
+    if (!faint && opts.direction && g.cutting.length > 0) arrows.push([color, g.cutting])
     if (op.type === 'drill') {
       const tool = tools.find((t) => t.id === op.toolId)
       const r = tool ? maxCutRadiusMM(tool) : 0
@@ -189,18 +214,104 @@ function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean): 
   // Drawn in the order the per-op nodes stacked: cuts, rapids, bridges, links.
   const order: Style[] = ['cutting', 'rapid', 'bridge', 'travel']
   const grouped = [...groupInto(entries)]
-  const strokes: StrokeBatch[] = []
+  // The tool's width first, under every line: a faint band as wide as the cut.
+  const strokes: StrokeBatch[] = [...groupInto(widthEntries)].map(([key, items]) => {
+    const [color, d] = key.split('|')
+    return { color, widthPx: 0, widthMM: Number(d), opacity: 0.22, round: true, batch: makeBatch(items) }
+  })
   for (const style of order) {
     for (const [key, items] of grouped) {
-      const i = key.indexOf('|')
-      if (key.slice(0, i) !== style) continue
-      strokes.push({ ...STYLE[style], color: key.slice(i + 1), batch: makeBatch(items) })
+      const [st, color, faint] = key.split('|')
+      if (st !== style) continue
+      const base = STYLE[style]
+      strokes.push({ ...base, color, opacity: (base.opacity ?? 1) * (faint === '1' ? FAINT_ALPHA : 1), batch: makeBatch(items) })
     }
   }
   const holes = [...groupInto(holeEntries)].map(([color, items]) => (
     { color, widthPx: 1.5, opacity: 0.9, batch: makeBatch(items) }
   ))
-  return { strokes, holes, starts, looseHoles }
+  return { strokes, arrows, holes, starts, looseHoles }
+}
+
+// Direction arrows: a chevron every ARROW_GAP_PX of screen along each cut run in view,
+// pointing the way the tool moves. Capped, so a huge nest zoomed out stays responsive.
+const ARROW_GAP_PX = 70
+const ARROW_PX = 5
+const ARROW_CAP = 1500
+function drawArrows(c: CanvasRenderingContext2D, arrows: [string, number[][]][], ppu: number, view: Box) {
+  const gap = ARROW_GAP_PX / ppu
+  const a = ARROW_PX / ppu
+  let n = 0
+  for (const [color, runs] of arrows) {
+    const p = new Path2D()
+    for (const pts of runs) {
+      if (n >= ARROW_CAP) break
+      const b = runBox(pts)
+      if (b.maxX < view.minX || b.minX > view.maxX || b.maxY < view.minY || b.minY > view.maxY) continue
+      let next = gap / 2
+      let along = 0
+      for (let i = 2; i < pts.length && n < ARROW_CAP; i += 2) {
+        const x0 = pts[i - 2], y0 = pts[i - 1], dx = pts[i] - x0, dy = pts[i + 1] - y0
+        const len = Math.hypot(dx, dy)
+        if (len === 0) continue
+        while (next <= along + len && n < ARROW_CAP) {
+          const t = (next - along) / len
+          const x = x0 + dx * t, y = y0 + dy * t
+          const ux = dx / len, uy = dy / len
+          p.moveTo(x - ux * a - uy * a * 0.8, y - uy * a + ux * a * 0.8)
+          p.lineTo(x, y)
+          p.lineTo(x - ux * a + uy * a * 0.8, y - uy * a - ux * a * 0.8)
+          next += gap
+          n++
+        }
+        along += len
+      }
+    }
+    c.save()
+    c.strokeStyle = color
+    c.lineWidth = 1.6 / ppu
+    c.lineJoin = 'round'
+    c.lineCap = 'round'
+    c.stroke(p)
+    c.restore()
+  }
+}
+
+/** A green "Start" pill left of where the edited operation first cuts, at screen size. */
+function drawStartLabel(c: CanvasRenderingContext2D, [x, y]: [number, number], ppu: number) {
+  const px = 1 / ppu
+  c.save()
+  c.translate(x, y)
+  // The layer is Y-up (scaleY negative): flip back so the text reads upright.
+  c.scale(px, -px)
+  c.font = '600 10px Inter, system-ui, sans-serif'
+  const w = c.measureText('Start').width + 12
+  const h = 16
+  const left = -w - 10
+  c.fillStyle = '#1EAA52'
+  c.beginPath()
+  c.roundRect(left, -h / 2, w, h, 3)
+  c.fill()
+  c.fillStyle = '#04140A'
+  c.textBaseline = 'middle'
+  c.fillText('Start', left + 6, 0.5)
+  c.beginPath()
+  c.arc(0, 0, 4, 0, 2 * Math.PI)
+  c.fillStyle = '#1EAA52'
+  c.fill()
+  c.strokeStyle = '#04140A'
+  c.lineWidth = 1.5
+  c.stroke()
+  c.restore()
+}
+
+/** The operations outside the Toolpaths filter's scope, drawn faint. */
+function faintOps(operations: AnyOperation[], view: ToolpathView, focusId: string | null): Set<string> | null {
+  if (view.scope === 'all') return null
+  const focus = operations.find((o) => o.id === focusId)
+  if (!focus) return null
+  const keep = (o: AnyOperation) => view.scope === 'tool' ? o.toolId === focus.toolId : o.id === focus.id
+  return new Set(operations.filter((o) => !keep(o)).map((o) => o.id))
 }
 
 const MARKER_PX = 3.5
@@ -254,17 +365,42 @@ export const ToolpathLayer = memo(function ToolpathLayer(_props: Props) {
   // converted inside the draw, so a pan or zoom only repaints.
   // The scene function is the same object until the toolpaths change — a new one would
   // make Konva redraw the layer on every stage re-render (the cursor readout is enough).
+  // The Toolpaths step's filter bar. Its focus is the operation being edited, else the
+  // first one whose paths are all selected (a click on its Program row selects them).
+  const inToolpaths = useUIStore((s) => s.step === 'toolpaths')
+  const view = useUIStore((s) => s.tpView)
+  const editOpId = useUIStore((s) => s.editOpId)
+  const selectedIds = usePathsStore((s) => s.selectedIds)
+  const focusId = useMemo(() => {
+    if (!inToolpaths || view.scope === 'all') return null
+    if (editOpId) return editOpId
+    const sel = new Set(selectedIds)
+    return operations.find((o) => { const ids = pathIdsOf(o); return ids.length > 0 && ids.every((id) => sel.has(id)) })?.id ?? null
+  }, [inToolpaths, view.scope, editOpId, selectedIds, operations])
+
+  // Where the operation being edited starts cutting, labelled in Toolpaths.
+  const start = useMemo(() => {
+    if (!inToolpaths || !editOpId) return null
+    const op = operations.find((o) => o.id === editOpId)
+    return op && op.type !== 'drill' && op.segments.length > 0 ? groupsFor(op.segments).firstCut : null
+  }, [inToolpaths, editOpId, operations])
+
   const sceneFunc = useMemo(() => {
-    const drawn = build(operations, tools, rapidLinks)
+    const opts: BuildOpts = inToolpaths
+      ? { faint: faintOps(operations, view, focusId), rapids: view.rapids, width: view.width, direction: view.direction }
+      : PLAIN
+    const drawn = build(operations, tools, rapidLinks, opts)
     return (ctx: Konva.Context, shape: Konva.Shape) => {
       strokeBatches(ctx, shape, drawn.strokes)
       strokeBatches(ctx, shape, drawn.holes)
       const { ppu, view } = drawFrame(shape)
       const c = nativeCtx(ctx)
       drawDots(c, drawn.looseHoles, ppu, view, false)
+      if (drawn.arrows.length > 0) drawArrows(c, drawn.arrows, ppu, view)
       drawDots(c, drawn.starts, ppu, view, true)
+      if (start) drawStartLabel(c, start, ppu)
     }
-  }, [operations, tools, rapidLinks])
+  }, [operations, tools, rapidLinks, inToolpaths, view, focusId, start])
 
   return (
     <Group name="toolpaths" listening={false}>

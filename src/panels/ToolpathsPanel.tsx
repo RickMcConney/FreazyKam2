@@ -1,18 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Wrench, Loader2, AlertCircle, Eye, EyeOff, ArrowRightLeft, Combine, GripVertical, Trash2, CircleSlash, Route,
-  ChevronDown, ChevronRight, Folder, FolderOpen, Pencil,
+  Wrench, Loader2, AlertCircle, Eye, EyeOff, Combine, GripVertical, Trash2, CircleSlash, Route,
+  ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, Plus, RefreshCw, CircleCheck, TriangleAlert,
 } from 'lucide-react'
 import { ICON } from '../theme'
+import { useTabStore } from '../store/tabStore'
+import { usePostProcessorStore } from '../store/postProcessorStore'
+import { regenerateAll } from '../cam/regenerate'
+import { openForm } from '../store/uiStore'
+import { toolHues } from '../design/toolHue'
+import { compactOpName, fmtMinSec } from '../design/format'
+import { opSummary, orderChecks, toolChangeHow, type ProgramCtx } from '../design/programChecks'
+import { OpGlyph } from '../icons/registry'
+import { Button, Menu, cx } from '../ui'
+import { ADD_TOOLPATHS } from '../design/CanvasBars'
 import { useToolpathStore, batchOf, pathIdsOf, nothingToCut, GCODE_IMPORT_TOOL_ID, type AnyOperation } from '../store/toolpathStore'
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { useUIStore } from '../store/uiStore'
-import { opColor, TOOL_BAND_HUES } from '../colors'
-import { OP_ICONS } from '../icons/registry'
+import { opColor } from '../colors'
 import { toolRuns, startToolOf, groupedByTool, sameOrder, reorderedFor, groupBySheet, type Run, type RunRow } from './operationsOrder'
 import { useWorkpieceStore } from '../store/workpieceStore'
-import { fmtDuration, fmtDurationShort } from '../cam/opTime'
+import { fmtDuration } from '../cam/opTime'
 import { useOpRunTimes } from '../design/useOpRunTimes'
 import { cellKey, opCell, opCentre, sameCell, STOCK_CELL, type Cell, type Stock } from '../cam/sheets'
 import { pathCell, sheetName, useActiveSheet } from '../canvas/useSheets'
@@ -47,24 +56,6 @@ import { pathCell, sheetName, useActiveSheet } from '../canvas/useSheets'
 
 
 // Same per-op icons as the operations menu and the timeline chips.
-
-// Band tint for a tool. Keyed by the tool's position in the library rather than a hash of
-// its id, so two tools can't collide on the same hue while both are in use. Imported
-// G-code (no tool) gets a neutral grey.
-function bandStyle(toolId: string, tools: Tool[], dark: boolean): React.CSSProperties {
-  if (toolId === GCODE_IMPORT_TOOL_ID) {
-    return dark
-      ? { backgroundColor: 'rgb(255 255 255 / 0.06)', borderColor: 'rgb(255 255 255 / 0.14)' }
-      : { backgroundColor: 'rgb(0 0 0 / 0.05)', borderColor: 'rgb(0 0 0 / 0.12)' }
-  }
-  const idx = tools.findIndex((t) => t.id === toolId)
-  const hue = TOOL_BAND_HUES[(idx >= 0 ? idx : 0) % TOOL_BAND_HUES.length]
-  // Light theme tints toward a deeper, less saturated wash so chip text keeps its
-  // contrast; dark theme needs a brighter, slightly stronger one to register at all.
-  return dark
-    ? { backgroundColor: `hsl(${hue} 70% 60% / 0.16)`, borderColor: `hsl(${hue} 70% 60% / 0.38)` }
-    : { backgroundColor: `hsl(${hue} 65% 45% / 0.12)`, borderColor: `hsl(${hue} 65% 40% / 0.35)` }
-}
 
 function toolLabel(toolId: string, tool: Tool | undefined): string {
   if (toolId === GCODE_IMPORT_TOOL_ID) return 'Imported G-code'
@@ -155,8 +146,11 @@ function opSelected(op: AnyOperation, selectedIds: string[]): boolean {
   return ids.every((id) => sel.has(id))
 }
 
-function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHover }: {
+function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHover, summary, tool }: {
   op: AnyOperation
+  /** The grey line under the name: how it cuts and how deep (design/programChecks). */
+  summary: string
+  tool: Tool | undefined
   /** Which half of a two-tool operation this row is. The roughing row has no buttons: they
    *  act on the whole operation, and the finishing row carries them. */
   stage?: 'rough' | 'finish'
@@ -173,12 +167,11 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
   share: number
   onGrab: (e: React.MouseEvent) => void
 }) {
-  const Icon = OP_ICONS[op.type] ?? Wrench
   const color = opColor(op)
   // A hidden operation is not just dimmed on the canvas — generateGcode skips it, so it
   // is missing from the exported program. Faded and dashed so that reads at a glance.
   const hidden = !op.visible
-  const ring = op.status === 'error' ? 'ring-1 ring-red-500/70' : op.status === 'needs-update' ? 'ring-1 ring-amber-500/70' : ''
+  const ring = op.status === 'error' ? 'ring-1 ring-danger/70' : op.status === 'needs-update' ? 'ring-1 ring-warn/70' : ''
   const timed = timeS !== undefined && timeS > 0
   const selected = usePathsStore((s) => opSelected(op, s.selectedIds))
   // RENAMING, in place. The name is what the G-code calls this section (its `=== name ===`
@@ -195,20 +188,22 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
   return (
     <div data-op-id={op.id} data-sheet={sheet} onMouseDown={renaming ? undefined : onGrab} title={renaming ? undefined : opTitle(op, noCut, timeS, share)}
       onMouseEnter={() => onHover([op.id])} onMouseLeave={() => onHover([])}
-      className={[
-        'group relative flex items-center gap-1.5 pl-1 pr-1 h-7 rounded cursor-grab active:cursor-grabbing',
-        selected ? 'bg-tint-select-bg border' : 'bg-panel/70 hover:bg-panel border',
-        hidden ? 'border-dashed border-default' : 'border-transparent',
-        dragging ? 'opacity-30' : '', ring,
-      ].join(' ')}
-      style={{ borderLeftColor: color, borderLeftWidth: 3, borderLeftStyle: 'solid' }}>
-      {/* The share of the job as a faint bar under the row: the long operations stand
-          out down the list without reading a single number. */}
-      {timed && !hidden && (
-        <div className="absolute left-0 bottom-0 h-0.5 rounded-full pointer-events-none" style={{ width: `${Math.max(2, share * 100)}%`, backgroundColor: color, opacity: 0.55 }} />
+      className={cx(
+        'group relative flex items-center gap-1.5 pl-1 pr-2 h-[42px] rounded-md border cursor-grab active:cursor-grabbing',
+        selected ? 'bg-hover' : 'border-transparent hover:bg-hover/60',
+        hidden && !selected && 'border-dashed !border-default',
+        dragging && 'opacity-30', ring,
       )}
-      <span className={['flex items-center gap-1.5 flex-1 min-w-0', hidden ? 'opacity-40' : noCut ? 'opacity-60' : ''].join(' ')}>
-        <Icon size={13} style={{ color }} />
+      style={selected ? { borderColor: color } : undefined}>
+      <GripVertical size={14} className="flex-shrink-0 text-icon opacity-40 group-hover:opacity-100" />
+      {stage !== 'rough' ? (
+        <RowButton title={hidden ? 'Show — include in exported G-code' : 'Hide — exclude from exported G-code'}
+          onClick={() => useToolpathStore.getState().toggleVisibility(op.id)} className="hover:text-primary">
+          {hidden ? <EyeOff size={15} /> : <Eye size={15} />}
+        </RowButton>
+      ) : <span className="w-6 flex-shrink-0" />}
+      <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
+      <span className={cx('flex-1 min-w-0 flex flex-col ml-1', hidden ? 'opacity-50' : noCut ? 'opacity-60' : '')}>
         {renaming ? (
           // The row is a drag handle and a click opens the form: the field keeps both to itself.
           <input autoFocus value={draft} aria-label="Toolpath name"
@@ -222,33 +217,31 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
               else if (e.key === 'Escape') { setDraft(op.name); setRenaming(false) }
             }}
             onBlur={commitName}
-            className="flex-1 min-w-0 px-1 h-5 rounded border border-tint-select-fg bg-panel text-body text-primary focus:outline-none" />
+            className="min-w-0 px-1 h-5 rounded border border-strong bg-app text-body text-primary focus:outline-none" />
         ) : (
-          <span className="flex-1 min-w-0 truncate text-body text-primary">{stage === 'rough' ? 'Roughing · ' : stage === 'finish' ? 'Finishing · ' : ''}{op.name}</span>
-        )}
-        {op.status === 'generating' && <Loader2 size={11} className="animate-spin text-tint-select-fg flex-shrink-0" />}
-        {op.status === 'needs-update' && <AlertCircle size={11} className="text-warn flex-shrink-0" />}
-        {op.status === 'error' && <AlertCircle size={11} className="text-danger flex-shrink-0" />}
-        {noCut && <CircleSlash size={11} className="text-tertiary flex-shrink-0" />}
-        {hidden && <EyeOff size={11} className="text-tertiary flex-shrink-0" />}
-        {timed && (
-          <span className={`flex-shrink-0 text-[11px] tabular-nums text-right text-secondary ${stage === 'rough' ? '' : selected ? 'hidden' : 'group-hover:hidden'}`}>
-            {fmtDurationShort(timeS!)}<span className="inline-block w-9 text-tertiary">{pct(share)}</span>
+          <span className={cx('truncate text-body', selected ? 'text-primary font-semibold' : 'text-primary')}>
+            {stage === 'rough' ? 'Roughing · ' : stage === 'finish' ? 'Finishing · ' : ''}{compactOpName(op, tool)}
           </span>
         )}
+        <span className="truncate text-[11px] text-tertiary">{summary}</span>
       </span>
-      <span className={renaming || stage === 'rough' ? 'hidden' : selected ? 'flex items-center gap-1.5' : 'hidden group-hover:flex items-center gap-1.5'}>
+      {op.status === 'generating' && <Loader2 size={12} className="animate-spin text-tertiary flex-shrink-0" />}
+      {op.status === 'needs-update' && <AlertCircle size={12} className="text-warn flex-shrink-0" />}
+      {op.status === 'error' && <AlertCircle size={12} className="text-danger flex-shrink-0" />}
+      {noCut && <CircleSlash size={12} className="text-tertiary flex-shrink-0" />}
+      {timed && (
+        <span className={cx('flex-shrink-0 font-mono text-[12px] tabular text-secondary', stage !== 'rough' && 'group-hover:hidden')}>
+          {fmtMinSec(timeS)}
+        </span>
+      )}
+      <span className={renaming || stage === 'rough' ? 'hidden' : 'hidden group-hover:flex items-center gap-1'}>
         <RowButton title="Rename — the name the G-code and the machine's display show for this toolpath"
-          onClick={() => { setDraft(op.name); setRenaming(true) }} className="hover:text-tint-select-fg">
-          <Pencil size={15} />
-        </RowButton>
-        <RowButton title={hidden ? 'Show — include in exported G-code' : 'Hide — exclude from exported G-code'}
-          onClick={() => useToolpathStore.getState().toggleVisibility(op.id)} className="hover:text-tint-select-fg">
-          {hidden ? <Eye size={15} /> : <EyeOff size={15} />}
+          onClick={() => { setDraft(op.name); setRenaming(true) }} className="hover:text-primary">
+          <Pencil size={14} />
         </RowButton>
         <RowButton title={`Delete "${op.name}"`} onClick={() => useToolpathStore.getState().deleteOperation(op.id)}
           className="hover:text-danger">
-          <Trash2 size={15} />
+          <Trash2 size={14} />
         </RowButton>
       </span>
     </div>
@@ -267,13 +260,21 @@ function opSheet(op: AnyOperation, pathById: Map<string, ImportedPath>, stock: S
 export default function ToolpathsPanel() {
   const operations = useToolpathStore((s) => s.operations)
   const tools = useToolStore((s) => s.tools)
-  const darkMode = useUIStore((s) => s.darkMode)
+  const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
+  const units = useWorkpieceStore((s) => s.units)
+  const tabs = useTabStore((s) => s.tabs)
+  const toolChangeGcode = usePostProcessorStore((s) => s.profiles.find((p) => p.id === s.activeId)?.toolChangeGcode ?? '')
   const paths = usePathsStore((s) => s.paths)
   const widthMM = useWorkpieceStore((s) => s.widthMM)
   const heightMM = useWorkpieceStore((s) => s.heightMM)
   const doubleSided = useWorkpieceStore((s) => s.doubleSided)
   const { cells, cell: activeCell } = useActiveSheet()
 
+  const ctx: ProgramCtx = {
+    thicknessMM, units,
+    tabsOn: (id) => tabs.reduce((n, t) => n + (t.pathId === id ? 1 : 0), 0),
+  }
+  const hueOf = toolHues(operations)
   const listRef = useRef<HTMLDivElement>(null)
   // Gesture state in a ref (the window listeners read it mid-drag), mirrored into state
   // only for what has to re-render: the ghosted source rows and the drop indicator.
@@ -460,12 +461,10 @@ export default function ToolpathsPanel() {
         if (ids.length > 0) usePathsStore.getState().setSelectedIds(ids)
         if (pointerKindRef.current === 'touch' && !wasSelected && ids.length > 0) return
       }
+      // The form opens in the inspector beside this list, which stays put.
       const ui = useUIStore.getState()
       ui.closeDrawPanels()
-      ui.setSidebarTab('draw')
       ui.setRequestEditOpId(d.ids[0])
-      // After the request, which clears it: closing this form comes back here.
-      ui.setReturnToToolpaths(true)
     }
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
@@ -477,9 +476,13 @@ export default function ToolpathsPanel() {
 
   if (operations.length === 0) {
     return (
-      <div className="px-3 py-6 text-body text-secondary text-center">
-        <Route size={ICON.lg} className="mx-auto mb-2 opacity-30" />
-        No toolpaths yet — generate one from CAM Operations in the Draw tab.
+      <div className="flex flex-col h-full">
+        <ProgramHeader ops={0} tools={0} />
+        <div className="px-4 py-8 text-body text-secondary text-center">
+          <Route size={ICON.lg} className="mx-auto mb-2 opacity-30" />
+          No toolpaths yet. Add one below, or from the dock under the canvas in Design.
+        </div>
+        <div className="px-3"><AddOperation /></div>
       </div>
     )
   }
@@ -504,22 +507,25 @@ export default function ToolpathsPanel() {
             the program, and the count of them is what reordering is usually trying to
             reduce. Named by the run's first op, which is how dropAt finds it. */}
         {ri > 0 && (
-          <div data-boundary={run.rows[0].stage === 'finish' ? undefined : run.rows[0].op.id} title={`Tool change → ${toolLabel(run.toolId, tool)}`}
-            className="flex items-center gap-1.5 mb-1 px-2 py-0.5 rounded border border-orange-500/50 bg-orange-500/10 text-orange-600 dark:text-orange-400 text-[12px]">
-            <ArrowRightLeft size={11} /> Tool change
+          <div data-boundary={run.rows[0].stage === 'finish' ? undefined : run.rows[0].op.id}
+            title={`Tool change → ${toolLabel(run.toolId, tool)}\n${changeHow.manual ? 'The program stops; change the bit and carry on.' : 'The machine changes the tool itself (M6).'}`}
+            className="flex items-center gap-2 h-7 my-1 px-2 text-label text-secondary">
+            <Wrench size={13} className="text-icon flex-shrink-0" />
+            <span className="truncate">Tool change · {changeHow.short}</span>
           </div>
         )}
-        <div className="rounded border p-1 space-y-0.5" style={bandStyle(run.toolId, tools, darkMode)}>
+        <div className="relative rounded-lg bg-raised border border-subtle pl-2 pr-1 py-1 overflow-hidden">
+          <span className="absolute left-0 top-0 bottom-0 w-[3px]" style={{ background: hueOf(run.toolId) }} />
           {/* The run header drags the whole block — moving a tool's worth of work is the
               common case, and doing it row by row would pass through orders with MORE
               tool changes than either end state. */}
           <div onMouseDown={beginDrag(grabIds, sheet)}
             onMouseEnter={() => hover(rowIds)} onMouseLeave={() => hover([])}
             title={`${toolLabel(run.toolId, tool)} — drag to move ${n === 0 ? 'the 3D profile it roughs for' : `all ${n} operation${n === 1 ? '' : 's'}`}`}
-            className="group/run flex items-center gap-1 h-6 px-0.5 cursor-grab active:cursor-grabbing">
-            <GripVertical size={12} className="flex-shrink-0 opacity-50" />
-            <span className="flex-1 min-w-0 truncate text-[12px] font-semibold text-secondary">
-              {toolLabel(run.toolId, tool)}
+            className="group/run flex items-center gap-1.5 h-8 pl-1.5 pr-0.5 cursor-grab active:cursor-grabbing">
+            <span className="flex-1 min-w-0 truncate text-body">
+              <span className="font-semibold text-primary">{run.toolId === GCODE_IMPORT_TOOL_ID ? 'Imported G-code' : tool?.name ?? 'Unknown tool'}</span>
+              {tool && <span className="ml-1.5 font-mono text-label text-tertiary">Ø{tool.diameterMM}</span>}
             </span>
             {n > 0 && <span className="hidden group-hover/run:flex items-center gap-1.5 mr-1.5">
               {/* One event for the whole run rather than one per operation. */}
@@ -540,9 +546,9 @@ export default function ToolpathsPanel() {
               <Trash2 size={15} />
             </RowButton>}
             {runTimeS > 0 && (
-              <span className={`flex-shrink-0 text-[11px] tabular-nums text-right font-medium text-secondary ${n > 0 ? 'group-hover/run:hidden' : ''}`}
+              <span className={cx('flex-shrink-0 font-mono text-[12px] tabular text-secondary pr-1.5', n > 0 && 'group-hover/run:hidden')}
                 title={`${fmtDuration(runTimeS)} on this tool — ${pct(runTimeS / totalTimeS)} of the program`}>
-                {fmtDurationShort(runTimeS)}<span className="inline-block w-9 text-tertiary">{pct(runTimeS / totalTimeS)}</span>
+                {fmtMinSec(runTimeS)}
               </span>
             )}
           </div>
@@ -553,44 +559,36 @@ export default function ToolpathsPanel() {
               timeS={rowTimeOf(row)}
               share={shareOf(row)}
               onGrab={beginDrag([row.op.id], sheet)}
-              onHover={hover} />
+              onHover={hover}
+              summary={opSummary(row.op, ctx)}
+              tool={tools.find((t) => t.id === row.op.toolId)} />
           ))}
         </div>
       </div>
     )
   })
 
+  const changeHow = toolChangeHow(toolChangeGcode)
+  const toolCount = new Set(operations.filter((o) => o.toolId !== GCODE_IMPORT_TOOL_ID).map((o) => o.toolId)).size
+  const checks = orderChecks(operations, ctx, toolChanges, staleCount)
+
   return (
     <div className="flex flex-col h-full min-h-0 select-none">
-      {/* The program at a glance: what it costs in tool changes and time, and the one
-          action that cuts tool changes. */}
-      <div className="sticky top-0 z-20 flex items-center gap-2 px-3 py-1.5 border-b border-default bg-raised text-[12px] text-secondary flex-shrink-0">
-        <span className="font-mono" title={`${operations.length} operations, ${toolChanges} tool change${toolChanges === 1 ? '' : 's'}`
-          + (foldered ? ` over ${sheets.length} sheets` : '')
-          + (totalTimeS > 0 ? `\n${fmtDuration(totalTimeS)} to run the program (no time for tool changes)` : '')}>
-          {operations.length} op{operations.length === 1 ? '' : 's'} · {toolChanges} TC
-          {totalTimeS > 0 && <> · <span className="text-primary">{fmtDuration(totalTimeS)}</span></>}
-        </span>
-        {staleCount > 0 && (
-          <span className="flex items-center gap-1 text-warn"
-            title={`${staleCount} operation${staleCount === 1 ? '' : 's'} need regenerating`}>
-            <AlertCircle size={12} />{staleCount}
-          </span>
-        )}
-        <span className="flex-1" />
-        {/* Explicit, undoable regroup — one op.reorder event. */}
-        {savedChanges > 0 && (
-          <button
-            onClick={() => { if (!sameOrder(grouped, operations)) useToolpathStore.getState().reorderOperations(grouped) }}
-            title={`Group each tool's operations together — ${toolChanges} tool change${toolChanges === 1 ? '' : 's'} becomes ${groupedChanges}`}
-            className="flex items-center gap-1 px-1.5 py-0.5 rounded text-orange-600 dark:text-orange-400 border border-orange-500/40 hover:bg-orange-500/10">
-            <Combine size={12} />Group by tool −{savedChanges} TC
-          </button>
-        )}
-      </div>
+      <ProgramHeader ops={operations.length} tools={toolCount} stale={staleCount} />
+      {/* What grouping would save: explicit and undoable, one op.reorder event. */}
+      {savedChanges > 0 && (
+        <button
+          onClick={() => { if (!sameOrder(grouped, operations)) useToolpathStore.getState().reorderOperations(grouped) }}
+          title={`Group each tool's operations together — ${toolChanges} tool change${toolChanges === 1 ? '' : 's'} becomes ${groupedChanges}`}
+          className="mx-3 mb-2 flex items-center gap-2 h-8 px-2.5 rounded-md border border-default bg-raised text-label text-primary hover:bg-hover flex-shrink-0">
+          <Combine size={14} className="text-icon" />
+          <span className="flex-1 text-left">Group by tool</span>
+          <span className="font-mono text-tertiary">−{savedChanges} tool change{savedChanges === 1 ? '' : 's'}</span>
+        </button>
+      )}
 
       <div ref={listRef} onMouseLeave={() => hover([])}
-        className="relative flex-1 min-h-0 overflow-y-auto px-2 py-2 space-y-1">
+        className="relative flex-1 min-h-0 overflow-y-auto px-3 pb-3 space-y-1">
         {/* Drop indicator — absolutely positioned so inserting it never reflows the rows
             out from under the pointer mid-drag. */}
         {dropY !== null && (
@@ -632,7 +630,7 @@ export default function ToolpathsPanel() {
                   </span>
                   {sheetTimeS > 0 && (
                     <span className="flex-shrink-0 text-[11px] tabular-nums text-right font-medium text-secondary group-hover/sheet:hidden">
-                      {fmtDurationShort(sheetTimeS)}<span className="inline-block w-9 text-tertiary">{pct(sheetTimeS / totalTimeS)}</span>
+                      {fmtMinSec(sheetTimeS)}
                     </span>
                   )}
                 </div>
@@ -640,7 +638,79 @@ export default function ToolpathsPanel() {
               </div>
             )
           })}
+        <div className="pt-1"><AddOperation /></div>
+        <OrderChecks checks={checks} />
       </div>
+      <ProgramSummary cutS={runTimes.cutS} rapidS={runTimes.rapidS} totalS={totalTimeS}
+        toolChanges={toolChanges} manual={changeHow.manual} />
+    </div>
+  )
+}
+
+function ProgramHeader({ ops, tools, stale = 0 }: { ops: number; tools: number; stale?: number }) {
+  return (
+    <div className="flex items-start gap-2 px-4 pt-3.5 pb-3 flex-shrink-0">
+      <div className="flex-1 min-w-0">
+        <div className="text-title font-semibold text-primary">Program</div>
+        <div className="text-label text-tertiary">
+          {ops} operation{ops === 1 ? '' : 's'} · {tools} tool{tools === 1 ? '' : 's'}
+          {stale > 0 && <span className="ml-1.5 text-warn" title={`${stale} operation${stale === 1 ? '' : 's'} need regenerating`}>· {stale} out of date</span>}
+        </div>
+      </div>
+      {ops > 0 && (
+        <Button size="sm" icon={<RefreshCw size={14} />} onClick={() => regenerateAll()}
+          title="Regenerate every toolpath from its current settings">
+          Regenerate all
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function AddOperation() {
+  return (
+    <Menu className="w-full" buttonClassName="w-full h-9 justify-center rounded-lg border border-dashed border-default text-label text-secondary hover:text-primary"
+      trigger={<><Plus size={14} className="text-icon" />Add operation</>}
+      items={ADD_TOOLPATHS.map(([t, l]) => ({
+        label: l, icon: <OpGlyph type={t} color={opColor({ type: t })} size={12} />, onSelect: () => openForm(t),
+      }))} />
+  )
+}
+
+function OrderChecks({ checks }: { checks: { level: 'ok' | 'warn'; text: string }[] }) {
+  if (checks.length === 0) return null
+  return (
+    <div className="mt-2 rounded-lg border border-subtle bg-raised px-3 py-2.5 space-y-1.5">
+      <div className="text-section uppercase text-tertiary">Order checks</div>
+      {checks.map((c, i) => (
+        <div key={i} className="flex items-start gap-2 text-label text-secondary">
+          {c.level === 'ok'
+            ? <CircleCheck size={14} className="flex-shrink-0 mt-px text-ok" />
+            : <TriangleAlert size={14} className="flex-shrink-0 mt-px text-warn" />}
+          <span>{c.text}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ProgramSummary({ cutS, rapidS, totalS, toolChanges, manual }: {
+  cutS: number; rapidS: number; totalS: number; toolChanges: number; manual: boolean
+}) {
+  const row = (label: string, value: string, strong = false) => (
+    <div className="flex items-center justify-between">
+      <span className={strong ? 'text-body font-semibold text-primary' : 'text-label text-secondary'}>{label}</span>
+      <span className={cx('font-mono tabular', strong ? 'text-[13px] font-semibold text-primary' : 'text-[12px] text-secondary')}>{value}</span>
+    </div>
+  )
+  return (
+    <div className="flex-shrink-0 border-t border-subtle px-4 py-3 space-y-1.5"
+      title="Timed by the machine's planner (Machine Motion settings); no time for tool changes">
+      {row('Cutting', fmtMinSec(cutS))}
+      {row('Rapids', fmtMinSec(rapidS))}
+      {row('Tool changes', `${toolChanges}${toolChanges > 0 ? ` · ${manual ? 'manual' : 'automatic'}` : ''}`)}
+      <div className="h-px bg-subtle my-1" />
+      {row('Estimated total', fmtMinSec(totalS), true)}
     </div>
   )
 }

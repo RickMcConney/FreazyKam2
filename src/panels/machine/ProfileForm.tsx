@@ -1,6 +1,7 @@
 // ─── Profile form ─────────────────────────────────────────────────────────────
 import { FormShell, ToolSelector, ToggleRow, DepthRow, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList } from './shared'
 import { reviseBatch } from './reviseBatch'
+import { ProfileTabs } from './ProfileTabs'
 import { useRegionPicking } from './useRegionPicking'
 import { skipOpenPaths, skippedOpenMsg } from './containment'
 import { outermostPaths } from './selectionKinds'
@@ -254,6 +255,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
         <p className="text-label text-tertiary normal-case">{taperHint}</p>
       )}
       <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
+      <ProfileTabs paths={selectedPaths} ownOpIds={editBatch.map((o) => o.id)} />
       {/* Hidden for centerline: there is no side for stock to be left on, and a field that
           silently does nothing is worse than an absent one. */}
       {canShare && (

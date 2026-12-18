@@ -7,7 +7,7 @@ import { Plus, SlidersHorizontal, Timer, Wrench, Type, PenTool, Shapes, Settings
 import { useWorkpieceStore, MATERIAL_INFO, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore, pathIdsOf, type AnyOperation } from '../store/toolpathStore'
-import { useToolStore, type Tool } from '../store/toolStore'
+import { useToolStore } from '../store/toolStore'
 import { useTabStore } from '../store/tabStore'
 import { useConstraintsStore } from '../store/constraintsStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
@@ -16,10 +16,11 @@ import { toolRuns } from '../panels/operationsOrder'
 import PathsPanel from '../panels/PathsPanel'
 import { buildChips, activateChip, chipDeleter, type ObjectChip } from '../panels/TimelinePanel'
 import { opColor, MATERIAL_COLORS } from '../colors'
-import { OP_TYPE_LABEL, openOperation } from './OpTags'
+import { openOperation } from './OpTags'
 import { useOpRunTimes } from './useOpRunTimes'
 import { usePreflight } from './usePreflight'
-import { fmtMinSec } from './format'
+import { fmtMinSec, compactOpName } from './format'
+import { toolHues } from './toolHue'
 import { Menu, cx } from '../ui'
 import { helpAttr } from '../help/helpTopics'
 
@@ -35,10 +36,6 @@ const swatchOf = (m: Material) => {
   const c = MATERIAL_COLORS[m].light
   return `linear-gradient(${c}, color-mix(in srgb, ${c} 78%, black))`
 }
-
-// A hue per tool, so a band can be told from the next one at a glance. The program's tools
-// in the order they first run; muted so they never read as an operation's colour.
-const TOOL_HUES = ['#8B9CF7', '#5FC7A2', '#E2B25C', '#D98BC9', '#6FB7E0', '#C9A27A']
 
 /** A length without its unit and without trailing zeros: 100, 3.5, 0.25. */
 const num = (mm: number, u: 'mm' | 'in') => String(Number(lenValue(mm, u, 2)))
@@ -136,16 +133,6 @@ function Objects() {
   )
 }
 
-/** "Fluting: Rosette (1/4" End mill)" → "Fluting · Rosette": the band already names the tool. */
-function compactOpName(op: AnyOperation, tool: Tool | undefined): string {
-  let name = op.name
-  if (tool) name = name.replace(` (${tool.name})`, '')
-  const label = OP_TYPE_LABEL[op.type] ?? op.type
-  const m = /^([^:]+):\s*(.+)$/.exec(name)
-  if (m) return `${m[1]} · ${m[2]}`
-  return name.startsWith(label) ? name : `${label} · ${name}`
-}
-
 function ProgramRow({ op, time, selected, stage }: { op: AnyOperation; time?: number; selected: boolean; stage?: 'rough' | 'finish' }) {
   const tool = useToolStore((s) => s.tools.find((t) => t.id === op.toolId))
   return (
@@ -180,11 +167,7 @@ function Program() {
   const times = useOpRunTimes(operations, tools)
   const runs = useMemo(() => toolRuns(operations), [operations])
   const toolsById = useMemo(() => new Map(tools.map((t) => [t.id, t])), [tools])
-  const hueOf = useMemo(() => {
-    const order: string[] = []
-    for (const r of runs) if (!order.includes(r.toolId)) order.push(r.toolId)
-    return (id: string) => TOOL_HUES[order.indexOf(id) % TOOL_HUES.length]
-  }, [runs])
+  const hueOf = useMemo(() => toolHues(operations), [operations])
   const units = useWorkpieceStore((s) => s.units)
   const selected = new Set(selectedIds)
   const toolCount = new Set(runs.map((r) => r.toolId)).size

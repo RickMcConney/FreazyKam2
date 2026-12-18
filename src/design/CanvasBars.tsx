@@ -138,6 +138,9 @@ const MORE: [string, string][] = [
   ['fluting', 'Fluting'], ['doublesided', 'Double-Sided'], ['tiling', 'Tiling'],
 ]
 
+/** Every toolpath the app can add, dock order then More: also the Program panel's Add operation. */
+export const ADD_TOOLPATHS: [string, string][] = [...DOCK.map(([t, l]) => [t, l] as [string, string]), ...MORE]
+
 function DockItem({ type, label, help }: { type: string; label: string; help: HelpTopic }) {
   const active = useUIStore((s) => s.openFormId === type)
   const color = opColor({ type })

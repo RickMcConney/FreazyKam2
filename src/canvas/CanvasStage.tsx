@@ -61,6 +61,7 @@ import { useSelectionInfo } from './useSelectionInfo'
 import { useShapeDraw } from './useShapeDraw'
 import { useTouchInput } from './useTouchInput'
 import { CanvasControls, CanvasBottomBars } from '../design/CanvasBars'
+import { ToolpathFilters, CutOrderBar } from '../design/ToolpathsBars'
 import { useTransformGestures } from './useTransformGestures'
 import { screenToCNC } from './viewport'
 
@@ -95,6 +96,7 @@ export default function CanvasStage() {
   const selectPath = usePathsStore((s) => s.selectPath)
   const inSimulate = useUIStore((s) => s.step === 'simulate')
   const inDesign = useUIStore((s) => s.step === 'design')
+  const inToolpaths = useUIStore((s) => s.step === 'toolpaths')
   const nodeEditPathId = useUIStore((s) => s.nodeEditPathId)
   // A running mesh animation draws the whole group itself, in mesh, so the
   // group's own paths step aside for it — an escapement's wheel and anchor, or a
@@ -824,8 +826,9 @@ useNudge(gesture)
 
       {inSimulate && <SimulationPlayer />}
 
-      {!inSimulate && <CanvasControls />}
+      {inDesign && <CanvasControls />}
       {inDesign && <CanvasBottomBars />}
+      {inToolpaths && <><ToolpathFilters /><CutOrderBar /></>}
       <ZoomControls zoomBy={zoomBy} fitToWorkpiece={fitToWorkpiece} zoomToActualSize={zoomToActualSize} realPx={realPx} />
     </div>
   )

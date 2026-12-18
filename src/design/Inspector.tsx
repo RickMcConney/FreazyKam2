@@ -7,7 +7,7 @@
 //   5. Properties of the selection
 //   6. the options of the drawing tool in use (pen curve, next shape, next text)
 //   7. an empty state that says what to do
-import { X, MousePointer2 } from 'lucide-react'
+import { X, MousePointer2, Route } from 'lucide-react'
 import { useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import MachinePanel from '../panels/MachinePanel'
@@ -46,6 +46,21 @@ function EmptyState() {
   )
 }
 
+// 02 Toolpaths: the inspector is the operation editor, so with no form open it says how to get one.
+function NoOperation() {
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center gap-3 px-8 text-center">
+      <span className="w-10 h-10 rounded-lg bg-raised border border-subtle flex items-center justify-center text-icon">
+        <Route size={16} />
+      </span>
+      <p className="text-body text-secondary">No operation open</p>
+      <p className="text-label text-tertiary">
+        Click an operation in the Program, or on the Cut order bar, to edit it here.
+      </p>
+    </div>
+  )
+}
+
 export default function Inspector() {
   const formActive = useUIStore((s) => s.machineFormActive)
   const setupOpen = useUIStore((s) => s.setupPanelOpen)
@@ -67,6 +82,7 @@ export default function Inspector() {
       <div className="flex-1 overflow-y-auto"><WorkpiecePanel /></div>
     </div>
   )
+  else if (step === 'toolpaths') body = <NoOperation />
   else if (clockOpen) body = <ClockPanel />
   else if (shapesOpen) body = <ShapePanel fill />
   else if (activeTool === 'constrain' || focusConstraintId) body = (

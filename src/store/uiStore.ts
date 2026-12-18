@@ -42,6 +42,17 @@ export type PenNode = {
   corner?: boolean
 }
 
+/** The Toolpaths step's canvas filters: which operations are drawn at full strength, and
+ *  what is drawn with them. Design always draws everything, with rapids, as before. */
+export interface ToolpathView {
+  scope: 'all' | 'tool' | 'selected'
+  rapids: boolean
+  /** The cut's full width, at the tool's diameter. */
+  width: boolean
+  /** Arrows along each cut, the way the tool travels. */
+  direction: boolean
+}
+
 interface UIState {
   sidebarTab: SidebarTab
   step: Step
@@ -135,6 +146,9 @@ interface UIState {
   openFormId: string | null
   /** The operation the open form edits (MachinePanel publishes it), for the inspector's read-outs. */
   editOpId: string | null
+  /** How the Toolpaths step draws the program (its canvas filter bar). View state only. */
+  tpView: ToolpathView
+  setTpView: (patch: Partial<ToolpathView>) => void
   /** The export review (preflight) dialog: the top bar's Export and the preflight line open it. */
   exportOpen: boolean
   setExportOpen: (open: boolean) => void
@@ -354,6 +368,8 @@ export const useUIStore = create<UIState>()(
   shapesPicker: 'shapes',
   openFormId: null,
   editOpId: null,
+  tpView: { scope: 'all', rapids: true, width: false, direction: false },
+  setTpView: (patch) => set((st) => ({ tpView: { ...st.tpView, ...patch } })),
   exportOpen: false,
   setExportOpen: (open) => set({ exportOpen: open }),
   clockPanelOpen: false,

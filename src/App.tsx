@@ -94,7 +94,7 @@ function LeftColumn() {
   const column = 'w-[304px] flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
   if (step === 'machine') return <aside className={column} aria-label="Files"><SdCardPanel /></aside>
   if (step === 'simulate') return hasGcode ? <aside className={column} aria-label="G-code"><GcodeViewer fill /></aside> : null
-  if (step === 'toolpaths') return <aside className={column} aria-label="Program" {...helpAttr('toolpaths-list')}><ToolpathsPanel /></aside>
+  if (step === 'toolpaths') return <aside className={column.replace('w-[304px]', 'w-[384px]')} aria-label="Program" {...helpAttr('toolpaths-list')}><ToolpathsPanel /></aside>
   return (
     <>
       <ToolRail />
