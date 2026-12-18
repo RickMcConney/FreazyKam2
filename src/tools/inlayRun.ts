@@ -13,7 +13,7 @@ import { useWorkpieceStore } from '../store/workpieceStore'
 import { isWorkCancelled } from '../workers/workerClient'
 import { generateOperation, showGenNotes } from '../cam/opJob'
 import { seedStepDownMM } from '../cam/feeds'
-import { includedAngleDeg, isVCutter, interiorPoint, pointInPolygon } from '../cam/geom'
+import { includedAngleDeg, interiorPoint, pointInPolygon } from '../cam/geom'
 import { getMultiBBox } from '../canvas/selectionUtils'
 import { plugCutoutD, cutoutIsOwnOutline, type FloorStrategy } from '../cam/inlay'
 import { flattenPath, signedArea } from '../cam/pathFlattener'
@@ -232,7 +232,7 @@ export function runInlayGenerate(args: InlayRunArgs): Promise<void> {
         toolId: pocketTool.id, pathId: id, side: 'outside' as const,
         depthMM: thicknessMM > 0 ? thicknessMM : form.pocketDepthMM,
         stepDownMM: seedStepDownMM(pocketTool), stepDownManual: false,
-        direction: 'climb' as const, rampIn: false, allowanceMM: 0, cornerToleranceMM: 0,
+        direction: 'climb' as const, rampIn: form.rampIn, allowanceMM: 0, cornerToleranceMM: 0,
         startFrom: { mode: 'stock' as const },
       }))) : []
       const existing = useToolpathStore.getState().operations
@@ -348,15 +348,12 @@ export function runInlayGenerate(args: InlayRunArgs): Promise<void> {
 
     // For new ops: create all first-phase ops first, then all second-phase ops, so
     // the operations list naturally orders roughing before finishing.
-    // Female (any): endmill (roughing pocket) first, vbit/finish (walls) second.
-    // Male V-bit: vbit (bevel profile) first, endmill (release cut) second.
-    // Male endmill-only: endmill (roughing release) first, vbit/finish (release) second.
+    // Both halves the same: the end mill clears, then the finishing tool cuts the walls with
+    // air beside it. A plug's V-bit used to go first, in solid wood, from when the end mill's
+    // pass was what freed the plug; the cut-out Profile does that now, after both.
     const role = form.role
-    const isEndmillOnly = !vbitTool || !isVCutter(vbitTool)
-    const firstPhase  = (role === 'female' || isEndmillOnly) ? 'endmill' : 'vbit'   as 'vbit' | 'endmill'
-    const secondPhase = (role === 'female' || isEndmillOnly) ? 'vbit'    : 'endmill' as 'vbit' | 'endmill'
-    const firstToolId  = firstPhase  === 'vbit' ? form.vbitToolId : form.pocketToolId
-    const secondToolId = secondPhase === 'vbit' ? form.vbitToolId : form.pocketToolId
+    const firstPhase = 'endmill', secondPhase = 'vbit'
+    const firstToolId = form.pocketToolId, secondToolId = form.vbitToolId
     const roleLabel = role === 'female' ? 'Female' : 'Male'
     const phaseLabel = (phase: 'vbit' | 'endmill') => phase === 'vbit' ? 'V-bit' : 'End Mill'
 

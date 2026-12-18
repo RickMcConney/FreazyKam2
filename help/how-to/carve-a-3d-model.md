@@ -10,11 +10,13 @@
    | Field | Value |
    |---|---|
    | Model | your STL (listed under *STL*) |
-   | Roughing Tool | A bigger ball nose, a bull nose or an end mill (optional) |
-   | Finishing Tool | Ball nose, bull nose or taper |
-   | Finishing Stepover (XY) | 10–20 % for a good finish |
-   | Finishing Strategy | **Raster** (or **Waterline**) |
    | Max Depth | How deep it may go |
+   | Roughing | A bigger ball nose, a bull nose or an end mill (optional) |
+   | Finishing | Ball nose, bull nose or taper |
+   | Finishing: Strategy | **Raster** (or **Waterline**) |
+   | Finishing: Stepover (XY) | 10–20 % for a good finish |
+
+   Click the list of values under a tool to change its settings.
 
 6. Click **Generate Toolpath**.
 7. Simulate in **3D View** before cutting.

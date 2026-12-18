@@ -1,3 +1,4 @@
+import { GeometryTooSmallError } from './errors'
 import type { HoleSpec } from './drill'
 import { perfLog } from '../debug'
 import { runInWorkerFor, WORK_CANCELLED } from '../workers/workerClient'
@@ -204,19 +205,43 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       const p = paths.find((x) => x.id === id)
       return p ? [p.d] : []
     })
-    const pocket = await runInWorkerFor(opId, 'generatePocket', boundary.d, tool, {
-      strategy: op.strategy ?? 'raster',
-      depthMM: op.depthMM,
-      stepDownMM: stepDown(tool, op.stepDownMM, op.depthMM, pocketEngagementFraction(op.strategy, op.stepoverPercent), op.stepDownManual),
-      stepoverPercent: op.stepoverPercent, direction: forSpindle(op.direction, spindleReversed),
-      islandDs, angle: op.passAngleDeg, autoAngle: op.autoAngle, startNear: op.entryHint, rampIn: op.rampIn,
-      finishAllowanceMM: op.allowanceMM,
-      startZMM,
-      safeHeightMM,
-      ...(overrides.forceStrategy ? { forceStrategy: true } : {}),
-    })
-    setSegments(opId, pocket.segments, builtWith)
-    notes.push(...pocket.notes)
+    const { finishing } = op
+    if (finishing && op.finishHalf) {
+      // THE FINISHING HALF: its own tool over what the clearing half leaves. Both halves read
+      // the same settings, so they agree about the stock between them.
+      const clearTool = tools.find((t) => t.id === finishing.clearToolId)
+      if (!clearTool) throw new Error('Clearing tool not found')
+      const result = await runInWorkerFor(opId, 'generatePocketFinish', boundary.d, tool, clearTool, {
+        depthMM: op.depthMM, islandDs, finishAllowanceMM: op.allowanceMM,
+        wallStockMM: finishing.wallStockMM, floorStockMM: finishing.floorStockMM, floor: finishing.floor,
+        strategy: finishing.strategy,
+        stepDownMM: stepDown(tool, finishing.stepDownMM, op.depthMM, pocketEngagementFraction(finishing.strategy, finishing.stepoverPercent), finishing.stepDownManual),
+        stepoverPercent: finishing.stepoverPercent, direction: forSpindle(op.direction, spindleReversed),
+        rampIn: op.rampIn, springPass: finishing.springPass, startZMM, safeHeightMM,
+      })
+      setSegments(opId, result.segments, builtWith)
+      notes.push(...result.notes)
+    } else {
+      const job = runInWorkerFor(opId, 'generatePocket', boundary.d, tool, {
+        strategy: op.strategy ?? 'raster',
+        // Short of the floor by what the finishing half takes off it.
+        depthMM: op.depthMM - (finishing?.floor ? Math.min(finishing.floorStockMM, op.depthMM) : 0),
+        stepDownMM: stepDown(tool, op.stepDownMM, op.depthMM, pocketEngagementFraction(op.strategy, op.stepoverPercent), op.stepDownManual),
+        stepoverPercent: op.stepoverPercent, direction: forSpindle(op.direction, spindleReversed),
+        islandDs, angle: op.passAngleDeg, autoAngle: op.autoAngle, startNear: op.entryHint, rampIn: op.rampIn,
+        finishAllowanceMM: finishing ? (op.allowanceMM ?? 0) + finishing.wallStockMM : op.allowanceMM,
+        startZMM,
+        safeHeightMM,
+        ...(overrides.forceStrategy ? { forceStrategy: true } : {}),
+      })
+      // Nowhere the clearing tool fits is not a failure when a smaller one follows: that one
+      // cuts all of it, and this half is empty (`nothingToCut`).
+      const pocket = finishing
+        ? await job.catch((e: unknown) => { if (e instanceof GeometryTooSmallError) return { segments: [], notes: [] }; throw e })
+        : await job
+      setSegments(opId, pocket.segments, builtWith)
+      notes.push(...pocket.notes)
+    }
 
   } else if (op.type === 'drill') {
     // Both modes re-read their holes from the source path when they have one, so a

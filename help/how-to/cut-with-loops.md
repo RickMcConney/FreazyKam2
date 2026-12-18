@@ -10,10 +10,10 @@ in hard material, on a light machine, or for a deep cut that would be too much i
 4. Set **Cut Side**: **Outside** for a part, **Inside** for a hole, **Centerline** for a
    slot (see [Cut a slot](cut-a-slot.md)).
 5. Set **Depth**.
-6. Set **Loop Amplitude** (how far the loops swing) and **Step / Loop** (how far each loop
+6. Set **Amplitude** (how far the loops swing) and **Step / Loop** (how far each loop
    moves on). The line under them says how wide the loops cut and how far each one moves,
    as a share of the tool's width.
-7. Tick **Finishing pass** for a clean wall.
+7. Tick **Finishing Pass** for a clean wall.
 8. Click **Generate Toolpath**.
 
 ![The Trochoidal form and its toolpath round a hexagon](../../docs/images/05-trochoidal-form.png)

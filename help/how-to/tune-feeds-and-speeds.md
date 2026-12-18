@@ -2,8 +2,8 @@
 
 The app works out feeds and speeds for you. Tell it about your machine once.
 
-1. Click **Setup** and scroll to the bottom.
-2. Leave **Auto Feeds & Speeds** on.
+1. Click **Setup**.
+2. Open **Feeds & Speeds** and leave **Auto Feeds & Speeds** on.
 3. Set **Machine Rigidity** honestly:
 
    | Setting | Machine |
@@ -20,7 +20,7 @@ The app works out feeds and speeds for you. Tell it about your machine once.
    manual's chart. For a dial router, the app shows the **dial number** to set.
 5. Set **Min Spindle** and **Max Spindle** to your spindle's real range. A dial router fills
    them in from its dial 1 and dial 6 speeds; lower the max if you don't want it run flat out.
-6. Under **Machine Motion**, set **Max Feed Rate** to the fastest your machine moves without
+6. Open **Machine Motion** and set **Max Feed Rate** to the fastest your machine moves without
    losing steps.
 
 ## Check the result

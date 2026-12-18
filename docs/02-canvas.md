@@ -355,6 +355,7 @@ than undoing and redoing.
 | Tool | Does | Needs |
 |---|---|---|
 | **Boolean** | Union, intersect, subtract | Two or more overlapping paths |
+| **Weld** | Joins the ends of open paths into closed shapes, which replace them. Not re-editable: undo to change it | One or more open paths |
 | **Offset** | Grows or shrinks a path by a distance, with round, miter or square corners | One or more paths |
 | **Pattern** | Linear grid or circular array | One path or group |
 | **Tabs** | Holding tabs on a profile cut — covered in [chapter 5](05-pockets.md#holding-tabs) | An existing profile operation |

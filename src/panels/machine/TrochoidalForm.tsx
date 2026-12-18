@@ -1,8 +1,9 @@
 // ─── Trochoidal form ──────────────────────────────────────────────────────────
-import { FormShell, ToolSelector, ToggleRow, DepthRow, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList } from './shared'
+import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, type SectionValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList } from './shared'
 import { reviseBatch } from './reviseBatch'
 import { useRegionPicking } from './useRegionPicking'
 import { skipOpenPaths, skippedOpenMsg } from './containment'
+import { ToolPicker } from './ToolPicker'
 import { useState } from 'react'
 import { useToolStore, type CuttingDirection } from '../../store/toolStore'
 import { useToolpathStore, batchOf, type CutSide, type TrochoidalOperation } from '../../store/toolpathStore'
@@ -107,36 +108,53 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
     }, form)
   }
 
+  const fresh = { ...trochoidalFormDefaults(selectedTool, 0), ...(selectedTool ? trochoidalToolSeeds(selectedTool) : {}) } as TrochoidalFormState
+  const toDefault = defaultsFor<TrochoidalFormState>(form, fresh, up)
+  const autoStepMM = useAutoStepDownMM(selectedTool, form.stepDownMM, form.depthMM,
+    selectedTool ? trochoidalEngagementFraction(selectedTool, form.trochStepMM) : undefined)
+  const mm2 = (v: number) => fmtLen(v, units, 2)
+  // The seeds are rounded to a micron, the very first form's are not.
+  const loopSize = (label: string, k: 'trochRadiusMM' | 'trochStepMM'): SectionValue =>
+    ({ label, value: mm2(form[k]), changed: Math.abs(form[k] - fresh[k]) > 0.001 && toDefault(k, mm2) })
+
   return (
     <FormShell title={editOp ? `Edit Trochoidal${selectedPaths.length > 1 ? ` — ${selectedPaths.length} paths` : ''}` : 'New Trochoidal'} onClose={onClose}>
       {selectedPaths.length === 0 && <NoPathBanner editing={!!editOp} />}
-      <ToolSelector tools={cutters} value={form.toolId} onChange={handleToolChange} />
       <ToggleRow label="Cut Side" options={['inside', 'outside', 'centerline'] as CutSide[]} value={form.side} onChange={(v) => up('side', v)} />
-      <DepthRow depthMM={form.depthMM} stepDownMM={form.stepDownMM}
-        onDepth={(v) => up('depthMM', v)} onStep={(v) => up('stepDownMM', v)}
-        stepManual={form.stepDownManual} onStepManual={(v) => up('stepDownManual', v)}
-        maxDepthMM={selectedTool?.maxDepthMM} tool={selectedTool}
-        engagementFraction={selectedTool ? trochoidalEngagementFraction(selectedTool, form.trochStepMM) : undefined} />
-      <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label htmlFor="troch-loop-amplitude" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Loop Amplitude</label>
-          <LengthInput id="troch-loop-amplitude" valueMM={form.trochRadiusMM} minMM={0.1} stepMM={0.1}
-            onChangeMM={(v) => up('trochRadiusMM', v)} />
+      <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)} maxDepthMM={selectedTool?.maxDepthMM} />
+      <ToolSection id="troch-tool" title="Tool" pickerId="troch-tool-pick"
+        picker={<ToolPicker id="troch-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
+        values={!selectedTool ? [] : [
+          stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
+          { label: 'Ramp In', value: onOff(form.rampIn), changed: toDefault('rampIn', onOff) },
+          loopSize('Amplitude', 'trochRadiusMM'),
+          { label: 'Finishing', value: onOff(form.finishingPass), changed: toDefault('finishingPass', onOff) },
+          loopSize('Step / Loop', 'trochStepMM'),
+          directionValue(form.direction, toDefault('direction', capital)),
+        ]}>
+        <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)}
+          autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label htmlFor="troch-loop-amplitude" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Amplitude</label>
+            <LengthInput id="troch-loop-amplitude" valueMM={form.trochRadiusMM} minMM={0.1} stepMM={0.1}
+              onChangeMM={(v) => up('trochRadiusMM', v)} />
+          </div>
+          <div>
+            <label htmlFor="troch-step-loop" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Step / Loop</label>
+            <LengthInput id="troch-step-loop" valueMM={form.trochStepMM} minMM={0.01} stepMM={0.05}
+              onChangeMM={(v) => up('trochStepMM', v)} />
+          </div>
         </div>
-        <div>
-          <label htmlFor="troch-step-loop" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Step / Loop</label>
-          <LengthInput id="troch-step-loop" valueMM={form.trochStepMM} minMM={0.01} stepMM={0.05}
-            onChangeMM={(v) => up('trochStepMM', v)} />
-        </div>
-      </div>
-      <p className="text-label text-gray-600 dark:text-neutral-400 -mt-1">
-        Cuts {fmtLen(form.trochRadiusMM * 2, units)} wide · {selectedTool ? Math.round(form.trochStepMM / selectedTool.diameterMM * 100) : '—'}% tool dia per loop
-      </p>
-      <CheckRow id="troch-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
-        label="Ramp In" hint="spiral down over 2× dia, 50% feed" />
-      <CheckRow id="troch-finishing" checked={form.finishingPass} onChange={(v) => up('finishingPass', v)}
-        label="Finishing pass" hint="clean sweep after loops" />
+        <p className={`${noteCls} -mt-1`}>
+          Loops cut {fmtLen(form.trochRadiusMM * 2, units)} wide · {selectedTool ? Math.round(form.trochStepMM / selectedTool.diameterMM * 100) : '—'}% tool dia per loop
+        </p>
+        <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
+        <CheckRow id="troch-finishing" checked={form.finishingPass} onChange={(v) => up('finishingPass', v)}
+          label="Finishing Pass" hint="clean sweep after loops" />
+        <CheckRow id="troch-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
+          label="Ramp In" hint="spiral down over 2× dia, 50% feed" />
+      </ToolSection>
       <FormNotice msg={skippedOpenMsg(skippedOpen, `an ${form.side} trochoidal cut`)} />
       <FormError msg={errorMsg} />
       <GenerateBtn

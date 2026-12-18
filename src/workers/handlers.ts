@@ -9,6 +9,7 @@
 import { generateProfile } from '../cam/profile'
 import { generateSharedLineProfile } from '../cam/sharedLineProfile'
 import { generatePocket } from '../cam/pocket'
+import { generatePocketFinish } from '../cam/pocket/finish'
 import { takeNotes, type GenNote } from '../cam/notes'
 import { generateVCarve } from '../cam/vcarve'
 import { generatePhotoVCarve } from '../cam/photoVcarve'
@@ -41,6 +42,8 @@ export const handlers = {
     withNotes(() => generateSharedLineProfile(...args)),
   generatePocket: (...args: Parameters<typeof generatePocket>) =>
     withNotes(() => ({ segments: generatePocket(...args) })),
+  generatePocketFinish: (...args: Parameters<typeof generatePocketFinish>) =>
+    withNotes(() => ({ segments: generatePocketFinish(...args) })),
   generateVCarve: (...args: Parameters<typeof generateVCarve>) =>
     withNotes(async () => ({ segments: await generateVCarve(...args) })),
   generatePhotoVCarve,

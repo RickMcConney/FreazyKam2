@@ -45,6 +45,8 @@ speeds. For a custom router, editing dial 1 or dial 6 updates them too.
 
 ## Setup panel machine fields
 
+Each section lists its values while it is closed. Click its title line to change them.
+
 | Section | Field | Meaning |
 |---|---|---|
 | Feeds & Speeds | Min Spindle · Max Spindle | Spindle range in RPM. Routers bottom out near 10,000. A dial router fills these in from its chart |

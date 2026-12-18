@@ -38,10 +38,10 @@ tool library.
    | Relief Depth | `12` |
    | Boundary | the ellipse |
    | Model Top Below Stock | `0.2` |
-   | Roughing Tool | 6 mm end mill |
-   | Roughing Stepover | `60` % |
-   | Finishing Tool | 1/8" ball nose |
-   | Finishing Stepover (XY) | `20` % |
+   | Roughing | 6 mm end mill |
+   | Roughing: Stepover | `60` % |
+   | Finishing | 1/8" ball nose |
+   | Finishing: Stepover (XY) | `20` % |
    | Angle | `45` |
 
 3. Read the line under **Relief Depth**. It ends with *Background: grey … and below*: those

@@ -2,6 +2,10 @@
 
 Field names are as they appear in each form.
 
+Every form has the same layout: what to cut, then the depth, then a box for each tool. A box
+lists the tool's settings and their values, with any you have changed in blue. Click the list,
+or the box's title line, to edit them; buttons at the top then show each changed setting's default and reset it.
+
 ## Common fields
 
 | Field | Meaning |
@@ -37,12 +41,12 @@ Field names are as they appear in each form.
 
 | Field | Options / meaning |
 |---|---|
-| Tool | End mill, bull nose, ball nose, V-bit, taper |
 | Cut Side | **inside** (hole edge) · **outside** (part edge) · **centerline** (on the line) |
-| Start, Depth, Step Down | See common fields |
-| Direction | climb · conventional |
 | Optimize Path | One routed cut for a whole sheet of parts. Shown when several parts can share it |
 | Bridge Gaps Through Waste | Under Optimize Path. May cut straight across waste between parts, up to a set length, to join toolpaths |
+| Start, Depth | See common fields |
+| Tool | End mill, bull nose, ball nose, V-bit, taper |
+| Step Down, Direction | See common fields |
 | Stock Allowance | −5 to +5 mm. Hidden for centerline |
 | Round Inside Corners | Rounds the path in inside corners so the machine keeps its feed. Hidden for centerline |
 | Ramp In | 2× dia, 50 % feed |
@@ -51,30 +55,41 @@ Field names are as they appear in each form.
 
 | Field | Meaning |
 |---|---|
-| Tool | End mill, bull nose, ball nose |
 | Cut Side | inside · outside · centerline |
-| Depth, Step Down | See common fields |
-| Direction | climb · conventional |
-| Loop Amplitude | How far the loops swing each side |
+| Depth | See common fields |
+| Tool | End mill, bull nose, ball nose |
+| Step Down | See common fields |
+| Amplitude | How far the loops swing each side |
 | Step / Loop | How far each loop moves forward |
+| Direction | climb · conventional |
+| Finishing Pass | Clean sweep after the loops (the two walls, on centerline) |
 | Ramp In | Spiral down over 2× dia, 50 % feed |
-| Finishing pass | Clean sweep after the loops (the two walls, on centerline) |
 
-Slot width (centerline) = 2 × Loop Amplitude + tool diameter.
+Slot width (centerline) = 2 × Amplitude + tool diameter.
 
 ## Pocket
 
 | Field | Options / meaning |
 |---|---|
 | Invert Pocket | Shown for nested shapes. Swaps which area is cleared |
-| Tool | End mill, bull nose, ball nose |
+| Start, Depth | See common fields |
+| Clearing | End mill, bull nose, ball nose |
+| Step Down | See common fields |
 | Strategy | **auto** · raster · contour · morph · adaptive |
-| Start, Depth, Step Down | See common fields |
 | Stepover | % of tool diameter. Called **Engagement** on adaptive |
 | Angle | Raster direction. On auto: tick **Auto (longest passes per area)** to let it choose |
 | Direction | climb · conventional |
 | Stock Allowance | Left on walls; negative grows the pocket |
 | Ramp In | 2× dia, 50 % feed |
+
+**Finishing** (end mill, bull nose, ball nose, **Same tool**, or **None**)
+
+| Field | Meaning |
+|---|---|
+| Step Down, Stepover | The finishing tool's own |
+| Leave on Walls | Stock the clearing tool leaves for it. Default 0.3 mm |
+| Spring Pass | Goes round the walls twice |
+| Finish Floor | Goes over the whole floor too, after **Leave on Floor** (default 0.2 mm), with its own **Floor Strategy** |
 
 A rest-clearing pass always runs before the wall pass. **Alt**-click Generate to force a
 strategy that declined the shape.
@@ -86,8 +101,9 @@ strategy that declined the shape.
 | Mode | **Peck at Points** · **Helical (Circle)** |
 | Drill Points | Peck: centres of the selected circles, or click the canvas to place points |
 | Source Circles | Helical: the selected circular paths, each bored at its own diameter |
+| Start, Depth | See common fields |
 | Tool | Peck: any tool (a drill is best) · Helical: end mill only |
-| Start, Depth, Step Down | See common fields |
+| Step Down | See common fields |
 
 Pick order = drill order. Peck with an end mill, ball nose or taper shows a warning.
 
@@ -95,10 +111,11 @@ Pick order = drill order. Peck with an end mill, ball nose or taper shows a warn
 
 | Field | Meaning |
 |---|---|
+| Depth | See common fields |
 | Tool | End mill only |
+| Step Down | See common fields |
 | Stepover | 10–90 % |
 | Angle | 0–180° |
-| Depth, Step Down | See common fields |
 
 Covers the whole stock. No selection needed.
 
@@ -106,38 +123,49 @@ Covers the whole stock. No selection needed.
 
 | Field | Meaning |
 |---|---|
-| Tool | V-bit, taper |
 | Start | See common fields |
-| Max Depth | Deepest allowed. A limit, not a target. The line under it gives the widest cut |
+| Max Depth | Deepest allowed. A limit, not a target |
+| Clearing | End mill that clears wide areas flat, **Same V-bit**, or **None — centre line only** |
+| Finishing (or Carving) | V-bit, taper. Its settings give the widest cut |
 
 ## Photo V-Carve
 
 | Field | Meaning |
 |---|---|
 | Image | An imported PNG, JPEG or WebP |
-| Tool | V-bit only |
 | Start | See common fields |
-| Angle | Groove direction, 0–180° |
 | Depth at White | Depth for the lightest areas |
 | Depth at Black | Depth for the darkest areas |
-| Line Spacing | Read-only. Equals the deepest groove's width; shows the line count |
+| Tool | V-bit only |
+| Angle | Groove direction, 0–180° |
+| Spacing, Lines | Read-only. Equals the deepest groove's width; shows the line count |
 
 ## Inlay
 
 | Field | Meaning |
 |---|---|
-| Roughing Tool (End Mill) | Clears the bulk |
-| Finishing Tool | V-bit or taper (sloped walls), end mill (flat walls), or **None — roughing only**. Same on both halves |
-| Inlay Depth | Socket depth |
-| Step Down | Roughing depth per pass |
-| Stepover | 10–90 % |
-| Glue Gap | Space left under the plug |
-| Clearance | Slack around the plug, −1 to +1 mm |
-| V-Bit Floor Step | Spacing of the V-bit's passes in corners the end mill can't reach. The note under it gives the height of the ridges left, and warns when they're taller than the glue gap |
-| Generate | **Female** (socket) or **Male** (plug) |
+| Half | **Female (Socket)** or **Male (Plug)** |
 | Invert | Shown for nested designs. Which part is the plug |
-| Ramp In | 2× dia, 50 % feed |
 | Mirror | Male only. Flips the plug for text or non-symmetrical designs |
+| Cut-out Outline | Male only. Draws a path round the plug and profiles it free |
+| Inlay Depth | Socket depth |
+| Glue Gap | Space left under the plug. Warns when the V-bit's ridges are taller |
+| Clearance | Slack around the plug, −1 to +1 mm |
+
+**Clearing** (the end mill that clears the bulk)
+
+| Field | Meaning |
+|---|---|
+| Step Down | Depth per pass |
+| Clearing Strategy | **Auto** · **Raster** · **Contour** |
+| Stepover | 10–90 % |
+| Ramp In | 2× dia, 50 % feed |
+
+**Finishing** (V-bit or taper for sloped, end mill for flat, or **None — clearing tool only**. Same on both halves)
+
+| Field | Meaning |
+|---|---|
+| V-bit Stepover | Female only. Spacing of the V-bit's passes in corners the end mill can't reach, and the height of the ridges they leave |
 
 The button reads **Generate Female Toolpath** or **Generate Male Toolpath**.
 
@@ -167,26 +195,26 @@ over every selected path.
 | Dark is high | Depth map only. Black becomes the top |
 | Boundary | **Model box** · **Stock** · any closed path |
 | Model Top Below Stock | Lowers the whole model |
+| Max Depth | Deepest below stock top |
+| Skip finished top | Leaves a face within the tolerance of the stock top uncut |
+| Ramp In | Both passes enter on a slope, 50 % feed |
 
-**Roughing** (shown once a roughing tool is picked)
+**Roughing** (ball nose, bull nose, end mill, or **None — single pass**)
 
 | Field | Meaning |
 |---|---|
-| Roughing Tool (optional) | Ball nose, bull nose, end mill, or **— None (single-pass) —** |
-| Roughing Stepover | 5–100 % |
-| Roughing Step Down | Depth per level |
-| Roughing Angle | Blank = auto (finishing angle + 90°) |
+| Stepover | 5–100 % |
+| Step Down | Depth per level |
+| Angle | Blank = auto (finishing angle + 90°) |
 | Stock Allowance | Left for finishing, 0–2 mm. Default 0.3 mm |
 
-**Finishing** (labelled without "Finishing" when there's no roughing tool)
+**Finishing** (ball nose, bull nose, taper; called **Carving** when there's no roughing tool)
 
 | Field | Meaning |
 |---|---|
-| Finishing Tool | Ball nose, bull nose, taper |
-| Finishing Stepover (XY) | % of diameter (of the **tip** on a taper) |
-| Finishing Strategy | **Raster** · **Waterline** (depth maps: Raster only) |
+| Stepover (XY) | % of diameter (of the **tip** on a taper) |
+| Strategy | **Raster** · **Waterline** (depth maps: Raster only) |
 | Angle | Raster only. −90° to +90° |
-| Max Depth | Deepest below stock top |
 
 ---
 

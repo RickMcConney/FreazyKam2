@@ -24,6 +24,7 @@ import { addNote } from './notes'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
 import { GridFrame, cellForCount } from './pocket/grid'
+import { ClearanceField } from './pocket/clearance'
 import { inDepthPasses, type DepthPasses } from './depthPasses'
 
 const SCALE = 100 // 1 mm → 100 integer units; gives 0.01 mm precision for JSPoly
@@ -504,6 +505,106 @@ function findBestPaths(segs: Seg[], entrySX = 0, entrySY = 0): TPoint[][] {
 export const __vcarveTraverse = (segs: Seg[], entrySX = 0, entrySY = 0): TPoint[][] =>
   findBestPaths(segs, entrySX, entrySY)
 
+// ─── The medial axis, checked ─────────────────────────────────────────────────
+
+// JSPoly rounds its input to whole units (0.01 mm) and needs outlines that do not touch or
+// cross once rounded. Given one that does it raises no error: it invents points. A wall
+// band's floor outline came out of Clipper as the real ring and two specks 0.005 mm across
+// sharing a vertex with it; rounded, the specks were lines lying over the ring, and the
+// V-bit was sent 257 mm off the stock at full depth. Where a shape stands decides how it
+// rounds, so one copy of a logo in four had it. Hence both halves here:
+//
+//  - the rings are handed over rounded, with repeated points and specks taken out;
+//  - whatever comes back is CHECKED against the walls, and nothing that fails is cut.
+
+/** A ring rounded as JSPoly will round it, without the points that then repeat. */
+function roundedRing(ring: XY[]): XY[] {
+  const out: XY[] = []
+  for (const p of ring) {
+    const x = Math.round(p.x), y = Math.round(p.y)
+    const prev = out[out.length - 1]
+    if (!prev || prev.x !== x || prev.y !== y) out.push({ x, y })
+  }
+  while (out.length > 1 && out[0].x === out[out.length - 1].x && out[0].y === out[out.length - 1].y) out.pop()
+  return out
+}
+
+/** A hole smaller than this encloses nothing a bit could leave standing: 0.05 × 0.05 mm. */
+const SPECK_AREA = (0.05 * SCALE) ** 2
+const ringArea = (r: XY[]) => Math.abs(r.reduce((a, p, i) => {
+  const n = r[(i + 1) % r.length]
+  return a + p.x * n.y - n.x * p.y
+}, 0)) / 2
+
+/** How far a skeleton may stray from its own claim: well over the rounding and the chords of
+ *  its parabolas, well under anything that shows in a cut. */
+const SKELETON_TOL = 0.05 * SCALE
+
+/**
+ * The skeleton segments that are what they say: inside the region, and never nearer a wall
+ * than their radius allows. The second is exact (the radius runs linearly along a segment)
+ * and is what catches a stray — to leave the region it has to cross a wall.
+ */
+function soundSegments(segs: Seg[], outer: XY[], holes: XY[][]): Seg[] {
+  const field = new ClearanceField([outer, ...holes].map((r, i) => ({ pts: r.map((p): Pt2 => [p.x, p.y]), keepInside: i === 0 })))
+  const inside = (p: XY) => field.containsPoint([p.x, p.y])
+  const firm: Seg[] = [], out: Seg[] = []
+  for (const s of segs) {
+    const [a, b] = s.point0.radius <= s.point1.radius ? [s.point0, s.point1] : [s.point1, s.point0]
+    if (!Number.isFinite(a.x + a.y + a.radius + b.x + b.y + b.radius)) continue
+    if (a.radius > SKELETON_TOL) {
+      if (field.isClear([a.x, a.y], [b.x, b.y], a.radius - SKELETON_TOL)) firm.push(s)
+      continue
+    }
+    // Running out to the wall itself (a corner), where the near end has no clearance to
+    // check: the far half has, and the far end has to be inside.
+    const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: (a.radius + b.radius) / 2 }
+    if (b.radius <= SKELETON_TOL
+      ? Math.hypot(b.x - a.x, b.y - a.y) < SCALE
+      : inside(b) && field.isClear([m.x, m.y], [b.x, b.y], Math.max(0, m.r - SKELETON_TOL))) out.push(s)
+  }
+  // A piece that crosses no wall is all on one side of them, so one point speaks for it.
+  for (const piece of connectedComponents(firm)) if (inside(piece[0].point0)) pushAllSegs(out, piece)
+  return out.length === segs.length ? segs : out
+}
+/** Test hook. */
+export const __soundSegments = soundSegments
+const pushAllSegs = (to: Seg[], from: Seg[]) => { for (const s of from) to.push(s) }
+
+// Where the outline sits on the rounding grid is what decides whether it goes wrong, so a
+// second try is the same outline moved by a fraction of a unit (under 0.005 mm).
+const NUDGES: XY[] = [{ x: 0, y: 0 }, { x: 0.37, y: 0.41 }, { x: -0.29, y: 0.23 }, { x: 0.13, y: -0.47 }]
+
+function medialAxis(outer: XY[], holes: XY[][]): Seg[] {
+  let best: Seg[] = [], bestLost = Infinity, error: unknown = null
+  for (const n of NUDGES) {
+    const move = (r: XY[]) => roundedRing(r.map((p) => ({ x: p.x + n.x, y: p.y + n.y })))
+    const o = move(outer)
+    const hs = holes.map(move).filter((h) => h.length >= 3 && ringArea(h) >= SPECK_AREA)
+    if (o.length < 3) continue
+    let segs: Seg[]
+    try {
+      segs = JSPOLY.construct_medial_axis(
+        o, hs,
+        0.1,              // discretize threshold
+        2,                // CENTRAL_ANGLE method
+        7 * Math.PI / 8, // filtering angle (exclude near-tangent edges)
+      )
+    } catch (e) { error = e; continue }
+    const sound = soundSegments(segs, o, hs)
+    const lost = segs.length - sound.length
+    if (segs.length && lost < bestLost) {
+      const back = (p: Seg['point0']) => ({ ...p, x: p.x - n.x, y: p.y - n.y })
+      best = n.x || n.y ? sound.map((s) => ({ point0: back(s.point0), point1: back(s.point1) })) : sound
+      bestLost = lost
+    }
+    if (bestLost === 0) break
+  }
+  if (!best.length && error) throw error
+  if (best.length && bestLost > 0) addNote({ kind: 'region-skipped', short: 'V-carve left out part of an area it could not trace' })
+  return best
+}
+
 // ─── Branch pruning (ported from toolPath.js) ────────────────────────────────
 
 // Removes noisy short branches produced by curve discretization.
@@ -839,13 +940,7 @@ export async function generateVCarve(
 
     let jsSegs: Seg[] = []
     try {
-      jsSegs = JSPOLY.construct_medial_axis(
-        scaledOuter,
-        scaledHoles,
-        0.1,              // discretize threshold
-        2,                // CENTRAL_ANGLE method
-        7 * Math.PI / 8, // filtering angle (exclude near-tangent edges)
-      )
+      jsSegs = medialAxis(scaledOuter, scaledHoles)
     } catch (e) {
       console.error('JSPoly medial axis error:', e)
       skippedRegions++

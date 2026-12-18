@@ -856,7 +856,13 @@ const toolpathCommands: Record<string, Command> = {
     // The form edits every operation one Generate click made, so this does too.
     const batch = batchOf(op, operations)
     // A new tool renames each op that carries the old one's name (toolpathStore.updateOperations).
-    useToolpathStore.getState().updateOperations(batch.map((o) => ({ id: o.id, updates: patch as Partial<AnyOperation> })))
+    useToolpathStore.getState().updateOperations(batch.map((o) => {
+      // A pocket with a finishing tool: these settings are its clearing half's, whose tool the
+      // finishing half has to know but must not take.
+      if (o.type !== 'pocket' || !o.finishing || s.toolId === undefined) return { id: o.id, updates: patch as Partial<AnyOperation> }
+      const { toolId, ...rest } = patch
+      return { id: o.id, updates: { ...rest, ...(o.finishHalf ? {} : { toolId }), finishing: { ...o.finishing, clearToolId: toolId } } as Partial<AnyOperation> }
+    }))
     regenerateMany(useToolpathStore.getState().operations.filter((o) => batch.some((b) => b.id === o.id)))
     await waitForGeneration(GENERATION_WAIT_MS)
     const tools = useToolStore.getState().tools

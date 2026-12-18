@@ -1,5 +1,5 @@
 // ─── V-Carve form ────────────────────────────────────────────────────────────
-import { FormShell, ToolSelector, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList, StepDownField, CheckRow, ToggleRow } from './shared'
+import { FormShell, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList, StepDownField, CheckRow, ToggleRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls } from './shared'
 import { DEFAULT_V_FLOOR_STEP_MM, type FloorStrategy } from '../../cam/inlay'
 import { ToolPicker } from './ToolPicker'
 import { effectiveStepDownMM } from '../../cam/feeds'
@@ -19,7 +19,7 @@ import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from './contai
 import { reviseGroupBatch } from './reviseBatch'
 import { clearingFirst } from '../operationsOrder'
 import { useRegionPicking } from './useRegionPicking'
-import { DEFAULT_CARVE_FINISH_MM, VCARVE_TOOL_TYPES, vcarveFormDefaults, FLOOR_STRATEGIES, FLOOR_STRATEGY_NOTES } from './opDefaults'
+import { DEFAULT_CARVE_FINISH_MM, VCARVE_TOOL_TYPES, vcarveFormDefaults, FLOOR_STRATEGIES, FLOOR_STRATEGY_LABEL, FLOOR_STRATEGY_NOTES } from './opDefaults'
 
 interface VCarveFormState {
   toolId: string
@@ -159,6 +159,11 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
   // bit does not have (a taper's reach is its Max Z, which has its own warning).
   const coneDepthMM = selectedTool?.type === 'vbit' ? selectedTool.diameterMM / 2 / Math.tan((angleDeg / 2) * (Math.PI / 180)) : Infinity
 
+  const tooDeepForCone = !!selectedTool && form.maxDepthMM > coneDepthMM + 1e-3
+  // What a new form starts with, which a closed section marks its values against.
+  const fresh = vcarveFormDefaults(selectedTool, thicknessMM, clearTool)
+  const autoClearStepMM = autoFeedEnabled && clearTool ? effectiveStepDownMM(clearTool, form.stepDownMM, form.maxDepthMM) : null
+
   const autoCarveStepMM = autoFeedEnabled && selectedTool ? effectiveStepDownMM(selectedTool, form.carveStepMM, form.maxDepthMM) : null
   const carvePassCount = zPasses(form.maxDepthMM - (form.carveFinish ? form.carveFinishMM : 0),
     form.carveStepManual ? form.carveStepMM : autoCarveStepMM ?? form.carveStepMM).length + (form.carveFinish ? 1 : 0)
@@ -173,9 +178,11 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
     setForm((f) => ({ ...f, [k]: v }))
   }
 
+  const toDefault = defaultsFor<VCarveFormState>(form, fresh, up)
+
   // How far apart the V-bit's floor passes run, and the ridge that leaves between them —
   // read off the bit's own profile, so a taper's ball tip counts.
-  const vFloorStepField = (what: string) => (
+  const vFloorStepField = () => (
     <div>
       <label htmlFor="vcarve-vfloor-step" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
         V-bit Stepover <span className="text-gray-500 dark:text-neutral-400 normal-case">{fmtLen(form.vFloorStepMM, units, 2)}</span>
@@ -184,8 +191,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
         value={form.vFloorStepMM}
         onChange={(e) => up('vFloorStepMM', parseFloat(e.target.value))} className="w-full" />
       <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
-        The V-bit clears {what} in passes this far apart, leaving ridges
-        {' '}{fmtLen(selectedTool ? toolProfileHeightMM(selectedTool, form.vFloorStepMM / 2) : 0, units, 2)} high. Wider is faster.
+        Leaves ridges {fmtLen(selectedTool ? toolProfileHeightMM(selectedTool, form.vFloorStepMM / 2) : 0, units, 2)} high. Wider is faster but rougher.
       </p>
     </div>
   )
@@ -250,40 +256,10 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
   return (
     <FormShell title={editOp ? `Edit V-Carve${groups.length > 1 ? ` — ${groups.length} paths` : ''}` : 'New V-Carve'} onClose={onClose}>
       {groups.length === 0 && <NoPathBanner editing={!!editOp} closed />}
-      <ToolSelector tools={vbits} value={form.toolId} onChange={handleToolChange} />
-      {(!selectedTool || !isVCutter(selectedTool)) && (
-        <p className="text-label text-amber-600 dark:text-amber-400 flex items-center gap-1">
-          <AlertCircle size={ICON.xs} /> V-Carve requires a V-bit or taper tool.
-        </p>
-      )}
-      {selectedTool && isVCutter(selectedTool) && (
-        <p className="text-label text-gray-600 dark:text-neutral-400">
-          {selectedTool.type === 'taper'
-            ? `Taper: ${selectedTool.vbitAngleDeg ?? 5}° per side, Ø${fmtLen(tipDiaMM, units)} tip (set on tool)`
-            : `V-bit angle: ${angleDeg}° (set on tool)`}
-        </p>
-      )}
-      <div>
-        <label htmlFor="vcarve-clear-tool" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Clearing Tool</label>
-        <ToolPicker id="vcarve-clear-tool" tools={endmills} value={form.clearToolId}
-          onChange={(id) => {
-            const t = tools.find((x) => x.id === id)
-            // A step-down chosen for one cutter is not one for another (src/panels/CLAUDE.md).
-            setForm((f) => ({ ...f, clearToolId: id, ...(t ? { stepDownMM: seedStepDownMM(t), stepDownManual: false } : {}) }))
-          }}
-          none={[
-            { value: NO_CLEAR, label: 'None — centre line only' },
-            { value: CLEAR_SELF, label: 'Same V-bit — no tool change' },
-          ]} />
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
-          {clearTool
-            ? `Flat bottom at Max Depth: the end mill clears anything wider than ${fmtLen(flatWidthMM, units)}, then the V-bit cuts the walls.`
-            : clearSelf
-            ? `Flat bottom at Max Depth: the V-bit cuts the walls, then clears anything wider than ${fmtLen(flatWidthMM, units)} itself. Best for small areas; an end mill is much quicker on large ones.`
-            : `Without one, anything wider than ${fmtLen(flatWidthMM, units)} is carved only along its centre line at Max Depth.`}
-        </p>
-      </div>
-      <StartRow value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
+      {/* What applies to the whole carve, then a box per tool in CUTTING order: the end mill runs
+          first. A box's dropdown is always in view; its settings fold down to a list of their
+          values (ToolSection), explanations inside, warnings outside. */}
+      <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <div>
         <label htmlFor="vcarve-max-depth" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Max Depth</label>
         <LengthInput id="vcarve-max-depth" valueMM={form.maxDepthMM} minMM={0.1} stepMM={0.5}
@@ -295,57 +271,42 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
             Exceeds tool Max Z ({fmtLen(selectedTool.maxDepthMM, units)})
           </p>
         )}
-        {selectedTool && form.maxDepthMM > coneDepthMM + 1e-3 && (
-          <p className="text-label text-amber-600 dark:text-amber-500 flex items-start gap-1 mt-0.5">
-            <AlertCircle size={10} className="shrink-0 mt-0.5" />
-            <span>
-              Deeper than this bit's cone: it is at its full {fmtLen(selectedTool.diameterMM, units)} width
-              {' '}{fmtLen(coneDepthMM, units, 2)} down. Anywhere the carve goes deeper, the walls won't come out
-              as shown. Use {fmtLen(coneDepthMM, units, 2)} or less, or a wider bit.
-            </span>
+        {tooDeepForCone && (
+          <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+            <AlertCircle size={10} className="shrink-0" />
+            Too deep for this bit. Use {fmtLen(coneDepthMM, units, 2)} or less.
           </p>
         )}
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
-          Cuts at most {fmtLen(selectedTool ? 2 * toolRadiusAtHeight(selectedTool, form.maxDepthMM) : 0, units)} wide at full depth.
-        </p>
       </div>
-      {/* The V-bit's own passes; the end mill's step-down is with its other settings below. */}
-      <div>
-        <CheckRow id="vcarve-steps" checked={form.carveSteps} onChange={(v) => up('carveSteps', v)}
-          label="Step Down" hint="carve in several passes" />
-        {form.carveSteps && (
-          <>
-            <StepDownField label="V-bit Step Down" stepDownMM={form.carveStepMM} onStep={(v) => up('carveStepMM', v)} minMM={0.1}
-              autoMM={autoCarveStepMM} manual={form.carveStepManual} onManual={(v) => up('carveStepManual', v)} />
-            <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
-              {carvePassCount > 1
-                ? `Up to ${carvePassCount} passes, for deep carves in hard wood or on a light machine. Each cuts only what the last one left, so shallow parts are cut once.`
-                : 'One pass reaches Max Depth at this step down.'}
-            </p>
-          </>
-        )}
-      </div>
-      <div>
-        <CheckRow id="vcarve-finish-pass" checked={form.carveFinish} onChange={(v) => up('carveFinish', v)}
-          label="Finishing Pass" hint="one last light pass" />
-        {form.carveFinish && (
-          <>
-            <LengthInput id="vcarve-finish-pass-mm" valueMM={form.carveFinishMM} minMM={0.05} maxMM={3} stepMM={0.05}
-              onChangeMM={(v) => up('carveFinishMM', v)} />
-            <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
-              The carve first stops {fmtLen(form.carveFinishMM, units, 2)} short of its depth, leaving
-              {' '}{fmtLen(form.carveFinishMM * Math.sin((angleDeg / 2) * (Math.PI / 180)), units, 2)} on the walls. One
-              pass over the whole shape then takes that off.
-            </p>
-          </>
-        )}
-      </div>
-      {clearSelf && vFloorStepField('the floor')}
-      {clearTool && (
-        <>
+      <ToolSection id="vcarve-clearing" title="Clearing" pickerId="vcarve-clear-tool"
+        picker={<ToolPicker id="vcarve-clear-tool" tools={endmills} value={form.clearToolId}
+          onChange={(id) => {
+            const t = tools.find((x) => x.id === id)
+            // A step-down chosen for one cutter is not one for another (src/panels/CLAUDE.md).
+            setForm((f) => ({ ...f, clearToolId: id, ...(t ? { stepDownMM: seedStepDownMM(t), stepDownManual: false } : {}) }))
+          }}
+          none={[
+            { value: NO_CLEAR, label: 'None — centre line only' },
+            { value: CLEAR_SELF, label: 'Same V-bit — no tool change' },
+          ]} />}
+        values={!clearTool ? [] : [
+          stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoClearStepMM, freshMM: fresh.stepDownMM, units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
+          { label: 'Strategy', value: FLOOR_STRATEGY_LABEL[form.floorStrategy], changed: toDefault('floorStrategy', (v) => FLOOR_STRATEGY_LABEL[v]) },
+          { label: 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
+          { label: 'Ramp In', value: form.rampIn ? 'On' : 'Off', changed: toDefault('rampIn', onOff) },
+        ]}>
+        {clearTool && <>
+          <p className={noteCls}>
+            End mill clears areas wider than {fmtLen(flatWidthMM + clearTool.diameterMM, units)}. The V-bit {form.vFloorClear ? 'does the rest' : 'cuts the walls only'}.
+          </p>
           <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)} minMM={0.1}
-            autoMM={autoFeedEnabled ? effectiveStepDownMM(clearTool, form.stepDownMM, form.maxDepthMM) : null}
+            autoMM={autoClearStepMM}
             manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
+          <div>
+            <ToggleRow label="Clearing Strategy" options={FLOOR_STRATEGIES} value={form.floorStrategy}
+              onChange={(v) => up('floorStrategy', v)} />
+            <p className={`${noteCls} mt-0.5`}>{FLOOR_STRATEGY_NOTES[form.floorStrategy]}</p>
+          </div>
           <div>
             <label htmlFor="vcarve-stepover" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
               Stepover <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.stepoverPercent}%</span>
@@ -353,22 +314,84 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
             <input id="vcarve-stepover" type="range" min={10} max={90} step={5} value={form.stepoverPercent}
               onChange={(e) => up('stepoverPercent', parseInt(e.target.value))} className="w-full" />
           </div>
-          <div>
-            <ToggleRow label="Clearing Strategy" options={FLOOR_STRATEGIES} value={form.floorStrategy}
-              onChange={(v) => up('floorStrategy', v)} />
-            <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">{FLOOR_STRATEGY_NOTES[form.floorStrategy]}</p>
-          </div>
           <CheckRow id="vcarve-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
             label="Ramp In" hint="2× dia, 50% feed" />
-          <CheckRow id="vcarve-vfloor-clear" checked={form.vFloorClear} onChange={(v) => up('vFloorClear', v)}
-            label="Clear Floor with V-bit" />
-          {form.vFloorClear ? vFloorStepField('floor too narrow for the end mill') : (
-            <p className="text-label text-gray-600 dark:text-neutral-400">
-              The V-bit cuts the walls only. Floor narrower than the end mill, and its inside corners, are left standing between them.
+        </>}
+      </ToolSection>
+      <ToolSection id="vcarve-vbit" title={clearTool ? 'Finishing' : 'Carving'} pickerId="vcarve-tool"
+        picker={<>
+          <ToolPicker id="vcarve-tool" tools={vbits} value={form.toolId} onChange={handleToolChange} />
+          {(!selectedTool || !isVCutter(selectedTool)) && (
+            <p className="text-label text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-0.5">
+              <AlertCircle size={ICON.xs} /> V-Carve requires a V-bit or taper tool.
             </p>
           )}
-        </>
-      )}
+        </>}
+        values={!selectedTool || !isVCutter(selectedTool) ? [] : [
+          { label: 'Step Down', value: form.carveSteps ? fmtLen(form.carveStepManual ? form.carveStepMM : autoCarveStepMM ?? form.carveStepMM, units, 2) : 'Off', changed: toDefault('carveSteps', onOff) },
+          { label: 'Finishing', value: form.carveFinish ? fmtLen(form.carveFinishMM, units, 2) : 'Off', changed: toDefault('carveFinish', onOff) },
+          ...(clearSelf || (clearTool && form.vFloorClear)
+            ? [{ label: 'Stepover', value: fmtLen(form.vFloorStepMM, units, 2), changed: toDefault('vFloorStepMM', (v) => fmtLen(v, units, 2)) }] : []),
+          ...(clearTool ? [{ label: 'Clear Floor', value: form.vFloorClear ? 'On' : 'Off', changed: toDefault('vFloorClear', onOff) }] : []),
+          ...(form.carveSteps ? [{ label: 'Passes', value: carvePassCount > 1 ? `Up to ${carvePassCount}` : '1' }] : []),
+        ]}>
+        {selectedTool && <>
+          <p className={noteCls}>
+            {selectedTool.type === 'taper'
+              ? `Taper: ${selectedTool.vbitAngleDeg ?? 5}° per side, Ø${fmtLen(tipDiaMM, units)} tip (set on tool).`
+              : `V-bit angle: ${angleDeg}° (set on tool).`}
+            {' '}Cuts at most {fmtLen(flatWidthMM, units)} wide at full depth.
+            {tooDeepForCone && <>
+              {' '}It is at its full {fmtLen(selectedTool.diameterMM, units)} width {fmtLen(coneDepthMM, units, 2)} down:
+              anywhere the carve goes deeper, the walls won't come out as shown.
+            </>}
+            {clearSelf && ' Clears the whole floor itself, which is slow on large areas.'}
+            {!clearTool && !clearSelf && ` Without a clearing tool, anything wider than ${fmtLen(flatWidthMM, units)} is carved only along its centre line.`}
+          </p>
+          <div>
+            <CheckRow id="vcarve-steps" checked={form.carveSteps} onChange={(v) => up('carveSteps', v)}
+              label="Step Down" hint="carve in several passes" />
+            {form.carveSteps && (
+              <>
+                <StepDownField label="V-bit Step Down" stepDownMM={form.carveStepMM} onStep={(v) => up('carveStepMM', v)} minMM={0.1}
+                  autoMM={autoCarveStepMM} manual={form.carveStepManual} onManual={(v) => up('carveStepManual', v)} />
+                <p className={`${noteCls} mt-0.5`}>
+                  {carvePassCount > 1
+                    ? `Up to ${carvePassCount} passes, for deep carves in hard wood or on a light machine. Each cuts only what the last one left, so shallow parts are cut once.`
+                    : 'One pass reaches Max Depth at this step down.'}
+                </p>
+              </>
+            )}
+          </div>
+          <div>
+            <CheckRow id="vcarve-finish-pass" checked={form.carveFinish} onChange={(v) => up('carveFinish', v)}
+              label="Finishing Pass" hint="one last light pass" />
+            {form.carveFinish && (
+              <>
+                <LengthInput id="vcarve-finish-pass-mm" valueMM={form.carveFinishMM} minMM={0.05} maxMM={3} stepMM={0.05}
+                  onChangeMM={(v) => up('carveFinishMM', v)} />
+                <p className={`${noteCls} mt-0.5`}>
+                  The carve first stops {fmtLen(form.carveFinishMM, units, 2)} short of its depth, leaving
+                  {' '}{fmtLen(form.carveFinishMM * Math.sin((angleDeg / 2) * (Math.PI / 180)), units, 2)} on the walls. One
+                  pass over the whole shape then takes that off.
+                </p>
+              </>
+            )}
+          </div>
+          {clearSelf && vFloorStepField()}
+          {clearTool && (
+            <>
+              <CheckRow id="vcarve-vfloor-clear" checked={form.vFloorClear} onChange={(v) => up('vFloorClear', v)}
+                label="Clear Floor with V-bit" />
+              {form.vFloorClear ? vFloorStepField() : (
+                <p className={noteCls}>
+                  Leaves ridges in narrow areas and inside corners.
+                </p>
+              )}
+            </>
+          )}
+        </>}
+      </ToolSection>
       <FormNotice msg={skippedOpenMsg(skippedOpen, 'a v-carve')} />
       <FormError msg={errorMsg} />
       <GenerateBtn

@@ -1,6 +1,7 @@
+import CloseButton from './CloseButton'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { DraftingCompass, Route, SlidersHorizontal, X } from 'lucide-react'
+import { DraftingCompass, Route, SlidersHorizontal } from 'lucide-react'
 import { ICON } from '../theme'
 import { useUIStore, type SidebarTab } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -152,13 +153,7 @@ export default function Sidebar() {
         <div className="flex-1 flex flex-col overflow-hidden" {...helpAttr('setup')}>
           <div className="flex items-center justify-between px-3 py-2 border-b border-gray-300 dark:border-neutral-700 flex-shrink-0">
             <span className="text-sm font-semibold text-gray-700 dark:text-neutral-300">Setup</span>
-            <button
-              onClick={() => setSetupPanelOpen(false)}
-              title="Close setup"
-              className="text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300 transition-colors"
-            >
-              <X size={ICON.sm} />
-            </button>
+            <CloseButton onClick={() => setSetupPanelOpen(false)} title="Close setup" />
           </div>
           <div className="flex-1 overflow-y-auto">
             <WorkpiecePanel />

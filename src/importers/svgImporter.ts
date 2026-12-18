@@ -41,6 +41,9 @@ export interface ImportedPath {
   // things were selected (buildChips). Only a chip grouping — selection, dragging and
   // the copies' own groups are untouched. A copy of a copy gets the new click's id.
   copyBatch?: string
+  // The Weld that made this shape (tools/weldOp), shared by every shape that one click
+  // made, for the same reason: ONE chip per click. A copy does not carry it.
+  weldBatch?: string
   // Where this part sits RELATIVE to where its shapeParams nominally put it —
   // the consolidated recipe (see consolidateSteps) for every repositioning
   // gesture applied to this part alone. A multi-part shape regenerates all of

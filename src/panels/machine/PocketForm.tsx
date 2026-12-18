@@ -1,26 +1,36 @@
 // ─── Pocket form ──────────────────────────────────────────────────────────────
-import { FormShell, ToolSelector, ToggleRow, DepthRow, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList } from './shared'
+import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { useState } from 'react'
 import { useToolStore, type CuttingDirection } from '../../store/toolStore'
-import { useToolpathStore, batchOf, type PocketOperation } from '../../store/toolpathStore'
+import { useToolpathStore, batchOf, pocketPartner, type PocketOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
 import { useUIStore } from '../../store/uiStore'
 import { usePathsStore } from '../../store/pathsStore'
 import { useSelectedPathsInOrder } from '../../store/pathsStore'
-import { useWorkpieceStore } from '../../store/workpieceStore'
+import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { generateOperation } from '../../cam/opJob'
 import type { PocketNote, PocketStrategy } from '../../cam/pocket'
 
 // The strategy toggle's wording, shared with the fallback notice below it: a message naming
 // a strategy by an id that is not the word on the button is no help.
 const STRATEGY_LABELS: Partial<Record<PocketStrategy, string>> = { hybrid: 'auto' }
+import { ToolPicker } from './ToolPicker'
 import { seedStepDownMM } from '../../cam/feeds'
-import { POCKET_TOOL_TYPES, pocketFormDefaults } from './opDefaults'
+import { DEFAULT_FINISH_PASS_MM, DEFAULT_FLOOR_STOCK_MM, DEFAULT_POCKET_FINISH_STEPOVER, POCKET_TOOL_TYPES, pocketFormDefaults } from './opDefaults'
 import { currentPocketStrategy, pocketEngagementFraction } from '../../cam/pocket/strategyIds'
 import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from './containment'
 import { reviseGroupBatch } from './reviseBatch'
+import { clearingFirst } from '../operationsOrder'
 import { useRegionPicking } from './useRegionPicking'
+
+/** The select values for "no finishing tool" and "the clearing tool again" (the second is kept
+ *  by mergeWithDefaults). */
+const NO_FINISH = ''
+const FINISH_SELF = 'self'
+/** A finishing half's session key, beside its boundary's own. */
+const finishKey = (boundaryId: string) => `${boundaryId}#finish`
+const boundaryOfKey = (key: string) => key.replace(/#finish$/, '')
 
 interface PocketFormState {
   toolId: string
@@ -35,6 +45,18 @@ interface PocketFormState {
   direction: CuttingDirection
   rampIn: boolean
   allowanceMM: number
+  /** FINISHING, stored on the op as `finishing`. The tool: '' = none, 'self' = the clearing one. */
+  finishToolId: string
+  finishStepDownMM: number
+  finishStepDownManual: boolean
+  finishStepoverPercent: number
+  /** The pattern on the floor, when it is finished too; corners are always cut in rings. */
+  finishStrategy: PocketStrategy
+  finishFloor: boolean
+  /** What the clearing tool leaves for it. */
+  wallStockMM: number
+  floorStockMM: number
+  springPass: boolean
   startFrom: StartFrom
   // Which half of a nested selection to clear. Grouping only — it decides how many
   // operations Generate creates, and is not carried on the operations themselves.
@@ -43,7 +65,7 @@ interface PocketFormState {
   invert: boolean
 }
 
-export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: PocketOperation }) {
+export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void; editOp?: PocketOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
   const tools = useToolStore((s) => s.tools)
   const paths = usePathsStore((s) => s.paths)
@@ -56,6 +78,9 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
   // Region picking is on for as long as the form is open — see useRegionPicking.
   useRegionPicking('pocket')
   const operations = useToolpathStore((s) => s.operations)
+  // A pocket with a finishing tool is two ops per boundary. The form is about the clearing half
+  // — the boundaries are matched against it — so opening the finishing half's row edits that one.
+  const editOp = openedOp?.finishHalf ? (pocketPartner(openedOp, operations) ?? openedOp) : openedOp
   const load = useFormDefaultsStore((s) => s.load)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
 
@@ -71,6 +96,15 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
     autoAngle: editOp.autoAngle ?? true,
     direction: editOp.direction, rampIn: editOp.rampIn ?? false,
     allowanceMM: editOp.allowanceMM ?? 0,
+    finishToolId: !editOp.finishing ? NO_FINISH : editOp.finishing.toolId === editOp.toolId ? FINISH_SELF : editOp.finishing.toolId,
+    finishStepDownMM: editOp.finishing?.stepDownMM ?? seedStepDownMM(tools.find((t) => t.id === editOp.toolId)),
+    finishStepDownManual: editOp.finishing?.stepDownManual ?? false,
+    finishStepoverPercent: editOp.finishing?.stepoverPercent ?? DEFAULT_POCKET_FINISH_STEPOVER,
+    finishStrategy: (currentPocketStrategy(editOp.finishing?.strategy ?? 'hybrid') as PocketStrategy),
+    finishFloor: editOp.finishing?.floor ?? false,
+    wallStockMM: editOp.finishing?.wallStockMM ?? DEFAULT_FINISH_PASS_MM,
+    floorStockMM: editOp.finishing?.floorStockMM ?? DEFAULT_FLOOR_STOCK_MM,
+    springPass: editOp.finishing?.springPass ?? false,
     // Legacy ops (saved before start heights existed) stay on stock top rather than
     // silently deepening when re-generated; new ops default to auto.
     startFrom: editOp.startFrom ?? { mode: 'stock' },
@@ -78,10 +112,11 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
     // checkbox reopens saying what this pocket actually did. Un-inverted for anything
     // saved before the field existed, which is what those pockets were.
     invert: editOp.invert ?? false,
-  } : { ...mergeWithDefaults(load('pocket'), pocketFormDefaults(defaultTool, thicknessMM), tools), startFrom: { mode: 'auto' } as StartFrom, invert: false, stepDownManual: false }
+  } : { ...mergeWithDefaults(load('pocket'), pocketFormDefaults(defaultTool, thicknessMM), tools), startFrom: { mode: 'auto' } as StartFrom, invert: false, stepDownManual: false, finishStepDownManual: false }
     // Remembered defaults never pass through a project migration, so a retired strategy id
     // can still come back from them.
-    return { ...base, strategy: currentPocketStrategy(base.strategy) as PocketStrategy, toolId: pickToolId(base.toolId, cutters) }
+    return { ...base, strategy: currentPocketStrategy(base.strategy) as PocketStrategy, toolId: pickToolId(base.toolId, cutters),
+      finishToolId: base.finishToolId === FINISH_SELF || cutters.some((t) => t.id === base.finishToolId) ? base.finishToolId : NO_FINISH }
   })
   const { generating, errorMsg, generate } = useBatchGenerate('pocket', 'pocket')
   // A Generate that SUCCEEDED but not as asked — today, a strategy that declined the shape.
@@ -93,7 +128,7 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
   // Editing covers every operation created by the same Generate click, not just the one
   // that was clicked: applying one pocket to five selected paths is one decision, so
   // changing its depth afterwards should be one edit rather than five identical ones.
-  const editBatch = editOp ? (batchOf(editOp, operations) as PocketOperation[]) : []
+  const editBatch = editOp ? (batchOf(editOp, operations) as PocketOperation[]).filter((op) => !op.finishHalf) : []
   const editGroups = editBatch.flatMap((op) => {
     const boundary = paths.find((p) => p.id === op.pathId)
     return boundary
@@ -128,6 +163,7 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
   // user with no way to uncheck it.
   const nested = form.invert || groups.some((g) => g.islands.length > 0)
   const selectedTool = tools.find((t) => t.id === form.toolId)
+  const finishTool = form.finishToolId === FINISH_SELF ? selectedTool : tools.find((t) => t.id === form.finishToolId)
   // One resolve per form render, shared by the Start row and every group generated below.
   // Multi-group selections all share the first group's footprint here; each group re-resolves
   // for real at generation time.
@@ -143,11 +179,11 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
   // it made, but selecting different paths and generating again is a new operation, not a
   // revision of the last one, so ops for deselected paths are left alone.
   const selectedIds = new Set(selPaths.map((p) => p.id))
-  const sessionOps = editOp ? [] : session.liveEntries().filter((e) => selectedIds.has(e.key))
+  const sessionOps = editOp ? [] : session.liveEntries().filter((e) => selectedIds.has(boundaryOfKey(e.key)))
   // Boundaries this session already covers but that the current grouping no longer has —
   // inverting turns every boundary into an island and vice versa. Replaced on
   // the next Generate rather than left behind as a second set of pockets.
-  const staleOps = sessionOps.filter((e) => !groups.some((g) => g.boundary.id === e.key))
+  const staleOps = sessionOps.filter((e) => !groups.some((g) => g.boundary.id === boundaryOfKey(e.key)))
   // "Update" as soon as this session owns anything in the selection, not only when every
   // current boundary has an op: after a toggle, none of them do yet.
   const updating = !editOp && groups.length > 0 && sessionOps.length > 0
@@ -209,15 +245,42 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
     if (groups.length === 0 || !selectedTool) return
     const tool = selectedTool
     const { toolId, strategy, depthMM, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom } = form
+    const finisher = finishTool
+    const store = useToolpathStore.getState
+    const companion = (op: PocketOperation | undefined) => op ? pocketPartner(op, store().operations) : undefined
+    // New mode, finishing switched off after a Generate: this session's finishing halves go.
+    if (!editOp && !finisher) {
+      const stale = groups.flatMap(({ boundary }) => session.liveOpId(finishKey(boundary.id)) ?? [])
+      if (stale.length) { store().deleteOperations(stale); session.forget(groups.map(({ boundary }) => finishKey(boundary.id))) }
+    }
+    const fieldsOf = (boundary: { id: string }, islands: { id: string }[]) => ({ pathId: boundary.id, islandIds: islands.map((p) => p.id) })
     await generate({
-      settings: { toolId, strategy, depthMM, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom },
+      settings: { toolId, strategy, depthMM, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom,
+        finishing: finisher ? {
+          toolId: finisher.id, clearToolId: toolId, wallStockMM: form.wallStockMM,
+          floor: form.finishFloor, floorStockMM: form.floorStockMM, strategy: form.finishStrategy,
+          stepDownMM: form.finishStepDownMM, stepDownManual: form.finishStepDownManual,
+          stepoverPercent: form.finishStepoverPercent, springPass: form.springPass,
+        } : undefined },
       // islandIds rides on every write, not only a revision: a kept boundary whose island
       // set changed keeps its operation, and this is the only thing about it that moves.
-      items: groups.map(({ boundary, islands, op }) => ({
-        key: boundary.id, op, name: `Pocket: ${boundary.name} (${tool.name})`,
-        fields: { pathId: boundary.id, islandIds: islands.map((p) => p.id) },
-      })),
-      session, editOp, dropIds: rev.drop.map((m) => m.op.id),
+      // Every clearing half before every finishing half: one tool change for the batch.
+      items: [
+        ...groups.map(({ boundary, islands, op }) => ({
+          key: boundary.id, op, name: `Pocket: ${boundary.name} (${tool.name})`,
+          fields: { ...fieldsOf(boundary, islands), finishHalf: undefined },
+        })),
+        ...(finisher ? groups.map(({ boundary, islands, op }) => ({
+          key: finishKey(boundary.id), op: companion(op), name: `Pocket Finish: ${boundary.name} (${finisher.name})`,
+          fields: { ...fieldsOf(boundary, islands), finishHalf: true, toolId: finisher.id },
+        })) : []),
+      ],
+      // A boundary taken out of the batch takes its finishing half with it, and switching
+      // finishing off drops every one.
+      session, editOp, dropIds: [
+        ...rev.drop.flatMap((m) => [m.op.id, ...(companion(m.op as PocketOperation) ? [companion(m.op as PocketOperation)!.id] : [])]),
+        ...(finisher ? [] : editRevised.flatMap(({ op }) => companion(op)?.id ?? [])),
+      ],
       // Boundaries this session made that the current grouping no longer has — switching
       // Invert Pocket turns every boundary into an island and vice versa, so the whole set
       // is replaced, as a revision of the Generate that made them.
@@ -227,15 +290,31 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
       // is reported: the user chose it.
       run: async (opId) => {
         const { notes } = await generateOperation(opId, { forceStrategy })
-        for (const note of notes) noteFallback(note)
+        const finishes = (store().operations.find((o) => o.id === opId) as PocketOperation | undefined)?.finishHalf
+        // The banner is about the strategy picked for clearing; the finishing half's own says less.
+        for (const note of notes) { if (finishes) useUIStore.getState().showStatus(note.short, 'warn'); else noteFallback(note) }
       },
     }, form)
+    if (finisher) {
+      const ordered = clearingFirst(store().operations)
+      if (ordered !== store().operations) store().reorderOperations(ordered)
+    }
   }
+
+  const units = useWorkpieceStore((s) => s.units)
+  const fresh = pocketFormDefaults(selectedTool, 0) as PocketFormState
+  const toDefault = defaultsFor<PocketFormState>(form, fresh, up)
+  const finishStepMM = useAutoStepDownMM(finishTool, form.finishStepDownMM, form.depthMM, pocketEngagementFraction(form.finishStrategy, form.finishStepoverPercent))
+  const mm2 = (v: number) => fmtLen(v, units, 2)
+  // A finisher that cannot get further into a corner than the clearing tool has only walls to cut.
+  const reachesCorners = !!finishTool && !!selectedTool && finishTool.diameterMM < selectedTool.diameterMM
+  const autoStepMM = useAutoStepDownMM(selectedTool, form.stepDownMM, form.depthMM, pocketEngagementFraction(form.strategy, form.stepoverPercent))
+  const strategyName = (s: PocketStrategy) => capital(STRATEGY_LABELS[s] ?? s)
+  const hasAngle = form.strategy === 'raster' || form.strategy === 'hybrid'
 
   return (
     <FormShell title={editOp ? `Edit Pocket${groups.length > 1 ? ` — ${groups.length} paths` : ''}` : 'New Pocket'} onClose={onClose}>
       {groups.length === 0 && <NoPathBanner editing={!!editOp} closed />}
-      <ToolSelector tools={cutters} value={form.toolId} onChange={handleToolChange} />
       {/* Nested outlines alternate solid/hole, so there are two valid readings of the same
           selection and only the user knows which one is the part. Shown when EDITING too:
           the operation stores which reading it used (`invert`), so the box reopens saying
@@ -244,69 +323,142 @@ export function PocketForm({ onClose, editOp }: { onClose: () => void; editOp?: 
       {nested && (
         <CheckRow id="pocket-invert" checked={form.invert} onChange={(v) => up('invert', v)} label="Invert Pocket" />
       )}
-      {/* 'hybrid' is shown as "Auto" — it picks per area: raster the open ground, contour
-          around islands, adaptive on the junctions between them. Listed first as the one to
-          reach for by default.
-          'adaptive' is FreeCAD's Adaptive2d algorithm (cam/adaptiveFC).
-          The ids are what saved projects store, so they stay as they are. */}
-      <ToggleRow label="Strategy" options={['hybrid', 'raster', 'contour', 'morph', 'adaptive'] as PocketStrategy[]} value={form.strategy} onChange={handleStrategyChange} labels={STRATEGY_LABELS} />
-      <div>
-        <label htmlFor="pocket-f1" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-          {adaptiveStrategy ? 'Engagement' : 'Stepover'} <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.stepoverPercent}%</span>
-        </label>
-        <input id="pocket-f1"
-          type="range" min={adaptiveStrategy ? 5 : 10} max={adaptiveStrategy ? 60 : 90} step={5}
-          value={form.stepoverPercent}
-          onChange={(e) => up('stepoverPercent', parseInt(e.target.value))}
-          className="w-full accent-blue-500"
-        />
-      </div>
-      {/* Pass angle — the raster strategy, and Auto where it drives the raster sub-areas.
-          Auto picks the angle per area that makes its passes longest; pin it when the cut
-          direction matters for its own sake (grain, for instance). */}
-      {(form.strategy === 'raster' || form.strategy === 'hybrid') && (
+      <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
+      <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)}
+        // Both tools go to the bottom, and the finishing one is usually the shorter.
+        maxDepthMM={selectedTool && Math.min(selectedTool.maxDepthMM, finishTool?.maxDepthMM ?? Infinity)} startZMM={startZ.zMM} />
+      {/* A box per tool, in cutting order — see VCarveForm. */}
+      <ToolSection id="pocket-tool" title="Clearing" pickerId="pocket-tool-pick"
+        picker={<ToolPicker id="pocket-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
+        values={!selectedTool ? [] : [
+          stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
+          { label: 'Strategy', value: strategyName(form.strategy), changed: form.strategy !== fresh.strategy && { to: strategyName(fresh.strategy), reset: () => handleStrategyChange(fresh.strategy) } },
+          { label: adaptiveStrategy ? 'Engagement' : 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
+          ...(hasAngle ? [{
+            label: 'Angle', value: autoPassAngle ? 'Auto' : `${form.passAngleDeg}°`,
+            changed: form.strategy === 'hybrid' ? toDefault('autoAngle', () => 'Auto') : toDefault('passAngleDeg', (v) => `${v}°`),
+          }] : []),
+          { label: 'Allowance', value: fmtLen(form.allowanceMM, units, 2), changed: toDefault('allowanceMM', (v) => fmtLen(v, units, 2)) },
+          ...(adaptiveStrategy ? [] : [{ label: 'Ramp In', value: onOff(form.rampIn), changed: toDefault('rampIn', onOff) }]),
+          directionValue(form.direction, toDefault('direction', capital)),
+        ]}>
+        <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)}
+          autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
+        {/* 'hybrid' is shown as "Auto" — it picks per area: raster the open ground, contour
+            around islands, adaptive on the junctions between them. Listed first as the one to
+            reach for by default.
+            'adaptive' is FreeCAD's Adaptive2d algorithm (cam/adaptiveFC).
+            The ids are what saved projects store, so they stay as they are. */}
+        <ToggleRow wrap label="Strategy" options={['hybrid', 'raster', 'contour', 'morph', 'adaptive'] as PocketStrategy[]} value={form.strategy} onChange={handleStrategyChange} labels={STRATEGY_LABELS} />
         <div>
-          <label htmlFor="pocket-angle" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-            Angle <span className="text-gray-500 dark:text-neutral-400 normal-case">{autoPassAngle ? 'auto' : `${form.passAngleDeg}°`}</span>
+          <label htmlFor="pocket-f1" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+            {adaptiveStrategy ? 'Engagement' : 'Stepover'} <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.stepoverPercent}%</span>
           </label>
-          {form.strategy === 'hybrid' && (
-            <div className="flex items-center gap-2 mb-1">
-              <input type="checkbox" id="pocket-auto-angle" checked={form.autoAngle}
-                onChange={(e) => up('autoAngle', e.target.checked)} className="accent-blue-500" />
-              <label htmlFor="pocket-auto-angle" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer">
-                Auto <span className="text-gray-600 dark:text-neutral-400">(longest passes per area)</span>
-              </label>
-            </div>
-          )}
-          <input
-            id="pocket-angle"
-            type="range" min={0} max={180} step={5}
-            value={form.passAngleDeg}
-            disabled={autoPassAngle}
-            onChange={(e) => up('passAngleDeg', parseInt(e.target.value))}
-            className="w-full accent-blue-500 disabled:opacity-40 disabled:cursor-not-allowed"
+          <input id="pocket-f1"
+            type="range" min={adaptiveStrategy ? 5 : 10} max={adaptiveStrategy ? 60 : 90} step={5}
+            value={form.stepoverPercent}
+            onChange={(e) => up('stepoverPercent', parseInt(e.target.value))}
+            className="w-full accent-blue-500"
           />
         </div>
-      )}
-      <StartRow value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
-      <DepthRow depthMM={form.depthMM} stepDownMM={form.stepDownMM}
-        onDepth={(v) => up('depthMM', v)} onStep={(v) => up('stepDownMM', v)}
-        stepManual={form.stepDownManual} onStepManual={(v) => up('stepDownManual', v)}
-        engagementFraction={pocketEngagementFraction(form.strategy, form.stepoverPercent)}
-        maxDepthMM={selectedTool?.maxDepthMM} tool={selectedTool} startZMM={startZ.zMM} />
-      <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
-      <div>
-        <label htmlFor="pocket-stock-allowance" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Stock Allowance</label>
-        <LengthInput id="pocket-stock-allowance" valueMM={form.allowanceMM} minMM={-5} maxMM={5} stepMM={0.05}
-          onChangeMM={(v) => up('allowanceMM', v)} />
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">Stock left on walls; negative grows the pocket.</p>
-      </div>
-      {adaptiveStrategy ? (
-        <p className="text-label text-gray-600 dark:text-neutral-400">Adaptive always enters on a helix — its deeper step down is no place for a plunge.</p>
-      ) : (
-        <CheckRow id="pocket-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
-          label="Ramp In" hint="2× dia, 50% feed" />
-      )}
+        {/* Pass angle — the raster strategy, and Auto where it drives the raster sub-areas.
+            Auto picks the angle per area that makes its passes longest; pin it when the cut
+            direction matters for its own sake (grain, for instance). */}
+        {(form.strategy === 'raster' || form.strategy === 'hybrid') && (
+          <div>
+            <label htmlFor="pocket-angle" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+              Angle <span className="text-gray-500 dark:text-neutral-400 normal-case">{autoPassAngle ? 'auto' : `${form.passAngleDeg}°`}</span>
+            </label>
+            {form.strategy === 'hybrid' && (
+              <div className="flex items-center gap-2 mb-1">
+                <input type="checkbox" id="pocket-auto-angle" checked={form.autoAngle}
+                  onChange={(e) => up('autoAngle', e.target.checked)} className="accent-blue-500" />
+                <label htmlFor="pocket-auto-angle" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer">
+                  Auto <span className="text-gray-600 dark:text-neutral-400">(longest passes per area)</span>
+                </label>
+              </div>
+            )}
+            <input
+              id="pocket-angle"
+              type="range" min={0} max={180} step={5}
+              value={form.passAngleDeg}
+              disabled={autoPassAngle}
+              onChange={(e) => up('passAngleDeg', parseInt(e.target.value))}
+              className="w-full accent-blue-500 disabled:opacity-40 disabled:cursor-not-allowed"
+            />
+          </div>
+        )}
+        <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
+        <div>
+          <label htmlFor="pocket-stock-allowance" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Stock Allowance</label>
+          <LengthInput id="pocket-stock-allowance" valueMM={form.allowanceMM} minMM={-5} maxMM={5} stepMM={0.05}
+            onChangeMM={(v) => up('allowanceMM', v)} />
+          <p className={`${noteCls} mt-0.5`}>Stock left on walls; negative grows the pocket.</p>
+        </div>
+        {adaptiveStrategy ? (
+          <p className={noteCls}>Adaptive always enters on a helix — its deeper step down is no place for a plunge.</p>
+        ) : (
+          <CheckRow id="pocket-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
+            label="Ramp In" hint="2× dia, 50% feed" />
+        )}
+      </ToolSection>
+      <ToolSection id="pocket-finishing" title="Finishing" pickerId="pocket-finish-pick"
+        picker={<ToolPicker id="pocket-finish-pick" tools={cutters} value={form.finishToolId}
+          onChange={(id) => {
+            const t = id === FINISH_SELF ? selectedTool : tools.find((x) => x.id === id)
+            // A step-down chosen for one cutter is not one for another (src/panels/CLAUDE.md).
+            setForm((f) => ({ ...f, finishToolId: id, ...(t ? { finishStepDownMM: seedStepDownMM(t), finishStepDownManual: false } : {}) }))
+          }}
+          none={[
+            { value: NO_FINISH, label: 'None' },
+            { value: FINISH_SELF, label: 'Same tool — no tool change' },
+          ]} />}
+        values={!finishTool ? [] : [
+          stepDownValue({ valueMM: form.finishStepDownMM, manual: form.finishStepDownManual, autoMM: finishStepMM, freshMM: seedStepDownMM(finishTool), units, onManual: (v) => up('finishStepDownManual', v), onStep: (v) => up('finishStepDownMM', v) }),
+          { label: 'Floor', value: form.finishFloor ? mm2(form.floorStockMM) : 'Off', changed: form.finishFloor && { to: 'Off', reset: () => { up('finishFloor', false); up('floorStockMM', fresh.floorStockMM) } } },
+          { label: 'Walls', value: mm2(form.wallStockMM), changed: toDefault('wallStockMM', mm2) },
+          { label: 'Stepover', value: `${form.finishStepoverPercent}%`, changed: toDefault('finishStepoverPercent', (v) => `${v}%`) },
+          { label: 'Spring Pass', value: onOff(form.springPass), changed: toDefault('springPass', onOff) },
+          ...(form.finishFloor ? [{ label: 'Strategy', value: strategyName(form.finishStrategy), changed: toDefault('finishStrategy', strategyName) }] : []),
+        ]}>
+        <p className={noteCls}>
+          {reachesCorners
+            ? 'Cuts the corners the clearing tool could not reach, then the walls in one lap at full depth.'
+            : 'Cuts the walls in one lap at full depth. A smaller tool would also reach further into the corners.'}
+          {' '}An area too narrow to leave stock in gets no lap.
+        </p>
+        <StepDownField stepDownMM={form.finishStepDownMM} onStep={(v) => up('finishStepDownMM', v)}
+          autoMM={finishStepMM} manual={form.finishStepDownManual} onManual={(v) => up('finishStepDownManual', v)} />
+        <div>
+          <label htmlFor="pocket-finish-stepover" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
+            Stepover <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.finishStepoverPercent}%</span>
+          </label>
+          <input id="pocket-finish-stepover" type="range" min={5} max={60} step={5} value={form.finishStepoverPercent}
+            onChange={(e) => up('finishStepoverPercent', parseInt(e.target.value))} className="w-full accent-blue-500" />
+        </div>
+        <div>
+          <label htmlFor="pocket-wall-stock" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Leave on Walls</label>
+          <LengthInput id="pocket-wall-stock" valueMM={form.wallStockMM} minMM={0.05} maxMM={3} stepMM={0.05}
+            onChangeMM={(v) => up('wallStockMM', v)} />
+        </div>
+        <CheckRow id="pocket-spring-pass" checked={form.springPass} onChange={(v) => up('springPass', v)}
+          label="Spring Pass" hint="go round the walls twice" />
+        <div>
+          <CheckRow id="pocket-finish-floor" checked={form.finishFloor} onChange={(v) => up('finishFloor', v)}
+            label="Finish Floor" hint="go over all of it" />
+          {form.finishFloor && (
+            <div className="mt-1.5 space-y-2.5">
+              <div>
+                <label htmlFor="pocket-floor-stock" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Leave on Floor</label>
+                <LengthInput id="pocket-floor-stock" valueMM={form.floorStockMM} minMM={0.05} maxMM={3} stepMM={0.05}
+                  onChangeMM={(v) => up('floorStockMM', v)} />
+              </div>
+              <ToggleRow wrap label="Floor Strategy" options={['hybrid', 'raster', 'contour', 'morph'] as PocketStrategy[]}
+                value={form.finishStrategy} onChange={(v) => up('finishStrategy', v)} labels={STRATEGY_LABELS} />
+            </div>
+          )}
+        </div>
+      </ToolSection>
       <FormNotice msg={skippedOpenMsg(skippedOpen, 'a pocket')} />
       <FormNotice msg={noticeMsg} />
       <FormError msg={errorMsg} />

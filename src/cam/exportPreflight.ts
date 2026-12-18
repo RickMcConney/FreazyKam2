@@ -245,7 +245,7 @@ export function buildExportPreflight(): ExportPreflight {
   if (noCut.length > 0) {
     warnings.push({
       level: 'info',
-      text: `${named(noCut)}: nothing to cut — the V-bit clears ${noCut.length === 1 ? 'it' : 'them'} completely, so ` +
+      text: `${named(noCut)}: nothing to cut — the ${noCut.every((o) => o.type === 'pocket') ? 'finishing tool' : 'V-bit'} clears ${noCut.length === 1 ? 'it' : 'them'} completely, so ` +
         `${noCut.length === 1 ? 'it is' : 'they are'} not in this file and ${noCut.length === 1 ? 'its tool is' : 'their tools are'} not called for.`,
     })
   }

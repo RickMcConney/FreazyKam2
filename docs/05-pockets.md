@@ -203,6 +203,25 @@ this shape, so auto generated it instead."* You can **Alt-click Generate** to fo
 and if it declines even then, the message says so rather than sending you round the loop
 again.
 
+### Finishing with a second tool
+
+Pick a tool under **Finishing** to cut the pocket in two stages. The **Clearing** tool takes out
+most of the wood and leaves a little on the walls (0.3 mm by default). The finishing tool then:
+
+1. clears the **corners** the bigger tool could not reach, at its own step down,
+2. goes over the **floor**, if you tick **Finish Floor**,
+3. cuts the **walls** last, in one lap at full depth, so they have no step lines.
+
+It has its own **Step Down** and **Stepover**. **Finish Floor** is off to start with: it gives a
+better floor, but with a small tool it is most of the cutting time. **Same tool** finishes
+without a tool change, which cleans up the walls but reaches no further into the corners.
+**Spring Pass** goes round the walls twice.
+
+The two stages are two toolpaths, and several pockets made together are all cleared before any is
+finished, so it is one tool change however many there are. Editing either opens the same form.
+Where a passage is too narrow to leave stock on both sides, the finishing tool cuts it level by
+level and skips the lap there, rather than cutting a full-depth slot. The app says so.
+
 ### Stepover, engagement, and angle
 
 **Stepover** is how far each pass moves over, as a percentage of tool diameter. On the
@@ -232,7 +251,7 @@ machine, or wherever a full-width slot would be too much.
 
 ![The New Trochoidal form beside a hexagon cut Outside with a 1/4 inch end mill: a band of small orange loops runs round the outside of the outline](images/05-trochoidal-form.png)
 
-*Trochoidal round the outside of a part. The line under Loop Amplitude and Step / Loop
+*Trochoidal round the outside of a part. The line under Amplitude and Step / Loop
 says how wide the loops cut and how far each one moves on.*
 
 <!-- FULL APP · 1600 px wide. -->
@@ -240,7 +259,7 @@ says how wide the loops cut and how far each one moves on.*
 | Field | Meaning |
 |---|---|
 | **Cut side** | Inside, outside, or centerline |
-| **Loop amplitude** | How far the loops swing either side |
+| **Amplitude** | How far the loops swing either side |
 | **Step / loop** | How far along the path each loop advances |
 | **Finishing pass** | A clean-up pass after the loops |
 
@@ -249,7 +268,7 @@ only operation that genuinely does — and the slot is **centred on the line you
 The loops swing half the amplitude each way, so the finished slot comes out:
 
 ```
-slot width = 2 × loop amplitude + tool diameter
+slot width = 2 × amplitude + tool diameter
 ```
 
 Draw a line, ask for a 2 mm amplitude with a 6 mm cutter, and you get a 10 mm slot

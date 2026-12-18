@@ -1,6 +1,7 @@
 // ─── Fluting form ─────────────────────────────────────────────────────────────
-import { FormShell, ToolSelector, DepthRow, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList } from './shared'
+import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, noteCls, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList } from './shared'
 import { reviseBatch } from './reviseBatch'
+import { ToolPicker } from './ToolPicker'
 import { useState } from 'react'
 import { useToolStore } from '../../store/toolStore'
 import { useToolpathStore, batchOf, type FlutingOperation } from '../../store/toolpathStore'
@@ -91,25 +92,29 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
   // Width of the groove at its deepest, which is what shows on the finished face.
   const widestMM = selectedTool ? 2 * toolRadiusAtHeight(selectedTool, form.depthMM) : 0
 
+  const autoStepMM = useAutoStepDownMM(selectedTool, form.stepDownMM, form.depthMM)
+
   return (
     <FormShell title={editOp ? `Edit Fluting${selectedPaths.length > 1 ? ` — ${selectedPaths.length} paths` : ''}` : 'New Fluting'} onClose={onClose}>
       {selectedPaths.length === 0 && <NoPathBanner editing={!!editOp} />}
-      <ToolSelector tools={cutters} value={form.toolId} onChange={handleToolChange} />
-      <DepthRow depthMM={form.depthMM} stepDownMM={form.stepDownMM}
-        onDepth={(v) => up('depthMM', v)} onStep={(v) => up('stepDownMM', v)}
-        stepManual={form.stepDownManual} onStepManual={(v) => up('stepDownManual', v)}
-        maxDepthMM={selectedTool?.maxDepthMM} tool={selectedTool} />
-      {selectedTool && (
-        <p className="text-label text-gray-600 dark:text-neutral-400 -mt-1">
-          Groove {fmtLen(widestMM, units)} wide at full depth
-        </p>
-      )}
+      <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)} maxDepthMM={selectedTool?.maxDepthMM} />
       <FluteProfileEditor profile={form.profile} smooth={form.smooth} depthMM={form.depthMM}
         onChange={(p) => up('profile', p)} />
       <CheckRow id="flute-smooth" checked={form.smooth} onChange={(v) => up('smooth', v)}
         label="Smooth" hint="curve through the points, never past them" />
       <CheckRow id="flute-reverse" checked={form.reverse} onChange={(v) => up('reverse', v)}
         label="Reverse" hint="profile starts at the path's end" />
+      <ToolSection id="flute-tool" title="Tool" pickerId="flute-tool-pick"
+        picker={<ToolPicker id="flute-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
+        values={!selectedTool ? [] : [
+          stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
+          // Read off the tool and the depth, so there is no default to differ from.
+          { label: 'Width', value: fmtLen(widestMM, units, 2) },
+        ]}>
+        <p className={noteCls}>Groove {fmtLen(widestMM, units)} wide at full depth.</p>
+        <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)}
+          autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
+      </ToolSection>
       <FormError msg={errorMsg} />
       <GenerateBtn
         disabled={selectedPaths.length === 0 || !selectedTool || generating || form.depthMM <= 0}

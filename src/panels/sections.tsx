@@ -1,0 +1,60 @@
+// What the folding sections share — the tool boxes of the CAM forms (ToolSection in
+// machine/shared) and the Setup panel's sections. One idea: a closed section lists the values
+// inside it, so folding a panel up tidies it without hiding anything.
+import { useFormDefaultsStore } from '../store/formDefaultsStore'
+
+export interface SectionValue {
+  label: string
+  value: string
+  /** Not the default: drawn in blue, so a setting left from the last job shows. `to` is the
+   *  default as this list would show it, and `reset` puts it back. */
+  changed?: false | { to: string; reset: () => void }
+  /** Too long for half the width. */
+  wide?: boolean
+}
+
+/** Open or closed, remembered per section id. */
+export function useOpenSection(id: string, defaultOpen = false): [boolean, () => void] {
+  const open = useFormDefaultsStore((s) => (s.defaults.openSections?.[id] as boolean | undefined) ?? defaultOpen)
+  const toggle = () => {
+    const { load, save } = useFormDefaultsStore.getState()
+    save('openSections', { ...load('openSections'), [id]: !open })
+  }
+  return [open, toggle]
+}
+
+const SECTION_TITLE_CLS = 'text-label font-semibold text-gray-700 dark:text-neutral-300 uppercase tracking-wider'
+
+/**
+ * A section's title with the arrow that says it opens, as a folder in a tree has it: in front of
+ * the title and in proportion to it, so the two are read together. A solid triangle, not a
+ * chevron, which at this size looks like the dropdowns' own arrows just below. `open` left out:
+ * nothing to open, and the arrow's space is kept so every title lines up. The row it sits in
+ * must be a `group`: the arrow lights up with the whole line, which is what is clickable.
+ */
+export function SectionTitle({ title, open }: { title: string; open?: boolean }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <svg width={13} height={13} viewBox="0 0 10 10" aria-hidden
+        className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''} ${open === undefined ? 'invisible' : ''} fill-gray-600 dark:fill-neutral-400 group-hover:fill-blue-600 dark:group-hover:fill-blue-400`}>
+        <path d="M2 0.8 L9 5 L2 9.2 Z" />
+      </svg>
+      <span className={SECTION_TITLE_CLS}>{title}</span>
+    </span>
+  )
+}
+
+/** A closed section's values, two to a row. The value is the larger: it is what gets read, and
+ *  a label at its size does not fit beside it ("Step Down 4.50 mm"). */
+export function ValueList({ values }: { values: SectionValue[] }) {
+  return (
+    <span className="grid grid-cols-[1.2fr_1fr] gap-x-2.5 gap-y-0.5 min-w-0">
+      {values.map((v) => (
+        <span key={v.label} className={`flex items-baseline justify-between gap-1 min-w-0 ${v.wide ? 'col-span-2' : ''}`} title={v.changed ? `Default: ${v.changed.to}` : undefined}>
+          <span className="text-label text-gray-600 dark:text-neutral-400 truncate">{v.label}</span>
+          <span className={`text-body whitespace-nowrap ${v.changed ? 'text-blue-600 dark:text-blue-400' : 'text-gray-900 dark:text-neutral-100'}`}>{v.value}</span>
+        </span>
+      ))}
+    </span>
+  )
+}

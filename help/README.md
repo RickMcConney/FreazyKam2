@@ -60,6 +60,7 @@ Short steps for one task.
 - [Edit points on a path](how-to/edit-points.md)
 - [Combine, offset, pattern, duplicate and round shapes](how-to/use-path-tools.md)
 - [Combine shapes (Boolean)](how-to/combine-shapes.md)
+- [Join open paths into closed shapes (Weld)](how-to/weld-paths.md)
 - [Grow or shrink a shape (Offset)](how-to/offset-a-shape.md)
 - [Repeat a shape (Pattern)](how-to/repeat-a-shape.md)
 - [Place copies with the mouse (Duplicate)](how-to/duplicate-shapes.md)

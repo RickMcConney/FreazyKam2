@@ -40,10 +40,10 @@ The same, by operation:
 | Surface | End Mill |
 | V-Carve | V-bit, Taper |
 | Photo V-Carve | V-bit |
-| Inlay: Roughing Tool | End Mill |
-| Inlay: Finishing Tool | V-bit, Taper, End Mill, or None |
-| 3D Profile: Finishing Tool | Ball Nose, Bull Nose, Taper |
-| 3D Profile: Roughing Tool | Ball Nose, Bull Nose, End Mill, or None |
+| Inlay: Clearing | End Mill |
+| Inlay: Finishing | V-bit, Taper, End Mill, or None |
+| 3D Profile: Finishing | Ball Nose, Bull Nose, Taper |
+| 3D Profile: Roughing | Ball Nose, Bull Nose, End Mill, or None |
 | Fluting | V-bit, Taper, Ball Nose |
 | Nest: Shared lines | End Mill |
 

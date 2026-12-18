@@ -34,7 +34,10 @@ neither of which a flat cutter can produce.*
 tool bottoming out in the widest parts of a broad shape. If your letters come out looking
 flat-bottomed and blunt, that limit is what you're hitting.
 
-The form tells you the consequence of the number you typed — *"cuts at most 4.00 mm wide
+Below Max Depth there is a box per tool, in the order they cut. Each lists its settings under the
+tool, with the ones you have changed in blue; click the list to edit them and read what they do.
+
+The V-bit's settings tell you the consequence of the depth you typed — *"cuts at most 4.00 mm wide
 at full depth"* for a 90° bit at 2 mm. That is the width-to-depth law stated for your
 tool, and it is worth reading before you commit: if the widest part of your lettering is
 narrower than that figure, nothing in the job will ever reach Max Depth at all.
@@ -146,12 +149,13 @@ You generate the two halves **separately**, from the same drawing:
 | | Cuts |
 |---|---|
 | **Female** | The socket — a pocket for the bulk, then V-carved walls |
-| **Male** | The plug — a V-carved bevel, then a profile cutout |
+| **Male** | The plug — the wood round it cleared, a V-carved bevel, then a profile cutout |
 
 | Field | What it does |
 |---|---|
-| **Roughing tool** | End mill that clears the bulk |
-| **Finishing Tool** | V-bit or taper for sloped walls, an end mill for flat ones, or *None — roughing only* — **the same on both halves** |
+| **Half** | Female or Male |
+| **Clearing** | End mill that clears the bulk |
+| **Finishing** | V-bit or taper for sloped walls, an end mill for flat ones, or *None — clearing tool only* — **the same on both halves** |
 | **Inlay depth** | How deep the socket goes |
 | **Glue gap** | Air left under the plug |
 | **Clearance** | Slack around the plug so it isn't a press fit |
@@ -160,11 +164,13 @@ You generate the two halves **separately**, from the same drawing:
 
 ![The New Inlay form set to Female beside the word TEST in a serif font: 1/8 inch end mill roughing, 60° V-bit finishing, 1 mm deep, with the socket toolpaths filling the letters](images/06-inlay-female.png)
 
-*The socket half of a lettering inlay. The amber note under **V-Bit Floor Step** is the
+*The socket half of a lettering inlay. The amber note under **Glue Gap** is the
 form checking its own numbers: here the ridges the V-bit leaves in the corners are taller
 than the glue gap, so the plug may sit on them.*
 
 <!-- FULL APP · 1600 px wide. -->
+
+Both halves clear first and then cut the walls, so the V-bit has only the wall left to cut.
 
 **Lettering is cut by size.** Small text, whose strokes the V-bit spans from edge to edge at
 the inlay depth, is V-carved straight into a socket of exactly the strokes' shape. Large

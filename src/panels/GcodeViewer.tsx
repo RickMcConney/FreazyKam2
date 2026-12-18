@@ -1,6 +1,7 @@
+import CloseButton from '../components/CloseButton'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ICON } from '../theme'
-import { X, Copy, Check, ListStart } from 'lucide-react'
+import { Copy, Check, ListStart } from 'lucide-react'
 import { useSimStore } from '../store/simStore'
 import { getCurrentSegIdx, lineAt } from '../sim/gcodeParser'
 import ResumeDialog from '../components/ResumeDialog'
@@ -101,13 +102,7 @@ export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
         >
           {copied ? <Check size={ICON.sm} className="text-green-500" /> : <Copy size={ICON.sm} />}
         </button>
-        <button
-          onClick={toggleGcodeViewer}
-          className="ml-2 text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300 transition-colors"
-          title="Close"
-        >
-          <X size={ICON.sm} />
-        </button>
+        <CloseButton onClick={toggleGcodeViewer} className="ml-2" />
       </div>
 
       {/* Virtual scroll area */}

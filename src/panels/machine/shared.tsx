@@ -1,5 +1,6 @@
 // Shared widgets used by the operation forms (extracted from MachinePanel — tofix.md R1).
 // ─── Shared sub-components ───────────────────────────────────────────────────
+import CloseButton from '../../components/CloseButton'
 import { createContext, useContext, useEffect, useMemo, useState, useId } from 'react'
 import { LengthField } from '../../components/LengthField'
 import { NUMERIC_HINT } from '../../components/parseNumeric'
@@ -9,6 +10,8 @@ import { abortGeneration } from '../../workers/abortGeneration'
 import { useUIStore } from '../../store/uiStore'
 import type { Tool } from '../../store/toolStore'
 import { ToolPicker } from './ToolPicker'
+import { SectionTitle, useOpenSection, ValueList, type SectionValue } from '../sections'
+export type { SectionValue }
 import { useWorkpieceStore, fmtLen, lenValue } from '../../store/workpieceStore'
 import { useGenProgressStore } from '../../store/genProgressStore'
 import { useToolpathStore } from '../../store/toolpathStore'
@@ -63,7 +66,7 @@ export function FormShell({ title, onClose, children }: { title: string; onClose
     <div className="border border-gray-400 dark:border-neutral-600 rounded-lg mx-3 mt-3 mb-2 overflow-hidden">
       <div className="flex items-center justify-between px-3 py-2 bg-gray-200 dark:bg-neutral-800 border-b border-gray-300 dark:border-neutral-600">
         <span className="text-body font-semibold text-gray-700 dark:text-neutral-300">{title}</span>
-        <button onClick={onClose} className="text-gray-600 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300 text-sm leading-none">✕</button>
+        <CloseButton onClick={onClose} />
       </div>
       <div className="p-3 space-y-2.5">{children}</div>
     </div>
@@ -250,6 +253,7 @@ export function PathListSection({ count, toggle = false, listed, children }: {
 // Defined beside the forms' new-op defaults so the MCP bridge can use them too.
 export { toolsOfType, pickToolId } from './opDefaults'
 
+/** The bare tool dropdown, for the forms with nothing to list under it (Nest, Tiling, Double-Sided). */
 export function ToolSelector({ tools, value, onChange }: {
   tools: Tool[]
   value: string
@@ -264,7 +268,9 @@ export function ToolSelector({ tools, value, onChange }: {
   )
 }
 
-export function ToggleRow<T extends string>({ label, options, value, onChange, labels }: {
+export function ToggleRow<T extends string>({ label, options, value, onChange, labels, wrap = false }: {
+  /** Three to a row: more options than fit across. */
+  wrap?: boolean
   label: string
   options: readonly T[]
   /** Null: nothing picked yet — no option is lit, and picking one is the action. */
@@ -276,7 +282,7 @@ export function ToggleRow<T extends string>({ label, options, value, onChange, l
   return (
     <div>
       <div className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1" id={groupId}>{label}</div>
-      <div className="flex gap-1" role="group" aria-labelledby={groupId}>
+      <div className={wrap ? 'grid grid-cols-3 gap-1' : 'flex gap-1'} role="group" aria-labelledby={groupId}>
         {options.map((o) => (
           <button key={o} onClick={() => onChange(o)}
             className={[
@@ -360,7 +366,10 @@ export function useStartZ(
 
 // "Start" picker: a reference, not a raw number. Auto is the default and needs no input;
 // the resolved height is always shown next to it so the value is visible and explained.
-export function StartRow({ value, onChange, resolved, opId }: {
+export function StartRow({ value, onChange, resolved, opId, brief = false }: {
+  /** Where an auto start came from goes in the tooltip instead of a line of its own — unless
+   *  it starts below the stock top, which is worth a line anywhere. */
+  brief?: boolean
   value?: StartFrom
   onChange: (v: StartFrom) => void
   resolved: StartZ
@@ -390,6 +399,7 @@ export function StartRow({ value, onChange, resolved, opId }: {
       <div className="flex items-center gap-1">
         <select
           id={startId}
+          title={mode.mode === 'auto' ? resolved.label : undefined}
           value={selected}
           onChange={(e) => {
             const v = e.target.value
@@ -419,7 +429,7 @@ export function StartRow({ value, onChange, resolved, opId }: {
           operation's floor was picked, or why none was — "nothing cut here yet" (no
           overlapping earlier cut) vs "reaches uncut stock" (overlapping, but this cut
           extends past its edge). */}
-      {mode.mode === 'auto' && (
+      {mode.mode === 'auto' && (!brief || resolved.zMM < 0) && (
         <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">{resolved.label}</p>
       )}
       {mode.mode === 'manual' && mode.zMM < 0 && (
@@ -428,6 +438,111 @@ export function StartRow({ value, onChange, resolved, opId }: {
           Nothing checks this — over uncut stock the first pass cuts full depth.
         </p>
       )}
+    </div>
+  )
+}
+
+/** For a form's `values`: what `k` would be on a new form and how to put it back, or false
+ *  while it already is that. `show` is how the list words it. */
+export function defaultsFor<F>(form: F, fresh: F, up: <K extends keyof F>(k: K, v: F[K]) => void) {
+  return <K extends keyof F>(k: K, show: (v: F[K]) => string): SectionValue['changed'] =>
+    form[k] !== fresh[k] && { to: show(fresh[k]), reset: () => up(k, fresh[k]) }
+}
+/** For a setting that is a checkbox AND a size: listed as the size, or Off, and reset as one. */
+export function sizedFor<F>(form: F, fresh: F, up: <K extends keyof F>(k: K, v: F[K]) => void) {
+  type Keys<T> = { [K in keyof F]: F[K] extends T ? K : never }[keyof F]
+  return (label: string, on: Keys<boolean>, size: Keys<number>, show: (v: number) => string): SectionValue => {
+    const word = (f: F) => (f[on] ? show(f[size] as number) : 'Off')
+    return {
+      label, value: word(form),
+      changed: word(form) !== word(fresh) && { to: word(fresh), reset: () => { up(on, fresh[on]); up(size, fresh[size]) } },
+    }
+  }
+}
+
+/** Climb / Conventional as a section lists it. */
+export const directionValue = <V extends string>(v: V, changed: SectionValue['changed']): SectionValue =>
+  ({ label: 'Direction', value: v.charAt(0).toUpperCase() + v.slice(1), changed, wide: v === 'conventional' })
+export const capital = (v: string) => v.charAt(0).toUpperCase() + v.slice(1)
+/** The explanations inside an open section. */
+export const noteCls = 'text-label text-gray-600 dark:text-neutral-400'
+export const onOff = (v: boolean) => (v ? 'On' : 'Off')
+
+/** A step-down as a section lists it: the auto value unless one was typed over it. */
+export function stepDownValue({ valueMM, manual, autoMM, freshMM, units, onManual, onStep }: {
+  valueMM: number; manual: boolean; autoMM: number | null; freshMM: number; units: 'mm' | 'in'
+  onManual: (v: boolean) => void; onStep: (v: number) => void
+}): SectionValue {
+  const show = (v: number) => fmtLen(v, units, 2)
+  return {
+    label: 'Step Down',
+    value: show(manual ? valueMM : autoMM ?? valueMM),
+    changed: autoMM !== null
+      ? manual && { to: `Auto (${show(autoMM)})`, reset: () => onManual(false) }
+      : valueMM !== freshMM && { to: show(freshMM), reset: () => onStep(freshMM) },
+  }
+}
+
+/**
+ * A TOOL AND EVERYTHING THAT BELONGS TO IT, whose settings fold away without hiding what they
+ * are. The tool's dropdown never folds: it is what people change most. Closed, the settings
+ * are listed with their values and nothing else; open, they are fields with explanations. So
+ * a form reads at a glance, and nobody presses Generate on a setting they could not see —
+ * which is what tabs would do. Two rules for a form that uses it: every field in `children`
+ * has its entry in `values`, and a WARNING goes outside or in `picker`, never in `children`,
+ * where a closed section would hide it. No `values`: just the tool, nothing to open (no
+ * clearing tool picked). Open or closed is remembered per section.
+ */
+export function ToolSection({ id, title, pickerId, picker, values, children }: {
+  id: string
+  title: string
+  /** The dropdown's own id, which the title is the label of. */
+  pickerId: string
+  picker: React.ReactNode
+  values: SectionValue[]
+  children?: React.ReactNode
+}) {
+  const [open, toggle] = useOpenSection(id)
+  const bodyId = useId()
+  const changed = values.flatMap((v) => (v.changed ? [{ label: v.label, ...v.changed }] : []))
+  return (
+    <div className="border border-gray-400 dark:border-neutral-700 rounded">
+      {/* The title line opens and closes the settings; with none to open it is only a title.
+          The whole line is the target, not just its arrow. */}
+      {values.length > 0 ? (
+        <button type="button" onClick={toggle} aria-expanded={open} aria-controls={bodyId} aria-label={`${title} settings`}
+          className="group w-full text-left px-2 pt-1.5 pb-1 rounded-t hover:bg-gray-100 dark:hover:bg-neutral-700/50 transition-colors">
+          <SectionTitle title={title} open={open} />
+        </button>
+      ) : <div className="px-2 pt-1.5 pb-1"><SectionTitle title={title} /></div>}
+      <label htmlFor={pickerId} className="sr-only">{title} tool</label>
+      <div className={`px-2 ${values.length > 0 && !open ? 'pb-1' : 'pb-2'}`}>{picker}</div>
+      {/* The closed list opens them too: a value is what one clicks to change it. */}
+      {values.length > 0 && !open && (
+        <button type="button" onClick={toggle} aria-label={`Edit ${title} settings`}
+          className="w-full text-left px-2 pt-0.5 pb-1.5 rounded-b hover:bg-gray-100 dark:hover:bg-neutral-700/50 transition-colors">
+          <ValueList values={values} />
+        </button>
+      )}
+      {open && values.length > 0 && <div id={bodyId} className="px-2 pb-2 space-y-2.5">
+        {/* What has been changed, and the way back: one button each, so a default can be read
+            without giving up the value (a tablet has no hover to read it from). */}
+        {changed.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1 text-label">
+            {changed.map((c) => (
+              <button key={c.label} type="button" onClick={c.reset} title={`Set ${c.label} back to ${c.to}`}
+                className="flex items-center gap-1 px-1.5 py-0.5 rounded border border-gray-400 dark:border-neutral-600 text-blue-600 dark:text-blue-400 hover:bg-gray-100 dark:hover:bg-neutral-700">
+                <RotateCcw size={10} className="shrink-0" />{c.label}: {c.to}
+              </button>
+            ))}
+            {changed.length > 1 && (
+              <button type="button" onClick={() => changed.forEach((c) => c.reset())}
+                className="px-1.5 py-0.5 text-blue-600 dark:text-blue-400 hover:underline">Reset all</button>
+            )}
+          </div>
+        )}
+        {children}
+      </div>}
     </div>
   )
 }
@@ -487,31 +602,25 @@ export function StepDownField({ label = 'Step Down', stepDownMM, onStep, autoMM,
   )
 }
 
-export function DepthRow({ depthMM, stepDownMM, onDepth, onStep, stepManual = false, onStepManual, maxDepthMM, tool, engagementFraction, startZMM = 0 }: {
-  depthMM: number; stepDownMM: number
-  onDepth: (v: number) => void; onStep: (v: number) => void
-  // With Auto Feeds on, typing over the auto step-down pins the typed value for this
-  // operation (`BaseOperation.stepDownManual`) and Auto puts it back — no trip to Setup
-  // to turn Auto Feeds off for every operation just to change one. A form that does not
-  // pass `onStepManual` keeps the read-only auto field.
-  stepManual?: boolean
-  onStepManual?: (manual: boolean) => void
+/** The auto-calculated step-down for this tool and cut, or null when Auto Feeds is off. Pass
+ *  `engagementFraction` (WOC / D) where the cut is less than a full slot: a low one (trochoidal)
+ *  lets the step go deeper, and the value shown must be the one generated. */
+export function useAutoStepDownMM(tool: Tool | undefined, stepDownMM: number, depthMM: number, engagementFraction?: number): number | null {
+  const autoFeedEnabled = useWorkpieceStore((s) => s.autoFeedEnabled)
+  return autoFeedEnabled && tool ? effectiveStepDownMM(tool, stepDownMM, depthMM, engagementFraction) : null
+}
+
+/** How deep a cut goes, with its two warnings. The step-down is the tool's: see ToolSection. */
+export function DepthField({ depthMM, onDepth, maxDepthMM, startZMM = 0 }: {
+  depthMM: number
+  onDepth: (v: number) => void
   maxDepthMM?: number
-  tool?: Tool
-  // Radial engagement (WOC / D); low values (trochoidal) let the auto step-down go deeper.
-  // Omit for full-slot ops so the displayed value matches the generated one.
-  engagementFraction?: number
   // Surface the cut starts from. Depth is measured from there, so both warnings below
   // have to test the TOTAL reach from stock top, not the depth field alone.
   startZMM?: number
 }) {
-  // When auto feed is on the step-down is computed and shown read-only. The parent
-  // form subscribes to the whole workpiece store, so this recomputes live as the
-  // user changes rigidity / material / max feed.
-  const autoFeedEnabled = useWorkpieceStore((s) => s.autoFeedEnabled)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
   const units = useWorkpieceStore((s) => s.units)
-  const autoStepDownMM = autoFeedEnabled && tool ? effectiveStepDownMM(tool, stepDownMM, depthMM, engagementFraction) : null
   // Reach from the stock top: an op starting 2 mm down needs 2 mm more tool than its
   // depth field says, and gets 2 mm closer to the spoilboard.
   const totalDepthMM = Math.abs(Math.min(0, startZMM)) + depthMM
@@ -521,25 +630,21 @@ export function DepthRow({ depthMM, stepDownMM, onDepth, onStep, stepManual = fa
   const cutsPastStock = pastStockMM > 0.001
   const depthId = useId()
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <div>
-        <label className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1" htmlFor={depthId}>Depth</label>
-        <LengthInput id={depthId} valueMM={depthMM} minMM={0.01} stepMM={0.5} onChangeMM={onDepth} />
-        {depthExceeds && (
-          <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
-            <AlertCircle size={10} className="shrink-0" />
-            Exceeds tool Max Z ({fmtLen(maxDepthMM, units)})
-          </p>
-        )}
-        {cutsPastStock && (
-          <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
-            <AlertCircle size={10} className="shrink-0" />
-            {fmtLen(pastStockMM, units)} past stock bottom ({fmtLen(thicknessMM, units)})
-          </p>
-        )}
-      </div>
-      <StepDownField stepDownMM={stepDownMM} onStep={onStep} autoMM={autoStepDownMM}
-        manual={stepManual} onManual={onStepManual} />
+    <div>
+      <label className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1" htmlFor={depthId}>Depth</label>
+      <LengthInput id={depthId} valueMM={depthMM} minMM={0.01} stepMM={0.5} onChangeMM={onDepth} />
+      {depthExceeds && (
+        <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+          <AlertCircle size={10} className="shrink-0" />
+          Exceeds tool Max Z ({fmtLen(maxDepthMM, units)})
+        </p>
+      )}
+      {cutsPastStock && (
+        <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+          <AlertCircle size={10} className="shrink-0" />
+          {fmtLen(pastStockMM, units)} past stock bottom ({fmtLen(thicknessMM, units)})
+        </p>
+      )}
     </div>
   )
 }

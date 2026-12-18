@@ -1,7 +1,8 @@
+import CloseButton from '../components/CloseButton'
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { ICON } from '../theme'
 import { SIM_HEAT_COLORS } from '../colors'
-import { Play, Pause, Rewind, FastForward, FileText, X } from 'lucide-react'
+import { Play, Pause, Rewind, FastForward, FileText } from 'lucide-react'
 import { useSimStore, type SimSpeed } from '../store/simStore'
 import { closeSimulation } from './closeSimulation'
 import { useUIStore } from '../store/uiStore'
@@ -411,13 +412,7 @@ export default function SimulationPlayer() {
         <div className="w-px h-4 bg-gray-200 dark:bg-neutral-700 mx-0.5" />
 
         {/* Close simulation — from the 3D view this also returns to 2D */}
-        <button
-          title="Close simulation"
-          onClick={closeSimulation}
-          className="text-gray-600 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200 transition-colors p-0.5"
-        >
-          <X size={ICON.sm} />
-        </button>
+        <CloseButton onClick={closeSimulation} title="Close simulation" />
       </div>
 
       {/* Spindle + chip-load feedback. Always mounted: it used to unmount between moves,

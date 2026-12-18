@@ -1,5 +1,6 @@
 // ─── Drill form ───────────────────────────────────────────────────────────────
-import { FormShell, PathChip, PathListSection, PathRevisionHint, usePathToggle, ExcludedAfter, useExcludedPathIds, ToolSelector, DepthRow, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, pathIndex } from './shared'
+import { FormShell, PathChip, PathListSection, PathRevisionHint, usePathToggle, ExcludedAfter, useExcludedPathIds, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, pathIndex } from './shared'
+import { ToolPicker } from './ToolPicker'
 import type { BatchItem } from './batchGenerate'
 import { reviseBatch } from './reviseBatch'
 import { useState, useEffect, useRef, useMemo } from 'react'
@@ -262,6 +263,8 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
     ? !!sessionPeckOp || (peckFromCircles && selectedHoles.every(({ path }) => session.liveOpId(path.id)))
     : selectedHoles.length > 0 && selectedHoles.every(({ path }) => session.liveOpId(path.id)))
 
+  const autoStepMM = useAutoStepDownMM(selectedTool, form.stepDownMM, form.depthMM)
+
   return (
     <FormShell title={editOp ? `Edit Drill${editBatch.length > 1 ? ` — ${editBatch.length} paths` : ''}` : 'New Drill'} onClose={handleClose}>
       {/* Mode toggle — read-only when editing hand-placed points */}
@@ -356,12 +359,17 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
         </div>
       )}
 
-      <ToolSelector tools={drillTools} value={form.toolId} onChange={handleToolChange} />
-      <StartRow value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
-      <DepthRow depthMM={form.depthMM} stepDownMM={form.stepDownMM}
-        onDepth={(v) => up('depthMM', v)} onStep={(v) => up('stepDownMM', v)}
-        stepManual={form.stepDownManual} onStepManual={(v) => up('stepDownManual', v)}
-        maxDepthMM={selectedTool?.maxDepthMM} tool={selectedTool} startZMM={startZ.zMM} />
+      <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
+      <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)}
+        maxDepthMM={selectedTool?.maxDepthMM} startZMM={startZ.zMM} />
+      <ToolSection id="drill-tool" title="Tool" pickerId="drill-tool-pick"
+        picker={<ToolPicker id="drill-tool-pick" tools={drillTools} value={form.toolId} onChange={handleToolChange} />}
+        values={!selectedTool ? [] : [
+          stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
+        ]}>
+        <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)}
+          autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
+      </ToolSection>
       <FormError msg={errorMsg} />
       <GenerateBtn
         disabled={!canGenerate}

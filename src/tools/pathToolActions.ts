@@ -13,6 +13,7 @@ import { getMultiBBox, extractRectInfo } from '../canvas/selectionUtils'
 import { planOffset, planFields, type OffsetFormState } from './offsetPlan'
 import { OFFSETTABLE_SHAPES } from './shapeOffset'
 import { applyBooleanOp, type BooleanOpType } from './booleanOps'
+import { weldPaths } from './weldOp'
 import { computePatternInstances, patternCopies, type PatternParams } from './patternOp'
 import { layoutAlongPath, type AlongPathOptions } from './alongPath'
 import { textGlyphRuns, loadFont, isFontLoaded, type TextParams } from '../shapes/textGenerator'
@@ -88,6 +89,53 @@ export function createBoolean(sources: ImportedPath[], op: BooleanOpType): ToolR
     selectAfter: [newPath.id],
   })
   return { paths: [newPath] }
+}
+
+// ─── Weld ──────────────────────────────────────────────────────────────────────
+
+export const WELD_DEFAULTS = { maxGapMM: 0.5 }
+
+/** The outlines on screen that are not being welded: lines retracing one need no second shape. */
+export function weldOthers(sources: ImportedPath[], paths: ImportedPath[]): ImportedPath[] {
+  const picked = new Set(sources.map((p) => p.id))
+  return paths.filter((p) => p.visible && !p.hidden && !p.imageSrc && !p.stlSrc && !picked.has(p.id))
+}
+
+/**
+ * Replace the open sources that join up with the closed shapes they make (tools/weldOp).
+ * One recorded edit. A source that closes nothing is left alone and stays selected, so a
+ * second try with a larger gap needs no picking.
+ */
+export function createWeld(sources: ImportedPath[], maxGapMM: number): ToolResult {
+  const others = weldOthers(sources, usePathsStore.getState().paths)
+  const r = weldPaths(sources.map((p) => p.d), maxGapMM, others.map((p) => p.d))
+  if (r.rest.size === 0) return { error: 'No path ends are close enough to make a closed shape' }
+  // A shape keeps what every path in it agreed on: its layer, and the groups it was in.
+  const agreed = <K extends keyof ImportedPath>(from: ImportedPath[], key: K): Pick<ImportedPath, K> | object =>
+    from[0][key] !== undefined && from.every((p) => JSON.stringify(p[key]) === JSON.stringify(from[0][key]))
+      ? { [key]: from[0][key] } : {}
+  // One chip for the lot (buildChips).
+  const weldBatch = uid('weld')
+  const add: ImportedPath[] = r.shapes.map(({ d, from }, i) => {
+    const members = from.map((k) => sources[k])
+    return {
+      id: uid('path-weld'), name: r.shapes.length === 1 ? 'Weld' : `Weld ${i + 1}`, d, visible: true, color: members[0].color, weldBatch,
+      ...agreed(members, 'layer'), ...agreed(members, 'userGroups'), ...agreed(members, 'groupLabels'),
+      ...agreed(members, 'sourceGroups'), ...agreed(members, 'sourceGroupNames'),
+    }
+  })
+  const deleteIds = sources.filter((_, i) => r.rest.get(i) === null).map((p) => p.id)
+  const gone = new Set(deleteIds)
+  usePathsStore.getState().applyPathEdit({
+    gesture: 'weld',
+    add,
+    deleteIds,
+    // A path that gave up only some of its strokes keeps the others.
+    updates: sources.flatMap((p, i) => { const d = r.rest.get(i); return d ? [{ id: p.id, d, shapeParams: null }] : [] }),
+    // A closed shape the lines only retraced stands in for the one not made.
+    selectAfter: [...add.map((p) => p.id), ...r.over.map((i) => others[i].id), ...sources.filter((p) => !gone.has(p.id)).map((p) => p.id)],
+  })
+  return { paths: add }
 }
 
 // ─── Pattern ───────────────────────────────────────────────────────────────────

@@ -1,7 +1,8 @@
 import { useState, useId } from 'react'
+import { SectionTitle, useOpenSection, ValueList, type SectionValue } from './sections'
 import { useShallow } from 'zustand/react/shallow'
 import { ICON } from '../theme'
-import { ChevronDown, ChevronRight, Import, RotateCcw, Share } from 'lucide-react'
+import { Import, RotateCcw, Share } from 'lucide-react'
 import { RestoreMachineButton } from '../components/RestoreButtons'
 import InfoPopover from '../components/InfoPopover'
 import {
@@ -19,6 +20,8 @@ import {
   feedUnit,
   type FeedTime,
   rapidRateMmMin,
+  fmtLen,
+  fmtFeed,
 } from '../store/workpieceStore'
 import { SPINDLE_INFO, customDialValid, spindleHasDial, type SpindleType } from '../store/spindle'
 import { NumericInput } from '../components/NumericInput'
@@ -164,26 +167,27 @@ function OriginSelector({
   )
 }
 
-function Section({
-  title,
-  children,
-  defaultOpen = true,
-}: {
+// Closed, a section lists its values (panels/sections), so the panel reads at a glance and
+// every explanation waits inside. `alert` is for what must be seen either way.
+function Section({ id, title, values = [], alert, defaultOpen = false, children }: {
+  id: string
   title: string
-  children: React.ReactNode
+  values?: SectionValue[]
+  alert?: string | null
   defaultOpen?: boolean
+  children: React.ReactNode
 }) {
-  const [open, setOpen] = useState(defaultOpen)
+  const [open, toggle] = useOpenSection(`setup-${id}`, defaultOpen)
+  const bodyId = useId()
   return (
     <div className="border-b border-gray-300 dark:border-neutral-700">
-      <button
-        className="w-full flex items-center gap-1.5 px-3 py-2 text-body font-semibold text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200 uppercase tracking-wider transition-colors"
-        onClick={() => setOpen((o) => !o)}
-      >
-        {open ? <ChevronDown size={ICON.xs} /> : <ChevronRight size={ICON.xs} />}
-        {title}
+      <button type="button" onClick={toggle} aria-expanded={open} aria-controls={bodyId}
+        className="group w-full text-left px-3 py-2 hover:bg-gray-100 dark:hover:bg-neutral-700/50 transition-colors">
+        <SectionTitle title={title} open={open} />
+        {!open && values.length > 0 && <span className="block pt-1"><ValueList values={values} /></span>}
       </button>
-      {open && <div className="px-3 pb-3">{children}</div>}
+      {alert && <p className="px-3 pb-2 text-label text-amber-600 dark:text-amber-400">{alert}</p>}
+      {open && <div id={bodyId} className="px-3 pb-3 pt-1">{children}</div>}
     </div>
   )
 }
@@ -284,11 +288,19 @@ export default function WorkpiecePanel() {
     setMachineRigidity, setMaxFeed, setMinSpindleRpm, setMaxSpindleRpm, setSpindleType, setCustomDialRpm, setAutoFeedEnabled,
   } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, units: s.units, origin: s.origin, zOrigin: s.zOrigin, material: s.material, tableLimitWidthMM: s.tableLimitWidthMM, tableLimitHeightMM: s.tableLimitHeightMM, tableLimitDepthMM: s.tableLimitDepthMM, safeHeightMM: s.safeHeightMM, machineRigidity: s.machineRigidity, maxFeedMmMin: s.maxFeedMmMin, minSpindleRpm: s.minSpindleRpm, maxSpindleRpm: s.maxSpindleRpm, spindleType: s.spindleType, customDialRpm: s.customDialRpm, autoFeedEnabled: s.autoFeedEnabled, accelXYMmS2: s.accelXYMmS2, accelZMmS2: s.accelZMmS2, maxRateZMmMin: s.maxRateZMmMin, junctionDeviationMM: s.junctionDeviationMM, machineXDir: s.machineXDir, setMachineXDir: s.setMachineXDir, feedTime: s.feedTime, rapidRateXYMmMin: s.rapidRateXYMmMin, setRapidRateXY: s.setRapidRateXY, setAccelXY: s.setAccelXY, setAccelZ: s.setAccelZ, setMaxRateZ: s.setMaxRateZ, setJunctionDeviation: s.setJunctionDeviation, setWidth: s.setWidth, setHeight: s.setHeight, setThickness: s.setThickness, setOrigin: s.setOrigin, setZOrigin: s.setZOrigin, setMaterial: s.setMaterial, setTableLimitWidth: s.setTableLimitWidth, setTableLimitHeight: s.setTableLimitHeight, setTableLimitDepth: s.setTableLimitDepth, setSafeHeight: s.setSafeHeight, setMachineRigidity: s.setMachineRigidity, setMaxFeed: s.setMaxFeed, setMinSpindleRpm: s.setMinSpindleRpm, setMaxSpindleRpm: s.setMaxSpindleRpm, setSpindleType: s.setSpindleType, setCustomDialRpm: s.setCustomDialRpm, setAutoFeedEnabled: s.setAutoFeedEnabled })))
   const feedId = useId()
+  const len = (mm: number) => fmtLen(mm, units)
+  const feed = (mmMin: number) => fmtFeed(mmMin, units, feedTime)
+  const accel = (mm: number) => (mm > 0 ? `${units === 'in' ? fromMM(mm, units).toFixed(1) : Math.round(mm)} ${units}/s²` : 'Ignored')
+  const corner = origin.replace(/-/g, ' ')
   const [importing, setImporting] = useState<SettingsFile | null>(null)
 
   return (
     <div className="flex flex-col">
-      <Section title="Stock Dimensions">
+      <Section id="stock" title="Stock Dimensions" defaultOpen values={[
+        { label: 'Width', value: len(widthMM) },
+        { label: 'Height', value: len(heightMM) },
+        { label: 'Thickness', value: len(thicknessMM) },
+      ]}>
         {/* The axis letters are the MACHINE's, as the canvas origin draws them: with +X up
             the drawing, the stock's width runs along Y. */}
         <DimInput label={`Width (${drawingAxes(machineXDir).across})`} valueMM={widthMM} units={units} onChange={setWidth} />
@@ -296,7 +308,10 @@ export default function WorkpiecePanel() {
         <DimInput label="Thickness (Z)" valueMM={thicknessMM} units={units} onChange={setThickness} />
       </Section>
 
-      <Section title="Work Origin">
+      <Section id="origin" title="Work Origin" values={[
+        { label: 'X0 Y0', value: corner.charAt(0).toUpperCase() + corner.slice(1) },
+        { label: 'Z0', value: zOrigin === 'top' ? 'Top' : 'Bottom' },
+      ]}>
         <p className="text-body text-gray-600 dark:text-neutral-400 mb-2">
           Select the X=0, Y=0 reference point on the stock.
           {zOrigin === 'bottom'
@@ -328,8 +343,12 @@ export default function WorkpiecePanel() {
         </div>
       </Section>
 
-      <Section title="Material">
+      {/* One setting, and its dropdown already says everything, so there is nothing to fold. */}
+      <div className="border-b border-gray-300 dark:border-neutral-700 px-3 pt-2 pb-3">
+        <label htmlFor="stock-material" className="block mb-1.5"><SectionTitle title="Material" /></label>
         <select
+          id="stock-material"
+          title="Used for auto feeds & speeds"
           value={material}
           onChange={(e) => setMaterial(e.target.value as Material)}
           className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-600 rounded px-2 py-1.5 text-body text-gray-900 dark:text-neutral-100 focus:border-blue-500 focus:outline-none"
@@ -344,13 +363,16 @@ export default function WorkpiecePanel() {
             </optgroup>
           ))}
         </select>
-        <p className="text-body text-gray-600 dark:text-neutral-400 mt-1.5">
-          {KIND_LABELS[MATERIAL_INFO[material].kind]} · hardness {MATERIAL_INFO[material].hardness.toFixed(1)}
-          <span className="text-gray-600 dark:text-neutral-400"> (used for auto feeds &amp; speeds)</span>
-        </p>
-      </Section>
+      </div>
 
-      <Section title="Feeds &amp; Speeds">
+      <Section id="feeds" title="Feeds & Speeds" values={[
+        { label: 'Auto Feeds & Speeds', value: autoFeedEnabled ? 'On' : 'Off', wide: true },
+        { label: 'Rigidity', value: `${machineRigidity} · ${RIGIDITY_LABELS[machineRigidity]}`, wide: true },
+        { label: 'Spindle', value: SPINDLE_INFO[spindleType].label, wide: true },
+        { label: 'Spindle Range', value: `${minSpindleRpm}–${maxSpindleRpm} RPM`, wide: true },
+      ]}
+        alert={SPINDLE_INFO[spindleType].custom && !customDialValid(customDialRpm)
+          ? 'Each dial setting must be faster than the one before it. Dial settings are not shown until it is.' : null}>
         <div className="flex items-center gap-2 mb-3">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
@@ -428,11 +450,6 @@ export default function WorkpiecePanel() {
                   </div>
                 ))}
               </div>
-              {!customDialValid(customDialRpm) && (
-                <p className="text-body text-amber-600 dark:text-amber-400 mt-1">
-                  Each setting must be faster than the one before it. Dial settings are not shown until it is.
-                </p>
-              )}
             </div>
           )}
           {SPINDLE_INFO[spindleType].dial && (
@@ -478,7 +495,13 @@ export default function WorkpiecePanel() {
         ))}
       </Section>
 
-      <Section title="Machine Limits">
+      <Section id="limits" title="Machine Limits" values={[
+        { label: 'Width', value: len(tableLimitWidthMM) },
+        { label: 'Height', value: len(tableLimitHeightMM) },
+        { label: 'Z Travel', value: len(tableLimitDepthMM) },
+        { label: 'Safe Z', value: len(safeHeightMM) },
+        { label: 'Machine Axes', value: X_DIR_LABELS[machineXDir], wide: true },
+      ]}>
         <p className="text-body text-gray-600 dark:text-neutral-400 mb-2">
           Maximum travel for pre-export validation.
         </p>
@@ -544,7 +567,14 @@ export default function WorkpiecePanel() {
         </div>
       </Section>
 
-      <Section title="Machine Motion">
+      <Section id="motion" title="Machine Motion" values={[
+        { label: 'Max Feed', value: feed(maxFeedMmMin) },
+        { label: 'Accel XY', value: accel(accelXYMmS2) },
+        { label: 'Rapid', value: feed(rapidRateMmMin({ rapidRateXYMmMin, maxFeedMmMin })) },
+        { label: 'Accel Z', value: accel(accelZMmS2) },
+        { label: 'Z Max', value: feed(maxRateZMmMin) },
+        { label: 'Junction', value: units === 'in' ? `${fromMM(junctionDeviationMM, 'in').toFixed(4)}"` : `${junctionDeviationMM.toFixed(3)} mm` },
+      ]}>
         <div className="flex items-center gap-2 mb-2">
           <p className="text-body text-gray-600 dark:text-neutral-400">
             From your controller's config — how fast it really moves.
@@ -575,7 +605,7 @@ export default function WorkpiecePanel() {
 
       {/* Here rather than on the toolbar, which has enough import/export buttons:
           these are about the user's setup, so they sit with it. */}
-      <Section title="Settings File">
+      <Section id="settings-file" title="Settings File">
         {importing && <ImportSettingsDialog file={importing} onClose={() => setImporting(null)} />}
         <p className="text-body text-gray-600 dark:text-neutral-400 mb-2">
           Your machine, tools, post-processors and preferences in one file — to move them to

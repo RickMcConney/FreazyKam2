@@ -20,6 +20,12 @@ export const AlongPathIcon = createLucideIcon('fk-along-path', [
   ['path', { d: 'M17.06 6.78L15.82 2.98M13.44 3.75l4.76-1.54', key: 't3' }],
 ])
 
+// Weld: an open outline whose two ends meet at a point (r 3 about (19,5)).
+export const WeldIcon = createLucideIcon('fk-weld', [
+  ['path', { d: 'M16 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8', key: 'outline' }],
+  ['circle', { cx: '19', cy: '5', r: '3', key: 'joint' }],
+])
+
 // Simulate: a router bit — wide shank, tapered body, cutter tip — with a play triangle tucked
 // under the shank where the bit narrows (2.5 px clear of it).
 export const SimulateIcon = createLucideIcon('fk-simulate', [

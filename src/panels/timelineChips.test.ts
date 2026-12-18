@@ -35,6 +35,14 @@ describe('the object strip', () => {
     expect(chips[0].opIds).toEqual(['o1', 'o2', 'o3'])
   })
 
+  it('counts a pocket cut with two tools once, and still carries both operations', () => {
+    const half = (id: string, pathId: string, finishHalf?: true) => op(id, `${finishHalf ? 'Pocket Finish' : 'Pocket'}: ${pathId}`,
+      { batchId: 'b1', type: 'pocket', pathId, finishing: {}, finishHalf } as never)
+    const two = buildChips([], [half('c1', 'a'), half('c2', 'b'), half('f1', 'a', true), half('f2', 'b', true)])
+    expect(two.map((c) => [c.label, c.opIds])).toEqual([['Pocket ×2', ['c1', 'c2', 'f1', 'f2']]])
+    expect(buildChips([], [half('c1', 'a'), half('f1', 'a', true)]).map((c) => c.label)).toEqual(['Pocket: a'])
+  })
+
   // Grouped exactly as batchOf groups: a chip that spanned two op types would
   // open a form on ops it cannot edit.
   it('never lets one chip span two operation types', () => {
@@ -370,6 +378,25 @@ describe('the strip uses a name the user typed', () => {
       path({ id: 'c', userGroups: ['h'] }), path({ id: 'd', userGroups: ['h'] }),
     ], [])
     expect(chips.map((c) => c.label)).toEqual(['Legs', 'Group \u00d72'])
+  })
+})
+
+describe('the strip gives each Weld one chip', () => {
+  it('every shape one weld made is on ONE chip, and the next weld gets its own', () => {
+    const chips = buildChips([
+      path({ id: 'a', weldBatch: 'w1' }), path({ id: 'b', weldBatch: 'w1' }), path({ id: 'other' }),
+      path({ id: 'c', weldBatch: 'w2', name: 'Weld' }),
+    ], [])
+    expect(chips.map((c) => c.label)).toEqual(['Weld ×2', expect.anything(), 'Weld'])
+    expect(chips[0].pathIds).toEqual(['a', 'b'])
+  })
+
+  it('a welded shape since grouped is on the group\'s chip, not both', () => {
+    const chips = buildChips([
+      path({ id: 'a', weldBatch: 'w1' }), path({ id: 'b', weldBatch: 'w1' }),
+      path({ id: 'c', weldBatch: 'w1', userGroups: ['g'] }), path({ id: 'd', userGroups: ['g'] }),
+    ], [])
+    expect(chips.map((c) => c.pathIds)).toEqual([['a', 'b'], ['c', 'd']])
   })
 })
 
