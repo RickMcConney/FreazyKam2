@@ -2,6 +2,7 @@ import { X, BookOpen } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useUIStore } from '../store/uiStore'
 import { SHORTCUTS as TABLE, shortcutLabel } from '../shortcuts'
+import { HELP_HOME } from '../help/helpTopics'
 
 type Section = {
   title: string
@@ -133,7 +134,7 @@ export default function HelpPanel() {
                 help site (help/*.md, served at /help/) — tutorials, how-to, reference and
                 explanation — which links on to the chapter-by-chapter user guide (/docs/). */}
             <a
-              href="/help/"
+              href={HELP_HOME}
               target="_blank"
               rel="noopener"
               className="flex items-center gap-1.5 text-body text-tint-select-fg hover:underline"

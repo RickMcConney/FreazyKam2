@@ -6,6 +6,12 @@ import { resolve } from 'path'
 import { execSync } from 'child_process'
 import { VitePWA } from 'vite-plugin-pwa'
 import { docsPlugin } from './build/docsPlugin'
+import { subpathPlugin } from './build/subpathPlugin'
+
+// Where the site is served from: '/' at the root of a domain, or a subfolder such as a
+// GitHub project page (BASE_PATH=/FreazyKamNewUI/, set by the deploy workflow).
+const BASE = `/${(process.env.BASE_PATH ?? '/').replace(/^\/+|\/+$/g, '')}/`.replace('//', '/')
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // The date shown in the status bar ("FreazyKam MM/DD/YYYY") is the date of the commit
 // being built. It is read at build time rather than written into a source file: the
@@ -58,12 +64,12 @@ const reloadWorkerGraph = {
 // `base` is '/' because a custom domain serves from the root; it was '/FreazyKam2/'
 // while the only home was the project page at rickmcconney.github.io.
 export default defineConfig({
-  base: '/',
+  base: BASE,
   define: {
     __BUILD_DATE__: JSON.stringify(commitDate()),
   },
   plugins: [
-    react(), jspolyPlugin, reloadWorkerGraph, docsPlugin(),
+    react(), jspolyPlugin, reloadWorkerGraph, docsPlugin(), subpathPlugin(BASE),
     // Only the worker and the manifest come from here. Registering it and the update
     // prompt are src/pwa, on purpose: see the header of src/pwa/updater.ts.
     VitePWA({
@@ -72,21 +78,21 @@ export default defineConfig({
       // The app only. The landing page, /help/ and /docs/ stay plain web pages. The CAM
       // worker sits outside this scope in /assets/ but is one self-contained file that the
       // page loads, so it comes from the cache all the same; an offline test proves that.
-      scope: '/app/',
+      scope: `${BASE}app/`,
       manifest: {
-        id: '/app/',
+        id: `${BASE}app/`,
         name: 'FreazyKam',
         short_name: 'FreazyKam',
         description: 'CNC CAM for makers and woodworkers: draw, generate and simulate toolpaths, and export G-code.',
-        start_url: '/app/',
-        scope: '/app/',
+        start_url: `${BASE}app/`,
+        scope: `${BASE}app/`,
         display: 'standalone',
         background_color: '#171717',
         theme_color: '#171717',
         icons: [
-          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: `${BASE}icons/icon-192.png`, sizes: '192x192', type: 'image/png' },
+          { src: `${BASE}icons/icon-512.png`, sizes: '512x512', type: 'image/png' },
+          { src: `${BASE}icons/maskable-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
@@ -96,8 +102,8 @@ export default defineConfig({
         // before the first time they are wanted with no internet.
         globPatterns: ['app/index.html', 'assets/*.{js,css,woff2}', 'fonts/*', 'textures/**/*.jpg', 'icons/*', 'favicon.*', 'logo-*.png'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-        navigateFallback: '/app/index.html',
-        navigateFallbackAllowlist: [/^\/app\//],
+        navigateFallback: `${BASE}app/index.html`,
+        navigateFallbackAllowlist: [new RegExp(`^${esc(BASE)}app/`)],
         // Waits for src/pwa to send SKIP_WAITING: a new version never takes over by itself.
         skipWaiting: false,
         clientsClaim: true,

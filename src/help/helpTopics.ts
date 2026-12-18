@@ -93,8 +93,8 @@ export function helpUrl(topic: string): string | null {
   if (!target) return null
   const [file, hash] = target.split('#')
   const page = file.replace(/(^|\/)README\.md$/, '$1index.html').replace(/\.md$/, '.html')
-  return `/${page}${hash ? `#${hash}` : ''}`
+  return `${import.meta.env.BASE_URL}${page}${hash ? `#${hash}` : ''}`
 }
 
 /** The help site's home, for the banner's own link. */
-export const HELP_HOME = '/help/'
+export const HELP_HOME = `${import.meta.env.BASE_URL}help/`
