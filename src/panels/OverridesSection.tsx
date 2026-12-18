@@ -48,7 +48,7 @@ export default function OverridesSection({ sectionCls, headCls }: Props) {
       </button>
       {/* Blue, not amber, when changed: amber is Hold on this tab, and 115% is a
           choice, not a fault. */}
-      <span className={`w-12 text-center text-sm font-semibold tabular-nums ${pct !== 100 ? 'text-blue-600 dark:text-sky-400' : 'text-gray-800 dark:text-neutral-100'}`}>{pct}%</span>
+      <span className={`w-12 text-center text-body font-semibold tabular-nums ${pct !== 100 ? 'text-blue-600 dark:text-sky-400' : 'text-gray-800 dark:text-neutral-100'}`}>{pct}%</span>
       <button className={stepBtn} disabled={!connected || pct >= 200} onClick={() => m.overrideStep(kind, 1)}
         title={`${label} +10 %`} aria-label={`${label} up 10 percent`}>
         <ChevronRight size={ICON.sm} />
@@ -73,7 +73,7 @@ export default function OverridesSection({ sectionCls, headCls }: Props) {
           <span className={labelCls}>{spindleHasDial(spindleType) ? 'Router' : 'Spindle'}</span>
           <span className={liveCls}>set by hand</span>
         </div>
-        <span className="text-sm font-semibold tabular-nums text-primary">
+        <span className="text-body font-semibold tabular-nums text-primary">
           {asked > 0 ? (dial ? `${dial[0].toUpperCase()}${dial.slice(1)}` : `${Math.round(asked)} rpm`) : '—'}
         </span>
         {asked > 0 && dial && <span className="text-xs tabular-nums text-secondary">({Math.round(asked).toLocaleString()} rpm)</span>}

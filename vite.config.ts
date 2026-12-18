@@ -90,10 +90,11 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // assets/*.woff2 are the interface fonts (@fontsource, imported by main.tsx).
         // Fonts because a Text shape cannot be drawn without one; textures because the 3D
         // view needs them. Both load on demand, so nothing else would ever cache them
         // before the first time they are wanted with no internet.
-        globPatterns: ['app/index.html', 'assets/*.{js,css}', 'fonts/*', 'textures/**/*.jpg', 'icons/*', 'favicon.*', 'logo-*.png'],
+        globPatterns: ['app/index.html', 'assets/*.{js,css,woff2}', 'fonts/*', 'textures/**/*.jpg', 'icons/*', 'favicon.*', 'logo-*.png'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: '/app/index.html',
         navigateFallbackAllowlist: [/^\/app\//],

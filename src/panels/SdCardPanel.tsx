@@ -28,7 +28,7 @@ import { useToolpathStore } from '../store/toolpathStore'
 const iconBtn = 'p-1 rounded text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-transparent'
 const sectionCls = 'rounded-lg border border-default bg-raised'
 const headCls = 'px-3 py-1.5 border-b border-default text-label font-semibold uppercase tracking-wider text-secondary'
-const btnCls = 'px-3 py-1 rounded text-sm border border-strong text-secondary hover:bg-hover disabled:opacity-40'
+const btnCls = 'px-3 py-1 rounded text-body border border-strong text-secondary hover:bg-hover disabled:opacity-40'
 
 export default function SdCardPanel() {
   const m = useMachineStore(useShallow((s) => ({ link: s.link, sdBusy: s.sdBusy, position: s.position, sdListing: s.sdListing, job: s.job, sdPath: s.sdPath, sdLoad: s.sdLoad, sdUpload: s.sdUpload, sdRefresh: s.sdRefresh, sendDesignToCard: s.sendDesignToCard, sdDelete: s.sdDelete, sdError: s.sdError })))
@@ -76,7 +76,7 @@ export default function SdCardPanel() {
     <div className="flex-1 min-h-0 flex flex-col">
       <div className="flex items-center gap-1 px-3 py-2 border-b border-default flex-shrink-0">
         <HardDrive size={ICON.sm} className="text-secondary" />
-        <span className="flex-1 text-sm font-semibold text-secondary">SD card</span>
+        <span className="flex-1 text-body font-semibold text-secondary">SD card</span>
         {/* No card traffic while a job runs: the controller is reading the job off that
             same card, and a transfer competing for the ESP32 is what stalls its link. */}
         {/* Labelled, not a bare icon: it is the way in for a program from any other CAM,

@@ -156,7 +156,7 @@ function ProjectNameEditor() {
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={onKeyDown}
-        className="ml-3 text-sm bg-hover text-primary rounded px-2 py-0.5 w-52 focus:outline-none focus:ring-1 focus:ring-tint-select-fg"
+        className="ml-3 text-body bg-hover text-primary rounded px-2 py-0.5 w-52 focus:outline-none focus:ring-1 focus:ring-tint-select-fg"
         autoFocus
       />
     )
@@ -167,7 +167,7 @@ function ProjectNameEditor() {
       {...helpAttr('project-file')}
       onClick={startEdit}
       title="Click to rename project"
-      className="ml-3 text-secondary text-sm truncate max-w-52 hover:text-primary hover:underline text-left"
+      className="ml-3 text-secondary text-body truncate max-w-52 hover:text-primary hover:underline text-left"
     >
       {name}
     </button>

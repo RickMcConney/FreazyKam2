@@ -96,7 +96,7 @@ export default function EscapementInfoPanel() {
         onPointerDown={panel.onHeaderPointerDown}
       >
         <GripHorizontal size={ICON.sm} className="text-secondary" />
-        <span className="flex-1 text-sm font-semibold text-secondary">Escapement</span>
+        <span className="flex-1 text-body font-semibold text-secondary">Escapement</span>
         <button
           onClick={() => setOpen(false)}
           title="Close"
@@ -106,7 +106,7 @@ export default function EscapementInfoPanel() {
         </button>
       </div>
 
-      <div className="px-3 py-2 max-h-[60vh] overflow-y-auto space-y-1 text-sm leading-relaxed">
+      <div className="px-3 py-2 max-h-[60vh] overflow-y-auto space-y-1 text-body leading-relaxed">
         {lines.map((l, i) => <p key={i} className={TONE_CLASS[l.tone]}>{l.text}</p>)}
       </div>
     </div>

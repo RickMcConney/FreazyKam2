@@ -87,7 +87,7 @@ export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
         {!playing && currentLineIdx >= 0 && (
           <button
             onClick={() => setResumeLine(currentLineIdx + 1)}
-            className="ml-auto flex items-center gap-1.5 px-2 py-1 rounded border border-tint-select-fg/60 bg-tint-select-bg text-sm font-medium text-tint-select-fg hover:bg-tint-select-bg transition-colors"
+            className="ml-auto flex items-center gap-1.5 px-2 py-1 rounded border border-tint-select-fg/60 bg-tint-select-bg text-body font-medium text-tint-select-fg hover:bg-tint-select-bg transition-colors"
             title="Restart the job: carry on from the highlighted line, redo its pass or part, or skip to the next part"
           >
             <ListStart size={ICON.lg} />

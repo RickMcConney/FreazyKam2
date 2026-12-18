@@ -51,7 +51,7 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
         </div>
 
         <div className="px-5 py-4 space-y-3">
-          {present.length === 0 && <p className="text-sm text-secondary">This file has no settings in it.</p>}
+          {present.length === 0 && <p className="text-body text-secondary">This file has no settings in it.</p>}
           {(['merge', 'replace'] as const).map((mode) => {
             const rows = present.filter((s) => s.mode === mode)
             if (!rows.length) return null
@@ -70,7 +70,7 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
                   const detail = lib && modes[lib] === 'replace' ? describeReplace(file, lib) : describeSection(file, s.key)
                   return (
                     <div key={s.key} className="flex items-center gap-2 py-0.5">
-                      <label className="flex-1 min-w-0 flex items-center gap-2 text-sm text-primary cursor-pointer">
+                      <label className="flex-1 min-w-0 flex items-center gap-2 text-body text-primary cursor-pointer">
                         <input type="checkbox" checked={chosen.has(s.key)} onChange={() => toggle(s.key)} className="accent-tint-select-fg" />
                         <span className="min-w-0">
                           {s.label}
@@ -100,16 +100,16 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
         <div className="flex items-center gap-2 px-5 py-3 border-t border-subtle">
           {replacing && (
             <button onClick={exportSettings} title="Download every setting as it is now, as a .fkset file you can import to get them back"
-              className="px-3 py-1.5 text-sm rounded text-tint-select-fg hover:bg-hover transition-colors">
+              className="px-3 py-1.5 text-body rounded text-tint-select-fg hover:bg-hover transition-colors">
               Export a backup
             </button>
           )}
           <span className="flex-1" />
-          <button onClick={onClose} className="px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors">
+          <button onClick={onClose} className="px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors">
             Cancel
           </button>
           <button onClick={doImport} disabled={chosen.size === 0} autoFocus={!replacing}
-            className={`px-3 py-1.5 text-sm rounded text-white disabled:opacity-40 transition-colors ${replacing ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700 disabled:hover:bg-blue-600'}`}>
+            className={`px-3 py-1.5 text-body rounded text-white disabled:opacity-40 transition-colors ${replacing ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700 disabled:hover:bg-blue-600'}`}>
             {replacing ? 'Import and replace' : 'Import'}
           </button>
         </div>

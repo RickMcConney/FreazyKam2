@@ -14,7 +14,7 @@ interface Props {
   stageHeight: number
 }
 
-const FONT = 'ui-monospace, "SF Mono", Menlo, monospace'
+const FONT = '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace'
 const FONT_PX = 12
 
 export const GridLayer = memo(function GridLayer({ viewport, stageWidth, stageHeight }: Props) {

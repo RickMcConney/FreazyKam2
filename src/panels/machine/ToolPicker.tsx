@@ -202,7 +202,7 @@ function ToolBrowserDialog({ tools, value, onPick, onClose }: {
         <div className="flex items-center justify-between px-4 py-2 border-t border-subtle text-label text-secondary">
           <span>Only tools this operation can cut with are listed. Click a row to use it.</span>
           <button onClick={onClose}
-            className="px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors">
+            className="px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors">
             Cancel
           </button>
         </div>

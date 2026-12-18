@@ -95,3 +95,18 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+---
+
+## Inter and JetBrains Mono (fonts)
+
+- Source: https://github.com/rsms/inter and https://github.com/JetBrains/JetBrainsMono,
+  bundled through the `@fontsource/inter` and `@fontsource/jetbrains-mono` packages
+- Used in: the app's interface type (`src/main.tsx`)
+- License: SIL Open Font License 1.1. Full texts in `LICENSES/OFL-1.1-Inter.txt` and
+  `LICENSES/OFL-1.1-JetBrainsMono.txt`.
+
+```
+Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+```

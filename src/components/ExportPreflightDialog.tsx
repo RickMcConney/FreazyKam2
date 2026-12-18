@@ -180,7 +180,7 @@ export default function ExportPreflightDialog({
                 onChange={(e) => setPrefix(e.target.value)}
                 placeholder="gcode"
                 autoFocus
-                className="flex-1 min-w-0 text-sm bg-raised text-primary rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-tint-select-fg"
+                className="flex-1 min-w-0 text-body bg-raised text-primary rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-tint-select-fg"
               />
               <span className="text-[12px] text-secondary font-mono whitespace-nowrap">{multiSheet ? '_sheet1' : ''}{canSplit && splitByTool ? '_A_tool' : ''}.gcode</span>
             </div>
@@ -200,14 +200,14 @@ export default function ExportPreflightDialog({
             <div className="flex gap-2">
               <button
                 onClick={onCancel}
-                className="px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors"
+                className="px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={() => onConfirm(canSplit && splitByTool, prefix)}
                 disabled={!report.hasToolpaths}
-                className="px-3 py-1.5 text-sm rounded bg-inverse hover:bg-inverse disabled:opacity-40 disabled:cursor-not-allowed text-on-inverse transition-colors"
+                className="px-3 py-1.5 text-body rounded bg-inverse hover:bg-inverse disabled:opacity-40 disabled:cursor-not-allowed text-on-inverse transition-colors"
               >
                 {multiSheet ? `Export ${job.sheetsWithCuts} ${job.tiled ? 'tile' : 'sheet'}${job.sheetsWithCuts === 1 ? '' : 's'}` : splitByTool && canSplit ? `Export ${toolRows.length} files` : hasWarnings ? 'Export anyway' : 'Export'}
               </button>

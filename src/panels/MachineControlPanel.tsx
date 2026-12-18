@@ -83,9 +83,9 @@ function WifiSignal({ wifi }: { wifi: WifiStatus }) {
 const sectionCls = 'rounded-lg border border-default bg-raised'
 const headCls = 'px-3 py-1.5 border-b border-default text-label font-semibold uppercase tracking-wider text-secondary'
 const padBtnCls = 'flex items-center justify-center h-9 rounded border border-strong text-secondary hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent'
-const zStepBtnCls = 'flex-1 h-full flex items-center text-sm text-secondary hover:bg-hover disabled:opacity-30 disabled:hover:bg-transparent'
+const zStepBtnCls = 'flex-1 h-full flex items-center text-body text-secondary hover:bg-hover disabled:opacity-30 disabled:hover:bg-transparent'
 const inputCls = 'min-w-0 flex-1 px-2 py-1 rounded border border-strong bg-panel text-primary text-sm'
-const btnCls = 'px-3 py-1 rounded text-sm border border-strong text-secondary hover:bg-hover disabled:opacity-40'
+const btnCls = 'px-3 py-1 rounded text-body border border-strong text-secondary hover:bg-hover disabled:opacity-40'
 
 export default function MachineControlPanel() {
   const m = useMachineStore()
@@ -154,7 +154,7 @@ export default function MachineControlPanel() {
   }
 
   return (
-    <div className="flex h-full gap-3 p-3 bg-raised text-sm">
+    <div className="flex h-full gap-3 p-3 bg-raised text-body">
       {setupOpen && <RelaySetupDialog address={m.address} onClose={() => setSetupOpen(false)} />}
       <div className="w-[22rem] flex-shrink-0 space-y-2 overflow-y-auto">
         {/* STOP lives in the Go to panel now (StopButton), at its bottom-left corner. */}

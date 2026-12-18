@@ -47,7 +47,7 @@ export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
           </h2>
         </div>
 
-        <div className="px-5 py-4 text-sm text-secondary">
+        <div className="px-5 py-4 text-body text-secondary">
           {plan.added.length > 0 && (<>
             <p>About to add <span className="font-medium text-primary">{plural(plan.added.length)}</span> you don't have:</p>
             {list(plan.added)}
@@ -65,12 +65,12 @@ export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
 
         <div className="flex justify-end gap-2 px-5 py-3 border-t border-subtle">
           <button onClick={onClose} autoFocus={!adds}
-            className="px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors">
+            className="px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors">
             {adds ? 'Cancel' : 'Close'}
           </button>
           {adds > 0 && (
             <button onClick={doImport} autoFocus
-              className="px-3 py-1.5 text-sm rounded bg-inverse hover:bg-inverse text-on-inverse transition-colors">
+              className="px-3 py-1.5 text-body rounded bg-inverse hover:bg-inverse text-on-inverse transition-colors">
               OK
             </button>
           )}

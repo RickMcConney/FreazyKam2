@@ -151,7 +151,7 @@ export default function Sidebar() {
            live in the 2D or 3D view while the panel stays open. */
         <div className="flex-1 flex flex-col overflow-hidden" {...helpAttr('setup')}>
           <div className="flex items-center justify-between px-3 py-2 border-b border-default flex-shrink-0">
-            <span className="text-sm font-semibold text-secondary">Setup</span>
+            <span className="text-body font-semibold text-secondary">Setup</span>
             <button
               onClick={() => setSetupPanelOpen(false)}
               title="Close setup"

@@ -14,7 +14,7 @@ export default function DxfUnitsDialog() {
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
       <div className="bg-panel rounded-lg p-6 shadow-2xl w-80 border border-subtle">
         <h3 className="text-base font-semibold text-primary mb-1">DXF Units</h3>
-        <p className="text-sm text-tertiary mb-4">
+        <p className="text-body text-tertiary mb-4">
           This DXF file has no unit information. Select the drawing units:
         </p>
         <div className="grid grid-cols-3 gap-2 mb-4">
@@ -22,7 +22,7 @@ export default function DxfUnitsDialog() {
             <button
               key={u}
               onClick={() => completeDxfImport(pending.text, pending.name, u)}
-              className="px-3 py-2 rounded bg-raised hover:bg-tint-select-bg text-sm font-medium text-primary transition-colors"
+              className="px-3 py-2 rounded bg-raised hover:bg-tint-select-bg text-body font-medium text-primary transition-colors"
             >
               {u}
             </button>
@@ -30,7 +30,7 @@ export default function DxfUnitsDialog() {
         </div>
         <button
           onClick={() => setPending(null)}
-          className="w-full text-sm text-secondary hover:text-primary transition-colors"
+          className="w-full text-body text-secondary hover:text-primary transition-colors"
         >
           Cancel
         </button>

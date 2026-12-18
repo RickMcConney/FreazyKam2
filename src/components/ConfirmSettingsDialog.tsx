@@ -44,7 +44,7 @@ export default function ConfirmSettingsDialog({ title, intro, groups, confirmLab
           <h2 className="text-base font-semibold text-primary">{changes ? title : 'Nothing to change'}</h2>
         </div>
 
-        <div className="px-5 py-4 text-sm text-secondary space-y-3 max-h-[60vh] overflow-y-auto">
+        <div className="px-5 py-4 text-body text-secondary space-y-3 max-h-[60vh] overflow-y-auto">
           {changes && intro && <p>{intro}</p>}
           {!changes && <p>These settings are already as they would be — there is nothing to change.</p>}
           {shown.map((g) => (
@@ -61,18 +61,18 @@ export default function ConfirmSettingsDialog({ title, intro, groups, confirmLab
         <div className="flex items-center gap-2 px-5 py-3 border-t border-subtle">
           {changes && (
             <button onClick={exportSettings} title="Download every setting as it is now, as a .fkset file you can import to get them back"
-              className="px-3 py-1.5 text-sm rounded text-tint-select-fg hover:bg-hover transition-colors">
+              className="px-3 py-1.5 text-body rounded text-tint-select-fg hover:bg-hover transition-colors">
               Export a backup
             </button>
           )}
           <span className="flex-1" />
           <button onClick={onClose} autoFocus
-            className="px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors">
+            className="px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors">
             {changes ? 'Cancel' : 'Close'}
           </button>
           {changes && (
             <button onClick={() => { onConfirm(); onClose() }}
-              className="px-3 py-1.5 text-sm rounded bg-danger hover:bg-danger text-white transition-colors">
+              className="px-3 py-1.5 text-body rounded bg-danger hover:bg-danger text-white transition-colors">
               {confirmLabel}
             </button>
           )}

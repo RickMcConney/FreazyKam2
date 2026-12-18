@@ -50,7 +50,7 @@ export default function RelaySetupDialog({ address, onClose }: Props) {
           </button>
         </div>
 
-        <div className="px-5 py-4 overflow-y-auto space-y-4 text-sm text-secondary">
+        <div className="px-5 py-4 overflow-y-auto space-y-4 text-body text-secondary">
           <p>
             FreazyKam talks to a FluidNC controller through a small page, the <b>relay</b>, kept on the
             controller itself. Copy it there once per controller.
@@ -62,7 +62,7 @@ export default function RelaySetupDialog({ address, onClose }: Props) {
               <div className="space-y-1.5">
                 <p>Download the relay. It is saved as {code(RELAY_FILE_NAME)} — keep that name.</p>
                 <button onClick={() => downloadRelay()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-inverse hover:bg-inverse text-on-inverse text-sm">
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-inverse hover:bg-inverse text-on-inverse text-body">
                   <Download size={15} /> Download {RELAY_FILE_NAME}
                 </button>
                 <p className={noteCls}>
@@ -138,7 +138,7 @@ export default function RelaySetupDialog({ address, onClose }: Props) {
 
         <div className="flex justify-end px-5 py-3 border-t border-subtle">
           <button onClick={onClose}
-            className="px-4 py-1.5 rounded text-sm border border-strong text-secondary hover:bg-hover">
+            className="px-4 py-1.5 rounded text-body border border-strong text-secondary hover:bg-hover">
             Done
           </button>
         </div>

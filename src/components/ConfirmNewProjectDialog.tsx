@@ -45,7 +45,7 @@ export default function ConfirmNewProjectDialog() {
 
         {/* Body */}
         <div className="px-5 py-4">
-          <p className="text-sm text-secondary">
+          <p className="text-body text-secondary">
             <span className="font-medium text-primary">{projectName}</span> has
             unsaved changes. Starting a new project discards them, and this cannot be undone.
           </p>
@@ -56,7 +56,7 @@ export default function ConfirmNewProjectDialog() {
           <button
             onClick={() => setOpen(false)}
             autoFocus
-            className="px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors"
+            className="px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors"
           >
             Cancel
           </button>
@@ -64,13 +64,13 @@ export default function ConfirmNewProjectDialog() {
             // Saves and leaves the document alone. New Project afterwards is then clean,
             // so requestNewProject lets it through without asking again.
             onClick={() => { setOpen(false); void triggerProjectSave() }}
-            className="px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors"
+            className="px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors"
           >
             Save First…
           </button>
           <button
             onClick={() => newProject()}
-            className="px-3 py-1.5 text-sm rounded bg-danger hover:bg-danger text-white transition-colors"
+            className="px-3 py-1.5 text-body rounded bg-danger hover:bg-danger text-white transition-colors"
           >
             Discard and Start New
           </button>

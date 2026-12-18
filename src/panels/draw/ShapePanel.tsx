@@ -824,7 +824,7 @@ export default function ShapePanel({ fill = false }: { fill?: boolean }) {
           <span className="text-body font-semibold text-secondary">Shapes</span>
           <button
             onClick={() => { setShapesPanelOpen(false); if (isShapeTool) setActiveTool('select') }}
-            className="text-secondary hover:text-secondary text-sm leading-none"
+            className="text-secondary hover:text-secondary text-body leading-none"
           >
             ✕
           </button>

@@ -146,7 +146,7 @@ export default function HelpPanel() {
               href="/help/"
               target="_blank"
               rel="noopener"
-              className="flex items-center gap-1.5 text-sm text-tint-select-fg hover:underline"
+              className="flex items-center gap-1.5 text-body text-tint-select-fg hover:underline"
             >
               <BookOpen size={15} />
               Help &amp; how-to
@@ -165,14 +165,14 @@ export default function HelpPanel() {
 
           {/* Keyboard shortcuts */}
           <section>
-            <h3 className="text-sm font-semibold text-secondary mb-3 uppercase tracking-wide">
+            <h3 className="text-body font-semibold text-secondary mb-3 uppercase tracking-wide">
               Keyboard Shortcuts
             </h3>
             <div className="grid grid-cols-2 gap-x-8 gap-y-5">
               {SHORTCUTS.map((section) => (
                 <div key={section.title}>
                   <div className="text-xs font-medium text-secondary mb-1.5">{section.title}</div>
-                  <table className="w-full text-sm">
+                  <table className="w-full text-body">
                     <tbody>
                       {section.rows.map((row) => (
                         <tr key={row.desc} className="align-top">
@@ -193,13 +193,13 @@ export default function HelpPanel() {
 
           {/* Feature overview */}
           <section>
-            <h3 className="text-sm font-semibold text-secondary mb-3 uppercase tracking-wide">
+            <h3 className="text-body font-semibold text-secondary mb-3 uppercase tracking-wide">
               Features
             </h3>
             <div className="grid grid-cols-2 gap-x-8 gap-y-3">
               {FEATURES.map((f) => (
                 <div key={f.title}>
-                  <div className="text-sm font-medium text-primary mb-0.5">{f.title}</div>
+                  <div className="text-body font-medium text-primary mb-0.5">{f.title}</div>
                   <div className="text-xs text-tertiary leading-relaxed">{f.desc}</div>
                 </div>
               ))}

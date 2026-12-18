@@ -408,7 +408,7 @@ export default function ClockPanel() {
         </span>
         <button
           onClick={() => setClockPanelOpen(false)}
-          className="text-secondary hover:text-secondary text-sm leading-none"
+          className="text-secondary hover:text-secondary text-body leading-none"
         >
           ✕
         </button>

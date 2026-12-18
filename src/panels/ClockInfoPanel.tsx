@@ -87,7 +87,7 @@ export default function ClockInfoPanel() {
         onPointerDown={panel.onHeaderPointerDown}
       >
         <GripHorizontal size={ICON.sm} className="text-secondary" />
-        <span className="flex-1 text-sm font-semibold text-secondary">Clock</span>
+        <span className="flex-1 text-body font-semibold text-secondary">Clock</span>
         <button
           onClick={() => setOpen(false)}
           title="Close"
@@ -97,7 +97,7 @@ export default function ClockInfoPanel() {
         </button>
       </div>
 
-      <div className="px-3 py-2 max-h-[70vh] overflow-y-auto space-y-3 text-sm leading-relaxed">
+      <div className="px-3 py-2 max-h-[70vh] overflow-y-auto space-y-3 text-body leading-relaxed">
         {r.sections.map((sec) => (
           <div key={sec.title} className="space-y-1">
             <p className="text-xs font-semibold uppercase tracking-wider text-secondary">

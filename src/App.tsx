@@ -84,13 +84,13 @@ function MainWorkspace() {
         <div className="flex-1 relative overflow-hidden">
           <HelpModeBanner />
           {workspaceTab === '2d' && (
-            <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-secondary text-sm">Loading canvas…</div>}>
+            <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-secondary text-body">Loading canvas…</div>}>
               <CanvasStage />
             </Suspense>
           )}
 
           {workspaceTab === '3d' && (
-            <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-secondary text-sm">Loading 3D view…</div>}>
+            <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-secondary text-body">Loading 3D view…</div>}>
               <ThreeView />
             </Suspense>
           )}

@@ -49,10 +49,10 @@ export default function ToolImportDialog({ file, onClose }: { file: ToolFileImpo
           <p className="text-xs text-tertiary truncate" title={file.fileName}>{file.fileName}</p>
         </div>
 
-        <div className="px-5 py-4 text-sm text-secondary">
+        <div className="px-5 py-4 text-body text-secondary">
           <label className="block text-xs uppercase tracking-wider mb-1" htmlFor={listId + '-in'}>Into folder</label>
           <input id={listId + '-in'} list={listId} value={folder} onChange={(e) => setFolder(e.target.value)} autoFocus
-            className="w-full bg-raised border border-strong rounded px-2 py-1 text-sm text-primary focus:outline-none focus:border-tint-select-fg" />
+            className="w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:outline-none focus:border-tint-select-fg" />
           <datalist id={listId}>
             <option value={MY_TOOLS} />
             {folderNames(tools).map((f) => <option key={f} value={f} />)}
@@ -87,11 +87,11 @@ export default function ToolImportDialog({ file, onClose }: { file: ToolFileImpo
 
         <div className="flex justify-end gap-2 px-5 py-3 border-t border-subtle">
           <button onClick={onClose}
-            className="px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors">
+            className="px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors">
             {adds ? 'Cancel' : 'Close'}
           </button>
           <button onClick={doImport} disabled={!named || adds === 0}
-            className="px-3 py-1.5 text-sm rounded bg-inverse hover:bg-inverse text-on-inverse transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+            className="px-3 py-1.5 text-body rounded bg-inverse hover:bg-inverse text-on-inverse transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
             {adds ? `Import ${plural(adds)}` : 'Nothing new'}
           </button>
         </div>

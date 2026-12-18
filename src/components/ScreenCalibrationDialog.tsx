@@ -55,7 +55,7 @@ function CalibrationBody({ close }: { close: () => void }) {
     close()
   }
   const widthPx = refMM * px
-  const btn = 'px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors'
+  const btn = 'px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors'
   const fineBtn = 'p-1.5 rounded border border-default text-secondary hover:bg-hover'
 
   return (
@@ -69,7 +69,7 @@ function CalibrationBody({ close }: { close: () => void }) {
         </div>
 
         <div className="px-5 py-4 flex flex-col gap-4">
-          <p className="text-sm text-secondary">
+          <p className="text-body text-secondary">
             Hold a bank card (or any ID-sized card) flat against the screen, its left edge on the
             line, and drag the slider until the outline is exactly as long as the card. A ruler
             works too — set the length you are matching. Used by the canvas's <b>1:1</b> button
@@ -79,7 +79,7 @@ function CalibrationBody({ close }: { close: () => void }) {
           {/* The thing to match. Left-aligned so the card has an edge to butt against. */}
           <div className="overflow-hidden py-1">
             <div
-              className="border-2 border-tint-select-fg bg-inverse/10 flex items-center justify-center text-sm text-tint-select-fg"
+              className="border-2 border-tint-select-fg bg-inverse/10 flex items-center justify-center text-body text-tint-select-fg"
               style={{
                 width: widthPx,
                 height: card ? CARD_SHORT_MM * px : 40,
@@ -105,7 +105,7 @@ function CalibrationBody({ close }: { close: () => void }) {
             </button>
           </div>
 
-          <div className="flex items-center gap-3 text-sm text-secondary">
+          <div className="flex items-center gap-3 text-body text-secondary">
             <label htmlFor="cal-ref">Matching</label>
             <div className="w-28">
               <LengthInput id="cal-ref" valueMM={refMM} onChangeMM={setRefMM} minMM={20} maxMM={160} stepMM={1} />
@@ -128,7 +128,7 @@ function CalibrationBody({ close }: { close: () => void }) {
             </button>
           )}
           <button onClick={close} className={btn}>Cancel</button>
-          <button onClick={save} autoFocus className="px-3 py-1.5 text-sm rounded bg-inverse hover:bg-inverse text-on-inverse transition-colors">
+          <button onClick={save} autoFocus className="px-3 py-1.5 text-body rounded bg-inverse hover:bg-inverse text-on-inverse transition-colors">
             Save
           </button>
         </div>

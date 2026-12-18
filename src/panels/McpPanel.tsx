@@ -38,7 +38,7 @@ export function McpButton() {
       <button
         title="Connect an AI assistant to this tab (MCP)"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 h-8 px-2 rounded text-sm transition-colors text-secondary hover:text-primary hover:bg-hover"
+        className="flex items-center gap-1.5 h-8 px-2 rounded text-body transition-colors text-secondary hover:text-primary hover:bg-hover"
       >
         <Plug size={ICON.md} />
         <span>MCP</span>
@@ -106,7 +106,7 @@ function McpDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="px-5 py-4 overflow-y-auto space-y-4 text-sm text-secondary">
+        <div className="px-5 py-4 overflow-y-auto space-y-4 text-body text-secondary">
           <p>
             An AI assistant that supports MCP — Claude, ChatGPT, Cursor and others — can work with
             the project open in this tab, through a small program on this computer: the FreazyKam

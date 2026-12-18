@@ -63,7 +63,7 @@ export function FormShell({ title, onClose, children }: { title: string; onClose
     <div className="border border-strong rounded-lg mx-3 mt-3 mb-2 overflow-hidden">
       <div className="flex items-center justify-between px-3 py-2 bg-hover border-b border-default">
         <span className="text-body font-semibold text-secondary">{title}</span>
-        <button onClick={onClose} className="text-secondary hover:text-secondary text-sm leading-none">✕</button>
+        <button onClick={onClose} className="text-secondary hover:text-secondary text-body leading-none">✕</button>
       </div>
       <div className="p-3 space-y-2.5">{children}</div>
     </div>

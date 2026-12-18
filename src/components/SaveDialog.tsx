@@ -76,7 +76,7 @@ export default function SaveDialog() {
 
         {/* Body */}
         <div className="px-5 py-4 flex flex-col gap-2">
-          <label htmlFor="save-file-name" className="text-sm text-secondary">File name</label>
+          <label htmlFor="save-file-name" className="text-body text-secondary">File name</label>
           <div className="flex items-center">
             <input
               id="save-file-name"
@@ -85,19 +85,19 @@ export default function SaveDialog() {
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKeyDown}
               placeholder={kind === 'drawing' ? 'drawing' : 'project'}
-              className="flex-1 text-sm bg-raised text-primary rounded-l px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-tint-select-fg"
+              className="flex-1 text-body bg-raised text-primary rounded-l px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-tint-select-fg"
               autoFocus
             />
-            <span className="text-sm text-tertiary bg-hover px-2.5 py-1.5 rounded-r border-l border-default">
+            <span className="text-body text-tertiary bg-hover px-2.5 py-1.5 rounded-r border-l border-default">
               {ext}
             </span>
           </div>
           {kind === 'drawing' && (
             <>
-              <span className="text-sm text-secondary mt-2">Format</span>
+              <span className="text-body text-secondary mt-2">Format</span>
               <div role="radiogroup" aria-label="Format" className="flex flex-col gap-1">
                 {(Object.keys(DRAWING_FORMATS) as DrawingFormat[]).map((f) => (
-                  <label key={f} className="flex items-baseline gap-2 text-sm text-primary cursor-pointer">
+                  <label key={f} className="flex items-baseline gap-2 text-body text-primary cursor-pointer">
                     <input
                       type="radio"
                       name="drawing-format"
@@ -125,14 +125,14 @@ export default function SaveDialog() {
         <div className="flex justify-end gap-2 px-5 py-3 border-t border-subtle">
           <button
             onClick={closeSaveDialog}
-            className="px-3 py-1.5 text-sm rounded text-secondary hover:bg-hover transition-colors"
+            className="px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={confirm}
             disabled={going?.paths.length === 0}
-            className="px-3 py-1.5 text-sm rounded bg-inverse hover:bg-inverse text-on-inverse transition-colors disabled:opacity-50 disabled:pointer-events-none"
+            className="px-3 py-1.5 text-body rounded bg-inverse hover:bg-inverse text-on-inverse transition-colors disabled:opacity-50 disabled:pointer-events-none"
           >
             {meta.verb}
           </button>
