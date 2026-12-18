@@ -12,7 +12,7 @@ import { spindleDialLabel } from '../store/spindle'
 import { useMachineStore } from '../machine/machineStore'
 import { closeSimulation } from '../sim/closeSimulation'
 import { hasSimulatableToolpaths, startSimulation } from '../sim/startSimulation'
-import { useSimInstant, progFz } from '../sim/simInstant'
+import { useSimInstant, progFz, type CHIP_STATUS } from '../sim/simInstant'
 import { useSimOps, opAt, type SimOp } from '../sim/simOps'
 import { opColor } from '../colors'
 import { compactOpName, fmtMinSec } from './format'
@@ -42,6 +42,9 @@ function Badge({ tone, children }: { tone: 'ok' | 'live' | 'idle'; children: Rea
     </span>
   )
 }
+
+// The chip verdict in the card's one-line box: a word each.
+const CHIP_WORD: Record<keyof typeof CHIP_STATUS, string> = { rubbing: 'rubbing', good: 'sweet spot', heavy: 'too large', none: 'not cutting' }
 
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -100,14 +103,18 @@ function OperationCard({ sim, finished }: { sim: SimOp; finished: boolean }) {
           <Stat label="Depth">{len(depthNow)} / {len(maxDepth)} {now.units}</Stat>
           <Stat label="Tool">{tool?.name ?? '—'}</Stat>
         </div>
-        {/* Judged only on steady side-cutting; '—' between cuts rather than a stale verdict. */}
-        <div className="flex items-center gap-2 h-8 px-2.5 rounded-md bg-app border border-subtle font-mono text-[12px]"
-          title={now.targetFz > 0 ? `Aim ${progFz(now.targetFz, now.inch)} ${now.units} per tooth` : undefined}>
+        {/* Judged only on steady side-cutting; '—' between cuts rather than a stale verdict.
+            ONE LINE, ALWAYS: every part keeps to its own line and the verdict is a short word
+            (the full one in the tooltip). The long verdict ("rubbing · too hot") wrapped the
+            label and the number onto two lines inside the fixed-height box, and the row
+            jumped each time playback went between cutting and not. */}
+        <div className="flex items-center gap-2 h-8 px-2.5 rounded-md bg-app border border-subtle font-mono text-[12px] whitespace-nowrap overflow-hidden"
+          title={[now.chip.label, now.targetFz > 0 ? `aim ${progFz(now.targetFz, now.inch)} ${now.units} per tooth` : ''].filter(Boolean).join(' — ') || undefined}>
           <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: now.chip.color }} />
-          <span className="text-secondary">Chip load</span>
-          <span className="text-primary">{now.actualFz !== null ? `${progFz(now.actualFz, now.inch)} ${now.units}` : '—'}</span>
+          <span className="text-secondary flex-shrink-0">Chip load</span>
+          <span className="text-primary tabular-nums flex-shrink-0">{now.actualFz !== null ? `${progFz(now.actualFz, now.inch)} ${now.units}` : '—'}</span>
           <span className="flex-1" />
-          <span className="font-sans text-label" style={{ color: now.chip.color }}>{now.chip.label || 'not cutting'}</span>
+          <span className="font-sans text-label truncate min-w-0" style={{ color: now.chip.color }}>{CHIP_WORD[now.status]}</span>
         </div>
       </div>
     </section>
