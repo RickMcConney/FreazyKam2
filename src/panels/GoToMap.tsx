@@ -173,20 +173,20 @@ export default function GoToMap({ enabled, onStockBox }: Props) {
           ))}
           {jobPolys.map((pts, i) => (
             <polyline key={`j${i}`} points={pts} fill="none" strokeLinejoin="round"
-              className="stroke-blue-600 dark:stroke-sky-400" strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
+              className="stroke-info" strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
           ))}
           {/* Work zero: X axis red, Y axis green, as on the canvas. */}
           <line x1={0} y1={0} x2={r * 4} y2={0} className="stroke-red-600" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-          <line x1={0} y1={0} x2={0} y2={r * 4} className="stroke-green-600" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <line x1={0} y1={0} x2={0} y2={r * 4} className="stroke-ok" strokeWidth={2} vectorEffect="non-scaling-stroke" />
           {target && (
-            <g className="stroke-blue-600 dark:stroke-blue-400" strokeWidth={1.5} vectorEffect="non-scaling-stroke">
+            <g className="stroke-info" strokeWidth={1.5} vectorEffect="non-scaling-stroke">
               <circle cx={target.x} cy={target.y} r={r} fill="none" vectorEffect="non-scaling-stroke" />
               <line x1={wpos[0]} y1={wpos[1]} x2={target.x} y2={target.y} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
             </g>
           )}
           {showTool && (
-            <g className="stroke-blue-600 dark:stroke-sky-400" strokeWidth={2} vectorEffect="non-scaling-stroke">
-              <circle cx={wpos[0]} cy={wpos[1]} r={r * 0.8} className="fill-blue-600/25 dark:fill-sky-400/25" vectorEffect="non-scaling-stroke" />
+            <g className="stroke-info" strokeWidth={2} vectorEffect="non-scaling-stroke">
+              <circle cx={wpos[0]} cy={wpos[1]} r={r * 0.8} className="fill-info/25" vectorEffect="non-scaling-stroke" />
               <line x1={wpos[0] - r * 1.6} x2={wpos[0] + r * 1.6} y1={wpos[1]} y2={wpos[1]} vectorEffect="non-scaling-stroke" />
               <line y1={wpos[1] - r * 1.6} y2={wpos[1] + r * 1.6} x1={wpos[0]} x2={wpos[0]} vectorEffect="non-scaling-stroke" />
             </g>

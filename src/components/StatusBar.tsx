@@ -72,6 +72,7 @@ export default function StatusBar() {
   const activeTool = useUIStore((s) => s.activeTool)
   const inToolpaths = useUIStore((s) => s.step === 'toolpaths')
   const inSimulate = useUIStore((s) => s.step === 'simulate')
+  const inMachine = useUIStore((s) => s.step === 'machine')
   const nodeEditPathId = useUIStore((s) => s.nodeEditPathId)
   const statusMessage = useUIStore((s) => s.statusMessage)
   const clearStatus = useUIStore((s) => s.clearStatus)
@@ -85,6 +86,7 @@ export default function StatusBar() {
   const { pxPerMM: realPx } = useRealScale()
   const { units, origin, widthMM, heightMM, machineRigidity } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM, machineRigidity: s.machineRigidity })))
   const link = useMachineStore((s) => s.link)
+  const wpos = useMachineStore((s) => s.position.wpos)
   const post = usePostProcessorStore((s) => s.profiles.find((p) => p.id === s.activeId)?.name ?? '')
 
   const orgWorld = originWorldXY(origin, widthMM, heightMM)
@@ -114,13 +116,15 @@ export default function StatusBar() {
   return (
     <footer className="h-7 flex items-center gap-4 px-3 bg-app border-t border-subtle text-label text-tertiary select-none flex-shrink-0">
       <div className="flex-1 min-w-0 flex items-center gap-3">
-        <span className="text-secondary font-medium whitespace-nowrap">{inToolpaths ? 'Toolpaths' : inSimulate ? 'Simulate' : modeLabel(activeTool, nodeEditPathId)}</span>
+        <span className="text-secondary font-medium whitespace-nowrap">{inToolpaths ? 'Toolpaths' : inSimulate ? 'Simulate' : inMachine ? 'Machine' : modeLabel(activeTool, nodeEditPathId)}</span>
         {statusMessage ? (
           <span className={`${msgColor} truncate min-w-0 cursor-pointer`} title={statusMessage.text} onClick={clearStatus}>
             {statusMessage.text}
           </span>
-        ) : (showCanvas || inSimulate) && (
-          <span className="truncate min-w-0">{inSimulate
+        ) : (showCanvas || inSimulate || inMachine) && (
+          <span className="truncate min-w-0">{inMachine
+            ? 'Click the bed to move there · STOP halts every move, jog or job'
+            : inSimulate
             ? 'Space play/pause · drag the timeline to scrub · click a G-code line to go there'
             : inToolpaths
             ? 'Drag an operation to change the cut order · Shift-click hides it from the export'
@@ -133,6 +137,11 @@ export default function StatusBar() {
           <span className="font-mono text-secondary tabular-nums" title="Pointer position from the origin">
             X <span className="inline-block min-w-[7ch] text-right">{cnc ? coord(cnc.x) : '–'}</span>
             &nbsp;&nbsp;Y <span className="inline-block min-w-[7ch] text-right">{cnc ? coord(cnc.y) : '–'}</span> {units}
+          </span>
+        )}
+        {inMachine && link === 'connected' && (
+          <span className="font-mono text-secondary tabular-nums" title="Where the tool is, in work coordinates">
+            WPos&nbsp;&nbsp;X {coord(wpos[0])}&nbsp;&nbsp;Y {coord(wpos[1])}&nbsp;&nbsp;Z {coord(wpos[2])}
           </span>
         )}
         {showCanvas && (

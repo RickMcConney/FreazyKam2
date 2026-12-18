@@ -125,12 +125,12 @@ export default function HomeZeroSection() {
           )}
           {m.probeError && <p className="col-span-5 text-xs text-danger">{m.probeError}</p>}
           <span className="text-xs text-secondary">Motors</span>
-          <button className={`${smallBtnCls} col-span-2 ${m.motorsCommanded === 'enabled' ? 'ring-1 ring-green-600' : ''}`}
+          <button className={`${smallBtnCls} col-span-2 ${m.motorsCommanded === 'enabled' ? 'ring-1 ring-ok' : ''}`}
             onClick={() => m.setMotors(true)} disabled={!canHome}
             title="Power the stepper motors ($ME) — they hold position">
             <Power size={ICON.xs} /> Enable
           </button>
-          <button className={`${smallBtnCls} col-span-2 ${m.motorsCommanded === 'disabled' ? 'ring-1 ring-amber-500' : ''}`}
+          <button className={`${smallBtnCls} col-span-2 ${m.motorsCommanded === 'disabled' ? 'ring-1 ring-warn' : ''}`}
             onClick={() => m.setMotors(false)} disabled={!canHome}
             title="Release the stepper motors ($MD) so the axes can be moved by hand. Any jog, go-to or job switches them back on.">
             <PowerOff size={ICON.xs} /> Disable

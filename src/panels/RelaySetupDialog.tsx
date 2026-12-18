@@ -128,7 +128,7 @@ export default function RelaySetupDialog({ address, onClose }: Props) {
             </li>
           </ol>
 
-          <div className="rounded border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 space-y-1 text-xs text-warn">
+          <div className="rounded border border-warn/60 bg-tint-warn-bg px-3 py-2 space-y-1 text-xs text-warn">
             <p className="font-semibold">Good to know</p>
             <p>On FluidNC v3 the controller must be on your WiFi network (station mode). In access-point mode v3 answers with its captive portal instead of the relay.</p>
             <p>Connect before starting a job: while the machine is moving, FluidNC will not serve pages from its flash.</p>

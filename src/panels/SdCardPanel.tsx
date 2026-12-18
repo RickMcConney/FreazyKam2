@@ -15,20 +15,23 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, HardDrive, DraftingCompass, Send } from 'lucide-react'
+import { RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, DraftingCompass, Send, CircleCheck, Circle, TriangleAlert } from 'lucide-react'
 import { ICON } from '../theme'
 import { useMachineStore } from '../machine/machineStore'
 import { sdJoin, sdParent } from '../machine/fluidnc/sdFiles'
 import { holdComplete } from '../machine/fluidnc/status'
 import { useProjectStore } from '../store/projectStore'
-import OverridesSection from './OverridesSection'
+import MachineConnectionCard from './MachineConnectionCard'
+import { useWorkpieceStore } from '../store/workpieceStore'
+import { useToolStore } from '../store/toolStore'
+import { asciiFileName } from '../io/filename'
+import { Button, cx } from '../ui'
 import MacrosSection from './MacrosSection'
 import { useToolpathStore } from '../store/toolpathStore'
 
 const iconBtn = 'p-1 rounded text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-transparent'
-const sectionCls = 'rounded-lg border border-default bg-raised'
-const headCls = 'px-3 py-1.5 border-b border-default text-label font-semibold uppercase tracking-wider text-secondary'
-const btnCls = 'px-3 py-1 rounded text-body border border-strong text-secondary hover:bg-hover disabled:opacity-40'
+const sectionCls = 'rounded-xl border border-subtle bg-raised'
+const headCls = 'px-3.5 pt-3 pb-1.5 text-section uppercase text-tertiary'
 
 export default function SdCardPanel() {
   const m = useMachineStore(useShallow((s) => ({ link: s.link, sdBusy: s.sdBusy, position: s.position, sdListing: s.sdListing, job: s.job, sdPath: s.sdPath, sdLoad: s.sdLoad, sdUpload: s.sdUpload, sdRefresh: s.sdRefresh, sendDesignToCard: s.sendDesignToCard, sdDelete: s.sdDelete, sdError: s.sdError })))
@@ -73,10 +76,14 @@ export default function SdCardPanel() {
   const crumbs = m.sdPath.split('/').filter(Boolean)
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col">
-      <div className="flex items-center gap-1 px-3 py-2 border-b border-default flex-shrink-0">
-        <HardDrive size={ICON.sm} className="text-secondary" />
-        <span className="flex-1 text-body font-semibold text-secondary">SD card</span>
+    <div className="flex-1 min-h-0 flex flex-col gap-3 p-3 overflow-y-auto">
+      <MachineConnectionCard />
+      <JobBox />
+      <section className={cx(sectionCls, 'flex-1 min-h-[260px] flex flex-col overflow-hidden')}>
+      <div className="flex items-center gap-1 pl-3.5 pr-2 pt-2.5 pb-1 flex-shrink-0">
+        <span className="flex-1 min-w-0 truncate whitespace-nowrap text-section uppercase text-tertiary" title={listing?.used && listing.total ? `${listing.used} of ${listing.total} used` : undefined}>
+          SD card{listing?.used && listing.total ? <span className="ml-1.5 font-mono normal-case tracking-normal whitespace-nowrap">{listing.used} / {listing.total}</span> : null}
+        </span>
         {/* No card traffic while a job runs: the controller is reading the job off that
             same card, and a transfer competing for the ESP32 is what stalls its link. */}
         {/* Labelled, not a bare icon: it is the way in for a program from any other CAM,
@@ -84,10 +91,10 @@ export default function SdCardPanel() {
         <button className={`${iconBtn} flex items-center gap-1`}
           title={running ? 'Not while a job is running' : `Upload a G-code file from this computer to the card (${m.sdPath})`}
           disabled={!connected || busy || running} onClick={() => fileRef.current?.click()}>
-          <Upload size={ICON.sm} /> <span>Upload file</span>
+          <Upload size={ICON.sm} /> <span>Upload</span>
         </button>
         <button className={`${iconBtn} flex items-center gap-1`} title="Read the card's file list again" disabled={!connected || busy} onClick={() => void m.sdRefresh()}>
-          <RefreshCw size={ICON.sm} className={busy ? 'animate-spin' : ''} /> <span>Refresh</span>
+          <RefreshCw size={ICON.sm} className={busy ? 'animate-spin' : ''} />
         </button>
         <input ref={fileRef} type="file" multiple className="hidden" accept=".nc,.gcode,.gc,.ngc,.tap,.txt"
           onChange={(e) => {
@@ -97,7 +104,7 @@ export default function SdCardPanel() {
           }} />
       </div>
 
-      <div className="mx-2 mt-2 flex items-center gap-1.5 px-2 py-1.5 rounded border text-xs flex-shrink-0 border-default bg-panel">
+      <div className="mx-2.5 mt-1 flex items-center gap-1.5 px-2 py-1.5 rounded-md border text-label flex-shrink-0 border-subtle bg-app">
         <DraftingCompass size={ICON.sm} className="flex-shrink-0 text-tint-select-fg" />
         <span className="flex-1 min-w-0 truncate text-primary"
           title="The design open in FreazyKam. It is not on the machine until Send to card writes it to the card and loads it">
@@ -111,7 +118,7 @@ export default function SdCardPanel() {
         </button>
       </div>
 
-      <div className="flex items-center gap-1 px-2 py-1 text-xs text-secondary flex-shrink-0">
+      <div className="flex items-center gap-1 px-2.5 py-1 text-label text-tertiary flex-shrink-0">
         <button className={`${iconBtn} flex items-center gap-1`} title="Up one folder" disabled={!connected || busy || m.sdPath === '/'}
           onClick={() => void m.sdRefresh(sdParent(m.sdPath))}>
           <CornerLeftUp size={ICON.sm} /> <span>Up</span>
@@ -132,7 +139,6 @@ export default function SdCardPanel() {
             )
           })}
         </span>
-        {listing?.used && listing.total && <span className="tabular-nums">{listing.used} / {listing.total}</span>}
       </div>
 
       {/* Drop G-code files here to upload them to the folder shown. Not while a job runs
@@ -154,14 +160,14 @@ export default function SdCardPanel() {
           if (canUpload) void uploadAll(Array.from(e.dataTransfer.files))
         }}
         title={canUpload ? 'Drop G-code files here to upload them to this folder' : undefined}
-        className={`flex-1 min-h-0 overflow-y-auto mx-2 rounded border bg-panel ${connected ? '' : 'opacity-40'} ${dropping
-          ? 'border-blue-500 border-dashed ring-2 ring-blue-500/40'
-          : 'border-gray-300 dark:border-neutral-700'}`}>
+        className={`flex-1 min-h-0 overflow-y-auto mx-1.5 mb-1.5 rounded-md border ${connected ? '' : 'opacity-40'} ${dropping
+          ? 'border-tint-select-fg border-dashed ring-2 ring-tint-select-fg/40'
+          : 'border-transparent'}`}>
         {!listing || listing.files.length === 0
           ? <p className="px-2 py-1.5 text-xs text-tertiary">{!connected ? 'Connect on the Machine tab to see the card' : listing ? 'No files — drop G-code here, or Upload file' : '—'}</p>
           : listing.files.map((f) => (
             <div key={f.name}
-              className={`group flex items-center gap-1.5 px-2 py-1 text-xs border-b last:border-b-0 border-subtle ${isJob(f.name) ? 'bg-blue-50 dark:bg-blue-950' : ''}`}>
+              className={`group flex items-center gap-2 h-9 px-2 rounded-md font-mono text-[12px] ${isJob(f.name) ? 'bg-hover' : 'hover:bg-hover/60'}`}>
               {f.isDir
                 ? <Folder size={ICON.sm} className="flex-shrink-0 text-warn" />
                 : <FileText size={ICON.sm} className="flex-shrink-0 text-tertiary" />}
@@ -171,7 +177,7 @@ export default function SdCardPanel() {
                     disabled={busy} onClick={() => void m.sdRefresh(sdJoin(m.sdPath, f.name))}>{f.name}</button>
                 )
                 : (
-                  <button className="flex-1 min-w-0 text-left truncate hover:underline text-primary"
+                  <button className="flex-1 min-w-0 text-left truncate text-primary"
                     disabled={busy || running} title={isJob(f.name) ? 'Reload it from the card and show it on the map' : 'Load: preview it on the map, ready to run'}
                     onClick={() => pick(f.name)}>{f.name}</button>
                 )}
@@ -192,24 +198,47 @@ export default function SdCardPanel() {
       </div>
 
       {(m.sdBusy || m.sdError) && (
-        <div className="px-3 pt-1 flex-shrink-0">
-          {m.sdBusy && <p className="text-xs text-secondary">{m.sdBusy}</p>}
-          {m.sdError && <p className="text-xs text-danger">{m.sdError}</p>}
+        <div className="px-3.5 pb-2 flex-shrink-0">
+          {m.sdBusy && <p className="text-label text-secondary">{m.sdBusy}</p>}
+          {m.sdError && <p className="text-label text-danger">{m.sdError}</p>}
         </div>
       )}
+      </section>
 
-      {/* The job, then what is reached for while it runs. */}
-      <div className="p-2 flex-shrink-0 space-y-2">
-        <JobBox />
-        <OverridesSection sectionCls={sectionCls} headCls={headCls} />
-        <MacrosSection sectionCls={sectionCls} headCls={headCls} />
-      </div>
+      {/* Saved command sequences, run with one click. */}
+      <MacrosSection sectionCls={sectionCls} headCls={headCls} />
     </div>
   )
 }
 
+// What the operator checks before Start: the zero, and the tool. The tool line is a
+// reminder only, ticked by hand; it never holds Start back.
+function CheckLine({ ok, warn, label, sub, onClick, title }: {
+  ok: boolean; warn?: boolean; label: string; sub: string; onClick?: () => void; title?: string
+}) {
+  const Icon = ok ? CircleCheck : warn ? TriangleAlert : Circle
+  const body = (
+    <>
+      <Icon size={16} className={cx('flex-shrink-0 mt-0.5', ok ? 'text-ok' : warn ? 'text-warn' : 'text-tertiary')} />
+      <span className="min-w-0">
+        <span className="block text-body text-primary">{label}</span>
+        <span className={cx('block text-label', !ok && warn ? 'text-warn' : 'text-tertiary')}>{sub}</span>
+      </span>
+    </>
+  )
+  return onClick
+    ? <button className="w-full flex items-start gap-2.5 text-left rounded-md hover:bg-hover/60 -mx-1 px-1 py-0.5" onClick={onClick} title={title}>{body}</button>
+    : <div className="flex items-start gap-2.5 py-0.5" title={title}>{body}</div>
+}
+
 function JobBox() {
   const m = useMachineStore(useShallow((s) => ({ link: s.link, position: s.position, job: s.job, zeroed: s.zeroed, unloadJob: s.unloadJob, sdBusy: s.sdBusy, runJob: s.runJob, resume: s.resume, feedHold: s.feedHold, cancelJob: s.cancelJob, softReset: s.softReset })))
+  const origin = useWorkpieceStore((s) => s.origin)
+  const zOrigin = useWorkpieceStore((s) => s.zOrigin)
+  const projectName = useProjectStore((s) => s.name)
+  // The design's first tool: what a job sent from this project starts with.
+  const firstTool = useToolpathStore((s) => s.operations.find((o) => o.visible && o.status === 'done' && o.segments.length > 0)?.toolId)
+  const firstToolName = useToolStore((s) => s.tools.find((t) => t.id === firstTool)?.name)
   const connected = m.link === 'connected'
   const state = m.position.state
   const idle = connected && state === 'Idle'
@@ -222,81 +251,98 @@ function JobBox() {
   const unzeroed = (['x', 'y', 'z'] as const).filter((a) => !m.zeroed[a]).map((a) => a.toUpperCase()).join(', ')
   const allZeroed = unzeroed === ''
   const pct = sd ? Math.max(0, Math.min(100, sd.percent)) : 0
+  const base = asciiFileName(projectName === 'Untitled Project' ? 'design' : projectName, 'design').toLowerCase()
+  const fromProject = !!job && job.name.toLowerCase().startsWith(base)
+  // The tool reminder, per loaded job: a new job asks again.
+  const jobKey = job ? `${job.dir}/${job.name}` : ''
+  const [toolOk, setToolOk] = useState<string | null>(null)
+  const toolConfirmed = toolOk === jobKey && jobKey !== ''
   return (
-    <div className="rounded border border-default bg-raised px-2 py-1.5 space-y-1.5">
-      <div className="flex items-center gap-1 text-xs">
-        <span className="text-secondary">Job</span>
-        <span className="flex-1 min-w-0 truncate font-mono text-primary">
-          {sd?.file || (job ? sdJoin(job.dir, job.name) : <span className="font-sans text-tertiary">click a file to load it</span>)}
-        </span>
-        {job && !running && (
-          // Labelled, with no ×: a bare × beside a file name reads as "delete this file".
-          // Unloading clears the map; the file stays on the card.
-          <button className={`${iconBtn} flex items-center gap-1 font-sans`} onClick={m.unloadJob}
-            title="Unload the job — the file stays on the card; the map is left clear">
-            <Eject size={ICON.sm} /> <span>Unload</span>
-          </button>
-        )}
+    <section className={sectionCls}>
+      <div className="flex items-center pl-3.5 pr-2.5 pt-3 pb-1.5">
+        <span className="flex-1 text-section uppercase text-tertiary">Job</span>
+        {fromProject && <span className="text-label text-tertiary">from this project</span>}
       </div>
-      {job?.preview.warnings.length ? (
-        <p className="text-xs text-warn">{job.preview.warnings.join('; ')}</p>
-      ) : null}
-      {running && (
-        <div className="flex items-center gap-2">
-          <div className="flex-1 h-1.5 rounded bg-hover overflow-hidden">
-            <div className="h-full bg-inverse transition-[width]" style={{ width: `${pct}%` }} />
+      <div className="px-3.5 pb-3.5 space-y-3">
+        <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-hover/60 border border-subtle">
+          <FileText size={16} className="text-icon flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <div className="truncate font-mono text-[12px] text-primary">
+              {sd?.file || (job ? job.name : <span className="font-sans text-tertiary">No job loaded</span>)}
+            </div>
+            <div className="truncate text-label text-tertiary">
+              {job ? `${job.preview.segments.toLocaleString()} moves${job.dir !== '/' ? ` · ${job.dir}` : ''}` : 'Click a file on the card, or send the design'}
+            </div>
           </div>
-          <span className="text-xs tabular-nums text-secondary">{pct.toFixed(1)}%</span>
-        </div>
-      )}
-      <div className="flex gap-1">
-        {!running
-          ? (
-            <button className={`${btnCls} flex-1 flex items-center justify-center gap-1`} disabled={!idle || !shown || !allZeroed || m.sdBusy !== null} onClick={m.runJob}
-              title={!allZeroed ? `Zero ${unzeroed} first (Home & Zero, under the jog pad) — the job's coordinates are measured from work zero`
-                : m.sdBusy ? `Wait — ${m.sdBusy.replace(/…$/, '')}` : shown ? 'Run this file from the SD card' : 'Load a file, or Send the design to the card'}>
-              <Play size={ICON.sm} /> Run
+          {job && !running && (
+            // Labelled, with no ×: a bare × beside a file name reads as "delete this file".
+            <button className={`${iconBtn} flex items-center gap-1 text-label`} onClick={m.unloadJob}
+              title="Unload the job — the file stays on the card; the map is left clear">
+              <Eject size={ICON.sm} />
             </button>
-          )
-          : held
-            ? (
-              <button className={`${btnCls} flex-1 flex items-center justify-center gap-1`} onClick={m.resume}>
-                <Play size={ICON.sm} /> Resume
-              </button>
-            )
-            : (
-              <button className={`${btnCls} flex-1 flex items-center justify-center gap-1`} onClick={m.feedHold}>
-                <Pause size={ICON.sm} /> Pause
-              </button>
-            )}
-        {/* Paused, the red button CANCELS: the same reset, held back until the hold
-            has fully stopped (Hold:0), when it costs no alarm and no position.
-            Running, it is the emergency Stop, which alarms because the axes were
-            moving when it landed. */}
-        {held && (
-          <button className={`${btnCls} flex items-center gap-1 text-danger`}
-            disabled={!stopped} onClick={m.cancelJob}
-            title={stopped ? 'Abandon the job here — no alarm, position and zero kept; Z then lifts to the safe height' : 'Waiting for the machine to come to a stop…'}>
-            <X size={ICON.sm} /> {stopped ? 'Cancel job' : 'Stopping…'}
-          </button>
+          )}
+        </div>
+        {job?.preview.warnings.length ? (
+          <p className="text-label text-warn">{job.preview.warnings.join('; ')}</p>
+        ) : null}
+
+        {!running && (
+          <div className="space-y-1.5">
+            <CheckLine ok={m.zeroed.x && m.zeroed.y} label="Work zero X Y" sub={`${origin.replace('-', ' ')} of stock`}
+              title={m.zeroed.x && m.zeroed.y ? 'Zeroed on this connection' : 'Jog to the stock\'s origin and press Zero X and Zero Y'} />
+            <CheckLine ok={m.zeroed.z} label="Z zero" sub={zOrigin === 'bottom' ? 'on the table, the stock bottom' : 'on the stock top'}
+              title={m.zeroed.z ? 'Zeroed on this connection' : 'Zero Z, or probe it'} />
+            {/* TODO(redesign): "probed 1 min ago" needs the time of the last probe kept. */}
+            <CheckLine ok={toolConfirmed} warn={!!job && !toolConfirmed} label="Tool in spindle"
+              sub={toolConfirmed ? 'confirmed' : `confirm ${fromProject && firstToolName ? firstToolName : 'the job\'s first tool'}`}
+              onClick={job ? () => setToolOk(toolConfirmed ? null : jobKey) : undefined}
+              title="A reminder only: check the bit in the spindle, then tick it. It does not hold Start back." />
+          </div>
         )}
-        {/* Stop is ALWAYS there while a job is live, paused or not: a way out must
-            never depend on the controller reporting what Cancel waits for. Paused
-            and stopped, Cancel is the gentler choice, so Stop steps back to an icon. */}
-        <button className={`${btnCls} flex items-center gap-1 text-danger`} disabled={!running && !held}
-          onClick={m.softReset}
-          title={held
-            ? 'Stop now (soft reset). Prefer Cancel once it is available — Stop may alarm if the axes were still moving'
-            : 'Stop now (soft reset). The machine alarms, since it was moving — Pause first, then Cancel, to stop without one'}>
-          <Square size={ICON.sm} />{!held && ' Stop'}
-        </button>
+
+        {running && (
+          <div className="flex items-center gap-2">
+            <div className="flex-1 h-1.5 rounded-full bg-hover overflow-hidden">
+              <div className="h-full bg-inverse transition-[width]" style={{ width: `${pct}%` }} />
+            </div>
+            <span className="font-mono text-label tabular-nums text-secondary">{pct.toFixed(1)}%</span>
+          </div>
+        )}
+
+        {!running ? (
+          <Button variant="primary" className="w-full h-10" icon={<Play size={15} />}
+            disabled={!idle || !shown || !allZeroed || m.sdBusy !== null} onClick={m.runJob}
+            title={!allZeroed ? `Zero ${unzeroed} first — the job's coordinates are measured from work zero`
+              : m.sdBusy ? `Wait — ${m.sdBusy.replace(/…$/, '')}` : shown ? 'Run this file from the SD card' : 'Load a file, or Send the design to the card'}>
+            Start job
+          </Button>
+        ) : (
+          <div className="flex gap-2">
+            {held
+              ? <Button className="flex-1" icon={<Play size={14} />} onClick={m.resume}>Resume</Button>
+              : <Button className="flex-1" icon={<Pause size={14} />} onClick={m.feedHold}>Pause</Button>}
+            {/* Paused, Cancel abandons the job once the hold has fully stopped: no alarm,
+                position kept. Stop is always there while a job is live. */}
+            {held && (
+              <Button className="flex-1 !text-danger" icon={<X size={14} />} disabled={!stopped} onClick={m.cancelJob}
+                title={stopped ? 'Abandon the job here — no alarm, position and zero kept; Z then lifts to the safe height' : 'Waiting for the machine to come to a stop…'}>
+                {stopped ? 'Cancel' : 'Stopping…'}
+              </Button>
+            )}
+            <Button className="!text-danger" icon={<Square size={14} />} onClick={m.softReset}
+              title={held
+                ? 'Stop now (soft reset). Prefer Cancel once it is available — Stop may alarm if the axes were still moving'
+                : 'Stop now (soft reset). The machine alarms, since it was moving — Pause first, then Cancel, to stop without one'}>
+              {held ? '' : 'Stop'}
+            </Button>
+          </div>
+        )}
+        {/* TODO(redesign): Dry run (the design's button beside Pause) is not built yet. */}
+        {!running && job && !allZeroed && <p className="text-label text-warn">Zero {unzeroed} before running.</p>}
+        {held && stopped && (
+          <p className="text-label text-secondary">Paused. Resume, or Cancel to end the job here — the spindle stops and Z lifts to the safe height.</p>
+        )}
       </div>
-      {!running && job && !allZeroed && (
-        <p className="text-xs text-warn">Zero {unzeroed} before running.</p>
-      )}
-      {held && stopped && (
-        <p className="text-xs text-secondary">Paused. Resume, or Cancel to end the job here — the spindle stops and Z lifts to the safe height.</p>
-      )}
-    </div>
+    </section>
   )
 }

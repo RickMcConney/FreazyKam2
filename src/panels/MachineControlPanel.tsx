@@ -1,43 +1,30 @@
-// The Machine tab: connect to a FluidNC controller through the relay, see where
-// the machine is, home, zero and jog it, override feeds and speeds, and click on
-// the stock map to send it there. The SD card and the job controls fill the
-// sidebar meanwhile (SdCardPanel), so nothing here has to make room for a file list.
-//
-// Controls in a fixed column on the left, sized to fit without scrolling; the
-// go-to map and the console share the rest, the map on top.
+// The Machine step's main area (04 Machine): where the machine is (a card per axis, with
+// its Zero), the bed to click on to send it there, and the feed, spindle and rapid
+// overrides down the middle; jogging, STOP and the console down the right. Which
+// controller, the job and the SD card are in the left column (SdCardPanel).
 
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RotateCw, ChevronDown, ChevronRight,
-  ArrowUpLeft, ArrowUpRight, ArrowDownLeft, ArrowDownRight, OctagonX, Wifi, WifiLow, WifiOff, Download,
+  ArrowUpLeft, ArrowUpRight, ArrowDownLeft, ArrowDownRight, OctagonX, Home, ArrowDownToLine, SquareTerminal,
 } from 'lucide-react'
 import { ICON } from '../theme'
 import { useMachineStore, ACTION_MARK } from '../machine/machineStore'
-import type { WifiStatus } from '../machine/fluidnc/esp800'
 import { useWorkpieceStore, lenValue, zDatumOffsetMM, feedFromMM, feedToMM, feedUnit as feedUnitOf } from '../store/workpieceStore'
 import { NumericInput } from '../components/NumericInput'
 import { NUMERIC_HINT } from '../components/parseNumeric'
 import { JOG_STEPS_MM, JOG_STEPS_Z_MM, type JogMove, type Axis } from '../machine/fluidnc/jog'
 import GoToMap, { type StockBox } from './GoToMap'
 import ZBar from './ZBar'
-import RelaySetupDialog, { downloadRelay } from './RelaySetupDialog'
-import { RELAY_FILE_NAME } from '../machine/relayClient'
 import { screenDirToWork } from '../machine/mapRotation'
 import HomeZeroSection from './HomeZeroSection'
 import StopButton from './StopButton'
 import ProbeLight from './ProbeLight'
+import OverrideCards from './OverrideCards'
+import { AXIS_COLORS } from '../colors'
+import { cx } from '../ui'
 
 const AXES = ['X', 'Y', 'Z']
-
-const STATE_CLASS: Record<string, string> = {
-  Idle: 'bg-green-600 text-white',
-  Run: 'bg-inverse text-on-inverse',
-  Jog: 'bg-inverse text-on-inverse',
-  Home: 'bg-inverse text-on-inverse',
-  Hold: 'bg-amber-500 text-primary',
-  Door: 'bg-amber-500 text-primary',
-  Alarm: 'bg-danger text-white',
-}
 
 // Pad icons nearly fill the fixed 36 px (h-9) button: a lucide arrow only draws
 // across the middle ~60 % of its box, so the glyph itself still has margin.
@@ -61,31 +48,13 @@ const XY_PAD: { dx: number; dy: number; icon: React.ReactNode }[] = [
   { dx: 1, dy: -1, icon: <ArrowDownRight size={JOG_ICON} strokeWidth={JOG_STROKE} /> },
 ]
 
-// The controller's WiFi signal, from [ESP420]. Green from 60 % (−70 dBm, the usual
-// floor for a reliable link), which also fits the field: at 58 % (−71 dBm) the link
-// dropped a quarter of its packets and the socket kept closing; at 62 % (−69 dBm) it
-// held. The percentage is not the whole story — interference on a busy channel did
-// more harm at 74 % than a clear channel did at 62 % — so amber says "may", not "will".
-function WifiSignal({ wifi }: { wifi: WifiStatus }) {
-  const pct = wifi.signalPct
-  const [Icon, cls] = pct >= 60 ? [Wifi, 'text-ok']
-    : pct >= 45 ? [WifiLow, 'text-warn']
-      : [WifiOff, 'text-danger']
-  const detail = [wifi.ssid, wifi.channel ? `channel ${wifi.channel}` : '', `${Math.round(wifi.rssiDbm)} dBm`].filter(Boolean).join(' · ')
-  return (
-    <span className={`flex items-center gap-1 text-xs tabular-nums flex-shrink-0 ${cls}`}
-      title={`Controller WiFi signal: ${detail}${pct < 60 ? ' — weak; the connection may drop' : ''}`}>
-      <Icon size={ICON.xs} /> {Math.round(pct)}%
-    </span>
-  )
-}
-
-const sectionCls = 'rounded-lg border border-default bg-raised'
-const headCls = 'px-3 py-1.5 border-b border-default text-label font-semibold uppercase tracking-wider text-secondary'
-const padBtnCls = 'flex items-center justify-center h-9 rounded border border-strong text-secondary hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent'
+const sectionCls = 'rounded-xl border border-subtle bg-raised'
+const paneHeadCls = 'flex items-center gap-2 px-4 pt-4 pb-3 text-section uppercase text-tertiary'
+const headCls = 'flex items-center gap-2 px-4 pt-3 pb-2 text-section uppercase text-tertiary'
+const padBtnCls = 'flex flex-col items-center justify-center gap-0.5 h-14 rounded-lg border border-subtle bg-app text-icon-strong hover:bg-hover disabled:opacity-40 disabled:hover:bg-app'
 const zStepBtnCls = 'flex-1 h-full flex items-center text-body text-secondary hover:bg-hover disabled:opacity-30 disabled:hover:bg-transparent'
-const inputCls = 'min-w-0 flex-1 px-2 py-1 rounded border border-strong bg-panel text-primary text-sm'
-const btnCls = 'px-3 py-1 rounded text-body border border-strong text-secondary hover:bg-hover disabled:opacity-40'
+const inputCls = 'min-w-0 flex-1 h-8 px-2.5 rounded-md border border-default bg-app text-primary font-mono text-[12px] focus:outline-none focus:border-strong disabled:opacity-50'
+const btnCls = 'inline-flex items-center justify-center gap-2 h-9 px-3 rounded-md text-body font-medium border border-default bg-raised text-primary hover:bg-hover disabled:opacity-40 disabled:hover:bg-raised'
 
 export default function MachineControlPanel() {
   const m = useMachineStore()
@@ -93,19 +62,15 @@ export default function MachineControlPanel() {
   const ft = useWorkpieceStore((s) => s.feedTime)
   const zOrigin = useWorkpieceStore((s) => s.zOrigin)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
+  const stockW = useWorkpieceStore((s) => s.widthMM)
+  const stockH = useWorkpieceStore((s) => s.heightMM)
   const [cmd, setCmd] = useState('')
   // ↑ / ↓ walk the typed-command history, like a shell: `histAt` is the entry shown (null
   // while editing a new line), `draft` what was being typed before ↑ was first pressed.
   const [histAt, setHistAt] = useState<number | null>(null)
   const [draft, setDraft] = useState('')
-  const [setupOpen, setSetupOpen] = useState(false)
-  // The Connection section collapses once connected and opens again when the link is
-  // lost — on the transition only, so the user can still open or close it in between.
-  const [connOpen, setConnOpen] = useState(m.link !== 'connected')
-  useEffect(() => {
-    if (m.link === 'connected') setConnOpen(false)
-    else if (m.link === 'disconnected') setConnOpen(true)
-  }, [m.link])
+  // Homing per axis, motors, the probe's settings, Safe Z and the jog feeds: one click away.
+  const [moreOpen, setMoreOpen] = useState(false)
   const [stockBox, setStockBox] = useState<StockBox | null>(null)
   const logRef = useRef<HTMLDivElement>(null)
 
@@ -141,7 +106,10 @@ export default function MachineControlPanel() {
   const stepLabel = (mm: number) => String(Number(lenValue(mm, units, 1)))
   const axisLabel = (axis: string, sign: number) => `${axis}${sign > 0 ? '+' : '−'} ${stepLabel(axis === 'Z' ? stepZMM : stepMM)} ${units}`
 
-  const state = connected ? p.state + (p.subState ? `:${p.subState}` : '') : m.link === 'connecting' ? 'Connecting…' : 'Offline'
+  // Homing is how a machine with switches leaves the startup Alarm, so Alarm allows it.
+  const canHome = connected && (p.state === 'Idle' || p.state === 'Alarm')
+  const canProbe = idle && !p.sd && !m.probing && m.macroRunning === null && !p.probe
+  const thousands = (n: number) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
 
   const submit = () => {
     const c = cmd.trim()
@@ -153,290 +121,214 @@ export default function MachineControlPanel() {
     setDraft('')
   }
 
+  const stockSize = `${+lenValue(stockW, units, 2)} × ${+lenValue(stockH, units, 2)} ${units}`
+
+  const droCard = (a: string, i: number) => {
+    const axis = a.toLowerCase() as Axis
+    const zeroed = m.zeroed[axis]
+    return (
+      <div key={a} className={cx(sectionCls, 'flex-1 min-w-0 px-4 pt-3.5 pb-4')}>
+        <div className="flex items-center gap-2">
+          <span className="text-body font-bold" style={{ color: AXIS_COLORS[axis] }}>{a}</span>
+          <span className="flex-1 text-section uppercase text-tertiary">Work</span>
+          <button className="h-6 px-2 rounded-md border border-default bg-hover text-label font-medium text-primary hover:bg-hover/70 disabled:opacity-40"
+            onClick={() => m.zero([axis])} disabled={!idle} title={`Make the current ${a} position work ${a}0`}>
+            Zero {a}
+          </button>
+        </div>
+        {/* Not zeroed on this connection: the controller's stored offset, which may no longer
+            be where the stock is — shown, but dimmed so it is not read as one. */}
+        <div className={cx('mt-2.5 font-mono text-[34px] leading-[42px] tabular-nums truncate', connected ? (zeroed ? 'text-primary' : 'text-tertiary') : 'text-tertiary opacity-50')}
+          title={zeroed ? undefined : `${a} is not zeroed on this connection — the controller's stored work offset, not checked against the stock. Zero ${a} or home to trust it.`}>
+          {len(p.wpos[i])}
+        </div>
+        <div className="mt-1.5 font-mono text-label text-tertiary tabular-nums truncate">Machine&nbsp;&nbsp;{len(p.mpos[i])} {units}</div>
+      </div>
+    )
+  }
+
   return (
-    <div className="flex h-full gap-3 p-3 bg-raised text-body">
-      {setupOpen && <RelaySetupDialog address={m.address} onClose={() => setSetupOpen(false)} />}
-      <div className="w-[22rem] flex-shrink-0 space-y-2 overflow-y-auto">
-        {/* STOP lives in the Go to panel now (StopButton), at its bottom-left corner. */}
-        {/* Collapsed while connected, to its status line, so the jog pad and the macros fit
-            without scrolling; it opens again by itself when the link is lost. */}
-        <section className={sectionCls}>
-          <div className={`${headCls} flex items-center gap-2`}>
-            <button className="flex-1 min-w-0 flex items-center gap-1 text-left uppercase tracking-wider hover:text-primary"
-              onClick={() => setConnOpen(!connOpen)}
-              title={connOpen ? 'Collapse to one line' : `Show the address and Disconnect${m.info?.firmware ? ` — ${m.info.firmware}` : ''}`}>
-              {connOpen ? <ChevronDown size={ICON.xs} /> : <ChevronRight size={ICON.xs} />}
-              Connection
-              {!connOpen && <span className="ml-1 normal-case tracking-normal font-normal truncate">· {m.address}</span>}
+    <div className="flex h-full min-h-0 text-body">
+      {/* ── Centre: position, the bed, the overrides ───────────────────────── */}
+      <div className="flex-1 min-w-0 flex flex-col gap-3 p-3 overflow-y-auto">
+        <div className="flex gap-3 flex-shrink-0">{AXES.map(droCard)}</div>
+
+        <section className={`${sectionCls} flex-1 min-h-[280px] flex flex-col`}>
+          <div className={headCls}>
+            <span>Bed</span>
+            <span className="normal-case tracking-normal font-normal text-label text-tertiary">Click to move there</span>
+            <span className="flex-1" />
+            <span className="font-mono normal-case tracking-normal font-normal text-label" title="The stock, as Setup has it">{stockSize}</span>
+            {/* TODO(redesign): the bed to scale (the table, with the stock where it lies on it)
+                needs the machine's travel and homing corner, which the app does not read yet. */}
+            <button className="flex items-center gap-1 normal-case tracking-normal font-normal text-label hover:text-primary"
+              onClick={m.rotateMap}
+              title="Turn the map a quarter-turn clockwise, to match the table as you see it from where you sit. Positions and clicks are unchanged">
+              <RotateCw size={ICON.xs} /> {m.mapRotation}°
             </button>
-            {/* Folded, the state and the signal ride on the header line itself. */}
-            {!connOpen && (
-              <span className="flex items-center gap-2 normal-case tracking-normal font-normal flex-shrink-0">
-                <span className={`px-2 py-0.5 rounded text-xs font-semibold ${STATE_CLASS[p.state] && connected ? STATE_CLASS[p.state] : 'bg-gray-300 dark:bg-neutral-600 text-gray-700 dark:text-neutral-200'}`}>
-                  {state}
-                </span>
-                {connected && m.wifi && <WifiSignal wifi={m.wifi} />}
-              </span>
-            )}
-            {connOpen && (
-              <button className="normal-case tracking-normal font-normal hover:text-primary hover:underline"
-                onClick={() => setSetupOpen(true)} title="How to put the relay on the controller (once per controller)">
-                Set up…
-              </button>
-            )}
           </div>
-          {/* Folded, the body shows only what needs acting on: a message, or Unlock in Alarm. */}
-          {(connOpen || m.error || (connected && p.state === 'Alarm')) && <div className="px-3 py-2 space-y-2">
-            {connOpen && <div className="flex gap-2">
-              <input
-                className={inputCls}
-                value={m.address}
-                onChange={(e) => m.setAddress(e.target.value)}
-                disabled={m.link !== 'disconnected'}
-                placeholder="fluidnc.local"
-                title="Controller address (host name or IP)"
-              />
-              {m.link === 'disconnected'
-                ? <button className={btnCls} onClick={() => void m.connect()}>Connect</button>
-                : <button className={btnCls} onClick={m.disconnect}>Disconnect</button>}
-            </div>}
-            {/* Before the first connection the relay has to be on the controller, so the
-                way to get it is on show whenever there is no link — not only after a
-                failed Connect, and not only behind the small "Set up…" in the header. */}
-            {m.link === 'disconnected' && (
-              <div className="flex items-center gap-2 text-xs text-secondary">
-                <span>First time on this controller?</span>
-                <button className="inline-flex items-center gap-1 text-tint-select-fg hover:underline"
-                  onClick={() => downloadRelay()} title={`Download the relay, already named ${RELAY_FILE_NAME}, to copy onto the controller's flash (FluidNC v4+; for v3 see How to install)`}>
-                  <Download size={ICON.xs} /> Download {RELAY_FILE_NAME}
-                </button>
-                <span>·</span>
-                <button className="text-tint-select-fg hover:underline" onClick={() => setSetupOpen(true)}>
-                  How to install
-                </button>
-              </div>
-            )}
-            {m.error && (
-              <p className="text-danger">
-                {m.error}
-                {m.relayMissing && (
-                  <> {' '}<button className="underline font-semibold" onClick={() => setSetupOpen(true)}>Set up the relay</button></>
-                )}
-              </p>
-            )}
-            {connOpen ? (
-              <div className="flex items-center gap-2">
-                <span className={`px-2 py-0.5 rounded text-xs font-semibold ${STATE_CLASS[p.state] && connected ? STATE_CLASS[p.state] : 'bg-gray-300 dark:bg-neutral-600 text-gray-700 dark:text-neutral-200'}`}>
-                  {state}
-                </span>
-                {m.info?.firmware && <span className="text-xs text-secondary truncate">{m.info.firmware}</span>}
-                {connected && m.wifi && <WifiSignal wifi={m.wifi} />}
-                {connected && p.state === 'Alarm' && (
-                  <button className={`${btnCls} ml-auto py-0.5 text-xs`} onClick={() => m.command('$X')} title="Clear the alarm ($X)">Unlock</button>
-                )}
-              </div>
-            ) : connected && p.state === 'Alarm' && (
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-danger">In Alarm</span>
-                <button className={`${btnCls} ml-auto py-0.5 text-xs`} onClick={() => m.command('$X')} title="Clear the alarm ($X)">Unlock</button>
-              </div>
-            )}
-          </div>}
-        </section>
-
-        <section className={sectionCls}>
-          <div className={headCls}>Position</div>
-          <div className="px-3 py-2">
-            <table className={`w-full tabular-nums ${connected ? '' : 'opacity-40'}`}>
-              <thead className="text-xs text-secondary">
-                <tr>
-                  <th />
-                  <th className="text-right font-normal">Work ({units})</th>
-                  <th className="text-right font-normal">Machine</th>
-                </tr>
-              </thead>
-              <tbody>
-                {AXES.map((a, i) => (
-                  <tr key={a}>
-                    <td className="text-lg font-semibold text-secondary">{a}</td>
-                    {/* Not zeroed on this connection: the number is the controller's stored
-                        offset, which may no longer be where the stock is — shown, since
-                        homing can make it good again, but dimmed so it is not read as one. */}
-                    <td className={`text-right text-xl font-mono ${m.zeroed[a.toLowerCase() as Axis] ? 'text-gray-800 dark:text-neutral-100' : 'text-gray-400 dark:text-neutral-600'}`}
-                      title={m.zeroed[a.toLowerCase() as Axis] ? undefined : `${a} is not zeroed on this connection — the controller's stored work offset, not checked against the stock. Zero ${a} or home to trust it.`}>
-                      {len(p.wpos[i])}
-                    </td>
-                    <td className="text-right font-mono text-secondary">{len(p.mpos[i])}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="relative flex-1 min-h-0 flex gap-2 mx-3 mb-3 p-2 rounded-lg bg-app border border-subtle">
+            <ZBar stockBox={stockBox} />
+            <GoToMap enabled={idle && m.zeroed.x && m.zeroed.y} onStockBox={setStockBox} />
+            {/* The probe light in the corner, big enough to read from the machine. */}
+            <div className="absolute bottom-2 left-2 z-10"><ProbeLight /></div>
           </div>
         </section>
 
-        <section className={sectionCls}>
-          <div className={headCls}>Jog</div>
-          <div className="px-3 py-2 space-y-2">
-            <div className="flex gap-3">
-              <div className="grid grid-cols-3 gap-1 flex-1">
+        <OverrideCards />
+      </div>
+
+      {/* ── Right: jog, STOP, console ──────────────────────────────────────── */}
+      <div className="w-[344px] flex-shrink-0 flex flex-col min-h-0 overflow-y-auto bg-panel border-l border-subtle">
+        <section className="border-b border-subtle">
+          <div className={paneHeadCls}>
+            <span className="flex-1">Jog</span>
+            <span className="font-mono normal-case tracking-normal font-normal text-label" title={`Jog feeds, ${feedUnit} — change them under More`}>
+              XY {thousands(feedFromMM(m.jogFeedXY, units, ft))} · Z {thousands(feedFromMM(m.jogFeedZ, units, ft))} {feedUnit}
+            </span>
+          </div>
+          <div className="px-4 pb-4 space-y-3">
+            {/* The XY step. Z has its own, in the Z column's middle slot. */}
+            <div className="flex p-[3px] rounded-lg bg-app border border-subtle" role="radiogroup" aria-label="XY jog step">
+              {steps.map((st, i) => (
+                <button key={i} role="radio" aria-checked={i === m.jogStepIndex}
+                  onClick={() => m.setJogStepIndex(i)}
+                  className={cx('flex-1 h-7 rounded-md font-mono text-[12px] tabular-nums',
+                    i === m.jogStepIndex ? 'bg-hover text-primary font-semibold' : 'text-tertiary hover:text-primary')}>
+                  {stepLabel(st)} {units}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <div className="grid grid-cols-3 gap-1.5 flex-1">
                 {XY_PAD.map(({ dx, dy, icon }) => {
                   if (dx === 0 && dy === 0) return (
                     <button key="cancel" className={`${padBtnCls} text-danger`}
                       onClick={m.jogCancel} disabled={!connected} title="Stop jogging">
-                      <OctagonX size={JOG_ICON} strokeWidth={JOG_STROKE} />
+                      <OctagonX size={20} strokeWidth={1.5} />
                     </button>
                   )
                   // The work direction this arrow means on the turned map.
                   const w = screenDirToWork(dx, dy, m.mapRotation)
-                  // The four straight arrows say which axis they drive; the diagonals do not.
                   const axisTag = dx === 0 || dy === 0
                     ? (w.x ? `X${w.x > 0 ? '+' : '−'}` : `Y${w.y > 0 ? '+' : '−'}`)
                     : null
                   return (
                     <button key={`${dx},${dy}`}
-                      className={`${padBtnCls} relative ${inStock ? '!border-orange-500 dark:!border-orange-400' : ''}`}
+                      className={cx(padBtnCls, inStock && '!border-warn')}
                       onClick={() => jog({ x: w.x * stepMM, y: w.y * stepMM })} disabled={!canJog}
                       title={[w.x && axisLabel('X', w.x), w.y && axisLabel('Y', w.y)].filter(Boolean).join(', ')
                         + (inStock ? ' — the tool is below the stock surface, so this jog will cut' : '')}>
                       {icon}
-                      {axisTag && (
-                        <span className="absolute top-0.5 left-1 text-[13px] font-bold leading-none text-primary">{axisTag}</span>
-                      )}
+                      {axisTag && <span className="font-mono text-[10px] leading-none text-tertiary">{axisTag}</span>}
                     </button>
                   )
                 })}
               </div>
-              <div className="grid grid-rows-3 gap-1 w-16">
-                <button className={padBtnCls} onClick={() => jog({ z: stepZMM })} disabled={!canJog} title={axisLabel('Z', 1)}>
+              <div className="w-[72px] flex flex-col gap-1.5">
+                <button className={cx(padBtnCls, 'flex-1')} onClick={() => jog({ z: stepZMM })} disabled={!canJog} title={axisLabel('Z', 1)}>
                   <ArrowUp size={JOG_ICON} strokeWidth={JOG_STROKE} />
+                  <span className="font-mono text-[10px] leading-none text-tertiary">Z+</span>
                 </button>
-                {/* Z's own step, so the big XY step that crosses the stock is never
-                    the one Z− plunges by. */}
-                <div className="flex flex-col items-center justify-center h-9 leading-none text-secondary"
-                  role="group" aria-label="Z jog step">
-                  <span className="text-[10px] mb-0.5">Z step</span>
-                  {/* Sideways on purpose: up/down marks here, between Z+ and Z−, would read as jogs. */}
-                  {/* Each half is its button, so the target runs to the middle; the
-                      value sits over the seam and lets clicks through. */}
-                  <div className="relative flex w-full h-5 rounded border border-strong overflow-hidden">
-                    <button className={`${zStepBtnCls} justify-start pl-1`} onClick={() => m.setJogStepIndexZ(stepZIndex - 1)} disabled={stepZIndex === 0}
-                      title={stepZIndex === 0 ? 'Smallest Z step' : `Smaller Z step (${stepLabel(stepsZ[stepZIndex - 1])} ${units})`}
-                      aria-label="Smaller Z step">−</button>
-                    <button className={`${zStepBtnCls} justify-end pr-1`} onClick={() => m.setJogStepIndexZ(stepZIndex + 1)} disabled={stepZIndex === stepsZ.length - 1}
-                      title={stepZIndex === stepsZ.length - 1 ? 'Largest Z step' : `Larger Z step (${stepLabel(stepsZ[stepZIndex + 1])} ${units})`}
-                      aria-label="Larger Z step">+</button>
-                    <span className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-semibold tabular-nums text-primary">
-                      {stepLabel(stepZMM)}
-                    </span>
-                  </div>
+                {/* Z's own step, so the big XY step that crosses the stock is never the one
+                    Z− plunges by. Sideways on purpose: up/down marks here would read as jogs. */}
+                <div className="relative flex w-full h-7 rounded-md border border-subtle bg-app overflow-hidden" role="group" aria-label="Z jog step"
+                  title="Z jog step">
+                  <button className={`${zStepBtnCls} justify-start pl-1.5`} onClick={() => m.setJogStepIndexZ(stepZIndex - 1)} disabled={stepZIndex === 0}
+                    title={stepZIndex === 0 ? 'Smallest Z step' : `Smaller Z step (${stepLabel(stepsZ[stepZIndex - 1])} ${units})`}
+                    aria-label="Smaller Z step">−</button>
+                  <button className={`${zStepBtnCls} justify-end pr-1.5`} onClick={() => m.setJogStepIndexZ(stepZIndex + 1)} disabled={stepZIndex === stepsZ.length - 1}
+                    title={stepZIndex === stepsZ.length - 1 ? 'Largest Z step' : `Larger Z step (${stepLabel(stepsZ[stepZIndex + 1])} ${units})`}
+                    aria-label="Larger Z step">+</button>
+                  <span className="absolute inset-0 flex items-center justify-center pointer-events-none font-mono text-[11px] tabular-nums text-primary">
+                    {stepLabel(stepZMM)}
+                  </span>
                 </div>
-                <button className={`${padBtnCls} ${zDownCuts ? '!border-orange-500 dark:!border-orange-400' : ''}`}
+                <button className={cx(padBtnCls, 'flex-1', zDownCuts && '!border-warn')}
                   onClick={() => jog({ z: -stepZMM })} disabled={!canJog}
                   title={axisLabel('Z', -1) + (zDownCuts ? ' — this step goes below the stock surface' : '')}>
                   <ArrowDown size={JOG_ICON} strokeWidth={JOG_STROKE} />
+                  <span className="font-mono text-[10px] leading-none text-tertiary">Z−</span>
                 </button>
               </div>
             </div>
-
-            {/* The XY step. Z has its own, in the Z column's middle slot. */}
-            <div className="flex items-center gap-1 text-xs text-secondary" role="radiogroup" aria-label="XY jog step">
-              <span className="w-5">XY</span>
-              {steps.map((st, i) => (
-                <button key={i} role="radio" aria-checked={i === m.jogStepIndex}
-                  onClick={() => m.setJogStepIndex(i)}
-                  className={`flex-1 py-0.5 rounded text-xs border tabular-nums ${i === m.jogStepIndex
-                    ? 'bg-blue-600 border-blue-600 text-white'
-                    : 'border-gray-400 dark:border-neutral-600 text-gray-700 dark:text-neutral-200 hover:bg-gray-200 dark:hover:bg-neutral-700'}`}>
-                  {stepLabel(st)}
-                </button>
-              ))}
-              <span className="pl-1">{units}</span>
+            <div className="grid grid-cols-2 gap-2">
+              {m.hasHoming
+                ? <button className={btnCls} onClick={() => m.home()} disabled={!canHome} title="Home all axes ($H)"><Home size={15} className="text-icon" />Home all</button>
+                : <button className={btnCls} onClick={() => m.zero(['x', 'y', 'z'])} disabled={!idle} title="Make the current position work X0 Y0 Z0">Zero all</button>}
+              <button className={btnCls} onClick={() => void m.probeZ()} disabled={!canProbe}
+                title={p.probe ? 'The probe reads touching already — clear the plate from the bit, or check the clip and lead' : 'Probe Z with the touch plate (its settings under More)'}>
+                <ArrowDownToLine size={15} className="text-icon" />{m.probing ? 'Probing…' : 'Probe Z'}
+              </button>
             </div>
-
-            <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-1.5 text-xs text-secondary"
-              title={`Jog feeds, ${feedUnit}`}>
-              <span>XY</span>
-              <NumericInput value={feedFromMM(m.jogFeedXY, units, ft)} min={0} unit={feedUnit} title={`XY jog feed (${feedUnit}). ${NUMERIC_HINT}`}
-                onChange={(v) => { if (v > 0) m.setJogFeedXY(feedToMM(v, units, ft)) }} className={inputCls} />
-              <span>Z</span>
-              <NumericInput value={feedFromMM(m.jogFeedZ, units, ft)} min={0} unit={feedUnit} title={`Z jog feed (${feedUnit}). ${NUMERIC_HINT}`}
-                onChange={(v) => { if (v > 0) m.setJogFeedZ(feedToMM(v, units, ft)) }} className={inputCls} />
-            </div>
+            {m.probeError && <p className="text-label text-danger">{m.probeError}</p>}
+            <button className="w-full flex items-center gap-1 text-label text-tertiary hover:text-primary" onClick={() => setMoreOpen(!moreOpen)}>
+              {moreOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Homing, zero, probe and motors
+            </button>
+            {moreOpen && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-1.5 text-label text-secondary"
+                  title={`Jog feeds, ${feedUnit}`}>
+                  <span>XY</span>
+                  <NumericInput value={feedFromMM(m.jogFeedXY, units, ft)} min={0} unit={feedUnit} title={`XY jog feed (${feedUnit}). ${NUMERIC_HINT}`}
+                    onChange={(v) => { if (v > 0) m.setJogFeedXY(feedToMM(v, units, ft)) }} className={inputCls} />
+                  <span>Z</span>
+                  <NumericInput value={feedFromMM(m.jogFeedZ, units, ft)} min={0} unit={feedUnit} title={`Z jog feed (${feedUnit}). ${NUMERIC_HINT}`}
+                    onChange={(v) => { if (v > 0) m.setJogFeedZ(feedToMM(v, units, ft)) }} className={inputCls} />
+                </div>
+                <HomeZeroSection />
+              </div>
+            )}
           </div>
         </section>
 
-        {/* Under the jog pad: jog to the stock, then zero there. The overrides and the
-            macros are in the sidebar, under the job they act on. */}
-        <HomeZeroSection />
-      </div>
+        {/* ONE way to stop that always works, whatever is moving. */}
+        <div className="p-4 border-b border-subtle"><StopButton wide /></div>
 
-      <div className="flex-1 min-w-0 flex flex-col gap-3">
-      <section className={`${sectionCls} flex-[3] min-h-0 flex flex-col`}>
-        <div className={`${headCls} flex items-center`}>
-          <span className="flex-1">Go to</span>
-          {/* Turn the map to match the table as seen from where you sit. */}
-          <button className="flex items-center gap-1 normal-case tracking-normal font-normal hover:text-primary"
-            onClick={m.rotateMap}
-            title="Turn the map a quarter-turn clockwise, to match the table as you see it from where you sit. Positions and clicks are unchanged">
-            <RotateCw size={ICON.xs} /> Rotate · {m.mapRotation}°
-          </button>
-        </div>
-        <div className="relative flex-1 min-h-0 flex gap-2 p-2">
-          <ZBar stockBox={stockBox} />
-          <GoToMap enabled={idle && m.zeroed.x && m.zeroed.y} onStockBox={setStockBox} />
-          {/* STOP in the panel's bottom-left corner, left of the Z bar (which keeps clear
-              of it — STOP_CLEARANCE_PX in ZBar.tsx): always in view, where the eye is. The
-              probe light sits right above it, as big, to be read from the machine. */}
-          <div className="absolute bottom-2 left-2 z-10 flex flex-col gap-2">
-            <ProbeLight />
-            <StopButton />
+        <section className="flex-1 min-h-[220px] flex flex-col">
+          <div className={paneHeadCls}>
+            <span className="flex-1">Console</span>
+            <button className="normal-case tracking-normal font-normal text-label hover:text-primary" onClick={m.clearLog}>Clear</button>
           </div>
-        </div>
-      </section>
-
-      <section className={`${sectionCls} flex-[2] min-h-0 flex flex-col`}>
-        <div className={`${headCls} flex items-center`}>
-          <span className="flex-1">Console</span>
-          <button className="normal-case tracking-normal font-normal hover:text-primary" onClick={m.clearLog}>Clear</button>
-        </div>
-        <div
-          ref={logRef}
-          className="flex-1 min-h-0 overflow-y-auto m-2 mb-0 rounded bg-panel border border-default px-2 py-1 font-mono text-xs text-secondary whitespace-pre-wrap"
-        >
-          {/* Button actions (realtime control bytes) are set apart from what was typed
-              or sent as a line, so nobody tries to type "Feed override +10 %" back in. */}
-          {m.log.map((l, i) => l.startsWith(ACTION_MARK)
-            ? <div key={i} className="italic text-violet-700 dark:text-violet-300" title="A button action, sent as a realtime control byte — not a command you can type">{l}</div>
-            : <div key={i}>{l}</div>)}
-        </div>
-        <div className="flex gap-2 p-2">
-          <input
-            className={`${inputCls} font-mono`}
-            value={cmd}
-            onChange={(e) => { setCmd(e.target.value); setHistAt(null) }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') { submit(); return }
-              const hist = m.cmdHistory
-              if (e.key === 'ArrowUp' && hist.length) {
-                e.preventDefault()
-                const at = histAt === null ? hist.length - 1 : Math.max(0, histAt - 1)
-                if (histAt === null) setDraft(cmd)
-                setHistAt(at)
-                setCmd(hist[at])
-              } else if (e.key === 'ArrowDown' && histAt !== null) {
-                e.preventDefault()
-                // Past the newest entry is the line that was being typed, as in a shell.
-                if (histAt >= hist.length - 1) { setHistAt(null); setCmd(draft) }
-                else { setHistAt(histAt + 1); setCmd(hist[histAt + 1]) }
-              }
-            }}
-            title="Enter sends · ↑ / ↓ bring back commands typed before"
-            disabled={!connected}
-            placeholder="G-code or $ command"
-          />
-          <button className={btnCls} onClick={submit} disabled={!connected}>Send</button>
-        </div>
-      </section>
+          <div
+            ref={logRef}
+            className="flex-1 min-h-0 overflow-y-auto mx-4 rounded-lg bg-app border border-subtle px-3 py-2 font-mono text-[12px] leading-[18px] text-secondary whitespace-pre-wrap"
+          >
+            {/* Button actions (realtime control bytes) are set apart from what was typed
+                or sent as a line, so nobody tries to type "Feed override +10 %" back in. */}
+            {m.log.map((l, i) => l.startsWith(ACTION_MARK)
+              ? <div key={i} className="italic text-tint-select-fg" title="A button action, sent as a realtime control byte — not a command you can type">{l}</div>
+              : <div key={i}>{l}</div>)}
+          </div>
+          <div className="flex items-center gap-2 mx-4 mt-3 mb-4 h-9 pl-2.5 pr-1 rounded-lg bg-app border border-subtle focus-within:border-strong">
+            <SquareTerminal size={15} className="text-icon flex-shrink-0" />
+            <input
+              className="min-w-0 flex-1 bg-transparent font-mono text-[12px] text-primary placeholder:text-tertiary focus:outline-none disabled:opacity-50"
+              value={cmd}
+              onChange={(e) => { setCmd(e.target.value); setHistAt(null) }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') { submit(); return }
+                const hist = m.cmdHistory
+                if (e.key === 'ArrowUp' && hist.length) {
+                  e.preventDefault()
+                  const at = histAt === null ? hist.length - 1 : Math.max(0, histAt - 1)
+                  if (histAt === null) setDraft(cmd)
+                  setHistAt(at)
+                  setCmd(hist[at])
+                } else if (e.key === 'ArrowDown' && histAt !== null) {
+                  e.preventDefault()
+                  // Past the newest entry is the line that was being typed, as in a shell.
+                  if (histAt >= hist.length - 1) { setHistAt(null); setCmd(draft) }
+                  else { setHistAt(histAt + 1); setCmd(hist[histAt + 1]) }
+                }
+              }}
+              title="Enter sends · ↑ / ↓ bring back commands typed before"
+              disabled={!connected}
+              placeholder="G-code or $ command"
+            />
+            <button className="h-7 px-2.5 rounded-md bg-hover text-label font-medium text-primary hover:bg-hover/70 disabled:opacity-40" onClick={submit} disabled={!connected}>Send</button>
+          </div>
+        </section>
       </div>
     </div>
   )

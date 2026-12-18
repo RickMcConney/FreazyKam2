@@ -22,8 +22,8 @@ export default function ZBar({ stockBox }: { stockBox: StockBox | null }) {
   return probeView ? <ProbeZBar stockBox={stockBox} view={probeView} /> : <StockZBar stockBox={stockBox} />
 }
 
-// How far from the Go to panel's left edge the bar's centre must stay: the STOP button there
-// (StopButton: 64 px, 8 px in from the edge), a small gap, and the bar's numbers, which reach
+// How far from the Bed card's left edge the bar's centre must stay: the probe light there
+// (ProbeLight: 64 px, 8 px in from the edge), a small gap, and the bar's numbers, which reach
 // about 42 px left of its centre — so the two never overlap.
 const STOP_CLEARANCE_PX = 8 + 64 + 6 + 42
 
@@ -40,7 +40,7 @@ function usePlace(stockBox: StockBox | null) {
       top: stockBox.top - o.top,
       height: stockBox.bottom - stockBox.top,
       // Centred between the panel's left edge and the stock's — but never so far left that
-      // it runs under the STOP button in the panel's bottom-left corner.
+      // it runs under the probe light in the panel's bottom-left corner.
       cx: Math.max((panel.getBoundingClientRect().left + stockBox.left) / 2,
         panel.getBoundingClientRect().left + STOP_CLEARANCE_PX) - o.left,
     })
@@ -106,7 +106,7 @@ function ProbeZBar({ stockBox, view }: { stockBox: StockBox | null; view: { star
           title={`Stock: top Z${fmt(top)}, bottom Z${fmt(bottom)} ${units}`} />
         <span className={left} style={{ top: at(top) }}>{fmt(top)}</span>
         <span className={left} style={{ top: at(bottom) }}>{fmt(bottom)}</span>
-        <div className="absolute left-1/2 -translate-x-1/2 w-7 z-[1] border border-strong bg-gray-400/90 bg-hover/90"
+        <div className="absolute left-1/2 -translate-x-1/2 w-7 z-[1] border border-strong bg-hover/90"
           style={{ top: at(plateTop), bottom: `calc(100% - ${at(0)})` }}
           title={`Touch plate, ${fmt(plateMM)} ${units}, ${onTable ? 'on the table beside the stock, flush with its bottom' : 'on the stock top'}`} />
         <span className={right} style={{ top: at(plateMM / 2) }}>{onTable ? 'Plate (table)' : 'Plate'}</span>
@@ -124,11 +124,11 @@ function ProbeZBar({ stockBox, view }: { stockBox: StockBox | null; view: { star
           <>
             {/* The tool, its tip now known: at the plate's top when touching. */}
             <div className="absolute left-1/2 -translate-x-1/2 w-4 top-0 pointer-events-none" style={{ height: at(toolZ) }}>
-              <div className={`absolute inset-x-0 top-0 bottom-2 rounded-t-sm ${touching ? 'bg-green-600 dark:bg-green-400' : 'bg-blue-600 dark:bg-sky-400'}`} />
-              <div className={`absolute inset-x-0 bottom-0 h-2 [clip-path:polygon(0_0,100%_0,50%_100%)] ${touching ? 'bg-green-600 dark:bg-green-400' : 'bg-blue-600 dark:bg-sky-400'}`} />
+              <div className={`absolute inset-x-0 top-0 bottom-2 rounded-t-sm ${touching ? 'bg-ok' : 'bg-info'}`} />
+              <div className={`absolute inset-x-0 bottom-0 h-2 [clip-path:polygon(0_0,100%_0,50%_100%)] ${touching ? 'bg-ok' : 'bg-info'}`} />
             </div>
             {above && <ChevronUp size={14} className="absolute -top-3.5 left-1/2 -translate-x-1/2" />}
-            <span className={`absolute left-[calc(50%+12px)] -translate-y-1/2 z-10 px-1 rounded text-[10px] leading-tight font-mono tabular-nums pointer-events-none ${touching ? 'bg-green-600 text-white dark:bg-green-400 dark:text-neutral-900' : 'bg-blue-600 text-white dark:bg-sky-400 dark:text-neutral-900'}`}
+            <span className={`absolute left-[calc(50%+12px)] -translate-y-1/2 z-10 px-1 rounded text-[10px] leading-tight font-mono tabular-nums pointer-events-none ${touching ? 'bg-ok text-white' : 'bg-info text-white'}`}
               style={{ top: at(toolZ) }} title="Tool tip, work Z as the probe is setting it">
               {touching ? 'touch' : fmt(toolZ)}
             </span>
@@ -189,7 +189,7 @@ function StockZBar({ stockBox }: { stockBox: StockBox | null }) {
         {/* Work zero, unless the stock's own top or bottom already labels it. */}
         <div className={`${tick} border-strong`} style={{ top: at(0) }} />
         {top !== 0 && bottom !== 0 && <span className={left} style={{ top: at(0) }}>0</span>}
-        <div className={`${tick} border-dashed border-green-600 dark:border-green-400`} style={{ top: at(safe) }}
+        <div className={`${tick} border-dashed border-ok`} style={{ top: at(safe) }}
           title={`Safe height: Z${fmt(safe)} ${units}${job?.preview.safeZ != null ? ' (the job\'s rapids)' : ''}`} />
         <span className={`${right} text-ok`} style={{ top: at(safe) }}>Safe</span>
         <span className={left} style={{ top: at(safe) }}>{fmt(safe)}</span>
