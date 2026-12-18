@@ -27,6 +27,7 @@ import ScreenCalibrationDialog from './ScreenCalibrationDialog'
 import HelpPanel from '../panels/HelpPanel'
 import { McpDialog, DOT } from '../panels/McpPanel'
 import { helpAttr } from '../help/helpTopics'
+import Logo from './Logo'
 import { shortcutLabel } from '../shortcuts'
 import { IconButton, Menu, Segmented, Divider, cx, type MenuItem } from '../ui'
 
@@ -175,7 +176,7 @@ export default function TopBar() {
   return (
     <header className="relative h-12 flex items-center justify-between px-3 bg-app border-b border-subtle flex-shrink-0 select-none">
       <div className="flex items-center gap-2.5 min-w-0">
-        <span className="w-6 h-6 rounded-md bg-inverse text-on-inverse flex items-center justify-center text-[12px] font-bold tracking-[-0.4px]" aria-hidden>fk</span>
+        <Logo size={22} className="text-primary flex-shrink-0" />
         <span className="text-body font-semibold text-primary">FreazyKam</span>
         <Divider vertical />
         {renaming ? <RenameField onDone={() => setRenaming(false)} /> : <ProjectMenu onRename={() => setRenaming(true)} onMcp={() => setMcpOpen(true)} />}
