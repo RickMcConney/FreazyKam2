@@ -48,11 +48,14 @@ function Workflow() {
       {STEPS.map(({ id, label, Icon, help }) => {
         const active = step === id
         return (
+          // Below 1280 px the labels go and the icons stay (with the label as a tooltip), so the
+          // steps never run into the project name or the units on a laptop.
           <button key={id} type="button" {...helpAttr(help)} onClick={() => go(id)} aria-current={active ? 'step' : undefined}
-            className={cx('flex items-center gap-2 h-7 pl-3 pr-3.5 rounded-md text-body transition-colors',
+            title={label} aria-label={label}
+            className={cx('flex items-center gap-2 h-7 px-2.5 xl:pl-3 xl:pr-3.5 rounded-md text-body transition-colors',
               active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary')}>
             <Icon size={16} className={active ? 'text-icon-strong' : 'text-icon'} />
-            {label}
+            <span className="hidden xl:inline">{label}</span>
             {id === 'toolpaths' && opCount > 0 && (
               <span className="px-1.5 rounded-[10px] bg-raised font-mono text-[11px] leading-[15px] text-secondary">{opCount}</span>
             )}

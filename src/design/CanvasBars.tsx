@@ -145,13 +145,13 @@ function DockItem({ type, label, help }: { type: string; label: string; help: He
   const active = useUIStore((s) => s.openFormId === type)
   const color = opColor({ type })
   return (
-    <button type="button" onClick={() => openForm(type)} {...helpAttr(help)} aria-pressed={active}
-      className={cx('h-[27px] flex items-center gap-1.5 pl-2 pr-2.5 rounded-[7px] text-label',
+    <button type="button" onClick={() => openForm(type)} {...helpAttr(help)} aria-pressed={active} title={label} aria-label={label}
+      className={cx('h-[27px] flex items-center gap-1.5 pl-2 pr-2 xl:pr-2.5 rounded-[7px] text-label whitespace-nowrap',
         active ? 'font-semibold' : 'text-secondary hover:bg-hover hover:text-primary')}
       style={active ? (type === 'vcarve'
         ? { background: 'rgb(var(--tint-vcarve-bg))', color: 'rgb(var(--tint-vcarve-fg))' }
         : { background: `color-mix(in srgb, ${color} 16%, transparent)`, color: `color-mix(in srgb, ${color} 60%, rgb(var(--text-primary)))` }) : undefined}>
-      <OpGlyph type={type} color={color} size={12} />{label}
+      <OpGlyph type={type} color={color} size={12} /><span className="hidden xl:inline">{label}</span>
     </button>
   )
 }
@@ -162,8 +162,10 @@ export function ToolpathDock() {
   return (
     <div className={cx('flex items-center gap-0.5 p-1 rounded-[10px] bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.5)] pointer-events-auto')}
       role="toolbar" aria-label="Add toolpath" {...helpAttr('toolpaths-list')}>
-      <span className="flex items-center gap-1.5 pl-2 pr-2.5 text-label font-semibold text-primary">
-        <Route size={16} className="text-icon-strong" />Add toolpath
+      {/* On a narrow canvas the dock keeps its glyphs and drops the words (each keeps its
+          name as a tooltip), so it never runs under the side panels. */}
+      <span className="flex items-center gap-1.5 pl-2 pr-2.5 text-label font-semibold text-primary whitespace-nowrap">
+        <Route size={16} className="text-icon-strong" /><span className="hidden xl:inline">Add toolpath</span>
       </span>
       <span className="w-px h-5 bg-default mx-0.5" />
       {DOCK.map(([t, l, h]) => <DockItem key={t} type={t} label={l} help={h} />)}

@@ -176,9 +176,6 @@ export default function MachinePanel({ fill = false, menu = true }: { fill?: boo
   const openForm = (t: FormState) => { clearEditCtx(); startForm(t) }
   const closeForm = () => {
     clearEditCtx(); setActiveForm('menu'); setMachineFormActive(false)
-    // Opened from the Toolpaths list: go back to it, not to the Draw menu.
-    const ui = useUIStore.getState()
-    if (ui.returnToToolpaths) { ui.setReturnToToolpaths(false); ui.setPathsView('toolpaths'); ui.setSidebarTab('paths') }
   }
 
   if (!menu && activeForm === 'menu') return null

@@ -419,7 +419,7 @@ export function StartRow({ value, onChange, resolved, opId }: {
   return (
     <div>
       <label className="block text-section uppercase text-tertiary mb-1" htmlFor={startId}>
-        Start <span className={`normal-case ${resolved.zMM < 0 ? 'text-blue-500 dark:text-blue-400' : 'text-gray-500 dark:text-neutral-400'}`}>
+        Start <span className={`normal-case ${resolved.zMM < 0 ? 'text-tint-select-fg' : 'text-tertiary'}`}>
           Z {fmtLen(resolved.zMM, units)}
         </span>
       </label>

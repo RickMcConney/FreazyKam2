@@ -241,7 +241,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
             <label htmlFor="inlay-vfloor-step" className="block text-section uppercase text-tertiary mb-1">V-bit Floor Step</label>
             <LengthInput id="inlay-vfloor-step" valueMM={form.vFloorStepMM} minMM={0.01} maxMM={5} stepMM={0.05}
               onChangeMM={(v) => up('vFloorStepMM', v)} />
-            <p className={`text-label mt-0.5 ${tall ? 'text-amber-600 dark:text-amber-400' : 'text-gray-600 dark:text-neutral-400'}`}>
+            <p className={`text-label mt-0.5 ${tall ? 'text-warn' : 'text-secondary'}`}>
               Spacing of the V-bit's passes in corners the end mill can't reach. Leaves ridges {fmtLen(ridge, units, 2)} high
               {tall ? ` — taller than the glue gap, so the plug may sit on them unless they break away` : ' — under the glue gap'}.
             </p>

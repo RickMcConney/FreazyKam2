@@ -90,8 +90,8 @@ export default function ExportPreflightDialog({
                       className={[
                         'flex items-start gap-2 rounded-md px-3 py-2',
                         w.level === 'warn'
-                          ? 'bg-red-50 dark:bg-red-950/50 text-danger border border-red-200 dark:border-red-900'
-                          : 'bg-amber-50 dark:bg-amber-950/40 text-warn border border-amber-200 dark:border-amber-900',
+                          ? 'bg-danger/10 text-danger border border-danger/30'
+                          : 'bg-tint-warn-bg text-warn border border-warn/30',
                       ].join(' ')}
                     >
                       {w.level === 'warn' ? <AlertTriangle size={ICON.sm} className="mt-0.5 flex-shrink-0" /> : <Info size={ICON.sm} className="mt-0.5 flex-shrink-0" />}

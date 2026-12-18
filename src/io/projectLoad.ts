@@ -393,7 +393,7 @@ export function newProject() {
   useUIStore.getState().setConfirmNewProject(false)
   leaveDocument()
   useUIStore.setState({ step: 'design', sheet: null })
-  useUIStore.getState().setSidebarTab('draw')
+  useUIStore.setState({ activeTool: 'select' })
   useUIStore.getState().setHelpOpen(false)
   usePathsStore.getState().replacePaths([])
   useToolpathStore.getState().replaceOperations([])

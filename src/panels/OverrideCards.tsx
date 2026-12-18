@@ -9,7 +9,7 @@ import { useWorkpieceStore, fmtFeed, feedValue } from '../store/workpieceStore'
 import { SPINDLE_INFO, spindleDialLabel, spindleHasDial } from '../store/spindle'
 import { cx } from '../ui'
 
-const cardCls = 'flex-1 min-w-0 rounded-xl border border-subtle bg-raised px-4 py-3 flex flex-col gap-2'
+const cardCls = 'flex-1 min-w-[220px] rounded-xl border border-subtle bg-raised px-4 py-3 flex flex-col gap-2'
 const stepBtn = 'flex-1 h-7 rounded-md border border-default bg-app font-mono text-[11px] tabular-nums text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-app disabled:hover:text-secondary'
 
 /** 10–200 %, as the share of the bar it fills. */
@@ -86,7 +86,7 @@ export default function OverrideCards() {
     : card('spindle', 'Spindle', ov.spindle, `${Math.round(spindle).toLocaleString()} rpm`)
 
   return (
-    <div className="flex gap-3 flex-shrink-0">
+    <div className="flex flex-wrap gap-3 flex-shrink-0">
       {card('feed', 'Feed', ov.feed, feedLive)}
       {spindleCard}
       <div className={cx(cardCls, !connected && 'opacity-50')}>

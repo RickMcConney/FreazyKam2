@@ -52,7 +52,7 @@ export function importSvgText(text: string, fileName: string): TextImportResult 
       store.addPaths(result.paths, { source: 'import', label: `Import SVG (${fileName})` })
       store.toggleGroupCollapsed(result.groupId)
       selectImported(result.paths)
-      useUIStore.getState().setSidebarTab('draw')
+      useUIStore.setState({ activeTool: 'select' })
       return { pathIds: result.paths.map((p) => p.id) }
     }
     useUIStore.getState().showStatus('SVG import failed — no usable paths in the file', 'warn')
@@ -93,7 +93,7 @@ export function importImageDataUrl(src: string, fileName: string): Promise<TextI
         color: '#94a3b8',
         imageSrc: src,
       }], { source: 'import', label: `Import image (${fileName})` })
-      useUIStore.getState().setSidebarTab('draw')
+      useUIStore.setState({ activeTool: 'select' })
       resolve({ pathIds: [id] })
     }
     img.onerror = () => {
@@ -129,7 +129,7 @@ export function completeDxfImport(text: string, fileName: string, units?: DxfUni
     store.addPaths(result.paths, { source: 'import', label: `Import DXF (${fileName})` })
     store.toggleGroupCollapsed(result.groupId)
     selectImported(result.paths)
-    useUIStore.getState().setSidebarTab('draw')
+    useUIStore.setState({ activeTool: 'select' })
     // Text, hatches and dimensions have no outline to cut, so they are not imported —
     // but leaving them out without a word reads as a lost part of the drawing.
     const left = describeSkipped(result.skipped)
@@ -238,7 +238,7 @@ export function importFile(file: File): void {
       const simState = useSimStore.getState()
       if (!simState.gcodeViewerOpen) simState.toggleGcodeViewer()
 
-      useUIStore.getState().setSidebarTab('draw')
+      useUIStore.setState({ activeTool: 'select' })
       showDrawing()
     }).catch(readFailed).finally(() => {
       // Show the whole imported set, every file of the drop appended to any already loaded.
@@ -284,7 +284,7 @@ export function importFile(file: File): void {
         const store = usePathsStore.getState()
         store.addPaths([path], { source: 'import', label: `Import STL (${file.name})` })
         store.selectPath(path.id)
-        useUIStore.getState().setSidebarTab('draw')
+        useUIStore.setState({ activeTool: 'select' })
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'unknown error'
         useUIStore.getState().showStatus(`STL import failed — ${msg}`, 'error')

@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ChevronDown, ChevronUp,
   Shapes, Wrench, Square, Squircle, Circle, Ellipse, Hexagon,
   Star, Heart, Shield, Orbit, Grid3x3, Cog, Snail, Type, PenTool, Import, SquaresUnite,
-  LayoutGrid, X, Image as ImageIcon, Weight, Clock, Group, TrainTrack,
+  LayoutGrid, Image as ImageIcon, Weight, Clock, Group, TrainTrack,
   RulerDimensionLine, Webhook, Package, Columns3, FlipHorizontal2, Link2,
 } from 'lucide-react'
 import { linkedOriginalOf } from '../tools/duplicateFollow'
@@ -29,9 +27,11 @@ import { forgetNest } from '../tools/nestRun'
 import type { BridgeSet } from '../cam/bridges'
 import { makeSingleSided } from '../tools/doubleSidedRun'
 
-// The object strip docked under the 2D canvas: ONE CHIP PER THING IN THE
-// DOCUMENT — every path (a group counts once), every clock, every operation —
-// derived from the stores rather than from the event log.
+// The objects in the document, as the Objects list (design/LeftPanel) shows them: ONE
+// CHIP PER THING — every path (a group counts once), every clock, every operation —
+// derived from the stores rather than from the event log. (This was the strip docked
+// under the 2D canvas, hence the file's name; the redesign replaced the strip with the
+// Objects list, which builds its rows from these chips.)
 //
 // It used to be a history: one chip per recorded event, with a cursor to scrub.
 // In practice a few paths get drawn and then moved and rearranged as they are
@@ -63,32 +63,6 @@ const OP_TYPE_NAMES: Record<string, string> = {
   profile: 'Profile', trochoidal: 'Trochoidal', pocket: 'Pocket', drill: 'Drill',
   surface: 'Surface', vcarve: 'V-Carve', inlay: 'Inlay', profile3d: '3D Profile',
   gcode: 'G-code', photovcarve: 'Photo V-Carve', fluting: 'Fluting',
-}
-
-const FAMILY_STYLE: Record<ObjectChip['family'], string> = {
-  path: 'bg-inverse/15 text-tint-select-fg border-tint-select-fg/40',
-  clock: 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/40',
-  // Tabs and corner treatments belong TO a path — they follow it in the strip
-  // and share a colour, so they read as attached rather than as things of their
-  // own. They are still chips, because each carries parameters worth reopening.
-  attached: 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/40',
-  // Never seen in practice: every operation chip carries its type's colour, which wins
-  // (see `chipTint`). Neutral rather than amber — amber is the tabs.
-  op: 'bg-gray-500/15 text-secondary border-strong/40',
-}
-
-/**
- * A CHIP IS TINTED WITH THE COLOUR ITS THING HAS ON THE CANVAS — the same rule as the
- * icons (colors.ts). A chip with a colour (a toolpath, tabs, a double-sided or tiled job)
- * takes its background and border from it; the TEXT stays neutral, because a yellow inlay
- * or a pale tab colour as text on a tinted ground does not read. A chip without one keeps
- * its family's style: a path chip is blue like the paths. Every toolpath chip used to be
- * amber with only its little icon in the toolpath's colour, so a pocket and a profile
- * looked alike and both looked like tabs.
- */
-function chipTint(color: string | undefined): React.CSSProperties | undefined {
-  if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return undefined
-  return { backgroundColor: `${color}26`, borderColor: `${color}73` }   // 15% and 45% alpha
 }
 
 export interface ObjectChip {
@@ -544,69 +518,13 @@ function attachedChips(p: ImportedPath, tabs: TabChipIndex, paths: readonly Impo
   return out
 }
 
-function Chip({ chip, selected, compact, onDelete }: {
-  chip: ObjectChip
-  selected: boolean
-  compact: boolean
-  onDelete: (() => void) | null
-}) {
-  const { Icon, color } = chip
-  // A toolpath chip lights its source paths up on the canvas while hovered, as a row of
-  // the Toolpaths list does (`uiStore.hoverOpIds`, HoverHighlightLayer). The ref clears it
-  // if the chip goes while the pointer is on it — a deleted op, a folded strip — since no
-  // mouseleave comes then.
-  const hovered = useRef(false)
-  // A path chip lights its own paths the same way (`hoverPathIds`).
-  const hover = (on: boolean) => {
-    const ui = useUIStore.getState()
-    if (chip.opIds) ui.setHoverOpIds(on ? chip.opIds : [])
-    else if (chip.pathIds.length > 0) ui.setHoverPathIds(on ? chip.pathIds : [])
-    else return
-    hovered.current = on
-  }
-  useEffect(() => () => {
-    if (!hovered.current) return
-    useUIStore.getState().setHoverOpIds([])
-    useUIStore.getState().setHoverPathIds([])
-  }, [])
-  return (
-    <div
-      data-key={chip.key}
-      title={chip.title ?? chip.label}
-      onMouseEnter={() => hover(true)}
-      onMouseLeave={() => hover(false)}
-      className={[
-        'group relative flex items-center gap-1 px-1.5 h-6 rounded border text-[13px] whitespace-nowrap flex-shrink-0',
-        chipTint(color) ? 'text-secondary' : FAMILY_STYLE[chip.family],
-        selected ? 'ring-2 ring-tint-select-fg' : '',
-      ].join(' ')}
-      style={chipTint(color)}
-    >
-      <Icon size={12} style={color ? { color } : undefined} />
-      {!compact && <span className="max-w-[110px] truncate">{chip.label}</span>}
-      {/* Deleting a chip now means deleting the THING — coherent in a way that
-          removing one event from a history never was. Overlays the chip's right
-          edge on hover so the layout never shifts. */}
-      {onDelete && <button
-        title={`Delete ${chip.label}`}
-        onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); onDelete() }}
-        className="absolute -top-1.5 -right-1.5 z-10 hidden group-hover:flex items-center justify-center w-4 h-4 rounded-full shadow-sm border border-strong bg-panel text-primary hover:text-white hover:bg-danger hover:border-red-500"
-      >
-        <X size={10} />
-      </button>}
-    </div>
-  )
-}
-
-/** What a click on a chip (or an Objects row standing for one) does: select its paths and
- *  open what edits it — its operation, its form, the clock designer, the constraint. */
 export function activateChip(chip: ObjectChip) {
   const ui = useUIStore.getState()
   // Clear the draw tab first, whatever the chip turns out to be — then exactly
   // one branch below opens what that chip edits. Closing them one at a time at
   // each branch is what let the clock designer stay open over another chip.
   ui.closeDrawPanels()
-  ui.setSidebarTab('draw')
+  useUIStore.setState({ activeTool: 'select' })
 
   if (chip.opIds) {
     // Any member opens the form; it edits the whole batch through `batchOf`.
@@ -696,148 +614,6 @@ export function chipDeleter(chip: ObjectChip): (() => void) | null {
   return () => usePathsStore.getState().applyPathEdit({ deleteIds: chip.deleteIds ?? chip.pathIds, label: `Delete ${chip.label}` })
 }
 
-// Plain vertical wheel scrolls the strip horizontally — no need to aim for
-// the scrollbar at all (trackpad horizontal pans keep working natively).
-
-export default function TimelinePanel() {
-  const paths = usePathsStore((s) => s.paths)
-  const selectedIds = usePathsStore((s) => s.selectedIds)
-  const operations = useToolpathStore((s) => s.operations)
-  const tabs = useTabStore((s) => s.tabs)
-  const constraints = useConstraintsStore((s) => s.constraints)
-  const units = useWorkpieceStore((s) => s.units)
-  const doubleSided = useWorkpieceStore((s) => s.doubleSided)
-  const tiling = useWorkpieceStore((s) => s.tiling)
-  const bridges = useWorkpieceStore((s) => s.bridges)
-  const timelineOpen = useUIStore((s) => s.timelineOpen)
-  const setTimelineOpen = useUIStore((s) => s.setTimelineOpen)
-
-  const chips = useMemo(
-    () => buildChips(paths, operations, tabs, constraints, units, { doubleSided, tiling, bridges }),
-    [paths, operations, tabs, constraints, units, doubleSided, tiling, bridges])
-
-  const stripRef = useRef<HTMLDivElement>(null)
-  const [stripW, setStripW] = useState(0)
-
-  // Track the strip's width so chips can drop their labels before overflowing
-  useEffect(() => {
-    const strip = stripRef.current
-    if (!strip) return
-    const ro = new ResizeObserver(() => setStripW(strip.clientWidth))
-    ro.observe(strip)
-    setStripW(strip.clientWidth)
-    return () => ro.disconnect()
-  }, [timelineOpen])
-
-  // Estimate the width of fully-labeled chips; when they wouldn't fit, ALL chips
-  // collapse to icon-only (labels stay in the tooltips). Estimation (13px font ≈
-  // 6.8px/char, labels truncate at 110px) rather than measurement keeps this
-  // deterministic — no render-measure-rerender loop, no flip-flop at the boundary.
-  const labeledW = chips.reduce((w, c) => w + 34 + Math.min(110, c.label.length * 6.8), 8)
-  const compact = stripW > 0 && labeledW > stripW
-
-  // Keep the newest chip in view as objects are added
-  useEffect(() => {
-    const strip = stripRef.current
-    if (strip) strip.scrollLeft = strip.scrollWidth
-  }, [chips.length])
-
-  const chipAtX = (clientX: number): ObjectChip | null => {
-    const strip = stripRef.current
-    if (!strip) return null
-    let best: string | null = null
-    let bestDist = Infinity
-    for (const el of strip.querySelectorAll<HTMLElement>('[data-key]')) {
-      const r = el.getBoundingClientRect()
-      if (clientX >= r.left && clientX <= r.right) { best = el.dataset.key!; bestDist = 0; break }
-      const d = clientX < r.left ? r.left - clientX : clientX - r.right
-      if (d < bestDist) { bestDist = d; best = el.dataset.key! }
-    }
-    return chips.find((c) => c.key === best) ?? null
-  }
-
-  // True when the pointer is over the strip's horizontal scrollbar (the area
-  // below clientHeight) — those clicks must scroll, not select.
-  const onScrollbar = (e: React.MouseEvent): boolean => {
-    const strip = stripRef.current
-    if (!strip) return false
-    return e.clientY - strip.getBoundingClientRect().top > strip.clientHeight
-  }
-
-  // Clicking a chip selects the thing and opens the editor that made it. It does
-  // NOT move the undo cursor: when adjusting an earlier object you want the
-  // later ones still on screen as reference, and rewinding hid exactly those.
-  const onStripMouseDown = (e: React.MouseEvent) => {
-    if (onScrollbar(e)) return
-    e.preventDefault()
-    const chip = chipAtX(e.clientX)
-    if (chip) activateChip(chip)
-  }
-
-  const deleterFor = chipDeleter
-
-  const onStripWheel = (e: React.WheelEvent) => {
-    const strip = stripRef.current
-    if (!strip) return
-    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) strip.scrollLeft += e.deltaY
-  }
-
-  if (!timelineOpen) {
-    return (
-      <div className="border-t border-default bg-hover flex-shrink-0 select-none">
-        <button
-          className="flex items-center gap-1 px-2 h-7 text-[13px] text-secondary hover:text-primary"
-          onClick={() => setTimelineOpen(true)}
-          title="Show objects"
-        >
-          <ChevronUp size={13} />
-          Objects{chips.length > 0 ? ` · ${chips.length}` : ''}
-        </button>
-      </div>
-    )
-  }
-
-  const btnCls = 'p-1 rounded text-secondary hover:text-primary hover:bg-hover disabled:opacity-30 disabled:pointer-events-none'
-  const selSet = new Set(selectedIds)
-
-  return (
-    <div className="border-t border-default bg-hover flex-shrink-0 select-none">
-      <div className="flex items-center h-14 px-2 gap-1">
-        {/* Mouse handling lives on the container so any point over the strip's
-            full height targets the chip at that x position */}
-        <div
-          ref={stripRef}
-          onMouseDown={onStripMouseDown}
-          onWheel={onStripWheel}
-          className="timeline-strip flex-1 flex items-center gap-1 overflow-x-auto px-1 min-w-0 h-full cursor-pointer"
-        >
-          {chips.length === 0 && (
-            <span className="ml-1.5 text-[13px] text-secondary">
-              Nothing yet — draw or import a path and it appears here.
-            </span>
-          )}
-          {chips.map((chip) => (
-            <Chip
-              key={chip.key}
-              chip={chip}
-              selected={chip.pathIds.length > 0 && chip.pathIds.every((id) => selSet.has(id))}
-              compact={compact}
-              onDelete={deleterFor(chip)}
-            />
-          ))}
-        </div>
-
-        <span className="text-[13px] text-secondary font-mono px-1 flex-shrink-0">
-          {chips.length}
-        </span>
-        <button className={btnCls} title="Hide objects" onClick={() => setTimelineOpen(false)}>
-          <ChevronDown size={14} />
-        </button>
-      </div>
-    </div>
-  )
-}
-
 /** The paths a constraint names, for dropping chains whose parts have gone. */
 function bodyOfChip(paths: ImportedPath[], c: Constraint): string[] {
   return [c.from, c.to].flatMap((r) => r.kind === 'stock' ? [] : (paths.some((p) => p.id === r.id) ? [r.id] : []))
@@ -846,8 +622,8 @@ function bodyOfChip(paths: ImportedPath[], c: Constraint): string[] {
 /**
  * A lone constraint's numbers, for the chip that stands for it.
  *
- * The numbers rather than a name, because a strip of chips all reading
- * "Constraint" is a strip of identical things to click — and the distance is
+ * The numbers rather than a name, because a list of rows all reading
+ * "Constraint" is a list of identical things to click — and the distance is
  * what the user is looking for anyway. Display units, like every other number
  * on screen.
  */

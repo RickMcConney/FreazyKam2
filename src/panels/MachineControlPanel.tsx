@@ -130,15 +130,15 @@ export default function MachineControlPanel() {
       <div key={a} className={cx(sectionCls, 'flex-1 min-w-0 px-4 pt-3.5 pb-4')}>
         <div className="flex items-center gap-2">
           <span className="text-body font-bold" style={{ color: AXIS_COLORS[axis] }}>{a}</span>
-          <span className="flex-1 text-section uppercase text-tertiary">Work</span>
-          <button className="h-6 px-2 rounded-md border border-default bg-hover text-label font-medium text-primary hover:bg-hover/70 disabled:opacity-40"
+          <span className="flex-1 text-section uppercase text-tertiary"><span className="hidden xl:inline">Work</span></span>
+          <button className="h-6 px-2 whitespace-nowrap rounded-md border border-default bg-hover text-label font-medium text-primary hover:bg-hover/70 disabled:opacity-40"
             onClick={() => m.zero([axis])} disabled={!idle} title={`Make the current ${a} position work ${a}0`}>
             Zero {a}
           </button>
         </div>
         {/* Not zeroed on this connection: the controller's stored offset, which may no longer
             be where the stock is — shown, but dimmed so it is not read as one. */}
-        <div className={cx('mt-2.5 font-mono text-[34px] leading-[42px] tabular-nums truncate', connected ? (zeroed ? 'text-primary' : 'text-tertiary') : 'text-tertiary opacity-50')}
+        <div className={cx('mt-2.5 font-mono text-[26px] leading-[34px] xl:text-[34px] xl:leading-[42px] tabular-nums truncate', connected ? (zeroed ? 'text-primary' : 'text-tertiary') : 'text-tertiary opacity-50')}
           title={zeroed ? undefined : `${a} is not zeroed on this connection — the controller's stored work offset, not checked against the stock. Zero ${a} or home to trust it.`}>
           {len(p.wpos[i])}
         </div>
@@ -179,7 +179,7 @@ export default function MachineControlPanel() {
       </div>
 
       {/* ── Right: jog, STOP, console ──────────────────────────────────────── */}
-      <div className="w-[344px] flex-shrink-0 flex flex-col min-h-0 overflow-y-auto bg-panel border-l border-subtle">
+      <div className="w-[300px] xl:w-[344px] flex-shrink-0 flex flex-col min-h-0 overflow-y-auto bg-panel border-l border-subtle">
         <section className="border-b border-subtle">
           <div className={paneHeadCls}>
             <span className="flex-1">Jog</span>
@@ -282,6 +282,8 @@ export default function MachineControlPanel() {
           </div>
         </section>
 
+        {/* TODO(redesign): jogging with the keys (arrows XY, Page Up/Down Z) and Esc as feed
+            hold, as the design's status bar and STOP subtitle show — see TODO-redesign.md. */}
         {/* ONE way to stop that always works, whatever is moving. */}
         <div className="p-4 border-b border-subtle"><StopButton wide /></div>
 

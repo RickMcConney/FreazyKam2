@@ -74,7 +74,7 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
                         <input type="checkbox" checked={chosen.has(s.key)} onChange={() => toggle(s.key)} className="accent-tint-select-fg" />
                         <span className="min-w-0">
                           {s.label}
-                          {detail && <span className={`block text-xs ${lib && modes[lib] === 'replace' ? 'text-red-700 dark:text-red-400' : 'text-gray-500 dark:text-neutral-400'}`}>{detail}</span>}
+                          {detail && <span className={`block text-xs ${lib && modes[lib] === 'replace' ? 'text-danger' : 'text-tertiary'}`}>{detail}</span>}
                         </span>
                       </label>
                       {lib && (
@@ -83,7 +83,7 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
                             <button key={m} role="radio" aria-checked={modes[lib] === m} onClick={() => setMode(lib, m)}
                               className={`px-2 py-0.5 ${modes[lib] === m
                                 ? (m === 'replace' ? 'bg-red-600 text-white' : 'bg-blue-600 text-white')
-                                : 'text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700'}`}>
+                                : 'text-secondary hover:bg-hover'}`}>
                               {m === 'merge' ? 'Add' : 'Replace'}
                             </button>
                           ))}

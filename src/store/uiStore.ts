@@ -6,7 +6,6 @@ import type { PenCurveType } from '../cam/penCurves'
 import type { ClockSpec } from '../shapes/clockTrain'
 
 
-export type SidebarTab = 'draw' | 'paths'
 type StatusKind = 'info' | 'warn' | 'error'
 
 // Transient message shown in the StatusBar (import failures, sim warnings, …).
@@ -66,7 +65,6 @@ export interface Sim3dView {
 }
 
 interface UIState {
-  sidebarTab: SidebarTab
   step: Step
   simView: SimView
   sheet: SheetId | null
@@ -204,9 +202,6 @@ interface UIState {
   // Ask MachinePanel to open an operation's edit form (set by TimelinePanel
   // when an op chip is clicked, consumed + cleared by MachinePanel).
   requestEditOpId: string | null
-  // The edit form was opened from the Toolpaths list, so closing it goes back there
-  // rather than leaving the user on the Draw tab. Any other edit request clears it.
-  returnToToolpaths: boolean
   // The operations whose source paths the canvas highlights — whatever row, tool run or
   // sheet folder the pointer is over in the Toolpaths list, so a toolpath can be found on a
   // crowded drawing before it is clicked to edit. Transient: never persisted.
@@ -293,7 +288,6 @@ interface UIState {
   setTimelineOpen: (open: boolean) => void
   setPathsView: (v: 'paths' | 'toolpaths') => void
   setRequestEditOpId: (id: string | null) => void
-  setReturnToToolpaths: (v: boolean) => void
   setHoverOpIds: (ids: string[]) => void
   setHoverPathIds: (ids: string[]) => void
   setActiveSheet: (c: Cell) => void
@@ -302,7 +296,6 @@ interface UIState {
   setRequestMachineForm: (form: string | null) => void
   setRequestTabsMode: (mode: 'tabs' | 'bridges' | null) => void
   flashProperties: () => void
-  setSidebarTab: (tab: SidebarTab) => void
   setStep: (step: Step) => void
   setSimView: (view: SimView) => void
   setSheet: (sheet: SheetId | null) => void
@@ -348,7 +341,6 @@ interface UIState {
 export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
-  sidebarTab: 'draw',
   step: 'design',
   simView: '2d',
   sheet: null,
@@ -404,7 +396,6 @@ export const useUIStore = create<UIState>()(
   timelineOpen: true,
   pathsView: 'paths' as const,
   requestEditOpId: null,
-  returnToToolpaths: false,
   hoverOpIds: [],
   hoverPathIds: [],
   activeSheet: STOCK_CELL,
@@ -474,10 +465,7 @@ export const useUIStore = create<UIState>()(
   setTracePreview: (preview) => set({ tracePreview: preview }),
   setTimelineOpen: (open) => set({ timelineOpen: open }),
   setPathsView: (v) => set({ pathsView: v }),
-  // A NEW request (a chip or a row asking for a form) starts without a way back; the
-  // consumer's clear (null) must leave the flag alone, or it is gone before the form opens.
-  setRequestEditOpId: (id) => set(id ? { requestEditOpId: id, returnToToolpaths: false } : { requestEditOpId: null }),
-  setReturnToToolpaths: (v) => set({ returnToToolpaths: v }),
+  setRequestEditOpId: (id) => set({ requestEditOpId: id }),
   setHoverOpIds: (ids) => set((s) => (ids.length === 0 && s.hoverOpIds.length === 0 ? s : { hoverOpIds: ids })),
   setHoverPathIds: (ids) => set((s) => (ids.length === 0 && s.hoverPathIds.length === 0 ? s : { hoverPathIds: ids })),
   setActiveSheet: (c) => set({ activeSheet: c }),
@@ -486,7 +474,6 @@ export const useUIStore = create<UIState>()(
   setRequestMachineForm: (form) => set({ requestMachineForm: form }),
   setRequestTabsMode: (mode) => set({ requestTabsMode: mode }),
   flashProperties: () => set((s) => ({ propertiesFlashSeq: s.propertiesFlashSeq + 1 })),
-  setSidebarTab: (tab) => set({ sidebarTab: tab, activeTool: 'select' }),
   // Simulate and Machine have no inspector: an open form or panel is put away on the way
   // there, so no canvas mode (tabs, region picking) stays armed behind them.
   setStep: (step) => set(step === 'design' || step === 'toolpaths'

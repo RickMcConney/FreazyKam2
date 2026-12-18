@@ -184,8 +184,8 @@ function Choice({ on, label, onClick, children }: { on: boolean; label: string; 
   return (
     <button type="button" role="radio" aria-checked={on} onClick={onClick}
       className={`flex flex-col items-center gap-0.5 py-1 rounded border text-label ${on
-        ? 'border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400'
-        : 'border-gray-300 dark:border-neutral-600 text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700'}`}>
+        ? 'border-blue-500 bg-blue-500/10 text-tint-select-fg'
+        : 'border-default text-secondary hover:bg-hover'}`}>
       {children}
       {label}
     </button>

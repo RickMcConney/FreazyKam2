@@ -588,7 +588,7 @@ function ShapeConfig({ type, config, onChange, units }: {
               <button key={mm} type="button" onClick={() => set({ length: mm })}
                 className={`flex-1 rounded border px-1 py-0.5 text-label ${Math.abs(m.length - mm) < 0.01
                   ? 'border-blue-500 bg-blue-500/20'
-                  : 'border-gray-400 dark:border-neutral-600 hover:bg-gray-100 dark:hover:bg-neutral-700'}`}>
+                  : 'border-strong hover:bg-hover'}`}>
                 {mm}
               </button>
             ))}
