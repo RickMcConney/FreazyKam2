@@ -193,7 +193,15 @@ export const SimulationLayer = memo(function SimulationLayer({ viewport }: Props
   if (!pos) return null
 
   const curSeg = curSegIdx >= 0 ? segments[curSegIdx] : null
-  const isCutting = !!curSeg && !curSeg.rapid && (curSeg.prevZ < -0.001 || pos.z < -0.001)
+  // Cutting is where the tool is NOW: below the surface, or AT it on a move that goes below it.
+  // The second half is a V-bit at the tip of a point, about to come back down: judged by the
+  // move's start and the tool alone (both at Z0 there) it read as not cutting, and the marker
+  // flashed grey at the bit's full width. Not "either end below" — that painted a feed plunge
+  // from Z3 red for the 3 mm it spends in the air; and not "Z ≤ 0" alone, which would paint a
+  // feed move along the surface red though it cuts nothing.
+  const atSurface = Math.abs(pos.z) <= 0.001
+  const isCutting = !!curSeg && !curSeg.rapid &&
+    (pos.z < -0.001 || (atSurface && (curSeg.prevZ < -0.001 || curSeg.z < -0.001)))
   const tx = pos.x + ox
   const ty = pos.y + oy
 

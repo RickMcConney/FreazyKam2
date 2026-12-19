@@ -26,8 +26,10 @@ The cut hit **Max Depth**. Raise it.
 The shape is wider than the bit cuts at **Max Depth**. Pick a tool under **Clearing**:
 
 - **Same V-bit — no tool change**: the V-bit clears the floor too. Best for small areas.
-  A wider **V-bit Stepover** is faster but leaves higher ridges.
-- **An end mill**: quicker on large areas. You change tools once.
+  A wider **V-bit Stepover** (under Clearing) is faster but leaves higher ridges.
+- **An end mill**: quicker on large areas. You change tools once. With **Clear Floor with
+  V-bit** ticked under Clearing, the V-bit then clears the corners the end mill can't reach,
+  its loops **V-bit Stepover** apart.
 
 ## Bit straining, or rough walls?
 

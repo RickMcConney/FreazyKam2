@@ -446,6 +446,46 @@ describe('generateVCarve — taper', () => {
   })
 })
 
+describe('generateVCarve — where the skeleton runs off a corner of the shape', () => {
+  it('never cuts past the outline, though the clearance curves along the skeleton there', async () => {
+    // Between two walls the clearance runs linearly along a skeleton edge and two points describe
+    // it. Off a corner of the shape — between two corners (the mouth of a narrow channel) or a
+    // corner and a wall — it is convex, and a straight move between the ends ran deeper than the
+    // clearance in its middle: 0.11 mm past the corners at the mouth of a 1 mm channel, for a
+    // V-bit as much as a taper. Measured the way the machine moves, as the taper test above.
+    const shapes: [string, string][] = [
+      ['dumbbell', 'M 0 0 L 10 0 L 10 4.5 L 20 4.5 L 20 0 L 30 0 L 30 10 L 20 10 L 20 5.5 L 10 5.5 L 10 10 L 0 10 Z'],
+      ['notched bar', 'M 0 0 L 30 0 L 30 6 L 16 6 L 15 3 L 14 6 L 0 6 Z'],
+    ]
+    for (const [name, d] of shapes) {
+      const rings = flattenPath(d, 0.01)
+      const clearance = (x: number, y: number) => {
+        let best = Infinity
+        for (const ring of rings)
+          for (let i = 0; i + 1 < ring.length; i++)
+            best = Math.min(best, ptSegDistSq(x, y, ring[i][0], ring[i][1], ring[i + 1][0], ring[i + 1][1]))
+        return Math.sqrt(best)
+      }
+      const tool = vbit(60)
+      const segs = await generateVCarve(d, tool, { angleDeg: 60, maxDepthMM: 10, islandDs: [] })
+      let worst = 0
+      let prev: MotionSegment | null = null
+      for (const s of segs) {
+        if (!s.rapid && prev && !prev.rapid) {
+          const steps = Math.max(1, Math.ceil(Math.hypot(s.x - prev.x, s.y - prev.y) / 0.02))
+          for (let k = 0; k <= steps; k++) {
+            const t = k / steps, z = prev.z + t * (s.z - prev.z)
+            if (z >= 0) continue
+            worst = Math.max(worst, toolRadiusAtHeight(tool, -z) - clearance(prev.x + t * (s.x - prev.x), prev.y + t * (s.y - prev.y)))
+          }
+        }
+        prev = s
+      }
+      expect(worst, `${name} overcut`).toBeLessThan(0.02)
+    }
+  })
+})
+
 describe('generateVCarve — rejections', () => {
   it('rejects a non-V-bit tool', async () => {
     const endmill: Tool = { ...vbit(), type: 'endmill' }

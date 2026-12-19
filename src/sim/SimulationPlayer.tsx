@@ -14,8 +14,6 @@ import { getCurrentSegIdx, interpolatePos, segTool, segFeedAt, toolTypeOf, feedD
 
 const SPEEDS: SimSpeed[] = [1, 5, 20, 100]
 
-// How many of the latest operator messages the player shows; older ones are dimmed.
-const MESSAGES_SHOWN = 3
 const MESSAGE_LABEL = { msg: 'MSG', print: 'PRINT', debug: 'DEBUG' } as const
 // How many rapids that cut the banner lists by line; the rest are counted.
 const GOUGES_LISTED = 4
@@ -234,7 +232,7 @@ export default function SimulationPlayer() {
   // The operator messages playback has reached — what the controller's console would be
   // showing at this point in the job.
   const reached = messagesReached(messages, segments, elapsedTimeS, totalTimeS)
-  const shownMessages = messages.slice(Math.max(0, reached - MESSAGES_SHOWN), reached)
+  const shownMessages = messages.slice(0, reached)
   // The deepest rapids that cut, deepest first — the ones worth looking at.
   const worstGouges = [...rapidGouges].sort((a, b) => b.depthMM - a.depthMM).slice(0, GOUGES_LISTED)
 
@@ -242,7 +240,10 @@ export default function SimulationPlayer() {
     // Bottom-pinned column: the last child holds its place and the stack grows UPWARD, so
     // the rows that come and go (the two hint banners) live at the TOP. Below the bars they
     // shunted the whole player up and down every time the chip load crossed a band.
-    <div className="absolute bottom-12 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 select-none">
+    // w-max: placed at left-1/2, the box may only size itself into the canvas's right half, and
+    // on a narrow window that squeezed the two columns below — the message column, which has
+    // no width of its own, gave way first and the controls slid over it.
+    <div className="absolute bottom-12 left-1/2 -translate-x-1/2 w-max z-20 flex flex-col items-center gap-1.5 select-none">
       {/* Rapids that cut into the stock (sim/rapidGouge.ts) — click a line to go to it */}
       {worstGouges.length > 0 && (
         <div className="max-w-md bg-red-50/95 dark:bg-red-950/90 border border-red-300 dark:border-red-800 rounded-md px-3 py-1.5 text-body text-red-700 dark:text-red-300 text-center whitespace-normal">
@@ -279,178 +280,208 @@ export default function SimulationPlayer() {
         </div>
       )}
 
-      {/* Operator messages, (MSG, …) and (PRINT, …): the latest few the run has reached.
-          Click one to jump to where it is sent. */}
-      {shownMessages.length > 0 && (
-        <div className="max-w-md bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-2 py-1 text-body flex flex-col gap-0.5">
-          {shownMessages.map((m, i) => (
-            <button
-              key={`${m.lineIdx}-${i}`}
-              title={`Line ${m.lineIdx + 1} — click to go there`}
-              onClick={() => seekToTime(m.segIdx < segments.length ? segments[m.segIdx].startTimeS : totalTimeS)}
-              className={[
-                'flex items-baseline gap-2 text-left truncate hover:text-blue-600 dark:hover:text-blue-400',
-                i < shownMessages.length - 1 ? 'text-gray-500 dark:text-neutral-500' : 'text-gray-800 dark:text-neutral-200',
-              ].join(' ')}
-            >
-              <span className="font-mono text-gray-500 dark:text-neutral-400 shrink-0">{MESSAGE_LABEL[m.kind]}</span>
-              <span className="truncate">{m.text}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Stats bar */}
-      <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-3 py-1 text-body font-mono text-gray-700 dark:text-neutral-300 flex gap-3 whitespace-nowrap pointer-events-none">
-        <span>Line: <Slot ch={wLine}>{currentLineNum || '—'}</Slot></span>
-        <span>Z: <Slot ch={W_Z}>{pos ? progLen(pos.z + genZOff, inch) : '—'}</Slot> {units}</span>
-        {/* 'rapid' is the feed's VALUE, not a replacement label — swapping the label out
-            was half the flicker, and it moved the clock beside it. */}
-        <span className={curSeg?.rapid ? 'text-gray-600 dark:text-neutral-400' : ''}>
-          {/* The speed the machine actually reaches, then the programmed feed: they part
-              company on every short move and every corner. */}
-          F: <Slot ch={wFeed}>
-            {!curSeg ? '—' : curSeg.rapid ? 'rapid' : progFeed(actualFeed)}
-          </Slot>
-          <Slot ch={wFeed + 1} align="left">
-            {curSeg && !curSeg.rapid ? `/${progFeed(curSeg.feedRateMmMin)}` : ''}
-          </Slot>
-          {/* Held in a fixed slot rather than dropped on a rapid — vanishing would move
-              the clock beside it, which is the flicker this bar is built to avoid. */}
-          <Slot ch={W_UNIT} align="left">{curSeg && !curSeg.rapid ? ` ${fUnit}` : ''}</Slot>
-        </span>
-        <span className="text-gray-500 dark:text-neutral-400">
-          <Slot ch={totalTimeStr.length}>{formatSimTime(elapsedTimeS)}</Slot> / {totalTimeStr}
-        </span>
-      </div>
-
-      {/* Controls */}
-      <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-xl">
-        {/* Back to the tool change before this point, else the start */}
-        <button
-          title={prevTool ? `Back to tool: ${prevTool.name}` : 'Back to the start'}
-          aria-label="Previous tool change"
-          onClick={stepBack}
-          className="text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-neutral-100 transition-colors p-0.5"
-        >
-          <Rewind size={ICON.md} />
-        </button>
-
-        {/* Play / Pause */}
-        <button
-          title={playing ? 'Pause (Space)' : 'Play (Space)'}
-          onClick={() => (playing ? pause() : play())}
-          className="w-7 h-7 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center transition-colors"
-        >
-          {playing ? <Pause size={ICON.sm} /> : <Play size={ICON.sm} className="ml-0.5" />}
-        </button>
-
-        {/* On to the next tool, else the end */}
-        <button
-          title={nextTool ? `Next tool: ${nextTool.name}` : 'To the end'}
-          aria-label="Next tool change"
-          onClick={stepForward}
-          className="text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-neutral-100 transition-colors p-0.5"
-        >
-          <FastForward size={ICON.md} />
-        </button>
-
-        {/* Seek slider, with a mark where each new tool starts cutting — click one to go there */}
-        <div className="relative w-56 flex items-center">
-          <input
-            type="range"
-            min={0}
-            max={1000}
-            value={Math.round(progress * 1000)}
-            onChange={(e) => seekToTime((parseInt(e.target.value) / 1000) * totalTimeS)}
-            className="w-full h-1 accent-blue-500 cursor-pointer"
-          />
-          {toolChanges.map((c) => (
-            <button
-              key={c.segIdx}
-              title={`Tool ${c.n}: ${c.name} — go to this tool change`}
-              aria-label={`Go to tool ${c.n}, ${c.name}`}
-              onClick={() => seekToTime(c.timeS)}
-              // The thumb's CENTRE runs from half its width in to half its width short, so the
-              // marks do too, or they would drift off the thumb toward both ends.
-              style={{ left: `calc(${THUMB_PX / 2}px + (100% - ${THUMB_PX}px) * ${totalTimeS > 0 ? c.timeS / totalTimeS : 0})` }}
-              className="group absolute -top-2 -translate-x-1/2 w-3 h-3 flex justify-center"
-            >
-              <span className="w-0.5 h-2.5 rounded-full bg-amber-500 group-hover:bg-amber-600 dark:group-hover:bg-amber-300" />
-            </button>
-          ))}
+      {/* The messages and the bottom group side by side, centred on the canvas together. The
+          message column is two thirds of the bars' (2fr : 3fr); the bars' is at least as wide as
+          its widest content (minmax(max-content, …) — the plain grid-cols-2 let it shrink below
+          that, and the readouts spilled out of their boxes). The message column is there from the start, empty until a message is
+          reached, so the controls never move when the first one arrives; its box adds no width
+          of its own (it is absolutely placed in its cell). */}
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(max-content,3fr)] gap-2">
+        {/* Operator messages, (MSG, …) and (PRINT, …): every one the run has reached, the
+            latest brightest, in a box that scrolls once it fills and follows each new one in.
+            Click one to jump to where it is sent. Beside the bottom group, in a grid of two equal
+            columns, so it is as wide as the bars and exactly as tall as the group — top level with
+            the Line readout, bottom with the trail key — and the pair is centred on the canvas
+            together (hung off the group's edge, it ran off the canvas's left side). Above the
+            controls they stood over the part. Scrolled by a callback ref, not
+            an effect — the component returns early above, so no hook may sit down here — and
+            only when a NEW message arrives, so scrolling back through older ones holds. */}
+        {/* The cell takes the row's height; the box fills it and scrolls, so it never grows it. */}
+        <div className="relative">
+        {shownMessages.length > 0 && (
+          <div
+            ref={(el) => {
+              if (el && el.dataset.reached !== String(reached)) { el.dataset.reached = String(reached); el.scrollTop = el.scrollHeight }
+            }}
+            className="absolute inset-0 overflow-y-auto bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-2 py-1 text-body flex flex-col gap-0.5 shadow-xl"
+          >
+            {shownMessages.map((m, i) => (
+              <button
+                key={`${m.lineIdx}-${i}`}
+                title={`Line ${m.lineIdx + 1} — click to go there`}
+                onClick={() => seekToTime(m.segIdx < segments.length ? segments[m.segIdx].startTimeS : totalTimeS)}
+                className={[
+                  // shrink-0: in a column of capped height the rows otherwise shrink to fit it,
+                  // and with their text clipped (truncate) they drew over one another.
+                  'shrink-0 flex items-baseline gap-2 text-left truncate hover:text-blue-600 dark:hover:text-blue-400',
+                  i < shownMessages.length - 1 ? 'text-gray-500 dark:text-neutral-500' : 'text-gray-800 dark:text-neutral-200',
+                ].join(' ')}
+              >
+                <span className="font-mono text-gray-500 dark:text-neutral-400 shrink-0">{MESSAGE_LABEL[m.kind]}</span>
+                <span className="truncate">{m.text}</span>
+              </button>
+            ))}
+          </div>
+        )}
         </div>
 
-        {/* Speed */}
-        <div className="flex items-center gap-0.5">
-          {SPEEDS.map((s) => (
-            <button
-              key={s}
-              onClick={() => setSpeed(s)}
-              className={[
-                'text-body px-1.5 py-0.5 rounded transition-colors',
-                speed === s ? 'bg-blue-600 text-white' : 'text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200',
-              ].join(' ')}
-            >
-              {s}×
-            </button>
-          ))}
-        </div>
-
-        {/* G-code viewer toggle */}
-        <button
-          title="Toggle G-code viewer"
-          onClick={toggleGcodeViewer}
-          className={[
-            'p-0.5 transition-colors',
-            gcodeViewerOpen ? 'text-blue-400' : 'text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-neutral-100',
-          ].join(' ')}
-        >
-          <FileText size={ICON.md} />
-        </button>
-
-        <div className="w-px h-4 bg-gray-200 dark:bg-neutral-700 mx-0.5" />
-
-        {/* Close simulation — from the 3D view this also returns to 2D */}
-        <CloseButton onClick={closeSimulation} title="Close simulation" />
-      </div>
-
-      {/* Spindle + chip-load feedback. Always mounted: it used to unmount between moves,
-          which made the bar blink in and out and shifted the controls above it. */}
-      <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-3 py-1 text-body font-mono text-gray-700 dark:text-neutral-300 flex items-center gap-3 whitespace-nowrap pointer-events-none">
-        <span className={spindleTooFast ? 'text-red-600 dark:text-red-500 font-semibold' : ''}>
-          {/* The surface speed moved to the warning banner rather than being appended
-              here — it only ever appeared when something was wrong, so it dragged the
-              whole row sideways exactly when the numbers mattered most. */}
-          Spindle: <Slot ch={W_RPM}>{spindleRpm > 0 ? Math.round(spindleRpm) : '—'}</Slot>
-          <Slot ch={W_DIAL} align="left">{dialLabel ? ` · ${dialLabel}` : ''}</Slot>
-        </span>
-        <span className="flex items-center gap-1.5">
-          Chip
-          <span style={{ color: chip.color }}>●</span>
-          <Slot ch={wFz}>{actualFz !== null ? progFz(actualFz, inch) : '—'}</Slot>
-          /
-          <Slot ch={wFz}>{targetFz > 0 ? progFz(targetFz, inch) : '—'}</Slot>
-          {units}
-        </span>
-        {/* Holds its width whatever the band, and prints '—' rather than vanishing when
-            the move isn't steady side-cutting and there is nothing to judge. */}
-        <Slot ch={W_CHIP_LABEL} align="left" color={chip.color}>{chip.label || '—'}</Slot>
-      </div>
-
-      {/* Key to the 2D trail's heat map (sim/cutTrail.ts heatBand): chip load against the
-          gauge's aim, at the speed the machine really reaches. The 3D view has no trail. */}
-      {workspaceTab === '2d' && (
-        <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-3 py-1 text-body text-gray-700 dark:text-neutral-300 flex items-center gap-2.5 whitespace-nowrap pointer-events-none">
-          <span className="text-gray-500 dark:text-neutral-400">Trail · chip vs aim</span>
-          {HEAT_KEY.map(([band, label]) => (
-            <span key={band} className="flex items-center gap-1">
-              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: SIM_HEAT_COLORS[band] }} />
-              {label}
+        {/* The bottom group — line readout, controls, chip readout, trail key. Stretched, so the
+            Line readout, the controls and the Spindle readout are one width — the widest of the
+            three, and the trail key under them too — each with its contents centred. */}
+        <div className="flex flex-col items-stretch gap-1.5">
+          {/* Stats bar */}
+          <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-3 py-1 text-body font-mono text-gray-700 dark:text-neutral-300 flex justify-center gap-3 whitespace-nowrap pointer-events-none">
+            <span>Line: <Slot ch={wLine}>{currentLineNum || '—'}</Slot></span>
+            <span>Z: <Slot ch={W_Z}>{pos ? progLen(pos.z + genZOff, inch) : '—'}</Slot> {units}</span>
+            {/* 'rapid' is the feed's VALUE, not a replacement label — swapping the label out
+                was half the flicker, and it moved the clock beside it. */}
+            <span className={curSeg?.rapid ? 'text-gray-600 dark:text-neutral-400' : ''}>
+              {/* The speed the machine actually reaches, then the programmed feed: they part
+                  company on every short move and every corner. */}
+              F: <Slot ch={wFeed}>
+                {!curSeg ? '—' : curSeg.rapid ? 'rapid' : progFeed(actualFeed)}
+              </Slot>
+              <Slot ch={wFeed + 1} align="left">
+                {curSeg && !curSeg.rapid ? `/${progFeed(curSeg.feedRateMmMin)}` : ''}
+              </Slot>
+              {/* Held in a fixed slot rather than dropped on a rapid — vanishing would move
+                  the clock beside it, which is the flicker this bar is built to avoid. */}
+              <Slot ch={W_UNIT} align="left">{curSeg && !curSeg.rapid ? ` ${fUnit}` : ''}</Slot>
             </span>
-          ))}
+            <span className="text-gray-500 dark:text-neutral-400">
+              <Slot ch={totalTimeStr.length}>{formatSimTime(elapsedTimeS)}</Slot> / {totalTimeStr}
+            </span>
+          </div>
+
+          {/* Controls */}
+          <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-xl px-3 py-1.5 flex items-center justify-center gap-2 shadow-xl">
+            {/* Back to the tool change before this point, else the start */}
+            <button
+              title={prevTool ? `Back to tool: ${prevTool.name}` : 'Back to the start'}
+              aria-label="Previous tool change"
+              onClick={stepBack}
+              className="text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-neutral-100 transition-colors p-0.5"
+            >
+              <Rewind size={ICON.md} />
+            </button>
+
+            {/* Play / Pause */}
+            <button
+              title={playing ? 'Pause (Space)' : 'Play (Space)'}
+              onClick={() => (playing ? pause() : play())}
+              className="w-7 h-7 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center transition-colors"
+            >
+              {playing ? <Pause size={ICON.sm} /> : <Play size={ICON.sm} className="ml-0.5" />}
+            </button>
+
+            {/* On to the next tool, else the end */}
+            <button
+              title={nextTool ? `Next tool: ${nextTool.name}` : 'To the end'}
+              aria-label="Next tool change"
+              onClick={stepForward}
+              className="text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-neutral-100 transition-colors p-0.5"
+            >
+              <FastForward size={ICON.md} />
+            </button>
+
+            {/* Seek slider, with a mark where each new tool starts cutting — click one to go there */}
+            <div className="relative w-56 flex items-center">
+              <input
+                type="range"
+                min={0}
+                max={1000}
+                value={Math.round(progress * 1000)}
+                onChange={(e) => seekToTime((parseInt(e.target.value) / 1000) * totalTimeS)}
+                className="w-full h-1 accent-blue-500 cursor-pointer"
+              />
+              {toolChanges.map((c) => (
+                <button
+                  key={c.segIdx}
+                  title={`Tool ${c.n}: ${c.name} — go to this tool change`}
+                  aria-label={`Go to tool ${c.n}, ${c.name}`}
+                  onClick={() => seekToTime(c.timeS)}
+                  // The thumb's CENTRE runs from half its width in to half its width short, so the
+                  // marks do too, or they would drift off the thumb toward both ends.
+                  style={{ left: `calc(${THUMB_PX / 2}px + (100% - ${THUMB_PX}px) * ${totalTimeS > 0 ? c.timeS / totalTimeS : 0})` }}
+                  className="group absolute -top-2 -translate-x-1/2 w-3 h-3 flex justify-center"
+                >
+                  <span className="w-0.5 h-2.5 rounded-full bg-amber-500 group-hover:bg-amber-600 dark:group-hover:bg-amber-300" />
+                </button>
+              ))}
+            </div>
+
+            {/* Speed */}
+            <div className="flex items-center gap-0.5">
+              {SPEEDS.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setSpeed(s)}
+                  className={[
+                    'text-body px-1.5 py-0.5 rounded transition-colors',
+                    speed === s ? 'bg-blue-600 text-white' : 'text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200',
+                  ].join(' ')}
+                >
+                  {s}×
+                </button>
+              ))}
+            </div>
+
+            {/* G-code viewer toggle */}
+            <button
+              title="Toggle G-code viewer"
+              onClick={toggleGcodeViewer}
+              className={[
+                'p-0.5 transition-colors',
+                gcodeViewerOpen ? 'text-blue-400' : 'text-gray-500 dark:text-neutral-400 hover:text-gray-900 dark:hover:text-neutral-100',
+              ].join(' ')}
+            >
+              <FileText size={ICON.md} />
+            </button>
+
+            <div className="w-px h-4 bg-gray-200 dark:bg-neutral-700 mx-0.5" />
+
+            {/* Close simulation — from the 3D view this also returns to 2D */}
+            <CloseButton onClick={closeSimulation} title="Close simulation" />
+          </div>
+
+          {/* Spindle + chip-load feedback. Always mounted: it used to unmount between moves,
+              which made the bar blink in and out and shifted the controls above it. */}
+          <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-3 py-1 text-body font-mono text-gray-700 dark:text-neutral-300 flex items-center justify-center gap-3 whitespace-nowrap pointer-events-none">
+            <span className={spindleTooFast ? 'text-red-600 dark:text-red-500 font-semibold' : ''}>
+              {/* The surface speed moved to the warning banner rather than being appended
+                  here — it only ever appeared when something was wrong, so it dragged the
+                  whole row sideways exactly when the numbers mattered most. */}
+              Spindle: <Slot ch={W_RPM}>{spindleRpm > 0 ? Math.round(spindleRpm) : '—'}</Slot>
+              <Slot ch={W_DIAL} align="left">{dialLabel ? ` · ${dialLabel}` : ''}</Slot>
+            </span>
+            <span className="flex items-center gap-1.5">
+              Chip
+              <span style={{ color: chip.color }}>●</span>
+              <Slot ch={wFz}>{actualFz !== null ? progFz(actualFz, inch) : '—'}</Slot>
+              /
+              <Slot ch={wFz}>{targetFz > 0 ? progFz(targetFz, inch) : '—'}</Slot>
+              {units}
+            </span>
+            {/* Holds its width whatever the band, and prints '—' rather than vanishing when
+                the move isn't steady side-cutting and there is nothing to judge. */}
+            <Slot ch={W_CHIP_LABEL} align="left" color={chip.color}>{chip.label || '—'}</Slot>
+          </div>
+
+          {/* Key to the 2D trail's heat map (sim/cutTrail.ts heatBand): chip load against the
+              gauge's aim, at the speed the machine really reaches. The 3D view has no trail. */}
+          {workspaceTab === '2d' && (
+            <div className="bg-gray-50/95 dark:bg-neutral-900/95 border border-gray-300 dark:border-neutral-700 rounded-md px-3 py-1 text-body text-gray-700 dark:text-neutral-300 flex items-center justify-center gap-2.5 whitespace-nowrap pointer-events-none">
+              <span className="text-gray-500 dark:text-neutral-400">Trail · chip vs aim</span>
+              {HEAT_KEY.map(([band, label]) => (
+                <span key={band} className="flex items-center gap-1">
+                  <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: SIM_HEAT_COLORS[band] }} />
+                  {label}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   )
 }

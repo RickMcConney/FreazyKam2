@@ -26,6 +26,7 @@ import type { Tool } from '../store/toolStore'
 import { GridFrame, cellForCount } from './pocket/grid'
 import { ClearanceField } from './pocket/clearance'
 import { inDepthPasses, type DepthPasses } from './depthPasses'
+import { outlineDistance } from './vcarveRuns'
 
 const SCALE = 100 // 1 mm → 100 integer units; gives 0.01 mm precision for JSPoly
 
@@ -1013,7 +1014,30 @@ export async function generateVCarve(
       if (!jsSegs.length) continue
     }
 
-    for (const toolpath of findBestPaths(jsSegs, curSX, curSY)) {
+    // THE RADIUS IS NOT ALWAYS LINEAR ALONG A MEDIAL EDGE. Between two walls it is, and two
+    // points describe the edge exactly. Between a wall and a corner of the shape (a parabola,
+    // chorded) or two corners (the mouth of a narrow channel) it is CONVEX, so the straight
+    // move between the ends runs deeper — wider — than the clearance in its middle: ~0.1 mm
+    // past the corners at a 1 mm channel's mouth. The clearance can be measured exactly (the
+    // distance to the drawn outline), so an edge whose middle the chord overshoots by more than
+    // the tolerance, in cut width, is bisected at the true radius until it does not.
+    const regionDist = outlineDistance([outer, ...holes])
+    const capRMM = capRScaled / SCALE
+    const followRadius = (a: TPoint, b: TPoint, out: TPoint[], depth: number) => {
+      if (depth >= MAX_BISECT) return
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2
+      const rTrue = regionDist(mx / SCALE, my / SCALE)
+      const rLin = (a.r + b.r) / 2 / SCALE
+      if (Math.min(rLin, capRMM) - Math.min(rTrue, capRMM) <= CHORD_TOL_MM) return
+      const mid: TPoint = { x: mx, y: my, r: rTrue * SCALE }
+      followRadius(a, mid, out, depth + 1)
+      out.push(mid)
+      followRadius(mid, b, out, depth + 1)
+    }
+
+    for (const path of findBestPaths(jsSegs, curSX, curSY)) {
+      const toolpath: TPoint[] = [path[0]]
+      for (let i = 1; i < path.length; i++) { followRadius(path[i - 1], path[i], toolpath, 0); toolpath.push(path[i]) }
       const first = toolpath[0]
       const firstZ = zAtRadius(first.r)
 

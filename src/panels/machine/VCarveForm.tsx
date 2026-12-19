@@ -179,6 +179,10 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
   }
 
   const toDefault = defaultsFor<VCarveFormState>(form, fresh, up)
+  // The V-bit's floor stepover in the Clearing box's summary, whether the V-bit clears the
+  // floor by itself or only cleans up after an end mill.
+  const vFloorStepValue = () =>
+    ({ label: 'V-bit Stepover', value: fmtLen(form.vFloorStepMM, units, 2), changed: toDefault('vFloorStepMM', (v) => fmtLen(v, units, 2)) })
 
   // How far apart the V-bit's floor passes run, and the ridge that leaves between them —
   // read off the bit's own profile, so a taper's ball tip counts.
@@ -289,9 +293,6 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
         values={!selectedTool || !isVCutter(selectedTool) ? [] : [
           { label: 'Step Down', value: form.carveSteps ? fmtLen(form.carveStepManual ? form.carveStepMM : autoCarveStepMM ?? form.carveStepMM, units, 2) : 'Off', changed: toDefault('carveSteps', onOff) },
           { label: 'Finishing', value: form.carveFinish ? fmtLen(form.carveFinishMM, units, 2) : 'Off', changed: toDefault('carveFinish', onOff) },
-          ...(clearSelf || (clearTool && form.vFloorClear)
-            ? [{ label: 'Stepover', value: fmtLen(form.vFloorStepMM, units, 2), changed: toDefault('vFloorStepMM', (v) => fmtLen(v, units, 2)) }] : []),
-          ...(clearTool ? [{ label: 'Clear Floor', value: form.vFloorClear ? 'On' : 'Off', changed: toDefault('vFloorClear', onOff) }] : []),
           ...(form.carveSteps ? [{ label: 'Passes', value: carvePassCount > 1 ? `Up to ${carvePassCount}` : '1' }] : []),
         ]}>
         {selectedTool && <>
@@ -337,18 +338,6 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
               </>
             )}
           </div>
-          {clearSelf && vFloorStepField()}
-          {clearTool && (
-            <>
-              <CheckRow id="vcarve-vfloor-clear" checked={form.vFloorClear} onChange={(v) => up('vFloorClear', v)}
-                label="Clear Floor with V-bit" />
-              {form.vFloorClear ? vFloorStepField() : (
-                <p className={noteCls}>
-                  Leaves ridges in narrow areas and inside corners.
-                </p>
-              )}
-            </>
-          )}
         </>}
       </ToolSection>
       <ToolSection id="vcarve-clearing" title={clearTool ? 'Clearing — cuts first' : 'Clearing'} pickerId="vcarve-clear-tool"
@@ -362,12 +351,15 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
             { value: NO_CLEAR, label: 'None — centre line only' },
             { value: CLEAR_SELF, label: 'Same V-bit — no tool change' },
           ]} />}
-        values={!clearTool ? [] : [
+        values={clearSelf ? [vFloorStepValue()] : !clearTool ? [] : [
           { label: 'Strategy', value: FLOOR_STRATEGY_LABEL[form.floorStrategy], changed: toDefault('floorStrategy', (v) => FLOOR_STRATEGY_LABEL[v]) },
           { label: 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
           stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoClearStepMM, freshMM: fresh.stepDownMM, units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
           { label: 'Ramp In', value: form.rampIn ? 'On' : 'Off', changed: toDefault('rampIn', onOff) },
+          { label: 'Clear Floor', value: form.vFloorClear ? 'On' : 'Off', changed: toDefault('vFloorClear', onOff) },
+          ...(form.vFloorClear ? [vFloorStepValue()] : []),
         ]}>
+        {clearSelf && vFloorStepField()}
         {clearTool && <>
           <p className={noteCls}>
             End mill clears areas wider than {fmtLen(flatWidthMM + clearTool.diameterMM, units)}. The V-bit {form.vFloorClear ? 'does the rest' : 'cuts the walls only'}.
@@ -384,6 +376,14 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
             manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
           <CheckRow id="vcarve-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
             label="Ramp In" hint="2× dia, 50% feed" />
+          {/* The V-bit's part of the clearing: what the end mill is too big to reach. */}
+          <CheckRow id="vcarve-vfloor-clear" checked={form.vFloorClear} onChange={(v) => up('vFloorClear', v)}
+            label="Clear Floor with V-bit" />
+          {form.vFloorClear ? vFloorStepField() : (
+            <p className={noteCls}>
+              Leaves ridges in narrow areas and inside corners.
+            </p>
+          )}
         </>}
       </ToolSection>
       <FormNotice msg={skippedOpenMsg(skippedOpen, 'a v-carve')} />

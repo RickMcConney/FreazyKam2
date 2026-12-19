@@ -102,6 +102,9 @@ export interface PocketPlan {
   travelObstacles: TravelSafetyObstacles
   /** Set when the strategy emits its own wall pass and needs no shared tail. */
   selfFinishing?: boolean
+  /** The rings emitCuts cuts, innermost first, when it cuts nothing else: generatePocket may
+   *  then cut the pocket ring by ring, each to full depth, where that lifts less. */
+  depthFirstRings?: Pt2[][]
 }
 
 export type PocketPlanner = (
@@ -893,7 +896,7 @@ function nextContainmentRing(
 // depth, so every ring of a square or rectangular pocket got a lift instead of a link.
 
 /** Cumulative arc length at each vertex (cum[i] = length from ring[0] to ring[i]), + total. */
-function ringArc(ring: Pt2[]): { cum: number[]; total: number } {
+export function ringArc(ring: Pt2[]): { cum: number[]; total: number } {
   const cum = new Array<number>(ring.length)
   let acc = 0
   for (let i = 0; i < ring.length; i++) {
@@ -993,16 +996,61 @@ function bestLeadOffset(
   return best
 }
 
+/** A step this short onto a ring, from where the tool stands, is made without the travel test:
+ *  a raster row ends ON the curved limit the ring follows, and the straight test refuses moving
+ *  along that limit by the microns its polygon's chords stray past the true one — the reason the
+ *  raster fill stops LINK_MARGIN_MM (4 × the flattening tolerance) short of it. Twice that. */
+export const STEP_ONTO_RING_MM = 8 * POCKET_FLATTEN_TOL_MM
+
+/** A turn at least this sharp, within STROKE_END_WINDOW_MM of arc, is the end of a stroke. */
+const STROKE_END_TURN_RAD = (150 * Math.PI) / 180
+const STROKE_END_WINDOW_MM = 1
+
+/**
+ * A RING WITH NOWHERE TO START FROM BEGINS AT THE END OF A STROKE. Where a letter's floor is
+ * only a little wider than the cutter, its ring is a thin loop: out along one side of the
+ * stroke and back along the other. Begun wherever Clipper happened to list its first vertex —
+ * the bottom of a G's bowl — the tool cut to one end, came all the way back past where it went
+ * in, round the other end and back again: three sweeps of a stroke where two will do. Begun at
+ * its sharpest turnaround, the entry (a ramp arrives at full depth exactly on the start) finishes
+ * at the stroke's end, and the stroke is cut out and back. A ring with no such turn (a round or
+ * a broad one) keeps its start.
+ */
+function ringStartAtStrokeEnd(ring: Pt2[]): Pt2[] {
+  const n = ring.length
+  if (n < 3) return ring
+  const { cum, total } = ringArc(ring)
+  const turn = ring.map((p, i) => {
+    const a = ring[(i - 1 + n) % n], b = ring[(i + 1) % n]
+    const ux = p[0] - a[0], uy = p[1] - a[1], vx = b[0] - p[0], vy = b[1] - p[1]
+    return Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)
+  })
+  const gap = (i: number, j: number) => { const d = Math.abs(cum[i] - cum[j]); return Math.min(d, total - d) }
+  let best = -1, bestTurn = 0
+  for (let i = 0; i < n; i++) {
+    let sum = turn[i]
+    for (let k = 1; k < n && gap(i, (i + k) % n) <= STROKE_END_WINDOW_MM; k++) sum += turn[(i + k) % n]
+    for (let k = 1; k < n && gap(i, (i - k + n) % n) <= STROKE_END_WINDOW_MM; k++) sum += turn[(i - k + n) % n]
+    if (Math.abs(sum) > bestTurn + 1e-9) { bestTurn = Math.abs(sum); best = i }
+  }
+  return best >= 0 && bestTurn >= STROKE_END_TURN_RAD ? rotateRingAt(ring, best) : ring
+}
+
 /** Rotate `ring` to start at the point with the shortest travel from `from`, advanced
  *  downstream by the link lead, preferring a start reachable without a lift when obstacles
- *  are supplied. */
+ *  are supplied. With nowhere to start from, at the end of a stroke (ringStartAtStrokeEnd). */
 function pickRingStart(
   ring: Pt2[], from: Pt2 | null, travelObstacles: TravelSafetyObstacles | null,
   leadDiameterMM = 0, fromDir: Pt2 | null = null,
 ): Pt2[] {
-  if (from === null) return ring
+  if (from === null) return ringStartAtStrokeEnd(ring)
   const { cum, total } = ringArc(ring)
   let s0 = nearestArcOnRing(ring, cum, from[0], from[1])
+  // Standing all but on the ring (a raster row ending at the limit it follows): start right there.
+  if (travelObstacles) {
+    const p = ringPointAtArc(ring, cum, total, s0)
+    if (Math.hypot(p[0] - from[0], p[1] - from[1]) <= STEP_ONTO_RING_MM) return ringStartingAtArc(ring, cum, total, s0)
+  }
   if (travelObstacles && !isTravelSafe(from, ringPointAtArc(ring, cum, total, s0), travelObstacles)) {
     // The closest point is blocked. Walk the vertices by distance and take the first the
     // tool can reach at depth; if none can, keep the closest and let the caller lift.
@@ -1035,7 +1083,7 @@ export function chooseNextContourRing(
   leadDiameterMM = 0,
   lastDir: Pt2 | null = null,
 ): { index: number; ring: Pt2[] } {
-  if (lastPos === null && startNear === undefined) return { index: 0, ring: rings[0] }
+  if (lastPos === null && startNear === undefined) return { index: 0, ring: ringStartAtStrokeEnd(rings[0]) }
 
   const target: Pt2 = lastPos ?? [startNear!.x, startNear!.y]
 
@@ -1227,6 +1275,21 @@ export function emitLinkedContourRings(
       ringIdx = pendingIdx[next.index]
       ring = next.ring
     }
+    // ALREADY ON THE RING, A LEVEL UP (generatePocket's ring-by-ring cut): the tool finished the
+    // level above on this very ring, where it started. The ramp is laid out to END at the ring's
+    // start, so a fresh start put its beginning somewhere else, and the straight move from the
+    // tool to there was never tested: on a wide pocket's rings it cut across the inside of a bend,
+    // 9 mm deep (pocketCoverage at 70% stepover). Begun a ramp's length on instead, the ramp starts
+    // where the tool stands, down the groove the level above just cut, and nothing is linked.
+    let onRing = false
+    if (rampDistMM !== undefined && emittedCount === 0 && Math.abs(z - prevZ) > 1e-6 && lastPos !== null && !forceLift) {
+      const orig = rings[ringIdx], { cum, total } = ringArc(orig)
+      if (total > rampDistMM * 1.05) {
+        const s = nearestArcOnRing(orig, cum, lastPos[0], lastPos[1])
+        const p = ringPointAtArc(orig, cum, total, s)
+        if (Math.hypot(p[0] - lastPos[0], p[1] - lastPos[1]) <= 1e-3) { ring = ringStartingAtArc(orig, cum, total, s + rampDistMM); onRing = true }
+      }
+    }
     pendingIdx.splice(pendingIdx.indexOf(ringIdx), 1)
     if (containment) {
       for (let p = containment.parent[ringIdx]; p !== -1; p = containment.parent[p]) {
@@ -1237,7 +1300,8 @@ export function emitLinkedContourRings(
     const [sx, sy]: Pt2 = ring[0]
     // Plan the link before deciding whether to lift: a downstream-aimed link may stay at depth
     // over a longer span than a radial one.
-    const linkPath = lastPos !== null && !forceLift
+    const stepOn = !onRing && lastPos !== null && !forceLift && Math.hypot(sx - lastPos[0], sy - lastPos[1]) <= STEP_ONTO_RING_MM
+    const linkPath = onRing ? [] : stepOn ? [[sx, sy] as Pt2] : lastPos !== null && !forceLift
       ? planRingLink(lastPos, [sx, sy], toolDiameterMM, leadLength(ring, toolDiameterMM), travelObstacles)
       : null
     const emitLink = () => {

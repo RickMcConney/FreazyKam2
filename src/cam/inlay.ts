@@ -8,7 +8,8 @@ import type { PocketParams } from './pocket/shared'
 import { estimateMinutes } from './sharedLineProfile'
 import { generateVCarve } from './vcarve'
 import { inDepthPasses, type DepthPasses } from './depthPasses'
-import { joinVCarveRuns } from './vcarveRuns'
+import { joinVCarveRuns, linkTest, outlineDistance } from './vcarveRuns'
+import { separateWall, walkWall } from './vcarveWall'
 import { inflatePathsD, differenceD, intersectD, FillRule, JoinType, EndType } from 'clipper2-ts'
 import { applyCornerTreatment } from '../tools/cornerTreatment'
 import { polylineToD } from '../shapes/polyOps'
@@ -1683,12 +1684,27 @@ export async function generateFlatVCarve(
   if (only === 'vbit' && out.length === 0)
     throw (lastErr ?? new GeometryTooSmallError('V-Carve: the shape is too small for the selected tools'))
 
-  // The V-bit's bands, laps and loops as one path wherever it can stay down, ordered from the
-  // ground farthest from the drawn outline out to the walls (cam/vcarveRuns).
+  // The V-bit's path in two parts (cam/vcarveWall): the clearing first — its loops and bands
+  // as one path wherever it can stay down, ordered from the ground farthest from the drawn
+  // outline out (cam/vcarveRuns) — then the moves that form the wall, last, as one continuous
+  // walk per connected wall, so no lift or re-entry lands on the finished edge.
   if (only === 'vbit') {
     const wg = wallGeom(vbit, params.angleDeg)
+    const safe = params.safeHeightMM ?? 5
     const outline = [d, ...params.islandDs].flatMap((s) => flattenPath(s, 0.05)).filter((r) => r.length >= 3)
-    out = joinVCarveRuns(out, wg.tanHalf, wg.tipR, params.safeHeightMM ?? 5, outline)
+    // The outline AS THE CARVE WAS MADE FROM IT (flattened at 0.05 mm, like every generator
+    // here), not the true curve: a lap round a curved lobe follows that polygon, and against a
+    // finer flattening every other point stood 0.03–0.05 mm off the wall — past WALL_TOL_MM — so
+    // a heart's curved lap fell to the clearing and its wall came out in pieces.
+    const dist = outlineDistance(outline)
+    const { clearing, wall } = separateWall(out, wg.tanHalf, wg.tipR, safe, dist)
+    const cleared = clearing.some((s) => !s.rapid) ? joinVCarveRuns(clearing, wg.tanHalf, wg.tipR, safe, outline, wall) : []
+    // The clearing ends with a lift; the wall may carry straight on from where it stood instead.
+    if (cleared.length && cleared[cleared.length - 1].rapid) cleared.pop()
+    const end = cleared.length ? cleared[cleared.length - 1] : null
+    const all: [MotionSegment, MotionSegment][] = [...wall]
+    for (let i = 1; i < cleared.length; i++) if (!cleared[i].rapid && !cleared[i - 1].rapid) all.push([cleared[i - 1], cleared[i]])
+    out = [...cleared, ...walkWall(wall, safe, dist, end, linkTest(all, wg.tanHalf, wg.tipR))]
   }
 
   // Down onto the surface the carve starts from. Moves at safe height (and tool-change
@@ -1696,7 +1712,8 @@ export async function generateFlatVCarve(
   const dz = params.startZMM ?? 0
   const safeZ = params.safeHeightMM ?? 5
   const placed = dz === 0 ? out : out.map((s) => s.toolChange || s.z >= safeZ - 1e-9 ? s : { ...s, z: s.z + dz })
-  return only === 'vbit' ? inDepthPasses(placed, params.passes, dz, safeZ) : placed
+  // Each pass stays down along what an earlier one finished: the wall is one pass at every depth.
+  return only === 'vbit' ? inDepthPasses(placed, params.passes, dz, safeZ, true) : placed
 }
 
 // ─── Male plug ────────────────────────────────────────────────────────────────

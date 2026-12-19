@@ -88,6 +88,7 @@ export const makeContourPlanner = (order: ContourOrder): PocketPlanner =>
   return {
     finishRings,
     travelObstacles,
+    ...(order === 'innermost' ? { depthFirstRings: innerRings } : {}),
     // startInnermost: innerRings is ordered innermost-level-first, and ring order follows the
     // nesting, not proximity. The cut opens at the innermost ring and walks outward; an outer
     // ring is skipped while it still contains an uncut ring, so when a region runs out at a

@@ -57,6 +57,12 @@ mill keeps its own.
 whole shape once more at full size, so the walls you see come from one light cut. The form says
 how much that leaves on the walls.
 
+With a clearing tool, the V-bit clears whatever is left of the floor first, then cuts each wall
+in one continuous pass: round the shape at the floor, up into each sharp point and back down
+the same groove as it passes it, and on. It goes down once and comes up once per wall, at a
+plain stretch rather than a point, so no re-entry lands on the finished edge. With Step Down
+on, every pass does the same.
+
 Holes and counters work without being declared. The bowl of an *o*, the triangle in an
 *A*, an island inside a shape — the app reads them off the geometry, the same as a
 pocket does.

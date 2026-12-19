@@ -24,6 +24,10 @@
 //
 // Plunges: a run that would cut nothing the rest of the path does not is dropped, and a link
 // between two pieces that would cut nothing the path does not is made without lifting.
+//
+// A flat V-carve hands this only its CLEARING: the moves that form the wall are taken out first
+// and cut last, as one pass (cam/vcarveWall). Ordered here piece by piece, a spur into a sharp
+// point waited for the lap on both sides of it and was cut after the whole loop.
 
 import { vProfileHeightMM, vRadiusAtHeightMM, ptSegDist } from './geom'
 import type { Pt2 } from './pathFlattener'
@@ -200,7 +204,7 @@ class Cut {
 /** Distance to the nearest edge of a set of rings, through a grid of their edges — cells sized
  *  to hold about one edge each, so a point far from every edge does not search rings of empty
  *  cells, and a point beside a dense one does not test thousands. */
-function outlineDistance(rings: Pt2[][]): (x: number, y: number) => number {
+export function outlineDistance(rings: Pt2[][]): (x: number, y: number) => number {
   const grid = new Map<string, [Pt2, Pt2][]>()
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, edges = 0
   for (const ring of rings) for (const [x, y] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); edges++ }
@@ -229,13 +233,22 @@ function outlineDistance(rings: Pt2[][]): (x: number, y: number) => number {
   }
 }
 
+/** A test of whether a straight move between two points cuts nothing these moves do not
+ *  (within the joiner's link tolerance): a link that can be made without lifting. */
+export function linkTest(moves: [MotionSegment, MotionSegment][], tan: number, tipR: number): (a: MotionSegment, b: MotionSegment) => boolean {
+  const zMin = moves.reduce((m, [a, b]) => Math.min(m, a.z, b.z), 0)
+  const cut = new Cut(tan, tipR, Math.max(1, vRadiusAtHeightMM(-zMin, tan, tipR)))
+  for (const m of moves) cut.add(m)
+  return (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-3 || (Math.hypot(a.x - b.x, a.y - b.y) <= LINK_REACH_MM && cut.covers([a, b], LINK_TOL_MM))
+}
+
 /**
  * The same carve in fewer runs, in a better order. segs is a V-cutter's path with its surface
  * at Z0, all moves straight; tan/tipR are the cutter's (cam/geom); outline is the drawn shape —
  * its outer rings and its holes and islands — which the order measures distance from. Returned
  * untouched if it holds anything else.
  */
-export function joinVCarveRuns(segs: MotionSegment[], tan: number, tipR: number, safeZ: number, outline: Pt2[][]): MotionSegment[] {
+export function joinVCarveRuns(segs: MotionSegment[], tan: number, tipR: number, safeZ: number, outline: Pt2[][], alsoCut: [MotionSegment, MotionSegment][] = []): MotionSegment[] {
   if (segs.some((s) => s.arc || s.toolChange || s.travel)) return segs
   const all: Run[] = []
   let open: Pt[] | null = null
@@ -255,6 +268,8 @@ export function joinVCarveRuns(segs: MotionSegment[], tan: number, tipR: number,
   const isShort = (r: Run) => lengthOf(r) <= 8 * halfWidth
   const kept: Run[] = all.filter((r) => !isShort(r))
   for (const r of kept) cut.add(r.pts)
+  // Moves cut elsewhere (a flat V-carve's wall pass, cut after this): a run they cover is dropped.
+  for (const m of alsoCut) cut.add(m)
   for (const r of all.filter(isShort).sort((p, q) => lengthOf(q) - lengthOf(p))) {
     if (cut.covers(r.pts, DROP_TOL_MM)) continue
     kept.push(r); cut.add(r.pts)
