@@ -2,7 +2,7 @@
 // left, zoom top right, and at the bottom the selection bar.
 // They float on the canvas rather than sit in a toolbar so the drawing keeps the room.
 import { type ReactNode } from 'react'
-import { FileStack, Magnet, LayoutGrid, Lock, LockOpen, ChevronDown, Ellipsis } from 'lucide-react'
+import { FileStack, Magnet, LayoutGrid, Lock, LockOpen, ChevronDown, Ellipsis, Route } from 'lucide-react'
 import { useUIStore, openForm } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useCanvasStore } from '../store/canvasStore'
@@ -97,6 +97,9 @@ export function SelectionBar() {
         <span className="text-label font-semibold text-primary truncate">{n === 1 ? vis.label : `${n} objects`}</span>
       </span>
       <BarSep />
+      <BarButton onClick={() => useUIStore.getState().setToolpathPickerOpen(true)} help="toolpaths-list" title="Add a toolpath that cuts the selection">
+        <Route size={14} className="text-icon" />Add toolpath
+      </BarButton>
       {text && <>
         <BarButton onClick={() => focusInspector('text')} help="text">Edit text</BarButton>
         <BarButton onClick={() => focusInspector('font')} title="Font" className="pr-1.5">
@@ -126,7 +129,7 @@ export function SelectionBar() {
   )
 }
 
-/** The bottom of the canvas: the selection bar, centred. Add toolpath is in the inspector. */
+/** The bottom of the canvas: the selection bar, centred. */
 export function CanvasBottomBars() {
   return (
     <div className="absolute inset-x-0 bottom-4 z-10 flex flex-col items-center gap-2.5 pointer-events-none">

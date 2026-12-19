@@ -89,7 +89,10 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
         <span className="text-[14px] leading-[17px] font-semibold text-primary truncate">{name}</span>
         <span className="text-[11px] text-tertiary truncate">{subtitle}</span>
       </span>
-      <button type="button" onClick={onClose} title="Close" aria-label="Close"
+      {/* Closing by hand puts down what the form was given to cut, too (Escape does the
+          same). Only here: a form that closes itself after applying (Boolean, Weld…) leaves
+          its result selected. */}
+      <button type="button" onClick={() => { onClose(); usePathsStore.getState().selectPath(null) }} title="Close (Esc)" aria-label="Close"
         className="w-7 h-7 flex items-center justify-center rounded-md text-icon hover:bg-hover hover:text-icon-strong">
         <X size={16} />
       </button>

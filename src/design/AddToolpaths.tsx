@@ -1,8 +1,12 @@
-// ADD TOOLPATH, at the top of the inspector in Design: one tile per operation, all twelve
-// in view — none hidden behind a More, which testers did not think to open. It sits where the operation's form will open,
+// ADD TOOLPATH, the picker the tool rail's toolpath button (and the selection bar's Add
+// toolpath) opens in the inspector, as Shapes opens the shape picker: one tile per
+// operation, all twelve in view — none behind a More, which testers did not think to open.
+// A tile opens that operation's form in its place. It sits where the operation's form will open,
 // so the click and the form it brings up are in the same place. (It was a dock floating on
 // the bottom edge of the canvas, where it covered the drawing.)
-import { openForm } from '../store/uiStore'
+import { openForm, useUIStore } from '../store/uiStore'
+import { usePathsStore } from '../store/pathsStore'
+import { PanelHeader } from './PanelHeader'
 import { opColor } from '../colors'
 import { OP_ICONS } from '../icons/registry'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
@@ -37,14 +41,23 @@ function Tile({ type, label, help }: { type: string; label: string; help?: HelpT
   )
 }
 
-export function AddToolpaths() {
+export function AddToolpathPicker() {
+  const selected = usePathsStore((s) => s.selectedIds.length)
   return (
-    <section className="px-4 pt-3 pb-3.5 border-b border-subtle" aria-label="Add toolpath" {...helpAttr('toolpaths-list')}>
-      <h3 className="text-section uppercase text-tertiary mb-2">Add toolpath</h3>
-      <div className="grid grid-cols-3 gap-1.5">
-        {MAIN.map(([t, l, h]) => <Tile key={t} type={t} label={l} help={h} />)}
-        {MORE.map(([t, l]) => <Tile key={t} type={t} label={l} />)}
+    <div className="flex-1 min-h-0 flex flex-col" aria-label="Add toolpath" {...helpAttr('toolpaths-list')}>
+      <PanelHeader title="Add toolpath" subtitle={selected > 0 ? `For ${selected === 1 ? 'the selected object' : `${selected} selected objects`}` : 'Pick one, then what it cuts'}
+        onClose={() => useUIStore.getState().setToolpathPickerOpen(false)} />
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
+        <div className="grid grid-cols-3 gap-1.5">
+          {MAIN.map(([t, l, h]) => <Tile key={t} type={t} label={l} help={h} />)}
+          {MORE.map(([t, l]) => <Tile key={t} type={t} label={l} />)}
+        </div>
+        {selected === 0 && (
+          <p className="text-label text-tertiary mt-3">
+            Nothing is selected: pick an operation, then click the paths or the areas it should cut.
+          </p>
+        )}
       </div>
-    </section>
+    </div>
   )
 }

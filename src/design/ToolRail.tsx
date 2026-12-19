@@ -1,7 +1,8 @@
 // THE TOOL RAIL (01 Design › ToolRail): the drawing tools, the path tools and the two
-// canvas tools, 32 px buttons in a 48 px column. CAM operations are not here: they are the
-// Add toolpath section at the top of the inspector.
+// canvas tools, 32 px buttons in a 48 px column. The CAM operations are one button, Add
+// toolpath, which opens their picker in the inspector as Shapes opens the shapes.
 import { useRef } from 'react'
+import { ADD_TOOLPATHS } from './AddToolpaths'
 import { useUIStore, openShapes, openForm } from '../store/uiStore'
 import { RAIL_ICONS, PATH_TOOL_ICONS, type IconComponent } from '../icons/registry'
 import { importFile } from '../io/importFile'
@@ -19,6 +20,8 @@ function RailButton({ label, Icon, active, onClick, help }: { label: string; Ico
   )
 }
 
+const CAM_FORMS = new Set(ADD_TOOLPATHS.map(([t]) => t))
+
 const Sep = () => <span className="w-5 h-px bg-default my-1.5" />
 
 export default function ToolRail() {
@@ -27,6 +30,7 @@ export default function ToolRail() {
   const picker = useUIStore((s) => s.shapesPicker)
   const clockOpen = useUIStore((s) => s.clockPanelOpen)
   const form = useUIStore((s) => s.openFormId)
+  const pickerOpen = useUIStore((s) => s.toolpathPickerOpen)
   const nodeEdit = useUIStore((s) => s.nodeEditPathId)
   const importRef = useRef<HTMLInputElement>(null)
   const ui = () => useUIStore.getState()
@@ -56,6 +60,11 @@ export default function ToolRail() {
         active={(shapesOpen && picker === 'shapes') || (shapeTool && !shapesOpen)} onClick={() => openShapes('shapes')} />
       <RailButton label="Parametric parts — gears, boxes, joints, a clock" Icon={RAIL_ICONS.parts} help="shape"
         active={(shapesOpen && picker === 'parts') || clockOpen} onClick={() => openShapes('parts')} />
+      <Sep />
+      {/* The CAM operations, as Shapes has the shapes: a picker in the inspector. Lit while it
+          is open or one of its forms is. */}
+      <RailButton label="Add toolpath — profile, pocket, drill, V-carve…" Icon={RAIL_ICONS.toolpath} help="toolpaths-list"
+        active={pickerOpen || CAM_FORMS.has(form ?? '')} onClick={() => ui().setToolpathPickerOpen(!pickerOpen)} />
       <Sep />
       {pathTools.map(([id, label, help]) => (
         <RailButton key={id} label={label} Icon={PATH_TOOL_ICONS[id]} active={form === id} onClick={() => openForm(id)} help={help} />

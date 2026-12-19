@@ -24,7 +24,7 @@ import { toolHues } from './toolHue'
 import { Menu, cx } from '../ui'
 import { helpAttr } from '../help/helpTopics'
 import WorkpiecePanel from '../panels/WorkpiecePanel'
-import { PanelHeader } from './Inspector'
+import { PanelHeader } from './PanelHeader'
 import { materialInfo, materialLook, useMaterialLibrary } from '../store/materialStore'
 
 const ORIGIN_LABEL: Record<OriginPosition, string> = {
@@ -224,7 +224,7 @@ function Program() {
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 px-3 pt-1 pb-3">
         {operations.length === 0
-          ? <p className="text-label text-tertiary px-1 pt-1">No toolpaths yet. Select an object and pick one under Add toolpath on the left.</p>
+          ? <p className="text-label text-tertiary px-1 pt-1">No toolpaths yet. Select an object and choose Add toolpath, in the tool rail or the bar under it.</p>
           : bands}
       </div>
     </>
