@@ -452,7 +452,7 @@ export const useUIStore = create<UIState>()(
   // or Setup puts an open form away. The old sidebar did that by unmounting MachinePanel;
   // the inspector keeps it mounted, so it is said here.
   setShapesPanelOpen: (open) => { if (open && !formMayClose()) return; set(open ? { shapesPanelOpen: true, machineFormActive: false, formDirty: false, formOrigin: null, pickerPanel: null } : { shapesPanelOpen: false }) },
-  setPickerPanel: (p) => { if (p && !formMayClose()) return; set(p ? { pickerPanel: p, machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null } : { pickerPanel: null }) },
+  setPickerPanel: (p) => { if (p && !formMayClose()) return; set(p ? { pickerPanel: p, machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null, activeTool: 'select', nodeEditPathId: null } : { pickerPanel: null }) },
   setFormDirty: (dirty) => set({ formDirty: dirty }),
   // Closing the designer always drops the edit target, so the next time it is
   // opened from the shapes grid it starts a NEW clock rather than silently

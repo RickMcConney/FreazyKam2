@@ -12,7 +12,7 @@ import { opColor } from '../colors'
 import { OP_ICONS, PATH_TOOL_ICONS, type IconComponent } from '../icons/registry'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { isOpenPath } from '../panels/machine/containment'
-import { cx } from '../ui'
+import { cx, PICKER_TILE_CLS } from '../ui'
 import { PanelHeader } from './PanelHeader'
 
 type Entry = { id: string; label: string; tile?: string; desc: string; help?: HelpTopic }
@@ -75,9 +75,8 @@ function Tile({ entry, Icon, color, from, reason }: { entry: Entry; Icon: IconCo
     <button type="button" onClick={() => openForm(entry.id, from)}
       title={reason ? `${entry.label}: ${reason}` : `${entry.label}: ${entry.desc}`}
       {...(entry.help ? helpAttr(entry.help) : {})}
-      className={cx('h-[54px] min-w-0 flex flex-col items-center justify-center gap-1 px-1 rounded-md border border-default bg-app hover:bg-hover hover:border-strong transition-colors',
-        reason ? 'text-tertiary opacity-50 hover:opacity-80' : 'text-secondary hover:text-primary')}>
-      <Icon size={18} className={color ? undefined : 'text-icon'} style={color ? { color } : undefined} />
+      className={cx(PICKER_TILE_CLS, reason ? 'text-tertiary opacity-50 hover:opacity-80' : 'text-secondary hover:text-primary')}>
+      <Icon size={24} className={color ? undefined : 'text-icon'} style={color ? { color } : undefined} />
       <span className="text-label truncate max-w-full">{entry.tile ?? entry.label}</span>
     </button>
   )

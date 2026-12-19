@@ -309,3 +309,6 @@ export function Menu({ trigger, items, align = 'left', className, buttonClassNam
 }
 
 export { ChevronDown }
+
+/** A square picker tile: the same in Add toolpath, Path tools, Shapes and Parts. */
+export const PICKER_TILE_CLS = 'aspect-square min-w-0 flex flex-col items-center justify-center gap-1.5 px-1 rounded-md border border-default bg-app hover:bg-hover hover:border-strong transition-colors'
