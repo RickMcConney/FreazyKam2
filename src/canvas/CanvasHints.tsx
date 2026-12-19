@@ -29,10 +29,12 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
   const penNodes = useUIStore((s) => s.penNodes)
   const penCurveType = useUIStore((s) => s.penCurveType)
   const shapeFromCenterPref = useUIStore((s) => s.shapeFromCenter)
-
-  if (helpMode) return null
   // In Toolpaths the filter bar sits under the zoom bar, so the pills go below both.
   const top = useUIStore((s) => s.step === 'toolpaths') ? '120px' : '76px'
+
+  // After every hook: returning before one renders fewer hooks than the last time, which
+  // React refuses (it crashed the canvas the moment Help was switched on).
+  if (helpMode) return null
   return (
     <div className="contents" style={{ '--hint-top': top } as React.CSSProperties}>
       {/* Linkage arranging indicator */}
