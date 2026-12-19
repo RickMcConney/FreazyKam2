@@ -15,6 +15,7 @@
 // is no clock left in the document, only ordinary shapes that happen to mesh,
 // each editable through its own chip in the usual way.
 
+import CloseButton from '../../components/CloseButton'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Clock, Info, Lock, LockOpen } from 'lucide-react'
@@ -406,12 +407,7 @@ export default function ClockPanel() {
         <span className="flex items-center gap-1.5 text-body font-semibold text-secondary">
           <Clock size={ICON.sm} /> {clockEditId ? 'Edit clock' : 'Clock'}
         </span>
-        <button
-          onClick={() => setClockPanelOpen(false)}
-          className="text-secondary hover:text-secondary text-body leading-none"
-        >
-          ✕
-        </button>
+        <CloseButton onClick={() => setClockPanelOpen(false)} />
       </div>
 
       {/* Inputs only. Everything derived went to the floating readout — see

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { dropCoveredSpecks } from './contour'
 import { generateFlatVCarve } from '../inlay'
-import { CURVED_REGION_D } from '../vcarveSpurs.fixture'
+import { CURVED_REGION_D, LETTER_V_D } from '../vcarveSpurs.fixture'
 import type { Pt2 } from '../pathFlattener'
 import type { Tool } from '../../store/toolStore'
 
@@ -43,5 +43,22 @@ describe('a contour pocket does not plunge for a speck the next ring clears', ()
     }
     expect(cuts.length).toBeGreaterThan(0)
     expect(Math.min(...cuts)).toBeGreaterThan(EM.diameterMM)
+  })
+})
+
+const liftsAt = (segs: { z: number; rapid: boolean }[], safeZ: number) =>
+  segs.filter((s, i) => i > 0 && s.rapid && s.z >= safeZ - 1e-9 && segs[i - 1].z < 0).length
+
+describe('a contour pocket goes from ring to ring without lifting where it can', () => {
+  it('cuts back the lead onto the next ring rather than lift: the move to the moved entry left the stroke', async () => {
+    // The flat-bottomed V-carve's 1/8" clearing of a logo's V, at the user's settings: it rose to
+    // safe height and ramped back down a millimetre away, once at each of its two depths.
+    const VB60: Tool = { ...VB, vbitAngleDeg: 60 }
+    const segs = await generateFlatVCarve(LETTER_V_D, EM, VB60, {
+      angleDeg: 60, maxDepthMM: 2.5, islandDs: [], stepDownMM: 1.5875, stepoverPercent: 40, rampIn: true,
+      safeHeightMM: 6, vFloorStepMM: 0.95, floorStrategy: 'contour',
+    }, 'endmill')
+    // One lift: the retract at the end.
+    expect(liftsAt(segs, 6)).toBe(1)
   })
 })

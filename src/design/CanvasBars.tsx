@@ -116,6 +116,7 @@ export function SelectionBar() {
           { label: 'Offset', onSelect: () => openForm('offset') },
           { label: 'Pattern', onSelect: () => openForm('pattern') },
           { label: 'Boolean', onSelect: () => openForm('boolean'), disabled: n < 2 },
+          { label: 'Weld', onSelect: () => openForm('weld') },
           { label: 'Nest', onSelect: () => openForm('nest') },
           { kind: 'separator' },
           { label: 'Group', shortcut: shortcutLabel('group'), onSelect: () => paths.groupSelected(), disabled: n < 2 },

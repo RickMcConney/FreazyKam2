@@ -3,7 +3,7 @@ import { pointInPolygon } from '../geom'
 import { JoinType } from 'clipper2-ts'
 import { buildPocketClearance } from './clearance'
 import type { MotionSegment } from '../../store/toolpathStore'
-import { type PocketPlan, type PocketPlanner, type TravelSafetyObstacles, POCKET_FLATTEN_TOL_MM, compoundFinishRings, emitCutTransition, emitRampDescent, growIslands, insetRing, isTravelSafe, offsetRingPieces, rampLeadIn, SweptArea } from './shared'
+import { type PocketPlan, type PocketPlanner, type TravelSafetyObstacles, POCKET_FLATTEN_TOL_MM, compoundFinishRings, emitCutTransition, emitRampDescent, growIslands, insetRing, isTravelSafe, offsetRingPieces, rampLeadIn, ringArc, SweptArea } from './shared'
 import { GridFrame, cellForCount } from './grid'
 
 // ─── Raster utilities ──────────────────────────────────────────────────────────
@@ -195,6 +195,61 @@ class EndpointGrid {
   }
 }
 
+// A ROW END THE TOOL CANNOT REACH STRAIGHT IS OFTEN REACHABLE ALONG THE EDGE OF THE FILL. On a
+// curved stroke — a letter's bowl — the rows are short chords across it, and the straight hop
+// from one row's end to the next row's start cuts across the inside of the bend, out of the
+// region: every hop was a lift (33 on a G). Row ends lie ON the fill's outline (or an island's),
+// and that outline is inside the region by construction, so following it from one end to the
+// other is a legal move at depth — it cuts along the edge the finishing ring cuts again. Taken
+// when every step of it passes the same travel test as a straight hop, and when it is short
+// enough to beat a lift (WALK_MAX_TOOL_DIAMETERS tool diameters past the straight distance).
+const WALK_MAX_TOOL_DIAMETERS = 20
+interface WalkRing { ring: Pt2[]; cum: number[]; total: number }
+/** The walk follows the FINISHING RINGS — the path the wall pass cuts anyway, so nothing on them
+ *  needs testing (the straight travel test refuses their chords by microns where the limit is
+ *  curved, which is why the fill stops LINK_MARGIN_MM short of it). A row end is joined to its
+ *  ring by a step of at most `reach`, from one place the tool may stand to another. */
+function walkAlongEdge(rings: WalkRing[], a: Pt2, b: Pt2, obstacles: TravelSafetyObstacles, maxLen: number, reach: number): Pt2[] | null {
+  // Every place on a ring within reach of a point, as arc length: the ring of a thin stroke has
+  // its two sides a fraction of a millimetre apart, and the nearest one may be the far side —
+  // a walk from there goes all the way round the end of the stroke.
+  const near = (ring: Pt2[], cum: number[], p: Pt2): { s: number; q: Pt2 }[] => {
+    const out: { s: number; q: Pt2 }[] = []
+    for (let i = 0; i < ring.length; i++) {
+      const u = ring[i], v = ring[(i + 1) % ring.length]
+      const dx = v[0] - u[0], dy = v[1] - u[1], L2 = dx * dx + dy * dy
+      const t = L2 > 0 ? Math.max(0, Math.min(1, ((p[0] - u[0]) * dx + (p[1] - u[1]) * dy) / L2)) : 0
+      const q: Pt2 = [u[0] + t * dx, u[1] + t * dy]
+      if (Math.hypot(q[0] - p[0], q[1] - p[1]) <= reach) out.push({ s: cum[i] + t * Math.sqrt(L2), q })
+    }
+    return out
+  }
+  let best: Pt2[] | null = null, bestLen = Infinity
+  for (const { ring, cum, total } of rings) {
+    const as = near(ring, cum, a)
+    if (!as.length) continue
+    const bs = near(ring, cum, b)
+    for (const A of as) for (const B of bs) {
+      const fwd = ((B.s - A.s) % total + total) % total
+      for (const dir of [1, -1]) {
+        const len = dir > 0 ? fwd : total - fwd
+        if (len > maxLen || len >= bestLen) continue
+        // The step from a row end onto the ring is within `reach` (a link margin or two) and both its
+        // ends are where the tool may stand; where the row ends ON the curved limit, the straight
+        // test would refuse even this, by the same microns as the ring's own chords.
+        void obstacles
+        const along = (s: number) => (dir > 0 ? ((s - A.s) % total + total) % total : ((A.s - s) % total + total) % total)
+        const order = ring.map((_, i) => i).filter((i) => { const d = along(cum[i]); return d > 1e-9 && d < len - 1e-9 })
+          .sort((i, j) => along(cum[i]) - along(cum[j]))
+        const pts: Pt2[] = [a, A.q, ...order.map((i) => ring[i]), B.q, b]
+        best = pts.filter((p, k) => k === 0 || Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]) >= 1e-9)
+        bestLen = len
+      }
+    }
+  }
+  return best
+}
+
 // Most cells a raster level's SweptArea may use (one byte each).
 const SWEPT_MAX_CELLS = 4_000_000
 
@@ -212,7 +267,10 @@ function buildRasterPath(
   // on — the entry is still a lift and a plunge, because the tool is not actually there and
   // cannot travel at depth from it.
   startNear?: { x: number; y: number },
+  // The finishing rings — what a hop may follow when it cannot go straight (walkAlongEdge).
+  walkRings: Pt2[][] = [],
 ): Pt2 | null {
+  const walkable: WalkRing[] = walkRings.filter((r) => r.length >= 3).map((ring) => ({ ring, ...ringArc(ring) }))
   if (scanlines.length === 0) return incomingPos
   const used = new Array(scanlines.length).fill(false)
   let current: Pt2 | null = incomingPos
@@ -250,6 +308,7 @@ function buildRasterPath(
 
   for (let remaining = scanlines.length; remaining > 0; remaining--) {
     let bestIdx = -1, bestScore = Infinity, bestDist = Infinity, bestReversed = false, bestNeedsLift = true
+    let bestWalk: Pt2[] | null = null
 
     // Candidates worth testing. Once the tool is down, every score is at least the
     // straight-line distance and the nearest end scores at most LIFT_PENALTY × that, so
@@ -273,15 +332,24 @@ function buildRasterPath(
       const i = id >> 1, r = id & 1
       const seg = scanlines[i]
       const start: Pt2 = r === 0 ? seg.p1 : seg.p2
-      const needsLift = current === null || !isTravelSafe(current, start, travelObstacles)
+      let needsLift = current === null || !isTravelSafe(current, start, travelObstacles)
       // Measure from where the tool is, or — before the first pass — from the incoming
       // hint, so the raster opens on the scanline nearest where the last operation
       // finished instead of always at scanlines[0].
       const ref: Pt2 | null = current ?? (startNear ? [startNear.x, startNear.y] : null)
       const dist = ref ? Math.hypot(start[0] - ref[0], start[1] - ref[1]) : 0
-      const score = needsLift ? dist * LIFT_PENALTY : dist
+      let score = needsLift ? dist * LIFT_PENALTY : dist
+      let walk: Pt2[] | null = null
+      if (needsLift && current !== null && walkable.length) {
+        walk = walkAlongEdge(walkable, current, start, travelObstacles, dist + WALK_MAX_TOOL_DIAMETERS * toolDiameterMM, 2 * LINK_MARGIN_MM)
+        if (walk) {
+          needsLift = false
+          score = 0
+          for (let k = 1; k < walk.length; k++) score += Math.hypot(walk[k][0] - walk[k - 1][0], walk[k][1] - walk[k - 1][1])
+        }
+      }
       if (bestIdx === -1 || score < bestScore || (Math.abs(score - bestScore) < 1e-6 && dist < bestDist)) {
-        bestIdx = i; bestScore = score; bestDist = dist; bestReversed = r === 1; bestNeedsLift = needsLift
+        bestIdx = i; bestScore = score; bestDist = dist; bestReversed = r === 1; bestNeedsLift = needsLift; bestWalk = walk
       }
     }
     if (bestIdx === -1) break
@@ -305,6 +373,11 @@ function buildRasterPath(
       } else {
         segs.push({ x: start[0], y: start[1], z: safeZ, rapid: true })
         segs.push({ x: start[0], y: start[1], z: zDepth, rapid: false })
+      }
+    } else if (bestWalk) {
+      for (let k = 1; k < bestWalk.length; k++) {
+        emitCutTransition(segs, bestWalk[k - 1], bestWalk[k], zDepth, toolDiameterMM, safeZ, cleared)
+        cleared?.add(bestWalk[k - 1], bestWalk[k], toolR)
       }
     } else {
       if (current) emitCutTransition(segs, current, start, zDepth, toolDiameterMM, safeZ, cleared)
@@ -464,6 +537,6 @@ export const planRasterPocket: PocketPlanner = (boundary, islands, tool, params)
     travelObstacles,
     emitCuts: (z: number, prevZ: number, incomingPos: Pt2 | null, segs: MotionSegment[]) =>
       buildRasterPath(clippedScanlines, rasterTravel, z, segs, incomingPos, rampDist,
-        prevZ, safeZ, tool.diameterMM, params.startNear),
+        prevZ, safeZ, tool.diameterMM, params.startNear, finishRings),
   }
 }

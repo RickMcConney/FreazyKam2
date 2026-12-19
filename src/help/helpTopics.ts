@@ -71,6 +71,7 @@ export const HELP_TOPICS = {
 
   // ── Path tools (same) ──────────────────────────────────────────────────────
   'boolean': 'help/how-to/combine-shapes.md',
+  'weld': 'help/how-to/weld-paths.md',
   'offset': 'help/how-to/offset-a-shape.md',
   'pattern': 'help/how-to/repeat-a-shape.md',
   'nest': 'help/how-to/nest-parts.md',

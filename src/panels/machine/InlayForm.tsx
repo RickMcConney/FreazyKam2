@@ -1,6 +1,7 @@
 // ─── Inlay form ───────────────────────────────────────────────────────────────
-import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError, ToggleRow } from './shared'
-import { FLOOR_STRATEGIES, FLOOR_STRATEGY_NOTES } from './opDefaults'
+import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError, ToggleRow, CheckRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls, StepoverField } from './shared'
+import { FLOOR_STRATEGIES, FLOOR_STRATEGY_LABEL, FLOOR_STRATEGY_NOTES } from './opDefaults'
+import InfoPopover from '../../components/InfoPopover'
 import { ToolPicker } from './ToolPicker'
 import { useState } from 'react'
 import { ICON } from '../../theme'
@@ -20,6 +21,11 @@ import { runInlayGenerate, inlayEditGroup, type InlaySettings } from '../../tool
 import { inlayTools, inlayFormDefaults } from './opDefaults'
 
 type InlayFormState = InlaySettings
+
+
+const CUTOUT_HELP = `Draws a path round the plug — its own outline for one shape, a band round all of them for lettering — clears everything inside it to the plug depth, and adds an outside Profile on it right through the stock to cut the piece free.
+
+That profile is an ordinary operation: open it to add tabs or change its depth. The path is redrawn on every Generate. For a boundary of your own, draw it round the plug, select both and use Invert.`
 
 export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: InlayOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
@@ -126,212 +132,152 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
     })
   }
 
-  const isEndmillMode = !!vbitTool && !isVCutter(vbitTool)
   const canGenerate = groups.length > 0 && (!!vbitTool || finishIsNone) && !!pocketTool && !generating && form.pocketDepthMM > 0
   const isMale = editOp ? editOp.role === 'male' : form.role === 'male'
 
-  return (
-    <FormShell title={editOp ? `Edit Inlay (${editOp.role})` : 'New Inlay'} onClose={onClose}>
-      {groups.length === 0 && (
-        <p className="text-body text-warn flex items-center gap-1"><AlertCircle size={ICON.sm} /> Select a closed path first</p>
-      )}
-      {/* Roughing tool */}
+  const fresh = inlayFormDefaults(vbitTool ?? defaultVbit, pocketTool) as InlayFormState
+  const toDefault = defaultsFor<InlayFormState>(form, fresh, up)
+  const vWalls = !!vbitTool && isVCutter(vbitTool)
+  const autoStepMM = autoFeedEnabled && pocketTool ? effectiveStepDownMM(pocketTool, form.stepDownMM, form.pocketDepthMM) : null
+  // How far apart the V-bit's loops run in the socket corners the end mill cannot reach, and
+  // the ridge that leaves — against the glue gap, since a ridge under it cannot touch the plug.
+  const vFloor = vWalls && !isMale
+  const ridgeMM = vFloor ? vFloorRidgeMM(form.vFloorStepMM, Math.tan((includedAngleDeg(vbitTool) / 2) * Math.PI / 180)) : 0
+
+  const clearing = (
+    <ToolSection id="inlay-clearing" title="Clearing" pickerId="inlay-clearing-tool"
+      picker={<ToolPicker id="inlay-clearing-tool"
+        tools={endmills}
+        value={form.pocketToolId}
+        onChange={(id) => {
+          const t = tools.find((x) => x.id === id)
+          if (t) { up('stepDownMM', seedStepDownMM(t)); up('stepDownManual', false) }
+          up('pocketToolId', id)
+        }}
+        emptyText="No end mill — add one in the Tool Library" />}
+      values={!pocketTool ? [] : [
+        { label: 'Strategy', value: FLOOR_STRATEGY_LABEL[form.floorStrategy], changed: toDefault('floorStrategy', (v) => FLOOR_STRATEGY_LABEL[v]) },
+        { label: 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
+        stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: fresh.stepDownMM, units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
+        { label: 'Ramp In', value: onOff(form.rampIn), changed: toDefault('rampIn', onOff) },
+      ]}>
+      {/* How the end mill clears: the socket floor (female) or the background, counters and
+          holes round the plug (male) — every inlay pocket goes through cam/inlay pocketFloor,
+          as the flat-bottomed V-carve's floor does. */}
       <div>
-        <label htmlFor="inlay-roughing-tool-end" className="block text-section uppercase text-tertiary mb-1">Roughing Tool (End Mill)</label>
-        <ToolPicker id="inlay-roughing-tool-end"
-          tools={endmills}
-          value={form.pocketToolId}
-          onChange={(id) => {
-            const t = tools.find((x) => x.id === id)
-            if (t) { up('stepDownMM', seedStepDownMM(t)); up('stepDownManual', false) }
-            up('pocketToolId', id)
-          }}
-          emptyText="No end mill — add one in the Tool Library" />
+        <ToggleRow label="Clearing Strategy" options={FLOOR_STRATEGIES} value={form.floorStrategy}
+          onChange={(v) => up('floorStrategy', v)} />
+        <p className={`${noteCls} mt-0.5`}>{FLOOR_STRATEGY_NOTES[form.floorStrategy]}</p>
       </div>
-      {/* Finish tool */}
-      <div>
-        <label htmlFor="inlay-finishing-tool" className="block text-section uppercase text-tertiary mb-1">Finishing Tool</label>
-        {/* None skips the wall-finish pass — the roughing bit alone forms the socket / plug walls. */}
+      <StepoverField id="inlay-stepover" percent={form.stepoverPercent} onPercent={(v) => up('stepoverPercent', v)}
+        minPct={10} maxPct={90} toolDiaMM={pocketTool?.diameterMM} />
+      <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)} minMM={0.1}
+        autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
+      {/* Angled/helical entry on clearing pockets and end-mill wall passes */}
+      <CheckRow id="inlay-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
+        label="Ramp In" hint="2× dia, 50% feed" />
+    </ToolSection>
+  )
+
+  const finishing = (
+    <ToolSection id="inlay-finishing" title="Finishing" pickerId="inlay-finishing-tool"
+      picker={<>
+        {/* None skips the wall pass — the clearing bit alone forms the socket / plug walls. */}
         <ToolPicker id="inlay-finishing-tool"
           tools={finishers}
           value={form.vbitToolId}
           onChange={(id) => up('vbitToolId', id)}
-          none={{ value: INLAY_NO_FINISH, label: 'None — roughing only' }} />
-        {finishIsNone && (
-          <p className="text-label text-secondary mt-0.5">No finish pass — flat walls left by the roughing tool (corners at its radius).</p>
-        )}
-        {vbitTool && isVCutter(vbitTool) && (
-          <p className="text-label text-secondary mt-0.5">
-            {vbitTool.type === 'taper' ? 'Taper — sloped bevel walls, rounded at the foot' : 'V-bit — sloped bevel walls'}
-          </p>
-        )}
+          none={{ value: INLAY_NO_FINISH, label: 'None — clearing tool only' }} />
         {vbitTool?.type === 'taper' && (
           /* Measured with scripts/inlay-fit.mts: the plug always seats (no interference),
              but the tip ball rounds the foot of the PLUG wall while the socket's own
              rounding sits at its deep end — so the two do not meet at the finished face.
              A V-bit's cone is its own mirror image and closes completely. */
           <p className="text-label text-warn mt-0.5">
-            Leaves a hairline gap around the inlay at the finished face, up to the Ø{fmtLen(vbitTool.diameterMM, units)} tip&rsquo;s radius. A V-bit closes fully.
+            Leaves a hairline gap at the finished face. A V-bit closes fully.
           </p>
         )}
-        {vbitTool && !isVCutter(vbitTool) && (
-          <p className="text-label text-secondary mt-0.5">End mill — flat walls, corners auto-rounded to Ø{fmtLen(vbitTool.diameterMM, units)}</p>
-        )}
-      </div>
-      {vbitTool && isVCutter(vbitTool) && (
-        <p className="text-label text-secondary">
-          {vbitTool.type === 'taper'
-            ? `Taper: ${vbitTool.vbitAngleDeg ?? 5}° per side, Ø${fmtLen(vbitTool.diameterMM, units)} tip (set on tool)`
-            : `V-bit angle: ${includedAngleDeg(vbitTool)}° (set on tool)`}
-        </p>
-      )}
-      {/* Depth */}
-      <div className="grid grid-cols-2 gap-2">
+      </>}
+      values={[
+        ...(vFloor ? [{ label: 'Stepover', value: fmtLen(form.vFloorStepMM, units, 2), changed: toDefault('vFloorStepMM', (v) => fmtLen(v, units, 2)) }] : []),
+        vWalls ? { label: 'Slope', value: `${includedAngleDeg(vbitTool)}°` } : { label: 'Shape', value: 'Flat' },
+      ]}>
+      <p className={noteCls}>
+        {!vbitTool ? 'No wall pass: flat walls left by the clearing tool, corners at its radius.'
+          : vbitTool.type === 'taper' ? `Taper: ${vbitTool.vbitAngleDeg ?? 5}° per side, Ø${fmtLen(vbitTool.diameterMM, units)} tip (set on tool). Sloped walls, rounded at the foot; the gap at the face is up to the tip's radius.`
+          : vWalls ? `V-bit angle: ${includedAngleDeg(vbitTool)}° (set on tool). Sloped walls.`
+          : `End mill: flat walls, corners rounded to Ø${fmtLen(vbitTool.diameterMM, units)}.`}
+        {' '}Use the same tool for both halves.
+      </p>
+      {vFloor && (
         <div>
-          <label htmlFor="inlay-inlay-depth" className="block text-section uppercase text-tertiary mb-1">Inlay Depth</label>
-          <LengthInput id="inlay-inlay-depth" valueMM={form.pocketDepthMM} minMM={0.5} stepMM={0.5}
-            onChangeMM={(v) => up('pocketDepthMM', v)} />
-        </div>
-        <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)} minMM={0.1}
-          autoMM={autoFeedEnabled && pocketTool ? effectiveStepDownMM(pocketTool, form.stepDownMM, form.pocketDepthMM) : null}
-          manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
-      </div>
-      {/* Stepover */}
-      <div>
-        <label htmlFor="inlay-stepover" className="block text-section uppercase text-tertiary mb-1">
-          Stepover <span className="text-tertiary normal-case">{form.stepoverPercent}%</span>
-        </label>
-        <input id="inlay-stepover" type="range" min={10} max={90} step={5} value={form.stepoverPercent}
-          onChange={(e) => up('stepoverPercent', parseInt(e.target.value))}
-          className="w-full accent-tint-select-fg"
-        />
-      </div>
-      {/* How the end mill clears: the socket floor (female) or the background, counters and
-          holes round the plug (male) — every inlay pocket goes through cam/inlay pocketFloor,
-          as the flat-bottomed V-carve's floor does. */}
-      {(
-        <div>
-          <ToggleRow label="Clearing Strategy" options={FLOOR_STRATEGIES} value={form.floorStrategy}
-            onChange={(v) => up('floorStrategy', v)} />
-          <p className="text-label text-secondary mt-0.5">{FLOOR_STRATEGY_NOTES[form.floorStrategy]}</p>
+          <label htmlFor="inlay-vfloor-step" className="block text-section uppercase text-tertiary mb-1">V-bit Stepover</label>
+          <LengthInput id="inlay-vfloor-step" valueMM={form.vFloorStepMM} minMM={0.01} maxMM={5} stepMM={0.05}
+            onChangeMM={(v) => up('vFloorStepMM', v)} />
+          <p className={`${noteCls} mt-0.5`}>Leaves ridges {fmtLen(ridgeMM, units, 2)} high in tight corners.</p>
         </div>
       )}
-      {/* Glue + clearance */}
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label htmlFor="inlay-glue-gap" className="block text-section uppercase text-tertiary mb-1">Glue Gap</label>
-          <LengthInput id="inlay-glue-gap" valueMM={form.glueLineMM} minMM={0} stepMM={0.05}
-            onChangeMM={(v) => up('glueLineMM', v)} />
-        </div>
-        <div>
-          <label htmlFor="inlay-clearance" className="block text-section uppercase text-tertiary mb-1">Clearance</label>
-          <LengthInput id="inlay-clearance" valueMM={form.clearanceMM} minMM={-1} maxMM={1} stepMM={0.05}
-            onChangeMM={(v) => up('clearanceMM', v)} />
-        </div>
-      </div>
-      {/* V-bit floor step (female): how far apart the tip's loops run in the corners the end
-          mill cannot reach, and the ridge that leaves — against the glue gap, since a ridge
-          under it cannot touch the plug. */}
-      {form.role === 'female' && (() => {
-        const tanHalf = Math.tan(((vbitTool ? includedAngleDeg(vbitTool) : 60) / 2) * Math.PI / 180)
-        const ridge = vFloorRidgeMM(form.vFloorStepMM, tanHalf)
-        const tall = ridge > form.glueLineMM + 1e-9
-        return (
-          <div>
-            <label htmlFor="inlay-vfloor-step" className="block text-section uppercase text-tertiary mb-1">V-bit Floor Step</label>
-            <LengthInput id="inlay-vfloor-step" valueMM={form.vFloorStepMM} minMM={0.01} maxMM={5} stepMM={0.05}
-              onChangeMM={(v) => up('vFloorStepMM', v)} />
-            <p className={`text-label mt-0.5 ${tall ? 'text-warn' : 'text-secondary'}`}>
-              Spacing of the V-bit's passes in corners the end mill can't reach. Leaves ridges {fmtLen(ridge, units, 2)} high
-              {tall ? ` — taller than the glue gap, so the plug may sit on them unless they break away` : ' — under the glue gap'}.
-            </p>
-          </div>
-        )
-      })()}
+    </ToolSection>
+  )
+
+  return (
+    <FormShell title={editOp ? `Edit Inlay (${editOp.role})` : 'New Inlay'} onClose={onClose}>
+      {groups.length === 0 && (
+        <p className="text-body text-warn flex items-center gap-1"><AlertCircle size={ICON.sm} /> Select a closed path first</p>
+      )}
+      {/* WHAT TO CUT comes first: which half decides the fields below it. */}
       {!editOp && (
-        <div>
-          <div className="block text-section uppercase text-tertiary mb-1">Generate</div>
-          <div className="flex gap-1">
-            {(['female', 'male'] as const).map((r) => (
-              <button key={r} onClick={() => up('role', r)}
-                className={[
-                  'flex-1 py-1 text-body rounded border transition-colors capitalize',
-                  form.role === r
-                    ? 'bg-inverse border-tint-select-fg text-on-inverse'
-                    : 'bg-raised border-strong text-tertiary hover:text-primary',
-                ].join(' ')}>
-                {r === 'female' ? 'Female' : 'Male'}
-              </button>
-            ))}
-          </div>
-          <p className="text-label text-secondary mt-1">
-            {isEndmillMode
-              ? (form.role === 'female' ? 'Socket only — flat pocket, corners rounded to bit radius.' : 'Plug only — flat-sided plug, corners rounded to bit radius.')
-              : (form.role === 'female' ? 'Socket only — pocket + V-carved walls.' : 'Plug only — V-carved bevel + profile cutout.')}
-          </p>
-        </div>
+        <ToggleRow label="Half" options={['female', 'male'] as const} value={form.role} onChange={(v) => up('role', v)}
+          labels={{ female: 'Female (socket)', male: 'Male (plug)' }} />
       )}
       {/* Which half of a nested selection is the plug. Same grouping flip as Invert Pocket:
           nested outlines alternate solid/hole, so a field with a design inside it can be
           read either way and only the user knows which wood is meant to show. */}
       {!editOp && nested && (
-        <div>
-          <div className="flex items-center gap-2">
-            <input type="checkbox" id="inlay-invert" checked={form.invert}
-              onChange={(e) => up('invert', e.target.checked)} className="accent-tint-select-fg" />
-            <label htmlFor="inlay-invert" className="text-body text-secondary cursor-pointer">
-              Invert
-            </label>
-          </div>
-          <p className="text-label text-secondary mt-0.5">
-            {form.invert
-              ? 'The inner shapes are the plug — they end up in the male board’s wood on a field of the female’s.'
-              : 'The field around the inner shapes is the plug — the shapes end up in the female board’s wood.'}
-          </p>
+        <CheckRow id="inlay-invert" checked={form.invert} onChange={(v) => up('invert', v)}
+          label="Invert" hint={form.invert ? 'plug: the inner shapes' : 'plug: the field around them'} />
+      )}
+      {isMale && (
+        <CheckRow id="inlay-mirror" checked={form.mirrorX} onChange={(v) => up('mirrorX', v)}
+          label="Mirror" hint="flip for asymmetric shapes" />
+      )}
+      {isMale && (
+        <div className="flex items-center gap-1.5">
+          <CheckRow id="inlay-cutout" checked={form.cutout} onChange={(v) => up('cutout', v)}
+            label="Cut-out Outline" hint="frees the plug" />
+          <InfoPopover text={CUTOUT_HELP} />
         </div>
       )}
-
-      {/* Ramp In — angled/helical entry on roughing pockets and end-mill finish passes */}
-      <div className="flex items-center gap-2">
-        <input type="checkbox" id="inlay-ramp-in" checked={form.rampIn}
-          onChange={(e) => up('rampIn', e.target.checked)} className="accent-tint-select-fg" />
-        <label htmlFor="inlay-ramp-in" className="text-body text-secondary cursor-pointer">
-          Ramp In <span className="text-secondary normal-case">(2× dia, 50% feed)</span>
-        </label>
+      <div>
+        <label htmlFor="inlay-inlay-depth" className="block text-section uppercase text-tertiary mb-1">Inlay Depth</label>
+        <LengthInput id="inlay-inlay-depth" valueMM={form.pocketDepthMM} minMM={0.5} stepMM={0.5}
+          onChangeMM={(v) => up('pocketDepthMM', v)} />
       </div>
-
-      {/* Mirror option — male plug only */}
-      {isMale && (
-        <div className="flex items-center gap-2">
-          <input type="checkbox" id="inlay-mirror" checked={form.mirrorX}
-            onChange={(e) => up('mirrorX', e.target.checked)} className="accent-tint-select-fg" />
-          <label htmlFor="inlay-mirror" className="text-body text-secondary cursor-pointer">
-            Mirror <span className="text-secondary normal-case">(flip horizontally — for asymmetric shapes inserted reversed)</span>
-          </label>
-        </div>
-      )}
-      {/* Cut-out outline — male only. */}
-      {isMale && (
-        <div>
-          <div className="flex items-center gap-2">
-            <input type="checkbox" id="inlay-cutout" checked={form.cutout}
-              onChange={(e) => up('cutout', e.target.checked)} className="accent-tint-select-fg" />
-            <label htmlFor="inlay-cutout" className="text-body text-secondary cursor-pointer">
-              Cut-out Outline <span className="text-secondary normal-case">(a path round the plug to free it)</span>
-            </label>
+      {/* The fit, which belongs to both tools */}
+      <div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label htmlFor="inlay-glue-gap" className="block text-section uppercase text-tertiary mb-1">Glue Gap</label>
+            <LengthInput id="inlay-glue-gap" valueMM={form.glueLineMM} minMM={0} stepMM={0.05}
+              onChangeMM={(v) => up('glueLineMM', v)} />
           </div>
-          {form.cutout && (
-            <p className="text-label text-secondary mt-0.5">
-              Draws a path round the plug — its own outline for one shape, a band round all of
-              them for lettering — clears everything inside it to the plug depth, and adds an
-              outside Profile on it right through the stock to cut the piece free. That profile is
-              an ordinary operation: open it to add tabs or change its depth. The path is redrawn
-              on every Generate; for a boundary of your own, draw it round the plug, select both and
-              use Invert.
-            </p>
-          )}
+          <div>
+            <label htmlFor="inlay-clearance" className="block text-section uppercase text-tertiary mb-1">Clearance</label>
+            <LengthInput id="inlay-clearance" valueMM={form.clearanceMM} minMM={-1} maxMM={1} stepMM={0.05}
+              onChangeMM={(v) => up('clearanceMM', v)} />
+          </div>
         </div>
-      )}
+        {vFloor && ridgeMM > form.glueLineMM + 1e-9 && (
+          <p className="text-label text-warn mt-0.5">
+            The V-bit leaves ridges {fmtLen(ridgeMM, units, 2)} high. Increase Glue Gap above this
+            {/* With no gap at all, no step is small enough. */}
+            {form.glueLineMM > 0 ? ', or reduce its Stepover' : ''}.
+          </p>
+        )}
+      </div>
+      {/* In cutting order (tools/inlayRun). */}
+      {clearing}
+      {finishing}
       {!editOp && <FormNotice msg={skippedOpenMsg(skippedOpen, 'an inlay')} />}
       <FormError msg={errorMsg} />
       <GenerateBtn disabled={!canGenerate} generating={generating} onClick={handleGenerate}

@@ -519,6 +519,14 @@ const ENTRY_RAMP_MAX_SLOPE = 1
 const ENTRY_RAMP_UNDER = 0.75
 /** A ramp's feed, as a share of the cutting feed — the 2D operations' (`emitRampDescent`). */
 const ENTRY_RAMP_FEED = 0.5
+/** The longest ride over cleared ground, in tool radii, before a link lifts instead. A ride
+ *  goes out as a G0 (`linksAsRapids`) at the cutting height with no clearance, following
+ *  every rise and fall of the surface: across a whole relief that was a 249 mm rapid with
+ *  hundreds of Z reversals, and a machine that drops a few Z steps on the way cuts straight
+ *  through the part with it. Lifting is the move a hobby machine forgives. */
+const MAX_TRAVEL_RIDE_RADII = 8
+/** A ride whose height varies by no more than this is level, and may be as long as it likes. */
+const LEVEL_RIDE_TOL_MM = 0.05
 
 export class StockModel {
   readonly z: Float32Array
@@ -647,7 +655,12 @@ export class StockModel {
    *  stock it would come down ON stands, leaving out what it only passes beside. The whole
    *  tool reads a wall it stands next to, whose nodes lean toward it, as stock under it. */
   stockUnderZ(x: number, y: number, tool: ToolKernel, share: number): number {
-    return this.highestNeed(x, y, tool, Infinity, false, share * tool.reachMM)
+    // `highestNeed` reads every node within `e` beyond the reach it is given (a node stands
+    // for the ground that near it), so the reach is taken `e` short: the inner share stays
+    // the inner share. Given in full it was the inner 93% of a 6 mm end mill on the gnome's
+    // 0.78 mm cells, which took in a wall the tool stood beside and started the ramp at
+    // the stock top over ground cut 7 mm down: twenty trips through the air.
+    return this.highestNeed(x, y, tool, Infinity, false, Math.max(0, share * tool.reachMM - this.e))
   }
 
   /** The highest tip height any stock node under `tool` at (x, y) asks for — or the first
@@ -1011,6 +1024,12 @@ class PassEmitter {
     // last point is where the next cut starts, which of course has stock to take.)
     if (!overCleared && this.rest && ride.pts.slice(0, -1).every(([qx, qy, qz]) => !this.needsCut(qx, qy, qz))) overCleared = true
     const { motion } = this
+    if (overCleared && Math.hypot(x - at.x, y - at.y) > MAX_TRAVEL_RIDE_RADII * motion.enter.reachMM) {
+      // A level ride makes no Z move to lose a step on: only one that follows the surface.
+      let lo = Math.min(at.z, z), hi = Math.max(at.z, z)
+      for (const q of ride.pts) { if (q[2] < lo) lo = q[2]; if (q[2] > hi) hi = q[2] }
+      if (hi - lo > LEVEL_RIDE_TOL_MM) return false
+    }
     const rideS = ride.len / (motion.xyFeedMmMin * (overCleared ? TRAVEL_FEED_FACTOR : 1))
     if (!(rideS < this.liftSeconds(at, x, y, z))) return false
     // The last step lands where the next cut starts, which has stock to take, so it is a
@@ -1168,19 +1187,24 @@ class PassEmitter {
       // The cut ahead: as much as the slope needs, out and back, up to one leg.
       const want = Math.min(legMM, Math.max(legMM / 4, bite / slope / 2))
       const path = [{ x: p.x, y: p.y, z: p.z, s: 0 }]
+      let overWall = false
       for (let i = at + 1; i < segs.length && !segs[i].rapid && !segs[i].travel; i++) {
         const a = path[path.length - 1], q = segs[i]
         const d = Math.hypot(q.x - a.x, q.y - a.y)
         // Enough gentle ground to ramp on: stop short of the wall. With less, run on over it —
         // raised, it is as clear as the cut, and better than dropping straight down.
-        if (a.s >= legMM / 8 && Math.abs(q.z - a.z) > ENTRY_RAMP_MAX_SLOPE * d) break
+        const steep = Math.abs(q.z - a.z) > ENTRY_RAMP_MAX_SLOPE * d
+        if (a.s >= legMM / 8 && steep) break
+        if (steep) overWall = true
         const t = a.s + d > want ? (want - a.s) / d : 1
         path.push({ x: a.x + (q.x - a.x) * t, y: a.y + (q.y - a.y) * t, z: a.z + (q.z - a.z) * t, s: a.s + d * t })
         if (t < 1) break
       }
       const leg = path[path.length - 1].s
       if (leg < ENTRY_RAMP_MIN_RUN_MM) continue
-      const trips = Math.min(ENTRY_RAMP_MAX_TRIPS, Math.max(1, Math.ceil(bite / slope / (2 * leg) - 1e-9)))
+      // A ramp run on over a wall climbs it once, out and back, steeper than the slope if it
+      // must: trip after trip it was a peck up the wall and down, twenty times on the gnome.
+      const trips = overWall ? 1 : Math.min(ENTRY_RAMP_MAX_TRIPS, Math.max(1, Math.ceil(bite / slope / (2 * leg) - 1e-9)))
       const pts = straightened(path)
       for (; from < at; from++) out.push(segs[from])
       if (segs[at - 1].z > top) out.push({ x: p.x, y: p.y, z: top, rapid: false })

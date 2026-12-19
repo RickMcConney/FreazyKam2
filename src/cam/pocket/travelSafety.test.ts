@@ -285,8 +285,10 @@ describe('the seam between hybrid\'s contour families and its raster areas', () 
   it('holds across stepovers, where the band the raster misses scales with it', () => {
     // The miss is LINK_MARGIN_MM + up to one stepover, so a flush seam gets steadily worse
     // as the stepover grows. Each of these is comfortably under what a flush seam produced.
+    // (1400 until a raster hop that cannot go straight follows the finishing ring instead of
+    // lifting: at 15% that took 7 lifts to 4 and the walks' ring vertices 1377 segments to 1405.)
     for (const so of [15, 25, 45, 70]) {
-      expect(`${so}%: ${hybrid(so).length < 1400}`).toBe(`${so}%: true`)
+      expect(`${so}%: ${hybrid(so).length < 1450}`).toBe(`${so}%: true`)
     }
   })
 })

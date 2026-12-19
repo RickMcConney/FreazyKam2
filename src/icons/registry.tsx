@@ -12,7 +12,7 @@ import {
   Layers, LayoutGrid, Link2, MousePointer2, PenTool, Puzzle, RefreshCw, Ruler, ScanLine, Settings2,
   Shapes, SquareDashed, SquareRoundCorner, SquaresUnite, Star, Target, Type, Upload,
 } from 'lucide-react'
-import { TabsIcon, AlongPathIcon, FlutingIcon } from '../panels/pathToolIcons'
+import { TabsIcon, AlongPathIcon, FlutingIcon, WeldIcon } from '../panels/pathToolIcons'
 
 export type IconComponent = ComponentType<{ size?: number; className?: string; style?: CSSProperties; strokeWidth?: number }>
 
@@ -37,7 +37,7 @@ export const OP_ICONS: Record<string, IconComponent> = {
 /** The path tools, by the form that runs them (MachinePanel's OpType). */
 export const PATH_TOOL_ICONS: Record<string, IconComponent> = {
   boolean: SquaresUnite, offset: SquareDashed, pattern: LayoutGrid, nest: Puzzle,
-  trace: ScanLine, nodeedit: SquareRoundCorner, tabs: TabsIcon, along: AlongPathIcon,
+  trace: ScanLine, nodeedit: SquareRoundCorner, tabs: TabsIcon, along: AlongPathIcon, weld: WeldIcon,
   duplicate: CopyPlus,
 }
 

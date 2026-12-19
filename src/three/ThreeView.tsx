@@ -202,7 +202,7 @@ export default function ThreeView() {
     controls.dampingFactor = 0.1
     controls.mouseButtons = {
       LEFT: THREE.MOUSE.ROTATE,
-      MIDDLE: THREE.MOUSE.DOLLY,
+      MIDDLE: THREE.MOUSE.PAN,   // matches the 2D canvas; the wheel still zooms
       RIGHT: THREE.MOUSE.PAN,
     }
     // Zoom towards what is under the cursor, as the 2D canvas does.

@@ -113,7 +113,7 @@ Set:
 | Height (Y) | `150` |
 | Thickness (Z) | `12` |
 
-Under **Work Origin**, pick where X0 Y0 sits on the stock. The bottom-left corner is
+Open **Work Origin** and pick where X0 Y0 sits on the stock. The bottom-left corner is
 the default and is what most hobby machines are jogged to. Leave **Z Origin** on
 **Top of stock** — Z0 at the surface, cuts going negative, which is what you get when
 you zero the bit on the workpiece with a touch plate or a piece of paper.

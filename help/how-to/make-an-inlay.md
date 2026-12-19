@@ -9,11 +9,11 @@ hairline gap. An end mill as the finishing tool gives flat walls instead of slop
 
 1. Select your design.
 2. Under **CAM Operations**, click **Inlay**.
-3. Set **Roughing Tool (End Mill)** and **Finishing Tool** (your V-bit).
-4. Set **Inlay Depth** and **Glue Gap**.
-5. Under **Generate**, pick **Female**.
-6. If **Invert** appears, read the line under it. Make sure it names the right part as the
+3. Under **Half**, pick **Female (Socket)**.
+4. If **Invert** appears, read the note beside it. Make sure it names the right part as the
    plug.
+5. Set **Inlay Depth** and **Glue Gap**.
+6. Pick an end mill under **Clearing** and your V-bit under **Finishing**.
 7. Click **Generate Female Toolpath**.
 
 ![The Inlay form set to Female beside the word TEST, with the socket toolpaths filling the letters](../../docs/images/06-inlay-female.png)
@@ -21,8 +21,8 @@ hairline gap. An end mill as the finishing tool gives flat walls instead of slop
 ## Cut the plug
 
 1. Open **Inlay** again with the same design selected.
-2. Keep the **same Finishing Tool**.
-3. Under **Generate**, pick **Male**.
+2. Under **Half**, pick **Male (Plug)**.
+3. Keep the **same tool** under **Finishing**.
 4. Tick **Mirror** if the design has text or isn't symmetrical.
 5. Click **Generate Male Toolpath**.
 

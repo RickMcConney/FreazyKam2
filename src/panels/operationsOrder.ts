@@ -126,14 +126,20 @@ export function groupBySheet<C>(ops: AnyOperation[], cellOf: (op: AnyOperation) 
  * everything else keeps its order. The same array back when nothing is out of place.
  */
 export function clearingFirst(operations: AnyOperation[]): AnyOperation[] {
+  // Which half of a two-tool operation this is; null for anything else. A pocket with a
+  // finishing tool is ordered by the same rule: all its clearing, then all its finishing.
+  const half = (o: AnyOperation): 'clear' | 'finish' | null =>
+    o.type === 'vcarve' && o.clearing ? (o.clearPass ? 'clear' : 'finish')
+      : o.type === 'pocket' && o.finishing ? (o.finishHalf ? 'finish' : 'clear') : null
   const firstVbit = new Map<string, string>()      // batch → its first V-bit half
   const moved = new Map<string, AnyOperation[]>()  // that op's id → the clearing to go before it
   const movedIds = new Set<string>()
   for (const o of operations) {
-    if (o.type !== 'vcarve' || !o.clearing) continue
+    const which = half(o)
+    if (!which || !('pathId' in o)) continue
     const batch = o.batchId ?? `path:${o.pathId}`
     const first = firstVbit.get(batch)
-    if (!o.clearPass) { if (!first) firstVbit.set(batch, o.id); continue }
+    if (which === 'finish') { if (!first) firstVbit.set(batch, o.id); continue }
     if (!first) continue
     moved.set(first, [...(moved.get(first) ?? []), o])
     movedIds.add(o.id)

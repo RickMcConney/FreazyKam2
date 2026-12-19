@@ -1,6 +1,7 @@
 // ─── Photo V-Carve form ───────────────────────────────────────────────────────
-import { FormShell, ToolSelector, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, useSingleGenerate } from './shared'
+import { FormShell, ToolSection, defaultsFor, noteCls, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, useSingleGenerate } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
+import { ToolPicker } from './ToolPicker'
 import { useState, useEffect } from 'react'
 import { ICON } from '../../theme'
 import { AlertCircle } from 'lucide-react'
@@ -8,7 +9,7 @@ import { useToolStore } from '../../store/toolStore'
 import { type PhotoVCarveOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
 import { usePathsStore } from '../../store/pathsStore'
-import { useWorkpieceStore, fmtLen, lenValue } from '../../store/workpieceStore'
+import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { extractRectInfo } from '../../canvas/selectionUtils'
 import { grooveWidthMM, lineSpacingMM } from '../../cam/photoVcarve'
 import { includedAngleDeg } from '../../cam/geom'
@@ -113,6 +114,8 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
   const canGenerate = !!selectedTool && selectedTool.type === 'vbit' && !!selectedPath?.imageSrc
     && !generating && form.maxDepthMM > 0
 
+  const toDefault = defaultsFor<PhotoVCarveFormState>(form, photoVcarveFormDefaults(selectedTool, form.pathId), up)
+
   return (
     <FormShell title={editOp ? 'Edit Photo V-Carve' : 'New Photo V-Carve'} onClose={onClose}>
       {/* Source image */}
@@ -135,38 +138,9 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
         )}
         {rect && (
           <p className="text-label text-secondary mt-0.5">
-            {fmtLen(rect.widthMM, units, 1)} × {fmtLen(rect.heightMM, units, 1)} on the stock — resize it on the canvas
+            {fmtLen(rect.widthMM, units, 1)} × {fmtLen(rect.heightMM, units, 1)} on the stock
           </p>
         )}
-      </div>
-
-      <ToolSelector tools={vbits} value={form.toolId} onChange={(id) => up('toolId', id)} />
-      {selectedTool && selectedTool.type !== 'vbit' && (
-        <p className="text-label text-warn flex items-center gap-1">
-          <AlertCircle size={ICON.xs} /> Photo V-Carve requires a V-bit tool.
-        </p>
-      )}
-      {selectedTool?.type === 'vbit' && (
-        <p className="text-label text-secondary">
-          V-bit angle: {angleDeg}° (set on tool)
-        </p>
-      )}
-
-      <StartRow value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
-
-      {/* Raster angle — a slider over half a turn, same control as the pocket pass angle.
-          Lines have no direction of their own, so 180° is 0° again and the range covers
-          every distinct raster orientation. */}
-      <div>
-        <label htmlFor="photov-angle" className="block text-section uppercase text-tertiary mb-1">
-          Angle <span className="text-tertiary normal-case">{form.passAngleDeg}°</span>
-        </label>
-        <input id="photov-angle"
-          type="range" min={0} max={180} step={5}
-          value={form.passAngleDeg}
-          onChange={(e) => up('passAngleDeg', parseInt(e.target.value))}
-          className="w-full accent-tint-select-fg"
-        />
       </div>
 
       {/* Depth range — the greyscale maps onto this band */}
@@ -182,27 +156,6 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
             onChangeMM={(v) => up('maxDepthMM', v)} />
         </div>
       </div>
-      {/* Line spacing is not a setting — it IS the width of the deepest groove, so the
-          darkest lines just meet and nothing is cut twice. Shown, not editable: the depth
-          above is the resolution control, and this is what it bought. */}
-      <div>
-        <div className="block text-section uppercase text-tertiary mb-1">
-          Line Spacing <span className="text-tint-select-fg normal-case">(from depth)</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <div className="flex-1 h-[30px] flex items-center bg-app border border-default rounded-md px-2.5 font-mono text-[12px] text-tertiary min-w-0">
-            {lenValue(spacingMM, units)}
-          </div>
-          <span className="flex-shrink-0 text-label text-secondary select-none">{units}</span>
-          {lineCount > 0 && (
-            <span className="text-label text-secondary ml-1">({lineCount} lines)</span>
-          )}
-        </div>
-        <p className="text-label text-secondary mt-0.5">
-          Grooves run {fmtLen(grooveWidthMM(form.minDepthMM, angleDeg), units)}–{fmtLen(spacingMM, units)} wide, so a shallower
-          carve is a finer one. A deeper carve has more contrast and fewer, wider lines.
-        </p>
-      </div>
       {/* Reach from stock top: carving into a pocket floor adds that much to the total. */}
       {selectedTool && form.maxDepthMM - startZ.zMM > selectedTool.maxDepthMM && (
         <p className="text-label text-warn flex items-center gap-1">
@@ -210,6 +163,45 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
           Exceeds tool Max Z ({fmtLen(selectedTool.maxDepthMM, units)})
         </p>
       )}
+      <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
+
+      <ToolSection id="photov-tool" title="Tool" pickerId="photov-tool-pick"
+        picker={<>
+          <ToolPicker id="photov-tool-pick" tools={vbits} value={form.toolId} onChange={(id) => up('toolId', id)} />
+          {selectedTool && selectedTool.type !== 'vbit' && (
+            <p className="text-label text-warn flex items-center gap-1 mt-0.5">
+              <AlertCircle size={ICON.xs} /> Photo V-Carve requires a V-bit tool.
+            </p>
+          )}
+        </>}
+        values={selectedTool?.type !== 'vbit' ? [] : [
+          // Line spacing is not a setting — it IS the width of the deepest groove, so the
+          // darkest lines just meet and nothing is cut twice. Shown, not editable: the depth
+          // above is the resolution control, and this is what it bought.
+          { label: 'Spacing', value: fmtLen(spacingMM, units, 2) },
+          { label: 'Angle', value: `${form.passAngleDeg}°`, changed: toDefault('passAngleDeg', (v) => `${v}°`) },
+          ...(lineCount > 0 ? [{ label: 'Lines', value: String(lineCount) }] : []),
+        ]}>
+        <p className={noteCls}>
+          V-bit angle: {angleDeg}° (set on tool). The lines are spaced by the depth: grooves run
+          {' '}{fmtLen(grooveWidthMM(form.minDepthMM, angleDeg), units)}–{fmtLen(spacingMM, units)} wide, so a shallower
+          carve is a finer one. A deeper carve has more contrast and fewer, wider lines.
+        </p>
+        {/* Raster angle — a slider over half a turn, same control as the pocket pass angle.
+            Lines have no direction of their own, so 180° is 0° again and the range covers
+            every distinct raster orientation. */}
+        <div>
+          <label htmlFor="photov-angle" className="block text-section uppercase text-tertiary mb-1">
+            Angle <span className="text-tertiary normal-case">{form.passAngleDeg}°</span>
+          </label>
+          <input id="photov-angle"
+            type="range" min={0} max={180} step={5}
+            value={form.passAngleDeg}
+            onChange={(e) => up('passAngleDeg', parseInt(e.target.value))}
+            className="w-full accent-tint-select-fg"
+          />
+        </div>
+      </ToolSection>
 
       <FormError msg={errorMsg} />
       <GenerateBtn

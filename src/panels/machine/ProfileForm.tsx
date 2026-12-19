@@ -1,5 +1,7 @@
 // ─── Profile form ─────────────────────────────────────────────────────────────
-import { FormShell, ToolSelector, ToggleRow, DepthRow, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList } from './shared'
+import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, sizedFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList } from './shared'
+import { ToolPicker } from './ToolPicker'
+import InfoPopover from '../../components/InfoPopover'
 import { reviseBatch } from './reviseBatch'
 import { ProfileTabs } from './ProfileTabs'
 import { useRegionPicking } from './useRegionPicking'
@@ -43,6 +45,14 @@ interface ProfileFormState {
   bridgeMaxMM: number
   startFrom: StartFrom
 }
+
+const OPTIMIZE_HELP = `One operation for the whole sheet. The cuts are joined into as few continuous toolpaths as possible, carrying straight on through junctions so the machine need not slow for a corner, and the tool stays down in kerf already cut instead of lifting.
+
+Where two parts stand exactly one cutter apart (Nest with Shared Lines) the line between them is cut once. Corner rounding and the finishing pass are off.`
+
+const BRIDGE_HELP = `May cut straight across a gap between two parts, up to the distance set, when that joins two toolpaths and saves time. Never closer to a part than its own cut, never through a tab, never out into free stock.
+
+Waste a bridge cuts free is not held — use tape or clamps. Bridges show orange in the preview.`
 
 export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?: ProfileOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
@@ -241,132 +251,138 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     }, form)
   }
 
+  const fresh = profileFormDefaults(selectedTool, 0) as ProfileFormState
+  const toDefault = defaultsFor<ProfileFormState>(form, fresh, up)
+  const autoStepMM = useAutoStepDownMM(selectedTool, form.stepDownMM, form.depthMM)
+  const mm2 = (v: number) => fmtLen(v, units, 2)
+  const sized = sizedFor<ProfileFormState>(form, fresh, up)
+  const sided = form.side !== 'centerline'
+
   return (
     <FormShell title={editOp ? `Edit Profile${selectedPaths.length > 1 ? ` — ${selectedPaths.length} paths` : ''}` : 'New Profile'} onClose={onClose}>
       {selectedPaths.length === 0 && <NoPathBanner editing={!!editOp} />}
-      <ToolSelector tools={cutters} value={form.toolId} onChange={handleToolChange} />
       <ToggleRow label="Cut Side" options={['inside', 'outside', 'centerline'] as CutSide[]} value={form.side} onChange={changeSide} />
-      <StartRow value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
-      <DepthRow depthMM={form.depthMM} stepDownMM={form.stepDownMM}
-        onDepth={(v) => up('depthMM', v)} onStep={(v) => up('stepDownMM', v)}
-        stepManual={form.stepDownManual} onStepManual={(v) => up('stepDownManual', v)}
-        maxDepthMM={selectedTool?.maxDepthMM} tool={selectedTool} startZMM={startZ.zMM} />
-      {taperHint && (
-        <p className="text-label text-tertiary normal-case">{taperHint}</p>
-      )}
-      <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
-      <ProfileTabs paths={selectedPaths} ownOpIds={editBatch.map((o) => o.id)} />
-      {/* Hidden for centerline: there is no side for stock to be left on, and a field that
-          silently does nothing is worse than an absent one. */}
       {canShare && (
         <div>
-          <CheckRow id="profile-shared-lines" checked={form.sharedLines} onChange={(v) => up('sharedLines', v)}
-            label="Optimize Path" hint="one routed cut for all parts" />
+          <div className="flex items-center gap-1.5">
+            <CheckRow id="profile-shared-lines" checked={form.sharedLines} onChange={(v) => up('sharedLines', v)}
+              label="Optimize Path" />
+            <InfoPopover text={OPTIMIZE_HELP} />
+          </div>
           {form.sharedLines && (
-            <>
-              <p className="text-label text-secondary mt-0.5">
-                One operation for the whole sheet. The cuts are joined into as few continuous
-                toolpaths as possible, carrying straight on through junctions so the machine need
-                not slow for a corner, and the tool stays down in kerf already cut instead of
-                lifting. Where two parts stand exactly one cutter apart (Nest with Shared Lines)
-                the line between them is cut once. Corner rounding is off.
-              </p>
-              <div className="mt-1.5">
+            <div className="mt-1.5">
+              <div className="flex items-center gap-1.5">
                 <CheckRow id="profile-bridge-gaps" checked={form.bridgeGaps} onChange={(v) => up('bridgeGaps', v)}
-                  label="Bridge Gaps Through Waste" hint="joins toolpaths" />
-                {form.bridgeGaps && (
-                  <>
-                    <LengthInput id="profile-bridge-max" valueMM={form.bridgeMaxMM} minMM={1} maxMM={500} stepMM={1}
-                      onChangeMM={(v) => up('bridgeMaxMM', v)} />
-                    <p className="text-label text-secondary mt-0.5">
-                      May cut straight across a gap between two parts, up to {fmtLen(form.bridgeMaxMM, units)},
-                      when that joins two toolpaths and saves time. Never closer to a part than its own
-                      cut, never through a tab, never out into free stock. Waste a bridge cuts free is
-                      not held — use tape or clamps. Bridges show orange in the preview.
-                    </p>
-                  </>
-                )}
+                  label="Bridge Gaps Through Waste" />
+                <InfoPopover text={BRIDGE_HELP} />
               </div>
-            </>
+              {form.bridgeGaps && (
+                <LengthInput id="profile-bridge-max" valueMM={form.bridgeMaxMM} minMM={1} maxMM={500} stepMM={1}
+                  onChangeMM={(v) => up('bridgeMaxMM', v)} />
+              )}
+            </div>
           )}
         </div>
       )}
-      {form.side !== 'centerline' && (
-        <div>
-          <label htmlFor="profile-stock-allowance" className="block text-section uppercase text-tertiary mb-1">Stock Allowance</label>
-          <LengthInput id="profile-stock-allowance" valueMM={form.allowanceMM} minMM={-5} maxMM={5} stepMM={0.05}
-            onChangeMM={(v) => up('allowanceMM', v)} />
-          <p className="text-label text-secondary mt-0.5">
-            {allowanceHint}
-          </p>
-        </div>
-      )}
-      {/* Hidden for centerline (no wall to finish) and for Optimize Path, whose routed
-          network cuts each line once and has no finishing lap of its own. */}
-      {form.side !== 'centerline' && !sharing && (
-        <div>
-          <CheckRow id="profile-finish-pass" checked={form.finishPass} onChange={(v) => up('finishPass', v)}
-            label="Finishing Pass" hint="one last pass at full depth" />
-          {form.finishPass && (
-            <>
-              <LengthInput id="profile-finish-pass-mm" valueMM={form.finishPassMM} minMM={0.05} maxMM={3} stepMM={0.05}
-                onChangeMM={(v) => up('finishPassMM', v)} />
-              <p className="text-label text-secondary mt-0.5">
-                The depth passes stay {fmtLen(form.finishPassMM, units)} off the wall; one pass at full
-                depth then takes it off, so the wall is cut in a single light sweep with no step
-                lines. It runs after every depth pass, so a part is finished while its tabs still
-                hold it — without tabs, hold it down some other way.
-              </p>
-              <div className="mt-1.5">
-                <CheckRow id="profile-spring-pass" checked={form.springPass} onChange={(v) => up('springPass', v)}
-                  label="Spring Pass" hint="repeat it once" />
-              </div>
-            </>
-          )}
-        </div>
-      )}
-      {/* Also hidden for centerline: there is no part side to pull the path away from. */}
-      {form.side !== 'centerline' && !sharing && (
-        <div>
-          <CheckRow id="profile-round-corners" checked={form.roundCorners} onChange={(v) => up('roundCorners', v)}
-            label="Round Inside Corners" hint="so the machine need not stop" />
-          {form.roundCorners && (
-            <>
-              <LengthInput id="profile-corner-tolerance" valueMM={form.cornerToleranceMM} minMM={0.01} maxMM={2} stepMM={0.05}
-                onChangeMM={(v) => up('cornerToleranceMM', v)} />
-              <p className="text-label text-secondary mt-0.5">
-                The tool is round, so an inside corner already has its radius. Rounding the
-                path lets the machine keep its feed through the corner instead of braking
-                with the spindle running. It can leave up to {fmtLen(form.cornerToleranceMM, units)} in
-                the bottom of a corner, never cut into the part.
-              </p>
-            </>
-          )}
-        </div>
-      )}
-      <div>
-        <CheckRow id="profile-ramp-tabs" checked={form.rampTabs} onChange={(v) => up('rampTabs', v)}
-          label="Ramp Over Tabs" hint="so the machine need not stop" />
-        {form.rampTabs && (
-          <>
-            <label htmlFor="profile-tab-ramp-deg" className="block text-section uppercase text-tertiary mt-1">
-              Ramp Angle <span className="text-tertiary normal-case">{form.tabRampDeg}°</span>
-            </label>
-            <input id="profile-tab-ramp-deg" type="range" min={5} max={45} step={1} value={form.tabRampDeg}
-              onChange={(e) => up('tabRampDeg', parseInt(e.target.value))}
-              className="w-full accent-tint-select-fg" />
-            <p className="text-label text-secondary mt-0.5">
-              The tool climbs over each tab and back down while it keeps moving, instead of
-              stopping to lift straight up and drop. A ramp leaves a wedge of stock at each
-              tab's foot, about {fmtLen((units === 'in' ? 3.175 : 1) / Math.tan(form.tabRampDeg * Math.PI / 180), units)} long per 1{units === 'in' ? '/8"' : ' mm'} of
-              tab height; trim it off with the tab. Shallower runs faster: Z is usually the
-              slowest axis.
-            </p>
-          </>
+      <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)}
+        maxDepthMM={selectedTool?.maxDepthMM} startZMM={startZ.zMM} />
+      <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
+      <ToolSection id="profile-tool" title="Tool" pickerId="profile-tool-pick"
+        picker={<ToolPicker id="profile-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
+        values={!selectedTool ? [] : [
+          stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
+          { label: 'Ramp In', value: onOff(form.rampIn), changed: toDefault('rampIn', onOff) },
+          ...(sided ? [{ label: 'Allowance', value: mm2(form.allowanceMM), changed: toDefault('allowanceMM', mm2) }] : []),
+          sized('Tab Ramp', 'rampTabs', 'tabRampDeg', (v) => `${v}°`),
+          ...(sided && !sharing ? [
+            sized('Finishing', 'finishPass', 'finishPassMM', mm2),
+            ...(form.finishPass ? [{ label: 'Spring', value: onOff(form.springPass), changed: toDefault('springPass', onOff) }] : []),
+            sized('Corners', 'roundCorners', 'cornerToleranceMM', mm2),
+          ] : []),
+          directionValue(form.direction, toDefault('direction', capital)),
+        ]}>
+        {taperHint && <p className={noteCls}>{taperHint}</p>}
+        <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)}
+          autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
+        <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
+        {/* Hidden for centerline: there is no side for stock to be left on, and a field that
+            silently does nothing is worse than an absent one. */}
+        {sided && (
+          <div>
+            <label htmlFor="profile-stock-allowance" className="block text-section uppercase text-tertiary mb-1">Stock Allowance</label>
+            <LengthInput id="profile-stock-allowance" valueMM={form.allowanceMM} minMM={-5} maxMM={5} stepMM={0.05}
+              onChangeMM={(v) => up('allowanceMM', v)} />
+            <p className={`${noteCls} mt-0.5`}>{allowanceHint}</p>
+          </div>
         )}
-      </div>
-      <CheckRow id="profile-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
-        label="Ramp In" hint="2× dia, 50% feed" />
+        {/* Hidden for centerline (no wall to finish) and for Optimize Path, whose routed
+            network cuts each line once and has no finishing lap of its own. */}
+        {form.side !== 'centerline' && !sharing && (
+          <div>
+            <CheckRow id="profile-finish-pass" checked={form.finishPass} onChange={(v) => up('finishPass', v)}
+              label="Finishing Pass" hint="one last pass at full depth" />
+            {form.finishPass && (
+              <>
+                <LengthInput id="profile-finish-pass-mm" valueMM={form.finishPassMM} minMM={0.05} maxMM={3} stepMM={0.05}
+                  onChangeMM={(v) => up('finishPassMM', v)} />
+                <p className="text-label text-secondary mt-0.5">
+                  The depth passes stay {fmtLen(form.finishPassMM, units)} off the wall; one pass at full
+                  depth then takes it off, so the wall is cut in a single light sweep with no step
+                  lines. It runs after every depth pass, so a part is finished while its tabs still
+                  hold it — without tabs, hold it down some other way.
+                </p>
+                <div className="mt-1.5">
+                  <CheckRow id="profile-spring-pass" checked={form.springPass} onChange={(v) => up('springPass', v)}
+                    label="Spring Pass" hint="repeat it once" />
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        <CheckRow id="profile-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
+          label="Ramp In" hint="2× dia, 50% feed" />
+        {/* Also hidden for centerline: there is no part side to pull the path away from. */}
+        {form.side !== 'centerline' && !sharing && (
+          <div>
+            <CheckRow id="profile-round-corners" checked={form.roundCorners} onChange={(v) => up('roundCorners', v)}
+              label="Round Inside Corners" hint="so the machine need not stop" />
+            {form.roundCorners && (
+              <>
+                <LengthInput id="profile-corner-tolerance" valueMM={form.cornerToleranceMM} minMM={0.01} maxMM={2} stepMM={0.05}
+                  onChangeMM={(v) => up('cornerToleranceMM', v)} />
+                <p className="text-label text-secondary mt-0.5">
+                  The tool is round, so an inside corner already has its radius. Rounding the
+                  path lets the machine keep its feed through the corner instead of braking
+                  with the spindle running. It can leave up to {fmtLen(form.cornerToleranceMM, units)} in
+                  the bottom of a corner, never cut into the part.
+                </p>
+              </>
+            )}
+          </div>
+        )}
+        <div>
+          <CheckRow id="profile-ramp-tabs" checked={form.rampTabs} onChange={(v) => up('rampTabs', v)}
+            label="Ramp Over Tabs" hint="so the machine need not stop" />
+          {form.rampTabs && (
+            <>
+              <label htmlFor="profile-tab-ramp-deg" className="block text-section uppercase text-tertiary mt-1">
+                Ramp Angle <span className="text-tertiary normal-case">{form.tabRampDeg}°</span>
+              </label>
+              <input id="profile-tab-ramp-deg" type="range" min={5} max={45} step={1} value={form.tabRampDeg}
+                onChange={(e) => up('tabRampDeg', parseInt(e.target.value))}
+                className="w-full accent-tint-select-fg" />
+              <p className="text-label text-secondary mt-0.5">
+                The tool climbs over each tab and back down while it keeps moving, instead of
+                stopping to lift straight up and drop. A ramp leaves a wedge of stock at each
+                tab's foot, about {fmtLen((units === 'in' ? 3.175 : 1) / Math.tan(form.tabRampDeg * Math.PI / 180), units)} long per 1{units === 'in' ? '/8"' : ' mm'} of
+                tab height; trim it off with the tab. Shallower runs faster: Z is usually the
+                slowest axis.
+              </p>
+            </>
+          )}
+        </div>
+      </ToolSection>
+      <ProfileTabs paths={selectedPaths} ownOpIds={editBatch.map((o) => o.id)} />
       <FormNotice msg={skippedInner === 0
         ? skippedOpenMsg(skippedOpen, `an ${form.side} profile`)
         : `${skippedInner + skippedOpen} paths skipped (${skippedInner} inside other shapes${skippedOpen ? `, ${skippedOpen} open` : ''}) — `

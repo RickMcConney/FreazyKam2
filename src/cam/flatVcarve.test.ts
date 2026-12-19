@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { generateFlatVCarve, generateInlayFemale } from './inlay'
 import { generateVCarve } from './vcarve'
+import { LETTER_G } from './letterG.fixture'
 import { flattenPath } from './pathFlattener'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
@@ -216,16 +217,19 @@ describe('a V-carve whose V-bit clears the floor itself', () => {
     expect(Math.min(...vb.filter((s) => !s.rapid).map((s) => Math.hypot(s.x - S / 2, s.y - S / 2)))).toBeLessThan(0.2)
   })
 
-  it('clears from the middle out, so the walls are formed last with the floor beside them open', async () => {
+  it('clears from the middle out, so each wall is formed after the floor beside it is open', async () => {
     const vb = await generateFlatVCarve(OUTER, null, VB, { ...P, vFloorStepMM: step }, 'vbit')
     const hw = D * TAN
     const fromWall = (s: MotionSegment) => Math.min(s.x, W - s.x, s.y, H - s.y, Math.hypot(s.x - CX, s.y - CY) - IR)
-    const cuts = vb.filter((s) => !s.rapid)
-    const firstOnWall = cuts.findIndex((s) => fromWall(s) < hw + 0.02)
-    // A spur up into a corner starts 0.3 mm in, on floor already cut.
-    const lastInside = cuts.reduce((m, s, i) => (fromWall(s) > hw + 3 * step ? i : m), -1)
-    expect(lastInside).toBeGreaterThan(0)
-    expect(firstOnWall).toBeGreaterThan(lastInside)
+    const cuts = vb.filter((s) => !s.rapid && s.z < 0)
+    // No floor a few loops in from a wall is cut after the wall beside it — beside meaning
+    // close enough that the two cuts overlap.
+    const wall = cuts.map((s, i) => ({ s, i })).filter(({ s }) => fromWall(s) < hw + 0.02)
+    const inside = cuts.map((s, i) => ({ s, i })).filter(({ s }) => fromWall(s) > hw + 3 * step)
+    expect(wall.length).toBeGreaterThan(0)
+    let late = 0
+    for (const f of inside) if (wall.some((w) => w.i < f.i && Math.hypot(w.s.x - f.s.x, w.s.y - f.s.y) < hw)) late++
+    expect(late).toBe(0)
     // And outward all the way: the floor's middle is cut before the loop beside the wall.
     const deepest = cuts.findIndex((s) => fromWall(s) > 4.5)
     expect(deepest).toBeGreaterThanOrEqual(0)
@@ -234,6 +238,55 @@ describe('a V-carve whose V-bit clears the floor itself', () => {
 
   it('gives the end mill nothing to do', async () => {
     expect(await generateFlatVCarve(OUTER, null, VB, P, 'endmill')).toEqual([])
+  })
+})
+
+describe('the end mill on a stroke only a little wider than it', () => {
+  // A 3.3 mm wide C, 270° round, carved 1 mm deep: its floor is 2.15 mm wide, so the 2 mm end
+  // mill's is a thin loop, out along one side of the stroke and back along the other. Begun
+  // anywhere but an end, the stroke is swept three times. Turned so that the loop's first vertex
+  // as Clipper lists it is near the middle of the stroke (19.9 mm from an end, unfixed).
+  const C = 'M -6.6500 11.5181 L -7.2437 11.1543 L -7.8175 10.7599 L -8.3700 10.3360 L -8.8994 9.8838 L -9.4045 9.4045 L -9.8838 8.8994 L -10.3360 8.3700 L -10.7599 7.8175 L -11.1543 7.2437 L -11.5181 6.6500 L -11.8504 6.0381 L -12.1502 5.4096 L -12.4166 4.7663 L -12.6491 4.1099 L -12.8468 3.4423 L -13.0094 2.7652 L -13.1363 2.0806 L -13.2271 1.3902 L -13.2818 0.6961 L -13.3000 0.0000 L -13.2818 -0.6961 L -13.2271 -1.3902 L -13.1363 -2.0806 L -13.0094 -2.7652 L -12.8468 -3.4423 L -12.6491 -4.1099 L -12.4166 -4.7663 L -12.1502 -5.4096 L -11.8504 -6.0381 L -11.5181 -6.6500 L -11.1543 -7.2437 L -10.7599 -7.8175 L -10.3360 -8.3700 L -9.8838 -8.8994 L -9.4045 -9.4045 L -8.8994 -9.8838 L -8.3700 -10.3360 L -7.8175 -10.7599 L -7.2437 -11.1543 L -6.6500 -11.5181 L -6.0381 -11.8504 L -5.4096 -12.1502 L -4.7663 -12.4166 L -4.1099 -12.6491 L -3.4423 -12.8468 L -2.7652 -13.0094 L -2.0806 -13.1363 L -1.3902 -13.2271 L -0.6961 -13.2818 L -0.0000 -13.3000 L 0.6961 -13.2818 L 1.3902 -13.2271 L 2.0806 -13.1363 L 2.7652 -13.0094 L 3.4423 -12.8468 L 4.1099 -12.6491 L 4.7663 -12.4166 L 5.4096 -12.1502 L 6.0381 -11.8504 L 6.6500 -11.5181 L 7.2437 -11.1543 L 7.8175 -10.7599 L 8.3700 -10.3360 L 8.8994 -9.8838 L 9.4045 -9.4045 L 9.8838 -8.8994 L 10.3360 -8.3700 L 10.7599 -7.8175 L 11.1543 -7.2437 L 11.5181 -6.6500 L 11.8504 -6.0381 L 12.1502 -5.4096 L 12.4166 -4.7663 L 12.6491 -4.1099 L 12.8468 -3.4423 L 13.0094 -2.7652 L 13.1363 -2.0806 L 13.2271 -1.3902 L 13.2818 -0.6961 L 13.3000 -0.0000 L 13.2818 0.6961 L 13.2271 1.3902 L 13.1363 2.0806 L 13.0094 2.7652 L 12.8468 3.4423 L 12.6491 4.1099 L 12.4166 4.7663 L 12.1502 5.4096 L 11.8504 6.0381 L 11.5181 6.6500 L 8.6603 5.0000 L 8.9101 4.5399 L 9.1355 4.0674 L 9.3358 3.5837 L 9.5106 3.0902 L 9.6593 2.5882 L 9.7815 2.0791 L 9.8769 1.5643 L 9.9452 1.0453 L 9.9863 0.5234 L 10.0000 -0.0000 L 9.9863 -0.5234 L 9.9452 -1.0453 L 9.8769 -1.5643 L 9.7815 -2.0791 L 9.6593 -2.5882 L 9.5106 -3.0902 L 9.3358 -3.5837 L 9.1355 -4.0674 L 8.9101 -4.5399 L 8.6603 -5.0000 L 8.3867 -5.4464 L 8.0902 -5.8779 L 7.7715 -6.2932 L 7.4314 -6.6913 L 7.0711 -7.0711 L 6.6913 -7.4314 L 6.2932 -7.7715 L 5.8779 -8.0902 L 5.4464 -8.3867 L 5.0000 -8.6603 L 4.5399 -8.9101 L 4.0674 -9.1355 L 3.5837 -9.3358 L 3.0902 -9.5106 L 2.5882 -9.6593 L 2.0791 -9.7815 L 1.5643 -9.8769 L 1.0453 -9.9452 L 0.5234 -9.9863 L -0.0000 -10.0000 L -0.5234 -9.9863 L -1.0453 -9.9452 L -1.5643 -9.8769 L -2.0791 -9.7815 L -2.5882 -9.6593 L -3.0902 -9.5106 L -3.5837 -9.3358 L -4.0674 -9.1355 L -4.5399 -8.9101 L -5.0000 -8.6603 L -5.4464 -8.3867 L -5.8779 -8.0902 L -6.2932 -7.7715 L -6.6913 -7.4314 L -7.0711 -7.0711 L -7.4314 -6.6913 L -7.7715 -6.2932 L -8.0902 -5.8779 L -8.3867 -5.4464 L -8.6603 -5.0000 L -8.9101 -4.5399 L -9.1355 -4.0674 L -9.3358 -3.5837 L -9.5106 -3.0902 L -9.6593 -2.5882 L -9.7815 -2.0791 L -9.8769 -1.5643 L -9.9452 -1.0453 L -9.9863 -0.5234 L -10.0000 0.0000 L -9.9863 0.5234 L -9.9452 1.0453 L -9.8769 1.5643 L -9.7815 2.0791 L -9.6593 2.5882 L -9.5106 3.0902 L -9.3358 3.5837 L -9.1355 4.0674 L -8.9101 4.5399 L -8.6603 5.0000 L -8.3867 5.4464 L -8.0902 5.8779 L -7.7715 6.2932 L -7.4314 6.6913 L -7.0711 7.0711 L -6.6913 7.4314 L -6.2932 7.7715 L -5.8779 8.0902 L -5.4464 8.3867 L -5.0000 8.6603 Z'
+  const ENDS: [number, number][] = [[-5.825,10.089], [10.089,5.825]]
+  it('goes in at an end of the stroke, so it is cut out and back without retracing it', async () => {
+    const segs = await generateFlatVCarve(C, { ...EM, diameterMM: 2 }, VB,
+      { angleDeg: 60, maxDepthMM: 1, islandDs: [], stepDownMM: 1, stepoverPercent: 40, rampIn: true, safeHeightMM: 5, floorStrategy: 'auto' }, 'endmill')
+    // One ring: it goes into the stock once.
+    expect(segs.filter((s, i) => i > 0 && !s.rapid && segs[i - 1].rapid).length).toBe(1)
+    // Where the entry reaches full depth: within a few millimetres of one of the stroke's ends.
+    const down = segs.find((s) => !s.rapid && s.z <= -1 + 1e-6)!
+    const toEnd = Math.min(...ENDS.map(([x, y]) => Math.hypot(down.x - x, down.y - y)))
+    expect(toEnd).toBeLessThan(3)
+  })
+
+  // Lifts to safe height: three levels of 0.35 mm.
+  const retracts = (segs: MotionSegment[]) => segs.filter((s, i) => i > 0 && s.rapid && s.z >= 5 - 1e-9 && !segs[i - 1].rapid).length
+  const cut = (d: string, floorStrategy: 'contour' | 'raster') => generateFlatVCarve(d, { ...EM, diameterMM: 2 }, VB,
+    { angleDeg: 60, maxDepthMM: 1, islandDs: [], stepDownMM: 0.35, stepoverPercent: 40, rampIn: true, safeHeightMM: 5, floorStrategy }, 'endmill')
+
+  it('steps down its ring without lifting between levels', async () => {
+    // Up once, at the end: each level goes on from where the one above ended on the same ring.
+    expect(retracts(await cut(C, 'contour'))).toBe(1)
+  })
+
+  it('cuts each separate ring to full depth before the next: one lift per ring, not per level', async () => {
+    // Two bars joined by a neck the floor does not reach: two thin rings, no fill between them.
+    const BARS = 'M 0 0 L 20 0 L 20 1.15 L 24 1.15 L 24 0 L 44 0 L 44 3.3 L 24 3.3 L 24 2.15 L 20 2.15 L 20 3.3 L 0 3.3 Z'
+    expect(retracts(await cut(BARS, 'contour'))).toBe(2)
+  })
+
+  it('steps from a raster row onto the wall ring where the row ends on it, on a real G: two lifts a level at most', async () => {
+    // Its rows end ON the curved limit the wall ring follows, and the straight move onto the ring
+    // failed the travel test by the microns its polygon's chords stray past that limit (9 lifts).
+    const segs = await generateFlatVCarve(LETTER_G, { ...EM, diameterMM: 3.175 }, VB,
+      { angleDeg: 60, maxDepthMM: 2.5, islandDs: [], stepDownMM: 0.9, stepoverPercent: 40, rampIn: true, safeHeightMM: 5, floorStrategy: 'raster' }, 'endmill')
+    expect(retracts(segs)).toBeLessThanOrEqual(6)
+  })
+
+  it('rasters the curved stroke without lifting between its rows: once a level at most', async () => {
+    // The rows are short chords across the bend; the straight hop between two row ends leaves
+    // the floor on the inside of it, so the hop follows the wall ring instead (30 lifts before).
+    expect(retracts(await cut(C, 'raster'))).toBeLessThanOrEqual(3)
   })
 })
 

@@ -34,7 +34,11 @@ neither of which a flat cutter can produce.*
 tool bottoming out in the widest parts of a broad shape. If your letters come out looking
 flat-bottomed and blunt, that limit is what you're hitting.
 
-The form tells you the consequence of the number you typed — *"cuts at most 4.00 mm wide
+Below Max Depth the V-bit's box comes first. An optional clearing end mill has its box after it,
+titled *Clearing — cuts first*: it runs before the V-bit even though it is listed after it. Each box lists its settings under the
+tool, with the ones you have changed in blue; click the list to edit them and read what they do.
+
+The V-bit's settings tell you the consequence of the depth you typed — *"cuts at most 4.00 mm wide
 at full depth"* for a 90° bit at 2 mm. That is the width-to-depth law stated for your
 tool, and it is worth reading before you commit: if the widest part of your lettering is
 narrower than that figure, nothing in the job will ever reach Max Depth at all.
@@ -52,6 +56,12 @@ mill keeps its own.
 **Finishing Pass** (off by default) stops the carve a little short of its depth, then runs the
 whole shape once more at full size, so the walls you see come from one light cut. The form says
 how much that leaves on the walls.
+
+With a clearing tool, the V-bit clears whatever is left of the floor first, then cuts each wall
+in one continuous pass: round the shape at the floor, up into each sharp point and back down
+the same groove as it passes it, and on. It goes down once and comes up once per wall, at a
+plain stretch rather than a point, so no re-entry lands on the finished edge. With Step Down
+on, every pass does the same.
 
 Holes and counters work without being declared. The bowl of an *o*, the triangle in an
 *A*, an island inside a shape — the app reads them off the geometry, the same as a
@@ -146,12 +156,13 @@ You generate the two halves **separately**, from the same drawing:
 | | Cuts |
 |---|---|
 | **Female** | The socket — a pocket for the bulk, then V-carved walls |
-| **Male** | The plug — a V-carved bevel, then a profile cutout |
+| **Male** | The plug — the wood round it cleared, a V-carved bevel, then a profile cutout |
 
 | Field | What it does |
 |---|---|
-| **Roughing tool** | End mill that clears the bulk |
-| **Finishing Tool** | V-bit or taper for sloped walls, an end mill for flat ones, or *None — roughing only* — **the same on both halves** |
+| **Half** | Female or Male |
+| **Clearing** | End mill that clears the bulk |
+| **Finishing** | V-bit or taper for sloped walls, an end mill for flat ones, or *None — clearing tool only* — **the same on both halves** |
 | **Inlay depth** | How deep the socket goes |
 | **Glue gap** | Air left under the plug |
 | **Clearance** | Slack around the plug so it isn't a press fit |
@@ -160,11 +171,13 @@ You generate the two halves **separately**, from the same drawing:
 
 ![The New Inlay form set to Female beside the word TEST in a serif font: 1/8 inch end mill roughing, 60° V-bit finishing, 1 mm deep, with the socket toolpaths filling the letters](images/06-inlay-female.png)
 
-*The socket half of a lettering inlay. The amber note under **V-Bit Floor Step** is the
+*The socket half of a lettering inlay. The amber note under **Glue Gap** is the
 form checking its own numbers: here the ridges the V-bit leaves in the corners are taller
 than the glue gap, so the plug may sit on them.*
 
 <!-- FULL APP · 1600 px wide. -->
+
+Both halves clear first and then cut the walls, so the V-bit has only the wall left to cut.
 
 **Lettering is cut by size.** Small text, whose strokes the V-bit spans from edge to edge at
 the inlay depth, is V-carved straight into a socket of exactly the strokes' shape. Large

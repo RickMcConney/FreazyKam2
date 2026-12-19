@@ -115,7 +115,30 @@ export interface ProfileOperation extends BaseOperation {
   bridgeMaxMM?: number
 }
 
+/** A POCKET FINISHED IN A SECOND STAGE (cam/pocket/finish), with a tool and stepover of its own. */
+export interface PocketFinishing {
+  /** The finishing tool — which may be the clearing tool again — and the clearing half's. */
+  toolId: string
+  clearToolId: string
+  /** What the clearing half leaves on the walls. */
+  wallStockMM: number
+  /** Go over the whole floor too, taking off `floorStockMM`. Off: corners and walls only. */
+  floor: boolean
+  floorStockMM: number
+  /** The pattern on the floor; corners are always cut in rings. */
+  strategy: 'raster' | 'contour' | 'morph' | 'adaptive' | 'hybrid'
+  stepDownMM: number
+  stepDownManual?: boolean
+  stepoverPercent: number
+  springPass?: boolean
+}
+
 export interface PocketOperation extends BaseOperation {
+  /** Each boundary is then TWO operations in one batch — the clearing one, cut first, and the
+   *  one marked `finishHalf` (toolId = the finishing tool) — both carrying this same object.
+   *  Every other field is the clearing half's, on both. Absent = an ordinary one-tool pocket. */
+  finishing?: PocketFinishing
+  finishHalf?: boolean
   type: 'pocket'
   pathId: string
   islandIds: string[]
@@ -215,6 +238,25 @@ export interface VCarveClearing {
 /** A flat-bottomed V-carve whose V-bit clears the floor itself: one op, no tool change. */
 export function clearsWithVbit(op: VCarveOperation): boolean {
   return !!op.clearing && !op.clearPass && op.clearing.toolId === op.clearing.vbitToolId
+}
+
+/** The other half of a pocket with a finishing tool: same batch, same boundary. */
+export function pocketPartner(op: PocketOperation, operations: AnyOperation[]): PocketOperation | undefined {
+  if (!op.finishing) return undefined
+  return operations.find((o): o is PocketOperation => o.type === 'pocket' && o.id !== op.id
+    && o.pathId === op.pathId && o.batchId === op.batchId && !!o.finishing && !!o.finishHalf !== !!op.finishHalf)
+}
+
+/** The half of a two-tool operation its form is NOT about: a pocket's finishing, a V-carve's
+ *  clearing. It is the same cut to the user, so it is neither counted nor edited on its own. */
+export const isSecondHalf = (op: AnyOperation): boolean =>
+  (op.type === 'pocket' && !!op.finishHalf) || (op.type === 'vcarve' && !!op.clearPass)
+
+/** The operation a form opens on when `op`'s row is clicked: its main half. The form goes on
+ *  existing when the other one is switched off and deleted, which it could not from that one. */
+export function formOpOf(op: AnyOperation, operations: AnyOperation[]): AnyOperation {
+  if (!isSecondHalf(op)) return op
+  return (op.type === 'pocket' ? pocketPartner(op, operations) : op.type === 'vcarve' ? vcarvePartner(op, operations) : undefined) ?? op
 }
 
 /** The other half of a flat-bottomed V-carve: same batch, same boundary, other phase. */
@@ -451,6 +493,12 @@ interface ToolpathState {
  * a pair that is empty on both sides has cut nothing and is still worth a warning.
  */
 export function nothingToCut(op: AnyOperation, operations: AnyOperation[]): boolean {
+  // A pocket its clearing tool does not fit in: the finishing tool cuts all of it.
+  if (op.type === 'pocket') {
+    if (!op.finishing || op.finishHalf || op.status !== 'done' || op.segments.length > 0) return false
+    const partner = pocketPartner(op, operations)
+    return !!partner && partner.status === 'done' && partner.segments.length > 0
+  }
   // A flat-bottomed V-carve of a shape too narrow for any floor: the V-bit cuts all of it.
   if (op.type === 'vcarve') {
     if (!op.clearPass || op.status !== 'done' || op.segments.length > 0) return false

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { savedProfileFor, profileSaveKeys, PROFILE_KEY, profileSideKey, profile3dSettingsOf, profile3dOpFields, profile3dFormDefaults } from './opDefaults'
+import { savedProfileFor, profileSaveKeys, PROFILE_KEY, profileSideKey, profile3dSettingsOf, profile3dOpFields, profile3dFormDefaults, profileFormDefaults, pocketFormDefaults, vcarveFormDefaults, trochoidalFormDefaults, inlayFormDefaults } from './opDefaults'
 import type { Profile3dOperation } from '../../store/toolpathStore'
 import type { ImportedPath } from '../../store/pathsStore'
 import type { Tool } from '../../store/toolStore'
@@ -13,6 +13,16 @@ const cutOut = { side: 'outside' as CutSide, toolId: 'endmill-3', depthMM: 6 }
 
 /** A store holding exactly `saved`, as `formDefaultsStore.load` reads it. */
 const loader = (saved: Record<string, Record<string, unknown>>) => (key: string) => saved[key] ?? null
+
+describe('Ramp In', () => {
+  it('is on for every new operation that has it, so no tool plunges unless asked to', () => {
+    const tool = { id: 't', name: 'T', type: 'endmill', diameterMM: 6, maxDepthMM: 20 } as Tool
+    expect([
+      profileFormDefaults(tool, 12), pocketFormDefaults(tool, 12), trochoidalFormDefaults(tool, 12),
+      vcarveFormDefaults(tool, 12, tool), inlayFormDefaults(tool, tool), profile3dFormDefaults(tool, 12, ''),
+    ].map((d) => d.rampIn)).toEqual([true, true, true, true, true, true])
+  })
+})
 
 describe('a profile\'s saved settings are kept per cut side (savedProfileFor)', () => {
   it('has nothing to offer before any profile has been generated', () => {

@@ -5,10 +5,10 @@ import {
   RulerDimensionLine, Webhook, Package, Columns3, FlipHorizontal2, Link2,
 } from 'lucide-react'
 import { linkedOriginalOf } from '../tools/duplicateFollow'
-import { TabsIcon, AlongPathIcon } from './pathToolIcons'
+import { TabsIcon, AlongPathIcon, WeldIcon } from './pathToolIcons'
 import { SignIcon, SlotIcon, BoardIcon, EscapementIcon, FingerJointIcon, DovetailIcon, BowtieIcon } from './draw/shapeIcons'
 import { usePathsStore, clearCorners, outerGroupOf, type ImportedPath } from '../store/pathsStore'
-import { useToolpathStore, pathIdsOf, type AnyOperation } from '../store/toolpathStore'
+import { useToolpathStore, pathIdsOf, isSecondHalf, type AnyOperation } from '../store/toolpathStore'
 import { useTabStore, type Tab } from '../store/tabStore'
 import { useConstraintsStore } from '../store/constraintsStore'
 import { constraintChains, constraintName, bodyKeyOf, type Constraint } from '../store/constraints'
@@ -118,6 +118,7 @@ export function pathVisual(p: ImportedPath): { label: string; Icon: ChipIcon; co
     }
   }
   if (p.imageSrc) return { label: p.name, Icon: ImageIcon }
+  if (p.weldBatch) return { label: p.name, Icon: WeldIcon }
   if (p.groupName) return { label: p.groupName, Icon: Import }
   if (p.id.startsWith('pen')) return { label: p.name, Icon: PenTool }
   return { label: p.name, Icon: Shapes }
@@ -315,6 +316,20 @@ export function buildChips(
       for (const m of members) out.push(...attachedChips(m, tabChips, paths))
       continue
     }
+    // ONE CHIP PER WELD, however many shapes it closed (ImportedPath.weldBatch). A shape
+    // since grouped, or folded into a pattern as its original, is on that chip instead.
+    if (p.weldBatch && !p.groupId && !defGroupId(p) && !foldedInto.has(p.id)) {
+      const key = `weld:${p.weldBatch}`
+      if (seenDef.has(key)) continue
+      const members = paths.filter((q) => q.weldBatch === p.weldBatch && !q.groupId && !defGroupId(q)
+        && !foldedInto.has(q.id) && !outerGroupOf(q) && !q.copyBatch && !jobPathIds.has(q.id))
+      if (members.length > 1) {
+        seenDef.add(key)
+        out.push({ key, ...pathVisual(p), label: `Weld ×${members.length}`, family: 'path', pathIds: members.map((m) => m.id) })
+        for (const m of members) out.push(...attachedChips(m, tabChips, paths))
+        continue
+      }
+    }
     if (p.groupId) {
       if (seenGroup.has(p.groupId)) continue
       seenGroup.add(p.groupId)
@@ -422,9 +437,11 @@ export function buildChips(
     if (seenBatch.has(batchKey)) continue
     seenBatch.add(batchKey)
     const members = ops.filter((o) => o.batchId === op.batchId && o.type === op.type)
+    // A two-tool cut is two operations and one thing: two pockets, finished, are "Pocket ×2".
+    const cuts = members.filter((o) => !isSecondHalf(o))
     out.push({
       key: `batch:${batchKey}`,
-      label: members.length === 1 ? op.name : `${OP_TYPE_NAMES[op.type] ?? op.type} ×${members.length}`,
+      label: cuts.length <= 1 ? (cuts[0] ?? op).name : `${OP_TYPE_NAMES[op.type] ?? op.type} ×${cuts.length}`,
       Icon: OP_ICONS[op.type] ?? Wrench,
       color: OP_TYPE_COLORS[op.type], family: 'op', pathIds: [],
       opIds: members.map((o) => o.id),

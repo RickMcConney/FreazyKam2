@@ -88,11 +88,14 @@ const copyId = (t: Tool) =>
 // ending in `ToolId` (an inlay's pocket and V-bit tools, profile3d's roughing tool).
 const isToolField = (key: string) => key === 'toolId' || key.endsWith('ToolId')
 
-// A flat-bottomed V-carve names both its tools one level down, in `clearing`.
-const clearingOf = (op: AnyOperation) => (op.type === 'vcarve' ? op.clearing : undefined)
+// A two-tool operation names both its tools one level down: a flat-bottomed V-carve in
+// `clearing`, a pocket with a finishing tool in `finishing`.
+const nestedTools = (op: AnyOperation): [string, Record<string, unknown>] | null =>
+  op.type === 'vcarve' && op.clearing ? ['clearing', { ...op.clearing }]
+    : op.type === 'pocket' && op.finishing ? ['finishing', { ...op.finishing }] : null
 
 export function toolIdsOf(op: AnyOperation): string[] {
-  return [...Object.entries(op), ...Object.entries(clearingOf(op) ?? {})]
+  return [...Object.entries(op), ...Object.entries(nestedTools(op)?.[1] ?? {})]
     .filter(([k, v]) => isToolField(k) && typeof v === 'string')
     .map(([, v]) => v as string)
 }
@@ -103,14 +106,14 @@ function remapToolIds(op: AnyOperation, remap: Map<string, string>): AnyOperatio
   for (const [k, v] of Object.entries(op)) {
     if (isToolField(k) && typeof v === 'string' && remap.has(v)) { out[k] = remap.get(v); changed = true }
   }
-  const clearing = clearingOf(op)
-  if (clearing && (remap.has(clearing.toolId) || remap.has(clearing.vbitToolId))) {
-    out.clearing = {
-      ...clearing,
-      toolId: remap.get(clearing.toolId) ?? clearing.toolId,
-      vbitToolId: remap.get(clearing.vbitToolId) ?? clearing.vbitToolId,
+  const nested = nestedTools(op)
+  if (nested) {
+    const [field, tools] = nested
+    let moved = false
+    for (const [k, v] of Object.entries(tools)) {
+      if (isToolField(k) && typeof v === 'string' && remap.has(v)) { tools[k] = remap.get(v); moved = true }
     }
-    changed = true
+    if (moved) { out[field] = tools; changed = true }
   }
   // A saved toolpath names its tool change by id too; left alone, the G-code would
   // announce the library's tool while cutting with the file's.

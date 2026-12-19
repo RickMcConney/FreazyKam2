@@ -16,8 +16,9 @@
 // config while the escapement tool is active. That also means it survives placing
 // a shape — the selection takes over from the tool config with nothing to wire up.
 
+import CloseButton from '../components/CloseButton'
 import { useEffect } from 'react'
-import { X, GripHorizontal } from 'lucide-react'
+import { GripHorizontal } from 'lucide-react'
 import { ICON } from '../theme'
 import { useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -97,13 +98,7 @@ export default function EscapementInfoPanel() {
       >
         <GripHorizontal size={ICON.sm} className="text-secondary" />
         <span className="flex-1 text-body font-semibold text-secondary">Escapement</span>
-        <button
-          onClick={() => setOpen(false)}
-          title="Close"
-          className="text-secondary hover:text-secondary transition-colors"
-        >
-          <X size={ICON.sm} />
-        </button>
+        <CloseButton onClick={() => setOpen(false)} />
       </div>
 
       <div className="px-3 py-2 max-h-[60vh] overflow-y-auto space-y-1 text-body leading-relaxed">

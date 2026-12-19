@@ -28,7 +28,7 @@ const EPS = 1e-6
  * above the path: the shallow ends of a carve are at size after the first, and running them
  * again would be air.
  */
-export function inDepthPasses(segs: MotionSegment[], passes: DepthPasses | undefined, surfaceZ: number, safeZ: number): MotionSegment[] {
+export function inDepthPasses(segs: MotionSegment[], passes: DepthPasses | undefined, surfaceZ: number, safeZ: number, stayDown = false): MotionSegment[] {
   const step = Math.max(0, passes?.stepDownMM ?? 0)
   const finish = Math.max(0, passes?.finishMM ?? 0)
   if (!(step > 0) && !(finish > 0)) return segs
@@ -42,7 +42,7 @@ export function inDepthPasses(segs: MotionSegment[], passes: DepthPasses | undef
     // Raised by the finishing allowance, the shallow ends stand above the surface: air.
     let above = finish > 0 ? surfaceZ : Infinity
     for (const level of levels) {
-      emitPass(runsBelow(path, above, level), above, safeZ, out)
+      emitPass(runsBelow(path, above, level), above, safeZ, out, stayDown)
       above = level
     }
   }
@@ -101,7 +101,9 @@ function runsBelow(path: Pt[], above: number, level: number): Run[] {
   return runs
 }
 
-function emitPass(runs: Run[], above: number, safeZ: number, out: MotionSegment[]) {
+/** stayDown: follow every stretch already at size rather than lift over a long one — a flat
+ *  V-carve's wall is one pass at every depth, so no re-entry lands on the finished edge. */
+function emitPass(runs: Run[], above: number, safeZ: number, out: MotionSegment[], stayDown: boolean) {
   let last: Pt | null = null
   const lift = () => { if (last) out.push({ x: last.x, y: last.y, z: safeZ, rapid: true }); last = null }
   runs.forEach((run, i) => {
@@ -112,7 +114,7 @@ function emitPass(runs: Run[], above: number, safeZ: number, out: MotionSegment[
       // Out to a corner and back, all of it cut already: the tool is where it has to be.
       if (Math.hypot(a.x - b.x, a.y - b.y) < 0.01 && Math.abs(a.z - b.z) < 0.01) return
       // Short: stay down and follow the groove. Long: lift over it.
-      if (run.lengthMM <= 2 * (safeZ - above)) for (const p of run.pts.slice(1)) { out.push({ ...p, rapid: false }); last = p }
+      if (stayDown || run.lengthMM <= 2 * (safeZ - above)) for (const p of run.pts.slice(1)) { out.push({ ...p, rapid: false }); last = p }
       else lift()
       return
     }

@@ -93,7 +93,7 @@ const FEATURES = [
   },
   {
     title: 'Path tools',
-    desc: 'Under CAM Operations, the Path Tools row reshapes geometry rather than cutting it: Boolean (union, intersect, subtract), Offset (a rectangle, rounded rect, sign, circle, ellipse, polygon, star, heart, slot or shield stays that shape with new parameters; any other outline is offset exactly, or with Keep shape scaled to an average gap), Pattern (linear or circular array), Tabs (holding tabs), Corners (round, chamfer, dogbone) and Duplicate (copies of the selection follow the mouse and each click places one, snapping corner to corner and edge to edge so copies butt together; Esc to finish, or Ctrl+D).',
+    desc: 'Under CAM Operations, the Path Tools row reshapes geometry rather than cutting it: Boolean (union, intersect, subtract), Weld (joins the ends of open paths into closed shapes), Offset (a rectangle, rounded rect, sign, circle, ellipse, polygon, star, heart, slot or shield stays that shape with new parameters; any other outline is offset exactly, or with Keep shape scaled to an average gap), Pattern (linear or circular array), Tabs (holding tabs), Corners (round, chamfer, dogbone) and Duplicate (copies of the selection follow the mouse and each click places one, snapping corner to corner and edge to edge so copies butt together; Esc to finish, or Ctrl+D).',
   },
   {
     title: 'Objects strip',

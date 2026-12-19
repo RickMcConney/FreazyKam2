@@ -160,6 +160,7 @@ export function copyPaths(
       sourceElement: reissue(p.sourceElement, 'srcel'),
       // One click's copies are one chip; a copy never joins the click that made its original.
       copyBatch: opts.copyBatch,
+      weldBatch: undefined,
       definition: undefined,
       // A DUPLICATE follows its original (tools/duplicateFollow) — every path the click
       // copies, a boolean's hidden operands included, so the link does not depend on

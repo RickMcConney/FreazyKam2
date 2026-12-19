@@ -51,11 +51,12 @@ export type PocketNote = GenNote
 
 // ─── Public API ────────────────────────────────────────────────────────────────
 
-export function generatePocket(
-  boundaryD: string,
-  tool: Tool,
-  params: PocketParams,
-): MotionSegment[] {
+/** A pocket's areas as drawn: each outline with the holes its own path cuts in it, and every
+ *  selected island, all moved by `allowance` (positive leaves stock on every wall). */
+export function resolvePocketRegions(boundaryD: string, islandDs: string[], allowance: number): {
+  regions: { outer: Pt2[]; holes: Pt2[][] }[]
+  islands: Pt2[][]
+} {
   const flat = flattenPath(boundaryD, POCKET_FLATTEN_TOL_MM)
   // A pocket clears an AREA, and an open subpath does not bound one. Left to itself
   // `splitSelfIntersecting` closes it mouth-to-mouth and everything downstream then
@@ -69,9 +70,6 @@ export function generatePocket(
   const rings = splitSelfIntersecting(flat)
   if (rings.length === 0) throw new GeometryTooSmallError('No geometry found in boundary path')
 
-  const stepoverMM = tool.diameterMM * (params.stepoverPercent / 100)
-  if (stepoverMM < 0.01) throw new Error('Stepover too small')
-
   // One path can carry several subpaths, and a subpath nested inside another is a HOLE,
   // not a pocket of its own — the counters of R/B/O in a text object are the everyday
   // case. Without this every counter was pocketed as a separate boundary and its parent
@@ -82,7 +80,7 @@ export function generatePocket(
   let regions = classifySubpaths(rings, { preserveOrder: true })
 
   let islands: Pt2[][] = []
-  for (const islandD of params.islandDs) {
+  for (const islandD of islandDs) {
     const islandFlat = flattenPath(islandD, POCKET_FLATTEN_TOL_MM)
     // An island is uncut material inside the pocket, so it bounds an area too — an open
     // one leaves stock in a shape nobody asked for, in the middle of the cut.
@@ -99,7 +97,6 @@ export function generatePocket(
   // islands; negative grows the pocket). Per-ring keeps self-intersecting regions
   // separate, unlike offsetting the raw path as one unit. Holes derived from the
   // boundary's own subpaths are walls of the pocket too, so they grow like islands.
-  const allowance = params.finishAllowanceMM ?? 0
   if (allowance !== 0) {
     regions = regions.flatMap(r => {
       // EVERY piece: the allowance inset splits a neck narrower than twice the allowance,
@@ -110,8 +107,51 @@ export function generatePocket(
       return outers.length === 1 ? [{ outer: outers[0], holes }] : assignHoles(outers, holes)
     })
     islands = islands.flatMap(isl => { const r = offsetRing(isl, allowance); return r.length >= 3 ? [r] : [] })
-    if (regions.length === 0) throw new Error('Pocket allowance collapsed the boundary')
+    if (regions.length === 0) throw new GeometryTooSmallError('Pocket allowance collapsed the boundary')
   }
+  return { regions, islands }
+}
+
+/** What stands in one region: its own holes and the islands that lie in it. Null when an island
+ *  covers the whole region, so there is nothing in it to cut. */
+export function islandsWithin(region: { outer: Pt2[]; holes: Pt2[][] }, islands: Pt2[][]): Pt2[][] | null {
+  const boundary = region.outer
+  // Only pass islands that lie inside this boundary sub-ring. When both the boundary
+  // and island paths are self-intersecting they each split into multiple sub-rings;
+  // passing a sub-ring from the wrong boundary region as a CW hole corrupts the Clipper
+  // compound polygon used by contour and adaptive (stray CW holes outside the CCW
+  // boundary create phantom filled regions that offset incorrectly).
+  //
+  // Tested per VERTEX, not by centroid: a C-shaped island's centroid lies outside the
+  // island itself and can fall outside the boundary too, which dropped the island from
+  // the pocket entirely and machined straight through it.
+  //
+  // The region's own nested subpaths are holes by construction, so they join the
+  // explicitly-selected islands that fall inside this boundary.
+  const local = [
+    ...region.holes,
+    ...islands.filter(isl => isl.some(([x, y]) => pointInPolygon(x, y, boundary))),
+  ]
+  // An island that ENCLOSES the boundary has no vertex inside it and fails the test above,
+  // but it covers the whole region: there is nothing here to cut. Dropped, it took the
+  // opposite meaning — keep nothing — and the area it was there to protect was machined
+  // away. The inlay socket of a thin-stroked 'O' is exactly that: its counter, grown by the
+  // V-bit's half-width, is bigger than the floor inset from the outer wall, so the floor
+  // pocket cleared the counter the plug's hole was meant to land on. Only the whole-region
+  // case: an island merely CROSSING the boundary still goes the old way, since handing it
+  // over would put a hole across the region's own wall (see above).
+  return islands.some(isl => boundary.every(([x, y]) => pointInPolygon(x, y, isl))) ? null : local
+}
+
+export function generatePocket(
+  boundaryD: string,
+  tool: Tool,
+  params: PocketParams,
+): MotionSegment[] {
+  const stepoverMM = tool.diameterMM * (params.stepoverPercent / 100)
+  if (stepoverMM < 0.01) throw new Error('Stepover too small')
+
+  let { regions, islands } = resolvePocketRegions(boundaryD, params.islandDs, params.finishAllowanceMM ?? 0)
 
   // A region the tool cannot get across (a neck narrower than the cutter) is two pockets.
   // See splitAtToolWaist; a region that does not split comes back untouched.
@@ -142,36 +182,23 @@ export function generatePocket(
   const PLAN_SHARE = 0.8
   let lastPos: Pt2 | null = null
   let skippedRegions = 0
+  // Separate areas are cut NEAREST FIRST from wherever the tool stands (the entry hint for the
+  // first), each to full depth before the next — not in the order the outline listed them.
+  regions = [...regions]
   for (let bi = 0; bi < regions.length; bi++) {
+    const from: Pt2 | null = lastPos ?? (params.startNear ? [params.startNear.x, params.startNear.y] : null)
+    if (from) {
+      const gap = (r: { outer: Pt2[] }) => r.outer.reduce((m, [x, y]) => Math.min(m, (x - from[0]) ** 2 + (y - from[1]) ** 2), Infinity)
+      let best = bi
+      for (let k = bi + 1; k < regions.length; k++) if (gap(regions[k]) < gap(regions[best])) best = k
+      if (best !== bi) [regions[bi], regions[best]] = [regions[best], regions[bi]]
+    }
     const boundary = regions[bi].outer
     const bLo = bi / regions.length
     const bHi = (bi + 1) / regions.length
     const bSpan = bHi - bLo
-    // Only pass islands that lie inside this boundary sub-ring. When both the boundary
-    // and island paths are self-intersecting they each split into multiple sub-rings;
-    // passing a sub-ring from the wrong boundary region as a CW hole corrupts the Clipper
-    // compound polygon used by contour and adaptive (stray CW holes outside the CCW
-    // boundary create phantom filled regions that offset incorrectly).
-    //
-    // Tested per VERTEX, not by centroid: a C-shaped island's centroid lies outside the
-    // island itself and can fall outside the boundary too, which dropped the island from
-    // the pocket entirely and machined straight through it.
-    //
-    // The region's own nested subpaths are holes by construction, so they join the
-    // explicitly-selected islands that fall inside this boundary.
-    const localIslands = [
-      ...regions[bi].holes,
-      ...islands.filter(isl => isl.some(([x, y]) => pointInPolygon(x, y, boundary))),
-    ]
-    // An island that ENCLOSES the boundary has no vertex inside it and fails the test above,
-    // but it covers the whole region: there is nothing here to cut. Dropped, it took the
-    // opposite meaning — keep nothing — and the area it was there to protect was machined
-    // away. The inlay socket of a thin-stroked 'O' is exactly that: its counter, grown by the
-    // V-bit's half-width, is bigger than the floor inset from the outer wall, so the floor
-    // pocket cleared the counter the plug's hole was meant to land on. Only the whole-region
-    // case: an island merely CROSSING the boundary still goes the old way, since handing it
-    // over would put a hole across the region's own wall (see above).
-    if (islands.some(isl => boundary.every(([x, y]) => pointInPolygon(x, y, isl)))) continue
+    const localIslands = islandsWithin(regions[bi], islands)
+    if (!localIslands) continue
 
     let plan = _timed('plan', () => PLANNERS[strategy](boundary, localIslands, tool, params,
       subProgress(bLo, bLo + bSpan * PLAN_SHARE, 'Planning')))
@@ -206,43 +233,102 @@ export function generatePocket(
     // rest detection is a property of the pocket rather than of the level. Carrying the
     // position over instead shifted the links per level, and a sliver one level's link
     // happened to sweep could survive at another (pocketCoverage's 90%-stepover case lost
-    // a full step-down of depth over 26 audit cells that way).
-    let restRings: Pt2[][] | null = null
+    // a full step-down of depth over 26 audit cells that way). (levelByLevel, below.)
 
-    for (let zi = 0; zi < zLevels.length; zi++) {
-      reportProgress(bLo + bSpan * (PLAN_SHARE + (1 - PLAN_SHARE) * (zi / zLevels.length)),
-        zLevels.length > 1 ? `Depth ${zi + 1}/${zLevels.length}` : 'Cutting')
-      const z = zLevels[zi]
-      // The surface the level descends from: the previous level, or the operation's own
-      // start surface for the first one (stock top unless it begins in an existing pocket).
-      const prevZ = zi === 0 ? startZ : zLevels[zi - 1]
-      // Clear of the work before repositioning to this level's fixed start point — a full
-      // retract, or a micro-lift over the level just cut when the move is clear (below).
-      const levelFrom = lastPos
-      const segStart = segs.length
-      lastPos = _timed('emitCuts', () => plan.emitCuts(z, prevZ, null, segs)) ?? lastPos
-      if (levelFrom) linkLevel(segs, segStart, levelFrom, zi > 0 ? prevZ : null, safeZ, plan.travelObstacles)
-      if (plan.selfFinishing) continue
-
-      const roughed = segs.length > segStart
-      if (restRings === null) {
-        // The finishing rings the tail is about to cut must count as covered, or the
-        // untouched wall allowance reads as leftover stock.
-        restRings = _timed('restCleanupRings', () => restCleanupRings(boundary, localIslands, toolRadius,
-          [...cutPathsAtDepth(segs, segStart, z), ...plan.finishRings.map(closedPath)], wantCCW))
+    // A POCKET THAT IS ONLY RINGS MAY BE CUT RING BY RING, each to full depth. A letter only a
+    // little wider than the cutter has no fill: its floor is a thin wall ring per piece of it,
+    // and a small ring wherever a corner is wider than that ring sweeps (a rest ring, or the
+    // contour strategy's own inner ring). Level by level the tool went small ring, lift, wall
+    // ring, lift, small ring again — two lifts a level where one per ring will do: each ring
+    // steps down from where the level above ended on it (emitLinkedContourRings ramps on from
+    // the tool, so nothing is linked). Not always better — a wide pocket of many nested rings would lift between
+    // every ring instead of once a level — so both are made, and the one with fewer retracts
+    // is kept (the usual order on a tie). Inner rings stay innermost first, rest rings before
+    // wall rings, as level by level.
+    const retracts = (out: MotionSegment[]) =>
+      out.reduce((n, s, i) => n + (s.rapid && s.z >= safeZ - 1e-9 && i > 0 && !(out[i - 1].rapid && out[i - 1].z >= safeZ - 1e-9) ? 1 : 0), 0)
+    let ringGroups: { rings: Pt2[][]; inOrder: boolean }[] | null = null
+    if (!plan.selfFinishing) {
+      const probe: MotionSegment[] = []
+      plan.emitCuts(zLevels[0], startZ, null, probe)
+      const inner = probe.some((s) => !s.rapid) ? plan.depthFirstRings : []
+      if (inner) {
+        const rest = restCleanupRings(boundary, localIslands, toolRadius, [...inner, ...plan.finishRings].map(closedPath), wantCCW)
+        ringGroups = [{ rings: inner, inOrder: true }, { rings: rest, inOrder: false }, { rings: plan.finishRings, inOrder: false }]
       }
-
-      // Stock the strategy's passes couldn't reach, cut AFTER them and before the wall
-      // pass: by now everything around each patch is clear, so it's a light skim instead
-      // of the full-width plunge it would be going first. See restCleanupRings.
-      const rest = restRings
-      if (rest.length > 0) {
-        lastPos = _timed('emitRest', () => emitLinkedContourRings(rest, z, plan.travelObstacles, segs, params.startNear,
-          rampDist, roughed ? z : prevZ, safeZ, tool.diameterMM, lastPos, false, false, prevZ))
-      }
-      lastPos = _timed('emitFinish', () => emitLinkedContourRings(plan.finishRings, z, plan.travelObstacles, segs, params.startNear,
-        rampDist, roughed || rest.length > 0 ? z : prevZ, safeZ, tool.diameterMM, lastPos, false, false, prevZ))
     }
+    const cutRingByRing = (segs: MotionSegment[], lastPos: Pt2 | null): Pt2 | null => {
+      for (const { rings, inOrder } of ringGroups!) {
+        const pending = [...rings]
+        while (pending.length) {
+          let k = 0
+          const from: Pt2 | null = lastPos ?? (params.startNear ? [params.startNear.x, params.startNear.y] : null)
+          if (from && !inOrder) {
+            const gap = (r: Pt2[]) => r.reduce((m, [x, y]) => Math.min(m, (x - from[0]) ** 2 + (y - from[1]) ** 2), Infinity)
+            for (let j = 1; j < pending.length; j++) if (gap(pending[j]) < gap(pending[k])) k = j
+          }
+          const ring = pending.splice(k, 1)[0]
+          if (lastPos) segs.push({ x: lastPos[0], y: lastPos[1], z: safeZ, rapid: true })
+          let at: Pt2 | null = null
+          for (let zi = 0; zi < zLevels.length; zi++) {
+            const z = zLevels[zi], prevZ = zi === 0 ? startZ : zLevels[zi - 1]
+            at = emitLinkedContourRings([ring], z, plan.travelObstacles, segs, params.startNear,
+              rampDist, prevZ, safeZ, tool.diameterMM, at, false, false, prevZ) ?? at
+          }
+          lastPos = at ?? lastPos
+        }
+      }
+      return lastPos
+    }
+    const levelByLevel = (segs: MotionSegment[], lastPos: Pt2 | null): Pt2 | null => {
+      let restRings: Pt2[][] | null = null
+      for (let zi = 0; zi < zLevels.length; zi++) {
+        reportProgress(bLo + bSpan * (PLAN_SHARE + (1 - PLAN_SHARE) * (zi / zLevels.length)),
+          zLevels.length > 1 ? `Depth ${zi + 1}/${zLevels.length}` : 'Cutting')
+        const z = zLevels[zi]
+        // The surface the level descends from: the previous level, or the operation's own
+        // start surface for the first one (stock top unless it begins in an existing pocket).
+        const prevZ = zi === 0 ? startZ : zLevels[zi - 1]
+        // Clear of the work before repositioning to this level's fixed start point — a full
+        // retract, or a micro-lift over the level just cut when the move is clear (below).
+        const levelFrom = lastPos
+        const segStart = segs.length
+        lastPos = _timed('emitCuts', () => plan.emitCuts(z, prevZ, null, segs)) ?? lastPos
+        if (levelFrom) linkLevel(segs, segStart, levelFrom, zi > 0 ? prevZ : null, safeZ, plan.travelObstacles)
+        if (plan.selfFinishing) continue
+
+        const roughed = segs.length > segStart
+        if (restRings === null) {
+          // The finishing rings the tail is about to cut must count as covered, or the
+          // untouched wall allowance reads as leftover stock.
+          restRings = _timed('restCleanupRings', () => restCleanupRings(boundary, localIslands, toolRadius,
+            [...cutPathsAtDepth(segs, segStart, z), ...plan.finishRings.map(closedPath)], wantCCW))
+        }
+
+        // Stock the strategy's passes couldn't reach, cut AFTER them and before the wall
+        // pass: by now everything around each patch is clear, so it's a light skim instead
+        // of the full-width plunge it would be going first. See restCleanupRings.
+        const rest = restRings
+        if (rest.length > 0) {
+          lastPos = _timed('emitRest', () => emitLinkedContourRings(rest, z, plan.travelObstacles, segs, params.startNear,
+            rampDist, roughed ? z : prevZ, safeZ, tool.diameterMM, lastPos, false, false, prevZ))
+        }
+        lastPos = _timed('emitFinish', () => emitLinkedContourRings(plan.finishRings, z, plan.travelObstacles, segs, params.startNear,
+          rampDist, roughed || rest.length > 0 ? z : prevZ, safeZ, tool.diameterMM, lastPos, false, false, prevZ))
+      }
+      return lastPos
+    }
+    const normal: MotionSegment[] = []
+    const normalEnd = levelByLevel(normal, lastPos)
+    let chosen = normal, chosenEnd = normalEnd
+    if (ringGroups) {
+      const rings: MotionSegment[] = []
+      const ringsEnd = cutRingByRing(rings, lastPos)
+      if (retracts(rings) < retracts(normal)) { chosen = rings; chosenEnd = ringsEnd }
+    }
+    for (const s of chosen) segs.push(s)
+    lastPos = chosenEnd ?? lastPos
+
     // AN AREA TOO NARROW FOR THE TOOL IS CUT NOT AT ALL, and until this was counted
     // nothing said so: a planner hands back a plan for it that emits no cuts (or no plan
     // at all, above), the other areas are cut, and the op reports success. Only an error

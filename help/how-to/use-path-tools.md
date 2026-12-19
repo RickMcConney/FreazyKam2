@@ -4,6 +4,7 @@ These are under **Path Tools** in the Draw tab. They change shapes; they don't c
 Each has its own page:
 
 - [Combine shapes (Boolean)](combine-shapes.md): union, intersect or subtract.
+- [Join open paths into closed shapes (Weld)](weld-paths.md)
 - [Grow or shrink a shape (Offset)](offset-a-shape.md)
 - [Repeat a shape (Pattern)](repeat-a-shape.md): a grid or a ring of copies.
 - [Place copies with the mouse (Duplicate)](duplicate-shapes.md)

@@ -52,6 +52,8 @@ function intentFor(op: AnyOperation): OpIntent | null {
   const base = { id: op.id, name: op.name, type: op.type, toolRadiusMM: tool.diameterMM / 2 }
 
   if (op.type === 'pocket') {
+    // Half a pocket: what it leaves is the finishing half's to take, which is scored.
+    if (op.finishing && !op.finishHalf) return null
     const boundary = paths.find(p => p.id === op.pathId)
     if (!boundary) return null
     const islandDs = op.islandIds.flatMap(id => {

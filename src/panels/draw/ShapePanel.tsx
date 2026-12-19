@@ -1,3 +1,4 @@
+import CloseButton from '../../components/CloseButton'
 import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ICON } from '../../theme'
@@ -828,12 +829,7 @@ export default function ShapePanel({ fill = false, palette = true }: { fill?: bo
       <div className="flex flex-col flex-1 overflow-hidden" {...helpAttr('shape')}>
         <div className="flex items-center justify-between px-3 py-2 border-b border-default flex-shrink-0">
           <span className="text-body font-semibold text-secondary">{picker === 'parts' ? 'Parts' : 'Shapes'}</span>
-          <button
-            onClick={() => { setShapesPanelOpen(false); if (isShapeTool) setActiveTool('select') }}
-            className="text-secondary hover:text-secondary text-body leading-none"
-          >
-            ✕
-          </button>
+          <CloseButton onClick={() => { setShapesPanelOpen(false); if (isShapeTool) setActiveTool('select') }} />
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
           <div className="grid grid-cols-3 gap-2">

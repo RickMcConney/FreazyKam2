@@ -15,8 +15,9 @@
 // a SELECTED clock's own spec, so the numbers for a clock already in the document
 // can be consulted without reopening the designer.
 
+import CloseButton from '../components/CloseButton'
 import { useEffect, useMemo } from 'react'
-import { X, GripHorizontal } from 'lucide-react'
+import { GripHorizontal } from 'lucide-react'
 import { ICON } from '../theme'
 import { useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -88,13 +89,7 @@ export default function ClockInfoPanel() {
       >
         <GripHorizontal size={ICON.sm} className="text-secondary" />
         <span className="flex-1 text-body font-semibold text-secondary">Clock</span>
-        <button
-          onClick={() => setOpen(false)}
-          title="Close"
-          className="text-secondary hover:text-secondary transition-colors"
-        >
-          <X size={ICON.sm} />
-        </button>
+        <CloseButton onClick={() => setOpen(false)} />
       </div>
 
       <div className="px-3 py-2 max-h-[70vh] overflow-y-auto space-y-3 text-body leading-relaxed">

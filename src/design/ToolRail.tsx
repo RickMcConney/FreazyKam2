@@ -38,6 +38,7 @@ export default function ToolRail() {
 
   const pathTools: [string, string, HelpTopic][] = [
     ['boolean', 'Boolean — union, subtract, intersect', 'boolean'],
+    ['weld', 'Weld — join the ends of open paths into closed shapes', 'weld'],
     ['offset', 'Offset — inset or outset a path', 'offset'],
     ['pattern', 'Pattern — linear or circular array', 'pattern'],
     ['nest', 'Nest — arrange parts on the stock', 'nest'],

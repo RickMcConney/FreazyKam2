@@ -126,7 +126,22 @@ function pointInArea(x: number, y: number, mp: MultiPolygon): boolean {
 
 // ─── Floors ───────────────────────────────────────────────────────────────────
 
-export interface Floor { z: number; area: MultiPolygon; opId: string; opName: string }
+export interface Floor {
+  z: number; area: MultiPolygon; opId: string; opName: string
+  /** Left by the CLEARING half of a two-tool pocket: the finishing half of the same pocket
+   *  starts where that one did, not on the floor it has just cut (`withoutOwnClearing`). */
+  clearingOf?: string
+}
+
+/** What the two halves of one pocket share, and nothing else does. */
+const pocketPairKey = (op: AnyOperation): string | undefined =>
+  op.type === 'pocket' && op.finishing ? `${op.batchId ?? ''}/${op.pathId}` : undefined
+
+/** The floors `op` may start from: all but its own clearing half's. */
+const withoutOwnClearing = (op: AnyOperation, floors: Floor[]): Floor[] => {
+  const key = op.type === 'pocket' && op.finishHalf ? pocketPairKey(op) : undefined
+  return key === undefined ? floors : floors.filter((f) => f.clearingOf !== key)
+}
 
 /** Whether an op is the KIND that leaves a flat floor — no geometry, just its type. */
 function leavesFlatFloor(op: AnyOperation): boolean {
@@ -191,7 +206,9 @@ function floorLeftBy(
   if (op.type === 'pocket' || (op.type === 'inlay' && op.role === 'female' && op.phase === 'endmill')) {
     const boundary = pathById.get(op.pathId)
     if (!boundary) return { floor: null }
-    const depth = op.type === 'pocket' ? op.depthMM : op.pocketDepthMM
+    // A clearing half stops short of the floor when the finishing half goes over it.
+    const clears = op.type === 'pocket' && op.finishing && !op.finishHalf
+    const depth = op.type === 'pocket' ? op.depthMM - (clears && op.finishing!.floor ? op.finishing!.floorStockMM : 0) : op.pocketDepthMM
     let area = areaOfD(boundary.d)
     if (area.length === 0) return { floor: null }
     const islands = op.islandIds.flatMap((id) => { const p = pathById.get(id); return p ? areaOfD(p.d) : [] })
@@ -205,9 +222,9 @@ function floorLeftBy(
     // about the op (its own boundary, margin 0, its own reference), and answering it is
     // the expensive half of building the table. Handing it back instead of recomputing it
     // halves the start-height cost of a Generate over a whole drawing.
-    const own = queryStartZ({ startFrom: op.startFrom, footprintD: boundary.d, cutMarginMM: 0 }, preceding)
+    const own = queryStartZ({ startFrom: op.startFrom, footprintD: boundary.d, cutMarginMM: 0 }, withoutOwnClearing(op, preceding))
     return {
-      floor: { ...common, z: own.zMM - Math.abs(depth), area },
+      floor: { ...common, z: own.zMM - Math.abs(depth), area, ...(clears ? { clearingOf: pocketPairKey(op) } : {}) },
       own: { startZ: own, footprintD: boundary.d, sfKey: startFromKey(op.startFrom) },
     }
   }
@@ -301,7 +318,8 @@ function floorSig(op: AnyOperation, pathById: Map<string, ImportedPath>): string
   if (op.type === 'pocket' || (op.type === 'inlay' && op.role === 'female' && op.phase === 'endmill')) {
     const depth = op.type === 'pocket' ? op.depthMM : op.pocketDepthMM
     const islands = op.islandIds.map((id) => pathSerial(pathById.get(id))).join('.')
-    return `${op.id}p${pathSerial(pathById.get(op.pathId))}/${islands}/${depth}/${startFromKey(op.startFrom)}`
+    const pair = op.type === 'pocket' && op.finishing ? `/${op.finishHalf ? 'f' : `c${op.finishing.floor ? op.finishing.floorStockMM : 0}`}${pocketPairKey(op)}` : ''
+    return `${op.id}p${pathSerial(pathById.get(op.pathId))}/${islands}/${depth}/${startFromKey(op.startFrom)}${pair}`
   }
   if (op.type === 'surface') return `${op.id}s${op.depthMM}`
   if (op.type === 'drill' && op.drillMode === 'helical') {

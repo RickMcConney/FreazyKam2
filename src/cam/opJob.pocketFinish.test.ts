@@ -1,0 +1,83 @@
+// A pocket with a finishing tool, from its two operations' fields to their toolpaths: both start
+// from one surface, and the clearing half stops short by what the finishing half takes.
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { useToolpathStore, nothingToCut, type AnyOperation, type PocketFinishing, type PocketOperation } from '../store/toolpathStore'
+import { usePathsStore, type ImportedPath } from '../store/pathsStore'
+import { useToolStore, type Tool } from '../store/toolStore'
+import { useWorkpieceStore } from '../store/workpieceStore'
+import { resolveStartZForOp, resolveStartZ } from './startHeight'
+
+vi.mock('../workers/workerClient', async () => {
+  const { handlers } = await import('../workers/handlers')
+  return {
+    runInWorkerFor: vi.fn(async (_key: unknown, name: keyof typeof handlers, ...args: unknown[]) =>
+      (handlers[name] as (...a: unknown[]) => unknown)(...args)),
+    isWorkCancelled: () => false,
+  }
+})
+vi.mock('./regenerate', () => ({
+  regenerateOperation: vi.fn(async () => {}), regenerateAffectedMany: vi.fn(), regenerateAffected: vi.fn(),
+  regenerateAll: vi.fn(), regenerateMany: vi.fn(),
+}))
+const { generateOperation } = await import('./opJob')
+
+const mill = (id: string, diameterMM: number): Tool => ({ id, name: id, type: 'endmill', diameterMM, fluteCount: 2, rpm: 18000, xyFeedMmMin: 1000, zFeedMmMin: 300, maxDepthMM: 25 })
+const path = (id: string, d: string): ImportedPath => ({ id, name: id, visible: true, color: '#fff', d })
+const BOX = 'M 10 10 L 70 10 L 70 50 L 10 50 Z', SLOT = 'M 100 10 L 140 10 L 140 15 L 100 15 Z'
+const FINISHING: PocketFinishing = { toolId: 'small', clearToolId: 'big', wallStockMM: 0.3, floor: true, floorStockMM: 0.5, strategy: 'hybrid', stepDownMM: 2, stepDownManual: true, stepoverPercent: 25 }
+const pocket = (id: string, over: Partial<PocketOperation> = {}) => ({
+  id, name: id, type: 'pocket', toolId: 'big', pathId: 'box', islandIds: [], depthMM: 6, stepDownMM: 3, stepDownManual: true,
+  stepoverPercent: 40, passAngleDeg: 0, direction: 'climb', strategy: 'hybrid', rampIn: true, startFrom: { mode: 'auto' },
+  status: 'needs-update', segments: [], color: '#fff', visible: true, ...over,
+}) as AnyOperation
+const pair = (finishing = FINISHING, pathId = 'box') => [
+  pocket('c', { batchId: 'b', pathId, finishing }),
+  pocket('f', { batchId: 'b', pathId, finishing, finishHalf: true, toolId: 'small' }),
+]
+const get = (id: string) => useToolpathStore.getState().operations.find((o) => o.id === id)!
+const run = async (...ops: AnyOperation[]) => {
+  useToolpathStore.setState({ operations: ops })
+  for (const o of ops) await generateOperation(o.id)
+}
+const bottom = (id: string) => Math.min(...get(id).segments.map((s) => s.z))
+const STOCK = { widthMM: 200, heightMM: 100 }
+const startOf = (id: string) => resolveStartZForOp(get(id), useToolpathStore.getState().operations, usePathsStore.getState().paths, STOCK, useToolStore.getState().tools).zMM
+
+beforeEach(() => {
+  useToolStore.setState({ tools: [mill('big', 8), mill('small', 3)] })
+  usePathsStore.setState({ paths: [path('box', BOX), path('slot', SLOT), path('around', 'M 0 0 L 90 0 L 90 70 L 0 70 Z')] })
+  useWorkpieceStore.setState({ ...STOCK, thicknessMM: 20, autoFeedEnabled: false })
+})
+
+describe('a pocket with a finishing tool', () => {
+  it('starts both halves from the same surface, not the second from the floor the first just cut', async () => {
+    await run(...pair())
+    expect([startOf('c'), startOf('f')]).toEqual([0, 0])
+    expect([bottom('c'), bottom('f')]).toEqual([-5.5, -6])
+  })
+
+  it('starts both on an earlier pocket\'s floor', async () => {
+    await run(pocket('first', { pathId: 'around', depthMM: 4 }), ...pair())
+    expect([startOf('c'), startOf('f')]).toEqual([-4, -4])
+    expect([bottom('c'), bottom('f')]).toEqual([-9.5, -10])
+  })
+
+  it('leaves the finished floor for whatever comes after it', async () => {
+    await run(...pair())
+    const z = resolveStartZ({ startFrom: { mode: 'auto' }, footprintD: 'M 30 20 L 50 20 L 50 40 L 30 40 Z', cutMarginMM: 0 },
+      useToolpathStore.getState().operations, usePathsStore.getState().paths, STOCK).zMM
+    expect(z).toBe(-6)
+  })
+
+  it('clears to the bottom when the floor is not finished', async () => {
+    await run(...pair({ ...FINISHING, floor: false }))
+    expect([bottom('c'), bottom('f')]).toEqual([-6, -6])
+  })
+
+  it('hands the finishing tool all of a pocket the clearing tool does not fit in, and does not call that a failure', async () => {
+    await run(...pair(FINISHING, 'slot'))
+    expect([get('c').status, get('c').segments.length]).toEqual(['done', 0])
+    expect(get('f').segments.length).toBeGreaterThan(0)
+    expect(nothingToCut(get('c'), useToolpathStore.getState().operations)).toBe(true)
+  })
+})

@@ -1,7 +1,7 @@
-import { ProfileForm, TrochoidalForm, FlutingForm, PocketForm, DrillForm, VCarveForm, PhotoVCarveForm, InlayForm, Profile3dForm, SurfaceForm, BooleanForm, OffsetForm, PatternForm, NestForm, TabsForm, NodeEditForm, TraceForm, AlongPathForm, DuplicateForm, DoubleSidedForm, TilingForm } from './machine'
+import { ProfileForm, TrochoidalForm, FlutingForm, PocketForm, DrillForm, VCarveForm, PhotoVCarveForm, InlayForm, Profile3dForm, SurfaceForm, BooleanForm, WeldForm, OffsetForm, PatternForm, NestForm, TabsForm, NodeEditForm, TraceForm, AlongPathForm, DuplicateForm, DoubleSidedForm, TilingForm } from './machine'
 import { useShallow } from 'zustand/react/shallow'
 import { useState, useEffect } from 'react'
-import { useToolpathStore } from '../store/toolpathStore'
+import { useToolpathStore, formOpOf } from '../store/toolpathStore'
 import { usePathsStore } from '../store/pathsStore'
 import type { BooleanEditCtx } from './machine/BooleanForm'
 import type { OffsetEditCtx } from './machine/OffsetForm'
@@ -23,7 +23,7 @@ export { InlayIcon } from '../icons/registry'
 const OpIcon = ({ type }: { type: string }) => { const I = OP_ICONS[type]; return <I size={ICON.md} /> }
 const ToolIcon = ({ type }: { type: string }) => { const I = PATH_TOOL_ICONS[type]; return <I size={ICON.md} /> }
 
-type OpType = 'profile' | 'trochoidal' | 'fluting' | 'pocket' | 'drill' | 'surface' | 'vcarve' | 'photovcarve' | 'inlay' | 'profile3d' | 'boolean' | 'offset' | 'pattern' | 'nest' | 'tabs' | 'nodeedit' | 'trace' | 'along' | 'duplicate' | 'doublesided' | 'tiling'
+type OpType = 'profile' | 'trochoidal' | 'fluting' | 'pocket' | 'drill' | 'surface' | 'vcarve' | 'photovcarve' | 'inlay' | 'profile3d' | 'boolean' | 'weld' | 'offset' | 'pattern' | 'nest' | 'tabs' | 'nodeedit' | 'trace' | 'along' | 'duplicate' | 'doublesided' | 'tiling'
 type FormState = null | 'menu' | OpType
 
 const opBtnCls = 'flex flex-col items-center gap-0.5 py-1.5 rounded text-body transition-colors border border-strong hover:bg-hover'
@@ -57,6 +57,7 @@ function AddOperationMenu({ onSelect }: { onSelect: (t: OpType) => void }) {
       <div className="grid grid-cols-3 gap-1">
         {([
           ['boolean', 'Boolean', 'Union, intersect, or subtract paths', <ToolIcon type='boolean' />],
+          ['weld', 'Weld', 'Join the ends of open paths into closed shapes', <ToolIcon type='weld' />],
           ['offset', 'Offset', 'Inset or outset path by distance', <ToolIcon type='offset' />],
           ['pattern', 'Pattern', 'Linear or circular array', <ToolIcon type='pattern' />],
           ['nest', 'Nest', 'Arrange the selected paths on the stock so the least material is wasted', <ToolIcon type='nest' />],
@@ -119,7 +120,9 @@ export default function MachinePanel({ fill = false, menu = true }: { fill?: boo
   useEffect(() => {
     if (!requestEditOpId) return
     useUIStore.getState().setRequestEditOpId(null)
-    const op = useToolpathStore.getState().operations.find((o) => o.id === requestEditOpId)
+    const { operations } = useToolpathStore.getState()
+    const clicked = operations.find((o) => o.id === requestEditOpId)
+    const op = clicked && formOpOf(clicked, operations)
     if (!op || op.type === 'gcode') return // imported G-code has no editable form
     clearEditCtx()
     setEditOpId(op.id)
@@ -209,6 +212,8 @@ export default function MachinePanel({ fill = false, menu = true }: { fill?: boo
         <InlayForm key={editOpId ?? 'new'} onClose={closeForm} editOp={editOp?.type === 'inlay' ? editOp : undefined} />
       ) : activeForm === 'boolean' ? (
         <BooleanForm key={editBool?.resultId ?? 'new'} onClose={closeForm} editCtx={editBool ?? undefined} />
+      ) : activeForm === 'weld' ? (
+        <WeldForm onClose={closeForm} />
       ) : activeForm === 'offset' ? (
         <OffsetForm key={editOffset?.defId ?? 'new'} onClose={closeForm} editCtx={editOffset ?? undefined} />
       ) : activeForm === 'pattern' ? (

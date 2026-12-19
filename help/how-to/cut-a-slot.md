@@ -7,7 +7,7 @@ than ploughing straight through.
 2. Select it.
 3. Under **CAM Operations**, click **Trochoidal**.
 4. Set **Cut Side** to **centerline**.
-5. Work out the **Loop Amplitude**:
+5. Work out the **Amplitude**:
 
    ```
    amplitude = (slot width − tool diameter) ÷ 2
@@ -16,7 +16,7 @@ than ploughing straight through.
    Example: 10 mm slot, 6 mm bit → amplitude `2`.
 
 6. Set **Depth**.
-7. Tick **Finishing pass** to clean the walls.
+7. Tick **Finishing Pass** to clean the walls.
 8. Click **Generate Toolpath**.
 
 **Related:** [Cut with loops (Trochoidal)](cut-with-loops.md) · [All Trochoidal settings](../reference/operations.md#trochoidal)

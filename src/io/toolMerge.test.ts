@@ -82,6 +82,13 @@ describe('mergeProjectTools — opening a project never replaces the library', (
     expect(r.operations[0]).toMatchObject({ toolId: vb, clearing: { toolId: em, vbitToolId: vb } })
   })
 
+  it('brings across and re-points the tools a pocket names inside its finishing', () => {
+    const ops = [op('p', { toolId: 'big', finishing: { toolId: 'small', clearToolId: 'big', wallStockMM: 0.3 } })]
+    const r = mergeProjectTools([tool('big'), tool('small')], [tool('big', { diameterMM: 12 }), tool('small', { diameterMM: 2 })], ops)
+    const [big, small] = [12, 2].map((d) => r.tools.find((t) => t.diameterMM === d)!.id)
+    expect(r.operations[0]).toMatchObject({ toolId: big, finishing: { toolId: small, clearToolId: big, wallStockMM: 0.3 } })
+  })
+
   it('leaves the inlay "none" finish sentinel and a tool the file does not carry alone', () => {
     const ops = [op('i', { type: 'inlay', toolId: 'gone', vbitToolId: 'none' })]
     const r = mergeProjectTools([tool('t')], [], ops)

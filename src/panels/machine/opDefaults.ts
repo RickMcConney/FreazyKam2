@@ -56,6 +56,11 @@ export const DEFAULT_TAB_RAMP_DEG = 15
 // everywhere on the wall, past the tool's deflection and the depth passes' step lines,
 // light enough to leave a clean wall.
 export const DEFAULT_FINISH_PASS_MM = 0.3
+
+// What a pocket's clearing tool leaves on the floor when the finishing tool goes over it, and how
+// far apart that tool's passes are: closer than clearing, since the marks are what it is for.
+export const DEFAULT_FLOOR_STOCK_MM = 0.2
+export const DEFAULT_POCKET_FINISH_STEPOVER = 25
 // A V-carve's is measured in depth: what it takes off the wall is this × sin(half the angle),
 // so 0.3 is 0.15 mm on a 60° bit.
 export const DEFAULT_CARVE_FINISH_MM = 0.3
@@ -70,7 +75,7 @@ export function profileFormDefaults(defaultTool: Tool | undefined, thicknessMM: 
     stepDownMM: seedStepDownMM(defaultTool),
     stepDownManual: false,
     direction: 'climb' as CuttingDirection,
-    rampIn: false,
+    rampIn: true,
     allowanceMM: 0,
     roundCorners: true,
     cornerToleranceMM: DEFAULT_CORNER_TOLERANCE_MM,
@@ -130,8 +135,19 @@ export function pocketFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
     passAngleDeg: 0,
     autoAngle: true,
     direction: 'climb' as CuttingDirection,
-    rampIn: false,
+    rampIn: true,
     allowanceMM: 0,
+    // No finishing tool: an ordinary one-tool pocket. Picking one is remembered with the rest.
+    finishToolId: '',
+    finishStepDownMM: seedStepDownMM(defaultTool),
+    finishStepDownManual: false,
+    finishStepoverPercent: DEFAULT_POCKET_FINISH_STEPOVER,
+    finishStrategy: 'hybrid' as PocketStrategy,
+    // Corners and walls only. The floor is an extra: with a small tool it is most of the time.
+    finishFloor: false,
+    wallStockMM: DEFAULT_FINISH_PASS_MM,
+    floorStockMM: DEFAULT_FLOOR_STOCK_MM,
+    springPass: false,
     // Never restored from the saved form defaults: a start reference belongs to the
     // operation it was chosen for, and replaying an old one onto a new pocket is exactly
     // the "silently starts 2 mm down over solid stock" case this design exists to avoid.
@@ -146,6 +162,7 @@ export function pocketFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
 // The end mill's floor-clearing choice, shared by the V-Carve form's clearing tool and the
 // Inlay form's female socket (both are cam/inlay pocketFloor).
 export const FLOOR_STRATEGIES: readonly FloorStrategy[] = ['auto', 'raster', 'contour']
+export const FLOOR_STRATEGY_LABEL: Record<FloorStrategy, string> = { auto: 'Auto', raster: 'Raster', contour: 'Contour' }
 export const FLOOR_STRATEGY_NOTES: Record<FloorStrategy, string> = {
   auto: 'Each shape gets whichever of raster and contour runs quicker on it.',
   raster: 'Straight rows across the floor.',
@@ -237,7 +254,7 @@ export function trochoidalFormDefaults(defaultTool: Tool | undefined, thicknessM
     trochStepMM: (defaultTool?.diameterMM ?? 6) * 0.15,
     trochRadiusMM: (defaultTool?.diameterMM ?? 6) * 0.5,
     finishingPass: true,
-    rampIn: false,
+    rampIn: true,
   }
 }
 
@@ -485,7 +502,7 @@ export function inlayFormDefaults(defaultVbit: Tool | undefined, defaultEndmill:
     // The female's socket floor: the quicker of raster and contour, per boundary.
     floorStrategy: 'auto' as FloorStrategy,
     role: 'female' as const,
-    rampIn: false,
+    rampIn: true,
     mirrorX: false,
     // A grouping choice, never a stored op field — inverting just reads the same selection
     // into a different set of boundaries, so the ops that come out are ordinary ones.
