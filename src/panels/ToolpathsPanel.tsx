@@ -13,7 +13,7 @@ import { compactOpName, fmtMinSec } from '../design/format'
 import { opSummary, orderChecks, toolChangeHow, type ProgramCtx } from '../design/programChecks'
 import { OpGlyph } from '../icons/registry'
 import { Button, Menu, cx } from '../ui'
-import { ADD_TOOLPATHS } from '../design/CanvasBars'
+import { ADD_TOOLPATHS } from '../design/AddToolpaths'
 import { useToolpathStore, batchOf, pathIdsOf, nothingToCut, GCODE_IMPORT_TOOL_ID, type AnyOperation } from '../store/toolpathStore'
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
@@ -480,7 +480,7 @@ export default function ToolpathsPanel() {
         <ProgramHeader ops={0} tools={0} />
         <div className="px-4 py-8 text-body text-secondary text-center">
           <Route size={ICON.lg} className="mx-auto mb-2 opacity-30" />
-          No toolpaths yet. Add one below, or from the dock under the canvas in Design.
+          No toolpaths yet. Add one below, or from Add toolpath in the right-hand panel in Design.
         </div>
         <div className="px-3"><AddOperation /></div>
       </div>

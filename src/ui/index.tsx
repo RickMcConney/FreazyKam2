@@ -245,7 +245,7 @@ export type MenuItem =
   | { kind: 'label'; label: ReactNode }
 
 /** A button that opens a list of actions under it — or above it, when there is not room
- *  below (the toolpath dock sits on the canvas's bottom edge). */
+ *  below (the selection bar sits on the canvas's bottom edge). */
 export function Menu({ trigger, items, align = 'left', className, buttonClassName, title, help }: {
   trigger: ReactNode; items: MenuItem[]; align?: 'left' | 'right'; className?: string; buttonClassName?: string; title?: string
   help?: Record<string, string>

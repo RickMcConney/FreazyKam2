@@ -222,7 +222,7 @@ function Program() {
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 px-3 pt-1 pb-3">
         {operations.length === 0
-          ? <p className="text-label text-tertiary px-1 pt-1">No toolpaths yet. Select an object and add one from the bar under the canvas.</p>
+          ? <p className="text-label text-tertiary px-1 pt-1">No toolpaths yet. Select an object and pick one under Add toolpath on the right.</p>
           : bands}
       </div>
     </>

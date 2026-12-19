@@ -4,9 +4,9 @@
 //   2. Setup (stock, origin, material)
 //   3. the shape picker or the clock designer
 //   4. Constrain, while that tool is on or a constraint is in focus
-//   5. Properties of the selection
+//   5. Properties of the selection, under Add toolpath
 //   6. the options of the drawing tool in use (pen curve, next shape, next text)
-//   7. an empty state that says what to do
+//   7. Add toolpath over an empty state that says what to do
 import { X, MousePointer2, Route } from 'lucide-react'
 import { useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -18,6 +18,7 @@ import ClockPanel from '../panels/draw/ClockPanel'
 import WorkpiecePanel from '../panels/WorkpiecePanel'
 import { helpAttr } from '../help/helpTopics'
 import { IconButton } from '../ui'
+import { AddToolpaths } from './AddToolpaths'
 
 function PanelHeader({ title, subtitle, onClose }: { title: string; subtitle?: string; onClose: () => void }) {
   return (
@@ -39,8 +40,8 @@ function EmptyState() {
       </span>
       <p className="text-body text-secondary">Nothing selected</p>
       <p className="text-label text-tertiary">
-        Click a part on the canvas or in Objects to see its size and position.
-        Pick a toolpath from the dock below the canvas to cut it.
+        Click a part on the canvas or in Objects to see its size and position,
+        then pick a toolpath above to cut it.
       </p>
     </div>
   )
@@ -91,11 +92,12 @@ export default function Inspector() {
   else if (hasSelection) body = (
     <div className="flex-1 min-h-0 overflow-y-auto">
       {drawingTool && step === 'design' && <ShapePanel palette={false} />}
+      {step === 'design' && <AddToolpaths />}
       <div className="contents" {...helpAttr('properties')}><PropertiesPanel /></div>
     </div>
   )
   else if (drawingTool && step === 'design') body = <div className="flex-1 min-h-0 overflow-y-auto"><ShapePanel palette={false} /></div>
-  else body = <EmptyState />
+  else body = <div className="flex-1 min-h-0 flex flex-col"><AddToolpaths /><EmptyState /></div>
 
   return (
     <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle overflow-hidden" aria-label="Inspector">

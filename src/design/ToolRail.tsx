@@ -1,6 +1,6 @@
 // THE TOOL RAIL (01 Design › ToolRail): the drawing tools, the path tools and the two
 // canvas tools, 32 px buttons in a 48 px column. CAM operations are not here: they are the
-// Add toolpath dock under the canvas, which appears with a selection.
+// Add toolpath section at the top of the inspector.
 import { useRef } from 'react'
 import { useUIStore, openShapes, openForm } from '../store/uiStore'
 import { RAIL_ICONS, PATH_TOOL_ICONS, type IconComponent } from '../icons/registry'

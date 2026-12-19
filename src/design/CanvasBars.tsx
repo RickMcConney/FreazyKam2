@@ -1,8 +1,8 @@
 // THE FLOATING BARS over the Design canvas (01 Design › Viewport): the canvas controls top
-// left, zoom top right, and at the bottom the selection bar over the Add toolpath dock.
+// left, zoom top right, and at the bottom the selection bar.
 // They float on the canvas rather than sit in a toolbar so the drawing keeps the room.
 import { type ReactNode } from 'react'
-import { FileStack, Magnet, LayoutGrid, Lock, LockOpen, Route, ChevronDown, Ellipsis } from 'lucide-react'
+import { FileStack, Magnet, LayoutGrid, Lock, LockOpen, ChevronDown, Ellipsis } from 'lucide-react'
 import { useUIStore, openForm } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useCanvasStore } from '../store/canvasStore'
@@ -11,8 +11,6 @@ import { majorStepMM, minorStepMM, formatRulerLabel } from '../canvas/gridUtils'
 import { SheetPicker } from '../components/SheetPicker'
 import { useActiveSheet } from '../canvas/useSheets'
 import { pathVisual } from '../panels/TimelinePanel'
-import { opColor } from '../colors'
-import { OpGlyph } from '../icons/registry'
 import { shortcutLabel, withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { Menu, cx } from '../ui'
@@ -128,66 +126,11 @@ export function SelectionBar() {
   )
 }
 
-// ─── Add toolpath dock ───────────────────────────────────────────────────────
-
-const DOCK: [string, string, HelpTopic][] = [
-  ['profile', 'Profile', 'profile'], ['pocket', 'Pocket', 'pocket'], ['drill', 'Drill', 'drill'],
-  ['vcarve', 'V-Carve', 'vcarve'], ['surface', 'Surface', 'surface'], ['inlay', 'Inlay', 'inlay'],
-]
-const MORE: [string, string][] = [
-  ['trochoidal', 'Trochoidal'], ['photovcarve', 'Photo V-Carve'], ['profile3d', '3D Profile'],
-  ['fluting', 'Fluting'], ['doublesided', 'Double-Sided'], ['tiling', 'Tiling'],
-]
-
-/** Every toolpath the app can add, dock order then More: also the Program panel's Add operation. */
-export const ADD_TOOLPATHS: [string, string][] = [...DOCK.map(([t, l]) => [t, l] as [string, string]), ...MORE]
-
-function DockItem({ type, label, help }: { type: string; label: string; help: HelpTopic }) {
-  const active = useUIStore((s) => s.openFormId === type)
-  const color = opColor({ type })
-  return (
-    <button type="button" onClick={() => openForm(type)} {...helpAttr(help)} aria-pressed={active} title={label} aria-label={label}
-      className={cx('h-[27px] flex items-center gap-1.5 pl-2 pr-2 xl:pr-2.5 rounded-[7px] text-label whitespace-nowrap',
-        active ? 'font-semibold' : 'text-secondary hover:bg-hover hover:text-primary')}
-      style={active ? (type === 'vcarve'
-        ? { background: 'rgb(var(--tint-vcarve-bg))', color: 'rgb(var(--tint-vcarve-fg))' }
-        : { background: `color-mix(in srgb, ${color} 16%, transparent)`, color: `color-mix(in srgb, ${color} 60%, rgb(var(--text-primary)))` }) : undefined}>
-      <OpGlyph type={type} color={color} size={12} /><span className="hidden xl:inline">{label}</span>
-    </button>
-  )
-}
-
-export function ToolpathDock() {
-  const form = useUIStore((s) => s.openFormId)
-  const moreActive = MORE.some(([t]) => t === form)
-  return (
-    <div className={cx('flex items-center gap-0.5 p-1 rounded-[10px] bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.5)] pointer-events-auto')}
-      role="toolbar" aria-label="Add toolpath" {...helpAttr('toolpaths-list')}>
-      {/* On a narrow canvas the dock keeps its glyphs and drops the words (each keeps its
-          name as a tooltip), so it never runs under the side panels. */}
-      <span className="flex items-center gap-1.5 pl-2 pr-2.5 text-label font-semibold text-primary whitespace-nowrap">
-        <Route size={16} className="text-icon-strong" /><span className="hidden xl:inline">Add toolpath</span>
-      </span>
-      <span className="w-px h-5 bg-default mx-0.5" />
-      {DOCK.map(([t, l, h]) => <DockItem key={t} type={t} label={l} help={h} />)}
-      <Menu title="More toolpaths" align="right"
-        buttonClassName={cx('h-7 flex items-center gap-1 pl-2.5 pr-2 rounded-[7px] text-label',
-          moreActive ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:bg-hover hover:text-primary')}
-        trigger={<>More<ChevronDown size={14} className="text-icon" /></>}
-        items={MORE.map(([t, l]) => ({
-          label: l, icon: <OpGlyph type={t} color={opColor({ type: t })} size={12} />,
-          onSelect: () => openForm(t),
-        }))} />
-    </div>
-  )
-}
-
-/** The bottom of the canvas: the selection bar above the dock, both centred. */
+/** The bottom of the canvas: the selection bar, centred. Add toolpath is in the inspector. */
 export function CanvasBottomBars() {
   return (
     <div className="absolute inset-x-0 bottom-4 z-10 flex flex-col items-center gap-2.5 pointer-events-none">
       <SelectionBar />
-      <ToolpathDock />
     </div>
   )
 }
