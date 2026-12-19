@@ -208,7 +208,8 @@ function floorLeftBy(
     if (!boundary) return { floor: null }
     // A clearing half stops short of the floor when the finishing half goes over it.
     const clears = op.type === 'pocket' && op.finishing && !op.finishHalf
-    const depth = op.type === 'pocket' ? op.depthMM - (clears && op.finishing!.floor ? op.finishing!.floorStockMM : 0) : op.pocketDepthMM
+    // (A floor-only finish — walls off — always goes over the floor: `pocketFinishesFloor`.)
+    const depth = op.type === 'pocket' ? op.depthMM - (clears && (op.finishing!.floor || op.finishing!.walls === false) ? op.finishing!.floorStockMM : 0) : op.pocketDepthMM
     let area = areaOfD(boundary.d)
     if (area.length === 0) return { floor: null }
     const islands = op.islandIds.flatMap((id) => { const p = pathById.get(id); return p ? areaOfD(p.d) : [] })
@@ -318,7 +319,7 @@ function floorSig(op: AnyOperation, pathById: Map<string, ImportedPath>): string
   if (op.type === 'pocket' || (op.type === 'inlay' && op.role === 'female' && op.phase === 'endmill')) {
     const depth = op.type === 'pocket' ? op.depthMM : op.pocketDepthMM
     const islands = op.islandIds.map((id) => pathSerial(pathById.get(id))).join('.')
-    const pair = op.type === 'pocket' && op.finishing ? `/${op.finishHalf ? 'f' : `c${op.finishing.floor ? op.finishing.floorStockMM : 0}`}${pocketPairKey(op)}` : ''
+    const pair = op.type === 'pocket' && op.finishing ? `/${op.finishHalf ? 'f' : `c${op.finishing.floor || op.finishing.walls === false ? op.finishing.floorStockMM : 0}`}${pocketPairKey(op)}` : ''
     return `${op.id}p${pathSerial(pathById.get(op.pathId))}/${islands}/${depth}/${startFromKey(op.startFrom)}${pair}`
   }
   if (op.type === 'surface') return `${op.id}s${op.depthMM}`

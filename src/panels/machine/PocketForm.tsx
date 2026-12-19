@@ -2,7 +2,7 @@
 import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { useState } from 'react'
-import { useToolStore, type CuttingDirection } from '../../store/toolStore'
+import { useToolStore, type CuttingDirection, type Tool } from '../../store/toolStore'
 import { useToolpathStore, batchOf, pocketPartner, type PocketOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
 import { useUIStore } from '../../store/uiStore'
@@ -53,6 +53,8 @@ interface PocketFormState {
   /** The pattern on the floor, when it is finished too; corners are always cut in rings. */
   finishStrategy: PocketStrategy
   finishFloor: boolean
+  /** Off: the floor only — the clearing tool cuts the walls to size. */
+  finishWalls: boolean
   /** What the clearing tool leaves for it. */
   wallStockMM: number
   floorStockMM: number
@@ -101,7 +103,8 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     finishStepDownManual: editOp.finishing?.stepDownManual ?? false,
     finishStepoverPercent: editOp.finishing?.stepoverPercent ?? DEFAULT_POCKET_FINISH_STEPOVER,
     finishStrategy: (currentPocketStrategy(editOp.finishing?.strategy ?? 'hybrid') as PocketStrategy),
-    finishFloor: editOp.finishing?.floor ?? false,
+    finishFloor: (editOp.finishing?.floor || editOp.finishing?.walls === false) ?? false,
+    finishWalls: editOp.finishing?.walls ?? true,
     wallStockMM: editOp.finishing?.wallStockMM ?? DEFAULT_FINISH_PASS_MM,
     floorStockMM: editOp.finishing?.floorStockMM ?? DEFAULT_FLOOR_STOCK_MM,
     springPass: editOp.finishing?.springPass ?? false,
@@ -258,23 +261,28 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
       settings: { toolId, strategy, depthMM, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom,
         finishing: finisher ? {
           toolId: finisher.id, clearToolId: toolId, wallStockMM: form.wallStockMM,
-          floor: form.finishFloor, floorStockMM: form.floorStockMM, strategy: form.finishStrategy,
+          floor: form.finishFloor || !form.finishWalls, floorStockMM: form.floorStockMM, strategy: form.finishStrategy,
+          ...(form.finishWalls ? {} : { walls: false }),
           stepDownMM: form.finishStepDownMM, stepDownManual: form.finishStepDownManual,
           stepoverPercent: form.finishStepoverPercent, springPass: form.springPass,
         } : undefined },
       // islandIds rides on every write, not only a revision: a kept boundary whose island
       // set changed keeps its operation, and this is the only thing about it that moves.
-      // Every clearing half before every finishing half: one tool change for the batch.
-      items: [
-        ...groups.map(({ boundary, islands, op }) => ({
+      // Every clearing half before every finishing half: one tool change for the batch. With
+      // the same tool there is no change to save, so each pocket is finished before the next.
+      items: (() => {
+        const clearItem = ({ boundary, islands, op }: typeof groups[number]) => ({
           key: boundary.id, op, name: `Pocket: ${boundary.name} (${tool.name})`,
           fields: { ...fieldsOf(boundary, islands), finishHalf: undefined },
-        })),
-        ...(finisher ? groups.map(({ boundary, islands, op }) => ({
-          key: finishKey(boundary.id), op: companion(op), name: `Pocket Finish: ${boundary.name} (${finisher.name})`,
-          fields: { ...fieldsOf(boundary, islands), finishHalf: true, toolId: finisher.id },
-        })) : []),
-      ],
+        })
+        const finishItem = ({ boundary, islands, op }: typeof groups[number], f: Tool) => ({
+          key: finishKey(boundary.id), op: companion(op), name: `Pocket Finish: ${boundary.name} (${f.name})`,
+          fields: { ...fieldsOf(boundary, islands), finishHalf: true as const, toolId: f.id },
+        })
+        if (!finisher) return groups.map(clearItem)
+        if (finisher.id === toolId) return groups.flatMap((g) => [clearItem(g), finishItem(g, finisher)])
+        return [...groups.map(clearItem), ...groups.map((g) => finishItem(g, finisher))]
+      })(),
       // A boundary taken out of the batch takes its finishing half with it, and switching
       // finishing off drops every one.
       session, editOp, dropIds: [
@@ -307,6 +315,8 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
   const finishStepMM = useAutoStepDownMM(finishTool, form.finishStepDownMM, form.depthMM, pocketEngagementFraction(form.finishStrategy, form.finishStepoverPercent))
   const mm2 = (v: number) => fmtLen(v, units, 2)
   // A finisher that cannot get further into a corner than the clearing tool has only walls to cut.
+  // A floor-only finish always goes over the floor.
+  const floorOn = form.finishFloor || !form.finishWalls
   const reachesCorners = !!finishTool && !!selectedTool && finishTool.diameterMM < selectedTool.diameterMM
   const autoStepMM = useAutoStepDownMM(selectedTool, form.stepDownMM, form.depthMM, pocketEngagementFraction(form.strategy, form.stepoverPercent))
   const strategyName = (s: PocketStrategy) => capital(STRATEGY_LABELS[s] ?? s)
@@ -406,34 +416,48 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
             { value: FINISH_SELF, label: 'Same tool — no tool change' },
           ]} />}
         values={!finishTool ? [] : [
-          { label: 'Floor', value: form.finishFloor ? mm2(form.floorStockMM) : 'Off', changed: form.finishFloor && { to: 'Off', reset: () => { up('finishFloor', false); up('floorStockMM', fresh.floorStockMM) } } },
-          { label: 'Walls', value: mm2(form.wallStockMM), changed: toDefault('wallStockMM', mm2) },
+          { label: 'Floor', value: floorOn ? mm2(form.floorStockMM) : 'Off', changed: form.finishFloor && form.finishWalls && { to: 'Off', reset: () => { up('finishFloor', false); up('floorStockMM', fresh.floorStockMM) } } },
+          { label: 'Walls', value: form.finishWalls ? mm2(form.wallStockMM) : 'Off',
+            changed: !form.finishWalls ? { to: mm2(fresh.wallStockMM), reset: () => { up('finishWalls', true); up('wallStockMM', fresh.wallStockMM) } } : toDefault('wallStockMM', mm2) },
           { label: 'Stepover', value: `${form.finishStepoverPercent}%`, changed: toDefault('finishStepoverPercent', (v) => `${v}%`) },
           stepDownValue({ valueMM: form.finishStepDownMM, manual: form.finishStepDownManual, autoMM: finishStepMM, freshMM: seedStepDownMM(finishTool), units, onManual: (v) => up('finishStepDownManual', v), onStep: (v) => up('finishStepDownMM', v) }),
-          { label: 'Spring Pass', value: onOff(form.springPass), changed: toDefault('springPass', onOff) },
-          ...(form.finishFloor ? [{ label: 'Strategy', value: strategyName(form.finishStrategy), changed: toDefault('finishStrategy', strategyName) }] : []),
+          ...(form.finishWalls ? [{ label: 'Spring Pass', value: onOff(form.springPass), changed: toDefault('springPass', onOff) }] : []),
+          ...(floorOn ? [{ label: 'Strategy', value: strategyName(form.finishStrategy), changed: toDefault('finishStrategy', strategyName) }] : []),
         ]}>
         <p className={noteCls}>
-          {reachesCorners
-            ? 'Cuts the corners the clearing tool could not reach, then the walls in one lap at full depth.'
-            : 'Cuts the walls in one lap at full depth. A smaller tool would also reach further into the corners.'}
-          {' '}An area too narrow to leave stock in gets no lap.
+          {!form.finishWalls
+            ? 'Goes over the floor only. The clearing tool cuts the walls to size.'
+            : <>{reachesCorners
+              ? 'Cuts the corners the clearing tool could not reach, then the walls in one lap at full depth.'
+              : 'Cuts the walls in one lap at full depth. A smaller tool would also reach further into the corners.'}
+              {' '}An area too narrow to leave stock in gets no lap.</>}
         </p>
         <StepoverField id="pocket-finish-stepover" percent={form.finishStepoverPercent}
           onPercent={(v) => up('finishStepoverPercent', v)} minPct={5} maxPct={60} toolDiaMM={finishTool?.diameterMM} />
         <StepDownField stepDownMM={form.finishStepDownMM} onStep={(v) => up('finishStepDownMM', v)}
           autoMM={finishStepMM} manual={form.finishStepDownManual} onManual={(v) => up('finishStepDownManual', v)} />
         <div>
-          <label htmlFor="pocket-wall-stock" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Leave on Walls</label>
-          <LengthInput id="pocket-wall-stock" valueMM={form.wallStockMM} minMM={0.05} maxMM={3} stepMM={0.05}
-            onChangeMM={(v) => up('wallStockMM', v)} />
+          {/* One of the two is always on: unticking the last would leave a finish that cuts nothing. */}
+          <CheckRow id="pocket-finish-walls" checked={form.finishWalls}
+            onChange={(v) => setForm((f) => ({ ...f, finishWalls: v, ...(v ? {} : { finishFloor: true }) }))}
+            label="Finish Walls" hint="corners and one lap" />
+          {form.finishWalls && (
+            <div className="mt-1.5 space-y-2.5">
+              <div>
+                <label htmlFor="pocket-wall-stock" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Leave on Walls</label>
+                <LengthInput id="pocket-wall-stock" valueMM={form.wallStockMM} minMM={0.05} maxMM={3} stepMM={0.05}
+                  onChangeMM={(v) => up('wallStockMM', v)} />
+              </div>
+              <CheckRow id="pocket-spring-pass" checked={form.springPass} onChange={(v) => up('springPass', v)}
+                label="Spring Pass" hint="go round the walls twice" />
+            </div>
+          )}
         </div>
-        <CheckRow id="pocket-spring-pass" checked={form.springPass} onChange={(v) => up('springPass', v)}
-          label="Spring Pass" hint="go round the walls twice" />
         <div>
-          <CheckRow id="pocket-finish-floor" checked={form.finishFloor} onChange={(v) => up('finishFloor', v)}
+          <CheckRow id="pocket-finish-floor" checked={floorOn}
+            onChange={(v) => setForm((f) => ({ ...f, finishFloor: v, ...(v ? {} : { finishWalls: true }) }))}
             label="Finish Floor" hint="go over all of it" />
-          {form.finishFloor && (
+          {floorOn && (
             <div className="mt-1.5 space-y-2.5">
               <div>
                 <label htmlFor="pocket-floor-stock" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Leave on Floor</label>

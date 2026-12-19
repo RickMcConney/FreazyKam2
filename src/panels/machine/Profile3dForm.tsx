@@ -48,7 +48,7 @@ const ONE_HAND_NOTE = 'Every pass is cut the same way, lifting and rapiding back
 
 const SKIP_TOP_HELP = `Surface at the stock top is never cut. Tick this to also skip a face that a mesh puts a hair below it: anything within the tolerance counts as done.`
 
-const RAMP_HELP = `Enters each cut on a slope, at 50% feed, in both the roughing and the finishing. Off, the tool plunges straight down, and a ball nose hardly cuts at its tip.`
+const RAMP_HELP = `Enters each cut on a slope along the cut, at 50% feed. Off, the tool plunges straight down — fine for a thin taper, hard on a wide end mill or ball nose, which hardly cuts at its tip.`
 
 export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp?: Profile3dOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
@@ -314,13 +314,6 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
         )}
       </div>
 
-      {/* One setting for both passes, so it is in neither tool's box. */}
-      <div className="flex items-center gap-1.5">
-        <CheckRow id="p3d-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
-          label="Ramp In" hint="50% feed" />
-        <InfoPopover text={RAMP_HELP} />
-      </div>
-
       {/* ── A box per tool: the carving tool first, since the operation cannot run without it;
           roughing is optional and says it cuts first ─────────────────────────────── */}
       <ToolSection id="p3d-finishing" title="Carving" pickerId="p3d-f7"
@@ -342,6 +335,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
           { label: 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
           ...(strategy === 'raster' ? [{ label: 'Angle', value: `${form.rasterAngleDeg}°`, changed: toDefault('rasterAngleDeg', (v) => `${v}°`) }] : []),
           directionValue('finishDirection'),
+          { label: 'Ramp In', value: form.rampIn ? 'On' : 'Off', changed: toDefault('rampIn', (v) => v ? 'On' : 'Off') },
         ]}>
         {/* The stepover comes off the TIP, so a fine taper asks for a great many passes. */}
         {selectedTool?.type === 'taper' && (
@@ -389,6 +383,11 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
         {form.finishDirection !== 'mixed' && (
           <p className={`${noteCls} -mt-1`}>{strategy === 'raster' ? ONE_HAND_NOTE : 'Every waterline ring is turned to cut that way.'}</p>
         )}
+        <div className="flex items-center gap-1.5">
+          <CheckRow id="p3d-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
+            label="Ramp In" hint="50% feed" />
+          <InfoPopover text={RAMP_HELP} />
+        </div>
       </ToolSection>
       <ToolSection id="p3d-roughing" title={hasRoughing ? 'Roughing — cuts first' : 'Roughing'} pickerId="p3d-roughing-tool-optional"
         picker={<ToolPicker id="p3d-roughing-tool-optional"
@@ -402,6 +401,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
           { label: 'Allowance', value: fmtLen(form.roughingStockAllowanceMM, units, 2), changed: toDefault('roughingStockAllowanceMM', (v) => fmtLen(v, units, 2)) },
           { label: 'Angle', value: `${form.roughingRasterAngleDeg === '' ? form.rasterAngleDeg + 90 : form.roughingRasterAngleDeg}°`, changed: toDefault('roughingRasterAngleDeg', () => `Auto (${form.rasterAngleDeg + 90}°)`) },
           directionValue('roughingDirection'),
+          { label: 'Ramp In', value: form.roughingRampIn ? 'On' : 'Off', changed: toDefault('roughingRampIn', (v) => v ? 'On' : 'Off') },
         ]}>
         <p className={noteCls}>
           Cuts in levels of increasing depth; the finishing tool then takes off what is left.
@@ -436,6 +436,11 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
         <ToggleRow label="Direction" options={PASS_DIRECTIONS} value={form.roughingDirection}
           onChange={(v) => up('roughingDirection', v)} />
         {form.roughingDirection !== 'mixed' && <p className={`${noteCls} -mt-1`}>{ONE_HAND_NOTE}</p>}
+        <div className="flex items-center gap-1.5">
+          <CheckRow id="p3d-rough-ramp-in" checked={form.roughingRampIn} onChange={(v) => up('roughingRampIn', v)}
+            label="Ramp In" hint="50% feed" />
+          <InfoPopover text={RAMP_HELP} />
+        </div>
         <div>
           <label htmlFor="p3d-stock-allowance" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
             Stock Allowance

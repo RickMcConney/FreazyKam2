@@ -120,8 +120,12 @@ export interface PocketFinishing {
   /** The finishing tool — which may be the clearing tool again — and the clearing half's. */
   toolId: string
   clearToolId: string
-  /** What the clearing half leaves on the walls. */
+  /** What the clearing half leaves on the walls — when the walls are finished (`walls`). */
   wallStockMM: number
+  /** Finish the walls: the corners the clearing tool could not reach, and one lap. Off: the
+   *  clearing half cuts to the walls itself and the finishing tool takes only the floor
+   *  (`floor` is then always on). Unset: on — every op saved before the option. */
+  walls?: boolean
   /** Go over the whole floor too, taking off `floorStockMM`. Off: corners and walls only. */
   floor: boolean
   floorStockMM: number
@@ -238,6 +242,17 @@ export interface VCarveClearing {
 /** A flat-bottomed V-carve whose V-bit clears the floor itself: one op, no tool change. */
 export function clearsWithVbit(op: VCarveOperation): boolean {
   return !!op.clearing && !op.clearPass && op.clearing.toolId === op.clearing.vbitToolId
+}
+
+/** What the clearing half of a finished pocket leaves on its walls: nothing when the walls
+ *  are not finished — then the clearing tool cuts them to size. */
+export function pocketWallStockMM(f: PocketFinishing): number {
+  return f.walls === false ? 0 : f.wallStockMM
+}
+
+/** Whether the finishing half goes over the floor — asked, or the only thing it does. */
+export function pocketFinishesFloor(f: PocketFinishing): boolean {
+  return f.floor || f.walls === false
 }
 
 /** The other half of a pocket with a finishing tool: same batch, same boundary. */
@@ -366,9 +381,11 @@ export interface Profile3dOperation extends BaseOperation {
   /** Ground within this of the stock top is already finished and is not cut, by either pass
    *  (cam/profile3d `skipFlatTolMM`). Unset: only ground AT the top is skipped. */
   skipFlatTolMM?: number
-  /** Both passes ramp into stock along the cut instead of plunging (cam/profile3d). Unset:
+  /** The finish ramps into stock along the cut instead of plunging (cam/profile3d). Unset:
    *  plunge, as every op saved before the option did. */
   rampIn?: boolean
+  /** The roughing does. Unset: as `rampIn`, which set both passes before this existed. */
+  roughingRampIn?: boolean
 }
 
 export interface TrochoidalOperation extends BaseOperation {

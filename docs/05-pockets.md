@@ -212,13 +212,18 @@ most of the wood and leaves a little on the walls (0.3 mm by default). The finis
 2. goes over the **floor**, if you tick **Finish Floor**,
 3. cuts the **walls** last, in one lap at full depth, so they have no step lines.
 
+Steps 1 and 3 are **Finish Walls**, on to start with. Untick it to finish the **floor only**: the
+clearing tool then cuts the walls to size itself and stops the floor's allowance short, and the
+finishing tool goes over the floor and nothing else. One of the two is always ticked.
+
 It has its own **Step Down** and **Stepover**. **Finish Floor** is off to start with: it gives a
 better floor, but with a small tool it is most of the cutting time. **Same tool** finishes
 without a tool change, which cleans up the walls but reaches no further into the corners.
 **Spring Pass** goes round the walls twice.
 
 The two stages are two toolpaths, and several pockets made together are all cleared before any is
-finished, so it is one tool change however many there are. Editing either opens the same form.
+finished, so it is one tool change however many there are. With **Same tool** there is no tool
+change to save, so each pocket is finished before the next one is started. Editing either opens the same form.
 Where a passage is too narrow to leave stock on both sides, the finishing tool cuts it level by
 level and skips the lap there, rather than cutting a full-depth slot. The app says so.
 

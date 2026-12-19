@@ -2,7 +2,7 @@ import { GeometryTooSmallError } from './errors'
 import type { HoleSpec } from './drill'
 import { perfLog } from '../debug'
 import { runInWorkerFor, WORK_CANCELLED } from '../workers/workerClient'
-import { clearsWithVbit, useToolpathStore, withPending, type StepDownStamp } from '../store/toolpathStore'
+import { clearsWithVbit, pocketFinishesFloor, pocketWallStockMM, useToolpathStore, withPending, type StepDownStamp } from '../store/toolpathStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { useWorkpieceStore, rapidRateMmMin } from '../store/workpieceStore'
@@ -213,7 +213,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       if (!clearTool) throw new Error('Clearing tool not found')
       const result = await runInWorkerFor(opId, 'generatePocketFinish', boundary.d, tool, clearTool, {
         depthMM: op.depthMM, islandDs, finishAllowanceMM: op.allowanceMM,
-        wallStockMM: finishing.wallStockMM, floorStockMM: finishing.floorStockMM, floor: finishing.floor,
+        wallStockMM: finishing.wallStockMM, floorStockMM: finishing.floorStockMM, floor: finishing.floor, walls: finishing.walls,
         strategy: finishing.strategy,
         stepDownMM: stepDown(tool, finishing.stepDownMM, op.depthMM, pocketEngagementFraction(finishing.strategy, finishing.stepoverPercent), finishing.stepDownManual),
         stepoverPercent: finishing.stepoverPercent, direction: forSpindle(op.direction, spindleReversed),
@@ -225,11 +225,11 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       const job = runInWorkerFor(opId, 'generatePocket', boundary.d, tool, {
         strategy: op.strategy ?? 'raster',
         // Short of the floor by what the finishing half takes off it.
-        depthMM: op.depthMM - (finishing?.floor ? Math.min(finishing.floorStockMM, op.depthMM) : 0),
+        depthMM: op.depthMM - (finishing && pocketFinishesFloor(finishing) ? Math.min(finishing.floorStockMM, op.depthMM) : 0),
         stepDownMM: stepDown(tool, op.stepDownMM, op.depthMM, pocketEngagementFraction(op.strategy, op.stepoverPercent), op.stepDownManual),
         stepoverPercent: op.stepoverPercent, direction: forSpindle(op.direction, spindleReversed),
         islandDs, angle: op.passAngleDeg, autoAngle: op.autoAngle, startNear: op.entryHint, rampIn: op.rampIn,
-        finishAllowanceMM: finishing ? (op.allowanceMM ?? 0) + finishing.wallStockMM : op.allowanceMM,
+        finishAllowanceMM: finishing ? (op.allowanceMM ?? 0) + pocketWallStockMM(finishing) : op.allowanceMM,
         startZMM,
         safeHeightMM,
         ...(overrides.forceStrategy ? { forceStrategy: true } : {}),
@@ -436,6 +436,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       roughingDirection: op.roughingDirection,
       skipFlatTolMM: op.skipFlatTolMM,
       rampIn: op.rampIn,
+      roughingRampIn: op.roughingRampIn,
       // An M4 in the post's spindle-on line turns the spindle anticlockwise: climb and
       // conventional swap sides (passHand, cam/spindleHand.ts).
       spindleReverse: spindleReversed,
@@ -443,6 +444,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       finishingToolId: op.toolId,
       safeHeightMM,
       rapidMmMin: machineRates().rapidMmMin,
+      rapidZMmMin: useWorkpieceStore.getState().maxRateZMmMin,
       roughingXyFeedMmMin: roughingTool?.xyFeedMmMin,
       roughingZFeedMmMin: roughingTool?.zFeedMmMin,
       modelTopMM: op.modelTopMM,

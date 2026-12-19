@@ -145,6 +145,7 @@ export function pocketFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
     finishStrategy: 'hybrid' as PocketStrategy,
     // Corners and walls only. The floor is an extra: with a small tool it is most of the time.
     finishFloor: false,
+    finishWalls: true,
     wallStockMM: DEFAULT_FINISH_PASS_MM,
     floorStockMM: DEFAULT_FLOOR_STOCK_MM,
     springPass: false,
@@ -368,7 +369,9 @@ export interface Profile3dSettings {
   roughingDirection: PassDirection
   /** 0 = off: only ground at the stock top is skipped. */
   skipFlatTolMM: number
+  /** The finish (carving) ramps in; `roughingRampIn` the roughing. */
   rampIn: boolean
+  roughingRampIn: boolean
 }
 
 /** What "Skip finished top" turns on at: a mesh's flat face is often a few hundredths of a
@@ -399,6 +402,7 @@ export function profile3dFormDefaults(defaultTool: Tool | undefined, thicknessMM
     roughingDirection: 'mixed' as PassDirection,
     skipFlatTolMM: 0,
     rampIn: true,
+    roughingRampIn: true,
   }
 }
 
@@ -431,6 +435,8 @@ export function profile3dSettingsOf(op: Profile3dOperation): Profile3dSettings {
     skipFlatTolMM: op.skipFlatTolMM ?? 0,
     // An op saved before the option plunged, and reopens saying so.
     rampIn: op.rampIn ?? false,
+    // One box set both passes before each tool had its own.
+    roughingRampIn: op.roughingRampIn ?? op.rampIn ?? false,
   }
 }
 
@@ -469,6 +475,7 @@ export function profile3dOpFields(form: Profile3dSettings, path: ImportedPath, f
     roughingDirection: hasRoughing ? form.roughingDirection : undefined,
     skipFlatTolMM: form.skipFlatTolMM > 0 ? form.skipFlatTolMM : undefined,
     rampIn: form.rampIn,
+    roughingRampIn: hasRoughing ? form.roughingRampIn : undefined,
   } satisfies Partial<Profile3dOperation>
 }
 

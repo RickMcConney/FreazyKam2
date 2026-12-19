@@ -72,6 +72,10 @@ export interface Profile3dParams {
   /** Machine rapid rate and the roughing tool's feeds — they price riding the surface from
    *  one run to the next against lifting over. Unset: 5000 mm/min, the finishing tool's. */
   rapidMmMin?: number
+  /** The machine's Z rate, which every lift and drop is held to — on a hobby machine a
+   *  tenth of the X/Y rate or less (400 against 4000 mm/min on an MPCNC), so a lift costs
+   *  far more than its distance at the X/Y rapid. Unset: the X/Y rapid, as before. */
+  rapidZMmMin?: number
   roughingXyFeedMmMin?: number
   roughingZFeedMmMin?: number
   /** How far below the stock top the model's highest point sits. Unset: at the top. */
@@ -96,8 +100,11 @@ export interface Profile3dParams {
    *  only a tip at or above the stock top is skipped. */
   skipFlatTolMM?: number
   /** Enter stock on a slope along the cut that follows instead of straight down
-   *  (`PassEmitter.rampEntries`), in both passes. Unset: plunge, as before this existed. */
+   *  (`PassEmitter.rampEntries`), in the finish. Unset: plunge, as before this existed. */
   rampIn?: boolean
+  /** The same for the roughing — a thin taper plunges happily where the rougher does not.
+   *  Unset: as `rampIn`, which once set both, so an older op regenerates as it was. */
+  roughingRampIn?: boolean
   /** Holding tabs on the model's outline (cam/profile3dTabs): added to the model, so every
    *  pass leaves them. */
   tabs?: Profile3dTab[]
@@ -772,6 +779,8 @@ interface RasterMotion {
   xyFeedMmMin: number
   zFeedMmMin: number
   rapidMmMin: number
+  /** Z's own rate, for the up and down of a lift. */
+  rapidZMmMin: number
   /** The tool coming down at an entry, and what earlier passes left for it to come down
    *  onto — null when nothing has cut yet (the stock top, Z = 0). */
   enter: ToolKernel
@@ -833,6 +842,9 @@ class PassEmitter {
   /** The box the raster scans, and whether the tool centre may stand at a point. */
   readonly scanBox: BBox
   readonly inside: (x: number, y: number) => boolean
+  /** The tool-centre limit, where the boundary has one: a link the straight line would take
+   *  out of the boundary may walk along it instead (`walkPath`). */
+  private readonly limit: Pt2[][]
 
   constructor(
     surf: ToolSurface, bbox: BBox,
@@ -847,6 +859,7 @@ class PassEmitter {
     this.bbox = bbox
     this.scanBox = area?.box ?? bbox
     this.inside = area?.inside ?? (() => true)
+    this.limit = area?.limit ?? []
     this.sampleStep = Math.min(surf.cellX, surf.cellY) * 0.5
   }
 
@@ -1018,8 +1031,15 @@ class PassEmitter {
   private link(x: number, y: number, z: number, overCleared: boolean, maxClimbMM = Infinity): boolean {
     const at = this.at
     if (!at) return false
-    const ride = this.ridePath(at, x, y, z, maxClimbMM)
-    if (!ride) return false
+    let ride = this.ridePath(at, x, y, z, maxClimbMM)
+    if (!ride) {
+      // Next to each other, but the straight line between crosses a notch of the boundary:
+      // round the notch along the limit. What the caller knew about the straight gap says
+      // nothing about this path, so cleared or not is asked afresh below.
+      ride = this.walkPath(at, x, y, z, maxClimbMM, overCleared)
+      if (!ride) return false
+      overCleared = false
+    }
     // A ride over ground the roughing already finished takes nothing either: travel. (Its
     // last point is where the next cut starts, which of course has stock to take.)
     if (!overCleared && this.rest && ride.pts.slice(0, -1).every(([qx, qy, qz]) => !this.needsCut(qx, qy, qz))) overCleared = true
@@ -1028,7 +1048,9 @@ class PassEmitter {
       // A level ride makes no Z move to lose a step on: only one that follows the surface.
       let lo = Math.min(at.z, z), hi = Math.max(at.z, z)
       for (const q of ride.pts) { if (q[2] < lo) lo = q[2]; if (q[2] > hi) hi = q[2] }
-      if (hi - lo > LEVEL_RIDE_TOL_MM) return false
+      // Too long to follow the surface at G0: it rides at the cutting feed instead, which
+      // is no risk, and is still priced against the lift below.
+      if (hi - lo > LEVEL_RIDE_TOL_MM) overCleared = false
     }
     const rideS = ride.len / (motion.xyFeedMmMin * (overCleared ? TRAVEL_FEED_FACTOR : 1))
     if (!(rideS < this.liftSeconds(at, x, y, z))) return false
@@ -1126,13 +1148,75 @@ class PassEmitter {
     return { pts, len }
   }
 
+  /**
+   * A ride from `at` to (x, y, z) ALONG THE LIMIT, for two places that both stand on it
+   * (within a couple of samples — where a row or a lap meets the boundary) when the straight
+   * line between them leaves the boundary: across the mouth of a notch, between two lobes.
+   * The limit is where the tool centre may go, and the wall lap runs on it anyway; each
+   * point follows the gouge-free tip height as a straight ride does. The shorter way round
+   * is taken, and only when it could beat the lift at all, since every point is a surface
+   * query. Null when there is no such walk.
+   */
+  private walkPath(
+    at: { x: number; y: number; z: number }, x: number, y: number, z: number, maxClimbMM: number, overCleared: boolean,
+  ): { pts: [number, number, number][]; len: number } | null {
+    if (!this.limit.length) return null
+    const near = 2 * this.sampleStep + 0.05
+    const { motion } = this
+    // The longest ride that could still be quicker than lifting, at the fastest it is fed.
+    const maxLen = this.liftSeconds(at, x, y, z) * motion.xyFeedMmMin * (overCleared || this.rest ? TRAVEL_FEED_FACTOR : 1)
+    let best: Pt2[] | null = null, bestLen = Infinity
+    for (const ring of this.limit) {
+      const n = ring.length
+      if (n < 3) continue
+      const a = projectOnRing(ring, at.x, at.y), b = projectOnRing(ring, x, y)
+      if (a.d > near || b.d > near) continue
+      // Arc length round the ring to each projection.
+      const cum = [0]
+      for (let i = 0; i < n; i++) { const p = ring[i], q = ring[(i + 1) % n]; cum.push(cum[i] + Math.hypot(q[0] - p[0], q[1] - p[1])) }
+      const total = cum[n]
+      const sA = cum[a.i] + a.t * (cum[a.i + 1] - cum[a.i]), sB = cum[b.i] + b.t * (cum[b.i + 1] - cum[b.i])
+      const fwd = ((sB - sA) % total + total) % total
+      const way = fwd <= total - fwd ? 1 : -1
+      const arc = Math.min(fwd, total - fwd)
+      const len = a.d + arc + b.d
+      if (len >= bestLen || len > maxLen) continue
+      const path: Pt2[] = [[at.x, at.y], [a.x, a.y]]
+      // The vertices passed going from a to b the chosen way.
+      if (a.i !== b.i || (way === 1 ? a.t > b.t : a.t < b.t)) {
+        let i = way === 1 ? (a.i + 1) % n : a.i
+        const stop = way === 1 ? (b.i + 1) % n : b.i
+        for (let k = 0; k <= n && i !== stop; k++) { path.push(ring[i]); i = way === 1 ? (i + 1) % n : (i - 1 + n) % n }
+      }
+      path.push([b.x, b.y], [x, y])
+      best = path; bestLen = len
+    }
+    if (!best) return null
+    const pts: [number, number, number][] = []
+    let len = 0, px = at.x, py = at.y, pz = at.z
+    const top = maxClimbMM < Infinity ? Math.max(at.z, z) + maxClimbMM : Infinity
+    for (let k = 1; k < best.length; k++) {
+      const [ax, ay] = best[k - 1], [bx, by] = best[k]
+      const m = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / this.sampleStep))
+      for (let i = 1; i <= m; i++) {
+        const last = k === best.length - 1 && i === m
+        const qx = ax + (bx - ax) * i / m, qy = ay + (by - ay) * i / m
+        const qz = last ? z : this.edgeTipZ(qx, qy)
+        if (qz === null || qz > top) return null
+        len += Math.hypot(qx - px, qy - py, qz - pz)
+        pts.push([qx, qy, qz]); px = qx; py = qy; pz = qz
+      }
+    }
+    return { pts, len }
+  }
+
   /** Seconds to lift from `at` to safe height, rapid across, rapid down to the entry
    *  height above (x, y) and feed the rest of the way to z. */
   private liftSeconds(at: { x: number; y: number; z: number }, x: number, y: number, z: number): number {
     const { motion } = this
     const hop = Math.hypot(x - at.x, y - at.y)
     const e = this.entryZ(x, y, z)
-    return (2 * motion.safeZ - at.z - e + hop) / motion.rapidMmMin + (e - z) / motion.zFeedMmMin
+    return (2 * motion.safeZ - at.z - e) / motion.rapidZMmMin + hop / motion.rapidMmMin + (e - z) / motion.zFeedMmMin
   }
 
   /** Get to (x, y, z) over the top — lift, rapid across, rapid down to just above the stock
@@ -1222,6 +1306,44 @@ class PassEmitter {
     return out
   }
 
+  /** Where the pass stands now, to try one way of cutting and go back (`restore`). */
+  mark(): { segs: number; drops: number; at: { x: number; y: number; z: number } | null } {
+    return { segs: this.segs.length, drops: this.drops.length, at: this.at }
+  }
+
+  /** Back to `m`, and the motion made since it, to put back with `replay`. */
+  restore(m: ReturnType<PassEmitter['mark']>): { segs: MotionSegment[]; drops: { at: number; under: number }[]; at: { x: number; y: number; z: number } | null } {
+    const made = { segs: this.segs.slice(m.segs), drops: this.drops.slice(m.drops), at: this.at }
+    this.segs.length = m.segs; this.drops.length = m.drops; this.at = m.at
+    return made
+  }
+
+  /** Put back motion `restore` took off at the same mark (drops index the whole pass). */
+  replay(made: ReturnType<PassEmitter['restore']>): void {
+    pushAll(this.segs, made.segs)
+    for (const d of made.drops) this.drops.push(d)
+    this.at = made.at
+  }
+
+  /** Estimated seconds of the moves since `m`: rapids at the rapid rate, plunges at the
+   *  plunge rate, travel as the writer feeds it, the rest at the cutting feed. */
+  secondsSince(m: ReturnType<PassEmitter['mark']>): number {
+    const { motion, segs } = this
+    let sec = 0
+    for (let i = Math.max(1, m.segs); i < segs.length; i++) {
+      const a = segs[i - 1], b = segs[i]
+      const xy = Math.hypot(b.x - a.x, b.y - a.y), dz = Math.abs(b.z - a.z)
+      const len = Math.hypot(xy, dz)
+      // A rapid is held to the slower axis; a descent steeper than 45° goes out at the
+      // plunge rate, as the writer feeds it.
+      if (b.rapid) { sec += Math.max(xy / motion.rapidMmMin, dz / motion.rapidZMmMin); continue }
+      const plunge = a.z - b.z > xy
+      sec += len / (plunge ? motion.zFeedMmMin
+        : motion.xyFeedMmMin * (b.travel ? TRAVEL_FEED_FACTOR : (b.feedScale ?? 1)))
+    }
+    return sec
+  }
+
   /** Lift off at the end of the pass and hand back its motion. */
   done(): MotionSegment[] {
     if (this.at) this.segs.push({ x: this.at.x, y: this.at.y, z: this.motion.safeZ, rapid: true })
@@ -1278,14 +1400,23 @@ function rasterInto(
   // Rows are laid in rising `ry`, so the stock not yet cut is always on the +ry side: the
   // LEFT of a row run forward (+rx), the right of one run back. A one-hand raster runs every
   // row the way that puts it where `hand` says, and starts each row over the top.
-  let forward = hand === null ? true : !hand
-  for (const ry of scanlineOffsets(rsMinY, rsMaxY, stepoverMM)) {
-    const rxRange: number[] = []
-    for (let rx = rsMinX; rx <= rsMaxX + 1e-6; rx += sampleStep) rxRange.push(rx)
-    if (!forward) rxRange.reverse()
-
-    let inRun = false        // the last sample on this line was cut
-    let lineCut = false      // anything on this line was cut
+  //
+  // The runs are found first, every row read forward, and cut afterwards in REGION order
+  // (`orderRuns`): a row broken by the boundary, by ground an earlier level cleared or by
+  // the air above the stock used to be cut straight across, gap after gap, and every gap
+  // the link could not ride was a lift — then the next row crossed the same gaps again. Now
+  // a run is followed by one beside it on the next row (or the one before) that it overlaps,
+  // so each connected patch is finished before the tool leaves it, and a lift is paid per
+  // patch rather than per gap per row.
+  const fixedForward = hand === null ? null : !hand
+  const rows: RasterRun[][] = []
+  const ys = scanlineOffsets(rsMinY, rsMaxY, stepoverMM)
+  const rxRange: number[] = []
+  for (let rx = rsMinX; rx <= rsMaxX + 1e-6; rx += sampleStep) rxRange.push(rx)
+  for (let row = 0; row < ys.length; row++) {
+    const ry = ys[row]
+    const runs: RasterRun[] = []
+    let cur: RasterRun | null = null
     let gapCleared = true    // every point skipped since the last run was cleared ground
     for (const rx of rxRange) {
       const cncX = rx * cosA - ry * sinA
@@ -1296,25 +1427,138 @@ function rasterInto(
       const h = em.surfaceZ(cncX, cncY)
       // Outside the boundary the tool may not go: a gap in the run, lifted over. (Ground the
       // model does not cover — round it, or a hole through it — is a floor, not a gap.)
-      if (h === null) { gapCleared = false; inRun = false; continue }
+      if (h === null) { gapCleared = false; cur = null; continue }
       // Already cleared by a previous roughing level: a gap the link may ride along. Judged
       // on the surface the cut itself follows — exact where the pass has it: read off the
       // grid, ground beside a wall that a level above could not reach looked cleared.
-      if (prevPassDepthMM > 0 && (em.bestZ(cncX, cncY) ?? h) >= -prevPassDepthMM + 1e-6) { inRun = false; continue }
+      if (prevPassDepthMM > 0 && (em.bestZ(cncX, cncY) ?? h) >= -prevPassDepthMM + 1e-6) { cur = null; continue }
 
       const toolZ = em.exactTipZ(cncX, cncY) ?? em.tipZ(cncX, cncY)!
       // Already finished by the roughing, or above the stock it is roughing: nothing to
       // take, ridden over like a cleared level (or lifted over, if that is quicker).
-      if (em.inAir(toolZ) || !em.needsCut(cncX, cncY, toolZ)) { inRun = false; continue }
-      if (inRun) { em.cut(cncX, cncY, toolZ); continue }
-      // A gap within this line is cleared ground only if the boundary did not interrupt it.
-      if (hand !== null && !lineCut) em.enterOverTop(cncX, cncY, toolZ)
-      else em.arrive(cncX, cncY, toolZ, lineCut && gapCleared)
-      inRun = true; lineCut = true; gapCleared = true
+      if (em.inAir(toolZ) || !em.needsCut(cncX, cncY, toolZ)) { cur = null; continue }
+      if (!cur) {
+        // A gap within this line is cleared ground only if the boundary did not interrupt it.
+        cur = { row, k: runs.length, rx0: rx, rx1: rx, pts: [], clearedBefore: runs.length > 0 && gapCleared }
+        runs.push(cur)
+        gapCleared = true
+      }
+      cur.pts.push([cncX, cncY, toolZ])
+      cur.rx1 = rx
     }
-    // Alternate with the lines that cut, so the next one starts at the end this one left.
-    if (lineCut && hand === null) forward = !forward
+    rows.push(runs)
   }
+
+  const cutInOrder = (order: { run: RasterRun; forward: boolean }[]) => {
+    let prevRun: RasterRun | null = null, prevForward = true
+    for (const { run, forward } of order) {
+      const pts = forward ? run.pts : run.pts.slice().reverse()
+      const [x0, y0, z0] = pts[0]
+      // Next along the same row, the gap between was read: ridden as cleared ground if it was.
+      const sameRow = prevRun !== null && prevRun.row === run.row && prevForward === forward &&
+        run.k === prevRun.k + (forward ? 1 : -1)
+      const overCleared = sameRow && (forward ? run.clearedBefore : prevRun!.clearedBefore)
+      // A one-hand raster never rides back to start a row: a feed the wrong way.
+      if (fixedForward !== null && !sameRow) em.enterOverTop(x0, y0, z0)
+      else em.arrive(x0, y0, z0, overCleared)
+      for (let i = 1; i < pts.length; i++) em.cut(pts[i][0], pts[i][1], pts[i][2])
+      prevRun = run; prevForward = forward
+    }
+  }
+  // Both orders are cut and the quicker kept, as a pocket keeps the order with fewer lifts:
+  // a frame of floor round the model joins every patch into one ring, and the greedy walk
+  // round it can strand a piece that the plain row order would have crossed to.
+  const byRegion = orderRuns(rows, em.at, fixedForward, stepoverMM)
+  const byRow = rowOrder(rows, fixedForward)
+  const m = em.mark()
+  cutInOrder(byRegion)
+  const regionS = em.secondsSince(m)
+  const region = em.restore(m)
+  cutInOrder(byRow)
+  if (regionS < em.secondsSince(m)) { em.restore(m); em.replay(region) }
+}
+
+/** The plain raster order: row after row, each read one way (a zigzag, turning after every
+ *  row that cut anything) — the order before `orderRuns`, cut exactly as it was. */
+function rowOrder(rows: RasterRun[][], fixedForward: boolean | null): { run: RasterRun; forward: boolean }[] {
+  const out: { run: RasterRun; forward: boolean }[] = []
+  let forward = fixedForward ?? true
+  for (const runs of rows) {
+    if (!runs.length) continue
+    for (let i = 0; i < runs.length; i++) out.push({ run: runs[forward ? i : runs.length - 1 - i], forward })
+    if (fixedForward === null) forward = !forward
+  }
+  return out
+}
+
+/** One stretch of a raster row with stock to take, its points in +rx order. */
+interface RasterRun {
+  row: number
+  /** Its place along the row, from the −rx end. */
+  k: number
+  rx0: number
+  rx1: number
+  pts: [number, number, number][]
+  /** The gap before it (from run k − 1) was cleared ground, not the boundary. */
+  clearedBefore: boolean
+}
+
+/**
+ * The order to cut a raster's runs in: each connected patch to the end before the next.
+ * From where the tool stands, the next run is the nearest unvisited one that TOUCHES the
+ * run just cut — on the row either side, overlapping it along the row (give or take a
+ * stepover), or the next along the same row across cleared ground — entered at its nearer
+ * end, so a plain patch comes out the familiar zigzag. With none left touching, the nearest
+ * run anywhere starts the next patch. A one-hand raster cuts every run forward; it only
+ * picks which.
+ */
+function orderRuns(
+  rows: RasterRun[][], from: { x: number; y: number } | null, fixedForward: boolean | null, slackMM: number,
+): { run: RasterRun; forward: boolean }[] {
+  const all = rows.flat()
+  if (!all.length) return []
+  const done = new Set<RasterRun>()
+  const out: { run: RasterRun; forward: boolean }[] = []
+  const ends = (r: RasterRun): [number, number][] => [[r.pts[0][0], r.pts[0][1]], [r.pts[r.pts.length - 1][0], r.pts[r.pts.length - 1][1]]]
+  /** The nearer way in to `r` from (x, y), and how far. */
+  const entry = (r: RasterRun, x: number, y: number): { forward: boolean; d: number } => {
+    const [a, b] = ends(r)
+    const da = Math.hypot(a[0] - x, a[1] - y), db = Math.hypot(b[0] - x, b[1] - y)
+    if (fixedForward !== null) return { forward: fixedForward, d: fixedForward ? da : db }
+    return da <= db ? { forward: true, d: da } : { forward: false, d: db }
+  }
+  const take = (r: RasterRun, forward: boolean) => { done.add(r); out.push({ run: r, forward }) }
+  // The first: the nearest to the tool, or the first run of the first row read forward.
+  if (from) {
+    let best: RasterRun = all[0], bf = true, bd = Infinity
+    for (const r of all) { const e = entry(r, from.x, from.y); if (e.d < bd) { bd = e.d; best = r; bf = e.forward } }
+    take(best, bf)
+  } else {
+    take(all[0], fixedForward ?? true)
+  }
+  while (done.size < all.length) {
+    const { run: last, forward } = out[out.length - 1]
+    const [ex, ey] = ends(last)[forward ? 1 : 0]
+    let best: RasterRun | null = null, bf = true, bd = Infinity
+    const consider = (r: RasterRun | undefined) => {
+      if (!r || done.has(r)) return
+      const e = entry(r, ex, ey)
+      if (e.d < bd) { bd = e.d; best = r; bf = e.forward }
+    }
+    for (const dr of [1, -1]) {
+      for (const r of rows[last.row + dr] ?? []) {
+        if (r.rx0 <= last.rx1 + slackMM && r.rx1 >= last.rx0 - slackMM) consider(r)
+      }
+    }
+    const row = rows[last.row]
+    if (row[last.k + 1]?.clearedBefore) consider(row[last.k + 1])
+    if (last.clearedBefore) consider(row[last.k - 1])
+    if (!best) {
+      for (const r of all) consider(r)
+    }
+    take(best!, bf)
+  }
+  return out
 }
 
 // ─── The machining boundary ───────────────────────────────────────────────────
@@ -1325,6 +1569,19 @@ function rasterInto(
 // past the line — and inside it, wherever the model does not reach, the ground is a floor
 // at the model's lowest point. A relief placed in a bigger board is then cleared down to
 // its base all round, instead of standing in a box of uncut stock.
+
+/** The nearest point of a closed ring to (x, y): on edge i (ring[i] → ring[i + 1]) at t. */
+function projectOnRing(ring: Pt2[], x: number, y: number): { i: number; t: number; x: number; y: number; d: number } {
+  let best = { i: 0, t: 0, x: ring[0][0], y: ring[0][1], d: Infinity }
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length]
+    const ux = bx - ax, uy = by - ay, L2 = ux * ux + uy * uy
+    const t = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * ux + (y - ay) * uy) / L2)) : 0
+    const px = ax + ux * t, py = ay + uy * t, d = Math.hypot(x - px, y - py)
+    if (d < best.d) best = { i, t, x: px, y: py, d }
+  }
+  return best
+}
 
 /** Even–odd containment over a set of rings, by crossings of a ray to +x — the edges kept
  *  in horizontal bands so each test looks at the few that cross its row. */
@@ -1456,6 +1713,7 @@ export function generateProfile3d(
 
   const safeZ = params.safeHeightMM ?? 5
   const rapidMmMin = params.rapidMmMin && params.rapidMmMin > 0 ? params.rapidMmMin : 5000
+  const rapidZMmMin = params.rapidZMmMin && params.rapidZMmMin > 0 ? Math.min(params.rapidZMmMin, rapidMmMin) : rapidMmMin
   const finishKernel = toolKernel(tool)
   // Stepover is set by the geometry that finishes a near-horizontal surface, which is
   // the tool's TIP — its ball for both a ball nose and a taper, the flat and its corners
@@ -1556,7 +1814,7 @@ export function generateProfile3d(
   const finish = (stock: StockModel | null): MotionSegment[] => {
     const hand = passHand(params.finishDirection, params.spindleReverse)
     const em = emitter(finishPass, params.maxDepthMM, 0, {
-      safeZ, rapidMmMin, xyFeedMmMin: tool.xyFeedMmMin, zFeedMmMin: tool.zFeedMmMin,
+      safeZ, rapidMmMin, rapidZMmMin, xyFeedMmMin: tool.xyFeedMmMin, zFeedMmMin: tool.zFeedMmMin,
       enter: finishKernel, stock,
       rampLegMM: params.rampIn ? 2 * tool.diameterMM : undefined,
     })
@@ -1602,7 +1860,7 @@ export function generateProfile3d(
   stock.countWorkInside(finishLimit.rings, open ? 0 : finishKernel.reachMM)
   if (open) stock.clearOutside(baseRings)
   const roughingSegs = roughLevels(rough, roughPass, params.maxDepthMM, rawMaxDepth, stock, emitter,
-    { safeZ, rapidMmMin, rampLegMM: params.rampIn ? 4 * rough.radius : undefined })
+    { safeZ, rapidMmMin, rapidZMmMin, rampLegMM: (params.roughingRampIn ?? params.rampIn) ? 4 * rough.radius : undefined })
   return withToolChange(roughingSegs, finish(stock), safeZ, params.finishingToolId ?? tool.id)
 }
 

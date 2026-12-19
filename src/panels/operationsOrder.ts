@@ -128,9 +128,11 @@ export function groupBySheet<C>(ops: AnyOperation[], cellOf: (op: AnyOperation) 
 export function clearingFirst(operations: AnyOperation[]): AnyOperation[] {
   // Which half of a two-tool operation this is; null for anything else. A pocket with a
   // finishing tool is ordered by the same rule: all its clearing, then all its finishing.
+  // A pocket finished with its OWN tool is not: there is no tool change to save, so each pocket
+  // is finished before the next is started (`finishBesideClearing`).
   const half = (o: AnyOperation): 'clear' | 'finish' | null =>
     o.type === 'vcarve' && o.clearing ? (o.clearPass ? 'clear' : 'finish')
-      : o.type === 'pocket' && o.finishing ? (o.finishHalf ? 'finish' : 'clear') : null
+      : o.type === 'pocket' && o.finishing && !sameToolFinish(o) ? (o.finishHalf ? 'finish' : 'clear') : null
   const firstVbit = new Map<string, string>()      // batch → its first V-bit half
   const moved = new Map<string, AnyOperation[]>()  // that op's id → the clearing to go before it
   const movedIds = new Set<string>()
@@ -144,6 +146,40 @@ export function clearingFirst(operations: AnyOperation[]): AnyOperation[] {
     moved.set(first, [...(moved.get(first) ?? []), o])
     movedIds.add(o.id)
   }
-  if (movedIds.size === 0) return operations
-  return operations.filter((o) => !movedIds.has(o.id)).flatMap((o) => [...(moved.get(o.id) ?? []), o])
+  const grouped = movedIds.size === 0 ? operations
+    : operations.filter((o) => !movedIds.has(o.id)).flatMap((o) => [...(moved.get(o.id) ?? []), o])
+  return finishBesideClearing(grouped)
+}
+
+/** A pocket whose finishing half uses the clearing tool again ('Same tool'). */
+function sameToolFinish(o: AnyOperation): boolean {
+  return o.type === 'pocket' && !!o.finishing && o.finishing.toolId === o.finishing.clearToolId
+}
+
+/**
+ * Each same-tool pocket's finishing half straight after its own clearing half: clear A,
+ * finish A, clear B, finish B. With one bit there is no tool change for the batch order to
+ * save, and finishing a pocket while the tool is over it beats coming back across the job.
+ * The same array when nothing moves.
+ */
+function finishBesideClearing(operations: AnyOperation[]): AnyOperation[] {
+  const key = (o: AnyOperation) => o.type === 'pocket' ? `${o.batchId ?? ''}|${o.pathId}` : ''
+  const finishOf = new Map<string, AnyOperation>()
+  for (const o of operations) if (sameToolFinish(o) && o.type === 'pocket' && o.finishHalf) finishOf.set(key(o), o)
+  if (finishOf.size === 0) return operations
+  const placed = new Set<string>()
+  const out: AnyOperation[] = []
+  for (const o of operations) {
+    if (o.type === 'pocket' && o.finishHalf && finishOf.get(key(o)) === o) {
+      // Placed after its clearing half; one with no clearing half stays where it is.
+      if (!operations.some((c) => c.type === 'pocket' && !c.finishHalf && sameToolFinish(c) && key(c) === key(o))) out.push(o)
+      continue
+    }
+    out.push(o)
+    if (o.type === 'pocket' && !o.finishHalf && sameToolFinish(o)) {
+      const f = finishOf.get(key(o))
+      if (f && !placed.has(f.id)) { out.push(f); placed.add(f.id) }
+    }
+  }
+  return out.every((o, i) => o === operations[i]) ? operations : out
 }

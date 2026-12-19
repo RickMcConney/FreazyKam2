@@ -174,6 +174,17 @@ describe('clearingFirst — a V-carve batch clears every region before the V-bit
     expect(ids(clearingFirst([op('a', 'A'), op('b', 'B')]))).toBe('a b')
   })
 
+  it('finishes each pocket before starting the next when the finishing tool is the clearing one', () => {
+    // 'Same tool': no tool change for the batch order to save, so clear A, finish A, clear B…
+    const p = (id: string, finishHalf: boolean, batchId = 'b') => ({ ...op(id, 'big'), type: 'pocket', batchId, pathId: `p${id.slice(1)}`,
+      finishHalf: finishHalf || undefined, finishing: { toolId: 'big', clearToolId: 'big' } } as unknown as AnyOperation)
+    expect(ids(clearingFirst([p('c1', false), p('c2', false), p('f1', true), p('f2', true)]))).toBe('c1 f1 c2 f2')
+    expect(ids(clearingFirst([op('a', 'A'), p('c1', false), p('c2', false), op('x', 'X'), p('f1', true), p('f2', true)]))).toBe('a c1 f1 c2 f2 x')
+    const ordered = [p('c1', false), p('f1', true), p('c2', false), p('f2', true)]
+    expect(clearingFirst(ordered)).toBe(ordered)
+    expect(toolChangeCount(ordered)).toBe(0)
+  })
+
   it('hands back the same array when the order is already right', () => {
     const ops = [c(1), c(2), v(1), v(2)]
     expect(clearingFirst(ops)).toBe(ops)

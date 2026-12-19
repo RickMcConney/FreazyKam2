@@ -80,4 +80,20 @@ describe('a pocket with a finishing tool', () => {
     expect(get('f').segments.length).toBeGreaterThan(0)
     expect(nothingToCut(get('c'), useToolpathStore.getState().operations)).toBe(true)
   })
+
+  it('with the walls off, finishes the floor only: the clearing tool cuts the walls to size', async () => {
+    await run(...pair({ ...FINISHING, walls: false, floor: false }))
+    const feeds = (id: string) => get(id).segments.filter((s) => !s.rapid)
+    // The clearing half runs right out to the wall (the 8 mm tool's centre 4 mm off it) and
+    // stops the floor stock short, as with the floor finished.
+    expect(Math.max(...feeds('c').map((s) => s.x))).toBeCloseTo(70 - 4, 2)
+    expect(bottom('c')).toBeCloseTo(-5.5, 6)
+    // The finishing half reaches the floor's edge, and cuts nothing level above the floor
+    // stock — no corners taken level by level, no wall above it.
+    const f = get('f').segments
+    expect(bottom('f')).toBeCloseTo(-6, 6)
+    expect(Math.max(...feeds('f').filter((s) => s.z < -5.99).map((s) => s.x))).toBeCloseTo(70 - 1.5, 2)
+    const levelAbove = f.filter((s, i) => i > 0 && !s.rapid && !f[i - 1].rapid && s.z === f[i - 1].z && s.z > -5.5 + 1e-6)
+    expect(levelAbove).toEqual([])
+  })
 })

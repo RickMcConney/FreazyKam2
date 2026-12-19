@@ -295,7 +295,8 @@ function opDesc(op: AnyOperation): string {
   if (op.type === 'profile') return `${op.side} · ${op.depthMM}mm${allowanceDesc(op.allowanceMM)}${finishDesc(op)}`
   if (op.type === 'pocket' && op.finishing && op.finishHalf) {
     const f = op.finishing
-    return `pocket finish · ${f.stepoverPercent}% stepover · ${op.depthMM}mm · ${f.floor ? 'floor, ' : ''}corners and walls${f.springPass ? ' + spring pass' : ''}${allowanceDesc(op.allowanceMM)}`
+    const what = f.walls === false ? 'floor only' : `${f.floor ? 'floor, ' : ''}corners and walls${f.springPass ? ' + spring pass' : ''}`
+    return `pocket finish · ${f.stepoverPercent}% stepover · ${op.depthMM}mm · ${what}${allowanceDesc(op.allowanceMM)}`
   }
   if (op.type === 'pocket') return `pocket · ${op.stepoverPercent}% stepover · ${op.depthMM}mm${allowanceDesc(op.allowanceMM)}`
   if (op.type === 'drill') return `${op.drillMode} drill · ${op.depthMM}mm`

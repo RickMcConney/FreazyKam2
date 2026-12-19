@@ -6,6 +6,8 @@
 //     too narrow for it — cleared level by level at this tool's own step-down.
 //  2. FLOOR (optional): the whole floor once more, at this tool's stepover.
 //  3. WALLS: one lap at full depth, taking off what was left on them.
+// With the walls off (`walls: false`) only 2 is cut, over the whole floor right up to the walls:
+// the clearing half then leaves nothing on them.
 //
 // THE LAP MUST NEVER MEET MORE THAN A SKIM. It runs the whole wall at full depth, so wherever
 // nothing cleared ahead of it, it would cut a slot the whole pocket deep. How much it takes at a
@@ -34,6 +36,9 @@ export interface PocketFinishParams {
   floorStockMM: number
   /** Go over the whole floor. Without it only the corners and walls are cut. */
   floor: boolean
+  /** Cut the corners and the walls. False: the floor only (and `floor` is taken as on).
+   *  Unset: true. */
+  walls?: boolean
   strategy: PocketStrategy
   stepDownMM: number
   stepoverPercent: number
@@ -81,8 +86,9 @@ export function generatePocketFinish(
   params: PocketFinishParams,
 ): MotionSegment[] {
   const r = tool.diameterMM / 2
-  const wall = Math.max(0, params.wallStockMM)
-  const floorStock = params.floor ? Math.min(Math.max(0, params.floorStockMM), params.depthMM) : 0
+  const walls = params.walls !== false
+  const wall = walls ? Math.max(0, params.wallStockMM) : 0
+  const floorStock = params.floor || !walls ? Math.min(Math.max(0, params.floorStockMM), params.depthMM) : 0
   const startZ = Math.min(0, params.startZMM ?? 0)
   const bottomZ = startZ - params.depthMM
   const safeZ = params.safeHeightMM ?? 5
@@ -101,6 +107,27 @@ export function generatePocketFinish(
     const standing = islandsWithin(whole, islands)
     if (!standing) continue
     const area: PathsD = [toCP(ensureWinding(whole.outer, true)), ...standing.map((h) => toCP(ensureWinding(h, false)))]
+
+    // ── Floor only ──
+    // The clearing half cut to the walls and stopped the floor stock short: this tool goes
+    // over the whole floor, its own wall ring included, and nothing above it.
+    if (!walls) {
+      if (floorStock <= 0) continue
+      const before = takeNotes()
+      try {
+        floors.push(...generatePocket(stringifyRings(area.map(fromCP)), tool, {
+          ...common, strategy: params.strategy, depthMM: floorStock, stepDownMM: params.stepDownMM, startZMM: bottomZ + floorStock,
+        }))
+        cut++
+      } catch (e) {
+        if (!(e instanceof GeometryTooSmallError)) throw e
+        tooNarrow++
+      } finally {
+        takeNotes()
+        before.forEach(addNote)
+      }
+      continue
+    }
 
     // The lap goes round each part of the area this tool can get to.
     const parts = splitAtToolWaist(whole.outer, standing, r)
@@ -153,7 +180,7 @@ export function generatePocketFinish(
 
   if (cut === 0) throw new GeometryTooSmallError('Pocket area is too small for the finishing tool')
   if (tooNarrow > 0) {
-    addNote({ kind: 'subcut-skipped', short: `${tooNarrow} of ${regions.length} areas too narrow for a finishing lap` })
+    addNote({ kind: 'subcut-skipped', short: `${tooNarrow} of ${regions.length} areas too narrow for a finishing ${walls ? 'lap' : 'pass'}` })
   }
   const segs = [...corners, ...floors, ...laps]
   // Ridges under this tool, or under the one before it, are not ground to rapid onto.

@@ -467,7 +467,12 @@ describe('roughing then rest-machining', () => {
     // Its rows are the same rows; along them the samples need not be the same points (the
     // grid spans the rougher's reach too, which moves them), so a cut counts as kept if the
     // run after roughing cuts within a sample of it on its row.
-    const alone = run(BALL).filter((s) => !s.rapid && !s.travel)
+    // Row points only: the links between rows run the other way when the patches are cut in
+    // another order (`orderRuns`), and a link's points are on no row.
+    const aloneAll = run(BALL).filter((s) => !s.rapid && !s.travel)
+    const perY = new Map<number, number>()
+    for (const s of aloneAll) perY.set(Math.round(s.y * 1e6), (perY.get(Math.round(s.y * 1e6)) ?? 0) + 1)
+    const alone = aloneAll.filter((s) => perY.get(Math.round(s.y * 1e6))! > 3)
     const rows = new Map<number, number[]>()
     for (const s of finishing) if (!s.rapid && !s.travel) {
       const k = Math.round(s.y * 1e6); (rows.get(k) ?? rows.set(k, []).get(k)!).push(s.x)
@@ -517,8 +522,9 @@ describe('roughing then rest-machining', () => {
 
   it('rides the cleared top between two grooves as travel, instead of lifting over it', () => {
     // Scanlines across two grooves: from level 2 on, the top between them is already at
-    // its allowance, so each line is two runs with cleared ground between. The tool runs
-    // along the groove level 1 cut there, as a travel move, and each level enters once.
+    // its allowance, so each line is two runs with cleared ground between. Each groove is
+    // cut to the end before the other (`orderRuns`), and the crossing between them runs
+    // along the groove level 1 cut there, as a travel move — each level enters once.
     const TWO: Height = (x) => -Math.max(0, 6 - Math.abs(x - 10), 6 - Math.abs(x - 30))
     const m = mesh(TWO, W, W, 40)
     const segs = generateProfile3d(m.positions, null, m.bounds, box(0, 0, W, W), BALL, params({
@@ -527,16 +533,60 @@ describe('roughing then rest-machining', () => {
     }))
     const { roughing } = split(segs)
     const travel = roughing.filter((s) => s.travel)
-    expect(travel.length).toBeGreaterThan(100)
+    expect(travel.length).toBeGreaterThan(20)
     // Over the flat top between the grooves, it rides exactly at the allowance.
     for (const s of travel.filter((s) => inBox(s) && s.x > 19 && s.x < 21)) expect(s.z).toBeCloseTo(0.3, 6)
-    // Three 2 mm levels in 6 mm grooves, one entry each for the raster — plus, on the two
-    // later levels, the pass round the limit a radius outside the box: it cuts the floor
-    // past the box's two ends and runs in the air beside the top along its sides, so it is
-    // two stretches, and starting at the point nearest the tool can split one: at most
-    // three more per level.
+    // Three 2 mm levels in 6 mm grooves, at most two entries each for the raster — one per
+    // groove: cut groove by groove, the first may end at its far side, and lifting across
+    // from there once beats riding the top between them on every row, which the row order
+    // did (the quicker of the two orders is kept) — plus, on the two later levels, the pass
+    // round the limit a radius outside the box: it cuts the floor past the box's two ends
+    // and runs in the air beside the top along its sides, so it is two stretches, and
+    // starting at the point nearest the tool can split one: at most three more per level.
     const entries = roughing.filter((s, i) => i > 0 && !s.rapid && roughing[i - 1].rapid)
-    expect(entries.length).toBeLessThanOrEqual(3 + 2 * 3)
+    expect(entries.length).toBeLessThanOrEqual(2 * 3 + 2 * 3)
+  })
+
+  it('goes round a notch of the boundary along its edge, rather than lifting over it', () => {
+    // A saw-tooth bottom edge: the lowest rows are a run in each tooth, and the straight line
+    // from one tooth to the next leaves the boundary across the notch between them. Lifting
+    // there is a Z trip on a machine whose Z is its slowest axis; the edge of the cut area
+    // joins the two, and the wall lap runs along it anyway.
+    const SAW: [number, number][] = [[-2, 8], [5, -6], [12, 8], [19, -6], [26, 8], [33, -6], [42, 8], [42, 42], [-2, 42]]
+    const DOME: Height = (x, y) => { const r = Math.hypot(x - 20, y - 20); return r < 15 ? Math.sqrt(225 - r * r) - 15 : -15 }
+    const m = mesh(DOME, W, W, 40)
+    const segs = generateProfile3d(m.positions, null, m.bounds, box(0, 0, W, W), BALL,
+      params({ boundaryRings: [SAW], rapidMmMin: 4000, rapidZMmMin: 400 }))
+    const lifts = segs.filter((s, i) => i > 0 && s.rapid && s.z > 0 && !segs[i - 1].rapid).length
+    expect(lifts).toBeLessThanOrEqual(2)
+    // And never outside: every cutting point keeps the tool's edge inside the saw-tooth.
+    const R = BALL.diameterMM / 2
+    const edgeDist = (x: number, y: number) => Math.min(...SAW.map((p, k) => {
+      const q = SAW[(k + 1) % SAW.length], ux = q[0] - p[0], uy = q[1] - p[1]
+      const t = Math.max(0, Math.min(1, ((x - p[0]) * ux + (y - p[1]) * uy) / (ux * ux + uy * uy)))
+      return Math.hypot(x - p[0] - ux * t, y - p[1] - uy * t)
+    }))
+    for (const s of segs) if (!s.rapid && s.z < 0) expect(edgeDist(s.x, s.y)).toBeGreaterThan(R - 0.05)
+  })
+
+  it('finishes each connected patch of a raster before it crosses to the next', () => {
+    // Two grooves under a top at the stock top: every row is a run in each groove with air
+    // between. Cut row by row, the tool crossed the top between them once a row — riding
+    // it, or lifting over it — and the next row crossed back. Cut patch by patch, one groove
+    // is finished first and the top is crossed a handful of times in all.
+    const TWO: Height = (x) => -Math.max(0, 6 - Math.abs(x - 10), 6 - Math.abs(x - 30))
+    const m = mesh(TWO, W, W, 40)
+    const segs = generateProfile3d(m.positions, null, m.bounds, box(0, 0, W, W), BALL, params({ rasterAngleDeg: 0 }))
+    let side = 0, crossings = 0
+    for (const s of segs) {
+      if (s.rapid || s.y < 0 || s.y > W) continue
+      const now = s.x < 17 ? -1 : s.x > 23 ? 1 : 0
+      if (now && side && now !== side) crossings++
+      if (now) side = now
+    }
+    const rows = Math.ceil(W / (BALL.diameterMM * 0.3))
+    expect(crossings).toBeGreaterThan(0)
+    expect(crossings).toBeLessThan(rows / 4)
   })
 
   it('never rapids into the stock any earlier move left', { timeout: 30000 }, () => {
@@ -1118,7 +1168,9 @@ describe('a flat already at the stock top is not cut', () => {
     const ridge = mesh(RIDGE, W, W, 40)
     const segs = generateProfile3d(ridge.positions, null, ridge.bounds, box(0, 0, W, W), BALL, params({ skipFlatTolMM: 0.05 }))
     const over = segs.filter((s) => s.travel && Math.abs(s.x - 20) < 2)
-    expect(over.length).toBeGreaterThan(20)
+    // (Each side is finished before the tool crosses to the other, so it crosses a few
+    // times, not once a row.)
+    expect(over.length).toBeGreaterThan(10)
     for (const s of over) expect(s.z).toBeGreaterThanOrEqual(0)
   })
 })
@@ -1451,6 +1503,19 @@ describe('Ramp In — a 3D pass enters stock on a slope along its own cut', () =
     ['climb rows', BALL, { ...ROUGHED, roughingDirection: 'climb' }],
     ['waterline', BALL, { ...ROUGHED, finishStrategy: 'waterline' }],
   ]
+
+  it('the roughing and the finish each have their own Ramp In; unset, the roughing follows the finish', { timeout: 30000 }, () => {
+    // A thin taper plunges well and a wide rougher does not, so each tool's box has its own.
+    const halves = (segs: MotionSegment[]) => {
+      const k = segs.findIndex((s) => s.toolChange)
+      const ramps = (part: MotionSegment[]) => part.some((s) => s.feedScale === 0.5)
+      return [ramps(segs.slice(0, k)), ramps(segs.slice(k + 1))]
+    }
+    expect(halves(run(BALL, { ...ROUGHED, rampIn: false, roughingRampIn: true }))).toEqual([true, false])
+    expect(halves(run(BALL, { ...ROUGHED, rampIn: true, roughingRampIn: false }))).toEqual([false, true])
+    // An op saved when one box set both passes has no roughing setting.
+    expect(halves(run(BALL, { ...ROUGHED, rampIn: true }))).toEqual([true, true])
+  })
 
   for (const [name, tool, over] of CASES) {
     it(`${name}: nothing is plunged into stock any more`, { timeout: 30000 }, () => {
