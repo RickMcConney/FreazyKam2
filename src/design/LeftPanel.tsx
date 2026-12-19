@@ -110,8 +110,8 @@ function AddMenu() {
       items={[
         { kind: 'item', label: 'Shape', icon: <Shapes size={16} />, onSelect: () => openShapes('shapes') },
         { kind: 'item', label: 'Parametric part', icon: <Settings2 size={16} />, onSelect: () => openShapes('parts') },
-        { kind: 'item', label: 'Text', icon: <Type size={16} />, onSelect: () => ui().setActiveTool('text') },
-        { kind: 'item', label: 'Draw with the pen', icon: <PenTool size={16} />, onSelect: () => ui().setActiveTool('pen') },
+        { kind: 'item', label: 'Text', icon: <Type size={16} />, onSelect: () => ui().pickTool('text') },
+        { kind: 'item', label: 'Draw with the pen', icon: <PenTool size={16} />, onSelect: () => ui().pickTool('pen') },
         { kind: 'separator' },
         { kind: 'item', label: 'Import…', icon: <Upload size={16} />, onSelect: () => document.querySelector<HTMLInputElement>('nav[aria-label="Tools"] input[type=file]')?.click() },
       ]} />

@@ -46,7 +46,7 @@ export default function ToolRail() {
   const ui = () => useUIStore.getState()
   const toggle = (tool: 'pen' | 'text' | 'measure' | 'constrain') => {
     const s = ui()
-    s.setActiveTool(s.activeTool === tool ? 'select' : tool)
+    s.pickTool(s.activeTool === tool ? 'select' : tool)
   }
   const shapeTool = !SHAPE_TOOLS.has(activeTool)
   const togglePicker = (p: 'toolpaths' | 'pathtools') => ui().setPickerPanel(picker === p ? null : p)
@@ -55,7 +55,7 @@ export default function ToolRail() {
     <nav className="w-[60px] flex-shrink-0 flex flex-col items-center gap-0.5 py-1.5 bg-panel border-r border-subtle overflow-y-auto" aria-label="Tools">
       <RailButton name="Select" title={withShortcut('Select', 'select')} Icon={RAIL_ICONS.select}
         active={activeTool === 'select' && !nodeEdit && !form && !shapesOpen && !clockOpen && !picker}
-        onClick={() => ui().setActiveTool('select')} />
+        onClick={() => ui().pickTool('select')} />
       <RailButton name="Pen" title={withShortcut('Pen — click to add points, drag for curves', 'pen')} Icon={RAIL_ICONS.pen} active={activeTool === 'pen'} onClick={() => toggle('pen')} help="pen" />
       <RailButton name="Text" title={withShortcut('Text', 'text')} Icon={RAIL_ICONS.text} active={activeTool === 'text'} onClick={() => toggle('text')} help="text" />
       <RailButton name="Shapes" title={withShortcut('Shapes — rectangles, circles, stars…', 'shapes')} Icon={RAIL_ICONS.shapes} help="shape"

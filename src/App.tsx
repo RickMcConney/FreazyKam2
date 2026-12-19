@@ -149,7 +149,7 @@ function useKeyboardShortcuts() {
       if (inInput && !['save', 'open', 'new'].includes(sc.id)) return
 
       const toggleTool = (tool: 'pen' | 'text' | 'measure' | 'constrain') =>
-        ui.setActiveTool(ui.activeTool === tool ? 'select' : tool)
+        ui.pickTool(ui.activeTool === tool ? 'select' : tool)
 
       switch (sc.id) {
         case 'save': e.preventDefault(); void triggerProjectSave(); return
@@ -189,7 +189,7 @@ function useKeyboardShortcuts() {
           if (sim.gcode) { e.preventDefault(); sim.playing ? sim.pause() : sim.play() }
           return
         }
-        case 'select': ui.setActiveTool('select'); return
+        case 'select': ui.pickTool('select'); return
         // The two pickers, as their rail buttons: a press opens, a second puts it away.
         case 'path-tools': ui.setPickerPanel(ui.pickerPanel === 'pathtools' ? null : 'pathtools'); return
         case 'add-toolpath': ui.setPickerPanel(ui.pickerPanel === 'toolpaths' ? null : 'toolpaths'); return

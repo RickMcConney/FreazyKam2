@@ -321,6 +321,9 @@ interface UIState {
   setSnap: (enabled: boolean) => void
   toggleMoveLock: () => void
   setActiveTool: (tool: ActiveTool) => void
+  /** A tool picked on the rail or by its key: also puts away the shapes grid, the clock
+   *  designer and the pickers, which would otherwise stay in the inspector over its options. */
+  pickTool: (tool: ActiveTool) => void
   setConstrainMode: (mode: 'polar' | 'xy') => void
   setFocusConstraint: (id: string | null) => void
   setConstrainSubject: (ids: string[]) => void
@@ -513,6 +516,7 @@ export const useUIStore = create<UIState>()(
   setSnap: (enabled) => set({ snapEnabled: enabled }),
   toggleMoveLock: () => set((s) => ({ moveLocked: !s.moveLocked })),
   setActiveTool: (tool) => set({ activeTool: tool, nodeEditPathId: null }),
+  pickTool: (tool) => set({ activeTool: tool, nodeEditPathId: null, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null, pickerPanel: null }),
   setConstrainMode: (mode) => set({ constrainMode: mode }),
   setFocusConstraint: (id) => set({ focusConstraintId: id }),
   setConstrainSubject: (ids) => set({ constrainSubjectIds: ids }),
