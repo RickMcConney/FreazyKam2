@@ -245,6 +245,8 @@ No backend required. All data stays in your browser.
 
 ## Acknowledgements
 
+Thanks to **Julius van der Vaart** ([avec-sans](https://github.com/avec-sans)) for the redesigned interface: the labelled tool rail, the pickers for shapes, path tools and toolpaths, the project panel and the Toolpaths, Simulate and Machine screens, and the design system under them. He also added the material and spindle libraries (with a texture and colour for every material), dogbone, minimal dogbone and T-bone corner relief on Pocket and Profile, the chip-load colouring of the 3D simulation, and trackpad gestures on the canvas and in the 3D view.
+
 Thanks to **Daniel Moura** and his [WoodCAM](https://github.com/danielma89/WoodCam) project (MIT licence). The 3D Profile improvements — the waterline finishing strategy and the work around it — were taken from WoodCAM, as was the common-line cut planning, and nesting improvements, which was ported along with its tests.
 
 Thanks to **Jason Yeager** and his [CNC GCode Tools](https://github.com/jeyeager65/cnc-gcode-tools) project (MIT licence). The 3D simulator's cutter models are adapted from his: the bit is turned from its own cutting profile, and real flutes are cut into it, twisting up the tool — where before it was a striped cylinder. His stock-simulation header is also what FreazyKam writes into its G-code, so jobs open correctly in his viewer.
