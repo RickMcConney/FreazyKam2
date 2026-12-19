@@ -79,29 +79,36 @@ function MainWorkspace() {
   )
 }
 
-// What sits left of the main view in each step: in Design the tool rail and the stock,
-// objects and program; in Toolpaths the program; in Simulate the G-code; on the Machine
-// the card's files. A G-code file opened in Design shows its listing in place of the panel.
+// What sits LEFT of the main view in each step: in Design the tool rail and the inspector
+// beside it, so a tool is picked and filled in on the same side; in Toolpaths the inspector
+// (the operation editor); in Simulate the G-code; on the Machine the card's files. The
+// inspector is the second child in both Design and Toolpaths, so it stays mounted — and an
+// open form stays open — across the step change.
 function LeftColumn() {
   const step = useUIStore((s) => s.step)
-  const gcodeOpen = useSimStore((s) => s.gcodeViewerOpen && !!s.gcode)
   const hasGcode = useSimStore((s) => !!s.gcode)
-  const column = 'w-[304px] flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
-  if (step === 'machine') return <aside className={column.replace('w-[304px]', 'w-[280px] xl:w-[320px]')} aria-label="Machine and job"><SdCardPanel /></aside>
-  if (step === 'simulate') return hasGcode ? <aside className={column.replace('w-[304px]', 'w-[320px]')} aria-label="G-code"><GcodeViewer fill /></aside> : null
-  if (step === 'toolpaths') return <aside className={column.replace('w-[304px]', 'w-[384px]')} aria-label="Program" {...helpAttr('toolpaths-list')}><ToolpathsPanel /></aside>
+  const column = 'flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
+  if (step === 'machine') return <aside className={`w-[280px] xl:w-[320px] ${column}`} aria-label="Machine and job"><SdCardPanel /></aside>
+  if (step === 'simulate') return hasGcode ? <aside className={`w-[320px] ${column}`} aria-label="G-code"><GcodeViewer fill /></aside> : null
   return (
     <>
-      <ToolRail />
-      {gcodeOpen ? <aside className={column} aria-label="G-code"><GcodeViewer fill /></aside> : <LeftPanel />}
+      {step === 'design' && <ToolRail />}
+      <Inspector />
     </>
   )
 }
 
+// What sits RIGHT of the main view: in Design the stock, objects and program (a G-code file
+// opened in Design shows its listing in their place); in Toolpaths the program; in Simulate
+// the run's panel.
 function RightColumn() {
   const step = useUIStore((s) => s.step)
+  const gcodeOpen = useSimStore((s) => s.gcodeViewerOpen && !!s.gcode)
+  const column = 'flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0 overflow-hidden'
   if (step === 'simulate') return <SimulatePanel />
-  return step === 'design' || step === 'toolpaths' ? <Inspector /> : null
+  if (step === 'toolpaths') return <aside className={`w-[384px] ${column}`} aria-label="Program" {...helpAttr('toolpaths-list')}><ToolpathsPanel /></aside>
+  if (step !== 'design') return null
+  return gcodeOpen ? <aside className={`w-[304px] ${column}`} aria-label="G-code"><GcodeViewer fill /></aside> : <LeftPanel />
 }
 
 // The Tool library and the post-processor open as sheets over whatever step is on show.

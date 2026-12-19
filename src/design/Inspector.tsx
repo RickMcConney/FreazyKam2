@@ -1,4 +1,4 @@
-// THE INSPECTOR (01 Design › Inspector): the right-hand panel, which always shows the one
+// THE INSPECTOR (01 Design › Inspector): the panel left of the canvas, beside the tool rail, which always shows the one
 // thing being worked on. In order of precedence:
 //   1. an open form (an operation or a path tool) — MachinePanel, kept mounted
 //   2. Setup (stock, origin, material)
@@ -100,7 +100,7 @@ export default function Inspector() {
   else body = <div className="flex-1 min-h-0 flex flex-col"><AddToolpaths /><EmptyState /></div>
 
   return (
-    <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle overflow-hidden" aria-label="Inspector">
+    <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-r border-subtle overflow-hidden" aria-label="Inspector">
       {/* Always mounted: it takes the requests that open a form, and shows the form. */}
       <div className={formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
         <MachinePanel fill menu={false} />

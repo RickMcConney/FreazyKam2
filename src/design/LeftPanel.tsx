@@ -1,4 +1,4 @@
-// THE LEFT PANEL of the Design step (01 Design › LeftPanel): the stock, the objects on it,
+// THE PROJECT PANEL of the Design step, right of the canvas (01 Design › LeftPanel, moved): the stock, the objects on it,
 // a compact view of the program those objects make, and whether it would pass preflight.
 // Everything here is a way IN to something that is edited elsewhere: the stock card opens
 // Setup, an object selects it, a program row opens its operation in the inspector.
@@ -222,7 +222,7 @@ function Program() {
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 px-3 pt-1 pb-3">
         {operations.length === 0
-          ? <p className="text-label text-tertiary px-1 pt-1">No toolpaths yet. Select an object and pick one under Add toolpath on the right.</p>
+          ? <p className="text-label text-tertiary px-1 pt-1">No toolpaths yet. Select an object and pick one under Add toolpath on the left.</p>
           : bands}
       </div>
     </>
@@ -257,7 +257,7 @@ function PreflightLine() {
 
 export default function LeftPanel() {
   return (
-    <aside className="w-[272px] flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0" aria-label="Stock, objects and program">
+    <aside className="w-[272px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0" aria-label="Stock, objects and program">
       <StockCard />
       <Objects />
       <Program />
