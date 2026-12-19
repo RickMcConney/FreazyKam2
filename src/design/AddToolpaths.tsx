@@ -12,7 +12,7 @@ import { opColor } from '../colors'
 import { OP_ICONS, PATH_TOOL_ICONS, type IconComponent } from '../icons/registry'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { isOpenPath } from '../panels/machine/containment'
-import { cx, PICKER_TILE_CLS } from '../ui'
+import { PickerGrid, PickerTile } from '../ui'
 import { PanelHeader } from './PanelHeader'
 
 type Entry = { id: string; label: string; tile?: string; desc: string; help?: HelpTopic }
@@ -72,13 +72,10 @@ export function unfitReason(id: string, sel: ImportedPath[], all: ImportedPath[]
 
 function Tile({ entry, Icon, color, from, reason }: { entry: Entry; Icon: IconComponent; color?: string; from: PickerPanel; reason: string | null }) {
   return (
-    <button type="button" onClick={() => openForm(entry.id, from)}
+    <PickerTile onClick={() => openForm(entry.id, from)}
       title={reason ? `${entry.label}: ${reason}` : `${entry.label}: ${entry.desc}`}
       {...(entry.help ? helpAttr(entry.help) : {})}
-      className={cx(PICKER_TILE_CLS, reason ? 'text-tertiary opacity-50 hover:opacity-80' : 'text-secondary hover:text-primary')}>
-      <Icon size={24} className={color ? undefined : 'text-icon'} style={color ? { color } : undefined} />
-      <span className="text-label truncate max-w-full">{entry.tile ?? entry.label}</span>
-    </button>
+      icon={<Icon />} color={color} label={entry.tile ?? entry.label} dimmed={!!reason} />
   )
 }
 
@@ -100,14 +97,7 @@ export function Picker({ kind, embedded = false }: { kind: PickerPanel; embedded
     <div className="flex-1 min-h-0 flex flex-col" aria-label={title} {...(help ? helpAttr(help) : {})}>
       <PanelHeader title={title} subtitle={subtitle}
         onClose={embedded ? undefined : () => useUIStore.getState().setPickerPanel(null)} />
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
-        <div className="grid grid-cols-3 gap-1.5">
-          {entries.map((e) => (
-            <Tile key={e.id} entry={e} from={kind} reason={unfitReason(e.id, sel, paths)}
-              Icon={(kind === 'toolpaths' ? OP_ICONS : PATH_TOOL_ICONS)[e.id]}
-              color={kind === 'toolpaths' ? opColor({ type: e.id }) : undefined} />
-          ))}
-        </div>
+      <PickerGrid after={<>
         {kind === 'toolpaths' && n === 0 && (
           <p className="text-label text-tertiary mt-3">
             Nothing is selected: pick an operation, then click the paths or the areas it should cut.
@@ -118,7 +108,13 @@ export function Picker({ kind, embedded = false }: { kind: PickerPanel; embedded
             Or click an operation in the Program to edit it here.
           </p>
         )}
-      </div>
+      </>}>
+        {entries.map((e) => (
+          <Tile key={e.id} entry={e} from={kind} reason={unfitReason(e.id, sel, paths)}
+            Icon={(kind === 'toolpaths' ? OP_ICONS : PATH_TOOL_ICONS)[e.id]}
+            color={kind === 'toolpaths' ? opColor({ type: e.id }) : undefined} />
+        ))}
+      </PickerGrid>
     </div>
   )
 }

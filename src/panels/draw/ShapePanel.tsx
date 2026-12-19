@@ -1,5 +1,5 @@
 import { PanelHeader } from '../../design/PanelHeader'
-import { PICKER_TILE_CLS } from '../../ui'
+import { PickerGrid, PickerTile } from '../../ui'
 import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ICON } from '../../theme'
@@ -831,37 +831,29 @@ export default function ShapePanel({ fill = false, palette = true }: { fill?: bo
         <PanelHeader title={picker === 'parts' ? 'Parts' : 'Shapes'}
           subtitle="Pick one, then draw it on the canvas"
           onClose={() => { setShapesPanelOpen(false); if (isShapeTool) setActiveTool('select') }} />
-        <div className="flex-1 overflow-y-auto p-3 space-y-3">
-          <div className="grid grid-cols-3 gap-1.5">
-            {SHAPES.filter(({ type }) => PART_TYPES.has(type) === (picker === 'parts')).map(({ type, label, icon }) => (
-              <button
-                key={type}
-                onClick={() => {
-                  setActiveTool(type)
-                  setLastShapeType(type)
-                  setShapesPanelOpen(false)
-                }}
-                title={label}
-                className={`${PICKER_TILE_CLS} ${activeTool === type ? 'border-tint-select-fg' : ''} text-secondary hover:text-primary`}
-              >
-                <span className="[&_svg]:size-6" style={{ color: PATH_COLOR }}>{icon}</span>
-                <span className="text-label truncate max-w-full">{label}</span>
-              </button>
-            ))}
-            {/* Not a shape tool, and so not in SHAPES: a clock is a whole train
-                worked out from the beat, emitted as five INDEPENDENT shapes with
-                a chip each. It lives here because this is where a user looks for
-                the gear and the escapement it is built from. */}
-            {picker === 'parts' && <button
-              onClick={() => { setActiveTool('select'); setShapesPanelOpen(false); setClockPanelOpen(true) }}
-              title="Clock — a whole going train from the beat"
-              className={`${PICKER_TILE_CLS} text-secondary hover:text-primary`}
-            >
-              <span style={{ color: PATH_COLOR }}><Clock size={24} /></span>
-              <span className="text-label truncate max-w-full">Clock</span>
-            </button>}
-          </div>
-        </div>
+        <PickerGrid>
+          {SHAPES.filter(({ type }) => PART_TYPES.has(type) === (picker === 'parts')).map(({ type, label, icon }) => (
+            <PickerTile
+              key={type}
+              onClick={() => {
+                setActiveTool(type)
+                setLastShapeType(type)
+                setShapesPanelOpen(false)
+              }}
+              title={label}
+              icon={icon} color={PATH_COLOR} label={label} active={activeTool === type}
+            />
+          ))}
+          {/* Not a shape tool, and so not in SHAPES: a clock is a whole train
+              worked out from the beat, emitted as five INDEPENDENT shapes with
+              a chip each. It lives here because this is where a user looks for
+              the gear and the escapement it is built from. */}
+          {picker === 'parts' && <PickerTile
+            onClick={() => { setActiveTool('select'); setShapesPanelOpen(false); setClockPanelOpen(true) }}
+            title="Clock — a whole going train from the beat"
+            icon={<Clock />} color={PATH_COLOR} label="Clock"
+          />}
+        </PickerGrid>
       </div>
     )
   }

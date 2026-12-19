@@ -310,5 +310,41 @@ export function Menu({ trigger, items, align = 'left', className, buttonClassNam
 
 export { ChevronDown }
 
-/** A square picker tile: the same in Add toolpath, Path tools, Shapes and Parts. */
-export const PICKER_TILE_CLS = 'aspect-square min-w-0 flex flex-col items-center justify-center gap-1.5 px-1 rounded-md border border-default bg-app hover:bg-hover hover:border-strong transition-colors'
+// ─── Pickers ────────────────────────────────────────────────────────────────
+// Add toolpath, Path tools, Shapes and Parts: a PanelHeader, then a PickerGrid of
+// PickerTiles. One inset and one tile, so the four look the same.
+
+const PICKER_TILE_CLS = 'aspect-square min-w-0 flex flex-col items-center justify-center gap-1.5 px-1 rounded-md border bg-app hover:bg-hover transition-colors'
+
+/** The body of a picker under its PanelHeader: three tiles across, inset as the header is,
+ *  scrolling when they do not fit. `after`: notes under the tiles. */
+export function PickerGrid({ children, after }: { children: ReactNode; after?: ReactNode }) {
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
+      <div className="grid grid-cols-3 gap-1.5">{children}</div>
+      {after}
+    </div>
+  )
+}
+
+/** A square tile in a PickerGrid: an icon over its name. `color` tints the icon (an
+ *  operation's colour); `active` marks the one in use; `dimmed`, one that does not fit the
+ *  selection now but can still be picked. */
+export function PickerTile({ icon, label, color, active = false, dimmed = false, className, ...rest }: {
+  icon: ReactNode
+  label: ReactNode
+  color?: string
+  active?: boolean
+  dimmed?: boolean
+} & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" {...rest}
+      className={cx(PICKER_TILE_CLS,
+        active ? 'border-tint-select-fg' : 'border-default hover:border-strong',
+        dimmed ? 'text-tertiary opacity-50 hover:opacity-80' : 'text-secondary hover:text-primary',
+        className)}>
+      <span className={cx('flex [&_svg]:size-6', !color && 'text-icon')} style={color ? { color } : undefined}>{icon}</span>
+      <span className="text-label truncate max-w-full">{label}</span>
+    </button>
+  )
+}
