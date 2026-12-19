@@ -190,6 +190,9 @@ function useKeyboardShortcuts() {
           return
         }
         case 'select': ui.setActiveTool('select'); return
+        // The two pickers, as their rail buttons: a press opens, a second puts it away.
+        case 'path-tools': ui.setPickerPanel(ui.pickerPanel === 'pathtools' ? null : 'pathtools'); return
+        case 'add-toolpath': ui.setPickerPanel(ui.pickerPanel === 'toolpaths' ? null : 'toolpaths'); return
         case 'pen': toggleTool('pen'); return
         case 'text': toggleTool('text'); return
         case 'shapes': openShapes(); return

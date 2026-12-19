@@ -144,6 +144,7 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
             <button
               key={type}
               title={desc}
+              aria-pressed={form.treatmentType === type}
               onClick={() => up('treatmentType', type)}
               className={[
                 'py-1.5 px-2 rounded border text-body text-left transition-colors',

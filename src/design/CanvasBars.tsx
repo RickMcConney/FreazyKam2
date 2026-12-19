@@ -2,7 +2,7 @@
 // left, zoom top right, and at the bottom the selection bar.
 // They float on the canvas rather than sit in a toolbar so the drawing keeps the room.
 import { type ReactNode } from 'react'
-import { FileStack, Magnet, LayoutGrid, Lock, LockOpen, ChevronDown, Ellipsis, Route } from 'lucide-react'
+import { FileStack, Magnet, LayoutGrid, Lock, LockOpen, ChevronDown, Ellipsis, Route, Spline } from 'lucide-react'
 import { useUIStore, openForm } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useCanvasStore } from '../store/canvasStore'
@@ -15,6 +15,8 @@ import { shortcutLabel, withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { Menu, cx } from '../ui'
 import { RULER_H, RULER_W } from '../canvas/types'
+import { PATH_TOOL_LIST, unfitReason } from './AddToolpaths'
+import { PATH_TOOL_ICONS } from '../icons/registry'
 
 /** A floating bar: raised, bordered, a soft shadow so it reads above the drawing. */
 export const floatCls = 'flex items-center gap-0.5 p-[3px] rounded-lg bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.35)]'
@@ -90,6 +92,8 @@ export function SelectionBar() {
   const Icon = vis.Icon
   const text = n === 1 && first.shapeParams?.type === 'text' ? first.shapeParams : null
   const paths = usePathsStore.getState()
+  const allPaths = paths.paths
+  const selected = allPaths.filter((p) => selectedIds.includes(p.id))
   return (
     <div className={cx(floatCls, 'pointer-events-auto')} role="toolbar" aria-label="Selection">
       <span className="h-6 flex items-center gap-1.5 pl-2 pr-2.5 max-w-[180px]">
@@ -97,32 +101,34 @@ export function SelectionBar() {
         <span className="text-label font-semibold text-primary truncate">{n === 1 ? vis.label : `${n} objects`}</span>
       </span>
       <BarSep />
-      <BarButton onClick={() => useUIStore.getState().setToolpathPickerOpen(true)} help="toolpaths-list" title="Add a toolpath that cuts the selection">
+      {/* What to do with the selection: cut it, change it, copy it. The rest of the edits
+          (group, delete) wait under ⋯; the path tools are the rail's Path tools, as a menu. */}
+      <BarButton onClick={() => useUIStore.getState().setPickerPanel('toolpaths')} help="toolpaths-list" title="Add a toolpath that cuts the selection">
         <Route size={14} className="text-icon" />Add toolpath
       </BarButton>
+      <Menu title="Path tools" align="right"
+        buttonClassName="h-[26px] flex items-center gap-1 pl-1.5 pr-1 rounded-[5px] text-label text-secondary hover:bg-hover hover:text-primary"
+        trigger={<><Spline size={14} className="text-icon" />Path tools<ChevronDown size={14} className="text-icon" /></>}
+        items={PATH_TOOL_LIST.filter((e) => e.id !== 'duplicate').map((e) => {
+          const reason = unfitReason(e.id, selected, allPaths)
+          const ToolIcon = PATH_TOOL_ICONS[e.id]
+          return { label: e.label, icon: <ToolIcon size={14} />, title: reason ?? e.desc, disabled: !!reason, onSelect: () => openForm(e.id, 'pathtools') }
+        })} />
       {text && <>
         <BarButton onClick={() => focusInspector('text')} help="text">Edit text</BarButton>
         <BarButton onClick={() => focusInspector('font')} title="Font" className="pr-1.5">
           <span className="truncate max-w-[110px]">{text.fontFamily}</span><ChevronDown size={14} className="text-icon" />
         </BarButton>
-        <BarButton onClick={() => openForm('along')} help="along">Along path</BarButton>
       </>}
       <BarButton onClick={() => openForm('duplicate')} help="duplicate">Duplicate</BarButton>
       <Menu title="More" align="right"
         buttonClassName="w-7 h-[26px] flex items-center justify-center rounded-[5px] text-icon hover:bg-hover"
         trigger={<Ellipsis size={16} />}
         items={[
-          { label: 'Tabs', onSelect: () => openForm('tabs') },
-          { label: 'Corners', onSelect: () => openForm('nodeedit') },
-          { label: 'Offset', onSelect: () => openForm('offset') },
-          { label: 'Pattern', onSelect: () => openForm('pattern') },
-          { label: 'Boolean', onSelect: () => openForm('boolean'), disabled: n < 2 },
-          { label: 'Weld', onSelect: () => openForm('weld') },
-          { label: 'Nest', onSelect: () => openForm('nest') },
-          { kind: 'separator' },
           { label: 'Group', shortcut: shortcutLabel('group'), onSelect: () => paths.groupSelected(), disabled: n < 2 },
           { label: 'Ungroup', shortcut: shortcutLabel('ungroup'), onSelect: () => paths.ungroupSelected() },
           { kind: 'separator' },
+          { label: 'Deselect', shortcut: shortcutLabel('deselect'), onSelect: () => paths.selectPath(null) },
           { label: 'Delete', shortcut: '⌫', danger: true, onSelect: () => paths.deleteSelected() },
         ]} />
     </div>

@@ -5,13 +5,14 @@ import { LengthField } from '../../components/LengthField'
 import { NumericInput } from '../../components/NumericInput'
 import { NUMERIC_HINT } from '../../components/parseNumeric'
 import { ICON } from '../../theme'
-import { AlertCircle, AlertTriangle, Loader2, RotateCcw, Square, X } from 'lucide-react'
-import { OP_ICONS, PATH_TOOL_ICONS, OpGlyph } from '../../icons/registry'
+import { AlertCircle, AlertTriangle, Loader2, RotateCcw, Square } from 'lucide-react'
+import { OP_ICONS, PATH_TOOL_ICONS } from '../../icons/registry'
 import { opColor } from '../../colors'
 import OpReadouts from '../../design/OpReadouts'
 import { pathVisual } from '../TimelinePanel'
 import { abortGeneration } from '../../workers/abortGeneration'
-import { useUIStore } from '../../store/uiStore'
+import { useUIStore, formMayClose } from '../../store/uiStore'
+import { PanelHeader } from '../../design/PanelHeader'
 import type { Tool } from '../../store/toolStore'
 import { ToolPicker } from './ToolPicker'
 import { SectionTitle, useOpenSection, ValueList, type SectionValue } from '../sections'
@@ -79,24 +80,28 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
   const what = first ? (kind && kind !== first.name ? `${kind} · ${first.name}` : first.name)
     : selected ? `${selected} paths` : ''
   const subtitle = what || (isOp ? (editing ? 'No paths' : 'Select what to cut') : 'Path tool')
+  const OpIcon = isOp ? OP_ICONS[form] : undefined
+  // Back to the picker the form was chosen from, keeping the selection: picking another
+  // operation for the same paths is the commonest reason to go back.
+  const origin = useUIStore((s) => s.formOrigin)
+  const back = origin ? () => {
+    if (!formMayClose()) return
+    onClose()
+    useUIStore.getState().setPickerPanel(origin)
+  } : undefined
   return (
-    <header className="flex items-center gap-2.5 pl-4 pr-3 py-3 border-b border-subtle">
-      <span className="w-8 h-8 rounded-[7px] flex items-center justify-center flex-shrink-0 bg-raised"
-        style={color ? { background: `color-mix(in srgb, ${color} 18%, transparent)` } : undefined}>
-        {isOp ? <OpGlyph type={form} color={color!} size={14} /> : ToolIcon ? <ToolIcon size={16} className="text-icon-strong" /> : null}
-      </span>
-      <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-        <span className="text-[14px] leading-[17px] font-semibold text-primary truncate">{name}</span>
-        <span className="text-[11px] text-tertiary truncate">{subtitle}</span>
-      </span>
-      {/* Closing by hand puts down what the form was given to cut, too (Escape does the
-          same). Only here: a form that closes itself after applying (Boolean, Weld…) leaves
-          its result selected. */}
-      <button type="button" onClick={() => { onClose(); usePathsStore.getState().selectPath(null) }} title="Close (Esc)" aria-label="Close"
-        className="w-7 h-7 flex items-center justify-center rounded-md text-icon hover:bg-hover hover:text-icon-strong">
-        <X size={16} />
-      </button>
-    </header>
+    <PanelHeader title={name} subtitle={subtitle} onBack={back}
+      backLabel={origin === 'pathtools' ? 'Back to Path tools' : 'Back to Add toolpath'}
+      lead={
+        <span className="w-8 h-8 rounded-[7px] flex items-center justify-center flex-shrink-0 bg-raised"
+          style={color ? { background: `color-mix(in srgb, ${color} 18%, transparent)` } : undefined}>
+          {OpIcon ? <OpIcon size={16} style={{ color }} /> : ToolIcon ? <ToolIcon size={16} className="text-icon-strong" /> : null}
+        </span>
+      }
+      // Closing by hand puts down what the form was given to cut, too (Escape does the
+      // same). Only here: a form that closes itself after applying (Boolean, Weld…) leaves
+      // its result selected.
+      onClose={() => { onClose(); usePathsStore.getState().selectPath(null) }} />
   )
 }
 
@@ -800,7 +805,7 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
   const showBar = generating && pct !== null
 
   const main = (
-    <button onClick={onClick} disabled={disabled || generating} title={title}
+    <button onClick={(e) => { onClick(e); useUIStore.getState().setFormDirty(false) }} disabled={disabled || generating} title={title}
       className="relative flex-1 min-w-0 h-[34px] rounded-md text-body font-semibold bg-inverse hover:opacity-90 text-on-inverse disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1.5 overflow-hidden">
       {/* Fill behind the label, so the button itself is the progress bar. */}
       {showBar && (

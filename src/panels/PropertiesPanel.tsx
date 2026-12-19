@@ -1231,13 +1231,10 @@ export default function PropertiesPanel() {
     // (`min-h-0 overflow-y-auto`). Its top edge is then fixed by whatever sits
     // above, which does not move, and a warning grows into the space below.
     <div className={[
-      'border-t border-default px-3 py-2 flex-1 min-h-0 overflow-y-auto transition-shadow duration-300',
+      'px-3 py-2 flex-1 min-h-0 overflow-y-auto transition-shadow duration-300',
       flashing ? 'ring-2 ring-inset ring-tint-select-fg' : '',
     ].join(' ')}>
-      <p className="text-label font-semibold text-secondary uppercase tracking-wider mb-1.5">
-        {selectedPaths.length === 1 ? selectedPaths[0].name : `${selectedPaths.length} paths`}
-      </p>
-
+      {/* The name is in the inspector's header (design/Inspector). */}
       <DuplicateLink selected={selectedPaths} />
 
       {/* ONE PANEL, TWO SECTIONS: what the thing IS, then where it SITS.

@@ -480,7 +480,7 @@ export default function ToolpathsPanel() {
         <ProgramHeader ops={0} tools={0} />
         <div className="px-4 py-8 text-body text-secondary text-center">
           <Route size={ICON.lg} className="mx-auto mb-2 opacity-30" />
-          No toolpaths yet. Add one below, or from Add toolpath in Design.
+          No toolpaths yet. Pick an operation on the left, or add one below.
         </div>
         <div className="px-3"><AddOperation /></div>
       </div>

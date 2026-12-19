@@ -272,7 +272,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
         <div className="block text-section uppercase text-tertiary mb-1">Mode</div>
         <div className="flex gap-1">
           {(['peck', 'helical'] as const).map((m) => (
-            <button key={m} onClick={() => { if (canSwitchMode && m !== form.drillMode) up('drillMode', m) }}
+            <button key={m} aria-pressed={form.drillMode === m} onClick={() => { if (canSwitchMode && m !== form.drillMode) up('drillMode', m) }}
               title={canSwitchMode ? undefined : 'Hand-placed points have no circle to bore helically'}
               className={[
                 'flex-1 py-1 text-body rounded border transition-colors capitalize',

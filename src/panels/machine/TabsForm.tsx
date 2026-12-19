@@ -220,7 +220,7 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
           <div className={labelCls}>Hold With</div>
           <div className="flex gap-1">
             {(['bridges', 'tabs'] as const).map((m) => (
-              <button key={m} onClick={() => up('mode', m)}
+              <button key={m} aria-pressed={mode === m} onClick={() => up('mode', m)}
                 className={[
                   'flex-1 py-1 text-body rounded border transition-colors',
                   mode === m

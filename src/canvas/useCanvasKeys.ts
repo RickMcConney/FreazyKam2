@@ -74,7 +74,7 @@ export function useCanvasKeys({ spaceHeldRef, setAltDown, setShiftDown }: Gestur
           if (ui.machineFormActive) {
             ui.setMachineFormActive(false)
             usePathsStore.getState().selectPath(null)
-          } else if (ui.toolpathPickerOpen) ui.setToolpathPickerOpen(false)
+          } else if (ui.pickerPanel) ui.setPickerPanel(null)
           else usePathsStore.getState().selectPath(null)
         }
       }

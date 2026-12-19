@@ -33,6 +33,8 @@ export type LibraryTab = 'tools' | 'spindles' | 'materials'
 // and every click places one (canvas/useStampTool).
 /** Which form has region picking on — words the canvas hint. */
 export type RegionPickOp = 'pocket' | 'vcarve' | 'profile' | 'trochoidal' | 'inlay'
+export type PickerPanel = 'toolpaths' | 'pathtools'
+
 type ActiveTool = 'select' | 'drill' | 'pen' | 'constrain' | 'region' | 'measure' | 'stamp' | ShapeType
 
 export type PenNode = {
@@ -153,9 +155,16 @@ interface UIState {
     | { kind: 'tab'; x: number; y: number; tx: number; ty: number; lengthMM: number; heightMM: number; outSide: 1 | -1 }
     | null
   shapesPanelOpen: boolean
-  /** The Add toolpath picker in the inspector (the tool rail's toolpath button, the selection bar). */
-  toolpathPickerOpen: boolean
-  setToolpathPickerOpen: (open: boolean) => void
+  /** A picker in the inspector: Add toolpath (the CAM operations) or Path tools (the edits
+   *  that make or change paths), each opened from its tool rail button or the selection bar. */
+  pickerPanel: PickerPanel | null
+  setPickerPanel: (p: PickerPanel | null) => void
+  /** The picker the open form was chosen from, for its header's way back. */
+  formOrigin: PickerPanel | null
+  /** The open form has been typed in or toggled since it opened or last applied: putting it
+   *  away for something else asks first (formMayClose). */
+  formDirty: boolean
+  setFormDirty: (dirty: boolean) => void
   /** Which half of the picker the rail opened: plain shapes (S) or the parametric parts. */
   shapesPicker: 'shapes' | 'parts'
   /** The form open in the inspector (MachinePanel's form type), for the rail and the dock to light up. */
@@ -382,7 +391,9 @@ export const useUIStore = create<UIState>()(
   tabPlace: null,
   holdPreview: null,
   shapesPanelOpen: false,
-  toolpathPickerOpen: false,
+  pickerPanel: null,
+  formOrigin: null,
+  formDirty: false,
   shapesPicker: 'shapes',
   openFormId: null,
   editOpId: null,
@@ -429,7 +440,7 @@ export const useUIStore = create<UIState>()(
   setConfirmNewProject: (open) => set({ confirmNewProject: open }),
   screenCalibrationOpen: false,
   setScreenCalibrationOpen: (open) => set({ screenCalibrationOpen: open }),
-  setMachineFormActive: (active) => set({ machineFormActive: active }),
+  setMachineFormActive: (active) => set(active ? { machineFormActive: true, formDirty: false } : { machineFormActive: false, formDirty: false, formOrigin: null }),
   setRegionPickOp: (op) => set({ regionPickOp: op }),
   setTabsFormActive: (active) => set(active ? { tabsFormActive: true } : { tabsFormActive: false, tabPlace: null, holdPreview: null }),
   setTabPlace: (v) => set(v ? { tabPlace: v } : { tabPlace: null, holdPreview: null }),
@@ -437,24 +448,25 @@ export const useUIStore = create<UIState>()(
   // THE INSPECTOR SHOWS ONE THING (design/Inspector): opening the shapes, the clock designer
   // or Setup puts an open form away. The old sidebar did that by unmounting MachinePanel;
   // the inspector keeps it mounted, so it is said here.
-  setShapesPanelOpen: (open) => set(open ? { shapesPanelOpen: true, machineFormActive: false, toolpathPickerOpen: false } : { shapesPanelOpen: false }),
-  setToolpathPickerOpen: (open) => set(open ? { toolpathPickerOpen: true, machineFormActive: false, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null } : { toolpathPickerOpen: false }),
+  setShapesPanelOpen: (open) => { if (open && !formMayClose()) return; set(open ? { shapesPanelOpen: true, machineFormActive: false, formDirty: false, formOrigin: null, pickerPanel: null } : { shapesPanelOpen: false }) },
+  setPickerPanel: (p) => { if (p && !formMayClose()) return; set(p ? { pickerPanel: p, machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null } : { pickerPanel: null }) },
+  setFormDirty: (dirty) => set({ formDirty: dirty }),
   // Closing the designer always drops the edit target, so the next time it is
   // opened from the shapes grid it starts a NEW clock rather than silently
   // rewriting the last one.
-  setClockPanelOpen: (open) => set({ clockPanelOpen: open, ...(open ? { machineFormActive: false, shapesPanelOpen: false, toolpathPickerOpen: false } : { clockEditId: null }) }),
+  setClockPanelOpen: (open) => { if (open && !formMayClose()) return; set({ clockPanelOpen: open, ...(open ? { machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, pickerPanel: null } : { clockEditId: null }) }) },
   setClockEdit: (clockId) => set({ clockEditId: clockId }),
   // Setup opens in the project panel, where its card is, not in the inspector: it puts
   // nothing in the inspector away, and a form can stay open beside it.
   setSetupPanelOpen: (open) => set({ setupPanelOpen: open }),
   closeDrawPanels: () => set({
-    setupPanelOpen: false, shapesPanelOpen: false, toolpathPickerOpen: false, machineFormActive: false,
+    setupPanelOpen: false, shapesPanelOpen: false, pickerPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
     clockPanelOpen: false, clockEditId: null,
     clockInfoOpen: false, clockDraft: null, tracePreview: null,
   }),
   closeDocumentUi: () => set({
     // Panels and forms (closeDrawPanels' set, plus the two it leaves alone).
-    setupPanelOpen: false, shapesPanelOpen: false, toolpathPickerOpen: false, machineFormActive: false,
+    setupPanelOpen: false, shapesPanelOpen: false, pickerPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
     clockPanelOpen: false, clockEditId: null, clockInfoOpen: false, clockDraft: null, tracePreview: null,
     tabsFormActive: false, tabPlace: null, holdPreview: null, escapementInfoOpen: false,
     // Canvas modes working on a path of the outgoing document. Node edit is ABANDONED, not
@@ -490,9 +502,9 @@ export const useUIStore = create<UIState>()(
   flashProperties: () => set((s) => ({ propertiesFlashSeq: s.propertiesFlashSeq + 1 })),
   // Simulate and Machine have no inspector: an open form or panel is put away on the way
   // there, so no canvas mode (tabs, region picking) stays armed behind them.
-  setStep: (step) => set(step === 'design' || step === 'toolpaths'
+  setStep: (step) => (step !== 'design' && step !== 'toolpaths' && !formMayClose()) ? undefined : set(step === 'design' || step === 'toolpaths'
     ? { step }
-    : { step, machineFormActive: false, shapesPanelOpen: false, toolpathPickerOpen: false, clockPanelOpen: false, clockEditId: null, setupPanelOpen: false, activeTool: 'select', nodeEditPathId: null }),
+    : { step, machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, setupPanelOpen: false, activeTool: 'select', nodeEditPathId: null }),
   setSimView: (simView) => set({ simView }),
   setSheet: (sheet) => set({ sheet }),
   openLibrary: (tab) => set({ sheet: 'tools', libraryTab: tab }),
@@ -568,9 +580,24 @@ export function openShapes(kind: 'shapes' | 'parts' = 'shapes') {
 }
 
 /** Open a path tool's or an operation's form in the inspector (rail, dock, selection bar). */
-export function openForm(form: string) {
+export function openForm(form: string, from?: PickerPanel) {
   const ui = useUIStore.getState()
   if (ui.step !== 'design' && ui.step !== 'toolpaths') ui.setStep('design')
-  useUIStore.setState({ shapesPanelOpen: false, toolpathPickerOpen: false, clockPanelOpen: false, clockEditId: null })
+  if (ui.machineFormActive && ui.openFormId !== form && !formMayClose()) return
+  useUIStore.setState({ shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null })
   ui.setRequestMachineForm(form)
+}
+
+/**
+ * May the open form be put away for something else? Yes when none is open or nothing in it
+ * has been changed; when it has, the user is asked — a half-filled form used to vanish without
+ * a word when Shapes or another tool was picked.
+ */
+export function formMayClose(): boolean {
+  const ui = useUIStore.getState()
+  if (!ui.machineFormActive || !ui.formDirty) return true
+  if (typeof window === 'undefined' || typeof window.confirm !== 'function') return true
+  const ok = window.confirm('Close the open form? What you changed in it has not been applied.')
+  if (ok) useUIStore.setState({ formDirty: false })
+  return ok
 }

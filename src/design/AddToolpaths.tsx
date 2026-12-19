@@ -1,60 +1,122 @@
-// ADD TOOLPATH, the picker the tool rail's toolpath button (and the selection bar's Add
-// toolpath) opens in the inspector, as Shapes opens the shape picker: one tile per
-// operation, all twelve in view — none behind a More, which testers did not think to open.
-// A tile opens that operation's form in its place. It sits where the operation's form will open,
-// so the click and the form it brings up are in the same place. (It was a dock floating on
-// the bottom edge of the canvas, where it covered the drawing.)
-import { openForm, useUIStore } from '../store/uiStore'
-import { usePathsStore } from '../store/pathsStore'
-import { PanelHeader } from './PanelHeader'
+// THE PICKERS the tool rail opens in the inspector, as Shapes opens the shape picker:
+//   Add toolpath — the twelve CAM operations
+//   Path tools   — the ten edits that make or change paths (Boolean, Offset, Tabs…)
+// A tile per entry, all in view (none behind a More, which testers did not think to open),
+// with its name under the icon. A tile opens its form in the picker's place, and the form's
+// header leads back here. A tile that cannot work on the current selection is dimmed and
+// says why, but still opens: the form explains the rest, and a click on the canvas may be
+// what it needs next.
+import { openForm, useUIStore, type PickerPanel } from '../store/uiStore'
+import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { opColor } from '../colors'
-import { OP_ICONS } from '../icons/registry'
+import { OP_ICONS, PATH_TOOL_ICONS, type IconComponent } from '../icons/registry'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
+import { isOpenPath } from '../panels/machine/containment'
+import { cx } from '../ui'
+import { PanelHeader } from './PanelHeader'
 
-const MAIN: [string, string, HelpTopic][] = [
-  ['profile', 'Profile', 'profile'], ['pocket', 'Pocket', 'pocket'], ['drill', 'Drill', 'drill'],
-  ['vcarve', 'V-Carve', 'vcarve'], ['surface', 'Surface', 'surface'], ['inlay', 'Inlay', 'inlay'],
+type Entry = { id: string; label: string; tile?: string; desc: string; help?: HelpTopic }
+
+const TOOLPATHS: Entry[] = [
+  { id: 'profile', label: 'Profile', desc: 'Cut along a path: outside, inside or on the line', help: 'profile' },
+  { id: 'pocket', label: 'Pocket', desc: 'Clear the area inside a shape', help: 'pocket' },
+  { id: 'drill', label: 'Drill', desc: 'Peck or helical holes', help: 'drill' },
+  { id: 'vcarve', label: 'V-Carve', desc: 'Carve with a V-bit, deeper where the shape is wider', help: 'vcarve' },
+  { id: 'surface', label: 'Surface', desc: 'Flatten the top of the stock', help: 'surface' },
+  { id: 'inlay', label: 'Inlay', desc: 'A socket and a plug that fit into it', help: 'inlay' },
+  { id: 'trochoidal', label: 'Trochoidal', desc: 'Looping cuts along a path, gentle on the tool' },
+  { id: 'photovcarve', label: 'Photo V-Carve', tile: 'Photo', desc: 'A photo as V-grooves, darker cut deeper' },
+  { id: 'profile3d', label: '3D Profile', desc: 'Carve an STL model or a depth map' },
+  { id: 'fluting', label: 'Fluting', desc: 'Along a path, its depth following a profile you draw' },
+  { id: 'doublesided', label: 'Double-Sided', tile: 'Two-Sided', desc: 'Cut both faces of a board, flipped on dowels' },
+  { id: 'tiling', label: 'Tiling', desc: 'A board longer than the machine, cut in tiles' },
 ]
-const MORE: [string, string][] = [
-  ['trochoidal', 'Trochoidal'], ['photovcarve', 'Photo V-Carve'], ['profile3d', '3D Profile'],
-  ['fluting', 'Fluting'], ['doublesided', 'Double-Sided'], ['tiling', 'Tiling'],
+
+const PATH_TOOLS: Entry[] = [
+  { id: 'boolean', label: 'Boolean', desc: 'Union, subtract or intersect paths', help: 'boolean' },
+  { id: 'weld', label: 'Weld', desc: 'Join the ends of open paths into closed shapes', help: 'weld' },
+  { id: 'offset', label: 'Offset', desc: 'Inset or outset a path', help: 'offset' },
+  { id: 'pattern', label: 'Pattern', desc: 'A linear or circular array', help: 'pattern' },
+  { id: 'nest', label: 'Nest', desc: 'Arrange parts on the stock with the least waste', help: 'nest' },
+  { id: 'tabs', label: 'Tabs', desc: 'Holding tabs that keep a part attached to the stock', help: 'tabs' },
+  { id: 'nodeedit', label: 'Corners', desc: 'Round, chamfer or dogbone corners', help: 'nodeedit' },
+  { id: 'along', label: 'Along Path', tile: 'Along', desc: 'Lay text along a path', help: 'along' },
+  { id: 'trace', label: 'Trace', desc: 'Turn a picture into outlines', help: 'trace' },
+  { id: 'duplicate', label: 'Duplicate', desc: 'Copies that follow the mouse; click to place each', help: 'duplicate' },
 ]
 
-/** Every toolpath the app can add, main ones first: also the Program panel's Add operation. */
-export const ADD_TOOLPATHS: [string, string][] = [...MAIN.map(([t, l]) => [t, l] as [string, string]), ...MORE]
+/** Every toolpath the app can add, in picker order: also the Program panel's Add operation. */
+export const ADD_TOOLPATHS: [string, string][] = TOOLPATHS.map((e) => [e.id, e.label])
+/** The path tools, in picker order: also the selection bar's Path tools menu. */
+export const PATH_TOOL_LIST: readonly Entry[] = PATH_TOOLS
 
-// Shorter names where the full one does not fit a third of the panel; the tooltip has it whole.
-const TILE_LABEL: Record<string, string> = { photovcarve: 'Photo', doublesided: 'Two-Sided' }
+/**
+ * Why an entry cannot work on this selection, or null when it can. Only what is sure: an area
+ * cut that could pick an area by a click once open is never dimmed for an empty selection.
+ */
+export function unfitReason(id: string, sel: ImportedPath[], all: ImportedPath[]): string | null {
+  const n = sel.length
+  switch (id) {
+    case 'pocket': case 'vcarve': case 'inlay':
+      return n > 0 && !sel.some((p) => !p.imageSrc && !isOpenPath(p)) ? 'Needs a closed shape: these paths are all open' : null
+    case 'photovcarve': return all.some((p) => p.imageSrc) ? null : 'Import a picture first'
+    case 'boolean': return n < 2 ? 'Select two or more paths' : null
+    case 'weld': return sel.some((p) => !p.imageSrc && isOpenPath(p)) ? null : 'Select the open paths to join'
+    case 'trace': return sel.some((p) => p.imageSrc) ? null : 'Select an imported picture'
+    case 'along': return sel.some((p) => p.shapeParams?.type === 'text') ? null : 'Select a text and the path to lay it along'
+    case 'offset': case 'pattern': case 'nest': case 'tabs': case 'nodeedit': case 'duplicate':
+      return n === 0 ? 'Select a path first' : null
+  }
+  return null
+}
 
-// The tiles carry the full icon, not the small glyph the lists use: a glyph is a colour key
-// (a ring, a block, a star), which says which toolpath is which once you know them but not
-// which operation to pick. The icon wears the operation's colour, so the key still carries.
-function Tile({ type, label, help }: { type: string; label: string; help?: HelpTopic }) {
-  const Icon = OP_ICONS[type]
+function Tile({ entry, Icon, color, from, reason }: { entry: Entry; Icon: IconComponent; color?: string; from: PickerPanel; reason: string | null }) {
   return (
-    <button type="button" onClick={() => openForm(type)} title={`Add a ${label} toolpath`}
-      {...(help ? helpAttr(help) : {})}
-      className="h-[54px] min-w-0 flex flex-col items-center justify-center gap-1 px-1 rounded-md border border-default bg-app text-secondary hover:bg-hover hover:text-primary hover:border-strong transition-colors">
-      <Icon size={18} style={{ color: opColor({ type }) }} />
-      <span className="text-label truncate max-w-full">{TILE_LABEL[type] ?? label}</span>
+    <button type="button" onClick={() => openForm(entry.id, from)}
+      title={reason ? `${entry.label}: ${reason}` : `${entry.label}: ${entry.desc}`}
+      {...(entry.help ? helpAttr(entry.help) : {})}
+      className={cx('h-[54px] min-w-0 flex flex-col items-center justify-center gap-1 px-1 rounded-md border border-default bg-app hover:bg-hover hover:border-strong transition-colors',
+        reason ? 'text-tertiary opacity-50 hover:opacity-80' : 'text-secondary hover:text-primary')}>
+      <Icon size={18} className={color ? undefined : 'text-icon'} style={color ? { color } : undefined} />
+      <span className="text-label truncate max-w-full">{entry.tile ?? entry.label}</span>
     </button>
   )
 }
 
-export function AddToolpathPicker() {
-  const selected = usePathsStore((s) => s.selectedIds.length)
+const KIND: Record<PickerPanel, { title: string; entries: Entry[]; help?: HelpTopic }> = {
+  toolpaths: { title: 'Add toolpath', entries: TOOLPATHS, help: 'toolpaths-list' },
+  pathtools: { title: 'Path tools', entries: PATH_TOOLS },
+}
+
+/** A picker in the inspector. `embedded`: the Toolpaths step's standing panel, with no close. */
+export function Picker({ kind, embedded = false }: { kind: PickerPanel; embedded?: boolean }) {
+  const paths = usePathsStore((s) => s.paths)
+  const selectedIds = usePathsStore((s) => s.selectedIds)
+  const sel = paths.filter((p) => selectedIds.includes(p.id))
+  const n = sel.length
+  const { title, entries, help } = KIND[kind]
+  const subtitle = n > 0 ? `For ${n === 1 ? 'the selected object' : `${n} selected objects`}`
+    : kind === 'toolpaths' ? 'Pick one, then what it cuts' : 'Select the paths first'
   return (
-    <div className="flex-1 min-h-0 flex flex-col" aria-label="Add toolpath" {...helpAttr('toolpaths-list')}>
-      <PanelHeader title="Add toolpath" subtitle={selected > 0 ? `For ${selected === 1 ? 'the selected object' : `${selected} selected objects`}` : 'Pick one, then what it cuts'}
-        onClose={() => useUIStore.getState().setToolpathPickerOpen(false)} />
+    <div className="flex-1 min-h-0 flex flex-col" aria-label={title} {...(help ? helpAttr(help) : {})}>
+      <PanelHeader title={title} subtitle={subtitle}
+        onClose={embedded ? undefined : () => useUIStore.getState().setPickerPanel(null)} />
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
         <div className="grid grid-cols-3 gap-1.5">
-          {MAIN.map(([t, l, h]) => <Tile key={t} type={t} label={l} help={h} />)}
-          {MORE.map(([t, l]) => <Tile key={t} type={t} label={l} />)}
+          {entries.map((e) => (
+            <Tile key={e.id} entry={e} from={kind} reason={unfitReason(e.id, sel, paths)}
+              Icon={(kind === 'toolpaths' ? OP_ICONS : PATH_TOOL_ICONS)[e.id]}
+              color={kind === 'toolpaths' ? opColor({ type: e.id }) : undefined} />
+          ))}
         </div>
-        {selected === 0 && (
+        {kind === 'toolpaths' && n === 0 && (
           <p className="text-label text-tertiary mt-3">
             Nothing is selected: pick an operation, then click the paths or the areas it should cut.
+          </p>
+        )}
+        {embedded && (
+          <p className="text-label text-tertiary mt-2">
+            Or click an operation in the Program to edit it here.
           </p>
         )}
       </div>

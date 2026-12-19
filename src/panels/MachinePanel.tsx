@@ -86,6 +86,8 @@ function AddOperationMenu({ onSelect }: { onSelect: (t: OpType) => void }) {
 /** The form host. In the inspector it stays mounted (so the rail, Add toolpath and the lists can
  *  open a form through uiStore's requests) and shows nothing until a form is open: the menu
  *  it used to show is the tool rail and the inspector's Add toolpath now (`menu={false}`). */
+const markFormDirty = () => { if (!useUIStore.getState().formDirty) useUIStore.setState({ formDirty: true }) }
+
 export default function MachinePanel({ fill = false, menu = true }: { fill?: boolean; menu?: boolean }) {
   const { machineFormActive, setMachineFormActive, setActiveTool, setTabsFormActive } = useUIStore(useShallow((s) => ({ machineFormActive: s.machineFormActive, setMachineFormActive: s.setMachineFormActive, setActiveTool: s.setActiveTool, setTabsFormActive: s.setTabsFormActive })))
   const [activeForm, setActiveForm] = useState<FormState>('menu')
@@ -120,6 +122,7 @@ export default function MachinePanel({ fill = false, menu = true }: { fill?: boo
   useEffect(() => {
     if (!requestEditOpId) return
     useUIStore.getState().setRequestEditOpId(null)
+    useUIStore.setState({ formOrigin: null })
     const { operations } = useToolpathStore.getState()
     const clicked = operations.find((o) => o.id === requestEditOpId)
     const op = clicked && formOpOf(clicked, operations)
@@ -137,6 +140,7 @@ export default function MachinePanel({ fill = false, menu = true }: { fill?: boo
   useEffect(() => {
     if (!requestEditPathId) return
     useUIStore.getState().setRequestEditPathId(null)
+    useUIStore.setState({ formOrigin: null })
     const def = usePathsStore.getState().paths.find((p) => p.id === requestEditPathId)?.definition
     if (!def) return
     clearEditCtx()
@@ -184,7 +188,11 @@ export default function MachinePanel({ fill = false, menu = true }: { fill?: boo
   if (!menu && activeForm === 'menu') return null
 
   return (
-    <div className={fill ? 'flex-1 overflow-y-auto' : ''}>
+    // Typing in a field, ticking a box or pressing a choice marks the form changed, so it is
+    // not put away unasked (uiStore formMayClose). Applying it clears the mark (GenerateBtn).
+    <div className={fill ? 'flex-1 overflow-y-auto' : ''}
+      onChangeCapture={markFormDirty}
+      onClickCapture={(e) => { if ((e.target as HTMLElement).closest('button[aria-pressed]')) markFormDirty() }}>
       <SelectionKindsBar />
       {/* An open form explains its own operation in help mode; the menu, the Draw tab. */}
       <div className="contents" {...helpAttr(activeForm && activeForm !== 'menu' ? activeForm : 'draw-tab')}>
