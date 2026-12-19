@@ -16,6 +16,8 @@ import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
 import { useSelectedPathsInOrder } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { seedStepDownMM } from '../../cam/feeds'
+import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
+import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
 import { DEFAULT_BRIDGE_MAX_MM, DEFAULT_CORNER_TOLERANCE_MM, DEFAULT_TAB_RAMP_DEG, DEFAULT_FINISH_PASS_MM, PROFILE_TOOL_TYPES, profileFormDefaults, profileSaveKeys, savedProfileFor } from './opDefaults'
 import { maxCutRadiusMM, toolRadiusAtHeight } from '../../cam/geom'
 
@@ -31,6 +33,9 @@ interface ProfileFormState {
   allowanceMM: number
   roundCorners: boolean
   cornerToleranceMM: number
+  /** CORNER RELIEF — stored on the op as `cornerRelief` (absent = none) and `reliefShortPct`. */
+  cornerRelief: ReliefChoice
+  reliefShortPct: number
   /** RAMP OVER TABS — stored on the op as `tabRampDeg` (0 = square tabs). */
   rampTabs: boolean
   tabRampDeg: number
@@ -81,6 +86,8 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       // A profile saved before the option existed has none, and stays unrounded.
       roundCorners: (editOp.cornerToleranceMM ?? 0) > 0,
       cornerToleranceMM: (editOp.cornerToleranceMM ?? 0) > 0 ? editOp.cornerToleranceMM! : DEFAULT_CORNER_TOLERANCE_MM,
+      cornerRelief: (editOp.cornerRelief ?? 'none') as ReliefChoice,
+      reliefShortPct: editOp.reliefShortPct ?? DEFAULT_RELIEF_SHORT_PCT,
       rampTabs: (editOp.tabRampDeg ?? 0) > 0,
       tabRampDeg: (editOp.tabRampDeg ?? 0) > 0 ? editOp.tabRampDeg! : DEFAULT_TAB_RAMP_DEG,
       finishPass: (editOp.finishPassMM ?? 0) > 0,
@@ -220,11 +227,14 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     const finishPassMM = finishing ? form.finishPassMM : 0
     const tabRampDeg = form.rampTabs ? form.tabRampDeg : 0
     const springPass = finishing && form.springPass
+    // Not with Optimize Path, whose routed network has no loop of its own to relieve.
+    const cornerRelief: ReliefChoice = side !== 'centerline' && !sharing ? form.cornerRelief : 'none'
+    const { reliefShortPct } = form
     if (sharing) {
       const [first, ...rest] = selectedPaths
       const bridgeMaxMM = form.bridgeGaps ? form.bridgeMaxMM : 0
       await generate({
-        settings: { toolId, side: 'outside', depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM: 0, tabRampDeg, finishPassMM: 0, springPass: false, sharedLines: true, bridgeMaxMM, startFrom },
+        settings: { toolId, side: 'outside', depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM: 0, tabRampDeg, finishPassMM: 0, springPass: false, sharedLines: true, bridgeMaxMM, cornerRelief: 'none', reliefShortPct, startFrom },
         items: [{
           key: sharedEdit ? editOp!.id : `shared:${selectedPaths.map((p) => p.id).sort().join(',')}`,
           op: sharedEdit ? editOp : undefined,
@@ -240,7 +250,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     const item = (path: ImportedPath, op?: ProfileOperation) =>
       ({ key: path.id, op, name: `Profile: ${path.name} (${tool.name})`, fields: { pathId: path.id } })
     await generate({
-      settings: { toolId, side, depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM, tabRampDeg, finishPassMM, springPass, sharedLines: false, bridgeMaxMM: 0, startFrom },
+      settings: { toolId, side, depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM, tabRampDeg, finishPassMM, springPass, sharedLines: false, bridgeMaxMM: 0, cornerRelief, reliefShortPct, startFrom },
       items: converting
         // The sheet becoming one op per part: every part is a new op, and the sheet goes.
         ? selectedPaths.map((path) => item(path))
@@ -286,6 +296,10 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       )}
       <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)}
         maxDepthMM={selectedTool?.maxDepthMM} startZMM={startZ.zMM} />
+      {sided && !sharing && (
+        <CornerReliefField id="profile-relief-short" value={form.cornerRelief} shortPct={form.reliefShortPct}
+          toolDiaMM={selectedTool?.diameterMM} onChange={(v) => up('cornerRelief', v)} onShortPct={(v) => up('reliefShortPct', v)} />
+      )}
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <ToolSection id="profile-tool" title="Tool" pickerId="profile-tool-pick"
         picker={<ToolPicker id="profile-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}

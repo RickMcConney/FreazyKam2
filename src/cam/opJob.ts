@@ -1,3 +1,4 @@
+import { reliefFor } from './cornerRelief'
 import { GeometryTooSmallError } from './errors'
 import type { HoleSpec } from './drill'
 import { perfLog } from '../debug'
@@ -193,6 +194,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       startNear: op.entryHint, rampIn: op.rampIn, safeHeightMM,
       allowanceMM: op.allowanceMM,
       cornerToleranceMM: op.cornerToleranceMM,
+      cornerRelief: op.cornerRelief, reliefShortPct: op.reliefShortPct,
       tabRampDeg: op.tabRampDeg,
       finishPassMM: op.finishPassMM, springPass: op.springPass,
       startZMM, bridges, stockBottomZMM: -thicknessMM,
@@ -206,6 +208,9 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       return p ? [p.d] : []
     })
     const { finishing } = op
+    // Bones sized for the tool that cuts the finished wall: the finishing tool, when there is one.
+    const finishTool = finishing ? tools.find((t) => t.id === finishing.toolId) : undefined
+    const relief = reliefFor(op, (finishTool ?? tool).diameterMM / 2)
     if (finishing && op.finishHalf) {
       // THE FINISHING HALF: its own tool over what the clearing half leaves. Both halves read
       // the same settings, so they agree about the stock between them.
@@ -217,7 +222,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
         strategy: finishing.strategy,
         stepDownMM: stepDown(tool, finishing.stepDownMM, op.depthMM, pocketEngagementFraction(finishing.strategy, finishing.stepoverPercent), finishing.stepDownManual),
         stepoverPercent: finishing.stepoverPercent, direction: forSpindle(op.direction, spindleReversed),
-        rampIn: op.rampIn, springPass: finishing.springPass, startZMM, safeHeightMM,
+        rampIn: op.rampIn, springPass: finishing.springPass, startZMM, safeHeightMM, relief,
       })
       setSegments(opId, result.segments, builtWith)
       notes.push(...result.notes)
@@ -232,6 +237,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
         finishAllowanceMM: finishing ? (op.allowanceMM ?? 0) + finishing.wallStockMM : op.allowanceMM,
         startZMM,
         safeHeightMM,
+        relief,
         ...(overrides.forceStrategy ? { forceStrategy: true } : {}),
       })
       // Nowhere the clearing tool fits is not a failure when a smaller one follows: that one

@@ -3,6 +3,8 @@
 // bridge (mcp/commands.ts) creates an operation from exactly what the form would have
 // shown: the same seed values, and the same rules for which tools an op may use.
 
+import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
+import type { ReliefChoice } from './CornerReliefField'
 import type { Tool, ToolType, CuttingDirection, PassDirection } from '../../store/toolStore'
 import type { CutSide } from '../../store/toolpathStore'
 import type { StartFrom } from '../../cam/startHeight'
@@ -87,6 +89,8 @@ export function profileFormDefaults(defaultTool: Tool | undefined, thicknessMM: 
     sharedLines: false,
     bridgeGaps: false,
     bridgeMaxMM: DEFAULT_BRIDGE_MAX_MM,
+    cornerRelief: 'none' as ReliefChoice,
+    reliefShortPct: DEFAULT_RELIEF_SHORT_PCT,
     // Deliberately not carried over from the saved defaults — see PocketForm.
     startFrom: { mode: 'auto' } as StartFrom,
   }
@@ -137,6 +141,8 @@ export function pocketFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
     direction: 'climb' as CuttingDirection,
     rampIn: true,
     allowanceMM: 0,
+    cornerRelief: 'none' as ReliefChoice,
+    reliefShortPct: DEFAULT_RELIEF_SHORT_PCT,
     // No finishing tool: an ordinary one-tool pocket. Picking one is remembered with the rest.
     finishToolId: '',
     finishStepDownMM: seedStepDownMM(defaultTool),

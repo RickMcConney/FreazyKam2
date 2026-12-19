@@ -11,6 +11,7 @@
 // flow — selection revision, the session that remembers what a Generate made — which is
 // about a person clicking, not about what an operation is.
 
+import type { ReliefChoice } from './CornerReliefField'
 import type { Tool, CuttingDirection } from '../../store/toolStore'
 import type { CutSide, AddPayload, AnyOperation } from '../../store/toolpathStore'
 import type { ImportedPath } from '../../importers/svgImporter'
@@ -133,6 +134,9 @@ const startFrom = { mode: 'auto' as const }
 
 // ─── The kinds ───────────────────────────────────────────────────────────────────
 
+/** An operation's corner relief fields. */
+const reliefSettings = (choice: ReliefChoice, shortPct: number) => ({ cornerRelief: choice, reliefShortPct: shortPct })
+
 const profile: ToolpathKind = {
   type: 'profile',
   summary: 'Cut along each path: inside it, outside it, or on the line.',
@@ -149,6 +153,8 @@ const profile: ToolpathKind = {
     tabRampDeg: { type: 'number', minimum: 0, maximum: 45, description: 'Ride over tabs on a slope this many degrees from horizontal instead of lifting straight up; 0 = square tabs' },
     finishPassMM: { type: 'number', minimum: 0, description: 'Stock the depth passes leave for one full-depth finishing pass, mm; 0 = no finishing pass' },
     springPass: { type: 'boolean', description: 'With a finishing pass: cut it twice' },
+    cornerRelief: { type: 'string', enum: ['none', 'dogbone', 'minimal', 'tbone'], description: 'Inside and outside cuts: a notch at every corner the tool cannot reach, so a square-cornered part fits: dogbone (equal bite into both walls), minimal (stops reliefShortPct short of the corner), tbone (along the longer wall); sized for the tool. Default none' },
+    reliefShortPct: { type: 'number', minimum: 1, maximum: 25, description: 'Minimal dogbone: how far short of the corner it stops, % of the tool diameter' },
   },
   allowedTools: (tools) => toolsOfType(tools, PROFILE_TOOL_TYPES),
   plan(paths, s, ctx) {
@@ -184,6 +190,7 @@ const profile: ToolpathKind = {
         tabRampDeg: (s.tabRampDeg as number | undefined) ?? (base.rampTabs ? base.tabRampDeg : 0),
         finishPassMM, springPass: finishPassMM > 0 && ((s.springPass ?? base.springPass) as boolean),
         sharedLines: false, bridgeMaxMM: 0, startFrom,
+        ...reliefSettings(centerline ? 'none' : (s.cornerRelief as ReliefChoice | undefined) ?? base.cornerRelief, (s.reliefShortPct as number | undefined) ?? base.reliefShortPct),
       },
       items: use.map((p) => ({ key: p.id, name: `Profile: ${p.name} (${tool.name})`, fields: { pathId: p.id } })),
     }
@@ -205,6 +212,8 @@ const pocket: ToolpathKind = {
     direction: DIRECTION,
     rampIn: RAMP_IN,
     allowanceMM: ALLOWANCE,
+    cornerRelief: { type: 'string', enum: ['none', 'dogbone', 'minimal', 'tbone'], description: 'A notch at every corner the tool cannot reach, so a square-cornered part fits: dogbone (equal bite into both walls), minimal (stops reliefShortPct short of the corner), tbone (along the longer wall); sized for the tool. Default none' },
+    reliefShortPct: { type: 'number', minimum: 1, maximum: 25, description: 'Minimal dogbone: how far short of the corner it stops, % of the tool diameter' },
     invert: { type: 'boolean', description: 'Read nested outlines the other way round: boundaries become islands', createOnly: 'it changes which paths are boundaries and which are islands; delete this pocket and create it again instead' },
   },
   allowedTools: (tools) => toolsOfType(tools, POCKET_TOOL_TYPES),
@@ -222,6 +231,7 @@ const pocket: ToolpathKind = {
         stepoverPercent: s.stepoverPercent ?? base.stepoverPercent, passAngleDeg: s.passAngleDeg ?? base.passAngleDeg,
         autoAngle: s.autoAngle ?? base.autoAngle, direction: s.direction ?? base.direction, rampIn: s.rampIn ?? base.rampIn,
         allowanceMM: s.allowanceMM ?? base.allowanceMM, invert, startFrom,
+        ...reliefSettings((s.cornerRelief as ReliefChoice | undefined) ?? base.cornerRelief, (s.reliefShortPct as number | undefined) ?? base.reliefShortPct),
       },
       items: groupPathsByContainment(r.closed, { invert }).map(({ boundary, islands }) => ({
         key: boundary.id, name: `Pocket: ${boundary.name} (${tool.name})`,

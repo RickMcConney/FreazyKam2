@@ -49,6 +49,7 @@ or the box's title line, to edit them; buttons at the top then show each changed
 | Step Down, Direction | See common fields |
 | Stock Allowance | −5 to +5 mm. Hidden for centerline |
 | Round Inside Corners | Rounds the path in inside corners so the machine keeps its feed. Hidden for centerline |
+| Corner Relief | **None** · **Dogbone** · **Minimal** (stops short by a % of the bit) · **T-Bone**. A notch at each corner the bit cannot reach, sized for the bit. Hidden for centerline and Optimize Path. See [Cut dogbone corners](../how-to/cut-dogbone-corners.md) |
 | Ramp In | 2× dia, 50 % feed |
 
 ## Trochoidal
@@ -80,6 +81,7 @@ Slot width (centerline) = 2 × Amplitude + tool diameter.
 | Angle | Raster direction. On auto: tick **Auto (longest passes per area)** to let it choose |
 | Direction | climb · conventional |
 | Stock Allowance | Left on walls; negative grows the pocket |
+| Corner Relief | **None** · **Dogbone** · **Minimal** · **T-Bone**, as Profile. Sized for the finishing tool when there is one |
 | Ramp In | 2× dia, 50 % feed |
 
 **Finishing** (end mill, bull nose, ball nose, **Same tool**, or **None**)

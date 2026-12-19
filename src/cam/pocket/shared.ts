@@ -2,6 +2,7 @@
 // polygon offset helpers, travel-safety tests, ramp/helix entry emission,
 // offset-level building and contour-ring linking. Imported by every strategy
 // module under this directory; the public entry point is ../pocket.ts.
+import type { ReliefParams } from '../cornerRelief'
 import {  signedArea, ensureWinding, douglasPeucker, type Pt2 } from '../pathFlattener'
 import { perfLog } from '../../debug'
 import { inflatePathsD, differenceD, intersectD, JoinType, EndType, FillRule } from 'clipper2-ts'
@@ -56,6 +57,9 @@ export interface PocketParams {
   // their regions. Inlay sockets pass −clearanceMM here instead of pre-offsetting the
   // (possibly self-intersecting) path, which would merge its loops.
   finishAllowanceMM?: number
+  /** CORNER RELIEF (cam/cornerRelief) at every corner of the walls the tool cannot reach,
+   *  sized for the tool that cuts the finished wall. Absent = none. */
+  relief?: ReliefParams
 }
 
 export interface TravelSafetyObstacles {

@@ -1,4 +1,6 @@
 // ─── Pocket form ──────────────────────────────────────────────────────────────
+import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
+import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
 import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { useState } from 'react'
@@ -45,6 +47,9 @@ interface PocketFormState {
   direction: CuttingDirection
   rampIn: boolean
   allowanceMM: number
+  /** CORNER RELIEF — stored on the op as `cornerRelief` (absent = none) and `reliefShortPct`. */
+  cornerRelief: ReliefChoice
+  reliefShortPct: number
   /** FINISHING, stored on the op as `finishing`. The tool: '' = none, 'self' = the clearing one. */
   finishToolId: string
   finishStepDownMM: number
@@ -96,6 +101,8 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     autoAngle: editOp.autoAngle ?? true,
     direction: editOp.direction, rampIn: editOp.rampIn ?? false,
     allowanceMM: editOp.allowanceMM ?? 0,
+    cornerRelief: (editOp.cornerRelief ?? 'none') as ReliefChoice,
+    reliefShortPct: editOp.reliefShortPct ?? DEFAULT_RELIEF_SHORT_PCT,
     finishToolId: !editOp.finishing ? NO_FINISH : editOp.finishing.toolId === editOp.toolId ? FINISH_SELF : editOp.finishing.toolId,
     finishStepDownMM: editOp.finishing?.stepDownMM ?? seedStepDownMM(tools.find((t) => t.id === editOp.toolId)),
     finishStepDownManual: editOp.finishing?.stepDownManual ?? false,
@@ -256,6 +263,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     const fieldsOf = (boundary: { id: string }, islands: { id: string }[]) => ({ pathId: boundary.id, islandIds: islands.map((p) => p.id) })
     await generate({
       settings: { toolId, strategy, depthMM, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom,
+        cornerRelief: form.cornerRelief, reliefShortPct: form.reliefShortPct,
         finishing: finisher ? {
           toolId: finisher.id, clearToolId: toolId, wallStockMM: form.wallStockMM,
           floor: form.finishFloor, floorStockMM: form.floorStockMM, strategy: form.finishStrategy,
@@ -327,6 +335,9 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
         // Both tools go to the bottom, and the finishing one is usually the shorter.
         maxDepthMM={selectedTool && Math.min(selectedTool.maxDepthMM, finishTool?.maxDepthMM ?? Infinity)} startZMM={startZ.zMM} />
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
+      {/* Sized for the tool that cuts the finished wall: the finishing one, when there is one. */}
+      <CornerReliefField id="pocket-relief-short" value={form.cornerRelief} shortPct={form.reliefShortPct}
+        toolDiaMM={(finishTool ?? selectedTool)?.diameterMM} onChange={(v) => up('cornerRelief', v)} onShortPct={(v) => up('reliefShortPct', v)} />
       {/* A box per tool, in cutting order — see VCarveForm. */}
       <ToolSection id="pocket-tool" title="Clearing" pickerId="pocket-tool-pick"
         picker={<ToolPicker id="pocket-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}

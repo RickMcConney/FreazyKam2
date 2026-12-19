@@ -1,6 +1,7 @@
 import { flattenPath, ensureWinding, signedArea, rotatePolylineNear, arcFitPolyline, ARC_FIT_MAX_SPAN, splitSelfIntersecting, isOpenSubpath, fitAndThin, type Pt2 } from './pathFlattener'
 import { inflatePathsD, JoinType, EndType } from 'clipper2-ts'
 import { roundInsideCorners } from './cornerRounding'
+import { relieveRings, reliefFor, type ReliefSetting } from './cornerRelief'
 import { zPasses, arcLengths, interpPt, polylineLength, stripClosingDuplicate, toolRadiusAtHeight, feedDiameterMM, pushAll, ptSegDistSq } from './geom'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { Tool, CuttingDirection } from '../store/toolStore'
@@ -49,6 +50,12 @@ export interface ProfileParams {
   /** Z of the stock's underside (−thickness). A tab or strip stands on whichever is higher,
    *  this or the cut's bottom — see `holdTopZ`. */
   stockBottomZMM?: number
+  /** CORNER RELIEF (cam/cornerRelief): a dogbone, minimal dogbone or T-bone at every corner
+   *  of an inside or outside cut that the tool cannot reach, sized for the tool. Absent =
+   *  none. The tabs stay where they were put on the path as drawn. */
+  cornerRelief?: ReliefSetting
+  /** Minimal dogbone: how far short of the corner it stops, % of the tool's diameter. */
+  reliefShortPct?: number
 }
 
 /**
@@ -420,15 +427,21 @@ export function generateProfile(
   // the manual resolveOffsetLoops pass.
   interface OffsetPath { pts: Pt2[]; isOpen: boolean }
   let offsetPaths: OffsetPath[]
+  // The loops the cut runs round: the design's own, each with a relief at the corners the
+  // tool cannot reach when the operation asks for one. Tabs keep `designSubs`, the path as drawn.
+  const relief = params.side === 'inside' || params.side === 'outside' ? reliefFor(params, cutRadius) : undefined
+  const cutSubs = relief ? relieveRings(closedSubs, params.side === 'inside' ? 'in' : 'out', relief) : closedSubs
   // Set once the corners are rounded: the passes are then fitted HERE at a fine
   // tolerance and marked exact (see fitPass).
-  let fineFit = false
+  // A relief puts a loop a few tenths across at the tip of each bone, which the coarse fit
+  // would fold into a chord and so stop short of the corner: fitted fine too.
+  let fineFit = cutSubs.length !== closedSubs.length || cutSubs.some((r, i) => r !== closedSubs[i])
   // The finishing pass's paths, when there is one.
   let finishPaths: Pt2[][] = []
   if (delta !== 0) {
     // Inside/outside offset only applies to closed loops; open strokes have no
     // interior, so they're left to centerline cuts.
-    offsetPaths = offsetClosedSubpaths(closedSubs, delta).map(pts => ({ pts, isOpen: false }))
+    offsetPaths = offsetClosedSubpaths(cutSubs, delta).map(pts => ({ pts, isOpen: false }))
     // An inside offset that eats the whole shape returns nothing, and an op that emits no
     // segments looks identical to one that was never generated. Say which knob did it —
     // with an allowance in the mix "the tool is too big" is no longer the only answer.
@@ -462,7 +475,7 @@ export function generateProfile(
     }
     if (finish > 0) {
       // The finished wall's own path, rounded the same way as the depth passes'.
-      finishPaths = offsetClosedSubpaths(closedSubs, sideDelta(allowance))
+      finishPaths = offsetClosedSubpaths(cutSubs, sideDelta(allowance))
       if ((params.cornerToleranceMM ?? 0) > 0 && finishPaths.length > 0) {
         const rounded = roundInsideCorners(finishPaths, params.side as 'inside' | 'outside', params.cornerToleranceMM!)
         if (rounded.rhoMM > 0) { finishPaths = rounded.rings; fineFit = true }

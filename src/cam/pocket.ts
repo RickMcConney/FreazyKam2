@@ -16,6 +16,7 @@ import { addNote, type GenNote } from './notes'
 import { flattenPath, splitSelfIntersecting, requireClosedSubpaths, douglasPeucker, type Pt2 } from './pathFlattener'
 import { zPasses, pointInPolygon, classifySubpaths } from './geom'
 import { reportProgress, subProgress } from './progress'
+import { relieveRing, relieveRings, type ReliefParams } from './cornerRelief'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
 import {
@@ -53,7 +54,7 @@ export type PocketNote = GenNote
 
 /** A pocket's areas as drawn: each outline with the holes its own path cuts in it, and every
  *  selected island, all moved by `allowance` (positive leaves stock on every wall). */
-export function resolvePocketRegions(boundaryD: string, islandDs: string[], allowance: number): {
+export function resolvePocketRegions(boundaryD: string, islandDs: string[], allowance: number, relief?: ReliefParams): {
   regions: { outer: Pt2[]; holes: Pt2[][] }[]
   islands: Pt2[][]
 } {
@@ -91,6 +92,18 @@ export function resolvePocketRegions(boundaryD: string, islandDs: string[], allo
     for (const ip of splitSelfIntersecting(islandFlat)) {
       if (ip.length >= 3) islands.push(ip)
     }
+  }
+
+  // CORNER RELIEF on the walls as drawn, before any allowance moves them: the pocket's own
+  // outline gets its bones on the inside, every hole and island on its outside (where the
+  // tool is). The allowance then offsets the relieved walls like any others, so a clearing
+  // half that leaves stock on the walls leaves it in the bones too, for the finishing half.
+  if (relief) {
+    regions = regions.map((r) => {
+      const outer = relieveRing(r.outer, 'in', relief)
+      return { outer: outer.length === 1 ? outer[0] : r.outer, holes: relieveRings(r.holes, 'out', relief) }
+    })
+    islands = relieveRings(islands, 'out', relief)
   }
 
   // Finish allowance applied per resolved ring (positive insets the boundary + grows
@@ -151,7 +164,7 @@ export function generatePocket(
   const stepoverMM = tool.diameterMM * (params.stepoverPercent / 100)
   if (stepoverMM < 0.01) throw new Error('Stepover too small')
 
-  let { regions, islands } = resolvePocketRegions(boundaryD, params.islandDs, params.finishAllowanceMM ?? 0)
+  let { regions, islands } = resolvePocketRegions(boundaryD, params.islandDs, params.finishAllowanceMM ?? 0, params.relief)
 
   // A region the tool cannot get across (a neck narrower than the cutter) is two pockets.
   // See splitAtToolWaist; a region that does not split comes back untouched.

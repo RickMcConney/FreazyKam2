@@ -13,6 +13,7 @@
 // still holding off the walls (the cutter there is the same disc, moved by that much), so that
 // distance is measured all the way round (`lapIsSkim`). A passage the tool only just fits fails
 // it: that area is cut right up to its walls in step 1 instead, level by level, and gets no lap.
+import type { ReliefParams } from '../cornerRelief'
 import { inflatePathsD, differenceD, intersectD, JoinType, EndType, FillRule, type PathsD } from 'clipper2-ts'
 import { GeometryTooSmallError } from '../errors'
 import { addNote, takeNotes } from '../notes'
@@ -44,6 +45,8 @@ export interface PocketFinishParams {
   startNear?: { x: number; y: number }
   startZMM?: number
   safeHeightMM?: number
+  /** Corner relief, as a pocket's own (cam/cornerRelief). */
+  relief?: ReliefParams
 }
 
 const stringifyRings = (rings: Pt2[][]) => rings.map((ring) => `M${ring.map(([x, y]) => `${x},${y}`).join(' L')} Z`).join(' ')
@@ -93,7 +96,7 @@ export function generatePocketFinish(
     startNear: params.startNear, rampIn: params.rampIn, safeHeightMM: params.safeHeightMM,
   }
 
-  const { regions, islands } = resolvePocketRegions(boundaryD, params.islandDs, params.finishAllowanceMM ?? 0)
+  const { regions, islands } = resolvePocketRegions(boundaryD, params.islandDs, params.finishAllowanceMM ?? 0, params.relief)
   const corners: MotionSegment[] = [], floors: MotionSegment[] = [], laps: MotionSegment[] = []
   let tooNarrow = 0, cut = 0
 

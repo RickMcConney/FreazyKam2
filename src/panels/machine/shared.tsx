@@ -491,8 +491,9 @@ export function StartRow({ value, onChange, resolved, opId, brief = false }: {
  * feeds chart, fiddly on a tablet, and silent about what it means on THIS bit. Typed as a
  * percentage of the tool's diameter, with that width in length units beside it.
  */
-export function StepoverField({ id, label = 'Stepover', percent, onPercent, minPct = 5, maxPct = 100, toolDiaMM }: {
+export function StepoverField({ id, label = 'Stepover', percent, onPercent, minPct = 5, maxPct = 100, step = 5, toolDiaMM }: {
   id: string
+  step?: number
   label?: string
   percent: number
   onPercent: (v: number) => void
@@ -506,7 +507,7 @@ export function StepoverField({ id, label = 'Stepover', percent, onPercent, minP
     <div>
       <label htmlFor={id} className="block text-section uppercase text-tertiary mb-1">{label}</label>
       <div className="flex items-center gap-1">
-        <NumericInput id={id} value={percent} min={minPct} max={maxPct} step={5}
+        <NumericInput id={id} value={percent} min={minPct} max={maxPct} step={step}
           onChange={onPercent} className={FIELD_CLS} title={NUMERIC_HINT} />
         <span className="text-label text-secondary">%</span>
         {toolDiaMM != null && toolDiaMM > 0 && (
