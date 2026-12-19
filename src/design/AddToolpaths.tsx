@@ -1,14 +1,11 @@
-// ADD TOOLPATH, at the top of the inspector in Design: one tile per operation, the six used
-// most always shown and the rest behind More. It sits where the operation's form will open,
+// ADD TOOLPATH, at the top of the inspector in Design: one tile per operation, all twelve
+// in view — none hidden behind a More, which testers did not think to open. It sits where the operation's form will open,
 // so the click and the form it brings up are in the same place. (It was a dock floating on
 // the bottom edge of the canvas, where it covered the drawing.)
-import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
 import { openForm } from '../store/uiStore'
 import { opColor } from '../colors'
-import { OpGlyph } from '../icons/registry'
+import { OP_ICONS } from '../icons/registry'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
-import { cx } from '../ui'
 
 const MAIN: [string, string, HelpTopic][] = [
   ['profile', 'Profile', 'profile'], ['pocket', 'Pocket', 'pocket'], ['drill', 'Drill', 'drill'],
@@ -25,32 +22,28 @@ export const ADD_TOOLPATHS: [string, string][] = [...MAIN.map(([t, l]) => [t, l]
 // Shorter names where the full one does not fit a third of the panel; the tooltip has it whole.
 const TILE_LABEL: Record<string, string> = { photovcarve: 'Photo', doublesided: 'Two-Sided' }
 
+// The tiles carry the full icon, not the small glyph the lists use: a glyph is a colour key
+// (a ring, a block, a star), which says which toolpath is which once you know them but not
+// which operation to pick. The icon wears the operation's colour, so the key still carries.
 function Tile({ type, label, help }: { type: string; label: string; help?: HelpTopic }) {
+  const Icon = OP_ICONS[type]
   return (
     <button type="button" onClick={() => openForm(type)} title={`Add a ${label} toolpath`}
       {...(help ? helpAttr(help) : {})}
-      className="h-[50px] min-w-0 flex flex-col items-center justify-center gap-1 px-1 rounded-md border border-default bg-app text-secondary hover:bg-hover hover:text-primary hover:border-strong transition-colors">
-      <OpGlyph type={type} color={opColor({ type })} size={13} />
+      className="h-[54px] min-w-0 flex flex-col items-center justify-center gap-1 px-1 rounded-md border border-default bg-app text-secondary hover:bg-hover hover:text-primary hover:border-strong transition-colors">
+      <Icon size={18} style={{ color: opColor({ type }) }} />
       <span className="text-label truncate max-w-full">{TILE_LABEL[type] ?? label}</span>
     </button>
   )
 }
 
 export function AddToolpaths() {
-  const [more, setMore] = useState(false)
   return (
     <section className="px-4 pt-3 pb-3.5 border-b border-subtle" aria-label="Add toolpath" {...helpAttr('toolpaths-list')}>
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="text-section uppercase text-tertiary">Add toolpath</h3>
-        <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more}
-          className="flex items-center gap-0.5 text-label text-tertiary hover:text-primary">
-          {more ? 'Less' : 'More'}
-          <ChevronDown size={13} className={cx('transition-transform', more && 'rotate-180')} />
-        </button>
-      </div>
+      <h3 className="text-section uppercase text-tertiary mb-2">Add toolpath</h3>
       <div className="grid grid-cols-3 gap-1.5">
         {MAIN.map(([t, l, h]) => <Tile key={t} type={t} label={l} help={h} />)}
-        {more && MORE.map(([t, l]) => <Tile key={t} type={t} label={l} />)}
+        {MORE.map(([t, l]) => <Tile key={t} type={t} label={l} />)}
       </div>
     </section>
   )
