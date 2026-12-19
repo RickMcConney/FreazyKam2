@@ -13,13 +13,23 @@
 // the raw RPM is the whole story for them. Any other router is 'custom': the user types
 // the six speeds from its manual (`customDialRpm` in the workpiece store), so a new
 // router never needs a release.
+//
+// Beside these built-ins, the user's own spindles live in the spindle library
+// (spindleStore.ts), under ids of their own: a SpindleType is either. `spindleInfo` reads
+// both, so nothing below has to tell them apart. ('custom' is the library's forerunner;
+// App moves a 'custom' router into the library on start — migrateCustomSpindle.)
 
-export type SpindleType = 'vfd' | 'manual' | 'dewalt-compact' | 'makita-rt07' | 'custom'
+import { useSpindleStore, MIN_DETENTS, type SpindleKind } from './spindleStore'
+
+export type BuiltinSpindle = 'vfd' | 'manual' | 'dewalt-compact' | 'makita-rt07' | 'custom'
+export type SpindleType = BuiltinSpindle | (string & {})
 
 interface DialPoint { setting: number; rpm: number }
 
 export interface SpindleInfo {
   label: string
+  /** How its speed is set: by the controller, on a numbered dial, or by hand. */
+  kind: SpindleKind
   /** Dial detent → RPM, ascending by RPM. Absent for continuously-variable spindles. */
   dial?: DialPoint[]
   /** The dial table is the user's own (`customDialRpm`), not a published chart. */
@@ -31,11 +41,12 @@ export const CUSTOM_DIAL_SETTINGS = 6
 /** A custom router's speeds before the user enters their own — a generic 10k–30k compact router. */
 export const DEFAULT_CUSTOM_DIAL_RPM = [10000, 14000, 18000, 22000, 26000, 30000]
 
-export const SPINDLE_INFO: Record<SpindleType, SpindleInfo> = {
-  vfd: { label: 'VFD spindle (variable)' },
-  manual: { label: 'Manual / fixed speed' },
+export const SPINDLE_INFO: Record<BuiltinSpindle, SpindleInfo> = {
+  vfd: { label: 'VFD spindle (variable)', kind: 'vfd' },
+  manual: { label: 'Manual / fixed speed', kind: 'fixed' },
   'dewalt-compact': {
     label: 'DeWalt DW6xx (DWP611)',
+    kind: 'dial',
     dial: [
       { setting: 1, rpm: 16200 },
       { setting: 2, rpm: 17700 },
@@ -47,6 +58,7 @@ export const SPINDLE_INFO: Record<SpindleType, SpindleInfo> = {
   },
   'makita-rt07': {
     label: 'Makita RT07 (RT0701C)',
+    kind: 'dial',
     dial: [
       { setting: 1, rpm: 10000 },
       { setting: 2, rpm: 12000 },
@@ -56,13 +68,40 @@ export const SPINDLE_INFO: Record<SpindleType, SpindleInfo> = {
       { setting: 6, rpm: 30000 },
     ],
   },
-  custom: { label: 'Custom router (own dial chart)', custom: true },
+  custom: { label: 'Custom router (own dial chart)', kind: 'dial', custom: true },
+}
+
+export const BUILTIN_SPINDLES = Object.keys(SPINDLE_INFO) as BuiltinSpindle[]
+export const isBuiltinSpindle = (t: string): t is BuiltinSpindle => t in SPINDLE_INFO
+
+/** Whether a dial chart is usable: at least two finite, positive speeds rising with the dial. */
+export function dialValid(rpm: readonly number[]): boolean {
+  return rpm.length >= MIN_DETENTS
+    && rpm.every((r) => Number.isFinite(r) && r > 0)
+    && rpm.every((r, i) => i === 0 || r > rpm[i - 1])
+}
+
+/** A spindle's description, built-in or from the library. One this browser does not know
+ *  (deleted, or from another computer) reads as a VFD: it claims no dial and no range. */
+export function spindleInfo(type: SpindleType): SpindleInfo {
+  if (isBuiltinSpindle(type)) return SPINDLE_INFO[type]
+  const d = useSpindleStore.getState().spindles.find((x) => x.id === type)
+  if (!d) return { label: 'Unknown spindle', kind: 'vfd' }
+  const dial = d.kind === 'dial' && d.dialRpm && dialValid(d.dialRpm)
+    ? d.dialRpm.map((rpm, i) => ({ setting: i + 1, rpm }))
+    : undefined
+  return { label: d.name, kind: d.kind, ...(dial ? { dial } : {}) }
+}
+
+/** Whether the spindle's speed is set by hand, so the controller's spindle override does nothing. */
+export function spindleSetByHand(type: SpindleType): boolean {
+  return spindleInfo(type).kind !== 'vfd'
 }
 
 /** Whether this spindle's speed is set on a numbered dial (a custom router always is). */
 export function spindleHasDial(type: SpindleType): boolean {
-  const info = SPINDLE_INFO[type]
-  return !!(info.dial || info.custom)
+  const info = spindleInfo(type)
+  return !!(info.dial || info.custom || info.kind === 'dial')
 }
 
 /** Whether a custom dial is usable: one finite, positive speed per detent, rising with the dial. */
@@ -82,7 +121,7 @@ export function normalizeCustomDial(v: unknown): number[] {
 /** The dial table in force, or null when there is none — a VFD, or a custom dial whose
  *  speeds do not rise with the setting (interpolating one would give a wrong dial). */
 export function spindleDialTable(type: SpindleType, customDialRpm?: readonly number[]): DialPoint[] | null {
-  const info = SPINDLE_INFO[type]
+  const info = spindleInfo(type)
   if (info.dial) return info.dial
   if (!info.custom || !customDialRpm || !customDialValid(customDialRpm)) return null
   return customDialRpm.map((rpm, i) => ({ setting: i + 1, rpm }))
@@ -94,12 +133,21 @@ export function spindleDialRange(type: SpindleType, customDialRpm?: readonly num
   return d ? { min: d[0].rpm, max: d[d.length - 1].rpm } : null
 }
 
+/** The rpm range choosing this spindle sets: a dial router's slowest and fastest detents,
+ *  a library spindle's own range; null for a built-in without one (keep what is set). */
+export function spindleRpmRange(type: SpindleType, customDialRpm?: readonly number[]): { min: number; max: number } | null {
+  const dial = spindleDialRange(type, customDialRpm)
+  if (dial || isBuiltinSpindle(type)) return dial
+  const d = useSpindleStore.getState().spindles.find((x) => x.id === type)
+  return d ? { min: d.minRpm, max: d.maxRpm } : null
+}
+
 /** A stored spindle range held inside a CHARTED router's dial range. The range is set
  *  only when the router is chosen, so a setup saved against an old chart kept its old
  *  top speed; this is applied on load. A range the user narrowed stays narrowed. A custom
  *  router's chart is the user's own and is left alone, as is a VFD's. */
 export function clampToChartedRange(type: SpindleType, minRpm: number, maxRpm: number): { minSpindleRpm: number; maxSpindleRpm: number } {
-  const d = SPINDLE_INFO[type]?.dial
+  const d = isBuiltinSpindle(type) ? SPINDLE_INFO[type].dial : undefined
   if (!d) return { minSpindleRpm: minRpm, maxSpindleRpm: maxRpm }
   const lo = d[0].rpm, hi = d[d.length - 1].rpm
   const max = Math.min(Math.max(maxRpm, lo), hi)

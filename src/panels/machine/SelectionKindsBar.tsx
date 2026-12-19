@@ -42,8 +42,8 @@ interface Button { key: Key; label: string; hint: string; count: number; swatch?
 const btnCls = (on: boolean) => [
   'flex items-center justify-center gap-1 px-2 py-1 text-body rounded border transition-colors grow',
   on
-    ? 'bg-blue-600 border-blue-500 text-white'
-    : 'bg-gray-50 dark:bg-neutral-900 border-gray-400 dark:border-neutral-700 text-gray-500 dark:text-neutral-400 hover:text-gray-800 dark:hover:text-neutral-200',
+    ? 'bg-inverse border-tint-select-fg text-on-inverse'
+    : 'bg-raised border-strong text-tertiary hover:text-primary',
 ].join(' ')
 
 export function SelectionKindsBar() {
@@ -144,12 +144,12 @@ export function SelectionKindsBar() {
   )
 
   return (
-    <div className="px-3 py-2 border-b border-gray-300 dark:border-neutral-700 space-y-1">
+    <div className="px-3 py-2 border-b border-default space-y-1">
       <div className="flex items-center justify-between">
-        <span className="text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider">Select Only</span>
+        <span className="text-section uppercase text-tertiary">Select Only</span>
         {narrowed && (
           <button onClick={restore} title="Put back the whole selection"
-            className="flex items-center gap-1 text-label text-blue-600 dark:text-blue-400 hover:underline">
+            className="flex items-center gap-1 text-label text-tint-select-fg hover:underline">
             <RotateCcw size={ICON.sm} />All {live.length}
           </button>
         )}

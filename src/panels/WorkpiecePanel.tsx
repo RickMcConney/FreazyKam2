@@ -7,7 +7,6 @@ import { RestoreMachineButton } from '../components/RestoreButtons'
 import InfoPopover from '../components/InfoPopover'
 import {
   useWorkpieceStore,
-  MATERIAL_INFO,
   type OriginPosition,
   type Units,
   type Material,
@@ -23,7 +22,8 @@ import {
   fmtLen,
   fmtFeed,
 } from '../store/workpieceStore'
-import { SPINDLE_INFO, customDialValid, spindleHasDial, type SpindleType } from '../store/spindle'
+import { BUILTIN_SPINDLES, SPINDLE_INFO, isBuiltinSpindle, spindleDialTable, spindleHasDial, spindleInfo, type SpindleType } from '../store/spindle'
+import { useSpindleStore } from '../store/spindleStore'
 import { NumericInput } from '../components/NumericInput'
 import { LengthField } from '../components/LengthField'
 import { NUMERIC_HINT } from '../components/parseNumeric'
@@ -37,6 +37,7 @@ import { useMachineStore } from '../machine/machineStore'
 import { AXIS_COLORS } from '../colors'
 import { mapRotationFor } from '../machine/mapRotation'
 import ImportSettingsDialog from '../components/ImportSettingsDialog'
+import { materialGroups, materialInfo, useMaterialLibrary } from '../store/materialStore'
 
 function DimInput({
   label,
@@ -55,7 +56,7 @@ function DimInput({
 
   return (
     <div className="flex items-center gap-2 mb-1.5">
-      <label htmlFor={rowId} className="text-gray-500 dark:text-neutral-400 text-body w-24 shrink-0">{label}</label>
+      <label htmlFor={rowId} className="text-tertiary text-body w-24 shrink-0">{label}</label>
       <LengthField
         id={rowId}
         valueMM={valueMM}
@@ -66,7 +67,7 @@ function DimInput({
         // The stock's size regenerates the toolpaths that depend on it (a 3D Profile takes
         // seconds): commit the number the user meant, not each keystroke on the way to it.
         live={false}
-        className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-600 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:border-blue-500 focus:outline-none font-mono"
+        className="w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:border-tint-select-fg focus:outline-none font-mono"
       />
     </div>
   )
@@ -92,7 +93,7 @@ function MotionInput({ label, valueMM, units, unit, stepMM, stepIn, onChange, fe
   const rowId = useId()
   return (
     <div className="flex items-center gap-2 mb-1.5">
-      <label htmlFor={rowId} className="text-gray-500 dark:text-neutral-400 text-body w-24 shrink-0">{label}</label>
+      <label htmlFor={rowId} className="text-tertiary text-body w-24 shrink-0">{label}</label>
       <NumericInput
         id={rowId}
         value={ft ? feedFromMM(valueMM, units, ft) : fromMM(valueMM, units)}
@@ -104,7 +105,7 @@ function MotionInput({ label, valueMM, units, unit, stepMM, stepIn, onChange, fe
         isEmpty={blank?.isEmpty}
         onEmpty={blank?.onEmpty}
         placeholder={blank?.placeholder}
-        className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-600 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:border-blue-500 focus:outline-none font-mono"
+        className="w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:border-tint-select-fg focus:outline-none font-mono"
       />
     </div>
   )
@@ -133,7 +134,7 @@ function OriginSelector({
 }) {
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="inline-grid grid-cols-3 gap-1 p-1.5 bg-gray-50 dark:bg-neutral-900 rounded border border-gray-400 dark:border-neutral-700 w-fit">
+      <div className="inline-grid grid-cols-3 gap-1 p-1.5 bg-raised rounded border border-strong w-fit">
         {ORIGIN_GRID.map((row) =>
           row.map((pos) => {
             const active = value === pos
@@ -145,14 +146,14 @@ function OriginSelector({
                 className={[
                   'w-8 h-8 rounded flex items-center justify-center transition-colors border',
                   active
-                    ? 'bg-blue-600 border-blue-400'
-                    : 'bg-gray-100 dark:bg-neutral-800 border-gray-400 dark:border-neutral-600 hover:bg-gray-200 dark:hover:bg-neutral-700',
+                    ? 'bg-inverse border-tint-select-fg'
+                    : 'bg-raised border-strong hover:bg-hover',
                 ].join(' ')}
               >
                 <div
                   className={[
                     'w-2 h-2 rounded-full',
-                    active ? 'bg-white' : 'bg-gray-300 dark:bg-neutral-600',
+                    active ? 'bg-panel' : 'bg-hover',
                   ].join(' ')}
                 />
               </button>
@@ -160,7 +161,7 @@ function OriginSelector({
           })
         )}
       </div>
-      <p className="text-body text-gray-600 dark:text-neutral-400 capitalize">
+      <p className="text-body text-secondary capitalize">
         {value.replace(/-/g, ' ')}
       </p>
     </div>
@@ -180,30 +181,21 @@ function Section({ id, title, values = [], alert, defaultOpen = false, children 
   const [open, toggle] = useOpenSection(`setup-${id}`, defaultOpen)
   const bodyId = useId()
   return (
-    <div className="border-b border-gray-300 dark:border-neutral-700">
+    <div className="border-b border-default">
       <button type="button" onClick={toggle} aria-expanded={open} aria-controls={bodyId}
-        className="group w-full text-left px-3 py-2 hover:bg-gray-100 dark:hover:bg-neutral-700/50 transition-colors">
+        className="group w-full text-left px-3 py-2 hover:bg-hover transition-colors">
         <SectionTitle title={title} open={open} />
         {!open && values.length > 0 && <span className="block pt-1"><ValueList values={values} /></span>}
       </button>
-      {alert && <p className="px-3 pb-2 text-label text-amber-600 dark:text-amber-400">{alert}</p>}
+      {alert && <p className="px-3 pb-2 text-label text-warn">{alert}</p>}
       {open && <div id={bodyId} className="px-3 pb-3 pt-1">{children}</div>}
     </div>
   )
 }
 
-// Grouped wood → plastic → metal (the kind decides how thin a chip the material
-// tolerates), then ordered softest → hardest within each group.
-const KIND_ORDER: MaterialKind[] = ['wood', 'plastic', 'metal']
 const KIND_LABELS: Record<MaterialKind, string> = { wood: 'Wood', plastic: 'Plastic', metal: 'Metal' }
-const MATERIAL_GROUPS = KIND_ORDER.map((kind) => ({
-  kind,
-  materials: (Object.keys(MATERIAL_INFO) as Material[])
-    .filter((m) => MATERIAL_INFO[m].kind === kind)
-    .sort((a, b) => MATERIAL_INFO[a].hardness - MATERIAL_INFO[b].hardness),
-}))
 
-const settingsBtnCls = 'flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded text-body border border-gray-400 dark:border-neutral-600 text-gray-700 dark:text-neutral-200 hover:bg-gray-200 dark:hover:bg-neutral-700'
+const settingsBtnCls = 'flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded text-body border border-strong text-secondary hover:bg-hover'
 
 const RIGIDITY_LABELS: Record<number, string> = {
   1: 'Hobby (light gantry)',
@@ -230,11 +222,6 @@ const SPINDLE_HELP =
   "max if a material burns at high speed. Choosing a router with a speed dial sets this range " +
   "to its dial 1 and dial 6 speeds; you can still narrow it."
 
-const CUSTOM_DIAL_HELP =
-  "Type your router's speed at each dial setting, from the speed chart in its manual. " +
-  "Spindle speeds then show the dial setting to turn to, and auto feeds keeps to the " +
-  "dial 1–6 range."
-
 const X_DIR_LABELS: Record<MachineXDir, string> = {
   right: '+X right, +Y up', up: '+X up, +Y left', left: '+X left, +Y down', down: '+X down, +Y right',
 }
@@ -256,10 +243,10 @@ function MachineAxes({ dir }: { dir: MachineXDir }) {
     )
   }
   return (
-    <svg width={2 * C} height={2 * C} className="shrink-0 rounded border border-gray-300 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-900" aria-hidden>
+    <svg width={2 * C} height={2 * C} className="shrink-0 rounded border border-default bg-raised" aria-hidden>
       {arrow(1, 0, AXIS_COLORS.x, 'X')}
       {arrow(0, 1, AXIS_COLORS.y, 'Y')}
-      <circle cx={C} cy={C} r={2} className="fill-gray-700 dark:fill-white" />
+      <circle cx={C} cy={C} r={2} className="fill-secondary" />
     </svg>
   )
 }
@@ -276,6 +263,7 @@ const X_DIR_HELP =
 
 
 export default function WorkpiecePanel() {
+  useMaterialLibrary()
   const {
     widthMM, heightMM, thicknessMM, units, origin, zOrigin, material,
     tableLimitWidthMM, tableLimitHeightMM, tableLimitDepthMM, safeHeightMM,
@@ -285,9 +273,11 @@ export default function WorkpiecePanel() {
     setAccelXY, setAccelZ, setMaxRateZ, setJunctionDeviation,
     setWidth, setHeight, setThickness, setOrigin, setZOrigin, setMaterial,
     setTableLimitWidth, setTableLimitHeight, setTableLimitDepth, setSafeHeight,
-    setMachineRigidity, setMaxFeed, setMinSpindleRpm, setMaxSpindleRpm, setSpindleType, setCustomDialRpm, setAutoFeedEnabled,
-  } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, units: s.units, origin: s.origin, zOrigin: s.zOrigin, material: s.material, tableLimitWidthMM: s.tableLimitWidthMM, tableLimitHeightMM: s.tableLimitHeightMM, tableLimitDepthMM: s.tableLimitDepthMM, safeHeightMM: s.safeHeightMM, machineRigidity: s.machineRigidity, maxFeedMmMin: s.maxFeedMmMin, minSpindleRpm: s.minSpindleRpm, maxSpindleRpm: s.maxSpindleRpm, spindleType: s.spindleType, customDialRpm: s.customDialRpm, autoFeedEnabled: s.autoFeedEnabled, accelXYMmS2: s.accelXYMmS2, accelZMmS2: s.accelZMmS2, maxRateZMmMin: s.maxRateZMmMin, junctionDeviationMM: s.junctionDeviationMM, machineXDir: s.machineXDir, setMachineXDir: s.setMachineXDir, feedTime: s.feedTime, rapidRateXYMmMin: s.rapidRateXYMmMin, setRapidRateXY: s.setRapidRateXY, setAccelXY: s.setAccelXY, setAccelZ: s.setAccelZ, setMaxRateZ: s.setMaxRateZ, setJunctionDeviation: s.setJunctionDeviation, setWidth: s.setWidth, setHeight: s.setHeight, setThickness: s.setThickness, setOrigin: s.setOrigin, setZOrigin: s.setZOrigin, setMaterial: s.setMaterial, setTableLimitWidth: s.setTableLimitWidth, setTableLimitHeight: s.setTableLimitHeight, setTableLimitDepth: s.setTableLimitDepth, setSafeHeight: s.setSafeHeight, setMachineRigidity: s.setMachineRigidity, setMaxFeed: s.setMaxFeed, setMinSpindleRpm: s.setMinSpindleRpm, setMaxSpindleRpm: s.setMaxSpindleRpm, setSpindleType: s.setSpindleType, setCustomDialRpm: s.setCustomDialRpm, setAutoFeedEnabled: s.setAutoFeedEnabled })))
+    setMachineRigidity, setMaxFeed, setMinSpindleRpm, setMaxSpindleRpm, setSpindleType, setAutoFeedEnabled,
+  } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, units: s.units, origin: s.origin, zOrigin: s.zOrigin, material: s.material, tableLimitWidthMM: s.tableLimitWidthMM, tableLimitHeightMM: s.tableLimitHeightMM, tableLimitDepthMM: s.tableLimitDepthMM, safeHeightMM: s.safeHeightMM, machineRigidity: s.machineRigidity, maxFeedMmMin: s.maxFeedMmMin, minSpindleRpm: s.minSpindleRpm, maxSpindleRpm: s.maxSpindleRpm, spindleType: s.spindleType, customDialRpm: s.customDialRpm, autoFeedEnabled: s.autoFeedEnabled, accelXYMmS2: s.accelXYMmS2, accelZMmS2: s.accelZMmS2, maxRateZMmMin: s.maxRateZMmMin, junctionDeviationMM: s.junctionDeviationMM, machineXDir: s.machineXDir, setMachineXDir: s.setMachineXDir, feedTime: s.feedTime, rapidRateXYMmMin: s.rapidRateXYMmMin, setRapidRateXY: s.setRapidRateXY, setAccelXY: s.setAccelXY, setAccelZ: s.setAccelZ, setMaxRateZ: s.setMaxRateZ, setJunctionDeviation: s.setJunctionDeviation, setWidth: s.setWidth, setHeight: s.setHeight, setThickness: s.setThickness, setOrigin: s.setOrigin, setZOrigin: s.setZOrigin, setMaterial: s.setMaterial, setTableLimitWidth: s.setTableLimitWidth, setTableLimitHeight: s.setTableLimitHeight, setTableLimitDepth: s.setTableLimitDepth, setSafeHeight: s.setSafeHeight, setMachineRigidity: s.setMachineRigidity, setMaxFeed: s.setMaxFeed, setMinSpindleRpm: s.setMinSpindleRpm, setMaxSpindleRpm: s.setMaxSpindleRpm, setSpindleType: s.setSpindleType, setAutoFeedEnabled: s.setAutoFeedEnabled })))
   const feedId = useId()
+  const mySpindles = useSpindleStore((s) => s.spindles)
+  const dialTable = spindleDialTable(spindleType, customDialRpm)
   const len = (mm: number) => fmtLen(mm, units)
   const feed = (mmMin: number) => fmtFeed(mmMin, units, feedTime)
   const accel = (mm: number) => (mm > 0 ? `${units === 'in' ? fromMM(mm, units).toFixed(1) : Math.round(mm)} ${units}/s²` : 'Ignored')
@@ -312,7 +302,7 @@ export default function WorkpiecePanel() {
         { label: 'X0 Y0', value: corner.charAt(0).toUpperCase() + corner.slice(1) },
         { label: 'Z0', value: zOrigin === 'top' ? 'Top' : 'Bottom' },
       ]}>
-        <p className="text-body text-gray-600 dark:text-neutral-400 mb-2">
+        <p className="text-body text-secondary mb-2">
           Select the X=0, Y=0 reference point on the stock.
           {zOrigin === 'bottom'
             ? ' Z=0 is the bottom of the stock (top surface is at +thickness).'
@@ -320,7 +310,7 @@ export default function WorkpiecePanel() {
         </p>
         <OriginSelector value={origin} onChange={setOrigin} />
         <div className="mt-3">
-          <div className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Z Origin</div>
+          <div className="block text-label text-secondary uppercase tracking-wider mb-1">Z Origin</div>
           <div className="inline-grid grid-cols-2 gap-1 w-full">
             {([['top', 'Top of stock'], ['bottom', 'Bottom of stock']] as const).map(([val, label]) => {
               const active = zOrigin === val
@@ -331,8 +321,8 @@ export default function WorkpiecePanel() {
                   className={[
                     'px-2 py-1.5 rounded text-body transition-colors border',
                     active
-                      ? 'bg-blue-600 border-blue-400 text-white'
-                      : 'bg-gray-100 dark:bg-neutral-800 border-gray-400 dark:border-neutral-600 text-gray-700 dark:text-neutral-300 hover:bg-gray-200 dark:hover:bg-neutral-700',
+                      ? 'bg-inverse border-tint-select-fg text-on-inverse'
+                      : 'bg-raised border-strong text-secondary hover:bg-hover',
                   ].join(' ')}
                 >
                   {label}
@@ -344,44 +334,49 @@ export default function WorkpiecePanel() {
       </Section>
 
       {/* One setting, and its dropdown already says everything, so there is nothing to fold. */}
-      <div className="border-b border-gray-300 dark:border-neutral-700 px-3 pt-2 pb-3">
+      <div className="border-b border-default px-3 pt-2 pb-3">
         <label htmlFor="stock-material" className="block mb-1.5"><SectionTitle title="Material" /></label>
         <select
           id="stock-material"
           title="Used for auto feeds & speeds"
           value={material}
           onChange={(e) => setMaterial(e.target.value as Material)}
-          className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-600 rounded px-2 py-1.5 text-body text-gray-900 dark:text-neutral-100 focus:border-blue-500 focus:outline-none"
+          className="w-full bg-raised border border-strong rounded px-2 py-1.5 text-body text-primary focus:border-tint-select-fg focus:outline-none"
         >
-          {MATERIAL_GROUPS.map((g) => (
+          {materialGroups().map((g) => (
             <optgroup key={g.kind} label={KIND_LABELS[g.kind]}>
               {g.materials.map((m) => (
                 <option key={m} value={m}>
-                  {MATERIAL_INFO[m].label} (hardness {MATERIAL_INFO[m].hardness.toFixed(1)})
+                  {materialInfo(m).label} (hardness {materialInfo(m).hardness.toFixed(1)})
                 </option>
               ))}
             </optgroup>
           ))}
         </select>
+        <button type="button" onClick={() => useUIStore.getState().openLibrary('materials')}
+          className="mt-1.5 text-body text-tint-select-fg hover:underline"
+          title="The material library: edit a material's numbers, or add your own">
+          Manage materials…
+        </button>
       </div>
 
       <Section id="feeds" title="Feeds & Speeds" values={[
         { label: 'Auto Feeds & Speeds', value: autoFeedEnabled ? 'On' : 'Off', wide: true },
         { label: 'Rigidity', value: `${machineRigidity} · ${RIGIDITY_LABELS[machineRigidity]}`, wide: true },
-        { label: 'Spindle', value: SPINDLE_INFO[spindleType].label, wide: true },
+        { label: 'Spindle', value: spindleInfo(spindleType).label, wide: true },
         { label: 'Spindle Range', value: `${minSpindleRpm}–${maxSpindleRpm} RPM`, wide: true },
       ]}
-        alert={SPINDLE_INFO[spindleType].custom && !customDialValid(customDialRpm)
-          ? 'Each dial setting must be faster than the one before it. Dial settings are not shown until it is.' : null}>
+        alert={spindleHasDial(spindleType) && !dialTable
+          ? "This router's dial speeds do not rise with the setting, so no dial settings are shown." : null}>
         <div className="flex items-center gap-2 mb-3">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={autoFeedEnabled}
               onChange={(e) => setAutoFeedEnabled(e.target.checked)}
-              className="accent-blue-500"
+              className="accent-tint-select-fg"
             />
-            <span className="text-body text-gray-700 dark:text-neutral-300">
+            <span className="text-body text-secondary">
               Auto Feeds &amp; Speeds
             </span>
           </label>
@@ -398,14 +393,14 @@ export default function WorkpiecePanel() {
 
         <div className="mb-3">
           <div className="flex items-center gap-2 mb-1">
-            <label htmlFor="stock-rigidity" className="text-gray-500 dark:text-neutral-400 text-body">Machine Rigidity</label>
+            <label htmlFor="stock-rigidity" className="text-tertiary text-body">Machine Rigidity</label>
             <InfoPopover text={RIGIDITY_HELP} />
           </div>
           <select
             id="stock-rigidity"
             value={machineRigidity}
             onChange={(e) => setMachineRigidity(parseInt(e.target.value))}
-            className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-600 rounded px-2 py-1.5 text-body text-gray-900 dark:text-neutral-100 focus:border-blue-500 focus:outline-none"
+            className="w-full bg-raised border border-strong rounded px-2 py-1.5 text-body text-primary focus:border-tint-select-fg focus:outline-none"
           >
             {[1, 2, 3, 4, 5].map((r) => (
               <option key={r} value={r}>
@@ -416,63 +411,60 @@ export default function WorkpiecePanel() {
         </div>
 
         <div className="mt-3 mb-1">
-          <label htmlFor="stock-spindle" className="block text-gray-500 dark:text-neutral-400 text-body mb-1">Spindle / Router</label>
+          <label htmlFor="stock-spindle" className="block text-tertiary text-body mb-1">Spindle / Router</label>
           <select
             id="stock-spindle"
             value={spindleType}
             onChange={(e) => setSpindleType(e.target.value as SpindleType)}
-            className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-600 rounded px-2 py-1.5 text-body text-gray-900 dark:text-neutral-100 focus:border-blue-500 focus:outline-none"
+            className="w-full bg-raised border border-strong rounded px-2 py-1.5 text-body text-primary focus:border-tint-select-fg focus:outline-none"
           >
-            {(Object.keys(SPINDLE_INFO) as SpindleType[]).map((t) => (
-              <option key={t} value={t}>{SPINDLE_INFO[t].label}</option>
-            ))}
+            <optgroup label="Built-in">
+              {BUILTIN_SPINDLES.filter((t) => t !== 'custom' || spindleType === 'custom').map((t) => (
+                <option key={t} value={t}>{SPINDLE_INFO[t].label}</option>
+              ))}
+            </optgroup>
+            {mySpindles.length > 0 && (
+              <optgroup label="My spindles">
+                {mySpindles.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </optgroup>
+            )}
+            {!isBuiltinSpindle(spindleType) && !mySpindles.some((d) => d.id === spindleType) && (
+              <option value={spindleType}>Unknown spindle</option>
+            )}
           </select>
-          {SPINDLE_INFO[spindleType].custom && (
+          {dialTable && (
             <div className="mt-2">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-gray-500 dark:text-neutral-400 text-body">Speed at each dial setting</span>
-                <InfoPopover text={CUSTOM_DIAL_HELP} />
-              </div>
+              <span className="block text-tertiary text-body mb-1">Speed at each dial setting</span>
               <div className="grid grid-cols-3 gap-x-2 gap-y-1.5">
-                {customDialRpm.map((rpm, i) => (
-                  <div key={i} className="flex items-center gap-1">
-                    <label htmlFor={`${feedId}-dial-${i}`} className="text-gray-500 dark:text-neutral-400 text-body w-3 shrink-0 text-right">{i + 1}</label>
-                    <NumericInput
-                      id={`${feedId}-dial-${i}`}
-                      value={rpm}
-                      min={1000}
-                      step={1000}
-                      integer
-                      title={`RPM at dial ${i + 1}`}
-                      onChange={(v) => setCustomDialRpm(customDialRpm.map((r, j) => (j === i ? v : r)))}
-                      className="w-full min-w-0 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-600 rounded px-1.5 py-1 text-body text-gray-900 dark:text-neutral-100 focus:border-blue-500 focus:outline-none font-mono"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {SPINDLE_INFO[spindleType].dial && (
-            <div className="mt-2">
-              <span className="block text-gray-500 dark:text-neutral-400 text-body mb-1">Speed at each dial setting</span>
-              <div className="grid grid-cols-3 gap-x-2 gap-y-1.5">
-                {SPINDLE_INFO[spindleType].dial!.map((d) => (
+                {dialTable.map((d) => (
                   <div key={d.setting} className="flex items-center gap-1" title={`RPM at dial ${d.setting}`}>
-                    <span className="text-gray-500 dark:text-neutral-400 text-body w-3 shrink-0 text-right">{d.setting}</span>
-                    <span className="w-full min-w-0 border border-gray-300 dark:border-neutral-700 rounded px-1.5 py-1 text-body text-gray-700 dark:text-neutral-300 font-mono">{d.rpm}</span>
+                    <span className="text-tertiary text-body w-4 shrink-0 text-right">{d.setting}</span>
+                    <span className="w-full min-w-0 border border-default rounded px-1.5 py-1 text-body text-secondary font-mono">{d.rpm}</span>
                   </div>
                 ))}
               </div>
-              <p className="text-body text-gray-600 dark:text-neutral-400 mt-1">
-                The router's published chart. If yours measures differently, choose Custom router and type its speeds.
+              <p className="text-body text-secondary mt-1">
+                {isBuiltinSpindle(spindleType) && spindleType !== 'custom'
+                  ? "The router's published chart. If yours measures differently, duplicate it in the spindle library and type its speeds."
+                  : 'From your spindle library.'}
               </p>
             </div>
           )}
-          {spindleHasDial(spindleType) && (
-            <p className="text-body text-gray-600 dark:text-neutral-400 mt-1">
-              Spindle speeds also show the equivalent dial setting (1–6) in the tool table and simulation.
+          {spindleHasDial(spindleType) && !dialTable && (
+            <p className="text-body text-warn mt-1">
+              This router's dial speeds do not rise with the setting, so no dial settings are shown. Correct them in the spindle library.
             </p>
           )}
+          {dialTable && (
+            <p className="text-body text-secondary mt-1">
+              Spindle speeds also show the equivalent dial setting (1–{dialTable.length}) in the tool table and simulation.
+            </p>
+          )}
+          <button type="button" onClick={() => useUIStore.getState().openLibrary('spindles')}
+            className="mt-1 text-body text-tint-select-fg hover:underline"
+            title="The spindle library: add your own spindle or router, with its speed range and dial">
+            Manage spindles…
+          </button>
         </div>
 
         {([
@@ -480,7 +472,7 @@ export default function WorkpiecePanel() {
           ['Max Spindle', maxSpindleRpm, setMaxSpindleRpm] as const,
         ]).map(([label, value, onChange]) => (
           <div key={label} className="flex items-center gap-2 mt-3">
-            <label htmlFor={`${feedId}-${label}`} className="text-gray-500 dark:text-neutral-400 text-body w-24 shrink-0">{label}</label>
+            <label htmlFor={`${feedId}-${label}`} className="text-tertiary text-body w-24 shrink-0">{label}</label>
             <NumericInput
               id={`${feedId}-${label}`}
               value={value}
@@ -488,7 +480,7 @@ export default function WorkpiecePanel() {
               step={1000}
               unit="RPM"
               onChange={onChange}
-              className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-600 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:border-blue-500 focus:outline-none font-mono"
+              className="w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:border-tint-select-fg focus:outline-none font-mono"
             />
             <InfoPopover text={SPINDLE_HELP} />
           </div>
@@ -502,7 +494,7 @@ export default function WorkpiecePanel() {
         { label: 'Safe Z', value: len(safeHeightMM) },
         { label: 'Machine Axes', value: X_DIR_LABELS[machineXDir], wide: true },
       ]}>
-        <p className="text-body text-gray-600 dark:text-neutral-400 mb-2">
+        <p className="text-body text-secondary mb-2">
           Maximum travel for pre-export validation.
         </p>
         <DimInput
@@ -531,7 +523,7 @@ export default function WorkpiecePanel() {
           min={0.1}
         />
         <div className="flex items-center gap-2 mt-2">
-          <span className="text-gray-500 dark:text-neutral-400 text-body w-24 shrink-0">Machine Axes</span>
+          <span className="text-tertiary text-body w-24 shrink-0">Machine Axes</span>
           <MachineAxes dir={machineXDir} />
           <div className="flex flex-col gap-1 min-w-0">
             <button
@@ -557,11 +549,11 @@ export default function WorkpiecePanel() {
                 // The machine panel's map turns with it, so it lies like the drawing.
                 useMachineStore.setState({ mapRotation: mapRotationFor(next) })
               }}
-              className="flex items-center gap-1.5 px-2 py-1 rounded border border-gray-400 dark:border-neutral-600 text-body text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-800"
+              className="flex items-center gap-1.5 px-2 py-1 rounded border border-strong text-body text-secondary hover:bg-hover"
             >
               <RotateCcw size={ICON.sm} /> Rotate
             </button>
-            <span className="text-label text-gray-600 dark:text-neutral-400">{X_DIR_LABELS[machineXDir]}</span>
+            <span className="text-label text-secondary">{X_DIR_LABELS[machineXDir]}</span>
           </div>
           <InfoPopover text={X_DIR_HELP} />
         </div>
@@ -576,7 +568,7 @@ export default function WorkpiecePanel() {
         { label: 'Junction', value: units === 'in' ? `${fromMM(junctionDeviationMM, 'in').toFixed(4)}"` : `${junctionDeviationMM.toFixed(3)} mm` },
       ]}>
         <div className="flex items-center gap-2 mb-2">
-          <p className="text-body text-gray-600 dark:text-neutral-400">
+          <p className="text-body text-secondary">
             From your controller's config — how fast it really moves.
           </p>
           <InfoPopover text={MOTION_HELP} />
@@ -595,7 +587,7 @@ export default function WorkpiecePanel() {
           stepMM={50} onChange={setMaxRateZ} />
         <MotionInput label="Junction Dev." valueMM={junctionDeviationMM} units={units} unit={units}
           stepMM={0.005} stepIn={0.0002} onChange={setJunctionDeviation} />
-        <p className="text-body text-gray-600 dark:text-neutral-400 mt-1">
+        <p className="text-body text-secondary mt-1">
           Max Feed Rate is a ceiling on every feed the program asks for, even with Auto Feeds
           off. Rapids (G0) carry no feed — they run at your controller's own X/Y max rate.
           Enter that as Rapid Rate so the run-time estimates and the simulator time them
@@ -607,7 +599,7 @@ export default function WorkpiecePanel() {
           these are about the user's setup, so they sit with it. */}
       <Section id="settings-file" title="Settings File">
         {importing && <ImportSettingsDialog file={importing} onClose={() => setImporting(null)} />}
-        <p className="text-body text-gray-600 dark:text-neutral-400 mb-2">
+        <p className="text-body text-secondary mb-2">
           Your machine, tools, post-processors and preferences in one file — to move them to
           another browser, keep a backup, or send with a problem report.
         </p>

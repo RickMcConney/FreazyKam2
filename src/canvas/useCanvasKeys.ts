@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useSimStore } from '../store/simStore'
 import { useUIStore } from '../store/uiStore'
+import { usePathsStore } from '../store/pathsStore'
 import type { Gesture } from './useGesture'
 
 interface KeyActions {
@@ -19,7 +20,8 @@ interface KeyActions {
 }
 
 /**
- * The canvas's keyboard: modifiers and space, Delete in point edit, and the Escape ladder.
+ * The canvas's keyboard: modifiers and space, Delete in point edit, and the Escape ladder
+ * (a tool in progress, then the tool, then an open form or picker, then the selection).
  *
  * Registered ONCE and reading `actions` through a ref. App has a window keydown listener
  * too, and Delete in point edit stops it with stopImmediatePropagation — which only works
@@ -63,6 +65,17 @@ export function useCanvasKeys({ spaceHeldRef, setAltDown, setShiftDown }: Gestur
           if (activeTool === 'drill') clearDrillPoints()
           setActiveTool('select')
           latest.current.cancelTool()
+        } else {
+          // No tool to leave: Escape puts away what is open, one thing a press — an open
+          // form (and what it was given to cut), else the toolpath picker — and else drops
+          // the selection. Not while a dialog or a sheet has the keyboard: Escape is theirs.
+          const ui = useUIStore.getState()
+          if (ui.sheet || document.querySelector('[role="dialog"]')) return
+          if (ui.machineFormActive) {
+            ui.setMachineFormActive(false)
+            usePathsStore.getState().selectPath(null)
+          } else if (ui.pickerPanel) ui.setPickerPanel(null)
+          else usePathsStore.getState().selectPath(null)
         }
       }
     }

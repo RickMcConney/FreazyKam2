@@ -137,27 +137,27 @@ export function OffsetForm({ onClose, editCtx }: { onClose: () => void; editCtx?
     save('offset', form)
   }
 
-  const inputCls = 'flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0'
+  const inputCls = 'flex-1 h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0'
 
   return (
     <FormShell title={editCtx ? 'Edit Offset' : 'Offset'} onClose={onClose}>
       {!canApply && (
-        <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1">
+        <p className="text-body text-warn flex items-center gap-1">
           <AlertCircle size={ICON.sm} /> {editCtx ? 'Source or result paths no longer exist' : 'Select a path first'}
         </p>
       )}
       <div>
-        <label htmlFor="offset-distance" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Distance</label>
+        <label htmlFor="offset-distance" className="block text-section uppercase text-tertiary mb-1">Distance</label>
         <LengthInput id="offset-distance" valueMM={form.distanceMM} stepMM={0.5}
           onChangeMM={(v) => up('distanceMM', v)} className={inputCls} />
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">Positive = outset, negative = inset</p>
+        <p className="text-label text-secondary mt-0.5">Positive = outset, negative = inset</p>
       </div>
       {anyGenerated && (
         <div className="space-y-0.5">
           <CheckRow id="offset-keep-generated" checked={form.keepGenerated} onChange={(v) => up('keepGenerated', v)}
             label="Keep generated shapes" hint="new parameters, still editable" />
           {form.keepGenerated && (
-            <div className="text-label text-gray-600 dark:text-neutral-400 space-y-0.5">
+            <div className="text-label text-secondary space-y-0.5">
               {namesOf('exact') && <p>{namesOf('exact')} — exact</p>}
               {namesOf('near') && <p>{namesOf('near')} — straight edges exact, curves follow the shape</p>}
               {namesOf('scaled') && scaledGap && <p>{namesOf('scaled')} — scaled, gap {lenValue(scaledGap.lo, units)}–{fmtLen(scaledGap.hi, units)}</p>}
@@ -170,8 +170,8 @@ export function OffsetForm({ onClose, editCtx }: { onClose: () => void; editCtx?
         label="Keep shape" hint="scale to an average gap" />
       {form.keepShape && (
         gapRange === 'unreachable'
-          ? <p className="text-label text-amber-600 dark:text-amber-400">Cannot shrink that far by scaling</p>
-          : gapRange && <p className="text-label text-gray-600 dark:text-neutral-400">
+          ? <p className="text-label text-warn">Cannot shrink that far by scaling</p>
+          : gapRange && <p className="text-label text-secondary">
               {isExactGap(gapRange.lo, gapRange.hi)
                 ? <>Gap {fmtLen((gapRange.lo + gapRange.hi) / 2, units)} everywhere — exact</>
                 : <>Gap {lenValue(gapRange.lo, units)}–{fmtLen(gapRange.hi, units)} — not exact, use a plain offset for clearances</>}
@@ -181,7 +181,7 @@ export function OffsetForm({ onClose, editCtx }: { onClose: () => void; editCtx?
       {anyCornered && (
         <ToggleRow label="Corner Style" options={['miter', 'round', 'square'] as OffsetCornerStyle[]} value={form.cornerStyle} onChange={(v) => up('cornerStyle', v)} />
       )}
-      {error && <p className="text-body text-red-600 dark:text-red-400 flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}</p>}
+      {error && <p className="text-body text-danger flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}</p>}
       <GenerateBtn disabled={!canApply} generating={false} onClick={handleApply} label={editCtx ? 'Update Offset' : 'Apply Offset'} />
       {/* Below the button, where every form keeps its path list (PathListSection). */}
       {/* Not gated on canApply: with every path clicked out, the list is how they come back. */}

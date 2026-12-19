@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { segTool, type SimSegment, type ToolState } from '../sim/gcodeParser'
-import { Heightfield, gridForSegments, computeCutBounds } from '../sim/heightfield'
+import { Heightfield, gridForSegments, computeCutBounds, subPieces, type HeatMark } from '../sim/heightfield'
+import { heatPieces, type HeatSpec } from '../sim/cutTrail'
 import { CarveCheckpoints } from '../sim/carveCheckpoints'
 import type { UnderProgram } from '../sim/otherSide'
 import type { ZOrigin } from '../store/workpieceStore'
-import { Z_DATUM_COLOR_THREE } from '../colors'
+import { Z_DATUM_COLOR_THREE, SIM_HEAT_COLORS } from '../colors'
 import { DEFAULT_TILE_MM } from './woodTexture'
 
 // ─── Heightfield material-removal simulation ──────────────────────────────────
@@ -41,6 +42,16 @@ const TWO_SIDED_GLSL = /* glsl */ `
   float _topAt(vec2 uv) { return max(texture2D(uHeight, uv).r, _bottomAt(uv)); }
   float _holeAt(vec2 uv) { return texture2D(uHeight, uv).r - _bottomAt(uv) <= 0.001 ? 1.0 : 0.0; }`
 
+// THE CHIP LOAD each sample was cut at, as the 2D trail colours it (sim/cutTrail): a byte per
+// sample, band + 1 (0 = never cut), written by the carve that last lowered it. Read per
+// fragment, not per vertex, so the bands keep their edges instead of blending into colours
+// that mean nothing. Over the wood, not instead of it, so the grain and the relief still read.
+interface HeatUniforms {
+  uHeat: { value: THREE.Texture }
+  uHeatOn: { value: number }
+  uHeatRgb: { value: THREE.Color[] }
+}
+
 /** The uniforms TWO_SIDED_GLSL reads, shared by every mesh so one toggle reaches all. */
 interface UnderUniforms {
   uUnder: { value: THREE.Texture }
@@ -52,13 +63,14 @@ function isCuttingSeg(seg: SimSegment): boolean {
   return !seg.rapid && (seg.prevZ < 0 || seg.z < 0)
 }
 
-// RAPIDS ARE CARVED, and the surface one leaves is tinted this red. Every G0 below the
+// RAPIDS ARE CARVED, and the surface one leaves is tinted this magenta. Every G0 below the
 // stock top goes through the same carve as a cut, at this view's own resolution — a rapid
 // that touches nothing changes nothing, so a stay-down link over cleared floor costs a
-// carve and no colour. A sample is marked as a rapid lowers it, and cleared again wherever
+// carve and no colour. Magenta, not red: the chip-load colours below have two reds of their
+// own. A sample is marked as a rapid lowers it, and cleared again wherever
 // a later cut reaches that surface, so red that survives to the finished part is damage the
 // part keeps, and red that fades during playback was stock the program was about to clear.
-const DAMAGE_RGB: [number, number, number] = [0.86, 0.12, 0.1]
+const DAMAGE_RGB: [number, number, number] = [0.78, 0.06, 0.85]
 // The mark, in a byte texture the shader reads normalised (255 → 1.0).
 const DAMAGED = 255
 
@@ -93,9 +105,10 @@ function patchSurfaceShader(
   paintedCuts: boolean,
   damage: THREE.DataTexture | null,
   under: UnderUniforms,
+  heat: HeatUniforms,
 ) {
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, under)
+    Object.assign(shader.uniforms, under, heat)
     shader.uniforms.uHeight = { value: texture }
     shader.uniforms.uDamage = { value: damage ?? texture }
     shader.uniforms.uHasDamage = { value: damage ? 1 : 0 }
@@ -120,6 +133,7 @@ function patchSurfaceShader(
         varying float vH;
         varying float vHole;
         varying vec2 vWUv;       // planar wood UV in mm: (localX, localY)
+        varying vec2 vHUv;
         ${TWO_SIDED_GLSL}`)
       // Per-vertex normal from neighbouring texels (smooth shading at any res).
       // Tangents in three-space: +u → +X, +v(row) → +cncY → -threeZ.
@@ -138,10 +152,15 @@ function patchSurfaceShader(
         vH = _h;
         vHole = _holeAt(aHUv);
         vDamage = uHasDamage > 0.5 ? texture2D(uDamage, aHUv).r : 0.0;
-        vWUv = vec2(position.x, -position.z);`)
+        vWUv = vec2(position.x, -position.z);
+        vHUv = aHUv;`)
 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
+        uniform sampler2D uHeat;
+        uniform float uHeatOn;
+        uniform vec3 uHeatRgb[${SIM_HEAT_COLORS.length}];
+        varying vec2 vHUv;
         uniform sampler2D uWoodTex;
         uniform vec2 uWoodScale;
         uniform float uThickness;
@@ -171,6 +190,14 @@ function patchSurfaceShader(
             // on any wood without washing light ones out.
             _wood = mix(_wood, vec3(_lum), 0.2);
             _wood = pow(_wood, vec3(0.5));
+          }
+          if (uHeatOn > 0.5) {
+            float _band = floor(texture2D(uHeat, vHUv).r * 255.0 + 0.5) - 1.0;
+            if (_band > -0.5) {
+              vec3 _heat = uHeatRgb[0];
+              for (int k = 1; k < ${SIM_HEAT_COLORS.length}; k++) if (abs(float(k) - _band) < 0.5) _heat = uHeatRgb[k];
+              _wood = mix(_wood, _heat * (0.75 + 0.5 * _lum), 0.8);
+            }
           }
         }
         diffuseColor.rgb = mix(_wood, uDamageRgb, clamp(vDamage, 0.0, 1.0) * 0.85);`)
@@ -336,6 +363,13 @@ export class HeightfieldMaterial {
   private readonly _carvedRapids: ReadonlySet<number>
   private readonly _damage: Uint8Array | null
   private readonly _damageTex: THREE.DataTexture | null
+  // The chip load each sample was cut at (HeatUniforms), and what it is judged against —
+  // null with nothing to judge against, and then nothing is recorded.
+  private readonly _heat: Uint8Array
+  private readonly _heatTex: THREE.DataTexture
+  private readonly _heatUniforms: HeatUniforms
+  private readonly _heatSpec: HeatSpec | null
+  private readonly _heatMark: HeatMark
   private _lastFullIdx = -1
   private _lastPartialIdx = -1
   private _lastPartialT = 0
@@ -371,8 +405,13 @@ export class HeightfieldMaterial {
     under: UnderProgram | null = null,
     // Segment indices the user jumps to (the tool changes), whose stock is kept.
     stops: number[] = [],
+    // What a chip is judged against, for colouring the cut by chip load (null: never).
+    heat: HeatSpec | null = null,
+    // Whether that colour shows to begin with; `heatVisible` turns it on and off after.
+    heatOn = true,
   ) {
     this._toolStates = toolStates
+    this._heatSpec = heat
     const carvedRapids = new Set<number>()
     segments.forEach((g, k) => { if (g.rapid && (g.prevZ < 0 || g.z < 0)) carvedRapids.add(k) })
     this._carvedRapids = carvedRapids
@@ -394,7 +433,7 @@ export class HeightfieldMaterial {
     // The finished part is the state BEFORE the last move: the end of a run stands on that
     // move, which is then carved as the partial one.
     this._saved = new CarveCheckpoints([...stops, segments.length - 1],
-      this.topZ.byteLength + (carvedRapids.size > 0 ? this.topZ.length : 0))
+      this.topZ.byteLength + (carvedRapids.size > 0 ? this.topZ.length : 0) + (heat ? this.topZ.length : 0))
 
     // Heightfield texture (one float per sample), nearest-sampled and texel-aligned.
     this._texture = new THREE.DataTexture(this.topZ, NX, NY, THREE.RedFormat, THREE.FloatType)
@@ -435,6 +474,19 @@ export class HeightfieldMaterial {
       this._damageTex = null
     }
 
+    this._heat = new Uint8Array(NX * NY)
+    this._heatTex = new THREE.DataTexture(this._heat, NX, NY, THREE.RedFormat, THREE.UnsignedByteType)
+    this._heatTex.magFilter = THREE.NearestFilter
+    this._heatTex.minFilter = THREE.NearestFilter
+    this._heatTex.unpackAlignment = 1
+    this._heatTex.needsUpdate = true
+    this._heatMark = { cells: this._heat, pieces: [] }
+    this._heatUniforms = {
+      uHeat: { value: this._heatTex },
+      uHeatOn: { value: heat && heatOn ? 1 : 0 },
+      uHeatRgb: { value: SIM_HEAT_COLORS.map((c) => new THREE.Color(c)) },
+    }
+
     // Static displaced plane over the cut region: vertex (i,j) at world
     // (gx0+i·sx, 0, -(gy0+j·sy)), uv at the matching texel centre so nearest
     // sampling fetches that sample exactly.
@@ -470,7 +522,7 @@ export class HeightfieldMaterial {
     this._surfaceGeo.setIndex(new THREE.BufferAttribute(indices, 1))
 
     this._surfaceMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })
-    patchSurfaceShader(this._surfaceMat, this._texture, NX, NY, this._sx, this._sy, T, woodTex, tileMM, paintedCuts, this._damageTex, this._underUniforms)
+    patchSurfaceShader(this._surfaceMat, this._texture, NX, NY, this._sx, this._sy, T, woodTex, tileMM, paintedCuts, this._damageTex, this._underUniforms, this._heatUniforms)
 
     // Flat bottom of the stock over the cut region — reuses the surface grid
     // (undisplaced at Y=0) and punches through where the cut goes clean through.
@@ -521,12 +573,26 @@ export class HeightfieldMaterial {
 
   get anyCarved(): boolean { return this._hf.anyCarved }
 
+  /** Colour the cut by chip load (when there is a chip to judge it against). */
+  set heatVisible(on: boolean) { this._heatUniforms.uHeatOn.value = on && this._heatSpec ? 1 : 0 }
+
+  // Where a cut records its chip load: the move's bands, cut down to the stretch carved
+  // when only part of it is. Undefined for a rapid (its mark is the damage one) or with
+  // nothing to judge against.
+  private heatFor(seg: SimSegment, rapid: boolean, t0 = 0, t1 = 1): HeatMark | undefined {
+    if (rapid || !this._heatSpec) return undefined
+    const pieces = heatPieces(seg, this._toolStates, this._heatSpec)
+    this._heatMark.pieces = t0 === 0 && t1 === 1 ? pieces : subPieces(pieces, t0, t1)
+    return this._heatMark
+  }
+
   /** How many states of the stock are saved to jump to. */
   get savedCount(): number { return this._saved.count }
 
   reset() {
     this._hf.reset()
     this._damage?.fill(0)
+    this._heat.fill(0)
     this._lastFullIdx = -1
     this._lastPartialIdx = -1
     this._lastPartialT = 0
@@ -540,6 +606,7 @@ export class HeightfieldMaterial {
     if (!s || s.at - 1 <= this._lastFullIdx) return
     this.topZ.set(s.topZ)
     if (this._damage && s.damage) this._damage.set(s.damage)
+    if (s.heat) this._heat.set(s.heat)
     this._hf.anyCarved = true
     this._hf.dirty = true
     this._lastFullIdx = s.at - 1
@@ -608,7 +675,7 @@ export class HeightfieldMaterial {
       if (rapidCut || isCuttingSeg(s)) {
         const ts = segTool(s, this._toolStates)
         this._hf.carve(s.prevX, s.prevY, s.x, s.y, s.prevZ, s.z, ts.toolVbitHalfAngleTan, ts.toolBallNose, ts.toolDiameterMM, ts.toolTipRadiusMM, ts.toolCornerRadiusMM,
-          this._damage ?? undefined, rapidCut ? DAMAGED : 0)
+          this._damage ?? undefined, rapidCut ? DAMAGED : 0, this.heatFor(s, rapidCut))
       }
       // Checked in blocks: performance.now() per segment costs more than the carve on
       // the short moves a fine toolpath is made of.
@@ -616,7 +683,7 @@ export class HeightfieldMaterial {
       const now = blockEnd ? performance.now() : 0
       if (blockEnd) { this._saved.spent(now - from); from = now }
       // Saved here, where everything up to `i` is cut whole and nothing past it has begun.
-      if (this._saved.due(i + 1)) this._saved.save(i + 1, this.topZ, this._damage)
+      if (this._saved.due(i + 1)) this._saved.save(i + 1, this.topZ, this._damage, this._heatSpec ? this._heat : null)
       if (blockEnd && now >= deadline) { i++; break }
     }
     this._saved.spent(performance.now() - from)
@@ -642,7 +709,7 @@ export class HeightfieldMaterial {
         const pz1 = seg.prevZ + (seg.z - seg.prevZ) * t
         const ts = segTool(seg, this._toolStates)
         this._hf.carve(x0, y0, x1, y1, pz0, pz1, ts.toolVbitHalfAngleTan, ts.toolBallNose, ts.toolDiameterMM, ts.toolTipRadiusMM, ts.toolCornerRadiusMM,
-          this._damage ?? undefined, rapidCut ? DAMAGED : 0)
+          this._damage ?? undefined, rapidCut ? DAMAGED : 0, this.heatFor(seg, rapidCut, startT, t))
       }
     }
     this._lastPartialIdx = segIdx
@@ -662,6 +729,7 @@ export class HeightfieldMaterial {
     if (!this._hf.dirty) return false
     this._texture.needsUpdate = true
     if (this._damageTex) this._damageTex.needsUpdate = true
+    if (this._heatSpec) this._heatTex.needsUpdate = true
     this._hf.dirty = false
     return true
   }
@@ -676,6 +744,7 @@ export class HeightfieldMaterial {
     this._skirtMat?.dispose()
     this._texture.dispose()
     this._damageTex?.dispose()
+    this._heatTex.dispose()
     this._underTex?.dispose()
   }
 

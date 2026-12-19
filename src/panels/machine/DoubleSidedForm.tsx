@@ -23,9 +23,9 @@ import { HELICAL_TOOL_TYPES, toolsOfType } from './opDefaults'
 
 const FLIPS = ['left-right', 'top-bottom'] as const
 const FLIP_LABELS: Record<FlipDirection, string> = { 'left-right': 'Left ↔ Right', 'top-bottom': 'Top ↔ Bottom' }
-const LABEL_CLS = 'block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1'
-const HINT_CLS = 'text-label text-gray-600 dark:text-neutral-400'
-const BTN_CLS = 'w-full py-1.5 rounded text-body font-medium border border-gray-400 dark:border-neutral-600 text-gray-800 dark:text-neutral-200 hover:bg-gray-100 dark:hover:bg-neutral-700 disabled:opacity-40 disabled:hover:bg-transparent transition-colors'
+const LABEL_CLS = 'block text-section uppercase text-tertiary mb-1'
+const HINT_CLS = 'text-label text-secondary'
+const BTN_CLS = 'w-full py-1.5 rounded text-body font-medium border border-strong text-primary hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent transition-colors'
 
 export function DoubleSidedForm({ onClose }: { onClose: () => void }) {
   // Read through the normaliser: a setting written by an older build in this same session

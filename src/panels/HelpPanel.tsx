@@ -1,64 +1,55 @@
 import { X, BookOpen } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useUIStore } from '../store/uiStore'
+import { SHORTCUTS as TABLE, shortcutLabel } from '../shortcuts'
+import { HELP_HOME } from '../help/helpTopics'
 
 type Section = {
   title: string
   rows: { keys: string[]; desc: string }[]
 }
 
-const SHORTCUTS: Section[] = [
-  {
-    title: 'File',
-    rows: [
-      { keys: ['Ctrl+N'], desc: 'New project' },
-      { keys: ['Ctrl+O'], desc: 'Open project' },
-      { keys: ['Ctrl+S'], desc: 'Save project' },
-    ],
-  },
-  {
-    title: 'Edit',
-    rows: [
-      { keys: ['Ctrl+Z'], desc: 'Undo' },
-      { keys: ['Ctrl+Y'], desc: 'Redo' },
-      { keys: ['Ctrl+C'], desc: 'Copy selected paths (paste into any project)' },
-      { keys: ['Ctrl+V'], desc: 'Paste paths' },
-      { keys: ['Ctrl+X'], desc: 'Cut selected paths' },
-      { keys: ['Ctrl+D'], desc: 'Duplicate selected: copies follow the mouse, click to place each one, Esc (or Ctrl+D again) to finish' },
-      { keys: ['Ctrl+G'], desc: 'Group selected paths' },
-      { keys: ['Ctrl+Shift+G'], desc: 'Ungroup' },
-      { keys: ['Delete', 'Backspace'], desc: 'Delete selected' },
-      { keys: ['Arrow keys'], desc: 'Nudge selected 1 mm (0.1") — Shift ×10, Alt ÷10' },
-      { keys: ['Escape'], desc: 'Deselect / cancel operation' },
-    ],
-  },
-  {
-    title: 'Canvas',
-    rows: [
-      { keys: ['Scroll'], desc: 'Zoom in / out' },
-      { keys: ['Middle mouse', 'Space+drag'], desc: 'Pan' },
-      { keys: ['S'], desc: 'Toggle snap to grid' },
-      { keys: ['L'], desc: 'Lock dragging — parts move only by Shift-drag, handles, arrow keys or typed values; a drag on a part draws a selection box' },
-      { keys: ['Shift+drag part'], desc: 'Move a part (works while dragging is locked)' },
-      { keys: ['C'], desc: 'Constrain tool — hold one part relative to another' },
-      { keys: ['?'], desc: 'Help mode — click any button or panel to open its help page; Esc to cancel' },
-    ],
-  },
-  {
-    title: 'Point Edit',
-    rows: [
-      { keys: ['Double-click path'], desc: 'Enter point edit mode' },
-      { keys: ['Click segment'], desc: 'Insert point' },
-      { keys: ['Hover point + Delete'], desc: 'Remove point' },
-      { keys: ['Escape'], desc: 'Commit and exit point edit' },
-    ],
-  },
-]
+// The table's shortcuts (src/shortcuts.ts) by group, plus the mouse and the keys the canvas
+// handles itself, which are not commands with a single key.
+const EXTRA: Record<string, Section['rows']> = {
+  Edit: [
+    { keys: ['Ctrl+C'], desc: 'Copy selected paths (paste into any project)' },
+    { keys: ['Ctrl+V'], desc: 'Paste paths' },
+    { keys: ['Ctrl+X'], desc: 'Cut selected paths' },
+    { keys: ['Arrow keys'], desc: 'Nudge selected 1 mm (0.1") — Shift ×10, Alt ÷10' },
+    { keys: ['Escape'], desc: 'Deselect / cancel operation' },
+  ],
+  Canvas: [
+    { keys: ['Scroll'], desc: 'Zoom in / out' },
+    { keys: ['Middle mouse', 'Space+drag'], desc: 'Pan' },
+    { keys: ['Shift+drag part'], desc: 'Move a part (works while dragging is locked)' },
+    { keys: ['?'], desc: 'Help mode — click any button or panel to open its help page; Esc to cancel' },
+  ],
+}
+
+const SHORTCUTS: Section[] = (['File', 'Edit', 'Tools', 'Canvas', 'Simulate'] as const).map((group): Section => ({
+  title: group,
+  rows: [
+    ...TABLE.filter((sc) => sc.group === group && sc.id !== 'redo-alt').map((sc) => ({
+      keys: sc.id === 'delete' ? ['Delete', 'Backspace'] : [shortcutLabel(sc.id)],
+      desc: sc.label,
+    })),
+    ...(EXTRA[group] ?? []),
+  ],
+})).concat([{
+  title: 'Point Edit',
+  rows: [
+    { keys: ['Double-click path'], desc: 'Enter point edit mode' },
+    { keys: ['Click segment'], desc: 'Insert point' },
+    { keys: ['Hover point + Delete'], desc: 'Remove point' },
+    { keys: ['Escape'], desc: 'Commit and exit point edit' },
+  ],
+}])
 
 const FEATURES = [
   {
     title: 'Select tool',
-    desc: 'Click to select, drag empty area to box-select, which ADDS to the selection (hold Shift to remove from it; click empty canvas to clear) — drag RIGHT and the box takes everything it touches (dashed), drag back LEFT and it takes only what lies wholly inside (solid). Shift-click to toggle membership in a multi-selection. Drag a part to move it, or drag handles to scale or rotate. Turn on Lock Dragging (the lock in the top bar, or L) if parts get moved by mistake: a part then moves only by Shift-drag, the handles, the arrow keys or typed values, and a drag that starts on a part draws a selection box instead. Hold Shift while dragging a middle (edge) handle to skew (shear) instead of scale; Shift on a corner handle scales uniformly.',
+    desc: 'Click to select, drag empty area to box-select, which ADDS to the selection (hold Shift to remove from it; click empty canvas to clear) — drag RIGHT and the box takes everything it touches (dashed), drag back LEFT and it takes only what lies wholly inside (solid). Shift-click to toggle membership in a multi-selection. Drag a part to move it, or drag handles to scale or rotate. Turn on Lock Dragging (the lock over the canvas, or L) if parts get moved by mistake: a part then moves only by Shift-drag, the handles, the arrow keys or typed values, and a drag that starts on a part draws a selection box instead. Hold Shift while dragging a middle (edge) handle to skew (shear) instead of scale; Shift on a corner handle scales uniformly.',
   },
   {
     title: 'Export SVG',
@@ -116,7 +107,7 @@ const FEATURES = [
 
 function Kbd({ children }: { children: string }) {
   return (
-    <kbd className="inline-block px-1.5 py-0.5 rounded text-xs font-mono bg-gray-100 dark:bg-neutral-700 border border-gray-300 dark:border-neutral-600 text-gray-800 dark:text-neutral-200">
+    <kbd className="inline-block px-1.5 py-0.5 rounded text-xs font-mono bg-raised border border-default text-primary">
       {children}
     </kbd>
   )
@@ -132,28 +123,28 @@ export default function HelpPanel() {
       onClick={() => setHelpOpen(false)}
     >
       <div
-        className="bg-white dark:bg-neutral-800 rounded-lg shadow-2xl border border-gray-200 dark:border-neutral-700 w-[680px] max-h-[80vh] flex flex-col"
+        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[680px] max-h-[80vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-neutral-700 flex-shrink-0">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-neutral-100">FreazyKam Help</h2>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-subtle flex-shrink-0">
+          <h2 className="text-base font-semibold text-primary">FreazyKam Help</h2>
           <div className="flex items-center gap-4">
             {/* This panel is the quick reference; the way in to everything longer is the
                 help site (help/*.md, served at /help/) — tutorials, how-to, reference and
                 explanation — which links on to the chapter-by-chapter user guide (/docs/). */}
             <a
-              href="/help/"
+              href={HELP_HOME}
               target="_blank"
               rel="noopener"
-              className="flex items-center gap-1.5 text-sm text-blue-600 dark:text-blue-400 hover:underline"
+              className="flex items-center gap-1.5 text-body text-tint-select-fg hover:underline"
             >
               <BookOpen size={15} />
               Help &amp; how-to
             </a>
             <button
               onClick={() => setHelpOpen(false)}
-              className="text-gray-600 hover:text-gray-800 dark:hover:text-neutral-200 transition-colors"
+              className="text-secondary hover:text-primary transition-colors"
             >
               <X size={18} />
             </button>
@@ -165,14 +156,14 @@ export default function HelpPanel() {
 
           {/* Keyboard shortcuts */}
           <section>
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-neutral-300 mb-3 uppercase tracking-wide">
+            <h3 className="text-body font-semibold text-secondary mb-3 uppercase tracking-wide">
               Keyboard Shortcuts
             </h3>
             <div className="grid grid-cols-2 gap-x-8 gap-y-5">
               {SHORTCUTS.map((section) => (
                 <div key={section.title}>
-                  <div className="text-xs font-medium text-gray-600 dark:text-neutral-400 mb-1.5">{section.title}</div>
-                  <table className="w-full text-sm">
+                  <div className="text-xs font-medium text-secondary mb-1.5">{section.title}</div>
+                  <table className="w-full text-body">
                     <tbody>
                       {section.rows.map((row) => (
                         <tr key={row.desc} className="align-top">
@@ -181,7 +172,7 @@ export default function HelpPanel() {
                               {row.keys.map((k) => <Kbd key={k}>{k}</Kbd>)}
                             </span>
                           </td>
-                          <td className="pb-1 text-gray-600 dark:text-neutral-400">{row.desc}</td>
+                          <td className="pb-1 text-secondary">{row.desc}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -193,23 +184,23 @@ export default function HelpPanel() {
 
           {/* Feature overview */}
           <section>
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-neutral-300 mb-3 uppercase tracking-wide">
+            <h3 className="text-body font-semibold text-secondary mb-3 uppercase tracking-wide">
               Features
             </h3>
             <div className="grid grid-cols-2 gap-x-8 gap-y-3">
               {FEATURES.map((f) => (
                 <div key={f.title}>
-                  <div className="text-sm font-medium text-gray-800 dark:text-neutral-200 mb-0.5">{f.title}</div>
-                  <div className="text-xs text-gray-500 dark:text-neutral-400 leading-relaxed">{f.desc}</div>
+                  <div className="text-body font-medium text-primary mb-0.5">{f.title}</div>
+                  <div className="text-xs text-tertiary leading-relaxed">{f.desc}</div>
                 </div>
               ))}
             </div>
           </section>
 
           {/* Coordinate system note */}
-          <section className="bg-gray-50 dark:bg-neutral-700/40 rounded-md px-4 py-3">
-            <div className="text-xs font-medium text-gray-600 dark:text-neutral-300 mb-1">Coordinate system</div>
-            <p className="text-xs text-gray-500 dark:text-neutral-400 leading-relaxed">
+          <section className="bg-raised rounded-md px-4 py-3">
+            <div className="text-xs font-medium text-secondary mb-1">Coordinate system</div>
+            <p className="text-xs text-tertiary leading-relaxed">
               All dimensions are in CNC space (mm, Y-up, origin at stock bottom-left by default).
               The canvas applies a Y-flip so positive Y appears upward on screen, matching conventional
               CAD orientation. If your machine&apos;s axes run another way (X away from you, say), set

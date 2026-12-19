@@ -15,10 +15,10 @@ import { escapementReadout, worstTone, type Tone } from './escapementReadout'
 import type { EscapementSpec } from '../shapes/escapementGenerator'
 
 const TONE_BTN: Record<Tone, string> = {
-  plain: 'border-gray-300 dark:border-neutral-600 text-gray-600 dark:text-neutral-300 hover:bg-gray-300 dark:hover:bg-neutral-700',
-  note: 'border-blue-500/60 text-blue-500 dark:text-blue-400 hover:bg-blue-500/10',
+  plain: 'border-default text-secondary hover:bg-hover',
+  note: 'border-tint-select-fg/60 text-tint-select-fg hover:bg-inverse/10',
   warn: 'border-yellow-500/60 text-yellow-600 dark:text-yellow-500 hover:bg-yellow-500/10',
-  error: 'border-red-500/70 text-red-600 dark:text-red-400 hover:bg-red-500/10',
+  error: 'border-red-500/70 text-danger hover:bg-danger/10',
 }
 
 const TONE_HINT: Record<Tone, string> = {
@@ -41,7 +41,7 @@ export default function EscapementInfoButton({ spec }: { spec: EscapementSpec })
       className={[
         'col-span-2 w-full flex items-center justify-center gap-1.5 px-2 py-1 rounded border text-body transition-colors',
         TONE_BTN[tone],
-        open ? 'bg-gray-300/60 dark:bg-neutral-700/60' : '',
+        open ? 'bg-hover/60' : '',
       ].join(' ')}
     >
       <Info size={ICON.sm} />

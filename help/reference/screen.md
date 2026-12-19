@@ -15,19 +15,18 @@
 
 | Button | Does |
 |---|---|
-| New, Open, Save | [Save and reopen a project](../how-to/save-a-project.md) |
-| Import | [Import a drawing or model](../how-to/import-a-file.md) |
+| File | New project, Open, Save as ([save and reopen a project](../how-to/save-a-project.md)), Import ([a drawing or model](../how-to/import-a-file.md)), and Export SVG or DXF: the selected paths, or all of them, for another program |
+| Libraries | The tool library, materials, spindles and the post-processor |
 | Export G-code | [Export G-code](../how-to/export-g-code.md) |
-| Export SVG or DXF | The selected paths, or all of them, for another program |
 | Undo, Redo | Step back and forward through your edits |
 | Simulate | [Simulate a job](../how-to/simulate-a-job.md). Turns into **Stop** while a simulation is open |
 | Project name | Click to rename the project |
 | mm / in, /min / /s | [Switch between mm and inches](../how-to/switch-units.md) |
-| Magnet | [Snap to the grid and to other parts](../how-to/snap-to-grid.md) (S) |
+| Magnet | [Snap to the grid and to other parts](../how-to/snap-to-grid.md) (G) |
 | Lock | [Stop parts moving by accident](../how-to/lock-dragging.md) (L) |
 | Ruler | [Measure a distance](../how-to/measure-a-distance.md) (M) |
 | Sun / moon | [Light or dark theme](#light-or-dark-theme) |
-| MCP | [Connect an AI assistant](../how-to/connect-an-ai-assistant.md) |
+| Plug | [Connect an AI assistant](../how-to/connect-an-ai-assistant.md); the dot shows whether it is connected |
 | ? | Help mode: click any button or panel to open its help page (?) |
 
 ## Light or dark theme

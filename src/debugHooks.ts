@@ -11,6 +11,7 @@
 import { usePathsStore } from './store/pathsStore'
 import { useToolpathStore } from './store/toolpathStore'
 import { useUIStore } from './store/uiStore'
+import { useToolStore } from './store/toolStore'
 import { useTimelineStore } from './timeline/timelineStore'
 import { visibleRectMM, fitViewTo } from './store/canvasStore'
 import { useTabStore } from './store/tabStore'
@@ -42,6 +43,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_FKAM_HOOKS) {
     canvas: () => useCanvasStore.getState(),
     sim: () => useSimStore.getState(),
     machine: () => useMachineStore,
+    tools: () => useToolStore.getState(),
     /** Apply a waiting update, past the button (which a linked machine disables). */
     applyUpdate: () => useAppUpdate.getState().apply(),
     /** Open a parsed .fkam as File > Open would — lets a script (scripts/screenshots) start a shot from a fixture. */

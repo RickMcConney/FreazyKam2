@@ -228,7 +228,7 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
   return (
     <FormShell title={editing ? 'Edit Trace' : 'Trace Image'} onClose={onClose}>
       {!source && (
-        <p className="text-body text-amber-600 dark:text-amber-400">
+        <p className="text-body text-warn">
           {defParams ? 'The traced image no longer exists' : 'Select an imported image first'}
         </p>
       )}
@@ -238,7 +238,7 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
       <ToggleRow label="Trace As" options={['outline', 'centerline'] as const} value={form.mode ?? 'outline'}
         labels={{ outline: 'Outlines', centerline: 'Centerlines' }} onChange={(v) => up('mode', v)} />
       {centerline && (
-        <p className="text-label text-gray-600 dark:text-neutral-400 -mt-1">
+        <p className="text-label text-secondary -mt-1">
           One open path down the middle of each stroke — cut with a V-bit on a centerline Profile. Solid areas come out as their middle line
         </p>
       )}
@@ -246,8 +246,8 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
       {!centerline && <ToggleRow label="Tones" options={['2', '3', '4'] as const} value={String(tones) as '2' | '3' | '4'}
         onChange={(v) => setTones(parseInt(v))} />}
       {!centerline && tones > 2 && <div>
-        <label className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-          Break Points <span className="text-gray-500 dark:text-neutral-400 normal-case">
+        <label className="block text-section uppercase text-tertiary mb-1">
+          Break Points <span className="text-tertiary normal-case">
             {shownCuts ? shownCuts.join(', ') : '…'}{form.autoThreshold && ' (auto)'}
           </span>
         </label>
@@ -256,14 +256,14 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
         <CheckRow id="trace-auto-cuts" checked={form.autoThreshold}
           onChange={(v) => setForm((f) => ({ ...f, autoThreshold: v, cuts: v ? f.cuts : (autoCuts ?? f.cuts) }))}
           label="Auto" hint="from the picture's histogram" />
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+        <p className="text-label text-secondary mt-0.5">
           Drag a break to move where one tone ends and the next begins. Each tone is its own layer, tone 1 the {form.trace === 'dark' ? 'darkest' : 'lightest'}; they nest, so tone 1 lies inside tone 2
         </p>
       </div>}
 
       {(centerline || tones === 2) && <div>
-        <label htmlFor="trace-threshold" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-          Threshold <span className="text-gray-500 dark:text-neutral-400 normal-case">
+        <label htmlFor="trace-threshold" className="block text-section uppercase text-tertiary mb-1">
+          Threshold <span className="text-tertiary normal-case">
             {form.autoThreshold ? (autoT !== null ? `${autoT} (auto)` : 'auto') : form.threshold}
           </span>
         </label>
@@ -276,42 +276,42 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
       </div>}
 
       <div>
-        <label htmlFor="trace-smooth" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-          Smoothing <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.smoothing === 0 ? 'off — straight lines' : form.smoothing}</span>
+        <label htmlFor="trace-smooth" className="block text-section uppercase text-tertiary mb-1">
+          Smoothing <span className="text-tertiary normal-case">{form.smoothing === 0 ? 'off — straight lines' : form.smoothing}</span>
         </label>
         <input id="trace-smooth" type="range" min={0} max={100} step={5}
           value={form.smoothing} onChange={(e) => up('smoothing', parseInt(e.target.value))}
-          className="w-full accent-blue-500" />
+          className="w-full accent-tint-select-fg" />
       </div>
 
       <div>
-        <label htmlFor="trace-speck" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-          Ignore Specks Under <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.minSpeckMM === 0 ? 'off' : fmtLen(form.minSpeckMM, units)}</span>
+        <label htmlFor="trace-speck" className="block text-section uppercase text-tertiary mb-1">
+          Ignore Specks Under <span className="text-tertiary normal-case">{form.minSpeckMM === 0 ? 'off' : fmtLen(form.minSpeckMM, units)}</span>
         </label>
         <input id="trace-speck" type="range" min={0} max={maxSpeckMM} step={maxSpeckMM / 100}
           value={Math.min(form.minSpeckMM, maxSpeckMM)} onChange={(e) => up('minSpeckMM', parseFloat(e.target.value))}
-          className="w-full accent-blue-500" />
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">A speck takes the colour around it: light flecks in dark areas fill in, dark ones in light areas go{!centerline && tones > 2 && '. A lighter tone squeezed into a gap or a V narrower than this joins the darker tone round it'}</p>
+          className="w-full accent-tint-select-fg" />
+        <p className="text-label text-secondary mt-0.5">A speck takes the colour around it: light flecks in dark areas fill in, dark ones in light areas go{!centerline && tones > 2 && '. A lighter tone squeezed into a gap or a V narrower than this joins the darker tone round it'}</p>
       </div>
 
       {!centerline && <div>
-        <label htmlFor="trace-thicken" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-          Thicken Lines <span className="text-gray-500 dark:text-neutral-400 normal-case">{(form.thickenMM ?? 0) === 0 ? 'off' : `+${fmtLen(form.thickenMM ?? 0, units)}`}</span>
+        <label htmlFor="trace-thicken" className="block text-section uppercase text-tertiary mb-1">
+          Thicken Lines <span className="text-tertiary normal-case">{(form.thickenMM ?? 0) === 0 ? 'off' : `+${fmtLen(form.thickenMM ?? 0, units)}`}</span>
         </label>
         <input id="trace-thicken" type="range" min={0} max={maxThickenMM} step={maxThickenMM / 100}
           value={Math.min(form.thickenMM ?? 0, maxThickenMM)} onChange={(e) => up('thickenMM', parseFloat(e.target.value))}
-          className="w-full accent-blue-500" />
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">Widens every line by this much, so a tool fits to pocket it</p>
+          className="w-full accent-tint-select-fg" />
+        <p className="text-label text-secondary mt-0.5">Widens every line by this much, so a tool fits to pocket it</p>
       </div>}
 
       {image && (
         <canvas ref={previewRef} aria-label="What will be traced"
-          className="w-full rounded border border-gray-400 dark:border-neutral-600" />
+          className="w-full rounded border border-strong" />
       )}
-      {tracing && <p className="text-label text-gray-500 dark:text-neutral-400">Tracing…</p>}
+      {tracing && <p className="text-label text-tertiary">Tracing…</p>}
       {!tracing && preview && ('error' in preview
-        ? <p className="text-label text-amber-600 dark:text-amber-400">{preview.error}</p>
-        : <p className="text-label text-gray-600 dark:text-neutral-400">
+        ? <p className="text-label text-warn">{preview.error}</p>
+        : <p className="text-label text-secondary">
             {preview.count} {centerline ? 'line' : 'outline'}{preview.count === 1 ? '' : 's'}{preview.specks > 0 && `, ${preview.specks} speck${preview.specks === 1 ? '' : 's'} ignored`}
           </p>)}
       <FormError msg={error} />
@@ -320,7 +320,7 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
         <button
           onClick={() => usePathsStore.getState().setPathsVisible([source.id], !source.visible)}
           title={source.visible ? 'Hide the picture so the trace can be seen' : 'Show the picture under the trace'}
-          className="w-full flex items-center justify-center gap-1.5 text-label py-1 rounded border transition-colors border-gray-400 dark:border-neutral-600 text-gray-500 dark:text-neutral-400 hover:text-gray-700 dark:hover:text-neutral-300"
+          className="w-full flex items-center justify-center gap-1.5 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
         >
           {source.visible ? <><EyeOff size={ICON.sm} /> Hide Image</> : <><Eye size={ICON.sm} /> Show Image</>}
         </button>
@@ -400,15 +400,15 @@ function ToneCutsSlider({ id, cuts, hist, trace, onChange }: {
 
   return (
     <div className="select-none">
-      <div ref={trackRef} className="relative h-12 cursor-pointer touch-none rounded border border-gray-400 dark:border-neutral-600 overflow-visible"
+      <div ref={trackRef} className="relative h-12 cursor-pointer touch-none rounded border border-strong overflow-visible"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
-        <svg className="absolute inset-x-0 top-0 h-9 w-full text-gray-400 dark:text-neutral-500" viewBox="0 0 256 1" preserveAspectRatio="none" aria-hidden>
+        <svg className="absolute inset-x-0 top-0 h-9 w-full text-tertiary" viewBox="0 0 256 1" preserveAspectRatio="none" aria-hidden>
           <path d={histD} fill="currentColor" />
         </svg>
         <div className="absolute inset-x-0 bottom-0 h-3 rounded-b" style={{ background: 'linear-gradient(to right, #000, #fff)' }} aria-hidden />
         {edges.slice(0, -1).map((a, b) => (
           <span key={b} aria-hidden
-            className="absolute top-0 text-label text-gray-600 dark:text-neutral-300 -translate-x-1/2 pointer-events-none"
+            className="absolute top-0 text-label text-secondary -translate-x-1/2 pointer-events-none"
             style={{ left: `${((a + edges[b + 1]) / 2 / 255) * 100}%` }}>{bandLabel(b)}</span>
         ))}
         {cuts.map((c, i) => (
@@ -417,8 +417,8 @@ function ToneCutsSlider({ id, cuts, hist, trace, onChange }: {
             onKeyDown={(e) => onKeyDown(i, e)}
             className="absolute top-0 bottom-0 w-3 -ml-1.5 flex justify-center outline-none group"
             style={{ left: `${(c / 255) * 100}%` }}>
-            <div className="w-0.5 h-full bg-blue-500 group-focus-visible:bg-blue-300" />
-            <div className="absolute bottom-0 w-3 h-3 rounded-full bg-blue-500 border-2 border-white dark:border-neutral-900 group-focus-visible:ring-2 ring-blue-300" />
+            <div className="w-0.5 h-full bg-inverse group-focus-visible:bg-tint-select-bg" />
+            <div className="absolute bottom-0 w-3 h-3 rounded-full bg-inverse border-2 border-white border-subtle group-focus-visible:ring-2 ring-tint-select-fg" />
           </div>
         ))}
       </div>

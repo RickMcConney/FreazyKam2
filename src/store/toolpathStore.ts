@@ -1,3 +1,4 @@
+import type { ReliefSetting } from '../cam/cornerRelief'
 import { create } from 'zustand'
 import { opColor } from '../colors'
 import { uid } from '../uid'
@@ -104,6 +105,12 @@ export interface ProfileOperation extends BaseOperation {
   finishPassMM?: number
   /** With a finishing pass: cut it twice (a spring pass). */
   springPass?: boolean
+  /** CORNER RELIEF at every corner the tool cannot reach (cam/cornerRelief), sized for the
+   *  tool. Inside and outside cuts, not with `sharedLines`. Absent = none — what every
+   *  profile saved before it existed reads as. */
+  cornerRelief?: ReliefSetting
+  /** Minimal dogbone: how far short of the corner it stops, % of the tool's diameter. */
+  reliefShortPct?: number
   /** OPTIMIZE PATH (stored under its first name): an outside profile of a whole sheet —
    *  `pathId` and every path in `pathIds` — cut as one routed network, each line two parts
    *  share cut once (cam/sharedLineProfile.ts). Absent = an ordinary profile of `pathId`. */
@@ -156,6 +163,11 @@ export interface PocketOperation extends BaseOperation {
   autoAngle?: boolean
   rampIn: boolean
   allowanceMM?: number   // finish allowance: stock left on all walls (negative grows the pocket)
+  /** CORNER RELIEF at every corner of the walls the tool cannot reach (cam/cornerRelief),
+   *  sized for the tool that cuts the finished wall. Absent = none. */
+  cornerRelief?: ReliefSetting
+  /** Minimal dogbone: how far short of the corner it stops, % of the tool's diameter. */
+  reliefShortPct?: number
   // Which half of a nested selection this pocket came from. It is not derivable from
   // `pathId`/`islandIds` afterwards — a boundary and its islands look the same whichever
   // parity produced them — so without it the form reopened un-inverted and the checkbox

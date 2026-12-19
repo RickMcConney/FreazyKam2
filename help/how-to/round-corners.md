@@ -1,6 +1,6 @@
 # Round, chamfer or dogbone corners (Corners)
 
-Change the corners of a shape. **Corners** is under **Path Tools** in the Draw tab.
+Change the corners of a shape. **Corners** is under **Paths** on the tool rail (E).
 
 1. Select one shape.
 2. Click **Corners**.
@@ -11,7 +11,9 @@ Change the corners of a shape. **Corners** is under **Path Tools** in the Draw t
 6. Click **Apply to All Corners** (or **Apply to N Selected Corners**).
 
 **Dogbone** lets a square part fit a pocket cut by a round bit. Its field is **Tool Radius**:
-enter your bit's radius. **None** removes a treatment.
+enter your bit's radius. **None** removes a treatment. To have a Pocket or Profile cut
+dogbones sized for its bit, without changing the drawing, see
+[Cut dogbone corners with a toolpath](cut-dogbone-corners.md).
 
 ![A hexagon with each corner treatment](../../docs/images/02-corners.png)
 

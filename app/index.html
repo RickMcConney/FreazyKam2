@@ -10,7 +10,7 @@
       name="description"
       content="Browser-based CNC CAM for makers and woodworkers. Import or draw 2D vectors, set up stock and tools, generate and simulate toolpaths, and export G-code — all locally, no account or install."
     />
-    <meta name="theme-color" content="#171717" />
+    <meta name="theme-color" content="#0b0c0e" />
     <link rel="canonical" href="https://freazykam.com/app/" />
     <title>FreazyKam — CNC CAM in the browser</title>
 
@@ -31,6 +31,15 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="FreazyKam — CNC CAM in the browser" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- THEME BEFORE FIRST PAINT. src/tokens.css keys every colour on data-theme; App's useTheme
+         keeps it in step afterwards. Reads the persisted UI store (dark is the default). -->
+    <script>
+      try {
+        var ui = JSON.parse(localStorage.getItem('freazykam-ui') || '{}');
+        var dark = !ui.state || ui.state.darkMode !== false;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+    </script>
   </head>
   <body>
     <div id="root"></div>

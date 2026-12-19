@@ -8,6 +8,7 @@ import { useRealScale } from './screenScale'
 import type { BBox } from './selectionUtils'
 import { RULER_W, RULER_H } from './types'
 import { useSheetLayout } from './useSheets'
+import { panDelta, pinchFactor, wheelClassifier } from './wheelGesture'
 import { fitViewport, MAX_ZOOM, minZoomScale, screenToCNC, type Viewport } from './viewport'
 
 /**
@@ -196,10 +197,50 @@ export function useCanvasView(selectionBBoxRef: MutableRefObject<BBox | null>) {
     zoomBy(realPx / viewportRef.current.scale)
   }, [realPx, zoomBy])
 
+  // The wheel: a trackpad pinch zooms about the fingers, a two-finger scroll pans, and a
+  // mouse wheel zooms a step at a time about the cursor (see wheelGesture.ts).
+  const classifyWheel = useMemo(() => wheelClassifier(), [])
   const handleWheel = useCallback((e: Konva.KonvaEventObject<WheelEvent>) => {
+    const ev = e.evt
+    const kind = classifyWheel(ev as WheelEvent & { wheelDeltaY?: number })
+    if (kind === 'pan') {
+      const { dx, dy } = panDelta(ev, sizeRef.current.height)
+      // Shift turns a vertical scroll sideways, as it does in every Mac app.
+      const [px, py] = ev.shiftKey && dx === 0 ? [dy, 0] : [dx, dy]
+      setViewport((vp) => ({ ...vp, x: vp.x - px, y: vp.y - py }))
+      return
+    }
+    stageRef.current?.setPointersPositions(ev)
     const pointer = stageRef.current?.getPointerPosition()
     if (!pointer) return
-    zoomBy(e.evt.deltaY < 0 ? 1.12 : 1 / 1.12, pointer)
+    zoomBy(kind === 'pinch' ? pinchFactor(ev) : ev.deltaY < 0 ? 1.12 : 1 / 1.12, pointer)
+  }, [zoomBy, classifyWheel, setViewport])
+
+  // Safari reports a trackpad pinch as its own GestureEvents, not as Ctrl+wheel. Each
+  // change carries the scale since the gesture began, so the step is the ratio between
+  // two; the page itself must not zoom.
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number }
+    let last = 1
+    const start = (e: Event) => { e.preventDefault(); last = 1 }
+    const change = (e: Event) => {
+      e.preventDefault()
+      const g = e as GestureEvent
+      if (!(g.scale > 0)) return
+      const rect = el.getBoundingClientRect()
+      zoomBy(g.scale / last, { x: g.clientX - rect.left, y: g.clientY - rect.top })
+      last = g.scale
+    }
+    el.addEventListener('gesturestart', start, { passive: false } as AddEventListenerOptions)
+    el.addEventListener('gesturechange', change, { passive: false } as AddEventListenerOptions)
+    el.addEventListener('gestureend', start, { passive: false } as AddEventListenerOptions)
+    return () => {
+      el.removeEventListener('gesturestart', start)
+      el.removeEventListener('gesturechange', change)
+      el.removeEventListener('gestureend', start)
+    }
   }, [zoomBy])
 
   return {

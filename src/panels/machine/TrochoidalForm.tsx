@@ -134,12 +134,12 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
         ]}>
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label htmlFor="troch-loop-amplitude" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Amplitude</label>
+            <label htmlFor="troch-loop-amplitude" className="block text-section uppercase text-tertiary mb-1">Amplitude</label>
             <LengthInput id="troch-loop-amplitude" valueMM={form.trochRadiusMM} minMM={0.1} stepMM={0.1}
               onChangeMM={(v) => up('trochRadiusMM', v)} />
           </div>
           <div>
-            <label htmlFor="troch-step-loop" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Step / Loop</label>
+            <label htmlFor="troch-step-loop" className="block text-section uppercase text-tertiary mb-1">Step / Loop</label>
             <LengthInput id="troch-step-loop" valueMM={form.trochStepMM} minMM={0.01} stepMM={0.05}
               onChangeMM={(v) => up('trochStepMM', v)} />
           </div>

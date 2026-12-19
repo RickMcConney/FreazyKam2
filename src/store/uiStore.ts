@@ -6,7 +6,6 @@ import type { PenCurveType } from '../cam/penCurves'
 import type { ClockSpec } from '../shapes/clockTrain'
 
 
-export type SidebarTab = 'draw' | 'paths'
 type StatusKind = 'info' | 'warn' | 'error'
 
 // Transient message shown in the StatusBar (import failures, sim warnings, …).
@@ -17,7 +16,13 @@ interface StatusMessage {
   kind: StatusKind
   seq: number
 }
-export type WorkspaceTab = '2d' | '3d' | 'tools' | 'postprocessor' | 'machine'
+// THE WORKFLOW (top bar): draw, plan the cut, check it, run it. Simulate shows the 2D canvas
+// or the 3D view (simView). The Tool library and the post-processor are sheets over any step.
+export type Step = 'design' | 'toolpaths' | 'simulate' | 'machine'
+export type SimView = '2d' | '3d'
+export type SheetId = 'tools' | 'post'
+/** The Tool library sheet's tabs: the cutters, the spindles that turn them, what they cut. */
+export type LibraryTab = 'tools' | 'spindles' | 'materials'
 // 'constrain' is the Constrain tool: click a point on one part, then a point on
 // another, and the constraint holding them where they stand is created — see
 // canvas/layers/ConstraintPickLayer.tsx.
@@ -28,6 +33,8 @@ export type WorkspaceTab = '2d' | '3d' | 'tools' | 'postprocessor' | 'machine'
 // and every click places one (canvas/useStampTool).
 /** Which form has region picking on — words the canvas hint. */
 export type RegionPickOp = 'pocket' | 'vcarve' | 'profile' | 'trochoidal' | 'inlay'
+export type PickerPanel = 'toolpaths' | 'pathtools'
+
 type ActiveTool = 'select' | 'drill' | 'pen' | 'constrain' | 'region' | 'measure' | 'stamp' | ShapeType
 
 export type PenNode = {
@@ -38,9 +45,36 @@ export type PenNode = {
   corner?: boolean
 }
 
+/** The Toolpaths step's canvas filters: which operations are drawn at full strength, and
+ *  what is drawn with them. Design always draws everything, with rapids, as before. */
+export interface ToolpathView {
+  scope: 'all' | 'tool' | 'selected'
+  rapids: boolean
+  /** The cut's full width, at the tool's diameter. */
+  width: boolean
+  /** Arrows along each cut, the way the tool travels. */
+  direction: boolean
+}
+
+export interface Sim3dView {
+  axes: boolean
+  toolpaths: boolean
+  stock: boolean
+  tool: boolean
+  shapes: boolean
+  /** The camera follows the tool. */
+  follow: boolean
+  /** The cut coloured by chip load, as the 2D trail is. */
+  heat: boolean
+  /** The player and its read-outs; off for a clean picture of the carve. */
+  readout: boolean
+}
+
 interface UIState {
-  sidebarTab: SidebarTab
-  workspaceTab: WorkspaceTab
+  step: Step
+  simView: SimView
+  sheet: SheetId | null
+  libraryTab: LibraryTab
   snapEnabled: boolean
   /** Parts cannot be dragged by their outline — only by the selection handles, the arrow
    *  keys and typed values. Shift-drag overrides it. A press-and-drag on a part draws a
@@ -123,6 +157,31 @@ interface UIState {
     | { kind: 'tab'; x: number; y: number; tx: number; ty: number; lengthMM: number; heightMM: number; outSide: 1 | -1 }
     | null
   shapesPanelOpen: boolean
+  /** A picker in the inspector: Add toolpath (the CAM operations) or Path tools (the edits
+   *  that make or change paths), each opened from its tool rail button or the selection bar. */
+  pickerPanel: PickerPanel | null
+  setPickerPanel: (p: PickerPanel | null) => void
+  /** The picker the open form was chosen from, for its header's way back. */
+  formOrigin: PickerPanel | null
+  /** The open form has been typed in or toggled since it opened or last applied: putting it
+   *  away for something else asks first (formMayClose). */
+  formDirty: boolean
+  setFormDirty: (dirty: boolean) => void
+  /** Which half of the picker the rail opened: plain shapes (S) or the parametric parts. */
+  shapesPicker: 'shapes' | 'parts'
+  /** The form open in the inspector (MachinePanel's form type), for the rail and the dock to light up. */
+  openFormId: string | null
+  /** The operation the open form edits (MachinePanel publishes it), for the inspector's read-outs. */
+  editOpId: string | null
+  /** How the Toolpaths step draws the program (its canvas filter bar). View state only. */
+  tpView: ToolpathView
+  setTpView: (patch: Partial<ToolpathView>) => void
+  /** What the Simulate step's 3D view shows (its top bar and More menu). View state only. */
+  sim3d: Sim3dView
+  setSim3d: (patch: Partial<Sim3dView>) => void
+  /** The export review (preflight) dialog: the top bar's Export and the preflight line open it. */
+  exportOpen: boolean
+  setExportOpen: (open: boolean) => void
   // The clock designer (panels/draw/ClockPanel). Its own flag rather than an
   // activeTool, because a clock is not one shape placed by a click — it works
   // out a whole train and emits five independent shapes, one chip each.
@@ -160,9 +219,6 @@ interface UIState {
   // Ask MachinePanel to open an operation's edit form (set by TimelinePanel
   // when an op chip is clicked, consumed + cleared by MachinePanel).
   requestEditOpId: string | null
-  // The edit form was opened from the Toolpaths list, so closing it goes back there
-  // rather than leaving the user on the Draw tab. Any other edit request clears it.
-  returnToToolpaths: boolean
   // The operations whose source paths the canvas highlights — whatever row, tool run or
   // sheet folder the pointer is over in the Toolpaths list, so a toolpath can be found on a
   // crowded drawing before it is clicked to edit. Transient: never persisted.
@@ -249,7 +305,6 @@ interface UIState {
   setTimelineOpen: (open: boolean) => void
   setPathsView: (v: 'paths' | 'toolpaths') => void
   setRequestEditOpId: (id: string | null) => void
-  setReturnToToolpaths: (v: boolean) => void
   setHoverOpIds: (ids: string[]) => void
   setHoverPathIds: (ids: string[]) => void
   setActiveSheet: (c: Cell) => void
@@ -258,12 +313,19 @@ interface UIState {
   setRequestMachineForm: (form: string | null) => void
   setRequestTabsMode: (mode: 'tabs' | 'bridges' | null) => void
   flashProperties: () => void
-  setSidebarTab: (tab: SidebarTab) => void
-  setWorkspaceTab: (tab: WorkspaceTab) => void
+  setStep: (step: Step) => void
+  setSimView: (view: SimView) => void
+  setSheet: (sheet: SheetId | null) => void
+  /** The Tool library sheet, open on one of its tabs. */
+  openLibrary: (tab: LibraryTab) => void
+  setLibraryTab: (tab: LibraryTab) => void
   toggleSnap: () => void
   setSnap: (enabled: boolean) => void
   toggleMoveLock: () => void
   setActiveTool: (tool: ActiveTool) => void
+  /** A tool picked on the rail or by its key: also puts away the shapes grid, the clock
+   *  designer and the pickers, which would otherwise stay in the inspector over its options. */
+  pickTool: (tool: ActiveTool) => void
   setConstrainMode: (mode: 'polar' | 'xy') => void
   setFocusConstraint: (id: string | null) => void
   setConstrainSubject: (ids: string[]) => void
@@ -302,8 +364,10 @@ interface UIState {
 export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
-  sidebarTab: 'draw',
-  workspaceTab: '2d',
+  step: 'design',
+  simView: '2d',
+  sheet: null,
+  libraryTab: 'tools',
   snapEnabled: true,
   moveLocked: false,
   activeTool: 'select',
@@ -332,6 +396,18 @@ export const useUIStore = create<UIState>()(
   tabPlace: null,
   holdPreview: null,
   shapesPanelOpen: false,
+  pickerPanel: null,
+  formOrigin: null,
+  formDirty: false,
+  shapesPicker: 'shapes',
+  openFormId: null,
+  editOpId: null,
+  tpView: { scope: 'all', rapids: true, width: false, direction: false },
+  setTpView: (patch) => set((st) => ({ tpView: { ...st.tpView, ...patch } })),
+  sim3d: { axes: false, toolpaths: false, stock: true, tool: true, shapes: true, follow: false, heat: true, readout: true },
+  setSim3d: (patch) => set((st) => ({ sim3d: { ...st.sim3d, ...patch } })),
+  exportOpen: false,
+  setExportOpen: (open) => set({ exportOpen: open }),
   clockPanelOpen: false,
   clockEditId: null,
   setupPanelOpen: false,
@@ -347,7 +423,6 @@ export const useUIStore = create<UIState>()(
   timelineOpen: true,
   pathsView: 'paths' as const,
   requestEditOpId: null,
-  returnToToolpaths: false,
   hoverOpIds: [],
   hoverPathIds: [],
   activeSheet: STOCK_CELL,
@@ -370,26 +445,33 @@ export const useUIStore = create<UIState>()(
   setConfirmNewProject: (open) => set({ confirmNewProject: open }),
   screenCalibrationOpen: false,
   setScreenCalibrationOpen: (open) => set({ screenCalibrationOpen: open }),
-  setMachineFormActive: (active) => set({ machineFormActive: active }),
+  setMachineFormActive: (active) => set(active ? { machineFormActive: true, formDirty: false } : { machineFormActive: false, formDirty: false, formOrigin: null }),
   setRegionPickOp: (op) => set({ regionPickOp: op }),
   setTabsFormActive: (active) => set(active ? { tabsFormActive: true } : { tabsFormActive: false, tabPlace: null, holdPreview: null }),
   setTabPlace: (v) => set(v ? { tabPlace: v } : { tabPlace: null, holdPreview: null }),
   setHoldPreview: (v) => set((s) => (v === null && s.holdPreview === null ? s : { holdPreview: v })),
-  setShapesPanelOpen: (open) => set({ shapesPanelOpen: open }),
+  // THE INSPECTOR SHOWS ONE THING (design/Inspector): opening the shapes, the clock designer
+  // or Setup puts an open form away. The old sidebar did that by unmounting MachinePanel;
+  // the inspector keeps it mounted, so it is said here.
+  setShapesPanelOpen: (open) => { if (open && !formMayClose()) return; set(open ? { shapesPanelOpen: true, machineFormActive: false, formDirty: false, formOrigin: null, pickerPanel: null } : { shapesPanelOpen: false }) },
+  setPickerPanel: (p) => { if (p && !formMayClose()) return; set(p ? { pickerPanel: p, machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null, activeTool: 'select', nodeEditPathId: null } : { pickerPanel: null }) },
+  setFormDirty: (dirty) => set({ formDirty: dirty }),
   // Closing the designer always drops the edit target, so the next time it is
   // opened from the shapes grid it starts a NEW clock rather than silently
   // rewriting the last one.
-  setClockPanelOpen: (open) => set({ clockPanelOpen: open, ...(open ? {} : { clockEditId: null }) }),
+  setClockPanelOpen: (open) => { if (open && !formMayClose()) return; set({ clockPanelOpen: open, ...(open ? { machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, pickerPanel: null } : { clockEditId: null }) }) },
   setClockEdit: (clockId) => set({ clockEditId: clockId }),
+  // Setup opens in the project panel, where its card is, not in the inspector: it puts
+  // nothing in the inspector away, and a form can stay open beside it.
   setSetupPanelOpen: (open) => set({ setupPanelOpen: open }),
   closeDrawPanels: () => set({
-    setupPanelOpen: false, shapesPanelOpen: false, machineFormActive: false,
+    setupPanelOpen: false, shapesPanelOpen: false, pickerPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
     clockPanelOpen: false, clockEditId: null,
     clockInfoOpen: false, clockDraft: null, tracePreview: null,
   }),
   closeDocumentUi: () => set({
     // Panels and forms (closeDrawPanels' set, plus the two it leaves alone).
-    setupPanelOpen: false, shapesPanelOpen: false, machineFormActive: false,
+    setupPanelOpen: false, shapesPanelOpen: false, pickerPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
     clockPanelOpen: false, clockEditId: null, clockInfoOpen: false, clockDraft: null, tracePreview: null,
     tabsFormActive: false, tabPlace: null, holdPreview: null, escapementInfoOpen: false,
     // Canvas modes working on a path of the outgoing document. Node edit is ABANDONED, not
@@ -414,10 +496,7 @@ export const useUIStore = create<UIState>()(
   setTracePreview: (preview) => set({ tracePreview: preview }),
   setTimelineOpen: (open) => set({ timelineOpen: open }),
   setPathsView: (v) => set({ pathsView: v }),
-  // A NEW request (a chip or a row asking for a form) starts without a way back; the
-  // consumer's clear (null) must leave the flag alone, or it is gone before the form opens.
-  setRequestEditOpId: (id) => set(id ? { requestEditOpId: id, returnToToolpaths: false } : { requestEditOpId: null }),
-  setReturnToToolpaths: (v) => set({ returnToToolpaths: v }),
+  setRequestEditOpId: (id) => set({ requestEditOpId: id }),
   setHoverOpIds: (ids) => set((s) => (ids.length === 0 && s.hoverOpIds.length === 0 ? s : { hoverOpIds: ids })),
   setHoverPathIds: (ids) => set((s) => (ids.length === 0 && s.hoverPathIds.length === 0 ? s : { hoverPathIds: ids })),
   setActiveSheet: (c) => set({ activeSheet: c }),
@@ -426,12 +505,20 @@ export const useUIStore = create<UIState>()(
   setRequestMachineForm: (form) => set({ requestMachineForm: form }),
   setRequestTabsMode: (mode) => set({ requestTabsMode: mode }),
   flashProperties: () => set((s) => ({ propertiesFlashSeq: s.propertiesFlashSeq + 1 })),
-  setSidebarTab: (tab) => set({ sidebarTab: tab, activeTool: 'select' }),
-  setWorkspaceTab: (tab) => set({ workspaceTab: tab }),
+  // Simulate and Machine have no inspector: an open form or panel is put away on the way
+  // there, so no canvas mode (tabs, region picking) stays armed behind them.
+  setStep: (step) => (step !== 'design' && step !== 'toolpaths' && !formMayClose()) ? undefined : set(step === 'design' || step === 'toolpaths'
+    ? { step }
+    : { step, machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, setupPanelOpen: false, activeTool: 'select', nodeEditPathId: null }),
+  setSimView: (simView) => set({ simView }),
+  setSheet: (sheet) => set({ sheet }),
+  openLibrary: (tab) => set({ sheet: 'tools', libraryTab: tab }),
+  setLibraryTab: (tab) => set({ libraryTab: tab }),
   toggleSnap: () => set((s) => ({ snapEnabled: !s.snapEnabled })),
   setSnap: (enabled) => set({ snapEnabled: enabled }),
   toggleMoveLock: () => set((s) => ({ moveLocked: !s.moveLocked })),
   setActiveTool: (tool) => set({ activeTool: tool, nodeEditPathId: null }),
+  pickTool: (tool) => set({ activeTool: tool, nodeEditPathId: null, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null, pickerPanel: null }),
   setConstrainMode: (mode) => set({ constrainMode: mode }),
   setFocusConstraint: (id) => set({ focusConstraintId: id }),
   setConstrainSubject: (ids) => set({ constrainSubjectIds: ids }),
@@ -475,3 +562,48 @@ export const useUIStore = create<UIState>()(
     }
   )
 )
+
+/** Does the workspace show the 2D canvas right now? (Design, Toolpaths, Simulate in 2D.) */
+export function showsCanvas(s: { step: Step; simView: SimView }): boolean {
+  return s.step === 'design' || s.step === 'toolpaths' || (s.step === 'simulate' && s.simView === '2d')
+}
+
+/** Back to a step that shows the drawing, from the Machine step — what an import or a
+ *  project load does so the new paths are on screen. Design, Toolpaths and Simulate stay. */
+export function showDrawing() {
+  const ui = useUIStore.getState()
+  if (ui.step === 'machine') ui.setStep('design')
+  if (ui.sheet) ui.setSheet(null)
+}
+
+/** The shape picker (rail, S), or its parametric parts half: over whatever was open. */
+export function openShapes(kind: 'shapes' | 'parts' = 'shapes') {
+  const ui = useUIStore.getState()
+  if (ui.step !== 'design') ui.setStep('design')
+  ui.setClockPanelOpen(false)
+  useUIStore.setState({ shapesPicker: kind })
+  ui.setShapesPanelOpen(true)
+}
+
+/** Open a path tool's or an operation's form in the inspector (rail, dock, selection bar). */
+export function openForm(form: string, from?: PickerPanel) {
+  const ui = useUIStore.getState()
+  if (ui.step !== 'design' && ui.step !== 'toolpaths') ui.setStep('design')
+  if (ui.machineFormActive && ui.openFormId !== form && !formMayClose()) return
+  useUIStore.setState({ shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null })
+  ui.setRequestMachineForm(form)
+}
+
+/**
+ * May the open form be put away for something else? Yes when none is open or nothing in it
+ * has been changed; when it has, the user is asked — a half-filled form used to vanish without
+ * a word when Shapes or another tool was picked.
+ */
+export function formMayClose(): boolean {
+  const ui = useUIStore.getState()
+  if (!ui.machineFormActive || !ui.formDirty) return true
+  if (typeof window === 'undefined' || typeof window.confirm !== 'function') return true
+  const ok = window.confirm('Close the open form? What you changed in it has not been applied.')
+  if (ok) useUIStore.setState({ formDirty: false })
+  return ok
+}

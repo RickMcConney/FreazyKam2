@@ -25,7 +25,7 @@ export const MAX_BREAKPOINTS = 24
 const sx = (t: number) => PAD_X + t * PLOT_W
 const sy = (depth: number) => PAD_TOP + depth * PLOT_H
 
-const labelCls = 'block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1'
+const labelCls = 'block text-section uppercase text-tertiary mb-1'
 
 export function FluteProfileEditor({ profile, smooth, depthMM, onChange }: {
   profile: FluteBreakpoint[]
@@ -90,17 +90,17 @@ export function FluteProfileEditor({ profile, smooth, depthMM, onChange }: {
     <div className="space-y-2">
       <div>
         <label className={labelCls}>Height Profile</label>
-        <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="w-full touch-none select-none rounded border border-gray-400 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-900"
+        <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="w-full touch-none select-none rounded border border-strong bg-raised"
           onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
           {/* Quarter-depth grid */}
           {[0.25, 0.5, 0.75].map((f) => (
-            <line key={f} x1={sx(0)} x2={sx(1)} y1={sy(f)} y2={sy(f)} className="stroke-gray-300 dark:stroke-neutral-700" strokeWidth={0.5} strokeDasharray="2 3" />
+            <line key={f} x1={sx(0)} x2={sx(1)} y1={sy(f)} y2={sy(f)} className="stroke-tertiary" strokeWidth={0.5} strokeDasharray="2 3" />
           ))}
-          <line x1={sx(0)} x2={sx(1)} y1={sy(1)} y2={sy(1)} className="stroke-gray-400 dark:stroke-neutral-600" strokeWidth={0.75} strokeDasharray="4 3" />
+          <line x1={sx(0)} x2={sx(1)} y1={sy(1)} y2={sy(1)} className="stroke-tertiary" strokeWidth={0.75} strokeDasharray="4 3" />
           {/* What the tool takes out, under the stock surface */}
           <polygon points={area} fill={color} fillOpacity={0.18} />
           <polyline points={curve.join(' ')} fill="none" stroke={color} strokeWidth={1.75} strokeLinejoin="round" />
-          <line x1={sx(0)} x2={sx(1)} y1={sy(0)} y2={sy(0)} className="stroke-gray-500 dark:stroke-neutral-400" strokeWidth={1} />
+          <line x1={sx(0)} x2={sx(1)} y1={sy(0)} y2={sy(0)} className="stroke-tertiary" strokeWidth={1} />
           {profile.map((q, i) => (
             <g key={i}>
               {/* A wider invisible target than the dot, so a point is easy to grab. */}
@@ -110,9 +110,9 @@ export function FluteProfileEditor({ profile, smooth, depthMM, onChange }: {
                 fill={i === sel ? color : 'white'} stroke={color} strokeWidth={1.5} />
             </g>
           ))}
-          <text x={sx(0)} y={H - 4} fontSize={8} className="fill-gray-500 dark:fill-neutral-400">Start</text>
-          <text x={sx(1)} y={H - 4} fontSize={8} textAnchor="end" className="fill-gray-500 dark:fill-neutral-400">End</text>
-          <text x={sx(0.5)} y={H - 4} fontSize={8} textAnchor="middle" className="fill-gray-500 dark:fill-neutral-400">
+          <text x={sx(0)} y={H - 4} fontSize={8} className="fill-tertiary">Start</text>
+          <text x={sx(1)} y={H - 4} fontSize={8} textAnchor="end" className="fill-tertiary">End</text>
+          <text x={sx(0.5)} y={H - 4} fontSize={8} textAnchor="middle" className="fill-tertiary">
             {fmtLen(depthMM, units)} max depth
           </text>
         </svg>

@@ -193,7 +193,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
              but the tip ball rounds the foot of the PLUG wall while the socket's own
              rounding sits at its deep end — so the two do not meet at the finished face.
              A V-bit's cone is its own mirror image and closes completely. */
-          <p className="text-label text-amber-600 dark:text-amber-500 mt-0.5">
+          <p className="text-label text-warn mt-0.5">
             Leaves a hairline gap at the finished face. A V-bit closes fully.
           </p>
         )}
@@ -211,7 +211,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       </p>
       {vFloor && (
         <div>
-          <label htmlFor="inlay-vfloor-step" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">V-bit Stepover</label>
+          <label htmlFor="inlay-vfloor-step" className="block text-section uppercase text-tertiary mb-1">V-bit Stepover</label>
           <LengthInput id="inlay-vfloor-step" valueMM={form.vFloorStepMM} minMM={0.01} maxMM={5} stepMM={0.05}
             onChangeMM={(v) => up('vFloorStepMM', v)} />
           <p className={`${noteCls} mt-0.5`}>Leaves ridges {fmtLen(ridgeMM, units, 2)} high in tight corners.</p>
@@ -223,7 +223,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
   return (
     <FormShell title={editOp ? `Edit Inlay (${editOp.role})` : 'New Inlay'} onClose={onClose}>
       {groups.length === 0 && (
-        <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1"><AlertCircle size={ICON.sm} /> Select a closed path first</p>
+        <p className="text-body text-warn flex items-center gap-1"><AlertCircle size={ICON.sm} /> Select a closed path first</p>
       )}
       {/* WHAT TO CUT comes first: which half decides the fields below it. */}
       {!editOp && (
@@ -249,7 +249,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
         </div>
       )}
       <div>
-        <label htmlFor="inlay-inlay-depth" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Inlay Depth</label>
+        <label htmlFor="inlay-inlay-depth" className="block text-section uppercase text-tertiary mb-1">Inlay Depth</label>
         <LengthInput id="inlay-inlay-depth" valueMM={form.pocketDepthMM} minMM={0.5} stepMM={0.5}
           onChangeMM={(v) => up('pocketDepthMM', v)} />
       </div>
@@ -257,18 +257,18 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       <div>
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label htmlFor="inlay-glue-gap" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Glue Gap</label>
+            <label htmlFor="inlay-glue-gap" className="block text-section uppercase text-tertiary mb-1">Glue Gap</label>
             <LengthInput id="inlay-glue-gap" valueMM={form.glueLineMM} minMM={0} stepMM={0.05}
               onChangeMM={(v) => up('glueLineMM', v)} />
           </div>
           <div>
-            <label htmlFor="inlay-clearance" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Clearance</label>
+            <label htmlFor="inlay-clearance" className="block text-section uppercase text-tertiary mb-1">Clearance</label>
             <LengthInput id="inlay-clearance" valueMM={form.clearanceMM} minMM={-1} maxMM={1} stepMM={0.05}
               onChangeMM={(v) => up('clearanceMM', v)} />
           </div>
         </div>
         {vFloor && ridgeMM > form.glueLineMM + 1e-9 && (
-          <p className="text-label text-amber-600 dark:text-amber-400 mt-0.5">
+          <p className="text-label text-warn mt-0.5">
             The V-bit leaves ridges {fmtLen(ridgeMM, units, 2)} high. Increase Glue Gap above this
             {/* With no gap at all, no step is small enough. */}
             {form.glueLineMM > 0 ? ', or reduce its Stepover' : ''}.

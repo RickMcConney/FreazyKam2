@@ -1,4 +1,6 @@
 // ─── Pocket form ──────────────────────────────────────────────────────────────
+import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
+import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
 import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { useState } from 'react'
@@ -45,6 +47,9 @@ interface PocketFormState {
   direction: CuttingDirection
   rampIn: boolean
   allowanceMM: number
+  /** CORNER RELIEF — stored on the op as `cornerRelief` (absent = none) and `reliefShortPct`. */
+  cornerRelief: ReliefChoice
+  reliefShortPct: number
   /** FINISHING, stored on the op as `finishing`. The tool: '' = none, 'self' = the clearing one. */
   finishToolId: string
   finishStepDownMM: number
@@ -98,6 +103,8 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     autoAngle: editOp.autoAngle ?? true,
     direction: editOp.direction, rampIn: editOp.rampIn ?? false,
     allowanceMM: editOp.allowanceMM ?? 0,
+    cornerRelief: (editOp.cornerRelief ?? 'none') as ReliefChoice,
+    reliefShortPct: editOp.reliefShortPct ?? DEFAULT_RELIEF_SHORT_PCT,
     finishToolId: !editOp.finishing ? NO_FINISH : editOp.finishing.toolId === editOp.toolId ? FINISH_SELF : editOp.finishing.toolId,
     finishStepDownMM: editOp.finishing?.stepDownMM ?? seedStepDownMM(tools.find((t) => t.id === editOp.toolId)),
     finishStepDownManual: editOp.finishing?.stepDownManual ?? false,
@@ -259,6 +266,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     const fieldsOf = (boundary: { id: string }, islands: { id: string }[]) => ({ pathId: boundary.id, islandIds: islands.map((p) => p.id) })
     await generate({
       settings: { toolId, strategy, depthMM, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom,
+        cornerRelief: form.cornerRelief, reliefShortPct: form.reliefShortPct,
         finishing: finisher ? {
           toolId: finisher.id, clearToolId: toolId, wallStockMM: form.wallStockMM,
           floor: form.finishFloor || !form.finishWalls, floorStockMM: form.floorStockMM, strategy: form.finishStrategy,
@@ -337,6 +345,9 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
         // Both tools go to the bottom, and the finishing one is usually the shorter.
         maxDepthMM={selectedTool && Math.min(selectedTool.maxDepthMM, finishTool?.maxDepthMM ?? Infinity)} startZMM={startZ.zMM} />
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
+      {/* Sized for the tool that cuts the finished wall: the finishing one, when there is one. */}
+      <CornerReliefField id="pocket-relief-short" value={form.cornerRelief} shortPct={form.reliefShortPct}
+        toolDiaMM={(finishTool ?? selectedTool)?.diameterMM} onChange={(v) => up('cornerRelief', v)} onShortPct={(v) => up('reliefShortPct', v)} />
       {/* A box per tool, in cutting order — see VCarveForm. */}
       <ToolSection id="pocket-tool" title="Clearing" pickerId="pocket-tool-pick"
         picker={<ToolPicker id="pocket-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
@@ -368,15 +379,15 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
             direction matters for its own sake (grain, for instance). */}
         {(form.strategy === 'raster' || form.strategy === 'hybrid') && (
           <div>
-            <label htmlFor="pocket-angle" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-              Angle <span className="text-gray-500 dark:text-neutral-400 normal-case">{autoPassAngle ? 'auto' : `${form.passAngleDeg}°`}</span>
+            <label htmlFor="pocket-angle" className="block text-section uppercase text-tertiary mb-1">
+              Angle <span className="text-tertiary normal-case">{autoPassAngle ? 'auto' : `${form.passAngleDeg}°`}</span>
             </label>
             {form.strategy === 'hybrid' && (
               <div className="flex items-center gap-2 mb-1">
                 <input type="checkbox" id="pocket-auto-angle" checked={form.autoAngle}
-                  onChange={(e) => up('autoAngle', e.target.checked)} className="accent-blue-500" />
-                <label htmlFor="pocket-auto-angle" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer">
-                  Auto <span className="text-gray-600 dark:text-neutral-400">(longest passes per area)</span>
+                  onChange={(e) => up('autoAngle', e.target.checked)} className="accent-tint-select-fg" />
+                <label htmlFor="pocket-auto-angle" className="text-body text-secondary cursor-pointer">
+                  Auto <span className="text-secondary">(longest passes per area)</span>
                 </label>
               </div>
             )}
@@ -386,13 +397,13 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
               value={form.passAngleDeg}
               disabled={autoPassAngle}
               onChange={(e) => up('passAngleDeg', parseInt(e.target.value))}
-              className="w-full accent-blue-500 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full accent-tint-select-fg disabled:opacity-40 disabled:cursor-not-allowed"
             />
           </div>
         )}
         <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
         <div>
-          <label htmlFor="pocket-stock-allowance" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Stock Allowance</label>
+          <label htmlFor="pocket-stock-allowance" className="block text-section uppercase text-tertiary mb-1">Stock Allowance</label>
           <LengthInput id="pocket-stock-allowance" valueMM={form.allowanceMM} minMM={-5} maxMM={5} stepMM={0.05}
             onChangeMM={(v) => up('allowanceMM', v)} />
           <p className={`${noteCls} mt-0.5`}>Stock left on walls; negative grows the pocket.</p>
@@ -444,7 +455,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
           {form.finishWalls && (
             <div className="mt-1.5 space-y-2.5">
               <div>
-                <label htmlFor="pocket-wall-stock" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Leave on Walls</label>
+                <label htmlFor="pocket-wall-stock" className="block text-section uppercase text-tertiary mb-1">Leave on Walls</label>
                 <LengthInput id="pocket-wall-stock" valueMM={form.wallStockMM} minMM={0.05} maxMM={3} stepMM={0.05}
                   onChangeMM={(v) => up('wallStockMM', v)} />
               </div>
@@ -460,7 +471,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
           {floorOn && (
             <div className="mt-1.5 space-y-2.5">
               <div>
-                <label htmlFor="pocket-floor-stock" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Leave on Floor</label>
+                <label htmlFor="pocket-floor-stock" className="block text-section uppercase text-tertiary mb-1">Leave on Floor</label>
                 <LengthInput id="pocket-floor-stock" valueMM={form.floorStockMM} minMM={0.05} maxMM={3} stepMM={0.05}
                   onChangeMM={(v) => up('floorStockMM', v)} />
               </div>

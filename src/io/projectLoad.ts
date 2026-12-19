@@ -3,6 +3,8 @@ import { regenerateAll } from '../cam/regenerate'
 import { abortGeneration } from '../workers/abortGeneration'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
+import { adoptProjectMaterial } from '../store/materialStore'
+import { adoptProjectSpindle } from '../store/spindleStore'
 import { useToolStore } from '../store/toolStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -39,6 +41,8 @@ interface SavedWorkpiece {
   tiling?: unknown
   bridges?: unknown
   material: Material
+  /** Since the material library: the numbers the material had when saved. */
+  materialDef?: unknown
   tableLimitWidthMM: number
   tableLimitHeightMM: number
   tableLimitDepthMM: number
@@ -50,6 +54,8 @@ interface SavedWorkpiece {
   safeHeightMM?: number
   spindleType?: SpindleType
   customDialRpm?: number[]
+  /** Since the spindle library: the library spindle it was made with. */
+  spindleDef?: unknown
 }
 
 export interface ProjectData {
@@ -205,7 +211,10 @@ function installProject(project: ParsedProject, fileName?: string) {
   wps.setUnits(wp.units ?? 'mm')
   wps.setOrigin(wp.origin ?? 'bottom-left')
   wps.setZOrigin(wp.zOrigin ?? 'top')
-  wps.setMaterial(wp.material ?? 'mdf')
+// The machine is not part of the document: the project's own spindle joins the library
+  // if it is new here, and the spindle in use stays as it is.
+  adoptProjectSpindle(wp.spindleDef)
+    wps.setMaterial(adoptProjectMaterial(typeof wp.material === 'string' && wp.material ? wp.material : 'mdf', wp.materialDef))
   // A project saved before double-sided jobs, or an ordinary one, has none.
   wps.setDoubleSided(normalizeDoubleSided(wp.doubleSided))
   wps.setTiling(normalizeTiling(wp.tiling))
@@ -392,8 +401,8 @@ export function reloadWouldLoseWork(): boolean {
 export function newProject() {
   useUIStore.getState().setConfirmNewProject(false)
   leaveDocument()
-  useUIStore.getState().setWorkspaceTab('2d')
-  useUIStore.getState().setSidebarTab('draw')
+  useUIStore.setState({ step: 'design', sheet: null })
+  useUIStore.setState({ activeTool: 'select' })
   useUIStore.getState().setHelpOpen(false)
   usePathsStore.getState().replacePaths([])
   useToolpathStore.getState().replaceOperations([])

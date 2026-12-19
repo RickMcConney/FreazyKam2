@@ -23,7 +23,7 @@ export function useOpenSection(id: string, defaultOpen = false): [boolean, () =>
   return [open, toggle]
 }
 
-const SECTION_TITLE_CLS = 'text-label font-semibold text-gray-700 dark:text-neutral-300 uppercase tracking-wider'
+const SECTION_TITLE_CLS = 'text-section uppercase text-tertiary'
 
 /**
  * A section's title with the arrow that says it opens, as a folder in a tree has it: in front of
@@ -36,7 +36,7 @@ export function SectionTitle({ title, open }: { title: string; open?: boolean })
   return (
     <span className="flex items-center gap-1.5">
       <svg width={13} height={13} viewBox="0 0 10 10" aria-hidden
-        className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''} ${open === undefined ? 'invisible' : ''} fill-gray-600 dark:fill-neutral-400 group-hover:fill-blue-600 dark:group-hover:fill-blue-400`}>
+        className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''} ${open === undefined ? 'invisible' : ''} fill-icon group-hover:fill-icon-strong`}>
         <path d="M2 0.8 L9 5 L2 9.2 Z" />
       </svg>
       <span className={SECTION_TITLE_CLS}>{title}</span>
@@ -51,8 +51,8 @@ export function ValueList({ values }: { values: SectionValue[] }) {
     <span className="grid grid-cols-[1.2fr_1fr] gap-x-2.5 gap-y-0.5 min-w-0">
       {values.map((v) => (
         <span key={v.label} className={`flex items-baseline justify-between gap-1 min-w-0 ${v.wide ? 'col-span-2' : ''}`} title={v.changed ? `Default: ${v.changed.to}` : undefined}>
-          <span className="text-label text-gray-600 dark:text-neutral-400 truncate">{v.label}</span>
-          <span className={`text-body whitespace-nowrap ${v.changed ? 'text-blue-600 dark:text-blue-400' : 'text-gray-900 dark:text-neutral-100'}`}>{v.value}</span>
+          <span className="text-label text-secondary truncate">{v.label}</span>
+          <span className={`text-body whitespace-nowrap ${v.changed ? 'text-tint-select-fg' : 'text-primary'}`}>{v.value}</span>
         </span>
       ))}
     </span>

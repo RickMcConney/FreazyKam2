@@ -1,12 +1,15 @@
 import { useUIStore } from '../store/uiStore'
 import { cellKey, sameCell } from '../cam/sheets'
 import { reachesProgram } from '../cam/programOps'
-import { generateGcode } from '../cam/gcode'
+import { generateGcodeWithOps } from '../cam/gcode'
 import { buildGcodeInputs } from '../io/gcodeExport'
 import { useProjectStore } from '../store/projectStore'
 import { useSimStore } from '../store/simStore'
 import { useWorkpieceStore, type WorkpieceState } from '../store/workpieceStore'
 import { useToolStore } from '../store/toolStore'
+import { materialInfo, useMaterialStore } from '../store/materialStore'
+import { spindleInfo } from '../store/spindle'
+import { useSpindleStore } from '../store/spindleStore'
 import { useToolpathStore, type AnyOperation } from '../store/toolpathStore'
 
 /**
@@ -59,6 +62,9 @@ export function programKey(ops: AnyOperation[]): unknown[] {
   if (key.length > 0) {
     const w = useWorkpieceStore.getState()
     key.push('feeds', ...FEED_INPUTS.map((k) => w[k]))
+    // The material's and the spindle's numbers as the libraries have them now: an edit
+    // there changes the feeds (and the dial comments) under the same ids.
+    key.push(JSON.stringify(materialInfo(w.material)), JSON.stringify(spindleInfo(w.spindleType)))
   }
   // Which sheet is playing is part of the program too, when a nest spread the parts over
   // several (cam/sheets): choosing another is choosing another program.
@@ -121,8 +127,8 @@ async function rebuild(): Promise<void> {
     // entry point moved. If it did, that store write has re-scheduled us and the ops it
     // started are in flight — drop this build rather than emitting a half-generated one.
     if (operations.some((o) => o.status === 'pending' || o.status === 'generating')) return
-    const gcode = generateGcode(operations, toolsById, useProjectStore.getState().name, profile)
-    useSimStore.getState().loadGcode(gcode, { sheet: cell, tile })
+    const { gcode, opStarts } = generateGcodeWithOps(operations, toolsById, useProjectStore.getState().name, profile)
+    useSimStore.getState().loadGcode(gcode, { sheet: cell, tile, opStarts })
   } catch {
     // A failed rebuild is not worth a status message: the operations panel already shows
     // whatever went wrong with the operation, and the player simply stays as it was.
@@ -138,6 +144,8 @@ export function installSimAutoReload(): () => void {
   // A tool edit, or a change to what the feeds are worked out from, is a different program.
   const unsubTools = useToolStore.subscribe((t, p) => { if (t.tools !== p.tools) schedule() })
   const unsubFeeds = useWorkpieceStore.subscribe((w, p) => { if (FEED_INPUTS.some((k) => w[k] !== p[k])) schedule() })
+  const unsubMaterials = useMaterialStore.subscribe(schedule)
+  const unsubSpindles = useSpindleStore.subscribe(schedule)
   const unsubSheet = useUIStore.subscribe((u, p) => { if (!sameCell(u.activeSheet, p.activeSheet) || u.activeTile !== p.activeTile) schedule() })
   // Every load — ours, the Simulate button, an imported .gcode file — is the point the
   // player's contents match the program, so it defines what "unchanged" means from here.
@@ -160,13 +168,15 @@ export function installSimAutoReload(): () => void {
     retimer = setTimeout(() => {
       retimer = null
       const sim = useSimStore.getState()
-      if (sim.gcode) sim.loadGcode(sim.gcode, sim.autoReload ? { sheet: sim.sheet, tile: sim.tile ?? undefined } : { autoReload: false })
+      if (sim.gcode) sim.loadGcode(sim.gcode, sim.autoReload ? { sheet: sim.sheet, tile: sim.tile ?? undefined, opStarts: sim.opStarts } : { autoReload: false })
     }, SETTLE_MS)
   })
   return () => {
     unsubOps()
     unsubTools()
     unsubFeeds()
+    unsubMaterials()
+    unsubSpindles()
     unsubSheet()
     unsubSim()
     unsubMotion()

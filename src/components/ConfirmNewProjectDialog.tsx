@@ -35,28 +35,28 @@ export default function ConfirmNewProjectDialog() {
       onClick={() => setOpen(false)}
     >
       <div
-        className="bg-white dark:bg-neutral-800 rounded-lg shadow-2xl border border-gray-200 dark:border-neutral-700 w-[420px] flex flex-col"
+        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[420px] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-3 border-b border-gray-200 dark:border-neutral-700">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-neutral-100">Start a New Project?</h2>
+        <div className="px-5 py-3 border-b border-subtle">
+          <h2 className="text-base font-semibold text-primary">Start a New Project?</h2>
         </div>
 
         {/* Body */}
         <div className="px-5 py-4">
-          <p className="text-sm text-gray-600 dark:text-neutral-400">
-            <span className="font-medium text-gray-900 dark:text-neutral-100">{projectName}</span> has
+          <p className="text-body text-secondary">
+            <span className="font-medium text-primary">{projectName}</span> has
             unsaved changes. Starting a new project discards them, and this cannot be undone.
           </p>
         </div>
 
         {/* Footer */}
-        <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-200 dark:border-neutral-700">
+        <div className="flex justify-end gap-2 px-5 py-3 border-t border-subtle">
           <button
             onClick={() => setOpen(false)}
             autoFocus
-            className="px-3 py-1.5 text-sm rounded text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors"
+            className="px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors"
           >
             Cancel
           </button>
@@ -64,13 +64,13 @@ export default function ConfirmNewProjectDialog() {
             // Saves and leaves the document alone. New Project afterwards is then clean,
             // so requestNewProject lets it through without asking again.
             onClick={() => { setOpen(false); void triggerProjectSave() }}
-            className="px-3 py-1.5 text-sm rounded text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors"
+            className="px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors"
           >
             Save First…
           </button>
           <button
             onClick={() => newProject()}
-            className="px-3 py-1.5 text-sm rounded bg-red-600 hover:bg-red-500 text-white transition-colors"
+            className="px-3 py-1.5 text-body rounded bg-danger hover:bg-danger text-white transition-colors"
           >
             Discard and Start New
           </button>

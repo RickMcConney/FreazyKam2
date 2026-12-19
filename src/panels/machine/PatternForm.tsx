@@ -38,7 +38,7 @@ export interface PatternEditCtx {
 function PatternField({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">{label}</label>
+      <label htmlFor={id} className="block text-section uppercase text-tertiary mb-1">{label}</label>
       {children}
     </div>
   )
@@ -140,13 +140,13 @@ export function PatternForm({ onClose, editCtx }: { onClose: () => void; editCtx
     save('pattern', form)
   }
 
-  const inputCls = 'flex-1 bg-gray-50 dark:bg-neutral-900 border border-gray-400 dark:border-neutral-700 rounded px-2 py-1 text-body text-gray-900 dark:text-neutral-100 focus:outline-none focus:border-blue-500 min-w-0'
+  const inputCls = 'flex-1 h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0'
   const fid = useId()
 
   return (
     <FormShell title={editCtx ? 'Edit Pattern' : 'Pattern'} onClose={onClose}>
       {!canApply && (
-        <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1">
+        <p className="text-body text-warn flex items-center gap-1">
           <AlertCircle size={ICON.sm} /> {editCtx ? 'Source paths no longer exist' : 'Select a path first'}
         </p>
       )}
@@ -194,12 +194,12 @@ export function PatternForm({ onClose, editCtx }: { onClose: () => void; editCtx
           </div>
           <div className="flex items-center gap-2">
             <input type="checkbox" id="pattern-rotate" checked={form.cirParams.rotateItems}
-              onChange={(e) => upCir('rotateItems', e.target.checked)} className="accent-blue-500" />
-            <label htmlFor="pattern-rotate" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer">Rotate items</label>
+              onChange={(e) => upCir('rotateItems', e.target.checked)} className="accent-tint-select-fg" />
+            <label htmlFor="pattern-rotate" className="text-body text-secondary cursor-pointer">Rotate items</label>
           </div>
         </div>
       )}
-      {error && <p className="text-body text-red-600 dark:text-red-400 flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}</p>}
+      {error && <p className="text-body text-danger flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}</p>}
       <GenerateBtn disabled={!canApply} generating={false} onClick={handleApply} label={editCtx ? 'Update Pattern' : 'Apply Pattern'} />
       {/* Below the button, where every form keeps its path list (PathListSection). */}
       <PathListSection count={selectedPaths.length} toggle={!defParams && !editCtx}>

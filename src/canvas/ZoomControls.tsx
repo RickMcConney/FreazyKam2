@@ -1,18 +1,21 @@
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react'
 import { usePathsStore } from '../store/pathsStore'
-import { ICON } from '../theme'
+import { useCanvasStore } from '../store/canvasStore'
 import { helpAttr } from '../help/helpTopics'
+import { RULER_H } from './types'
 
 // One click of the zoom buttons. Coarser than a wheel notch (1.12) on purpose: a button
 // is pressed a few times, not spun, so a notch-sized step would feel like nothing moved.
 const ZOOM_BUTTON_STEP = 1.4
 
-// bg-panel/bg-raised/border-ridge/text-norm were never defined in the Tailwind config or
-// any stylesheet, so these buttons had no fill and no border colour — just `border`'s
-// default gray-200, which reads on a dark canvas and disappears on a light one. Same
-// treatment as the simulator's floating controls, which sit over the same canvas.
-const ZOOM_BTN_CLASS = 'bg-gray-50/95 dark:bg-neutral-900/95 hover:bg-gray-200 dark:hover:bg-neutral-800 border border-gray-400 dark:border-neutral-700 rounded p-1.5 text-gray-600 dark:text-neutral-300 transition-colors'
+// Without a calibrated screen, 100% is the CSS inch: 96 px to 25.4 mm.
+const CSS_PX_PER_MM = 96 / 25.4
 
+const BTN = 'w-7 h-7 flex items-center justify-center rounded-md text-icon hover:bg-hover hover:text-icon-strong'
+
+/** The zoom bar (01 Design › Zoom): out, the zoom, in, then fit and actual size. Top right,
+ *  clear of the top ruler. The step buttons zoom on the selection (or the centre of the
+ *  view), not the cursor: pinch-zooming a trackpad over the canvas is awkward. */
 export function ZoomControls({ zoomBy, fitToWorkpiece, zoomToActualSize, realPx }: {
   zoomBy: (factor: number) => void
   fitToWorkpiece: () => void
@@ -20,25 +23,30 @@ export function ZoomControls({ zoomBy, fitToWorkpiece, zoomToActualSize, realPx 
   realPx: number | null
 }) {
   const hasSelection = usePathsStore((s) => s.selectedIds.length !== 0)
-  // Zoom in / fit / out, in that order top to bottom — fit is the middle of the range, so
-  // the stack reads as one zoom axis. The two step buttons exist because pinch-zooming a
-  // trackpad over the canvas is awkward; they do the same thing the wheel does, anchored on
-  // the selected part (or the centre of the view) rather than on the cursor.
+  // Stored under the name zoomPct, but the value is the viewport scale in px/mm.
+  const scale = useCanvasStore((s) => s.zoomPct)
+  const pct = Math.round((scale / (realPx ?? CSS_PX_PER_MM)) * 100)
   return (
-    <div className="absolute bottom-3 right-3 flex flex-col gap-1.5" {...helpAttr('zoom')}>
-      <button onClick={() => zoomBy(ZOOM_BUTTON_STEP)} title={hasSelection ? 'Zoom in on the selection' : 'Zoom in'} className={ZOOM_BTN_CLASS}>
-        <ZoomIn size={ICON.md} />
+    <div className="absolute right-4 z-10 flex items-center p-0.5 rounded-lg bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.35)]"
+      style={{ top: RULER_H + 12 }} {...helpAttr('zoom')}>
+      <button type="button" onClick={() => zoomBy(1 / ZOOM_BUTTON_STEP)} title={hasSelection ? 'Zoom out from the selection' : 'Zoom out'} className={BTN}>
+        <ZoomOut size={16} />
       </button>
-      <button onClick={fitToWorkpiece} title="Zoom to fit stock" className={ZOOM_BTN_CLASS}>
-        <Maximize2 size={ICON.md} />
+      <span className="px-1.5 min-w-[5ch] text-center font-mono text-[11px] text-secondary tabular"
+        title={realPx === null ? 'Zoom (100% = 96 px per inch; calibrate the screen for real size)' : 'Zoom (100% = real size on this screen)'}>
+        {pct}%
+      </span>
+      <button type="button" onClick={() => zoomBy(ZOOM_BUTTON_STEP)} title={hasSelection ? 'Zoom in on the selection' : 'Zoom in'} className={BTN}>
+        <ZoomIn size={16} />
       </button>
-      <button onClick={() => zoomBy(1 / ZOOM_BUTTON_STEP)} title={hasSelection ? 'Zoom out from the selection' : 'Zoom out'} className={ZOOM_BTN_CLASS}>
-        <ZoomOut size={ICON.md} />
+      <span className="w-px h-4 bg-default mx-0.5" />
+      <button type="button" onClick={fitToWorkpiece} title="Zoom to fit stock" className={BTN}>
+        <Maximize2 size={16} />
       </button>
       {/* Text rather than an icon: "1:1" says what it does, where a ruler glyph would not. */}
-      <button onClick={zoomToActualSize} {...helpAttr('actual-size')}
+      <button type="button" onClick={zoomToActualSize} {...helpAttr('actual-size')}
         title={realPx === null ? 'Actual size — calibrate this screen first' : 'Actual size — parts at their real size on this screen'}
-        className={`${ZOOM_BTN_CLASS} font-mono text-[11px] leading-[18px] font-semibold`}>
+        className={`${BTN} w-8 font-mono text-[11px] font-semibold text-secondary`}>
         1:1
       </button>
     </div>

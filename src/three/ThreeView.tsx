@@ -2,10 +2,11 @@ import { cellOffset, opCell, sameCell, type Cell } from '../cam/sheets'
 import type { ImportedPath } from '../importers/svgImporter'
 import { currentSheet, pathCell, simProgramIsStaleNow } from '../canvas/useSheets'
 import { useUIStore } from '../store/uiStore'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { perfLog } from '../debug'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { installTrackpadGestures } from './trackpadGestures'
 import { registerCameraAim } from './cameraAim'
 import { useSimStore } from '../store/simStore'
 import { useToolpathStore, type MotionSegment } from '../store/toolpathStore'
@@ -17,7 +18,7 @@ import { flattenPath } from '../cam/pathFlattener'
 import { modelPreviewTrim } from '../cam/profile3d'
 import { arcAngles, cornerRadiusMM, fluteHelixFromName, includedAngleDeg, isVCutter, maxCutRadiusMM, type FluteHelix } from '../cam/geom'
 import { getBBox } from '../canvas/selectionUtils'
-import { opColor, THREE_BG_COLOR_THREE, MATERIAL_COLORS } from '../colors'
+import { opColor, threeColors } from '../colors'
 import { HeightfieldMaterial } from './HeightfieldMaterial'
 import { buildToolMesh } from './toolMesh'
 import { getWoodTexture, setWoodTextureListener, woodTileMM } from './woodTexture'
@@ -30,6 +31,7 @@ import { decodeStlMesh, type StlMesh } from '../importers/stlImporter'
 import { placeStlModel } from '../cam/stlPlacement'
 import type { StlModelBounds } from '../importers/stlImporter'
 import { toolMeshParams } from './toolMeshParams'
+import { materialLook, materialInfo, materialColors, useMaterialStore } from '../store/materialStore'
 
 // Time constant of the Follow Tool camera low-pass, in ms — the time the target
 // takes to close ~63% of its distance to the tool. Larger is calmer and laggier.
@@ -137,14 +139,16 @@ export default function ThreeView() {
   const sceneRef = useRef<SceneRefs | null>(null)
   const fpsRef = useRef<HTMLSpanElement>(null)
 
-  const [showAxes, setShowAxes] = useState(false)
-  const [showToolpaths, setShowToolpaths] = useState(false)
-  const [showWorkpiece, setShowWorkpiece] = useState(true)
-  const [showTool, setShowTool] = useState(true)
-  const [showShapes, setShowShapes] = useState(true)
-  const [followTool, setFollowTool] = useState(false)
+  // What to show: the Simulate step's top bar sets these (uiStore.sim3d).
+  const showAxes = useUIStore((s) => s.sim3d.axes)
+  const showToolpaths = useUIStore((s) => s.sim3d.toolpaths)
+  const showWorkpiece = useUIStore((s) => s.sim3d.stock)
+  const showTool = useUIStore((s) => s.sim3d.tool)
+  const showShapes = useUIStore((s) => s.sim3d.shapes)
+  const followTool = useUIStore((s) => s.sim3d.follow)
+  const showHeat = useUIStore((s) => s.sim3d.heat)
   // The simulator's readout and controls, hidden for a clean screenshot of the carve.
-  const [showReadout, setShowReadout] = useState(true)
+  const showReadout = useUIStore((s) => s.sim3d.readout)
 
   const showAxesRef      = useRef(showAxes)
   const showToolpathsRef = useRef(showToolpaths)
@@ -166,6 +170,12 @@ export default function ThreeView() {
   useEffect(() => {
     wakeRef.current?.()
   }, [showAxes, showToolpaths, showWorkpiece, showTool, showShapes, followTool])
+  // The chip-load colour is a uniform on the carve: flipped in place, nothing re-carved.
+  useEffect(() => {
+    const hf = sceneRef.current?.heightfield
+    if (hf) hf.heatVisible = showHeat
+    wakeRef.current?.()
+  }, [showHeat])
 
   useEffect(() => {
     const container = containerRef.current
@@ -174,11 +184,11 @@ export default function ThreeView() {
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     renderer.setSize(container.clientWidth, container.clientHeight)
-    renderer.setClearColor(THREE_BG_COLOR_THREE)
+    renderer.setClearColor(threeColors().edge)
     container.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(THREE_BG_COLOR_THREE)
+    scene.background = backdrop()
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.6))
     const sun = new THREE.DirectionalLight(0xffffff, 1.0)
@@ -202,6 +212,10 @@ export default function ThreeView() {
       MIDDLE: THREE.MOUSE.PAN,   // matches the 2D canvas; the wheel still zooms
       RIGHT: THREE.MOUSE.PAN,
     }
+    // Zoom towards what is under the cursor, as the 2D canvas does.
+    controls.zoomToCursor = true
+    // Trackpad: two fingers pan, Shift + two fingers orbit, a pinch zooms (trackpadGestures.ts).
+    const removeTrackpadGestures = installTrackpadGestures(container, camera, controls)
 
     const workpieceGroup = new THREE.Group()
     const toolpathGroup  = new THREE.Group()
@@ -441,7 +455,8 @@ export default function ThreeView() {
     const unsubWP = useWorkpieceStore.subscribe((s, p) => {
       if (s.doubleSided !== p.doubleSided) refreshUnder()
       const sized = s.widthMM !== p.widthMM || s.heightMM !== p.heightMM || s.thicknessMM !== p.thicknessMM
-      if (!sized && s.origin === p.origin && s.zOrigin === p.zOrigin && s.material === p.material) return
+      // The rigidity is what the chip-load colours are judged against, so it re-carves too.
+      if (!sized && s.origin === p.origin && s.zOrigin === p.zOrigin && s.material === p.material && s.machineRigidity === p.machineRigidity) return
       rebuildWorkpiece(refs)
       // Toolpaths and shape outlines are drawn on the stock top, so a new thickness moves
       // them too — they used to stay floating at the old height.
@@ -450,6 +465,17 @@ export default function ThreeView() {
       // Only a new stock SIZE re-frames the view.
       if (sized) fitCamera(refs)
       wake()
+    })
+    // The stock's texture or colour edited in the material library: the same material, drawn anew.
+    // Settled first: dragging through a colour picker writes on every step, and each rebuild
+    // re-carves the whole heightfield.
+    let lookTimer: ReturnType<typeof setTimeout> | null = null
+    const unsubMat = useMaterialStore.subscribe((st, prev) => {
+      const m = useWorkpieceStore.getState().material
+      const lookIn = (x: typeof st) => `${materialLook(m, x)}|${materialInfo(m, x).color ?? ''}`
+      if (lookIn(st) === lookIn(prev)) return
+      if (lookTimer) clearTimeout(lookTimer)
+      lookTimer = setTimeout(() => { lookTimer = null; rebuildWorkpiece(refs); wake() }, 200)
     })
     // The other side's toolpaths are not in the program being played, so nothing reloads
     // it when they change; the carve underneath is rebuilt here instead, once they settle.
@@ -500,6 +526,24 @@ export default function ThreeView() {
       refs.simStale = simProgramIsStaleNow()
       wake()
     })
+    // A theme switch recolours the background, the floor grid and the toolpath lines in
+    // place: the scene, the carve and the camera stay as they are.
+    const unsubTheme = useUIStore.subscribe((s, p) => {
+      if (s.darkMode === p.darkMode) return
+      const theme = s.darkMode ? 'dark' : 'light'
+      const { edge, grid } = threeColors(theme)
+      renderer.setClearColor(edge)
+      ;(scene.background as THREE.Texture | null)?.dispose()
+      scene.background = backdrop(theme)
+      ;(refs.gridHelper.material as THREE.LineBasicMaterial).color.set(grid)
+      for (const op of useToolpathStore.getState().operations) {
+        const entry = refs.toolpathLines.get(op.id)
+        if (!entry) continue
+        entry.color = opColor(op, theme)
+        ;(entry.line.material as THREE.LineBasicMaterial).color.set(entry.color)
+      }
+      wake()
+    })
     const unsubSheet = useUIStore.subscribe((s, p) => {
       if (sameCell(s.activeSheet, p.activeSheet) && s.activeTile === p.activeTile) return
       rebuildShapes(refs)
@@ -538,7 +582,7 @@ export default function ThreeView() {
       window.removeEventListener('focus', onVisible)
       ro.disconnect()
       setWoodTextureListener(null)
-      unsubWP(); unsubTP(); unsubSim(); unsubPaths(); unsubSheet()
+      unsubWP(); unsubMat(); if (lookTimer) clearTimeout(lookTimer); unsubTP(); unsubSim(); unsubPaths(); unsubSheet(); unsubTheme()
       if (underTimer) clearTimeout(underTimer)
       if (refs.heightfield) refs.heightfield.dispose()
       if (refs.toolMesh) disposeObject3D(refs.toolMesh)
@@ -558,11 +602,13 @@ export default function ThreeView() {
       refs.gridHelper.geometry.dispose()
       ;(refs.gridHelper.material as THREE.Material).dispose()
       controls.removeEventListener('change', wake)
+      removeTrackpadGestures()
       controls.dispose()
       // Give the GL context back NOW. dispose() frees what the renderer allocated but leaves
       // the context to the garbage collector, and a browser keeps only ~16 alive: past that
       // Chrome warns "Too many active WebGL contexts" and kills the oldest. Its context-lost
       // listener is already off (above), so nothing asks for this one back.
+      ;(scene.background as THREE.Texture | null)?.dispose()
       renderer.forceContextLoss()
       renderer.dispose()
       if (container.contains(renderer.domElement)) container.removeChild(renderer.domElement)
@@ -571,42 +617,36 @@ export default function ThreeView() {
 
   return (
     <div ref={containerRef} className="w-full h-full relative overflow-hidden">
-      {/* Hidden, not unmounted: the player owns the playback loop, so a carve keeps
-          running (and Space still plays and pauses) while its readout is out of the shot. */}
+      {/* Hidden, not unmounted: a carve keeps running (and Space still plays and pauses)
+          while its readout is out of the shot. */}
       <div className={showReadout ? undefined : 'hidden'}>
         <SimulationPlayer />
-        <span ref={fpsRef} className="absolute top-2 left-2 text-xs text-neutral-500 pointer-events-none select-none" />
+        <span ref={fpsRef} className="absolute top-2 left-2 text-xs text-tertiary pointer-events-none select-none" />
       </div>
 
-      <div className="absolute top-2 right-2 z-10 flex flex-col gap-1">
-        {([
-          ['Axes',        showAxes,      setShowAxes],
-          ['Toolpaths',   showToolpaths, setShowToolpaths],
-          ['Stock',       showWorkpiece, setShowWorkpiece],
-          ['Tool',        showTool,      setShowTool],
-          ['Shapes',      showShapes,    setShowShapes],
-          ['Follow Tool', followTool,    setFollowTool],
-          ['Readout',     showReadout,   setShowReadout],
-        ] as [string, boolean, (v: boolean) => void][]).map(([label, val, set]) => (
-          <button
-            key={label}
-            onClick={() => set(!val)}
-            className={[
-              'px-2 py-0.5 text-xs rounded border transition-colors',
-              val
-                ? 'bg-blue-600 border-blue-500 text-white'
-                : 'bg-neutral-800/80 border-neutral-600 text-neutral-400',
-            ].join(' ')}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
     </div>
   )
 }
 
 // ─── scene builder helpers ───────────────────────────────────────────────────
+
+// The backdrop: a soft glow behind the stock fading to the canvas colour at the edges, so
+// the view is framed as the 2D canvas is and a dark tool or a dark wood still stands out.
+// Drawn behind everything, stretched to the view.
+function backdrop(theme?: 'dark' | 'light'): THREE.Texture {
+  const { bg, edge } = threeColors(theme)
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')!
+  const grad = g.createRadialGradient(128, 112, 0, 128, 112, 190)
+  grad.addColorStop(0, bg)
+  grad.addColorStop(1, edge)
+  g.fillStyle = grad
+  g.fillRect(0, 0, 256, 256)
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
 
 // Rounds a raw step to the nearest human-readable value (1, 2, 5, 10, 20, 50…)
 function niceStep(raw: number): number {
@@ -633,7 +673,7 @@ function buildRectGrid(W: number, H: number, step: number): THREE.LineSegments {
   }
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3))
-  return new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x2a2a2a }))
+  return new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: threeColors().grid }))
 }
 
 function clearGroup(group: THREE.Group) {
@@ -697,7 +737,7 @@ function rebuildHeightfield(refs: SceneRefs) {
   disposeHeightfield(refs)
 
   const wp  = useWorkpieceStore.getState()
-  const { widthMM: W, heightMM: H, thicknessMM: T, material, zOrigin } = wp
+  const { widthMM: W, heightMM: H, thicknessMM: T, material, zOrigin, machineRigidity } = wp
   // A tile's program goes back to where its window is on the board (cam/tiling).
   const org = programOrigin()
   const { segments, toolStates, toolStarts } = useSimStore.getState()
@@ -714,7 +754,8 @@ function rebuildHeightfield(refs: SceneRefs) {
   // program that is playing: with nothing loaded the stock is shown bare, as before.
   const under = segments.length > 0 ? otherSideProgram() : null
   refs.underKey = under ? otherSideKey() : []
-  const hf = new HeightfieldMaterial(W, H, T, segments, toolStates, org.x, org.y, getWoodTexture(material), woodTileMM(material), zOrigin, paintedCuts, MATERIAL_COLORS[material].opacity ?? 1, under, toolStarts.map((s) => s.segIdx))
+  const hf = new HeightfieldMaterial(W, H, T, segments, toolStates, org.x, org.y, getWoodTexture(materialLook(material), materialInfo(material).color ? materialColors(material).three : undefined), woodTileMM(materialLook(material)), zOrigin, paintedCuts, materialColors(material).opacity ?? 1, under, toolStarts.map((s) => s.segIdx),
+    { material, rigidity: machineRigidity }, useUIStore.getState().sim3d.heat)
   refs.heightfield = hf
   refs.scene.add(hf.group)
   perfLog(`[heightfield] built ${hf.topZ.length.toLocaleString()} samples @ ${hf.cellMM.toFixed(3)}mm cell`)

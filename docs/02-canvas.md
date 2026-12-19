@@ -14,9 +14,9 @@ drawing half of the app. Cutting is chapter 4 onward.
 
 | Action | How |
 |---|---|
-| Zoom | Scroll wheel, centred on the cursor |
-| Pan | Middle-mouse drag, or hold **Space** and drag |
-| Snap to grid | **S** toggles it — the status bar shows `SNAP` in blue when it's on |
+| Zoom | Scroll wheel or trackpad pinch, centred on the cursor |
+| Pan | Two-finger swipe on a trackpad, middle-mouse drag, or hold **Space** and drag |
+| Snap to grid | **G** toggles it — **Snap** in the bar over the canvas shows when it's on |
 | Units | The **mm / in** toggle in the toolbar |
 
 The grid spacing is shown bottom-right, and the status bar along the bottom always

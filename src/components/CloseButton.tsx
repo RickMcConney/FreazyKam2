@@ -1,9 +1,8 @@
 import { X } from 'lucide-react'
 
 /** The × that closes a panel — one button for all of them, so it is the same size and in easy
- *  reach everywhere. Red, which nothing beside it in a header is, so it does not read as one more
- *  grey control. The padding is click area; the negative margin keeps it from making the
- *  header any taller. */
+ *  reach everywhere. Neutral, as every other icon button in the interface: colour is kept
+ *  for what the machine cuts. The negative margin keeps it from making the header taller. */
 export default function CloseButton({ onClick, title = 'Close', className = '' }: {
   onClick: () => void
   title?: string
@@ -11,8 +10,8 @@ export default function CloseButton({ onClick, title = 'Close', className = '' }
 }) {
   return (
     <button type="button" onClick={onClick} title={title} aria-label={title}
-      className={`shrink-0 p-1 -my-1 -mr-1 rounded text-red-600 dark:text-red-400 hover:text-white dark:hover:text-white hover:bg-red-600 dark:hover:bg-red-600 transition-colors ${className}`}>
-      <X size={22} />
+      className={`shrink-0 w-7 h-7 -my-1 -mr-1 flex items-center justify-center rounded-md text-icon hover:bg-hover hover:text-icon-strong transition-colors ${className}`}>
+      <X size={16} />
     </button>
   )
 }

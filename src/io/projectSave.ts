@@ -1,4 +1,6 @@
 import { useProjectStore } from '../store/projectStore'
+import { materialInfo } from '../store/materialStore'
+import { librarySpindle } from '../store/spindleStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useToolStore } from '../store/toolStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -50,12 +52,18 @@ export function buildProjectData() {
     name,
     workpiece: {
       widthMM, heightMM, thicknessMM, units, origin, zOrigin, material,
+      // The material's numbers travel with it, so the project cuts the same in a browser
+      // whose library lacks it or has it edited (adoptProjectMaterial, on open).
+      materialDef: materialInfo(material),
       ...(doubleSided ? { doubleSided } : {}),
       ...(tiling ? { tiling } : {}),
       ...(bridges ? { bridges } : {}),
       tableLimitWidthMM, tableLimitHeightMM, tableLimitDepthMM,
       machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, autoFeedEnabled,
       safeHeightMM, spindleType, customDialRpm,
+      // A spindle of the user's own library travels with the project, so the file names
+      // a spindle the other computer can add (never select: see projectLoad).
+      ...(librarySpindle(spindleType) ? { spindleDef: librarySpindle(spindleType) } : {}),
     },
     tools,
     paths,

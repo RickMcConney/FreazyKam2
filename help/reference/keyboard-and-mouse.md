@@ -20,8 +20,9 @@ Also listed in the app under the **?** button.
 | Ctrl+G | Group |
 | Ctrl+Shift+G | Ungroup |
 | Delete, Backspace | Delete selected |
+| Ctrl+A / Ctrl+Shift+A | Select all / Deselect all |
 | Arrow keys | Nudge 1 mm (0.1"). Shift ×10, Alt ÷10 |
-| Esc | Deselect, or cancel the current tool |
+| Esc | Cancel the current tool; with none, close the open form or the toolpath picker; with neither, deselect |
 
 ## View
 
@@ -29,10 +30,12 @@ Also listed in the app under the **?** button.
 |---|---|
 | Scroll | Zoom |
 | Middle-drag, or Space + drag | Pan |
-| S | Snap to grid on/off |
+| G | Snap to grid on/off |
 | L | Lock dragging on/off: parts can still be selected, but not dragged, resized or rotated by mistake |
 | M | Measure tool: click two points to measure between them |
 | C | Constrain tool |
+| E | Path tools: Boolean, Weld, Offset, Pattern, Nest, Tabs, Corners, Along path, Trace, Duplicate |
+| A | Add toolpath: pick an operation for the selection |
 | ? | Help mode: click any button or panel to open its help page. Esc to cancel |
 
 ## Selecting
@@ -45,6 +48,8 @@ Also listed in the app under the **?** button.
 | Drag right | Select what the box touches |
 | Drag left | Select what's fully inside |
 | Shift-click (form open) | Add or remove a path from the operation |
+| Click a picked area (form open) | Take it back out of the operation |
+| Click empty canvas | Deselect |
 
 ## Handles
 

@@ -14,10 +14,25 @@ the other side's cuts underneath.
 
 ![The 3D simulation](../../docs/images/01-sim-3d.png)
 
+Move around the 3D view:
+
+| To | Mouse | Trackpad |
+|---|---|---|
+| Turn it | Drag | **Shift** + swipe with two fingers, or click and drag |
+| Move it | Right-drag | Swipe with two fingers |
+| Zoom | Scroll the wheel, or middle-drag | Pinch |
+
+It zooms towards the pointer.
+
 In the **2D View** it plays flat, with a trail coloured by chip load behind the tool —
 the quicker read for travel moves and the order of the cuts.
 
 ![The 2D simulation, the trail coloured by chip load](../../docs/images/10-sim-2d.png)
+
+The 3D view colours the cut by chip load too, in the same colours, with the key under the
+player. Each spot shows the pass that last took material off it. **Chip load** in the bar
+over the view turns the colours off, to see the bare wood. A rapid (G0) move that runs into
+the stock leaves a magenta mark.
 
 ## Controls
 

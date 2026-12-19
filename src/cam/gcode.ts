@@ -1,10 +1,11 @@
+import { CORNER_RELIEF_LABEL, DEFAULT_RELIEF_SHORT_PCT, type ReliefSetting } from './cornerRelief'
 import type { AnyOperation, MotionSegment, ProfileOperation } from '../store/toolpathStore'
 import { BUILD_DATE } from '../version'
 import { perfLog } from '../debug'
 import type { Tool } from '../store/toolStore'
 import { linksAsRapids, omitsModalWords, type PostProcessorProfile } from '../store/postProcessorStore'
 import { useWorkpieceStore, zDatumOffsetMM, MM_PER_INCH as MM_PER_IN } from '../store/workpieceStore'
-import { SPINDLE_INFO, spindleDialLabel } from '../store/spindle'
+import { spindleInfo, spindleDialLabel } from '../store/spindle'
 import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
 import { feedsForTool, toolChipCeilingMM } from './feeds'
 import { arcAngles, cornerRadiusMM, includedAngleDeg, isVCutter, maxCutRadiusMM } from './geom'
@@ -291,14 +292,20 @@ function finishDesc(op: ProfileOperation): string {
   return ` · ${op.finishPassMM}mm finishing pass${op.springPass ? ' + spring pass' : ''}`
 }
 
+// Corner relief notches the walls past the line drawn, which the operator should know to expect.
+function reliefDesc(op: { cornerRelief?: ReliefSetting; reliefShortPct?: number }): string {
+  if (!op.cornerRelief || op.cornerRelief === 'none') return ''
+  return ` · ${CORNER_RELIEF_LABEL[op.cornerRelief].toLowerCase()} corners${op.cornerRelief === 'minimal' ? ` (${op.reliefShortPct ?? DEFAULT_RELIEF_SHORT_PCT}% short)` : ''}`
+}
+
 function opDesc(op: AnyOperation): string {
-  if (op.type === 'profile') return `${op.side} · ${op.depthMM}mm${allowanceDesc(op.allowanceMM)}${finishDesc(op)}`
+  if (op.type === 'profile') return `${op.side} · ${op.depthMM}mm${allowanceDesc(op.allowanceMM)}${finishDesc(op)}${op.side === 'centerline' || op.sharedLines ? '' : reliefDesc(op)}`
   if (op.type === 'pocket' && op.finishing && op.finishHalf) {
     const f = op.finishing
     const what = f.walls === false ? 'floor only' : `${f.floor ? 'floor, ' : ''}corners and walls${f.springPass ? ' + spring pass' : ''}`
-    return `pocket finish · ${f.stepoverPercent}% stepover · ${op.depthMM}mm · ${what}${allowanceDesc(op.allowanceMM)}`
+    return `pocket finish · ${f.stepoverPercent}% stepover · ${op.depthMM}mm · ${what}${allowanceDesc(op.allowanceMM)}${reliefDesc(op)}`
   }
-  if (op.type === 'pocket') return `pocket · ${op.stepoverPercent}% stepover · ${op.depthMM}mm${allowanceDesc(op.allowanceMM)}`
+  if (op.type === 'pocket') return `pocket · ${op.stepoverPercent}% stepover · ${op.depthMM}mm${allowanceDesc(op.allowanceMM)}${reliefDesc(op)}`
   if (op.type === 'drill') return `${op.drillMode} drill · ${op.depthMM}mm`
   if (op.type === 'surface') return `surface · ${op.stepoverPercent}% stepover · ${op.passAngleDeg}° · ${op.depthMM}mm`
   if (op.type === 'vcarve') return `vcarve · ${op.angleDeg}° · ${op.maxDepthMM}mm max${!op.clearPass && op.carveFinishMM ? ` · ${op.carveFinishMM}mm finishing pass` : ''}`
@@ -398,7 +405,7 @@ const TRAVEL_FEED_FACTOR = 2.5
 // verbatim — as do segments a generator marked `exact`, which it has already fitted at a
 // finer tolerance than this one: re-thinning them at 0.1 mm undid a profile's rounded
 // corners, merging a small corner arc back into the kink it was made to remove.
-function reconstructArcs(segments: MotionSegment[], fit: ArcFit = DEFAULT_ARC_FIT): MotionSegment[] {
+export function reconstructArcs(segments: MotionSegment[], fit: ArcFit = DEFAULT_ARC_FIT): MotionSegment[] {
   const eligible = (s: MotionSegment) =>
     !s.rapid && !s.travel && !s.arc && !s.exact && !s.toolChange && (s.feedScale ?? 1) === 1
   const out: MotionSegment[] = []
@@ -508,7 +515,7 @@ export function generateGcodeWithOps(
   const dialComment = (rpm: number): string => {
     const label = spindleDialLabel(spindleType, rpm, customDialRpm)
     // Setting first: the pendant shows the start of a line, and the dial is what to act on.
-    return label ? `${label[0].toUpperCase()}${label.slice(1)} - ${rpm} RPM - ${SPINDLE_INFO[spindleType].label}` : ''
+    return label ? `${label[0].toUpperCase()}${label.slice(1)} - ${rpm} RPM - ${spindleInfo(spindleType).label}` : ''
   }
 
   const doneOps = operations.filter(reachesProgram)

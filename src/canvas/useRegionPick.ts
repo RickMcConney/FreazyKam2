@@ -68,9 +68,13 @@ export function useRegionPick(getFlat: FlatOf, activeTool: string) {
       store.addPaths([{ id, name: 'Region', d: regionToD(region), visible: true, color: nextPathColor() }], { source: 'region' })
     }
     const { selectedIds } = usePathsStore.getState()
+    // A click on an area already picked takes it back out — with Shift from the rest, and
+    // without it, when it is all that is picked, leaving nothing: otherwise a picked area
+    // could not be clicked away, since every click inside it picked it again.
+    const picked = selectedIds.includes(id)
     usePathsStore.getState().setSelectedIds(additive
-      ? (selectedIds.includes(id) ? selectedIds : [...selectedIds, id])
-      : [id])
+      ? (picked ? selectedIds.filter((x) => x !== id) : [...selectedIds, id])
+      : picked && selectedIds.length === 1 ? [] : [id])
     setRegionPreviewD(null)
     return true
   }, [getRegionFinder, getFlat])

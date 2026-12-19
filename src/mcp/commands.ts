@@ -33,7 +33,8 @@ import { useTimelineStore } from '../timeline/timelineStore'
 import { getMultiBBox, type TransformStep } from '../canvas/selectionUtils'
 import { shapeParamsFromConfig, generateShapeD, generateShapeParts, SCALE_LOCKED_SHAPES, type ShapeParams, type ShapeToolConfig, type ShapeType } from '../shapes/shapeGenerators'
 import { placeShape } from '../shapes/placeShape'
-import type { Material } from '../store/workpieceStore'
+import { BUILTIN_MATERIALS, type Material } from '../store/workpieceStore'
+import { materialExists, useMaterialStore } from '../store/materialStore'
 import { batchOf } from '../store/toolpathStore'
 import { useFormDefaultsStore } from '../store/formDefaultsStore'
 import { seedStepDownMM } from '../cam/feeds'
@@ -372,8 +373,6 @@ export const commands: Record<string, Command> = {
 // step, regenerates the toolpaths it affects, and shows up in the Objects strip like
 // anything the user did.
 
-const MATERIALS: readonly Material[] = ['pine', 'cedar', 'basswood', 'oak', 'maple', 'walnut', 'cherry', 'mdf', 'plywood', 'hdpe', 'delrin', 'acrylic', 'aluminum', 'brass', 'other']
-
 /** The paths named by `ids`, all of them, or an error naming the ones that are not there. */
 function pathsById(ids: string[]): ImportedPath[] {
   const { paths } = usePathsStore.getState()
@@ -695,8 +694,9 @@ const editCommands: Record<string, Command> = {
       if (v !== undefined && v <= 0) throw new Error(`"${k}" must be more than 0.`)
     }
     const material = p.material
-    if (material !== undefined && !MATERIALS.includes(material as Material)) {
-      throw new Error(`"material" must be one of ${MATERIALS.join(', ')}.`)
+    if (material !== undefined && (typeof material !== 'string' || !materialExists(material))) {
+      const known = [...BUILTIN_MATERIALS, ...useMaterialStore.getState().custom.map(m => m.id)]
+      throw new Error(`"material" must be one of ${known.join(', ')}.`)
     }
     if (w !== undefined) wp.setWidth(w)
     if (h !== undefined) wp.setHeight(h)

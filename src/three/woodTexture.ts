@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Material } from '../store/workpieceStore'
+import type { BuiltinMaterial } from '../store/workpieceStore'
 import { MATERIAL_COLORS } from '../colors'
 import { mulberry32 } from '../util/num'
 
@@ -37,7 +37,7 @@ export const DEFAULT_TILE_MM = 128
 // 8 px/mm the old 128 mm mapping gave. That is the honest cost of correct
 // scale at 1K, and the fix if it reads soft is a higher-resolution source, not
 // a smaller tile.
-const TILE_MM: Partial<Record<Material, [number, number]>> = {
+const TILE_MM: Partial<Record<BuiltinMaterial, [number, number]>> = {
   pine:     [800, 800],    // ambientCG: 80 × 80 cm
   oak:      [1830, 1830],  // Poly Haven: 1830 mm
   walnut:   [2000, 1938],  // Poly Haven: 2000 mm, less the de-seamed strip (see README)
@@ -51,12 +51,12 @@ const TILE_MM: Partial<Record<Material, [number, number]>> = {
 }
 
 // Physical (u, v) extent in mm of one tile of this material's texture.
-export function woodTileMM(m: Material): [number, number] {
+export function woodTileMM(m: BuiltinMaterial): [number, number] {
   return TILE_MM[m] ?? [DEFAULT_TILE_MM, DEFAULT_TILE_MM]
 }
 
 // Photo texture per material; absent = procedural.
-const WOOD_FILES: Partial<Record<Material, string>> = {
+const WOOD_FILES: Partial<Record<BuiltinMaterial, string>> = {
   pine:     'pine.jpg',      // ambientCG Wood092
   cedar:    'cedar.jpg',     // ambientCG Wood030
   oak:      'oak.jpg',       // Poly Haven oak_veneer_01
@@ -85,7 +85,7 @@ const PROCEDURAL: Record<string, { kind: 'speckle' } | { kind: 'flat'; tone: num
 // Brushed aluminum and brass differ in color and reflectance, not in surface
 // structure — same abrasive, same lay — so one brushed-metal photo drives both,
 // and they come out as a matched pair in a way two unrelated photos never would.
-const TINTED: Partial<Record<Material, true>> = { aluminum: true, brass: true, basswood: true }
+const TINTED: Partial<Record<BuiltinMaterial, true>> = { aluminum: true, brass: true, basswood: true }
 
 let onTextureLoaded: (() => void) | null = null
 
@@ -147,8 +147,7 @@ function makeNoiseRows(
 // exactly on MATERIAL_COLORS — the same relationship the procedural tiles have,
 // which is what keeps a photo material and a procedural one looking related.
 // The tile is same-origin, so the canvas is never tainted.
-function tintToMaterial(img: HTMLImageElement, m: Material): HTMLCanvasElement {
-  const base = MATERIAL_COLORS[m].three
+function tintToMaterial(img: HTMLImageElement, base: number): HTMLCanvasElement {
   const br = (base >> 16) & 255
   const bg = (base >> 8) & 255
   const bb = base & 255
@@ -176,8 +175,7 @@ function tintToMaterial(img: HTMLImageElement, m: Material): HTMLCanvasElement {
 }
 
 // Small canvas tile: flat base color, or base color + procedural finish.
-function makeCanvas(m: Material, size: number, procedural: boolean): HTMLCanvasElement {
-  const base = MATERIAL_COLORS[m].three
+function makeCanvas(m: BuiltinMaterial, base: number, size: number, procedural: boolean): HTMLCanvasElement {
   const br = (base >> 16) & 255
   const bg = (base >> 8) & 255
   const bb = base & 255
@@ -221,27 +219,32 @@ function makeCanvas(m: Material, size: number, procedural: boolean): HTMLCanvasE
   return canvas
 }
 
-const cache = new Map<Material, THREE.Texture>()
+const cache = new Map<string, THREE.Texture>()
 
 // Session-cached (never disposed by consumers — shared across rebuilds).
-export function getWoodTexture(m: Material): THREE.Texture {
-  let tex = cache.get(m)
+// `color` (0xRRGGBB): a material's own colour over the texture's — the grain kept, recoloured
+// the way the brushed metals are. Cached per texture and colour.
+export function getWoodTexture(m: BuiltinMaterial, color?: number): THREE.Texture {
+  const key = color === undefined ? m : `${m}|${color}`
+  let tex = cache.get(key)
   if (tex) return tex
 
+  const base = color ?? MATERIAL_COLORS[m].three
+  const tint = color !== undefined || TINTED[m]
   const file = WOOD_FILES[m]
   // Photo textures start as a flat base-color tile so there's no black flash,
   // then the loaded image is swapped in place.
-  tex = new THREE.Texture(makeCanvas(m, file ? 8 : 256, !file))
+  tex = new THREE.Texture(makeCanvas(m, base, file ? 8 : 256, !file))
   tex.needsUpdate = true
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 8
-  cache.set(m, tex)
+  cache.set(key, tex)
 
   if (file) {
     const img = new Image()
     img.onload = () => {
-      tex!.image = TINTED[m] ? tintToMaterial(img, m) : img
+      tex!.image = tint ? tintToMaterial(img, base) : img
       // The GL texture was allocated at the placeholder's size (immutable
       // storage) — dispose so the next render reallocates at the image's size
       // instead of a failing texSubImage2D upload.

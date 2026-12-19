@@ -41,24 +41,24 @@ export function WeldForm({ onClose }: { onClose: () => void }) {
   return (
     <FormShell title="Weld" onClose={onClose}>
       {selPaths.length === 0 && (
-        <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1">
+        <p className="text-body text-warn flex items-center gap-1">
           <AlertCircle size={ICON.sm} /> Select the paths to join
         </p>
       )}
       <div>
-        <label htmlFor="weld-gap" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Max Gap</label>
+        <label htmlFor="weld-gap" className="block text-section uppercase text-tertiary mb-1">Max Gap</label>
         <LengthInput id="weld-gap" valueMM={maxGapMM} minMM={0.01} stepMM={0.1} onChangeMM={setMaxGapMM} />
-        <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">Ends this close are joined.</p>
+        <p className="text-label text-secondary mt-0.5">Ends this close are joined.</p>
       </div>
-      {count > 0 && <p className="text-body text-gray-700 dark:text-neutral-300">Makes {shapesText(count)}.</p>}
+      {count > 0 && <p className="text-body text-secondary">Makes {shapesText(count)}.</p>}
       {result.retraced > 0 && (
-        <p className="text-body text-gray-700 dark:text-neutral-300">Removes duplicate lines over {shapesText(result.retraced)}.</p>
+        <p className="text-body text-secondary">Removes duplicate lines over {shapesText(result.retraced)}.</p>
       )}
       {selPaths.length > 0 && !canWeld && left === 0 && (
-        <p className="text-body text-gray-700 dark:text-neutral-300">The selected paths are already closed.</p>
+        <p className="text-body text-secondary">The selected paths are already closed.</p>
       )}
       <FormNotice msg={left === 0 ? null : `${left} path${left === 1 ? '' : 's'} won't close.${result.nextGapMM !== null ? ` Next gap: ${fmtLen(result.nextGapMM, units, 2)}.` : ''}`} />
-      {error && <p className="text-body text-red-600 dark:text-red-400 flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}</p>}
+      {error && <p className="text-body text-danger flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}</p>}
       <GenerateBtn disabled={!canWeld} generating={false} onClick={handleApply} label="Weld Paths" />
       <PathListSection count={selPaths.length} toggle>
         {selPaths.map((p) => <PathChip key={p.id} path={p} />)}

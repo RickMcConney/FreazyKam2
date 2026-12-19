@@ -11,6 +11,7 @@ import { useToolStore, DEFAULT_TOOLS, type Tool } from '../store/toolStore'
 import { usePostProcessorStore, BUILTIN_PROFILES } from '../store/postProcessorStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useToolpathStore, type AnyOperation } from '../store/toolpathStore'
+import { spindleInfo } from '../store/spindle'
 
 const myTool = (id: string, name: string, dia = 4): Tool =>
   ({ id, name, type: 'endmill', diameterMM: dia, fluteCount: 2, rpm: 18000, xyFeedMmMin: 1000, zFeedMmMin: 300, maxDepthMM: 10 })
@@ -92,7 +93,7 @@ describe('restoring the machine settings', () => {
     useWorkpieceStore.setState({ maxFeedMmMin: 4321, spindleType: 'dewalt-compact', widthMM: 555 })
     const lines = planRestoreMachine()
     expect(lines).toContain(`Max feed: 4321 → ${factory.maxFeedMmMin} mm/min`)
-    expect(lines).toContain(`Spindle type: dewalt-compact → ${factory.spindleType}`)
+    expect(lines).toContain(`Spindle type: DeWalt DW6xx (DWP611) → ${spindleInfo(factory.spindleType).label}`)
     applyRestoreMachine()
     expect(useWorkpieceStore.getState()).toMatchObject({ maxFeedMmMin: factory.maxFeedMmMin, spindleType: factory.spindleType, widthMM: 555 })
   })

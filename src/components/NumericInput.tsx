@@ -179,7 +179,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
             type="button" tabIndex={-1} aria-label="Increase"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => bump(1)}
-            className="text-gray-600 dark:text-neutral-400 hover:text-blue-500 dark:hover:text-blue-400"
+            className="text-secondary hover:text-tint-select-fg"
           >
             <ChevronUp size={11} />
           </button>
@@ -187,7 +187,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
             type="button" tabIndex={-1} aria-label="Decrease"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => bump(-1)}
-            className="text-gray-600 dark:text-neutral-400 hover:text-blue-500 dark:hover:text-blue-400"
+            className="text-secondary hover:text-tint-select-fg"
           >
             <ChevronDown size={11} />
           </button>
@@ -205,7 +205,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
   return (
     <span title={title} className={`flex items-center gap-1 ${wrap}`}>
       {box}
-      <span className={`flex-shrink-0 text-label text-gray-600 dark:text-neutral-400 select-none ${unitCol ? UNIT_COL_W : ''}`}>{unit}</span>
+      <span className={`flex-shrink-0 text-label text-secondary select-none ${unitCol ? UNIT_COL_W : ''}`}>{unit}</span>
     </span>
   )
 }

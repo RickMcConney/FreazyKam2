@@ -309,7 +309,7 @@ export const TOOLS: ToolDef[] = [
     description: 'Change the stock size (mm) and/or material. Omitted fields stay as they are.',
     inputSchema: input({
       widthMM: num(undefined, { exclusiveMinimum: 0 }), heightMM: num(undefined, { exclusiveMinimum: 0 }),
-      thicknessMM: num(undefined, { exclusiveMinimum: 0 }), material: oneOf(MATERIALS),
+      thicknessMM: num(undefined, { exclusiveMinimum: 0 }), material: str('a built-in material (' + MATERIALS.join(', ') + ') or the id of one of the user\'s own materials'),
     }),
   },
   {

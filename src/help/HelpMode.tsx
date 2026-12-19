@@ -129,7 +129,7 @@ export function HelpMode() {
 
   if (!on || !hot) return null
   return (
-    <div className="fixed pointer-events-none z-[1000] rounded border-2 border-blue-500 bg-blue-500/10"
+    <div className="fixed pointer-events-none z-[1000] rounded border-2 border-tint-select-fg bg-inverse/10"
       style={{ left: hot.left, top: hot.top, width: hot.width, height: hot.height }} />
   )
 }
@@ -141,10 +141,10 @@ export function HelpModeBanner() {
   const on = useUIStore((s) => s.helpMode)
   if (!on) return null
   const leave = () => useUIStore.getState().setHelpMode(false)
-  const btn = 'flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 transition-colors'
+  const btn = 'flex items-center gap-1 px-2 py-0.5 rounded-full bg-panel/15 hover:bg-panel/25 transition-colors'
   return (
     <div data-help-ui
-      className="absolute top-2 left-1/2 -translate-x-1/2 z-[1001] flex items-center gap-2 bg-blue-600 text-white text-body pl-3 pr-1 py-1 rounded-full shadow-lg whitespace-nowrap">
+      className="absolute top-2 left-1/2 -translate-x-1/2 z-[1001] flex items-center gap-2 bg-inverse text-on-inverse text-body pl-3 pr-1 py-1 rounded-full shadow-lg whitespace-nowrap">
       <span>Help: click any button or panel to read about it</span>
       <button className={btn} onClick={() => { openHelp(HELP_HOME); leave() }}>
         <BookOpen size={ICON.sm} /> Help home

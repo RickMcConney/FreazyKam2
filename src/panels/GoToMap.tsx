@@ -17,7 +17,7 @@ import { stockRectInWork } from '../machine/stockMap'
 import { workToMap } from '../machine/mapRotation'
 import { useWorkpieceStore, lenValue, MM_PER_INCH } from '../store/workpieceStore'
 import { useUIStore } from '../store/uiStore'
-import { MATERIAL_COLORS } from '../colors'
+import { useMaterialColors } from '../store/materialStore'
 
 // A 1-2-5 grid step giving roughly ten lines across the larger side, in the
 // display unit so an inch user gets an inch grid.
@@ -48,7 +48,7 @@ export default function GoToMap({ enabled, onStockBox }: Props) {
   // The stock in its material's colour, as the canvas draws it — the amber this
   // replaced read as a warning on a tab where amber and red mean Hold and Alarm.
   const darkMode = useUIStore((s) => s.darkMode)
-  const stockFill = MATERIAL_COLORS[material][darkMode ? 'dark' : 'light']
+  const stockFill = useMaterialColors(material)[darkMode ? 'dark' : 'light']
   const svgRef = useRef<SVGSVGElement>(null)
   const groupRef = useRef<SVGGElement>(null)
   const stockRef = useRef<SVGRectElement>(null)
@@ -162,60 +162,60 @@ export default function GoToMap({ enabled, onStockBox }: Props) {
       >
         <g ref={groupRef} transform={`rotate(${rotation}) scale(1,-1)`}>
           <rect ref={stockRef} x={stock.minX} y={stock.minY} width={widthMM} height={heightMM}
-            fill={stockFill} className="stroke-black/40 dark:stroke-white/40" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+            fill={stockFill} className="stroke-primary/40" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
           {gridLines.xs.map((x) => (
             <line key={`x${x}`} x1={x} x2={x} y1={stock.minY} y2={stock.maxY}
-              className="stroke-black/15 dark:stroke-white/15" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              className="stroke-primary/15" strokeWidth={1} vectorEffect="non-scaling-stroke" />
           ))}
           {gridLines.ys.map((y) => (
             <line key={`y${y}`} y1={y} y2={y} x1={stock.minX} x2={stock.maxX}
-              className="stroke-black/15 dark:stroke-white/15" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              className="stroke-primary/15" strokeWidth={1} vectorEffect="non-scaling-stroke" />
           ))}
           {jobPolys.map((pts, i) => (
             <polyline key={`j${i}`} points={pts} fill="none" strokeLinejoin="round"
-              className="stroke-blue-600 dark:stroke-sky-400" strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
+              className="stroke-info" strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
           ))}
           {/* Work zero: X axis red, Y axis green, as on the canvas. */}
           <line x1={0} y1={0} x2={r * 4} y2={0} className="stroke-red-600" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-          <line x1={0} y1={0} x2={0} y2={r * 4} className="stroke-green-600" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <line x1={0} y1={0} x2={0} y2={r * 4} className="stroke-ok" strokeWidth={2} vectorEffect="non-scaling-stroke" />
           {target && (
-            <g className="stroke-blue-600 dark:stroke-blue-400" strokeWidth={1.5} vectorEffect="non-scaling-stroke">
+            <g className="stroke-info" strokeWidth={1.5} vectorEffect="non-scaling-stroke">
               <circle cx={target.x} cy={target.y} r={r} fill="none" vectorEffect="non-scaling-stroke" />
               <line x1={wpos[0]} y1={wpos[1]} x2={target.x} y2={target.y} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
             </g>
           )}
           {showTool && (
-            <g className="stroke-blue-600 dark:stroke-sky-400" strokeWidth={2} vectorEffect="non-scaling-stroke">
-              <circle cx={wpos[0]} cy={wpos[1]} r={r * 0.8} className="fill-blue-600/25 dark:fill-sky-400/25" vectorEffect="non-scaling-stroke" />
+            <g className="stroke-info" strokeWidth={2} vectorEffect="non-scaling-stroke">
+              <circle cx={wpos[0]} cy={wpos[1]} r={r * 0.8} className="fill-info/25" vectorEffect="non-scaling-stroke" />
               <line x1={wpos[0] - r * 1.6} x2={wpos[0] + r * 1.6} y1={wpos[1]} y2={wpos[1]} vectorEffect="non-scaling-stroke" />
               <line y1={wpos[1] - r * 1.6} y2={wpos[1] + r * 1.6} x1={wpos[0]} x2={wpos[0]} vectorEffect="non-scaling-stroke" />
             </g>
           )}
         </g>
       </svg>
-      <div className="absolute top-1 left-2 text-xs tabular-nums text-gray-600 dark:text-neutral-400 pointer-events-none">
+      <div className="absolute top-1 left-2 text-xs tabular-nums text-secondary pointer-events-none">
         {hover ? `X ${fmt(hover.x)}  Y ${fmt(hover.y)} ${units}` : `Grid ${String(Number(lenValue(step, units, 1)))} ${units}`}
       </div>
       {job && (
         <div className="absolute top-1 right-2 text-xs text-right pointer-events-none">
-          <div className="text-blue-700 dark:text-sky-400 font-mono">{job.name}</div>
+          <div className="text-tint-select-fg font-mono">{job.name}</div>
           {jb && (
-            <div className="tabular-nums text-gray-600 dark:text-neutral-400">
+            <div className="tabular-nums text-secondary">
               X {fmt(jb.minX)}…{fmt(jb.maxX)}  Y {fmt(jb.minY)}…{fmt(jb.maxY)} {units}
             </div>
           )}
-          {offStock && <div className="text-amber-700 dark:text-amber-400">Runs off the stock</div>}
+          {offStock && <div className="text-warn">Runs off the stock</div>}
         </div>
       )}
       {!job && (
         // The design is never drawn here (it is not on the machine until sent and loaded),
         // so the corner says what IS shown: nothing yet.
-        <div className="absolute top-1 right-2 text-xs text-right pointer-events-none text-gray-500 dark:text-neutral-500">
+        <div className="absolute top-1 right-2 text-xs text-right pointer-events-none text-tertiary">
           No job loaded
         </div>
       )}
       {reason && (
-        <div className="absolute bottom-1 left-2 text-xs text-amber-700 dark:text-amber-400 pointer-events-none">{reason}</div>
+        <div className="absolute bottom-1 left-2 text-xs text-warn pointer-events-none">{reason}</div>
       )}
     </div>
   )

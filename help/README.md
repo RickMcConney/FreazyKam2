@@ -78,6 +78,7 @@ Short steps for one task.
 - [Add holding tabs](how-to/add-holding-tabs.md)
 - [Hold parts on a tightly nested sheet](how-to/hold-a-nested-sheet.md)
 - [Clear a pocket](how-to/clear-a-pocket.md)
+- [Cut dogbone corners with a toolpath](how-to/cut-dogbone-corners.md)
 - [Cut with loops (Trochoidal)](how-to/cut-with-loops.md)
 - [Cut a slot](how-to/cut-a-slot.md)
 - [Drill holes](how-to/drill-holes.md)

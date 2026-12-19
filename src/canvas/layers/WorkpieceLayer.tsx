@@ -4,7 +4,7 @@ import { Group, Rect } from 'react-konva'
 import type { Viewport } from '../viewport'
 import { useWorkpieceStore, type OriginPosition } from '../../store/workpieceStore'
 import { useUIStore } from '../../store/uiStore'
-import { MATERIAL_COLORS } from '../../colors'
+import { canvasTheme } from '../../theme'
 import { cellKey, cellOffset } from '../../cam/sheets'
 import { useActiveSheet } from '../useSheets'
 
@@ -34,10 +34,13 @@ interface Props {
 }
 
 export const WorkpieceLayer = memo(function WorkpieceLayer({ viewport }: Props) {
-  const { widthMM, heightMM, material } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, material: s.material })))
+  const { widthMM, heightMM } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM })))
   const { scale } = viewport
   const darkMode = useUIStore((s) => s.darkMode)
-  const fill = MATERIAL_COLORS[material][darkMode ? 'dark' : 'light']
+  // The stock as the design draws it: a warm fill and a thin edge (material/stock-*), the
+  // same for every material — the material is named in the label over it (SheetLabelLayer)
+  // and coloured in the 3D view.
+  const { fill, edge } = canvasTheme(darkMode).workpiece
   // MORE SHEETS, when a nest spread the parts over several (cam/sheets): each the stock's
   // size, in a grid beside and below it — numbered by SheetLabelLayer, above the drawing.
   // The one the simulator and machine panel are on is drawn like the stock; the others
@@ -56,11 +59,11 @@ export const WorkpieceLayer = memo(function WorkpieceLayer({ viewport }: Props) 
             <Rect
               x={x} y={y}
               width={widthMM} height={heightMM}
-              stroke={fill}
-              strokeWidth={(k === active ? 4 : 2) / scale}
+              stroke={edge}
+              strokeWidth={(k === active ? 1.5 : 1) / scale}
               opacity={k === active ? 1 : 0.55}
               perfectDrawEnabled={false}
-              fill="transparent"
+              fill={fill}
             />
           </Group>
         )

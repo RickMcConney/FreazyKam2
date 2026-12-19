@@ -16,6 +16,8 @@ export interface CarveState {
   at: number
   topZ: Float32Array
   damage: Uint8Array | null
+  /** The chip load each sample was cut at (HeatMark), when the view keeps one. */
+  heat?: Uint8Array | null
   /** One of the states in between, which make way for each other. */
   between?: boolean
 }
@@ -61,13 +63,13 @@ export class CarveCheckpoints {
     return false
   }
 
-  save(at: number, topZ: Float32Array, damage: Uint8Array | null): void {
+  save(at: number, topZ: Float32Array, damage: Uint8Array | null, heat: Uint8Array | null = null): void {
     this.sinceMs = 0
     const between = !this.wanted.delete(at)
     let i = this.states.length
     while (i > 0 && this.states[i - 1].at > at) i--
     if (this.states[i - 1]?.at === at) return
-    this.states.splice(i, 0, { at, topZ: topZ.slice(), damage: damage ? damage.slice() : null, between })
+    this.states.splice(i, 0, { at, topZ: topZ.slice(), damage: damage ? damage.slice() : null, heat: heat ? heat.slice() : null, between })
   }
 
   /** The furthest state with nothing at or past segment `segIdx` cut, or null. */

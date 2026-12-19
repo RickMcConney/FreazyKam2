@@ -70,7 +70,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
 
   return (
     <FormShell title={editOp ? 'Edit Surface' : 'New Surface'} onClose={onClose}>
-      <div className="text-label text-gray-600 dark:text-neutral-400 bg-gray-50 dark:bg-neutral-900 rounded px-2 py-1.5">
+      <div className="text-label text-secondary bg-raised rounded px-2 py-1.5">
         Covers stock: {fmtLen(widthMM, units)} × {fmtLen(heightMM, units)}
       </div>
       <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)} maxDepthMM={selectedTool?.maxDepthMM} />
@@ -86,14 +86,14 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
         <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)}
           autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
         <div>
-          <label htmlFor="surface-angle" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">
-            Angle <span className="text-gray-500 dark:text-neutral-400 normal-case">{form.passAngleDeg}°</span>
+          <label htmlFor="surface-angle" className="block text-section uppercase text-tertiary mb-1">
+            Angle <span className="text-tertiary normal-case">{form.passAngleDeg}°</span>
           </label>
           <input id="surface-angle"
             type="range" min={0} max={180} step={5}
             value={form.passAngleDeg}
             onChange={(e) => up('passAngleDeg', parseInt(e.target.value))}
-            className="w-full accent-blue-500"
+            className="w-full accent-tint-select-fg"
           />
         </div>
       </ToolSection>

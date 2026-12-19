@@ -88,7 +88,7 @@ export function useNudge({ modeRef, setLiveTransform, setFollowTransforms, setSn
       // and a guide line it would jump over on the way is a STOP. Measured off the
       // stock rather than off where the press started, a stop on a guide does not
       // shift the presses after it, and neither does the commit resetting dx to 0.
-      // Snap off (S), a press is a plain step and goes straight through.
+      // Snap off (G), a press is a plain step and goes straight through.
       const stepAxis = (axis: 0 | 1, cur: number): number => {
         const d = dir[axis]
         if (d === 0 || !b || !useUIStore.getState().snapEnabled) return cur + d * stepMM

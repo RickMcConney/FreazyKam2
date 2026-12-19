@@ -26,16 +26,16 @@ export function worstTone(lines: ReadoutLine[]): Tone {
 }
 
 export const TONE_CLASS: Record<Tone, string> = {
-  plain: 'text-gray-600 dark:text-neutral-300',
-  note: 'text-blue-500 dark:text-blue-400',
+  plain: 'text-secondary',
+  note: 'text-tint-select-fg',
   warn: 'text-yellow-600 dark:text-yellow-500',
-  error: 'text-red-600 dark:text-red-400 font-medium',
+  error: 'text-danger font-medium',
 }
 
 /** The info button's own colour, matching the worst line it stands for. */
 export const TONE_BTN: Record<Tone, string> = {
-  plain: 'border-gray-400/40 text-gray-600 dark:text-neutral-300 hover:bg-gray-400/10',
-  note: 'border-blue-500/40 text-blue-500 dark:text-blue-400 hover:bg-blue-500/10',
+  plain: 'border-strong/40 text-secondary hover:bg-hover/10',
+  note: 'border-tint-select-fg/40 text-tint-select-fg hover:bg-inverse/10',
   warn: 'border-yellow-500/50 text-yellow-600 dark:text-yellow-500 hover:bg-yellow-500/10',
-  error: 'border-red-500/60 text-red-600 dark:text-red-400 font-medium hover:bg-red-500/10',
+  error: 'border-red-500/60 text-danger font-medium hover:bg-danger/10',
 }

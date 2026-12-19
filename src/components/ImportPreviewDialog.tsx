@@ -32,28 +32,28 @@ export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
   }
 
   const list = (names: string[]) => (
-    <ul className="mt-1 mb-2 ml-4 list-disc text-gray-700 dark:text-neutral-300 max-h-32 overflow-y-auto">
+    <ul className="mt-1 mb-2 ml-4 list-disc text-secondary max-h-32 overflow-y-auto">
       {names.map((n) => <li key={n}>{n}</li>)}
     </ul>
   )
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-white dark:bg-neutral-800 rounded-lg shadow-2xl border border-gray-200 dark:border-neutral-700 w-[420px] flex flex-col"
+      <div className="bg-panel rounded-lg shadow-2xl border border-subtle w-[420px] flex flex-col"
         onClick={(e) => e.stopPropagation()}>
-        <div className="px-5 py-3 border-b border-gray-200 dark:border-neutral-700">
-          <h2 className="text-base font-semibold text-gray-900 dark:text-neutral-100">
+        <div className="px-5 py-3 border-b border-subtle">
+          <h2 className="text-base font-semibold text-primary">
             {adds ? `Import ${plural(adds)}?` : `Nothing new to import`}
           </h2>
         </div>
 
-        <div className="px-5 py-4 text-sm text-gray-600 dark:text-neutral-400">
+        <div className="px-5 py-4 text-body text-secondary">
           {plan.added.length > 0 && (<>
-            <p>About to add <span className="font-medium text-gray-900 dark:text-neutral-100">{plural(plan.added.length)}</span> you don't have:</p>
+            <p>About to add <span className="font-medium text-primary">{plural(plan.added.length)}</span> you don't have:</p>
             {list(plan.added)}
           </>)}
           {plan.copied.length > 0 && (<>
-            <p><span className="font-medium text-gray-900 dark:text-neutral-100">{plural(plan.copied.length)}</span> share a name with one of yours but differ, so {plan.copied.length === 1 ? 'it comes' : 'they come'} in beside {plan.copied.length === 1 ? 'it' : 'them'} as a copy — yours {plan.copied.length === 1 ? 'is' : 'are'} not changed:</p>
+            <p><span className="font-medium text-primary">{plural(plan.copied.length)}</span> share a name with one of yours but differ, so {plan.copied.length === 1 ? 'it comes' : 'they come'} in beside {plan.copied.length === 1 ? 'it' : 'them'} as a copy — yours {plan.copied.length === 1 ? 'is' : 'are'} not changed:</p>
             {list(plan.copied)}
           </>)}
           {plan.same > 0 && (
@@ -63,14 +63,14 @@ export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
           {adds > 0 && <p className="mt-2 text-xs">({planSummary(plan)})</p>}
         </div>
 
-        <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-200 dark:border-neutral-700">
+        <div className="flex justify-end gap-2 px-5 py-3 border-t border-subtle">
           <button onClick={onClose} autoFocus={!adds}
-            className="px-3 py-1.5 text-sm rounded text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700 transition-colors">
+            className="px-3 py-1.5 text-body rounded text-secondary hover:bg-hover transition-colors">
             {adds ? 'Cancel' : 'Close'}
           </button>
           {adds > 0 && (
             <button onClick={doImport} autoFocus
-              className="px-3 py-1.5 text-sm rounded bg-blue-600 hover:bg-blue-700 text-white transition-colors">
+              className="px-3 py-1.5 text-body rounded bg-inverse hover:bg-inverse text-on-inverse transition-colors">
               OK
             </button>
           )}

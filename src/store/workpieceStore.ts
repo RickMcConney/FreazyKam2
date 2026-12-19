@@ -4,7 +4,7 @@ import type { MotionLimits } from '../sim/motionPlanner'
 import { nextMachineXDir, turnedOrigin, type MachineXDir } from '../cam/machineFrame'
 import { useTimelineStore } from '../timeline/timelineStore'
 import type { WorkpieceEventChanges } from '../timeline/events'
-import { DEFAULT_CUSTOM_DIAL_RPM, normalizeCustomDial, spindleDialRange, clampToChartedRange, type SpindleType } from './spindle'
+import { DEFAULT_CUSTOM_DIAL_RPM, normalizeCustomDial, spindleRpmRange, clampToChartedRange, type SpindleType } from './spindle'
 import { normalizeDoubleSided, type DoubleSided } from '../cam/doubleSided'
 import { normalizeTiling, type Tiling } from '../cam/tiling'
 import { normalizeBridges, type BridgeSet } from '../cam/bridges'
@@ -29,9 +29,16 @@ export function zDatumOffsetMM(zOrigin: ZOrigin, thicknessMM: number): number {
   return zOrigin === 'bottom' ? thicknessMM : 0
 }
 
-export type Material =
+/** The materials FreazyKam comes with. Their numbers can be edited in the Material library
+ *  (store/materialStore.ts keeps the edits), but they are always there. */
+export type BuiltinMaterial =
   | 'pine' | 'cedar' | 'basswood' | 'oak' | 'maple' | 'walnut' | 'cherry'
   | 'mdf' | 'plywood' | 'hdpe' | 'delrin' | 'acrylic' | 'aluminum' | 'brass' | 'other'
+
+/** The stock's material: a built-in one by its name, or one of the user's own by its id
+ *  (store/materialStore.ts). Read its numbers with `materialInfo`, never by indexing
+ *  MATERIAL_INFO, which holds only the built-ins as they ship. */
+export type Material = BuiltinMaterial | (string & {})
 
 // What a material does with heat and a thin chip — the one thing a single hardness
 // number could not say. A wood tolerates a light chip (it burns, slowly); a plastic
@@ -45,6 +52,13 @@ export interface MaterialInfo {
   hardness: number
   chipLoadMM: number
   maxSurfaceSpeedMMin?: number
+  /** The TEXTURE a material is drawn with: the built-in whose grain or finish the 3D view
+   *  shows, and whose colour it has unless `color` says otherwise. Absent: a built-in looks
+   *  like itself, a user's own material like Other. */
+  look?: BuiltinMaterial
+  /** Its own COLOUR, '#rrggbb', over the texture's: black MDF, a dyed plywood, red acrylic.
+   *  Absent: the texture's own colour. Drawing only — it never changes how it is cut. */
+  color?: string
 }
 
 // Single source of truth for the materials list and the numbers auto feeds &
@@ -81,7 +95,7 @@ export interface MaterialInfo {
 // 18,000 rpm on a 1/4" bit, so it is capped at 360 m/min. A Vc ceiling does NOT
 // stop a plastic melting on its own — a thin chip at any rpm does that — which is
 // why the chip load above is the number that matters for them.
-export const MATERIAL_INFO: Record<Material, MaterialInfo> = {
+export const MATERIAL_INFO: Record<BuiltinMaterial, MaterialInfo> = {
   pine: { label: 'Pine', kind: 'wood', hardness: 0.6, chipLoadMM: 0.15 },
   cedar: { label: 'Cedar', kind: 'wood', hardness: 0.5, chipLoadMM: 0.15 },
   basswood: { label: 'Basswood', kind: 'wood', hardness: 0.65, chipLoadMM: 0.15 }, // soft and even-grained; carving and model stock
@@ -98,6 +112,9 @@ export const MATERIAL_INFO: Record<Material, MaterialInfo> = {
   brass: { label: 'Brass', kind: 'metal', hardness: 2.8, chipLoadMM: 0.04, maxSurfaceSpeedMMin: 100 }, // leaded C360; dry carbide range 100–150
   other: { label: 'Other', kind: 'wood', hardness: 1.0, chipLoadMM: 0.10 },
 }
+
+export const BUILTIN_MATERIALS = Object.keys(MATERIAL_INFO) as BuiltinMaterial[]
+export const isBuiltinMaterial = (m: string): m is BuiltinMaterial => m in MATERIAL_INFO
 
 export const MM_PER_INCH = 25.4
 
@@ -379,7 +396,7 @@ export function mergePersistedWorkpiece<S extends WorkpieceState>(persisted: unk
 }
 
 function dialRangeOf(t: SpindleType, customDialRpm: number[]): Partial<WorkpieceState> {
-  const range = spindleDialRange(t, customDialRpm)
+  const range = spindleRpmRange(t, customDialRpm)
   return range ? { minSpindleRpm: range.min, maxSpindleRpm: range.max } : {}
 }
 

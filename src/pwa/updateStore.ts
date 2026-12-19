@@ -30,7 +30,7 @@ export function startAppUpdates() {
     onOfflineReady: () => useUIStore.getState().showStatus('FreazyKam can now open without internet'),
   })
   useAppUpdate.setState({ apply: () => { updater.apply() } })
-  navigator.serviceWorker.register('/sw.js', { scope: '/app/' })
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: `${import.meta.env.BASE_URL}app/` })
     .then((registration) => {
       updater.attach(registration)
       setInterval(() => updater.check(), CHECK_EVERY_MS)

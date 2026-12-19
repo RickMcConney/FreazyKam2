@@ -9,8 +9,11 @@
 // (settingsMerge.ts — nothing of theirs is overwritten), the rest REPLACE and start
 // unticked. The pure half lives in settingsMerge.ts.
 
+import { materialExists, materialLibrarySection, planMaterialMerge, useMaterialStore } from '../store/materialStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
-import { normalizeCustomDial, clampToChartedRange } from '../store/spindle'
+import { normalizeCustomDial, clampToChartedRange, isBuiltinSpindle, spindleInfo } from '../store/spindle'
+import { librarySpindle, planSpindleMerge, useSpindleStore } from '../store/spindleStore'
+import { migrateCustomSpindle } from '../store/spindleMigrate'
 import { useToolStore, DEFAULT_TOOLS, MY_TOOLS, folderOf, withFolder, withRatedChip, type Tool } from '../store/toolStore'
 import { usePostProcessorStore, BUILTIN_PROFILES, type PostProcessorProfile } from '../store/postProcessorStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -54,6 +57,8 @@ export function buildSettings(): string {
   return fileOf({
     tools: useToolStore.getState().tools,
     postProcessors: { profiles, activeId },
+    materials: materialLibrarySection(),
+    spindles: useSpindleStore.getState().spindles,
     machine: pick(useWorkpieceStore.getState(), MACHINE_KEYS),
     stock: pick(useWorkpieceStore.getState(), STOCK_KEYS),
     formDefaults: useFormDefaultsStore.getState().defaults,
@@ -169,10 +174,16 @@ export function planSummary(r: { added: string[]; copied: string[]; same: number
   ].filter(Boolean).join(', ') || 'nothing in it'
 }
 
+function libraryPlan(file: SettingsFile, key: 'tools' | 'postProcessors' | 'materials' | 'spindles') {
+  return key === 'materials' ? planMaterialMerge(file.sections.materials)
+    : key === 'spindles' ? planSpindleMerge(file.sections.spindles)
+      : planMerge(file, key)
+}
+
 /** What each section of `file` holds, as the import dialog lists it. */
 export function describeSection(file: SettingsFile, key: SectionKey): string {
-  if (key !== 'tools' && key !== 'postProcessors') return ''
-  const r = planMerge(file, key)
+  if (key !== 'tools' && key !== 'postProcessors' && key !== 'materials' && key !== 'spindles') return ''
+  const r = libraryPlan(file, key)
   const adds = r.added.length + r.copied.length
   // Always both counts, the to-add one even at 0: "13 already in yours · 0 to add" is
   // the answer to "will this give me two of everything?", which is the question asked.
@@ -193,8 +204,8 @@ export function describeReplace(file: SettingsFile, key: 'tools' | 'postProcesso
 }
 
 /** Whether importing this merge section would add anything at all. */
-export function sectionAddsAnything(file: SettingsFile, key: 'tools' | 'postProcessors'): boolean {
-  const r = planMerge(file, key)
+export function sectionAddsAnything(file: SettingsFile, key: 'tools' | 'postProcessors' | 'materials' | 'spindles'): boolean {
+  const r = libraryPlan(file, key)
   return r.added.length + r.copied.length > 0
 }
 
@@ -321,7 +332,8 @@ export function planRestoreMachine(): string[] {
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
   return MACHINE_KEYS.filter((k) => !same(now[k], factory[k])).map((k) => {
     const [label, unit] = MACHINE_LABELS[k]
-    return `${label}: ${show(now[k])} → ${show(factory[k])}${unit ? ` ${unit}` : ''}`
+    const val = (v: unknown) => (k === 'spindleType' && typeof v === 'string' ? spindleInfo(v).label : show(v))
+    return `${label}: ${val(now[k])} → ${val(factory[k])}${unit ? ` ${unit}` : ''}`
   })
 }
 
@@ -372,14 +384,30 @@ export function applySettings(file: SettingsFile, keys: SectionKey[], modes: Par
         merged('Post-processors', r)
         break
       }
+      case 'materials': {
+        const r = planMaterialMerge(s.materials)
+        useMaterialStore.setState({ overrides: r.overrides, custom: r.custom })
+        merged('Materials', r)
+        break
+      }
+      case 'spindles': {
+        const r = planSpindleMerge(s.spindles)
+        useSpindleStore.setState({ spindles: r.spindles })
+        merged('Spindles', r)
+        break
+      }
       case 'machine':
         {
           const v = pickKnown(pick(useWorkpieceStore.getState(), MACHINE_KEYS), s.machine)
+          // A spindle of a library this browser does not have (its section left out): keep
+          // the one in use rather than name one that is not here.
+          if (typeof v.spindleType === 'string' && !isBuiltinSpindle(v.spindleType) && !librarySpindle(v.spindleType)) delete v.spindleType
           // pickKnown checks it is an array, not that it holds six speeds.
           if ('customDialRpm' in v) v.customDialRpm = normalizeCustomDial(v.customDialRpm)
           useWorkpieceStore.setState(v)
           const w = useWorkpieceStore.getState()
           useWorkpieceStore.setState(clampToChartedRange(w.spindleType, w.minSpindleRpm, w.maxSpindleRpm))
+          migrateCustomSpindle()
         }
         out.push('Machine settings replaced')
         break
@@ -394,7 +422,8 @@ export function applySettings(file: SettingsFile, keys: SectionKey[], modes: Par
         if (v.units !== undefined) ws.setUnits(v.units)
         if (v.origin !== undefined) ws.setOrigin(v.origin)
         if (v.zOrigin !== undefined) ws.setZOrigin(v.zOrigin)
-        if (v.material !== undefined) ws.setMaterial(v.material)
+        // Only a material this library has: the materials section, if ticked, came in first.
+        if (v.material !== undefined && materialExists(v.material)) ws.setMaterial(v.material)
         if (v.safeHeightMM !== undefined) ws.setSafeHeight(v.safeHeightMM)
         out.push('Stock defaults replaced')
         break

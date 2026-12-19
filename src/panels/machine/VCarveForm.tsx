@@ -188,10 +188,10 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
   // read off the bit's own profile, so a taper's ball tip counts.
   const vFloorStepField = () => (
     <div>
-      <label htmlFor="vcarve-vfloor-step" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">V-bit Stepover</label>
+      <label htmlFor="vcarve-vfloor-step" className="block text-section uppercase text-tertiary mb-1">V-bit Stepover</label>
       <LengthInput id="vcarve-vfloor-step" valueMM={form.vFloorStepMM} minMM={V_FLOOR_STEP_MIN_MM} maxMM={V_FLOOR_STEP_MAX_MM} stepMM={0.05}
         onChangeMM={(v) => up('vFloorStepMM', v)} />
-      <p className="text-label text-gray-600 dark:text-neutral-400 mt-0.5">
+      <p className="text-label text-secondary mt-0.5">
         Leaves ridges {fmtLen(selectedTool ? toolProfileHeightMM(selectedTool, form.vFloorStepMM / 2) : 0, units, 2)} high. Wider is faster but rougher.
       </p>
     </div>
@@ -263,18 +263,18 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
           always in view; its settings fold down to a list of their values (ToolSection),
           explanations inside, warnings outside. */}
       <div>
-        <label htmlFor="vcarve-max-depth" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Max Depth</label>
+        <label htmlFor="vcarve-max-depth" className="block text-section uppercase text-tertiary mb-1">Max Depth</label>
         <LengthInput id="vcarve-max-depth" valueMM={form.maxDepthMM} minMM={0.1} stepMM={0.5}
           onChangeMM={(v) => up('maxDepthMM', v)} />
         {/* Reach from stock top: starting on a pocket floor adds that much to the total. */}
         {selectedTool && form.maxDepthMM - startZ.zMM > selectedTool.maxDepthMM && (
-          <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+          <p className="text-label text-warn flex items-center gap-1 mt-0.5">
             <AlertCircle size={10} className="shrink-0" />
             Exceeds tool Max Z ({fmtLen(selectedTool.maxDepthMM, units)})
           </p>
         )}
         {tooDeepForCone && (
-          <p className="text-label text-amber-600 dark:text-amber-500 flex items-center gap-1 mt-0.5">
+          <p className="text-label text-warn flex items-center gap-1 mt-0.5">
             <AlertCircle size={10} className="shrink-0" />
             Too deep for this bit. Use {fmtLen(coneDepthMM, units, 2)} or less.
           </p>
@@ -285,7 +285,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
         picker={<>
           <ToolPicker id="vcarve-tool" tools={vbits} value={form.toolId} onChange={handleToolChange} />
           {(!selectedTool || !isVCutter(selectedTool)) && (
-            <p className="text-label text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-0.5">
+            <p className="text-label text-warn flex items-center gap-1 mt-0.5">
               <AlertCircle size={ICON.xs} /> V-Carve requires a V-bit or taper tool.
             </p>
           )}

@@ -119,12 +119,12 @@ export function AlongPathForm({ onClose, editCtx }: { onClose: () => void; editC
   return (
     <FormShell title={editing ? 'Edit Text Along Path' : 'Text Along Path'} onClose={onClose}>
       {missing && (
-        <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1">
+        <p className="text-body text-warn flex items-center gap-1">
           <AlertCircle size={ICON.sm} /> {missing}
         </p>
       )}
       <div>
-        <label className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Letters</label>
+        <label className="block text-section uppercase text-tertiary mb-1">Letters</label>
         <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Letters">
           {([['out', closed ? 'Outside' : 'Above'], ['on', 'On Line'], ['in', closed ? 'Inside' : 'Below']] as [AlongSide, string][]).map(([v, label]) => (
             <Choice key={v} on={f.side === v} label={label} onClick={() => up('side', v)}>
@@ -135,14 +135,14 @@ export function AlongPathForm({ onClose, editCtx }: { onClose: () => void; editC
       </div>
       <div>
         <div className="flex items-baseline justify-between mb-1">
-          <label htmlFor="along-at" className="text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider">Position</label>
-          <span className="text-label text-gray-600 dark:text-neutral-400">
+          <label htmlFor="along-at" className="text-section uppercase text-tertiary">Position</label>
+          <span className="text-label text-secondary">
             {closed ? roundName(f.at) : `${Math.round(f.at * 100)}%`}
           </span>
         </div>
         <input id="along-at" type="range" min={0} max={1} step={0.005} value={f.at}
-          onChange={(e) => up('at', Number(e.target.value))} className="w-full accent-blue-500" />
-        <div className="flex justify-between text-label text-gray-600 dark:text-neutral-400">
+          onChange={(e) => up('at', Number(e.target.value))} className="w-full accent-tint-select-fg" />
+        <div className="flex justify-between text-label text-secondary">
           {closed
             ? <><span>bottom</span><span>left</span><span>top</span><span>right</span><span>bottom</span></>
             : <><span>start</span><span>end</span></>}
@@ -150,24 +150,24 @@ export function AlongPathForm({ onClose, editCtx }: { onClose: () => void; editC
       </div>
       <div className="flex items-center gap-2">
         <input type="checkbox" id="along-rotate" checked={f.rotate}
-          onChange={(e) => up('rotate', e.target.checked)} className="accent-blue-500" />
-        <label htmlFor="along-rotate" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer">
-          Rotate letters <span className="text-gray-600 dark:text-neutral-400">(turn each with the path)</span>
+          onChange={(e) => up('rotate', e.target.checked)} className="accent-tint-select-fg" />
+        <label htmlFor="along-rotate" className="text-body text-secondary cursor-pointer">
+          Rotate letters <span className="text-secondary">(turn each with the path)</span>
         </label>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="along-spacing" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Letter Spacing</label>
+          <label htmlFor="along-spacing" className="block text-section uppercase text-tertiary mb-1">Letter Spacing</label>
           <LengthInput id="along-spacing" valueMM={f.spacingMM} minMM={-50} maxMM={200} stepMM={0.5} onChangeMM={(v) => up('spacingMM', v)} />
         </div>
         <div>
-          <label htmlFor="along-gap" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Gap From Line</label>
+          <label htmlFor="along-gap" className="block text-section uppercase text-tertiary mb-1">Gap From Line</label>
           <LengthInput id="along-gap" valueMM={f.gapMM} minMM={-50} maxMM={200} stepMM={0.5} onChangeMM={(v) => up('gapMM', v)} />
         </div>
       </div>
       <GenerateBtn disabled={!result || !text || !guide} generating={false} onClick={handleApply} label={editing ? "Update" : "Apply"} />
       {def && !swapping && (
-        <p className="text-label text-gray-600 dark:text-neutral-400">
+        <p className="text-label text-secondary">
           Select another path on the canvas to lay the text along it instead.
         </p>
       )}
@@ -184,8 +184,8 @@ function Choice({ on, label, onClick, children }: { on: boolean; label: string; 
   return (
     <button type="button" role="radio" aria-checked={on} onClick={onClick}
       className={`flex flex-col items-center gap-0.5 py-1 rounded border text-label ${on
-        ? 'border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400'
-        : 'border-gray-300 dark:border-neutral-600 text-gray-700 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-700'}`}>
+        ? 'border-blue-500 bg-blue-500/10 text-tint-select-fg'
+        : 'border-default text-secondary hover:bg-hover'}`}>
       {children}
       {label}
     </button>

@@ -143,12 +143,12 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
     <FormShell title={editCtx ? 'Edit Nest' : 'Nest'} onClose={onClose}>
       {selPaths.length > 0 ? (
         groups.length > 0 && (
-          <p className="text-label text-gray-600 dark:text-neutral-400">
+          <p className="text-label text-secondary">
             {selPaths.length} path{selPaths.length === 1 ? '' : 's'} → {groups.length} part{groups.length === 1 ? '' : 's'}
           </p>
         )
       ) : (
-        <p className="text-body text-amber-600 dark:text-amber-400 flex items-center gap-1">
+        <p className="text-body text-warn flex items-center gap-1">
           <AlertCircle size={ICON.sm} /> {editCtx ? 'The original part of this nest has been deleted' : 'Select the paths to nest'}
         </p>
       )}
@@ -156,8 +156,8 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
       <div>
         <div className="flex items-center gap-2">
           <input type="checkbox" id="nest-shared" checked={form.sharedLines}
-            onChange={(e) => up('sharedLines', e.target.checked)} className="accent-blue-500" />
-          <label htmlFor="nest-shared" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer"
+            onChange={(e) => up('sharedLines', e.target.checked)} className="accent-tint-select-fg" />
+          <label htmlFor="nest-shared" className="text-body text-secondary cursor-pointer"
             title="Place parts one cutter apart so neighbours share a cut">
             Shared lines
           </label>
@@ -166,8 +166,8 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
           <div className="mt-1 space-y-1">
             {cutters.length > 0
               ? <ToolSelector tools={cutters} value={sharedTool?.id ?? ''} onChange={(id) => up('sharedToolId', id)} />
-              : <p className="text-body text-amber-600 dark:text-amber-400">Add an end mill to the tool library first.</p>}
-            <p className="text-label text-gray-600 dark:text-neutral-400 normal-case">
+              : <p className="text-body text-warn">Add an end mill to the tool library first.</p>}
+            <p className="text-label text-secondary normal-case">
               Parts are packed and then slid together until their straight edges stand exactly
               {sharedTool ? ` ${fmtLen(sharedTool.diameterMM, units)}` : ' one cutter'} apart — the
               cutter's width. Profile them outside with the same tool and Optimize Path on, and the
@@ -179,14 +179,14 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor="nest-spacing" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Part Gap</label>
+          <label htmlFor="nest-spacing" className="block text-section uppercase text-tertiary mb-1">Part Gap</label>
           {sharing
-            ? <p id="nest-spacing" className="text-body text-gray-700 dark:text-neutral-300 py-1">{fmtLen(gapMM, units)} (cutter)</p>
+            ? <p id="nest-spacing" className="text-body text-secondary py-1">{fmtLen(gapMM, units)} (cutter)</p>
             : <LengthInput id="nest-spacing" valueMM={form.spacingMM} minMM={0} stepMM={0.5}
                 onChangeMM={(mm) => up('spacingMM', mm)} />}
         </div>
         <div>
-          <label htmlFor="nest-margin" className="block text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider mb-1">Edge Margin</label>
+          <label htmlFor="nest-margin" className="block text-section uppercase text-tertiary mb-1">Edge Margin</label>
           <LengthInput id="nest-margin" valueMM={form.marginMM} minMM={0} stepMM={0.5}
             onChangeMM={(mm) => up('marginMM', mm)} />
         </div>
@@ -202,7 +202,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
             of the grid of orientations a part may be turned to, so 45° allows a
             half turn and 15° allows everything 45° does. Said in the panel
             because the difference decides whether the setting looks broken. */}
-        <p className="text-label text-gray-600 dark:text-neutral-400 normal-case mt-1">
+        <p className="text-label text-secondary normal-case mt-1">
           {rotation === 'none'
             ? 'Parts are turned back to the way they were drawn — for stock with a grain to follow.'
             : `Parts may be turned to any multiple of ${ROT_LABEL[rotation]}. Finer steps pack a little tighter and take longer.`}
@@ -216,7 +216,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
           labels={{ left: 'Left Edge', bottom: 'Bottom Edge' }}
           value={form.packFrom}
           onChange={(v) => up('packFrom', v)} />
-        <p className="text-label text-gray-600 dark:text-neutral-400 normal-case mt-1">
+        <p className="text-label text-secondary normal-case mt-1">
           {form.packFrom === 'left'
             ? 'The offcut is left as a full-height strip off the end of the board.'
             : 'The offcut is left as a full-width band along the top of the stock.'}
@@ -230,8 +230,8 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
           {!editCtx && (
             <div className="flex items-center gap-2">
               <input type="checkbox" id="nest-fill" checked={form.fillStock}
-                onChange={(e) => up('fillStock', e.target.checked)} className="accent-blue-500" />
-              <label htmlFor="nest-fill" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer"
+                onChange={(e) => up('fillStock', e.target.checked)} className="accent-tint-select-fg" />
+              <label htmlFor="nest-fill" className="text-body text-secondary cursor-pointer"
                 title="Repeat the selected part until no more will fit">
                 Fill stock with copies
               </label>
@@ -240,7 +240,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
           {filling && (
             <div className="mt-1.5 space-y-1.5">
               <div className="flex items-center gap-2">
-                <label htmlFor="nest-count" className="text-label text-gray-600 dark:text-neutral-400 uppercase tracking-wider w-16 shrink-0">
+                <label htmlFor="nest-count" className="text-section uppercase text-tertiary w-16 shrink-0">
                   Parts
                 </label>
                 <NumericInput id="nest-count" value={form.fillCount > 0 ? form.fillCount : 2} min={2} step={1} integer
@@ -257,7 +257,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
               )}
             </div>
           )}
-          <p className="text-label text-gray-600 dark:text-neutral-400 normal-case mt-1">
+          <p className="text-label text-secondary normal-case mt-1">
             {form.fillCount > 0
               ? `${form.fillCount} of the part, the original included, at the same gaps — fewer if the stock will not take them.`
               : 'As many copies of the part as the stock will take, at the same gaps.'}
@@ -272,22 +272,22 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
       <div className="space-y-1.5">
         <div className="flex items-center gap-2">
           <input type="checkbox" id="nest-holes" checked={form.useHoles}
-            onChange={(e) => up('useHoles', e.target.checked)} className="accent-blue-500" />
-          <label htmlFor="nest-holes" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer"
+            onChange={(e) => up('useHoles', e.target.checked)} className="accent-tint-select-fg" />
+          <label htmlFor="nest-holes" className="text-body text-secondary cursor-pointer"
             title="Small parts may be placed in the holes of larger ones — saves material, but the offcut comes out in pieces">
             Nest inside holes
           </label>
         </div>
         <div className="flex items-center gap-2">
           <input type="checkbox" id="nest-avoid" checked={form.avoidOthers}
-            onChange={(e) => up('avoidOthers', e.target.checked)} className="accent-blue-500" />
-          <label htmlFor="nest-avoid" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer"
+            onChange={(e) => up('avoidOthers', e.target.checked)} className="accent-tint-select-fg" />
+          <label htmlFor="nest-avoid" className="text-body text-secondary cursor-pointer"
             title="Treat paths that are not selected as stock already taken">
             Avoid other paths
           </label>
         </div>
         {!filling && (doubleSided || tiled) && (
-          <p className="text-label text-gray-600 dark:text-neutral-400">
+          <p className="text-label text-secondary">
             {doubleSided
               ? 'One sheet only — this is a double-sided job, and its second sheet is the back of the board.'
               : 'One sheet only — this is a tiled job, one board cut in tiles.'}
@@ -296,8 +296,8 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
         {!filling && !doubleSided && !tiled && (
           <div className="flex items-center gap-2">
             <input type="checkbox" id="nest-sheets" checked={form.multiSheet}
-              onChange={(e) => up('multiSheet', e.target.checked)} className="accent-blue-500" />
-            <label htmlFor="nest-sheets" className="text-body text-gray-700 dark:text-neutral-300 cursor-pointer"
+              onChange={(e) => up('multiSheet', e.target.checked)} className="accent-tint-select-fg" />
+            <label htmlFor="nest-sheets" className="text-body text-secondary cursor-pointer"
               title="Parts that will not fit go onto more sheets of the same stock, in a grid beside and below it — as square as the number of sheets allows. Each sheet is simulated and exported on its own.">
               Use more sheets
             </label>
@@ -306,7 +306,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
       </div>
 
       {report && (
-        <p className="text-body text-gray-700 dark:text-neutral-300">
+        <p className="text-body text-secondary">
           {report.unchanged
             ? 'Already nested'
             : report.copies > 0
@@ -332,7 +332,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
               + ' — parked above the stock.'
             : null} />
       {error && (
-        <p className="text-body text-red-600 dark:text-red-400 flex items-start gap-1.5">
+        <p className="text-body text-danger flex items-start gap-1.5">
           <AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}
         </p>
       )}
@@ -345,9 +345,9 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
         <div className="flex gap-1.5">
           {/* The bar: parts placed so far, and where the nest has got to (tools/nestOp
               nestSheets). Its own entry in the progress store, keyed by the nest's job. */}
-          <div className="relative flex-1 min-w-0 py-1.5 rounded text-body font-medium bg-blue-600 text-white overflow-hidden flex items-center justify-center">
+          <div className="relative flex-1 min-w-0 py-1.5 rounded text-body font-medium bg-inverse text-on-inverse overflow-hidden flex items-center justify-center">
             {progress && (
-              <span aria-hidden className="absolute inset-y-0 left-0 bg-blue-400/60 transition-[width] duration-150 ease-linear"
+              <span aria-hidden className="absolute inset-y-0 left-0 bg-tint-select-bg/60 transition-[width] duration-150 ease-linear"
                 style={{ width: `${Math.round(progress.frac * 100)}%` }} />
             )}
             <span className="relative flex items-center gap-1.5 truncate">
@@ -356,7 +356,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
             </span>
           </div>
           <button onClick={() => cancelWork(NEST_JOB)} title="Stop this nest — nothing in the drawing moves"
-            className="shrink-0 px-2.5 py-1.5 rounded text-body font-medium bg-red-600 hover:bg-red-500 text-white transition-colors flex items-center gap-1.5">
+            className="shrink-0 px-2.5 py-1.5 rounded text-body font-medium bg-danger hover:bg-danger text-white transition-colors flex items-center gap-1.5">
             <Square size={ICON.sm} className="fill-current" />Stop
           </button>
         </div>

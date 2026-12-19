@@ -12,9 +12,9 @@ import { useMachineStore, macroLines, type Macro } from '../machine/machineStore
 
 interface Props { sectionCls: string; headCls: string }
 
-const btnCls = 'flex items-center gap-1 px-2 py-0.5 rounded text-xs border border-gray-400 dark:border-neutral-600 text-gray-700 dark:text-neutral-200 hover:bg-gray-200 dark:hover:bg-neutral-700 disabled:opacity-40 disabled:hover:bg-transparent'
-const iconBtn = 'p-1 rounded text-gray-600 dark:text-neutral-400 hover:bg-gray-200 dark:hover:bg-neutral-700 hover:text-gray-800 dark:hover:text-neutral-100'
-const inputCls = 'w-full px-2 py-1 rounded border border-gray-400 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-gray-800 dark:text-neutral-200 text-xs'
+const btnCls = 'flex items-center gap-1 px-2 py-0.5 rounded text-xs border border-strong text-secondary hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent'
+const iconBtn = 'p-1 rounded text-secondary hover:bg-hover hover:text-primary'
+const inputCls = 'w-full px-2 py-1 rounded border border-strong bg-panel text-primary text-xs'
 
 export default function MacrosSection({ sectionCls, headCls }: Props) {
   const m = useMachineStore(useShallow((s) => ({ link: s.link, position: s.position, macroRunning: s.macroRunning, addMacro: s.addMacro, macros: s.macros, updateMacro: s.updateMacro, runMacro: s.runMacro, deleteMacro: s.deleteMacro })))
@@ -41,7 +41,7 @@ export default function MacrosSection({ sectionCls, headCls }: Props) {
             onSave={(v) => { m.addMacro(v); setEditing(null) }} />
         )}
         {m.macros.length === 0 && editing !== 'new' && (
-          <p className="text-xs text-gray-600 dark:text-neutral-400">
+          <p className="text-xs text-secondary">
             No macros yet. <span className="font-semibold">Add</span> one to keep G-code you send often — a park
             position, a probe routine, a spindle warm-up — a click away.
           </p>
@@ -65,10 +65,10 @@ export default function MacrosSection({ sectionCls, headCls }: Props) {
               <Pencil size={ICON.sm} />
             </button>
             {armed === mac.id ? (
-              <button className="px-1.5 h-7 rounded text-xs bg-red-600 text-white" onMouseLeave={() => setArmed(null)}
+              <button className="px-1.5 h-7 rounded text-xs bg-danger text-white" onMouseLeave={() => setArmed(null)}
                 onClick={() => { setArmed(null); m.deleteMacro(mac.id) }}>Delete?</button>
             ) : (
-              <button className={`${iconBtn} opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-red-500`} title="Delete"
+              <button className={`${iconBtn} opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-danger`} title="Delete"
                 onClick={() => setArmed(mac.id)}>
                 <Trash2 size={ICON.sm} />
               </button>
@@ -90,17 +90,17 @@ function MacroForm({ initial, onSave, onCancel }: {
   const lines = macroLines(gcode).length
   const ok = name.trim() !== '' && lines > 0
   return (
-    <div className="space-y-1 rounded border border-blue-500 p-2"
+    <div className="space-y-1 rounded border border-tint-select-fg p-2"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}>
       <input className={inputCls} autoFocus placeholder="Name, e.g. Park at back" value={name} onChange={(e) => setName(e.target.value)} />
       <textarea className={`${inputCls} font-mono`} rows={4} placeholder={'One command per line, e.g.\nG53 G0 Z-5\nG53 G0 X0 Y-10'}
         value={gcode} onChange={(e) => setGcode(e.target.value)} />
       <div className="flex items-center gap-1">
-        <span className="flex-1 text-[10px] text-gray-500 dark:text-neutral-500">
+        <span className="flex-1 text-[10px] text-tertiary">
           {lines} line{lines === 1 ? '' : 's'} · blank lines and ; comments are skipped
         </span>
         <button className={btnCls} onClick={onCancel}>Cancel</button>
-        <button className={`${btnCls} border-blue-500`} disabled={!ok} onClick={() => onSave({ name: name.trim(), gcode })}>Save</button>
+        <button className={`${btnCls} border-tint-select-fg`} disabled={!ok} onClick={() => onSave({ name: name.trim(), gcode })}>Save</button>
       </div>
     </div>
   )
