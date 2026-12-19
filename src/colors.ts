@@ -136,11 +136,13 @@ export const SIM_HEAT_COLORS = ['#9ca3af', '#7f1d1d', '#dc2626', '#f97316', '#22
 export const SIM_TOOL_CUTTING_COLOR = '#ef4444'  // red   — actively cutting
 export const SIM_TOOL_RAPID_COLOR   = '#9ca3af'  // gray  — rapid move
 
-// 3D view background and its floor grid, per theme (three/bg, three/grid in tokens.ts):
-// slate in the dark theme, light blue in the light one. Three.js integer format.
-export function threeColors(theme: Theme = activeTheme): { bg: number; grid: number } {
-  const hex = (h: string) => parseInt(h.slice(1), 16)
-  return { bg: hex(COLOR_TOKENS[theme]['three/bg']), grid: hex(COLOR_TOKENS[theme]['three/grid']) }
+// 3D view background and its floor grid, per theme (three/bg, three/grid in tokens.ts): a
+// neutral glow in the middle (`bg`, CSS hex) fading to the canvas's own colour at the edges
+// (`edge`), so the 3D view sits in the app as the 2D canvas does. The grid in Three.js
+// integer format.
+export function threeColors(theme: Theme = activeTheme): { bg: string; edge: string; grid: number } {
+  const t = COLOR_TOKENS[theme]
+  return { bg: t['three/bg'], edge: t['bg/canvas'], grid: parseInt(t['three/grid'].slice(1), 16) }
 }
 
 // Z-datum highlight — gradient on the stock sides (3D) and the Z origin label

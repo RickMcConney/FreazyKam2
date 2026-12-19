@@ -67,8 +67,8 @@
   --tint-vcarve-fg: 249 168 212;
   --tint-warn-bg: 42 31 11;
   --tint-warn-fg: 252 211 77;
-  --three-bg: 51 65 85;
-  --three-grid: 100 116 139;
+  --three-bg: 42 45 51;
+  --three-grid: 61 66 74;
 }
 
 [data-theme="light"] {
@@ -125,6 +125,6 @@
   --tint-vcarve-fg: 190 24 93;
   --tint-warn-bg: 254 243 199;
   --tint-warn-fg: 180 83 9;
-  --three-bg: 191 219 254;
-  --three-grid: 147 197 253;
+  --three-bg: 255 255 255;
+  --three-grid: 195 200 208;
 }

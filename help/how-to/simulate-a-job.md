@@ -29,6 +29,11 @@ the quicker read for travel moves and the order of the cuts.
 
 ![The 2D simulation, the trail coloured by chip load](../../docs/images/10-sim-2d.png)
 
+The 3D view colours the cut by chip load too, in the same colours, with the key under the
+player. Each spot shows the pass that last took material off it. **Chip load** in the bar
+over the view turns the colours off, to see the bare wood. A rapid (G0) move that runs into
+the stock leaves a magenta mark.
+
 ## Controls
 
 | Control | Does |

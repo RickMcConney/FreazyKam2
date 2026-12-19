@@ -64,6 +64,8 @@ export interface Sim3dView {
   shapes: boolean
   /** The camera follows the tool. */
   follow: boolean
+  /** The cut coloured by chip load, as the 2D trail is. */
+  heat: boolean
   /** The player and its read-outs; off for a clean picture of the carve. */
   readout: boolean
 }
@@ -402,7 +404,7 @@ export const useUIStore = create<UIState>()(
   editOpId: null,
   tpView: { scope: 'all', rapids: true, width: false, direction: false },
   setTpView: (patch) => set((st) => ({ tpView: { ...st.tpView, ...patch } })),
-  sim3d: { axes: false, toolpaths: false, stock: true, tool: true, shapes: true, follow: false, readout: true },
+  sim3d: { axes: false, toolpaths: false, stock: true, tool: true, shapes: true, follow: false, heat: true, readout: true },
   setSim3d: (patch) => set((st) => ({ sim3d: { ...st.sim3d, ...patch } })),
   exportOpen: false,
   setExportOpen: (open) => set({ exportOpen: open }),

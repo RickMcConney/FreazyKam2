@@ -278,6 +278,7 @@ const SHOW: [keyof Sim3dView, string, string][] = [
   ['toolpaths', 'Toolpaths', 'The toolpaths over the carve'],
   ['tool', 'Tool', 'The tool and its holder'],
   ['stock', 'Stock', 'The stock being carved'],
+  ['heat', 'Chip load', 'Colour the cut by its chip load against the aim, as the 2D trail is'],
 ]
 const MORE: [keyof Sim3dView, string][] = [['axes', 'Axes'], ['shapes', 'Drawn shapes'], ['readout', 'Player and read-out']]
 

@@ -59,8 +59,8 @@ export const COLOR_TOKENS = {
     "tint/vcarve-fg": "#f9a8d4",
     "tint/warn-bg": "#2a1f0b",
     "tint/warn-fg": "#fcd34d",
-    "three/bg": "#334155",
-    "three/grid": "#64748b"
+    "three/bg": "#2a2d33",
+    "three/grid": "#3d424a"
   },
   "light": {
     "axis/x": "#dc2626",
@@ -115,8 +115,8 @@ export const COLOR_TOKENS = {
     "tint/vcarve-fg": "#be185d",
     "tint/warn-bg": "#fef3c7",
     "tint/warn-fg": "#b45309",
-    "three/bg": "#bfdbfe",
-    "three/grid": "#93c5fd"
+    "three/bg": "#ffffff",
+    "three/grid": "#c3c8d0"
   }
 } as const
 

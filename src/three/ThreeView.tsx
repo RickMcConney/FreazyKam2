@@ -146,6 +146,7 @@ export default function ThreeView() {
   const showTool = useUIStore((s) => s.sim3d.tool)
   const showShapes = useUIStore((s) => s.sim3d.shapes)
   const followTool = useUIStore((s) => s.sim3d.follow)
+  const showHeat = useUIStore((s) => s.sim3d.heat)
   // The simulator's readout and controls, hidden for a clean screenshot of the carve.
   const showReadout = useUIStore((s) => s.sim3d.readout)
 
@@ -169,6 +170,12 @@ export default function ThreeView() {
   useEffect(() => {
     wakeRef.current?.()
   }, [showAxes, showToolpaths, showWorkpiece, showTool, showShapes, followTool])
+  // The chip-load colour is a uniform on the carve: flipped in place, nothing re-carved.
+  useEffect(() => {
+    const hf = sceneRef.current?.heightfield
+    if (hf) hf.heatVisible = showHeat
+    wakeRef.current?.()
+  }, [showHeat])
 
   useEffect(() => {
     const container = containerRef.current
@@ -177,11 +184,11 @@ export default function ThreeView() {
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     renderer.setSize(container.clientWidth, container.clientHeight)
-    renderer.setClearColor(threeColors().bg)
+    renderer.setClearColor(threeColors().edge)
     container.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(threeColors().bg)
+    scene.background = backdrop()
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.6))
     const sun = new THREE.DirectionalLight(0xffffff, 1.0)
@@ -448,7 +455,8 @@ export default function ThreeView() {
     const unsubWP = useWorkpieceStore.subscribe((s, p) => {
       if (s.doubleSided !== p.doubleSided) refreshUnder()
       const sized = s.widthMM !== p.widthMM || s.heightMM !== p.heightMM || s.thicknessMM !== p.thicknessMM
-      if (!sized && s.origin === p.origin && s.zOrigin === p.zOrigin && s.material === p.material) return
+      // The rigidity is what the chip-load colours are judged against, so it re-carves too.
+      if (!sized && s.origin === p.origin && s.zOrigin === p.zOrigin && s.material === p.material && s.machineRigidity === p.machineRigidity) return
       rebuildWorkpiece(refs)
       // Toolpaths and shape outlines are drawn on the stock top, so a new thickness moves
       // them too — they used to stay floating at the old height.
@@ -523,9 +531,10 @@ export default function ThreeView() {
     const unsubTheme = useUIStore.subscribe((s, p) => {
       if (s.darkMode === p.darkMode) return
       const theme = s.darkMode ? 'dark' : 'light'
-      const { bg, grid } = threeColors(theme)
-      renderer.setClearColor(bg)
-      ;(scene.background as THREE.Color).set(bg)
+      const { edge, grid } = threeColors(theme)
+      renderer.setClearColor(edge)
+      ;(scene.background as THREE.Texture | null)?.dispose()
+      scene.background = backdrop(theme)
       ;(refs.gridHelper.material as THREE.LineBasicMaterial).color.set(grid)
       for (const op of useToolpathStore.getState().operations) {
         const entry = refs.toolpathLines.get(op.id)
@@ -599,6 +608,7 @@ export default function ThreeView() {
       // the context to the garbage collector, and a browser keeps only ~16 alive: past that
       // Chrome warns "Too many active WebGL contexts" and kills the oldest. Its context-lost
       // listener is already off (above), so nothing asks for this one back.
+      ;(scene.background as THREE.Texture | null)?.dispose()
       renderer.forceContextLoss()
       renderer.dispose()
       if (container.contains(renderer.domElement)) container.removeChild(renderer.domElement)
@@ -619,6 +629,24 @@ export default function ThreeView() {
 }
 
 // ─── scene builder helpers ───────────────────────────────────────────────────
+
+// The backdrop: a soft glow behind the stock fading to the canvas colour at the edges, so
+// the view is framed as the 2D canvas is and a dark tool or a dark wood still stands out.
+// Drawn behind everything, stretched to the view.
+function backdrop(theme?: 'dark' | 'light'): THREE.Texture {
+  const { bg, edge } = threeColors(theme)
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')!
+  const grad = g.createRadialGradient(128, 112, 0, 128, 112, 190)
+  grad.addColorStop(0, bg)
+  grad.addColorStop(1, edge)
+  g.fillStyle = grad
+  g.fillRect(0, 0, 256, 256)
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
 
 // Rounds a raw step to the nearest human-readable value (1, 2, 5, 10, 20, 50…)
 function niceStep(raw: number): number {
@@ -709,7 +737,7 @@ function rebuildHeightfield(refs: SceneRefs) {
   disposeHeightfield(refs)
 
   const wp  = useWorkpieceStore.getState()
-  const { widthMM: W, heightMM: H, thicknessMM: T, material, zOrigin } = wp
+  const { widthMM: W, heightMM: H, thicknessMM: T, material, zOrigin, machineRigidity } = wp
   // A tile's program goes back to where its window is on the board (cam/tiling).
   const org = programOrigin()
   const { segments, toolStates, toolStarts } = useSimStore.getState()
@@ -726,7 +754,8 @@ function rebuildHeightfield(refs: SceneRefs) {
   // program that is playing: with nothing loaded the stock is shown bare, as before.
   const under = segments.length > 0 ? otherSideProgram() : null
   refs.underKey = under ? otherSideKey() : []
-  const hf = new HeightfieldMaterial(W, H, T, segments, toolStates, org.x, org.y, getWoodTexture(materialLook(material), materialInfo(material).color ? materialColors(material).three : undefined), woodTileMM(materialLook(material)), zOrigin, paintedCuts, materialColors(material).opacity ?? 1, under, toolStarts.map((s) => s.segIdx))
+  const hf = new HeightfieldMaterial(W, H, T, segments, toolStates, org.x, org.y, getWoodTexture(materialLook(material), materialInfo(material).color ? materialColors(material).three : undefined), woodTileMM(materialLook(material)), zOrigin, paintedCuts, materialColors(material).opacity ?? 1, under, toolStarts.map((s) => s.segIdx),
+    { material, rigidity: machineRigidity }, useUIStore.getState().sim3d.heat)
   refs.heightfield = hf
   refs.scene.add(hf.group)
   perfLog(`[heightfield] built ${hf.topZ.length.toLocaleString()} samples @ ${hf.cellMM.toFixed(3)}mm cell`)

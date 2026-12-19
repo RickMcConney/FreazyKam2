@@ -12,9 +12,10 @@ for (const v of vars.sort((a, b) => a.name.localeCompare(b.name))) {
     for (const [mode, c] of vals) color[mode.endsWith('mode1') ? 'dark' : 'light'][v.name] = hex(c)
   } else space[v.name] = vals[0][1]
 }
-// Not in the design file: the 3D view's background (plan: slate in dark, light blue in light).
-color.dark['three/bg'] = '#334155'; color.dark['three/grid'] = '#64748b'
-color.light['three/bg'] = '#bfdbfe'; color.light['three/grid'] = '#93c5fd'
+// Not in the design file: the 3D view's background, the glow in its middle that fades out to
+// bg/canvas at the edges (neutral, as the canvas is), and its floor grid.
+color.dark['three/bg'] = '#2a2d33'; color.dark['three/grid'] = '#3d424a'
+color.light['three/bg'] = '#ffffff'; color.light['three/grid'] = '#c3c8d0'
 const ts = `// GENERATED from the FigCraft file "FreazyKam redesign" (collections Color and Space) by
 // build/gen-tokens.mjs, plus three/bg and three/grid, which the design leaves out.
 // The CSS twin is tokens.css; tokens.test.ts keeps the two equal. Konva and Three.js

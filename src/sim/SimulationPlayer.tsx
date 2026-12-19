@@ -61,6 +61,7 @@ export default function SimulationPlayer() {
   const rapidGouges = useSimStore((s) => s.rapidGouges)
   const gcode = useSimStore((s) => s.gcode)
   const simView = useUIStore((s) => s.simView)
+  const heat3d = useUIStore((s) => s.sim3d.heat)
   const tools = useToolStore((s) => s.tools)
   const { play, pause, stop, seekToTime, setSpeed } = useSimStore()
   const now = useSimInstant()
@@ -118,7 +119,7 @@ export default function SimulationPlayer() {
       {worstGouges.length > 0 && (
         <div className="max-w-md bg-raised/95 border border-danger/60 rounded-lg px-3 py-1.5 text-label text-danger text-center whitespace-normal">
           {rapidGouges.length} rapid (G0) move{rapidGouges.length === 1 ? '' : 's'} run{rapidGouges.length === 1 ? 's' : ''} into
-          stock at full speed. Often it is stock a later pass clears anyway; in 3D, red marks
+          stock at full speed. Often it is stock a later pass clears anyway; in 3D, magenta marks
           any the finished part keeps.
           <div className="flex flex-wrap justify-center gap-x-3 mt-0.5 font-mono">
             {worstGouges.map((g) => (
@@ -162,10 +163,10 @@ export default function SimulationPlayer() {
         </div>
       )}
 
-      {/* Key to the 2D trail's heat map (sim/cutTrail.ts heatBand). The 3D view has no trail. */}
-      {simView === '2d' && (
+      {/* Key to the heat map (sim/cutTrail.ts heatBand): the 2D trail, or the carve in 3D. */}
+      {(simView === '2d' || heat3d) && (
         <div className="bg-raised/95 border border-default rounded-lg px-3 py-1 text-label text-secondary flex items-center gap-2.5 whitespace-nowrap pointer-events-none">
-          <span className="text-tertiary">Trail · chip vs aim</span>
+          <span className="text-tertiary">{simView === '2d' ? 'Trail' : 'Cut'} · chip vs aim</span>
           {HEAT_KEY.map(([band, label]) => (
             <span key={band} className="flex items-center gap-1">
               <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: SIM_HEAT_COLORS[band] }} />

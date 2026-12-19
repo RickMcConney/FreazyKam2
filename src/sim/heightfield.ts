@@ -18,6 +18,34 @@ const MARK_REACH_MM = 1e-3     // desired sample spacing where cuts happen
 export const MAX_SAMPLES = 4_000_000   // cap total grid samples (texture + vertices)
 export const MAX_AXIS = 4096           // hard cap on samples per axis
 
+/** Pieces of a move as [from, to, band], fractions of its length (sim/cutTrail heatPieces). */
+export type HeatPieces = readonly (readonly [number, number, number])[]
+
+/**
+ * Where a carve records the chip load it cut at: `cells` gets `band + 1` at every sample the
+ * carve lowers (0 stays "never cut"), the band read off `pieces` at the point of the move
+ * nearest the sample. So the surface shows the chip of the pass that last took material off it.
+ */
+export interface HeatMark { cells: Uint8Array; pieces: HeatPieces }
+
+/** The band of `pieces` at fraction `t` of the move. */
+export function bandAt(pieces: HeatPieces, t: number): number {
+  for (let k = 0; k < pieces.length - 1; k++) if (t < pieces[k][1]) return pieces[k][2]
+  return pieces.length > 0 ? pieces[pieces.length - 1][2] : 0
+}
+
+/** `pieces` of a whole move, cut down to its stretch [t0, t1] and rescaled to 0 … 1. */
+export function subPieces(pieces: HeatPieces, t0: number, t1: number): HeatPieces {
+  const span = t1 - t0
+  if (span <= 1e-9 || pieces.length <= 1) return pieces
+  const out: [number, number, number][] = []
+  for (const [a, b, band] of pieces) {
+    const lo = Math.max(a, t0), hi = Math.min(b, t1)
+    if (hi > lo) out.push([(lo - t0) / span, (hi - t0) / span, band])
+  }
+  return out.length > 0 ? out : [[0, 1, bandAt(pieces, t0)]]
+}
+
 export interface CutBounds { x0: number; y0: number; x1: number; y1: number; empty: boolean }
 
 export interface HeightfieldGrid {
@@ -204,6 +232,7 @@ export class Heightfield {
     cornerRadiusMM = 0,
     mark?: Uint8Array,
     markValue = 1,
+    heat?: HeatMark,
   ): number {
     const dz = endZ - prevZ
     // Deliberately NOT capped at the tool's own diameter: this model has always let the
@@ -351,6 +380,7 @@ export class Heightfield {
         if (cur > newH) {
           if (cur - newH > removed) removed = cur - newH
           if (mark) mark[idx] = markValue
+          if (heat) heat.cells[idx] = bandAt(heat.pieces, tc_raw < 0 ? 0 : tc_raw > 1 ? 1 : tc_raw) + 1
           topZ[idx] = newH
           this.dirty = true
           this.anyCarved = true
