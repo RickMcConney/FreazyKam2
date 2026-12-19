@@ -1,8 +1,8 @@
 // THE INSPECTOR (01 Design › Inspector): the panel left of the canvas, beside the tool rail, which always shows the one
 // thing being worked on. In order of precedence:
 //   1. an open form (an operation or a path tool) — MachinePanel, kept mounted
-//   2. Setup (stock, origin, material)
-//   3. the shape picker or the clock designer
+//   2. the shape picker or the clock designer
+// (Setup opens in the project panel on the other side, where its card is.)
 //   4. Constrain, while that tool is on or a constraint is in focus
 //   5. Properties of the selection, under Add toolpath
 //   6. the options of the drawing tool in use (pen curve, next shape, next text)
@@ -15,12 +15,11 @@ import PropertiesPanel from '../panels/PropertiesPanel'
 import ConstraintsSection from '../panels/ConstraintsSection'
 import ShapePanel from '../panels/draw/ShapePanel'
 import ClockPanel from '../panels/draw/ClockPanel'
-import WorkpiecePanel from '../panels/WorkpiecePanel'
 import { helpAttr } from '../help/helpTopics'
 import { IconButton } from '../ui'
 import { AddToolpaths } from './AddToolpaths'
 
-function PanelHeader({ title, subtitle, onClose }: { title: string; subtitle?: string; onClose: () => void }) {
+export function PanelHeader({ title, subtitle, onClose }: { title: string; subtitle?: string; onClose: () => void }) {
   return (
     <header className="flex items-center gap-3 h-14 px-4 border-b border-subtle flex-shrink-0">
       <div className="min-w-0 flex-1">
@@ -64,7 +63,6 @@ function NoOperation() {
 
 export default function Inspector() {
   const formActive = useUIStore((s) => s.machineFormActive)
-  const setupOpen = useUIStore((s) => s.setupPanelOpen)
   const shapesOpen = useUIStore((s) => s.shapesPanelOpen)
   const clockOpen = useUIStore((s) => s.clockPanelOpen)
   const activeTool = useUIStore((s) => s.activeTool)
@@ -77,12 +75,6 @@ export default function Inspector() {
 
   let body: React.ReactNode = null
   if (formActive) body = null
-  else if (setupOpen) body = (
-    <div className="flex-1 flex flex-col min-h-0" {...helpAttr('setup')}>
-      <PanelHeader title="Setup" subtitle="Stock, origin, material, machine limits" onClose={() => useUIStore.getState().setSetupPanelOpen(false)} />
-      <div className="flex-1 overflow-y-auto"><WorkpiecePanel /></div>
-    </div>
-  )
   else if (step === 'toolpaths') body = <NoOperation />
   else if (clockOpen) body = <ClockPanel />
   else if (shapesOpen) body = <ShapePanel fill />

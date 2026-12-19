@@ -433,13 +433,15 @@ export const useUIStore = create<UIState>()(
   // THE INSPECTOR SHOWS ONE THING (design/Inspector): opening the shapes, the clock designer
   // or Setup puts an open form away. The old sidebar did that by unmounting MachinePanel;
   // the inspector keeps it mounted, so it is said here.
-  setShapesPanelOpen: (open) => set(open ? { shapesPanelOpen: true, machineFormActive: false, setupPanelOpen: false } : { shapesPanelOpen: false }),
+  setShapesPanelOpen: (open) => set(open ? { shapesPanelOpen: true, machineFormActive: false } : { shapesPanelOpen: false }),
   // Closing the designer always drops the edit target, so the next time it is
   // opened from the shapes grid it starts a NEW clock rather than silently
   // rewriting the last one.
-  setClockPanelOpen: (open) => set({ clockPanelOpen: open, ...(open ? { machineFormActive: false, shapesPanelOpen: false, setupPanelOpen: false } : { clockEditId: null }) }),
+  setClockPanelOpen: (open) => set({ clockPanelOpen: open, ...(open ? { machineFormActive: false, shapesPanelOpen: false } : { clockEditId: null }) }),
   setClockEdit: (clockId) => set({ clockEditId: clockId }),
-  setSetupPanelOpen: (open) => set(open ? { setupPanelOpen: true, machineFormActive: false, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null } : { setupPanelOpen: false }),
+  // Setup opens in the project panel, where its card is, not in the inspector: it puts
+  // nothing in the inspector away, and a form can stay open beside it.
+  setSetupPanelOpen: (open) => set({ setupPanelOpen: open }),
   closeDrawPanels: () => set({
     setupPanelOpen: false, shapesPanelOpen: false, machineFormActive: false,
     clockPanelOpen: false, clockEditId: null,
@@ -564,6 +566,6 @@ export function openShapes(kind: 'shapes' | 'parts' = 'shapes') {
 export function openForm(form: string) {
   const ui = useUIStore.getState()
   if (ui.step !== 'design' && ui.step !== 'toolpaths') ui.setStep('design')
-  useUIStore.setState({ shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null, setupPanelOpen: false })
+  useUIStore.setState({ shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null })
   ui.setRequestMachineForm(form)
 }

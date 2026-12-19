@@ -23,6 +23,8 @@ import { fmtMinSec, compactOpName } from './format'
 import { toolHues } from './toolHue'
 import { Menu, cx } from '../ui'
 import { helpAttr } from '../help/helpTopics'
+import WorkpiecePanel from '../panels/WorkpiecePanel'
+import { PanelHeader } from './Inspector'
 import { materialInfo, materialLook, useMaterialLibrary } from '../store/materialStore'
 
 const ORIGIN_LABEL: Record<OriginPosition, string> = {
@@ -256,8 +258,17 @@ function PreflightLine() {
 }
 
 export default function LeftPanel() {
+  const setupOpen = useUIStore((s) => s.setupPanelOpen)
+  // Setup opens here, in place of the panel, from the stock card at its top: where it was
+  // clicked, with the way back in its header.
+  if (setupOpen) return (
+    <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0" aria-label="Setup" {...helpAttr('setup')}>
+      <PanelHeader title="Setup" subtitle="Stock, origin, material, machine limits" onClose={() => useUIStore.getState().setSetupPanelOpen(false)} />
+      <div className="flex-1 overflow-y-auto"><WorkpiecePanel /></div>
+    </aside>
+  )
   return (
-    <aside className="w-[272px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0" aria-label="Stock, objects and program">
+    <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0" aria-label="Stock, objects and program">
       <StockCard />
       <Objects />
       <Program />
