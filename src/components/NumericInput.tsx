@@ -51,10 +51,17 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
   // a box nobody typed in must not write its rounded display back (shouldCommitDraft).
   const seeded = useRef<string | null>(null)
   const publishedLive = useRef(false)
+  // The exact text last sent live: committing it again would apply it twice (shouldCommitDraft).
+  const lastLive = useRef<string | null>(null)
   const finish = (raw: string | null) => {
-    if (shouldCommitDraft(raw, seeded.current, publishedLive.current)) commit(raw!)
-    seeded.current = null
+    if (shouldCommitDraft(raw, seeded.current, publishedLive.current, lastLive.current)) commit(raw!)
+    // What the box now stands at, so a second finish of the same draft writes nothing. Enter
+    // finishes and then blurs, and the blur's handler still holds this render's draft: it
+    // used to commit it again, and a field that works in DELTAS (Properties' CX on a
+    // multi-selection) moved the selection twice.
+    seeded.current = raw
     publishedLive.current = false
+    lastLive.current = null
   }
 
   // WHERE A PENDING DRAFT LANDS, frozen for as long as one is in flight.
@@ -100,7 +107,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
     if (draft !== null) setDraft(raw)
     commit(raw)
     // Committed already: leaving the box afterwards has nothing more to write.
-    if (draft !== null) { seeded.current = raw; publishedLive.current = false }
+    if (draft !== null) { seeded.current = raw; publishedLive.current = false; lastLive.current = null }
   }
 
   // The caller's className styles the BOX (border, background, padding, width), so it moves
@@ -135,7 +142,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
           const v = parseNumeric(raw)
           if (v !== null) {
             const inRange = (min === undefined || v >= min) && (max === undefined || v <= max)
-            if (inRange) { onChange(integer ? Math.round(v) : v); publishedLive.current = true }
+            if (inRange) { onChange(integer ? Math.round(v) : v); publishedLive.current = true; lastLive.current = raw }
           }
         }}
         onFocus={(e) => {
@@ -146,6 +153,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
           setDraft(opened)
           seeded.current = opened
           publishedLive.current = false
+          lastLive.current = null
           e.target.select()
         }}
         onBlur={() => {

@@ -116,6 +116,22 @@ describe('a link from ring to ring never drags the cutter over finished floor', 
   })
 })
 
+describe('a ride back along the ring just cut stays down', () => {
+  it('a square contour pocket lifts only to go back to the middle for the next level (zhops)', () => {
+    // A 95 × 85 mm square, 1/8" end mill, 40%, 6 mm in three levels: the project where it was
+    // seen. Each level's ring nearest the bottom-left corner ends just short of it; aimed two
+    // diameters downstream, the next ring's entry was round the corner, the link ran back down
+    // the groove just cut, and it lifted 0.5 mm and re-plunged — once per level.
+    const tool: Tool = { ...TOOL, id: 'em3', diameterMM: 3.175 }
+    const segs = generatePocket('M 70 120 L 165 120 L 165 205 L 70 205 Z', tool, params({
+      strategy: 'contour', stepoverPercent: 40, depthMM: 6, stepDownMM: 2,
+    }))
+    const lifts = segs.filter((s, i) => i > 0 && s.travel && s.z > segs[i - 1].z + 1e-6)
+    // Two: the hops from the wall back to the middle, down to level 2 and to level 3.
+    expect(lifts.length).toBe(2)
+  })
+})
+
 describe('the hop from one depth level to the next', () => {
   it('rides over the floor the level above cut, never into stock, in every strategy', { timeout: 60000 }, () => {
     // Between levels the tool micro-lifts over the floor just cut instead of retracting

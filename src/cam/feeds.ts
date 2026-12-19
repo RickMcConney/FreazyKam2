@@ -188,6 +188,10 @@ interface FeedCalcInput {
   // axial step-down go much deeper (toward the flute length) for the same tool load.
   // Omitted/undefined ⇒ treated as 1, so non-trochoidal operations are unaffected.
   radialEngagementFraction?: number
+  /** Setup's Z Max Rate. A plunge is a pure Z move, so it can go no faster than Z can, and
+   *  writing a faster F only claims a rate the machine never reaches (the readout said 1040
+   *  on a machine whose Z tops out at 400). 0 or absent = not known: no cap. */
+  maxRateZMmMin?: number
 }
 
 interface FeedCalcResult {
@@ -205,13 +209,14 @@ const MIN_STEP_DOWN_MM = 0.01
 function computeFeeds(input: FeedCalcInput): FeedCalcResult {
   const { tool, material, rigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, userStepDownMM, totalDepthMM, enabled, radialEngagementFraction } = input
   const maxFeed = maxFeedMmMin > 0 ? maxFeedMmMin : Infinity
+  const maxPlunge = Math.min(maxFeed, input.maxRateZMmMin && input.maxRateZMmMin > 0 ? input.maxRateZMmMin : Infinity)
 
   // When auto-feed is off we keep the tool's own feeds/speed and the user's
   // step-down, but the machine's max feed is a hard limit that is always honored.
   if (!enabled) {
     return {
       xyFeedMmMin: Math.min(tool.xyFeedMmMin, maxFeed),
-      plungeMmMin: Math.min(tool.zFeedMmMin, maxFeed),
+      plungeMmMin: Math.min(tool.zFeedMmMin, maxPlunge),
       // The user's value, but never one no pass can take. `geom.zPasses` has always
       // floored its step, but inlay and profile3d step themselves, and a 0 (a hand-edited
       // file, stale form defaults) looped them forever — a worker growing an array of
@@ -272,7 +277,7 @@ function computeFeeds(input: FeedCalcInput): FeedCalcResult {
   const fzRun = clamp(targetFeed / (flutes * rpm), fzFloor, fzAim)
   const xyFeed = Math.min(fzRun * flutes * rpm, maxFeed)
   const rpmAdjusted = rpm !== tool.rpm
-  const plunge = clamp(0.4 * xyFeed, 50, maxFeed)
+  const plunge = Math.min(clamp(0.4 * xyFeed, 50, maxFeed), maxPlunge)
 
   // Step-down comes from machine rigidity + material hardness, capped by the tool
   // diameter — it can be shallower OR deeper than the user's guess.
@@ -313,12 +318,13 @@ function computeFeeds(input: FeedCalcInput): FeedCalcResult {
 // ─── Store-reading convenience wrappers ────────────────────────────────────────
 
 function calcForTool(tool: Tool, userStepDownMM: number, totalDepthMM: number, radialEngagementFraction?: number): FeedCalcResult {
-  const { material, machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, autoFeedEnabled } = useWorkpieceStore.getState()
+  const { material, machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, autoFeedEnabled, maxRateZMmMin } = useWorkpieceStore.getState()
   return computeFeeds({
     tool,
     material,
     rigidity: machineRigidity,
     maxFeedMmMin,
+    maxRateZMmMin,
     minSpindleRpm,
     maxSpindleRpm,
     userStepDownMM,
@@ -347,8 +353,8 @@ export function feedsForTool(tool: Tool): ToolFeeds {
  *  library's per-material table. Read-only: always the automatic figures, whether or not
  *  Auto Feeds is on, and nothing that cuts reads it. */
 export function autoFeedsIn(tool: Tool, material: Material): ToolFeeds {
-  const { machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm } = useWorkpieceStore.getState()
-  const r = computeFeeds({ tool, material, rigidity: machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, userStepDownMM: 0, totalDepthMM: 0, enabled: true })
+  const { machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, maxRateZMmMin } = useWorkpieceStore.getState()
+  const r = computeFeeds({ tool, material, rigidity: machineRigidity, maxFeedMmMin, maxRateZMmMin, minSpindleRpm, maxSpindleRpm, userStepDownMM: 0, totalDepthMM: 0, enabled: true })
   return { xyFeedMmMin: r.xyFeedMmMin, plungeMmMin: r.plungeMmMin, rpm: r.rpm, rpmAdjusted: r.rpmAdjusted, spindleTooFast: r.spindleTooFast }
 }
 

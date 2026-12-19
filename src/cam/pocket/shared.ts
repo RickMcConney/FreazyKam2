@@ -1175,10 +1175,17 @@ function planRingLink(
  * `emitCutTransition`, with its length test replaced by what the link actually crosses.
  * A ride shorter than the tool's radius is not worth the lift, and stays a plain move.
  *
+ * NOR IS A RIDE BACK ALONG THE RING JUST CUT (`retrace`): that is the tool going over its own
+ * last pass, the way a spring pass does, not across the contour lines. The downstream lead
+ * makes it whenever a ring ends just short of a corner — two diameters on is round the corner,
+ * and the straight link there runs down the groove the ring has just cut. Lifted, a square
+ * pocket hopped and re-plunged at every level (zhops). A stretch counts as retraced when every
+ * point of it lies within `RETRACE_TOL_MM` of that ring.
+ *
  * The cleared ground is worked out on a grid round this one link, from the cuts that reach
  * it, so a pocket with no such link pays nothing.
  */
-function emitRingLink(segs: MotionSegment[], from: Pt2, to: Pt2, z: number, toolDiameterMM: number, safeZ: number) {
+function emitRingLink(segs: MotionSegment[], from: Pt2, to: Pt2, z: number, toolDiameterMM: number, safeZ: number, retrace: Pt2[] | null = null) {
   const r = toolDiameterMM / 2
   const len = Math.hypot(to[0] - from[0], to[1] - from[1])
   let t = 0
@@ -1196,14 +1203,46 @@ function emitRingLink(segs: MotionSegment[], from: Pt2, to: Pt2, z: number, tool
     t = cleared.clearedFraction(from, to, r)
   }
   const liftZ = Math.min(safeZ, z + MICRO_LIFT_MM)
+  const stop: Pt2 = t >= 1 ? to : [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]
+  if (t * len > r && liftZ > z && retrace && retraces(from, stop, retrace, RETRACE_TOL_MM)) {
+    // Back along the ring at depth, then the step onto the next one: the same two moves the
+    // lifted link makes, so a check of each move sees the ride stay on its line.
+    if (t < 1) segs.push({ x: stop[0], y: stop[1], z, rapid: false })
+    segs.push({ x: to[0], y: to[1], z, rapid: false })
+    return
+  }
   if (t * len > r && liftZ > z) {
-    const stop: Pt2 = t >= 1 ? to : [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]
     segs.push({ x: from[0], y: from[1], z: liftZ, rapid: false, travel: true })
     segs.push({ x: stop[0], y: stop[1], z: liftZ, rapid: false, travel: true })
     segs.push({ x: stop[0], y: stop[1], z, rapid: false })
     if (t >= 1) return
   }
   segs.push({ x: to[0], y: to[1], z, rapid: false })
+}
+
+/** How near the ring just cut a ridden stretch must stay to count as going back over it (see
+ *  emitRingLink). A fixed distance, not a share of the tool: a link wandering further off the
+ *  line is crossing floor the ring did not just sweep. Inside the 0.3 mm that
+ *  `linkStock.test.ts` allows a link along an earlier cut, and tight enough that a CHORD across
+ *  a curved ring (0.24 mm off an ellipse's, there) still lifts: only a ride along a straight
+ *  stretch of ring goes down. zhops' stays within 0.06 mm. */
+const RETRACE_TOL_MM = 0.1
+
+/** Does every point of a → b lie within `tol` of the closed ring `ring`? Sampled at tol. */
+function retraces(a: Pt2, b: Pt2, ring: Pt2[], tol: number): boolean {
+  if (ring.length < 2 || tol <= 0) return false
+  const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / tol))
+  const tol2 = tol * tol
+  for (let k = 0; k <= n; k++) {
+    const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n
+    let near = false
+    for (let i = 0; i < ring.length && !near; i++) {
+      const p = ring[i], q = ring[(i + 1) % ring.length]
+      if (ptSegDistSq(x, y, p[0], p[1], q[0], q[1]) <= tol2) near = true
+    }
+    if (!near) return false
+  }
+  return true
 }
 
 // Emit a sequence of closed contour rings at depth `z`, linking consecutive rings
@@ -1249,6 +1288,8 @@ export function emitLinkedContourRings(
   const containment = startInnermost ? buildRingContainment(rings) : null
   const pendingIdx = rings.map((_, i) => i)   // innermost-level-first when startInnermost
   let lastRingIdx = -1
+  // The ring the tool has just gone round at this depth: a link back along it is no lift.
+  let lastRing: Pt2[] | null = null
   let emittedCount = 0
   // Direction of travel as the tool completes a ring (its closing move) — what the next link
   // is aimed to continue.
@@ -1310,7 +1351,7 @@ export function emitLinkedContourRings(
       : null
     const emitLink = () => {
       let at = lastPos
-      for (const p of linkPath ?? []) { if (at) emitRingLink(segs, at, p, z, toolDiameterMM, safeZ); at = p }
+      for (const p of linkPath ?? []) { if (at) emitRingLink(segs, at, p, z, toolDiameterMM, safeZ, lastRing); at = p }
     }
 
     if (rampDistMM !== undefined) {
@@ -1364,6 +1405,7 @@ export function emitLinkedContourRings(
       lastPos = [sx, sy]
     }
     lastDir = unitVec(ring[ring.length - 1], ring[0])
+    lastRing = ring
     emittedCount++
   }
 

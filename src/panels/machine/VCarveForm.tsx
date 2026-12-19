@@ -55,9 +55,12 @@ interface VCarveFormState {
 const NO_CLEAR = ''
 /** The select value for "the V-bit clears the floor itself" (kept by mergeWithDefaults). */
 const CLEAR_SELF = 'self'
-/** The V-bit floor step slider's range, mm. */
+/** The V-bit floor step's range, mm. The top is not fixed: it is the bit's width at the
+ *  carve's depth (see vFloorStepMaxMM), never less than this. It was a flat 1 mm, which
+ *  ruled out the one-bit job that fills the carve with epoxy and does not care about the
+ *  floor's ridges. */
 const V_FLOOR_STEP_MIN_MM = 0.05
-const V_FLOOR_STEP_MAX_MM = 1
+const V_FLOOR_STEP_MAX_FLOOR_MM = 1
 
 export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void; editOp?: VCarveOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
@@ -186,14 +189,24 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
 
   // How far apart the V-bit's floor passes run, and the ridge that leaves between them —
   // read off the bit's own profile, so a taper's ball tip counts.
+  // Past the bit's own width at the floor, neighbouring passes no longer meet at the top:
+  // the ridge between them stands the full depth and wood is left uncut. So that is the top.
+  const vFloorStepMaxMM = Math.max(V_FLOOR_STEP_MAX_FLOOR_MM, flatWidthMM)
+  const vFloorRidgeMM = selectedTool ? toolProfileHeightMM(selectedTool, form.vFloorStepMM / 2) : 0
   const vFloorStepField = () => (
     <div>
       <label htmlFor="vcarve-vfloor-step" className="block text-section uppercase text-tertiary mb-1">V-bit Stepover</label>
-      <LengthInput id="vcarve-vfloor-step" valueMM={form.vFloorStepMM} minMM={V_FLOOR_STEP_MIN_MM} maxMM={V_FLOOR_STEP_MAX_MM} stepMM={0.05}
+      <LengthInput id="vcarve-vfloor-step" valueMM={form.vFloorStepMM} minMM={V_FLOOR_STEP_MIN_MM} maxMM={vFloorStepMaxMM} stepMM={0.05}
         onChangeMM={(v) => up('vFloorStepMM', v)} />
       <p className="text-label text-secondary mt-0.5">
-        Leaves ridges {fmtLen(selectedTool ? toolProfileHeightMM(selectedTool, form.vFloorStepMM / 2) : 0, units, 2)} high. Wider is faster but rougher.
+        Leaves ridges {fmtLen(vFloorRidgeMM, units, 2)} high. Wider is faster but rougher — fine under epoxy.
       </p>
+      {/* A value kept from a deeper carve can stand above this one's top. */}
+      {vFloorRidgeMM > form.maxDepthMM + 1e-3 && form.maxDepthMM > 0 && (
+        <p className="text-label text-warn mt-0.5">
+          Wider than the bit at this depth ({fmtLen(flatWidthMM, units, 2)}): wood is left standing between the passes.
+        </p>
+      )}
     </div>
   )
 

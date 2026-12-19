@@ -88,8 +88,16 @@ export function isExpression(raw: string): boolean {
  * But YES when the text is back where it started after the field published values live on
  * the way (NumericInput sends each valid keystroke): the last of those is in the store, and
  * only the commit puts the field's own value back over it.
+ *
+ * And NOT when the text is exactly the value last published live: it has landed already,
+ * and the commit goes through the handler frozen when the box was focused (NumericInput's
+ * `commitTo`), which is not idempotent for a field that works in DELTAS. Properties' CX
+ * turns the typed centre into a move from the centre the handler was made with — so typing
+ * 50 moved the selection there live, then Enter moved it again by 50 minus the centre it
+ * started from, and the field came back showing a number nobody typed.
  */
-export function shouldCommitDraft(draft: string | null, seeded: string | null, publishedLive = false): boolean {
+export function shouldCommitDraft(draft: string | null, seeded: string | null, publishedLive = false, lastPublished: string | null = null): boolean {
   if (draft === null) return false
+  if (publishedLive && draft === lastPublished) return false
   return publishedLive || draft !== seeded
 }

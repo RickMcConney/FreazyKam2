@@ -43,7 +43,8 @@ export default function SdCardPanel() {
 
   const connected = m.link === 'connected'
   const busy = m.sdBusy !== null
-  const running = connected && m.position.sd !== null
+  // Held counts as running, as on the Job card: an M0 hold may report no SD: progress.
+  const running = connected && (m.position.sd !== null || m.position.state === 'Hold')
   const listing = m.sdListing
   const isJob = (name: string) => m.job?.dir === m.sdPath && m.job.name === name
   const projectName = useProjectStore((s) => s.name)
@@ -243,8 +244,12 @@ function JobBox() {
   const state = m.position.state
   const idle = connected && state === 'Idle'
   const sd = m.position.sd
-  const running = connected && sd !== null
   const held = state === 'Hold'
+  // A hold counts as a job in progress whether or not the status still carries SD:
+  // progress. A program's own M0 (every tool change) holds the machine, and with the job
+  // keyed on SD: alone the card fell back to a greyed-out Start job — no Resume, no Cancel,
+  // and only the console's ~ to get going again.
+  const running = connected && (sd !== null || held)
   const stopped = holdComplete(m.position)
   const job = m.job
   const shown = !!job
@@ -300,7 +305,7 @@ function JobBox() {
           </div>
         )}
 
-        {running && (
+        {running && sd && (
           <div className="flex items-center gap-2">
             <div className="flex-1 h-1.5 rounded-full bg-hover overflow-hidden">
               <div className="h-full bg-inverse transition-[width]" style={{ width: `${pct}%` }} />

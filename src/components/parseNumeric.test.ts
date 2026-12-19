@@ -135,6 +135,17 @@ describe('shouldCommitDraft — leaving a field writes back only what the user t
     expect(shouldCommitDraft('0.2362', '0.2362', true)).toBe(true)
   })
 
+  it('does not apply the value last published live a second time on Enter', () => {
+    // CX typed as 50 moved the selection live; a second commit through the handler frozen at
+    // focus moved it again by 50 minus the old centre.
+    expect(shouldCommitDraft('50', '12.5', true, '50')).toBe(false)
+  })
+
+  it('still commits a draft that differs from what went out live, such as one out of range', () => {
+    // '500' over a max of 100 was never published live ('50' was); the commit clamps it.
+    expect(shouldCommitDraft('500', '12.5', true, '50')).toBe(true)
+  })
+
   it('writes nothing when there is no draft', () => {
     expect(shouldCommitDraft(null, '0.2362', true)).toBe(false)
   })

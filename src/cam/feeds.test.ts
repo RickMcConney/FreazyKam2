@@ -188,6 +188,30 @@ describe('feedsForTool — auto feeds OFF', () => {
   })
 })
 
+describe('feedsForTool — the plunge never outruns Z', () => {
+  // A plunge is a pure Z move, so Setup's Z Max Rate is its ceiling: past it the F word only
+  // claims a rate the machine never reaches (1040 shown, on a machine whose Z tops out at 400).
+  it('caps the auto plunge at the Z max rate', () => {
+    machine({ maxFeedMmMin: 2599, maxRateZMmMin: 400 })
+    const f = feedsForTool(EM6)
+    expect(f.xyFeedMmMin).toBeGreaterThan(1000)   // 40% of it would be well past 400
+    expect(f.plungeMmMin).toBe(400)
+  })
+
+  it('caps the tool\'s own plunge at it too, with auto feeds off', () => {
+    machine({ autoFeedEnabled: false, maxRateZMmMin: 300 })
+    expect(feedsForTool(EM6).plungeMmMin).toBe(300)
+  })
+
+  it('leaves a slower plunge alone, and a Z max rate of 0 (not known) caps nothing', () => {
+    machine({ maxFeedMmMin: 2599, maxRateZMmMin: 0 })
+    const free = feedsForTool(EM6).plungeMmMin
+    expect(free).toBeGreaterThan(400)
+    machine({ maxFeedMmMin: 2599, maxRateZMmMin: 10000 })
+    expect(feedsForTool(EM6).plungeMmMin).toBe(free)
+  })
+})
+
 describe('feedsForTool — auto feeds ON', () => {
   const chip = (f: { xyFeedMmMin: number; rpm: number }, t: Tool) => f.xyFeedMmMin / (f.rpm * t.fluteCount)
 
