@@ -8,6 +8,8 @@
 // it cuts the same on another computer — see adoptProjectMaterial.
 
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
+import { MATERIAL_COLORS } from '../colors'
 import { persist } from 'zustand/middleware'
 import { uid } from '../uid'
 import { BUILTIN_MATERIALS, MATERIAL_INFO, isBuiltinMaterial, type BuiltinMaterial, type Material, type MaterialInfo, type MaterialKind } from './workpieceStore'
@@ -41,8 +43,11 @@ export function normalizeMaterialInfo(v: unknown, fallback: MaterialInfo = MATER
   }
   if (finitePos(o.maxSurfaceSpeedMMin)) out.maxSurfaceSpeedMMin = o.maxSurfaceSpeedMMin
   if (typeof o.look === 'string' && isBuiltinMaterial(o.look)) out.look = o.look
+  if (typeof o.color === 'string' && HEX_COLOR.test(o.color)) out.color = o.color.toLowerCase()
   return out
 }
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
 export const useMaterialStore = create<MaterialState>()(
   persist(
@@ -59,13 +64,21 @@ export const useMaterialStore = create<MaterialState>()(
       },
       updateMaterial: (id, patch) => {
         if (isBuiltinMaterial(id)) {
-          const next = { ...materialInfo(id), ...patch }
-          // Edited back to the numbers it ships with: it is the built-in again, not an edit.
-          if (sameMaterial(next, MATERIAL_INFO[id])) { get().resetBuiltin(id); return }
+          const next: MaterialInfo = { ...materialInfo(id), ...patch }
+          // A built-in's own texture and colour are no change: stored as absent.
+          if (next.look === id) delete next.look
+          if (!next.color) delete next.color
+          // Edited back to how it ships — numbers and looks: it is the built-in again, not an edit.
+          if (sameMaterial(next, MATERIAL_INFO[id]) && !next.look && !next.color) { get().resetBuiltin(id); return }
           set((s) => ({ overrides: { ...s.overrides, [id]: next } }))
           return
         }
-        set((s) => ({ custom: s.custom.map((m) => (m.id === id ? { ...m, ...patch, id } : m)) }))
+        set((s) => ({ custom: s.custom.map((m) => {
+          if (m.id !== id) return m
+          const next = { ...m, ...patch, id }
+          if (!next.color) delete next.color
+          return next
+        }) }))
       },
       deleteMaterial: (id) => set((s) => ({ custom: s.custom.filter((m) => m.id !== id) })),
       resetBuiltin: (id) => {
@@ -103,10 +116,40 @@ export function materialExists(id: Material): boolean {
   return isBuiltinMaterial(id) || useMaterialStore.getState().custom.some((m) => m.id === id)
 }
 
-/** The built-in a material is drawn as: its colour on the canvas, its grain in 3D. */
-export function materialLook(id: Material): BuiltinMaterial {
-  if (isBuiltinMaterial(id)) return id
-  return materialInfo(id).look ?? 'other'
+/** The built-in whose texture a material is drawn with: its grain in 3D, and its colour
+ *  wherever the material has none of its own (see materialColors). */
+export function materialLook(id: Material, s?: Pick<MaterialState, 'overrides' | 'custom'>): BuiltinMaterial {
+  const info = materialInfo(id, s)
+  return info.look ?? (isBuiltinMaterial(id) ? id : 'other')
+}
+
+export interface MaterialColors {
+  /** The stock in a light theme, and the swatch. */
+  light: string
+  /** The stock in a dark theme: the same colour, darker. */
+  dark: string
+  /** For the 3D view, as 0xRRGGBB. */
+  three: number
+  opacity?: number
+}
+
+/** How a colour is drawn in a dark theme: about half as bright, as the built-ins' are. */
+const DARK_FACTOR = 0.5
+
+/** The colours a material is drawn with: its own colour if it has one, else its texture's. */
+export function materialColors(id: Material, s?: Pick<MaterialState, 'overrides' | 'custom'>): MaterialColors {
+  const look = materialLook(id, s)
+  const base = MATERIAL_COLORS[look]
+  const color = materialInfo(id, s).color
+  if (!color) return base
+  const n = parseInt(color.slice(1), 16)
+  const dark = [16, 8, 0].map((sh) => Math.round(((n >> sh) & 255) * DARK_FACTOR).toString(16).padStart(2, '0')).join('')
+  return { light: color, dark: `#${dark}`, three: n, ...(base.opacity ? { opacity: base.opacity } : {}) }
+}
+
+/** For React: a material's colours, re-read whenever the library changes. */
+export function useMaterialColors(id: Material): MaterialColors {
+  return useMaterialStore(useShallow((s) => materialColors(id, s)))
 }
 
 /** Whether a built-in has been edited away from the numbers it ships with. */

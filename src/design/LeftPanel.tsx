@@ -15,7 +15,7 @@ import { useUIStore, openShapes } from '../store/uiStore'
 import { toolRuns } from '../panels/operationsOrder'
 import PathsPanel from '../panels/PathsPanel'
 import { buildChips, activateChip, chipDeleter, type ObjectChip } from '../panels/TimelinePanel'
-import { opColor, MATERIAL_COLORS } from '../colors'
+import { opColor } from '../colors'
 import { openOperation } from './OpTags'
 import { useOpRunTimes } from './useOpRunTimes'
 import { usePreflight } from './usePreflight'
@@ -25,7 +25,7 @@ import { Menu, cx } from '../ui'
 import { helpAttr } from '../help/helpTopics'
 import WorkpiecePanel from '../panels/WorkpiecePanel'
 import { PanelHeader } from './PanelHeader'
-import { materialInfo, materialLook, useMaterialLibrary } from '../store/materialStore'
+import { materialInfo, materialColors, useMaterialLibrary } from '../store/materialStore'
 
 const ORIGIN_LABEL: Record<OriginPosition, string> = {
   'top-left': 'top left', 'top-center': 'top centre', 'top-right': 'top right',
@@ -33,10 +33,10 @@ const ORIGIN_LABEL: Record<OriginPosition, string> = {
   'bottom-left': 'bottom left', 'bottom-center': 'bottom centre', 'bottom-right': 'bottom right',
 }
 
-// The material swatch: the colour the stock has elsewhere in the app (MATERIAL_COLORS), as a
+// The material swatch: the colour the stock has elsewhere in the app (materialColors), as a
 // two-stop gradient — a light face over a darker edge.
 const swatchOf = (m: Material) => {
-  const c = MATERIAL_COLORS[materialLook(m)].light
+  const c = materialColors(m).light
   return `linear-gradient(${c}, color-mix(in srgb, ${c} 78%, black))`
 }
 

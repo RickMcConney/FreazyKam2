@@ -147,8 +147,7 @@ function makeNoiseRows(
 // exactly on MATERIAL_COLORS — the same relationship the procedural tiles have,
 // which is what keeps a photo material and a procedural one looking related.
 // The tile is same-origin, so the canvas is never tainted.
-function tintToMaterial(img: HTMLImageElement, m: BuiltinMaterial): HTMLCanvasElement {
-  const base = MATERIAL_COLORS[m].three
+function tintToMaterial(img: HTMLImageElement, base: number): HTMLCanvasElement {
   const br = (base >> 16) & 255
   const bg = (base >> 8) & 255
   const bb = base & 255
@@ -176,8 +175,7 @@ function tintToMaterial(img: HTMLImageElement, m: BuiltinMaterial): HTMLCanvasEl
 }
 
 // Small canvas tile: flat base color, or base color + procedural finish.
-function makeCanvas(m: BuiltinMaterial, size: number, procedural: boolean): HTMLCanvasElement {
-  const base = MATERIAL_COLORS[m].three
+function makeCanvas(m: BuiltinMaterial, base: number, size: number, procedural: boolean): HTMLCanvasElement {
   const br = (base >> 16) & 255
   const bg = (base >> 8) & 255
   const bb = base & 255
@@ -221,27 +219,32 @@ function makeCanvas(m: BuiltinMaterial, size: number, procedural: boolean): HTML
   return canvas
 }
 
-const cache = new Map<BuiltinMaterial, THREE.Texture>()
+const cache = new Map<string, THREE.Texture>()
 
 // Session-cached (never disposed by consumers — shared across rebuilds).
-export function getWoodTexture(m: BuiltinMaterial): THREE.Texture {
-  let tex = cache.get(m)
+// `color` (0xRRGGBB): a material's own colour over the texture's — the grain kept, recoloured
+// the way the brushed metals are. Cached per texture and colour.
+export function getWoodTexture(m: BuiltinMaterial, color?: number): THREE.Texture {
+  const key = color === undefined ? m : `${m}|${color}`
+  let tex = cache.get(key)
   if (tex) return tex
 
+  const base = color ?? MATERIAL_COLORS[m].three
+  const tint = color !== undefined || TINTED[m]
   const file = WOOD_FILES[m]
   // Photo textures start as a flat base-color tile so there's no black flash,
   // then the loaded image is swapped in place.
-  tex = new THREE.Texture(makeCanvas(m, file ? 8 : 256, !file))
+  tex = new THREE.Texture(makeCanvas(m, base, file ? 8 : 256, !file))
   tex.needsUpdate = true
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 8
-  cache.set(m, tex)
+  cache.set(key, tex)
 
   if (file) {
     const img = new Image()
     img.onload = () => {
-      tex!.image = TINTED[m] ? tintToMaterial(img, m) : img
+      tex!.image = tint ? tintToMaterial(img, base) : img
       // The GL texture was allocated at the placeholder's size (immutable
       // storage) — dispose so the next render reallocates at the image's size
       // instead of a failing texSubImage2D upload.

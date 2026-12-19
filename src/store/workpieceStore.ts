@@ -52,9 +52,13 @@ export interface MaterialInfo {
   hardness: number
   chipLoadMM: number
   maxSurfaceSpeedMMin?: number
-  /** What a user's own material looks like — the built-in whose colour and grain the
-   *  canvas and the 3D view draw it with. Built-ins look like themselves. */
+  /** The TEXTURE a material is drawn with: the built-in whose grain or finish the 3D view
+   *  shows, and whose colour it has unless `color` says otherwise. Absent: a built-in looks
+   *  like itself, a user's own material like Other. */
   look?: BuiltinMaterial
+  /** Its own COLOUR, '#rrggbb', over the texture's: black MDF, a dyed plywood, red acrylic.
+   *  Absent: the texture's own colour. Drawing only — it never changes how it is cut. */
+  color?: string
 }
 
 // Single source of truth for the materials list and the numbers auto feeds &

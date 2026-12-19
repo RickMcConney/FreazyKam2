@@ -1,8 +1,7 @@
 // What the Tool library sheet's tabs share: table headers, fields and number formats.
 
 import type { ReactNode } from 'react'
-import { MATERIAL_COLORS } from '../colors'
-import { materialLook } from '../store/materialStore'
+import { useMaterialColors } from '../store/materialStore'
 import type { Material } from '../store/workpieceStore'
 
 export const thousands = (n: number) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
@@ -21,7 +20,7 @@ export function Labeled({ label, children, title }: { label: string; children: R
 
 /** A material's colour as the canvas draws its stock. */
 export function MaterialSwatch({ id, size = 16 }: { id: Material; size?: number }) {
-  const c = MATERIAL_COLORS[materialLook(id)].light
+  const c = useMaterialColors(id).light
   return <span className="inline-block rounded-[4px] flex-shrink-0 border border-black/10" style={{ width: size, height: size, background: `linear-gradient(${c}, color-mix(in srgb, ${c} 78%, black))` }} />
 }
 

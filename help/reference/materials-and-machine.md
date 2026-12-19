@@ -18,6 +18,23 @@ Higher = harder = gentler feeds.
 | Aluminium | 2.5 (plus max surface speed) |
 | Brass | 2.8 (plus max surface speed) |
 
+## How a material looks
+
+In **Libraries → Materials**, every material has a **Texture** and a **Colour**. Both only
+change how the stock is drawn, never how it is cut.
+
+| Field | Does |
+|---|---|
+| Texture | The grain or finish the 3D view shows: one of the built-in materials, or **Plain** |
+| Colour | The stock's colour over that texture, for black MDF, a dyed plywood or red acrylic. **Back to the texture's colour** clears it |
+
+The colour shows on the material's swatch, the Stock card, the Z bar and the go-to map on
+the Machine screen, and in the 3D view, where the texture's grain is tinted to it.
+
+A project opened in a browser that does not have its material brings the texture and
+colour along. Where the browser has the same material, cut with the same numbers, it shows
+it the way its own library does.
+
 ## Machine Rigidity
 
 | Icon | Level | Machine |

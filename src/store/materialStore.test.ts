@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MATERIAL_INFO } from './workpieceStore'
-import { adoptProjectMaterial, materialExists, materialGroups, materialInfo, materialLook, planMaterialMerge, useMaterialStore } from './materialStore'
+import { adoptProjectMaterial, materialColors, materialExists, materialGroups, materialInfo, materialLook, normalizeMaterialInfo, planMaterialMerge, useMaterialStore } from './materialStore'
+import { MATERIAL_COLORS } from '../colors'
 
 beforeEach(() => useMaterialStore.setState({ overrides: {}, custom: [] }))
 
@@ -32,6 +33,53 @@ describe('material library', () => {
 
   it('reads an unknown id as Other', () => {
     expect(materialInfo('mat-nope')).toEqual(MATERIAL_INFO.other)
+  })
+})
+
+describe('a material\'s texture and colour', () => {
+  it('draws a built-in with its own texture and colour until they are changed', () => {
+    expect(materialLook('mdf')).toBe('mdf')
+    expect(materialColors('mdf')).toEqual(MATERIAL_COLORS.mdf)
+  })
+
+  it('keeps a colour of its own, darker in a dark theme, over the texture', () => {
+    useMaterialStore.getState().updateMaterial('mdf', { color: '#202020' })
+    expect(materialLook('mdf')).toBe('mdf')
+    expect(materialColors('mdf')).toEqual({ light: '#202020', dark: '#101010', three: 0x202020 })
+    // The numbers it cuts with are untouched.
+    expect(materialInfo('mdf').hardness).toBe(MATERIAL_INFO.mdf.hardness)
+  })
+
+  it('lets a built-in take another texture, and keeps the edit', () => {
+    useMaterialStore.getState().updateMaterial('plywood', { look: 'walnut' })
+    expect(materialLook('plywood')).toBe('walnut')
+    expect(useMaterialStore.getState().overrides.plywood).toBeDefined()
+  })
+
+  it('is the built-in again once its own texture and colour are back', () => {
+    const s = useMaterialStore.getState()
+    s.updateMaterial('oak', { look: 'walnut', color: '#123456' })
+    s.updateMaterial('oak', { look: 'oak', color: undefined })
+    expect(useMaterialStore.getState().overrides.oak).toBeUndefined()
+  })
+
+  it('keeps an acrylic texture\'s see-through with a colour of its own', () => {
+    const id = useMaterialStore.getState().addMaterial('acrylic')
+    useMaterialStore.getState().updateMaterial(id, { color: '#cc2222' })
+    expect(materialColors(id).opacity).toBe(MATERIAL_COLORS.acrylic.opacity)
+    useMaterialStore.getState().updateMaterial(id, { color: undefined })
+    expect(materialInfo(id).color).toBeUndefined()
+  })
+
+  it('reads only a #rrggbb colour from a file', () => {
+    expect(normalizeMaterialInfo({ ...MATERIAL_INFO.pine, color: '#AABBCC' }).color).toBe('#aabbcc')
+    expect(normalizeMaterialInfo({ ...MATERIAL_INFO.pine, color: 'red' }).color).toBeUndefined()
+  })
+
+  it('a project brings its material\'s colour along', () => {
+    const id = adoptProjectMaterial('mat-dyed', { label: 'Dyed ply', kind: 'wood', hardness: 1.1, chipLoadMM: 0.1, look: 'plywood', color: '#224488' })
+    expect(materialLook(id)).toBe('plywood')
+    expect(materialColors(id).light).toBe('#224488')
   })
 })
 

@@ -13,7 +13,7 @@ import ConfirmSettingsDialog from '../components/ConfirmSettingsDialog'
 import { useUIStore } from '../store/uiStore'
 import { useToolStore } from '../store/toolStore'
 import { useWorkpieceStore, BUILTIN_MATERIALS, MATERIAL_INFO, isBuiltinMaterial, feedFromMM, feedUnit as feedUnitOf, type BuiltinMaterial, type Material, type MaterialKind } from '../store/workpieceStore'
-import { useMaterialStore, materialInfo, materialGroups, materialLook } from '../store/materialStore'
+import { useMaterialStore, materialInfo, materialGroups, materialLook, materialColors } from '../store/materialStore'
 import { autoFeedsIn } from '../cam/feeds'
 import { Button, Segmented, Sheet, cx } from '../ui'
 import { LibraryTabs } from './LibraryTabs'
@@ -183,6 +183,7 @@ function MaterialDetail({ id, onCopied, onDeleted }: { id: Material; onCopied: (
   const edited = builtin && !!lib.overrides[id]
   const up = (patch: Parameters<typeof lib.updateMaterial>[1]) => lib.updateMaterial(id, patch)
   const lenUnit = units === 'in' ? 'in' : 'mm'
+  const colors = materialColors(id, lib)
 
   // The user's end mill nearest 6 mm — the size the chip load is given for — as the example.
   const example = useMemo(() => tools.filter((t) => t.type === 'endmill' && t.diameterMM > 0)
@@ -221,13 +222,20 @@ function MaterialDetail({ id, onCopied, onDeleted }: { id: Material; onCopied: (
             onEmpty={() => up({ maxSurfaceSpeedMMin: undefined })} min={1} step={units === 'in' ? 50 : 10}
             onChange={(v) => up({ maxSurfaceSpeedMMin: units === 'in' ? v / FT_PER_M : v })} unit={units === 'in' ? 'SFM' : 'm/min'} className={fieldCls} title={NUMERIC_HINT} />
         </Labeled>
-        {!builtin && (
-          <Labeled label="Looks like" title="The built-in material whose colour and grain the canvas and the 3D view draw it with">
-            <select value={materialLook(id)} onChange={(e) => up({ look: e.target.value as BuiltinMaterial })} className={fieldCls + ' font-sans'}>
-              {BUILTIN_MATERIALS.map((m) => <option key={m} value={m}>{MATERIAL_INFO[m].label}</option>)}
-            </select>
-          </Labeled>
-        )}
+        <Labeled label="Texture" title="Whose grain or finish the 3D view shows the stock with. Drawing only: it never changes how it is cut.">
+          <select value={materialLook(id)} onChange={(e) => up({ look: e.target.value as BuiltinMaterial })} className={fieldCls + ' font-sans'}>
+            {BUILTIN_MATERIALS.map((m) => <option key={m} value={m}>{m === 'other' ? 'Plain' : MATERIAL_INFO[m].label}</option>)}
+          </select>
+        </Labeled>
+        <Labeled label="Colour" title="The stock's colour, over the texture's own: black MDF, a dyed plywood, red acrylic. Drawing only.">
+          <div className="flex items-center gap-2 h-8">
+            <input type="color" value={colors.light} onChange={(e) => up({ color: e.target.value })} aria-label="Material colour"
+              className="w-10 h-7 p-0.5 rounded-md border border-default bg-app cursor-pointer" />
+            {info.color
+              ? <button type="button" onClick={() => up({ color: undefined })} className="text-label text-secondary hover:text-primary underline-offset-2 hover:underline">Back to the texture's colour</button>
+              : <span className="text-label text-tertiary">The texture's colour</span>}
+          </div>
+        </Labeled>
       </div>
 
       {example && f && (

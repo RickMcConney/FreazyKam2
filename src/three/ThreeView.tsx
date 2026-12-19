@@ -18,7 +18,7 @@ import { flattenPath } from '../cam/pathFlattener'
 import { modelPreviewTrim } from '../cam/profile3d'
 import { arcAngles, cornerRadiusMM, fluteHelixFromName, includedAngleDeg, isVCutter, maxCutRadiusMM, type FluteHelix } from '../cam/geom'
 import { getBBox } from '../canvas/selectionUtils'
-import { opColor, threeColors, MATERIAL_COLORS } from '../colors'
+import { opColor, threeColors } from '../colors'
 import { HeightfieldMaterial } from './HeightfieldMaterial'
 import { buildToolMesh } from './toolMesh'
 import { getWoodTexture, setWoodTextureListener, woodTileMM } from './woodTexture'
@@ -31,7 +31,7 @@ import { decodeStlMesh, type StlMesh } from '../importers/stlImporter'
 import { placeStlModel } from '../cam/stlPlacement'
 import type { StlModelBounds } from '../importers/stlImporter'
 import { toolMeshParams } from './toolMeshParams'
-import { materialLook } from '../store/materialStore'
+import { materialLook, materialInfo, materialColors, useMaterialStore } from '../store/materialStore'
 
 // Time constant of the Follow Tool camera low-pass, in ms — the time the target
 // takes to close ~63% of its distance to the tool. Larger is calmer and laggier.
@@ -458,6 +458,17 @@ export default function ThreeView() {
       if (sized) fitCamera(refs)
       wake()
     })
+    // The stock's texture or colour edited in the material library: the same material, drawn anew.
+    // Settled first: dragging through a colour picker writes on every step, and each rebuild
+    // re-carves the whole heightfield.
+    let lookTimer: ReturnType<typeof setTimeout> | null = null
+    const unsubMat = useMaterialStore.subscribe((st, prev) => {
+      const m = useWorkpieceStore.getState().material
+      const lookIn = (x: typeof st) => `${materialLook(m, x)}|${materialInfo(m, x).color ?? ''}`
+      if (lookIn(st) === lookIn(prev)) return
+      if (lookTimer) clearTimeout(lookTimer)
+      lookTimer = setTimeout(() => { lookTimer = null; rebuildWorkpiece(refs); wake() }, 200)
+    })
     // The other side's toolpaths are not in the program being played, so nothing reloads
     // it when they change; the carve underneath is rebuilt here instead, once they settle.
     let underTimer: ReturnType<typeof setTimeout> | null = null
@@ -562,7 +573,7 @@ export default function ThreeView() {
       window.removeEventListener('focus', onVisible)
       ro.disconnect()
       setWoodTextureListener(null)
-      unsubWP(); unsubTP(); unsubSim(); unsubPaths(); unsubSheet(); unsubTheme()
+      unsubWP(); unsubMat(); if (lookTimer) clearTimeout(lookTimer); unsubTP(); unsubSim(); unsubPaths(); unsubSheet(); unsubTheme()
       if (underTimer) clearTimeout(underTimer)
       if (refs.heightfield) refs.heightfield.dispose()
       if (refs.toolMesh) disposeObject3D(refs.toolMesh)
@@ -715,7 +726,7 @@ function rebuildHeightfield(refs: SceneRefs) {
   // program that is playing: with nothing loaded the stock is shown bare, as before.
   const under = segments.length > 0 ? otherSideProgram() : null
   refs.underKey = under ? otherSideKey() : []
-  const hf = new HeightfieldMaterial(W, H, T, segments, toolStates, org.x, org.y, getWoodTexture(materialLook(material)), woodTileMM(materialLook(material)), zOrigin, paintedCuts, MATERIAL_COLORS[materialLook(material)].opacity ?? 1, under, toolStarts.map((s) => s.segIdx))
+  const hf = new HeightfieldMaterial(W, H, T, segments, toolStates, org.x, org.y, getWoodTexture(materialLook(material), materialInfo(material).color ? materialColors(material).three : undefined), woodTileMM(materialLook(material)), zOrigin, paintedCuts, materialColors(material).opacity ?? 1, under, toolStarts.map((s) => s.segIdx))
   refs.heightfield = hf
   refs.scene.add(hf.group)
   perfLog(`[heightfield] built ${hf.topZ.length.toLocaleString()} samples @ ${hf.cellMM.toFixed(3)}mm cell`)
