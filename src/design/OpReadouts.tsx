@@ -27,6 +27,15 @@ const Section = ({ title, aside, children }: { title: string; aside?: React.Reac
   </section>
 )
 
+// Setup lives in the Design step's right panel only, while this readout also shows in
+// Toolpaths: from there, go to Design to open it. The inspector stays mounted across the two
+// steps, so the operation's form stays open beside it.
+function openSetup() {
+  const ui = useUIStore.getState()
+  if (ui.step !== 'design') ui.setStep('design')
+  ui.setSetupPanelOpen(true)
+}
+
 function ReadField({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
     <div className="flex-1 min-w-0 flex flex-col gap-1.5">
@@ -135,7 +144,7 @@ export default function OpReadouts({ opId }: { opId: string }) {
         <p className="text-[11px] text-tertiary">
           Worked out from the tool, the stock and the machine. Change them in the{' '}
           <button type="button" className="underline hover:text-primary" onClick={() => useUIStore.getState().openLibrary('tools')}>Tool library</button>{' '}or{' '}
-          <button type="button" className="underline hover:text-primary" onClick={() => useUIStore.getState().setSetupPanelOpen(true)}>Setup</button>.
+          <button type="button" className="underline hover:text-primary" onClick={openSetup}>Setup</button>.
         </p>
       </Section>
       <Section title="Estimate">
