@@ -77,6 +77,7 @@ Short steps for one task.
 - [Cut out a part](how-to/cut-out-a-part.md)
 - [Add holding tabs](how-to/add-holding-tabs.md)
 - [Hold parts on a tightly nested sheet](how-to/hold-a-nested-sheet.md)
+- [Hold parts down: tabs, strips and the parts cut free](how-to/hold-parts-down.md)
 - [Clear a pocket](how-to/clear-a-pocket.md)
 - [Cut dogbone corners with a toolpath](how-to/cut-dogbone-corners.md)
 - [Cut with loops (Trochoidal)](how-to/cut-with-loops.md)

@@ -243,7 +243,7 @@ If we cut the outline now, the coaster comes free on the last pass and gets thro
 the cutter. Tabs are small bridges of uncut material that hold the part in place until
 you cut them with a chisel.
 
-Select the **outer (100 mm) circle**. Under **Path Tools**, click **Tabs**.
+Select the **outer (100 mm) circle**. In the tool rail, click **Hold-down**, then **Tabs**.
 
 | Field | Value |
 |---|---|

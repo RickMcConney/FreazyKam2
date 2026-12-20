@@ -33,7 +33,7 @@ export type LibraryTab = 'tools' | 'spindles' | 'materials'
 // and every click places one (canvas/useStampTool).
 /** Which form has region picking on — words the canvas hint. */
 export type RegionPickOp = 'pocket' | 'vcarve' | 'profile' | 'trochoidal' | 'inlay'
-export type PickerPanel = 'toolpaths' | 'pathtools'
+export type PickerPanel = 'toolpaths' | 'pathtools' | 'holddown'
 
 type ActiveTool = 'select' | 'drill' | 'pen' | 'constrain' | 'region' | 'measure' | 'stamp' | ShapeType
 
@@ -157,8 +157,9 @@ interface UIState {
     | { kind: 'tab'; x: number; y: number; tx: number; ty: number; lengthMM: number; heightMM: number; outSide: 1 | -1 }
     | null
   shapesPanelOpen: boolean
-  /** A picker in the inspector: Add toolpath (the CAM operations) or Path tools (the edits
-   *  that make or change paths), each opened from its tool rail button or the selection bar. */
+  /** A picker in the inspector: Add toolpath (the CAM operations), Path tools (the edits
+   *  that make or change paths) or Hold-down (how the parts are held while they are cut),
+   *  each opened from its tool rail button (the first two from the selection bar too). */
   pickerPanel: PickerPanel | null
   setPickerPanel: (p: PickerPanel | null) => void
   /** The picker the open form was chosen from, for its header's way back. */

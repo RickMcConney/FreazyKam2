@@ -8,7 +8,7 @@ drop onto them, so the board goes back exactly where the program expects it.
 - **Tiled** — a board longer than the machine. Cut it in tiles, sliding it along onto the
   pins between them.
 
-Both are in the machine panel under **CAM Operations**: **Double-Sided** and **Tiling**.
+Both are in **Hold-down** in the tool rail: **Two-Sided** and **Tiling**.
 A job is one or the other, and neither works alongside nesting onto more sheets — each is
 one board.
 

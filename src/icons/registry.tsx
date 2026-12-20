@@ -8,7 +8,7 @@
 //   OP_ICONS  — the full Lucide icon, for menus where a glyph alone would not say enough.
 import type { ComponentType, CSSProperties } from 'react'
 import {
-  Box, Circle, CircleDot, Columns3, CopyPlus, FileCode, FlipHorizontal2, Image as ImageIcon,
+  Box, Circle, CircleDot, Columns3, CopyPlus, Fence, FileCode, FlipHorizontal2, Image as ImageIcon,
   Layers, LayoutGrid, Link2, MousePointer2, PenTool, Puzzle, RefreshCw, Route, Ruler, Spline, ScanLine, Settings2,
   Shapes, SquareDashed, SquareRoundCorner, SquaresUnite, Star, Target, Type, Upload,
 } from 'lucide-react'
@@ -41,10 +41,15 @@ export const PATH_TOOL_ICONS: Record<string, IconComponent> = {
   duplicate: CopyPlus,
 }
 
+/** Hold-down's entries (design/AddToolpaths `HOLD_DOWN`): tabs, holding strips, the two jobs. */
+export const HOLD_DOWN_ICONS: Record<string, IconComponent> = {
+  tabs: TabsIcon, bridges: Fence, doublesided: FlipHorizontal2, tiling: Columns3,
+}
+
 /** The drawing tools on the tool rail. */
 export const RAIL_ICONS = {
   select: MousePointer2, pen: PenTool, text: Type, shapes: Shapes, parts: Settings2,
-  measure: Ruler, constrain: Link2, import: Upload, toolpath: Route, pathtools: Spline,
+  measure: Ruler, constrain: Link2, import: Upload, toolpath: Route, pathtools: Spline, holddown: TabsIcon,
 } satisfies Record<string, IconComponent>
 
 type Glyph = 'ring' | 'ring-dashed' | 'block' | 'dot' | 'triangle' | 'triangle-outline' | 'square' | 'star' | 'hexagon' | 'diamond' | 'diamond-outline' | 'bar' | 'half' | 'columns'

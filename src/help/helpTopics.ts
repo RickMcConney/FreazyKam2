@@ -76,6 +76,8 @@ export const HELP_TOPICS = {
   'pattern': 'help/how-to/repeat-a-shape.md',
   'nest': 'help/how-to/nest-parts.md',
   'tabs': 'help/how-to/add-holding-tabs.md',
+  'strips': 'help/how-to/hold-a-nested-sheet.md',
+  'holddown': 'help/how-to/hold-parts-down.md',
   'nodeedit': 'help/how-to/round-corners.md',
   'trace': 'help/how-to/trace-a-picture.md',
   'along': 'help/how-to/lay-text-along-a-path.md',

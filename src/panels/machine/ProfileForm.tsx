@@ -396,7 +396,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
           )}
         </div>
       </ToolSection>
-      <ProfileTabs paths={selectedPaths} ownOpIds={editBatch.map((o) => o.id)} />
+      <ProfileTabs paths={selectedPaths} />
       <FormNotice msg={skippedInner === 0
         ? skippedOpenMsg(skippedOpen, `an ${form.side} profile`)
         : `${skippedInner + skippedOpen} paths skipped (${skippedInner} inside other shapes${skippedOpen ? `, ${skippedOpen} open` : ''}) — `

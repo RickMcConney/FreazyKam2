@@ -41,7 +41,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'pen', keys: ['p'], where: 'design', label: 'Pen', group: 'Tools' },
   { id: 'text', keys: ['t'], where: 'design', label: 'Text', group: 'Tools' },
   { id: 'shapes', keys: ['s'], where: 'design', label: 'Shapes', group: 'Tools' },
-  { id: 'path-tools', keys: ['e'], where: 'design', label: 'Path tools — boolean, offset, tabs, corners…', group: 'Tools' },
+  { id: 'path-tools', keys: ['e'], where: 'design', label: 'Path tools — boolean, offset, corners…', group: 'Tools' },
   { id: 'add-toolpath', keys: ['a'], where: 'edit', label: 'Add toolpath', group: 'Tools' },
   { id: 'measure', keys: ['m'], where: 'canvas', label: 'Measure — click two points', group: 'Tools' },
   { id: 'constrain', keys: ['c'], where: 'design', label: 'Constrain — hold one part relative to another', group: 'Tools' },
