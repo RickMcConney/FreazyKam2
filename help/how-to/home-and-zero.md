@@ -10,7 +10,7 @@ No limit switches? Untick **Limit switches** in the section header.
 
 ## Zero
 
-1. Read the line under the buttons. It says **where** to zero (from Setup).
+1. Read the line under the buttons. It says **where** to zero (from the Stock panel).
 2. [Jog](jog-the-machine.md) the bit to that corner of the stock.
 3. Click **Zero → X** and **Zero → Y**.
 4. Jog Z down until the bit touches the surface, or [use a touch plate](probe-z.md).

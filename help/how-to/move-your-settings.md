@@ -5,14 +5,14 @@ them to a file to move or back them up.
 
 ## Save
 
-1. Click **Setup**.
+1. Open **Libraries → Machine profile**.
 2. Under **Settings File**, click **Export**.
 
 You get a `.fkset` file.
 
 ## Load
 
-1. On the other computer, click **Setup → Settings File → Import…**.
+1. On the other computer, open **Libraries → Machine profile**, then **Settings File → Import…**.
 2. Tick the parts you want.
 3. For your own backup, tick **Machine**, **stock defaults**, **form values**, **Machine tab**
    and **interface** too. Leave them unticked for someone else's file.
@@ -23,7 +23,7 @@ Click **Export a backup** first if offered. Settings can't be undone.
 
 ## Reset the machine settings
 
-**Setup → Restore default machine settings…** puts machine limits and feeds back. Your tools
+**Machine profile → Settings File → Restore default machine settings…** puts machine limits and feeds back. Your tools
 and stock stay.
 
 **Related:** [File formats](../reference/file-formats.md)

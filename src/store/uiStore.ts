@@ -17,10 +17,14 @@ interface StatusMessage {
   seq: number
 }
 // THE WORKFLOW (top bar): draw, plan the cut, check it, run it. Simulate shows the 2D canvas
-// or the 3D view (simView). The Tool library and the post-processor are sheets over any step.
+// or the 3D view (simView). The Tool library, the post-processor and the machine profile are sheets over any step.
 export type Step = 'design' | 'toolpaths' | 'simulate' | 'machine'
 export type SimView = '2d' | '3d'
-export type SheetId = 'tools' | 'post'
+export type SheetId = 'tools' | 'post' | 'machine'
+/** The settings that open in the Design step's project panel (issue #7): the STOCK, which is
+ *  the document, and the JOB, how this project is cut. The machine is a sheet, as it is the
+ *  router on the desk, not part of any project. */
+export type SetupPanel = 'stock' | 'job'
 /** The Tool library sheet's tabs: the cutters, the spindles that turn them, what they cut. */
 export type LibraryTab = 'tools' | 'spindles' | 'materials'
 // 'constrain' is the Constrain tool: click a point on one part, then a point on
@@ -191,7 +195,7 @@ interface UIState {
   // clock chip click; the panel then rewrites that clock's parts in place
   // rather than emitting a second clock.
   clockEditId: string | null
-  setupPanelOpen: boolean
+  setupPanel: SetupPanel | null
   helpOpen: boolean
   /** "What's this?" help mode (help/HelpMode.tsx): the next click on a control opens its help page instead of acting. */
   helpMode: boolean
@@ -284,7 +288,7 @@ interface UIState {
   setShapesPanelOpen: (open: boolean) => void
   setClockPanelOpen: (open: boolean) => void
   setClockEdit: (clockId: string | null) => void
-  setSetupPanelOpen: (open: boolean) => void
+  setSetupPanel: (panel: SetupPanel | null) => void
   // Close every draw-tab panel, leaving the properties panel for the selection.
   // The four booleans below are really ONE mode — ClockPanel overrides the whole
   // draw tab and suppresses the properties panel (see Sidebar's TabContent) — so
@@ -411,7 +415,7 @@ export const useUIStore = create<UIState>()(
   setExportOpen: (open) => set({ exportOpen: open }),
   clockPanelOpen: false,
   clockEditId: null,
-  setupPanelOpen: false,
+  setupPanel: null,
   meshAnimPathId: null,
   clockAnimPathId: null,
   clockLinkPathId: null,
@@ -462,17 +466,17 @@ export const useUIStore = create<UIState>()(
   // rewriting the last one.
   setClockPanelOpen: (open) => { if (open && !formMayClose()) return; set({ clockPanelOpen: open, ...(open ? { machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, pickerPanel: null } : { clockEditId: null }) }) },
   setClockEdit: (clockId) => set({ clockEditId: clockId }),
-  // Setup opens in the project panel, where its card is, not in the inspector: it puts
-  // nothing in the inspector away, and a form can stay open beside it.
-  setSetupPanelOpen: (open) => set({ setupPanelOpen: open }),
+  // Stock and Job open in the project panel, where their cards are, not in the inspector:
+  // they put nothing in the inspector away, and a form can stay open beside them.
+  setSetupPanel: (setupPanel) => set({ setupPanel }),
   closeDrawPanels: () => set({
-    setupPanelOpen: false, shapesPanelOpen: false, pickerPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
+    setupPanel: null, shapesPanelOpen: false, pickerPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
     clockPanelOpen: false, clockEditId: null,
     clockInfoOpen: false, clockDraft: null, tracePreview: null,
   }),
   closeDocumentUi: () => set({
     // Panels and forms (closeDrawPanels' set, plus the two it leaves alone).
-    setupPanelOpen: false, shapesPanelOpen: false, pickerPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
+    setupPanel: null, shapesPanelOpen: false, pickerPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
     clockPanelOpen: false, clockEditId: null, clockInfoOpen: false, clockDraft: null, tracePreview: null,
     tabsFormActive: false, tabPlace: null, holdPreview: null, escapementInfoOpen: false,
     // Canvas modes working on a path of the outgoing document. Node edit is ABANDONED, not
@@ -510,7 +514,7 @@ export const useUIStore = create<UIState>()(
   // there, so no canvas mode (tabs, region picking) stays armed behind them.
   setStep: (step) => (step !== 'design' && step !== 'toolpaths' && !formMayClose()) ? undefined : set(step === 'design' || step === 'toolpaths'
     ? { step }
-    : { step, machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, setupPanelOpen: false, activeTool: 'select', nodeEditPathId: null }),
+    : { step, machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, setupPanel: null, activeTool: 'select', nodeEditPathId: null }),
   setSimView: (simView) => set({ simView }),
   setSheet: (sheet) => set({ sheet }),
   openLibrary: (tab) => set({ sheet: 'tools', libraryTab: tab }),

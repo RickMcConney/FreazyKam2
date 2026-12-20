@@ -629,7 +629,7 @@ export function ToolSection({ id, title, pickerId, picker, values, children }: {
  * A step-down field that knows about Auto Feeds. Off: a plain field holding the user's value.
  * On: shows the auto-calculated value, EDITABLE — typing over it pins the typed value for
  * this operation (`BaseOperation.stepDownManual`), the label turns "(manual)" and an Auto
- * button puts it back. No trip to Setup to turn Auto Feeds off for every operation just to
+ * button puts it back. No trip to the Job to turn Auto Feeds off for every operation just to
  * change one. Without `onManual` it stays the read-only auto field it used to be.
  */
 export function StepDownField({ label = 'Step Down', stepDownMM, onStep, autoMM, manual = false, onManual, minMM = 0.01, maxMM }: {

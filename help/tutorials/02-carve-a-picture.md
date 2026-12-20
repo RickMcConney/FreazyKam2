@@ -12,7 +12,7 @@ tool library.
 
 ## 1. Set the stock
 
-1. Click **Setup**.
+1. Click the stock card at the top of the right-hand panel.
 2. Make the stock bigger than your picture, and at least 15 mm thick.
 3. Close the panel.
 

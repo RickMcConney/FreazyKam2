@@ -3,7 +3,7 @@
 // The spindles and routers FreazyKam knows: the built-ins (a VFD, a router set by hand,
 // and the charted DeWalt and Makita trim routers), read-only, and the user's own, each
 // with its speed range and — for a router with a numbered dial — the speed at every
-// detent. Which one the machine has is chosen here or in Setup; Auto Feeds then keeps to
+// detent. Which one the machine has is chosen here or in the machine profile; Auto Feeds then keeps to
 // its range, and every speed reads as the dial setting to turn to.
 
 import { useState } from 'react'
@@ -25,7 +25,7 @@ const KIND_HINT: Record<SpindleKind, string> = {
   dial: 'Set by hand on a numbered dial: every speed reads as the dial setting to turn to.',
   fixed: 'Set by hand with no numbers to go by: Auto Feeds keeps to its range.',
 }
-// The built-ins as Setup lists them. 'custom' is the spindle library's forerunner: App
+// The built-ins as the machine profile lists them. 'custom' is the spindle library's forerunner: App
 // moves one into the library on start, so it is only listed while it is still in use.
 const builtinsShown = (inUse: SpindleType) => BUILTIN_SPINDLES.filter((t) => t !== 'custom' || inUse === 'custom')
 
@@ -112,7 +112,7 @@ export default function SpindleLibrarySheet({ onClose }: { onClose: () => void }
                       </td>
                       <td className="px-2 text-secondary">{KIND_LABEL[info.kind]}</td>
                       <td className="px-2 font-mono text-[12px] tabular-nums text-secondary">
-                        {range ? `${thousands(range[0])} – ${thousands(range[1])}` : 'as in Setup'}
+                        {range ? `${thousands(range[0])} – ${thousands(range[1])}` : 'as in the machine profile'}
                       </td>
                       <td className="px-2 font-mono text-[12px] tabular-nums text-secondary">
                         {info.kind === 'dial' ? (def?.dialRpm?.length ?? table?.length ?? '—') : '—'}
@@ -140,7 +140,7 @@ export default function SpindleLibrarySheet({ onClose }: { onClose: () => void }
   )
 }
 
-/** A built-in as a library spindle to start from: its chart, or the range set in Setup. */
+/** A built-in as a library spindle to start from: its chart, or the range set in the machine profile. */
 function builtinAsDef(t: BuiltinSpindle): Omit<SpindleDef, 'id'> {
   const w = useWorkpieceStore.getState()
   const info = SPINDLE_INFO[t]
@@ -246,7 +246,7 @@ function SpindleDetail({ id, onCopied, onDeleted }: { id: SpindleType; onCopied:
             ))}
           </div>
         ) : (
-          <p className="text-body text-secondary">Its speed range is the one set in Setup.</p>
+          <p className="text-body text-secondary">Its speed range is the one set in the machine profile.</p>
         )
       )}
 

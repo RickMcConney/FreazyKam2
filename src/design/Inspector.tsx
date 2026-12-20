@@ -8,7 +8,7 @@
 //   5. Properties of the selection
 //   6. the options of the drawing tool in use (pen curve, next shape, next text)
 //   7. an empty state that says what to do
-// (Setup opens in the project panel on the other side, where its card is.)
+// (Stock and Job open in the project panel on the other side, where their cards are.)
 import { MousePointer2 } from 'lucide-react'
 import { useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'

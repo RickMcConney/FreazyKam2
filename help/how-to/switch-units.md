@@ -9,7 +9,7 @@ So you can switch at any time, and a saved project opens the same either way.
 
 The **/min / /s** button beside it switches how feed rates are shown: per minute
 (**mm/min** or **in/min**) or per second (**mm/s** or **in/s**). It changes every feed on
-screen at once: the tool library, Setup, the simulator, the export review and the Machine tab.
+screen at once: the tool library, the Stock panel, the simulator, the export review and the Machine tab.
 
 Pick whichever matches the numbers you think in. Tool makers' charts and G-code use per
 minute; if you're used to a 3D printer, per second may feel more natural. 1000 mm/min is

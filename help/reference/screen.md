@@ -6,7 +6,7 @@
 |---|---|---|
 | **Toolbar** | Top | New, Open, Save, Import, Export G-code, Export SVG, Undo, Redo, Simulate (Stop while a simulation is open), mm/in, Snap, Theme, **MCP** (AI assistant), **?** help mode (click it, then click any button or panel to open its help page) |
 | **View tabs** | Under toolbar | 2D View, 3D View, Tool Library, Post-Processor, Machine |
-| **Sidebar** | Left | Draw, Paths, Setup tabs |
+| **Sidebar** | Left | Draw, Paths tabs |
 | **Canvas** | Middle | Your drawing and toolpaths |
 | **Objects strip** | Bottom | One chip per thing in the project |
 | **Status bar** | Very bottom | Mode, stock size, rigidity, snap, grid |
@@ -68,8 +68,8 @@ Tabs and corner treatments get their own chip, beside the path they belong to.
 | **Mode** | The tool in use |
 | **SNAP** | [Snapping](../how-to/snap-to-grid.md) is on |
 | **X, Y** | Where the mouse is, measured from the work origin |
-| Material and size | The stock. Change it in **Setup** |
-| Rigidity | How hard auto feeds and speeds push. Change it in **Setup** |
+| Material and size | The stock. Change it in the **Stock** panel |
+| Rigidity | How hard auto feeds and speeds push. Change it in the **machine profile** |
 | **Grid** | The size of one grid square at this zoom |
 | **Calibrate screen** / **Scale** | Set up this screen so **1:1** shows parts at real size |
 
@@ -81,7 +81,7 @@ Messages appear here too. Click one to dismiss it.
 |---|---|
 | **Draw** | Draw (Pen, Text, shapes) · CAM Operations · Path Tools |
 | **Paths** | **Paths** view (everything by name, plus Properties) · **Toolpaths** view (cut order and times) |
-| **Setup** | Stock, origin, material, feeds and speeds, settings file |
+| **Stock** · **Job** | The cards at the top of Design's right-hand panel: size, origin and material · safe height, Auto Feeds and hold-down. Limits, spindle, motion and the settings file are in the machine profile (**Libraries → Machine profile**) |
 
 ## Draw tab groups
 

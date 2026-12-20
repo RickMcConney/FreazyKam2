@@ -82,13 +82,13 @@ export function exportPostProcessor(profile: PostProcessorProfile) {
 /**
  * Pick a file for ONE section's own tab — the tool library's or the post-processors'.
  * Null (after saying why) when it has none of that section; a file with other sections
- * in it gives only this one up from there, the rest being Setup's business.
+ * in it gives only this one up from there, the rest being the machine profile's business.
  */
 export async function pickSectionFile(key: 'tools' | 'postProcessors'): Promise<SettingsFile | null> {
   const file = await pickSettingsFile()
   if (!file) return null
   if (!file.sections[key]) {
-    useUIStore.getState().showStatus(`That settings file has no ${key === 'tools' ? 'tools' : 'post-processors'} in it — import it from Setup to bring in the rest.`, 'warn')
+    useUIStore.getState().showStatus(`That settings file has no ${key === 'tools' ? 'tools' : 'post-processors'} in it — import it from Machine profile → Settings File to bring in the rest.`, 'warn')
     return null
   }
   return file

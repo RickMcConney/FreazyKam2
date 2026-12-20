@@ -158,7 +158,7 @@ export default function MachineControlPanel() {
             <span>Bed</span>
             <span className="normal-case tracking-normal font-normal text-label text-tertiary">Click to move there</span>
             <span className="flex-1" />
-            <span className="font-mono normal-case tracking-normal font-normal text-label" title="The stock, as Setup has it">{stockSize}</span>
+            <span className="font-mono normal-case tracking-normal font-normal text-label" title="The stock, as the Stock panel has it">{stockSize}</span>
             {/* TODO(redesign): the bed to scale (the table, with the stock where it lies on it)
                 needs the machine's travel and homing corner, which the app does not read yet. */}
             <button className="flex items-center gap-1 normal-case tracking-normal font-normal text-label hover:text-primary"

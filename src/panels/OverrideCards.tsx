@@ -72,7 +72,7 @@ export default function OverrideCards() {
   const spindleCard = byHand
     ? (
       <div className={cx(cardCls, !connected && 'opacity-50')}
-        title={`${spindleInfo(spindleType).label}: its speed is set by hand, so a spindle override would do nothing. Change the spindle type in Setup if the controller drives it.`}>
+        title={`${spindleInfo(spindleType).label}: its speed is set by hand, so a spindle override would do nothing. Change the spindle type in the machine profile if the controller drives it.`}>
         {head(spindleHasDial(spindleType) ? 'Router' : 'Spindle', null, 'set by hand')}
         <div className="flex-1 flex items-baseline gap-2">
           <span className="font-mono text-[20px] leading-6 font-semibold tabular-nums text-primary">

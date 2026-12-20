@@ -200,7 +200,7 @@ Z are all zeroed.
   restart is caught — so a disconnect with the machine at exactly 0, 0, 0 isn't
   restored. A reload of FreazyKam forgets them.
 - The line under the buttons says **where to zero**: the stock's origin corner from
-  Setup, and whether Z0 is the top surface or the bottom of the stock. Zero where it says
+  the Stock panel, and whether Z0 is the top surface or the bottom of the stock. Zero where it says
   — that is where the toolpaths are measured from.
 - **Disable** releases the motors (and clears the ✓ marks), but any jog, go-to or job
   turns them straight back on — it is not a lock.
@@ -220,7 +220,7 @@ input, with a clip on the bit — FreazyKam finds the stock top for you.
    **STOP** on the go-to map, sized to read from the machine — should turn green and read
    *TOUCH*, and go back to grey and *PROBE* when you let go.
 3. Lay the plate under the bit **on the surface Z0 is measured from**: on the stock, or —
-   with a bottom-of-stock Z origin in Setup — on the table beside the stock. Clip on, and
+   with a bottom-of-stock Z origin in the Stock panel — on the table beside the stock. Clip on, and
    press **Probe Z**.
 
 The bit comes down at the fast feed until it touches, backs off 2 mm, and touches again
@@ -229,7 +229,7 @@ surface the plate lies on — the **Z ✓** appears, and the bit lifts 5 mm so t
 be taken away.
 
 - **The Z bar shows the probe** while it runs: the stock, with Z0 on its top or bottom as
-  Setup says, and the **plate** lying on the Z0 surface — on the stock, or on the table
+  the Stock panel says, and the **plate** lying on the Z0 surface — on the stock, or on the table
   overlapping the stock's side view for a bottom origin. If Z is already **✓ zeroed** (an earlier
   probe, or zeroed by hand on the stock), the tool is drawn coming down from the start. A
   rough zero set near the plate on the way down isn't on the stock top, so if the tool
@@ -239,7 +239,7 @@ be taken away.
   touch its height becomes exactly the plate's top, and from then on you see it back off,
   touch again slowly (green while touching), and lift clear. The usual bar comes back
   once it has.
-- **Z0 goes on whatever the plate lies on**, so put it where Setup's Z origin says: on the
+- **Z0 goes on whatever the plate lies on**, so put it where the Stock panel's Z origin says: on the
   stock for a top origin, on the table for a bottom one. The Probe Z button's tooltip
   reminds you which.
 - **Settings** (beside Probe Z) opens under the row: the **Plate** thickness, how far down
@@ -282,7 +282,7 @@ Jogs work before anything is zeroed — that's how you get the tool to the stock
 
 ## The go-to map
 
-The **Go to** map shows the stock as set up in Setup, in its material's colour, the tool's
+The **Go to** map shows the stock as set up in the Stock panel, in its material's colour, the tool's
 position (a blue crosshair, once X and Y are zeroed), work zero (red and green axis lines),
 and the **loaded job** — the file from the SD card that **Run** will cut — with its name and
 extent in the corner, and a **Runs off the stock** warning if it goes past the stock's
@@ -301,7 +301,7 @@ cutting around a shape can look as if the marker is a side or more **ahead of th
 the two are in step and the picture is simply turned a quarter-turn from your view.
 
 **Rotate** (on the Go to header) turns the map a quarter-turn clockwise per press; the header
-shows the current angle, e.g. **Rotate · 90°**. Pressing **Rotate** under Setup → [Machine
+shows the current angle, e.g. **Rotate · 90°**. Pressing **Rotate** under Machine profile → [Machine
 Axes](03-stock-and-tools.md#machine-axes) also turns the map, so it lies like the drawing for
 a machine whose axes run the other way round; turn it on from there to suit where you sit.
 Pick the angle for where you sit:
@@ -343,7 +343,7 @@ the safe height. On it:
 
 - **the stock**, in its material colour, from its bottom to its top surface;
 - **Safe** (dashed green) — the safe height: the job's own, from its rapids, when a file
-  from the card is picked, otherwise the one in Setup;
+  from the card is picked, otherwise the one in the Job;
 - **Max** (dashed blue) — the deepest the toolpaths cut;
 - **the tool**, blue, its tip at the current Z, with the Z value beside it.
 
@@ -427,7 +427,7 @@ stopping it.
 | **Feed** | ‹ and › step 10 % at a time (to the next multiple of 10), and ↺ goes back to 100 %. Under the label: the actual feed, and while overridden what the program asked for first — *1200 → 960 mm/min* |
 | **Rapid** | 25, 50 or 100 % |
 | **Spindle** | As Feed, for a VFD spindle the controller drives |
-| **Router** | A router set by its own dial (DeWalt, Makita, or a manual spindle — the spindle type in Setup) ignores the controller's speed, so instead of an override this shows **what to set the dial to** for the speed the program asks for: *Dial 2.5 (19,800 rpm)* |
+| **Router** | A router set by its own dial (DeWalt, Makita, or a manual spindle — the spindle type in the machine profile) ignores the controller's speed, so instead of an override this shows **what to set the dial to** for the speed the program asks for: *Dial 2.5 (19,800 rpm)* |
 
 The percentages shown are what the controller reports, so its limits (10–200 %) read
 true. Anything other than 100 % shows in blue.

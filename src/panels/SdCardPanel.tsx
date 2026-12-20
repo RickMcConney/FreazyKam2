@@ -15,14 +15,18 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, DraftingCompass, Send, CircleCheck, Circle, TriangleAlert } from 'lucide-react'
+import { RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, DraftingCompass, Send, CircleCheck, Circle, TriangleAlert, SlidersHorizontal } from 'lucide-react'
 import { ICON } from '../theme'
 import { useMachineStore } from '../machine/machineStore'
 import { sdJoin, sdParent } from '../machine/fluidnc/sdFiles'
 import { holdComplete } from '../machine/fluidnc/status'
 import { useProjectStore } from '../store/projectStore'
 import MachineConnectionCard from './MachineConnectionCard'
-import { useWorkpieceStore } from '../store/workpieceStore'
+import { useWorkpieceStore, fmtLen } from '../store/workpieceStore'
+import { useUIStore } from '../store/uiStore'
+import { useSpindleStore } from '../store/spindleStore'
+import { spindleInfo } from '../store/spindle'
+import { rigidityInfo } from '../rigidity'
 import { useToolStore } from '../store/toolStore'
 import { asciiFileName } from '../io/filename'
 import { Button, cx } from '../ui'
@@ -31,6 +35,27 @@ import { useToolpathStore } from '../store/toolpathStore'
 
 const iconBtn = 'p-1 rounded text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-transparent'
 const sectionCls = 'rounded-xl border border-subtle bg-raised'
+
+// THE MACHINE PROFILE's way in on the Machine step (issue #7): the router these numbers
+// describe is the one this screen drives. One line of what is set, the sheet on a click.
+function MachineProfileCard() {
+  const wp = useWorkpieceStore(useShallow((s) => ({ rigidity: s.machineRigidity, spindle: s.spindleType, w: s.tableLimitWidthMM, h: s.tableLimitHeightMM, units: s.units })))
+  useSpindleStore((s) => s.spindles)
+  const rig = rigidityInfo(wp.rigidity)
+  const table = `${fmtLen(wp.w, wp.units)} × ${fmtLen(wp.h, wp.units)}`
+  return (
+    <button type="button" onClick={() => useUIStore.getState().setSheet('machine')}
+      title="Machine profile: limits, spindle and motion. Kept in this browser, not in projects."
+      className={cx(sectionCls, 'flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:border-default')}>
+      <rig.Icon size={20} className={cx(rig.color, 'flex-shrink-0')} />
+      <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+        <span className="text-body font-semibold text-primary">Machine profile</span>
+        <span className="text-label text-tertiary truncate">{rig.label} · {spindleInfo(wp.spindle).label} · {table}</span>
+      </span>
+      <SlidersHorizontal size={16} className="text-icon flex-shrink-0" />
+    </button>
+  )
+}
 const headCls = 'px-3.5 pt-3 pb-1.5 text-section uppercase text-tertiary'
 
 export default function SdCardPanel() {
@@ -79,6 +104,7 @@ export default function SdCardPanel() {
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3 p-3 overflow-y-auto">
       <MachineConnectionCard />
+      <MachineProfileCard />
       <JobBox />
       <section className={cx(sectionCls, 'flex-1 min-h-[260px] flex flex-col overflow-hidden')}>
       <div className="flex items-center gap-1 pl-3.5 pr-2 pt-2.5 pb-1 flex-shrink-0">
