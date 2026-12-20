@@ -18,6 +18,25 @@ export interface Tab {
   // Placed or moved BY HAND (click-to-place, a drag): Apply spaces its tabs round this one
   // and never replaces it.
   manual?: true
+  /** RAMP over the tab (cam/tabRamp): the cut climbs onto it and back down at this many
+   *  degrees from horizontal instead of lifting straight up. Absent = square. A setting of
+   *  the tab, not of the cut: every profile on the path rides over it the same way. The
+   *  Tabs form keeps one ramp for all the tabs on a path. */
+  rampDeg?: number
+}
+
+/** The ramp a profile rides over `tabs` with — the steepest of them, 0 for square (or none). */
+export function tabRampDegOf(tabs: readonly Tab[] | undefined): number {
+  let deg = 0
+  for (const t of tabs ?? []) if ((t.rampDeg ?? 0) > deg) deg = t.rampDeg!
+  return deg
+}
+
+/** `tab` with ramp `deg` (0 = square, which stores none). */
+const withRamp = (tab: Tab, deg: number | undefined): Tab => {
+  if (deg === undefined) return tab
+  const { rampDeg: _old, ...rest } = tab
+  return deg > 0 ? { ...rest, rampDeg: deg } : rest
 }
 
 /** A path tabs are applied to: its outline, and the model when it is an STL. */
@@ -35,10 +54,13 @@ interface TabState {
   // `keepPlaces` (the Tabs form, re-run on tabs a path already has): where the count is
   // unchanged, the tabs keep their places and take the new size — editing a tab's length is
   // not a request to move it. A changed count re-spaces, hand-placed ones kept.
-  applyTabsMany: (paths: TabTarget[], count: number, lengthMM: number, heightMM: number, opts?: { keepPlaces?: boolean }) => void
+  // `rampDeg`, when given, is the ramp every tab on these paths takes (0 = square).
+  applyTabsMany: (paths: TabTarget[], count: number, lengthMM: number, heightMM: number, opts?: { keepPlaces?: boolean; rampDeg?: number }) => void
   // One tab, where the Tabs form's click-to-place put it. Its own undo step (or the paths'
   // Tabs step while that is the latest, as every tab edit).
-  addTab: (pathId: string, t: number, lengthMM: number, heightMM: number) => void
+  addTab: (pathId: string, t: number, lengthMM: number, heightMM: number, rampDeg?: number) => void
+  // The ramp of every tab on these paths, where they stand (0 = square). One undo step.
+  setTabsRamp: (pathIds: string[], rampDeg: number) => void
   deleteTab: (id: string) => void
   deletePathTabs: (pathId: string) => void
   // Every tab on these paths, as one undo step.
@@ -69,9 +91,9 @@ export const useTabStore = create<TabState>()((set, get) => ({
     // tabs the user had dragged added a second set beside them.
     const newTabs = paths.flatMap((p) => {
       const own = get().tabs.filter((t) => t.pathId === p.id)
-      if (opts.keepPlaces && own.length === count) return own.map((t) => stamp({ ...t, lengthMM, heightMM }))
-      const kept = own.filter((t) => t.manual).map((t) => ({ ...t, lengthMM, heightMM }))
-      const even = tabsAlong(p.id, count, tabOutline(p), lengthMM, heightMM)
+      if (opts.keepPlaces && own.length === count) return own.map((t) => stamp(withRamp({ ...t, lengthMM, heightMM }, opts.rampDeg)))
+      const kept = own.filter((t) => t.manual).map((t) => withRamp({ ...t, lengthMM, heightMM }, opts.rampDeg))
+      const even = tabsAlong(p.id, count, tabOutline(p), lengthMM, heightMM).map((t) => withRamp(t, opts.rampDeg))
       for (const k of kept) {
         if (even.length === 0) break
         const gap = (t: number) => { const dt = Math.abs(t - k.t); return Math.min(dt, 1 - dt) }
@@ -94,11 +116,27 @@ export const useTabStore = create<TabState>()((set, get) => ({
     }
   },
 
-  addTab: (pathId, t, lengthMM, heightMM) => {
-    const tab: Tab = { id: uid('tab'), pathId, t: Math.max(0, Math.min(1, t)), lengthMM, heightMM, manual: true }
+  addTab: (pathId, t, lengthMM, heightMM, rampDeg) => {
+    const tab: Tab = withRamp({ id: uid('tab'), pathId, t: Math.max(0, Math.min(1, t)), lengthMM, heightMM, manual: true }, rampDeg)
     set((s) => ({ tabs: [...s.tabs, tab] }))
     const tl = useTimelineStore.getState()
     if (!tl.joinsTip([{ tabsOf: pathId }])) tl.record({ kind: 'tabs.apply', pathId, tabs: [tab] })
+  },
+
+  setTabsRamp: (pathIds, rampDeg) => {
+    const of = new Set(pathIds)
+    const changed = get().tabs.filter((t) => of.has(t.pathId) && (t.rampDeg ?? 0) !== rampDeg)
+    if (changed.length === 0) return
+    const next = new Map(changed.map((t) => [t.id, withRamp(t, rampDeg)]))
+    set((s) => ({ tabs: s.tabs.map((t) => next.get(t.id) ?? t) }))
+    const ids = [...new Set(changed.map((t) => t.pathId))]
+    const tl = useTimelineStore.getState()
+    if (!ids.every((id) => tl.joinsTip([{ tabsOf: id }]))) {
+      tl.record({
+        kind: 'tabs.apply', pathId: ids[0], tabs: [...next.values()],
+        ...(ids.length > 1 ? { linked: ids.slice(1) } : {}),
+      })
+    }
   },
 
   deleteTab: (id) => {

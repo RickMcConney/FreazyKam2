@@ -60,6 +60,10 @@ export interface BridgeSet {
   heightMM: number
   /** The parts it was placed for: what its chip selects, and what Place re-places over. */
   pathIds: string[]
+  /** RAMP over the strips (cam/tabRamp), degrees from horizontal: a profile climbs onto each
+   *  strip and back down instead of lifting straight up. Absent = square. A setting of the
+   *  strips, as a tab's ramp is of the tab (tabStore `rampDeg`). */
+  rampDeg?: number
 }
 
 export const BRIDGE_DEFAULTS = { widthMM: 5, heightMM: 2, count: 2 }
@@ -86,6 +90,7 @@ export function normalizeBridges(raw: unknown): BridgeSet | null {
     widthMM: Math.max(0.5, num(r.widthMM, BRIDGE_DEFAULTS.widthMM)),
     heightMM: Math.max(0.1, num(r.heightMM, BRIDGE_DEFAULTS.heightMM)),
     pathIds: Array.isArray(r.pathIds) ? r.pathIds.filter((v): v is string => typeof v === 'string') : [],
+    ...(typeof r.rampDeg === 'number' && r.rampDeg > 0 && r.rampDeg < 89 ? { rampDeg: r.rampDeg } : {}),
   }
 }
 

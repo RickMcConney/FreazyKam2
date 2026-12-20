@@ -422,14 +422,14 @@ describe('clampToBridges — a pass never starts with a rapid into a strip or it
   const STAR = "M162.8085,4.0988 L171.0375,27.7726 L196.0955,28.2832 L176.1233,43.425 L183.381,67.4144 L162.8085,53.0988 L142.236,67.4144 L149.4937,43.425 L129.5215,28.2832 L154.5795,27.7726 Z"
   const B = set([{"x1":165.8039,"y1":15.7619,"x2":185.6397,"y2":8.867},{"x1":102.1075,"y1":29.7332,"x2":121.9433,"y2":22.8383},{"x1":148.012,"y1":28.9064,"x2":148.012,"y2":7.9064},{"x1":158.2923,"y1":82.4386,"x2":138.4564,"y2":75.5437},{"x1":211.007,"y1":67.6432,"x2":190.9067,"y2":61.5621},{"x1":117.7401,"y1":55.6937,"x2":130.4271,"y2":72.4281},{"x1":178.9726,"y1":28.9343,"x2":178.9726,"y2":7.9343},{"x1":210.7233,"y1":45.7114,"x2":210.7233,"y2":24.7114},{"x1":170.2387,"y1":57.0519,"x2":138.6295,"y2":98.7447}], 4, 2)
   const EM = { ...EM6, diameterMM: 6.35 }
-  for (const tabRampDeg of [0, 30]) {
-    it(`on a star whose passes start beside a strip (ramp ${tabRampDeg}°)`, () => {
+  for (const stripRampDeg of [0, 30]) {
+    it(`on a star whose passes start beside a strip (ramp ${stripRampDeg}°)`, () => {
       const segs = generateProfile(STAR, EM, {
         side: 'outside', depthMM: 12, stepDownMM: 4, direction: 'climb', safeHeightMM: 3, rampIn: true,
-        startNear: {"x":127.166,"y":193.64}, bridges: B, tabRampDeg, stockBottomZMM: -3,
+        startNear: {"x":127.166,"y":193.64}, bridges: B, stripRampDeg, stockBottomZMM: -3,
       })
       const top = -3 + B.heightMM
-      const reach = B.widthMM / 2 + EM.diameterMM / 2 + (tabRampDeg ? tabRampReachMM(top + 12, { deg: tabRampDeg, kneeMM: 2 }) : 0)
+      const reach = B.widthMM / 2 + EM.diameterMM / 2 + (stripRampDeg ? tabRampReachMM(top + 12, { deg: stripRampDeg, kneeMM: 2 }) : 0)
       const nearStrip = (x: number, y: number) => B.lines.some((l) => {
         const dx = l.x2 - l.x1, dy = l.y2 - l.y1, L2 = dx * dx + dy * dy
         const t = Math.max(0, Math.min(1, ((x - l.x1) * dx + (y - l.y1) * dy) / L2))

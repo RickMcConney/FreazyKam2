@@ -151,7 +151,7 @@ interface UIState {
   // CLICK TO PLACE in the Tabs form: each click places the kind the form's Hold With toggle
   // says — a strip ('bridges') or a tab — at the click. The form publishes the kind and the
   // sizes; null = off. Ends with the form (setTabsFormActive(false)).
-  tabPlace: { kind: 'tabs' | 'bridges'; lengthMM: number; heightMM: number; widthMM: number } | null
+  tabPlace: { kind: 'tabs' | 'bridges'; lengthMM: number; heightMM: number; widthMM: number; rampDeg?: number } | null
   // What a click would place right now, drawn as a ghost under the pointer (HoldPreviewLayer).
   holdPreview: { kind: 'strip'; x1: number; y1: number; x2: number; y2: number; widthMM: number }
     | { kind: 'tab'; x: number; y: number; tx: number; ty: number; lengthMM: number; heightMM: number; outSide: 1 | -1 }

@@ -18,7 +18,7 @@ import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { seedStepDownMM } from '../../cam/feeds'
 import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
 import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
-import { DEFAULT_BRIDGE_MAX_MM, DEFAULT_CORNER_TOLERANCE_MM, DEFAULT_TAB_RAMP_DEG, DEFAULT_FINISH_PASS_MM, PROFILE_TOOL_TYPES, profileFormDefaults, profileSaveKeys, savedProfileFor } from './opDefaults'
+import { DEFAULT_BRIDGE_MAX_MM, DEFAULT_CORNER_TOLERANCE_MM, DEFAULT_FINISH_PASS_MM, PROFILE_TOOL_TYPES, profileFormDefaults, profileSaveKeys, savedProfileFor } from './opDefaults'
 import { maxCutRadiusMM, toolRadiusAtHeight } from '../../cam/geom'
 
 interface ProfileFormState {
@@ -36,9 +36,6 @@ interface ProfileFormState {
   /** CORNER RELIEF — stored on the op as `cornerRelief` (absent = none) and `reliefShortPct`. */
   cornerRelief: ReliefChoice
   reliefShortPct: number
-  /** RAMP OVER TABS — stored on the op as `tabRampDeg` (0 = square tabs). */
-  rampTabs: boolean
-  tabRampDeg: number
   /** FINISHING PASS — stored on the op as `finishPassMM` (0 = off) and `springPass`. */
   finishPass: boolean
   finishPassMM: number
@@ -88,8 +85,6 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       cornerToleranceMM: (editOp.cornerToleranceMM ?? 0) > 0 ? editOp.cornerToleranceMM! : DEFAULT_CORNER_TOLERANCE_MM,
       cornerRelief: (editOp.cornerRelief ?? 'none') as ReliefChoice,
       reliefShortPct: editOp.reliefShortPct ?? DEFAULT_RELIEF_SHORT_PCT,
-      rampTabs: (editOp.tabRampDeg ?? 0) > 0,
-      tabRampDeg: (editOp.tabRampDeg ?? 0) > 0 ? editOp.tabRampDeg! : DEFAULT_TAB_RAMP_DEG,
       finishPass: (editOp.finishPassMM ?? 0) > 0,
       finishPassMM: (editOp.finishPassMM ?? 0) > 0 ? editOp.finishPassMM! : DEFAULT_FINISH_PASS_MM,
       springPass: editOp.springPass ?? false,
@@ -225,7 +220,6 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     const { toolId, side, depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, startFrom } = form
     const cornerToleranceMM = form.roundCorners && side !== 'centerline' && !sharing ? form.cornerToleranceMM : 0
     const finishPassMM = finishing ? form.finishPassMM : 0
-    const tabRampDeg = form.rampTabs ? form.tabRampDeg : 0
     const springPass = finishing && form.springPass
     // Not with Optimize Path, whose routed network has no loop of its own to relieve.
     const cornerRelief: ReliefChoice = side !== 'centerline' && !sharing ? form.cornerRelief : 'none'
@@ -234,7 +228,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       const [first, ...rest] = selectedPaths
       const bridgeMaxMM = form.bridgeGaps ? form.bridgeMaxMM : 0
       await generate({
-        settings: { toolId, side: 'outside', depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM: 0, tabRampDeg, finishPassMM: 0, springPass: false, sharedLines: true, bridgeMaxMM, cornerRelief: 'none', reliefShortPct, startFrom },
+        settings: { toolId, side: 'outside', depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM: 0, finishPassMM: 0, springPass: false, sharedLines: true, bridgeMaxMM, cornerRelief: 'none', reliefShortPct, startFrom },
         items: [{
           key: sharedEdit ? editOp!.id : `shared:${selectedPaths.map((p) => p.id).sort().join(',')}`,
           op: sharedEdit ? editOp : undefined,
@@ -250,7 +244,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     const item = (path: ImportedPath, op?: ProfileOperation) =>
       ({ key: path.id, op, name: `Profile: ${path.name} (${tool.name})`, fields: { pathId: path.id } })
     await generate({
-      settings: { toolId, side, depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM, tabRampDeg, finishPassMM, springPass, sharedLines: false, bridgeMaxMM: 0, cornerRelief, reliefShortPct, startFrom },
+      settings: { toolId, side, depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM, finishPassMM, springPass, sharedLines: false, bridgeMaxMM: 0, cornerRelief, reliefShortPct, startFrom },
       items: converting
         // The sheet becoming one op per part: every part is a new op, and the sheet goes.
         ? selectedPaths.map((path) => item(path))
@@ -307,7 +301,6 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
           stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
           { label: 'Ramp In', value: onOff(form.rampIn), changed: toDefault('rampIn', onOff) },
           ...(sided ? [{ label: 'Allowance', value: mm2(form.allowanceMM), changed: toDefault('allowanceMM', mm2) }] : []),
-          sized('Tab Ramp', 'rampTabs', 'tabRampDeg', (v) => `${v}°`),
           ...(sided && !sharing ? [
             sized('Finishing', 'finishPass', 'finishPassMM', mm2),
             ...(form.finishPass ? [{ label: 'Spring', value: onOff(form.springPass), changed: toDefault('springPass', onOff) }] : []),
@@ -374,27 +367,6 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
             )}
           </div>
         )}
-        <div>
-          <CheckRow id="profile-ramp-tabs" checked={form.rampTabs} onChange={(v) => up('rampTabs', v)}
-            label="Ramp Over Tabs" hint="so the machine need not stop" />
-          {form.rampTabs && (
-            <>
-              <label htmlFor="profile-tab-ramp-deg" className="block text-section uppercase text-tertiary mt-1">
-                Ramp Angle <span className="text-tertiary normal-case">{form.tabRampDeg}°</span>
-              </label>
-              <input id="profile-tab-ramp-deg" type="range" min={5} max={45} step={1} value={form.tabRampDeg}
-                onChange={(e) => up('tabRampDeg', parseInt(e.target.value))}
-                className="w-full accent-tint-select-fg" />
-              <p className="text-label text-secondary mt-0.5">
-                The tool climbs over each tab and back down while it keeps moving, instead of
-                stopping to lift straight up and drop. A ramp leaves a wedge of stock at each
-                tab's foot, about {fmtLen((units === 'in' ? 3.175 : 1) / Math.tan(form.tabRampDeg * Math.PI / 180), units)} long per 1{units === 'in' ? '/8"' : ' mm'} of
-                tab height; trim it off with the tab. Shallower runs faster: Z is usually the
-                slowest axis.
-              </p>
-            </>
-          )}
-        </div>
       </ToolSection>
       <ProfileTabs paths={selectedPaths} />
       <FormNotice msg={skippedInner === 0

@@ -31,8 +31,12 @@ export interface ProfileParams {
   cornerToleranceMM?: number
   /** Ride over each tab on a slope this many degrees from horizontal, with round knees,
    *  instead of stopping to lift straight up and drop straight down. Leaves a wedge of
-   *  stock at each tab's foot. 0/absent = square tabs. See "Ramping over tabs". */
+   *  stock at each tab's foot. 0/absent = square tabs. See "Ramping over tabs". The tabs'
+   *  own setting (tabStore `rampDeg`, read by opJob), not the operation's. */
   tabRampDeg?: number
+  /** The same over the sheet's holding strips (`bridges`): the strips' own setting
+   *  (BridgeSet `rampDeg`, read by opJob). 0/absent = square. */
+  stripRampDeg?: number
   /** FINISHING PASS: the depth passes stay this much (mm) further off the wall, and one
    *  last pass at full depth along the finished wall takes it off — so the wall is cut in
    *  one sweep, with no step lines from the depth passes and a light, even load where it
@@ -88,7 +92,7 @@ export function bridgeClearRadiusMM(tool: Tool, heightMM: number): number {
 
 /** A finished cut held off the sheet's bridges (cam/bridges) — outside, centerline or
  *  inside. The bridge's top stands `heightMM` above the STOCK's bottom (`holdTopZ`). */
-export function withBridges(segs: MotionSegment[], tool: Tool, params: { depthMM: number; bridges?: BridgeSet; stockBottomZMM?: number; tabRampDeg?: number }, startZ: number): MotionSegment[] {
+export function withBridges(segs: MotionSegment[], tool: Tool, params: { depthMM: number; bridges?: BridgeSet; stockBottomZMM?: number; stripRampDeg?: number }, startZ: number): MotionSegment[] {
   // Inside cuts too: a strip into a hole's slug (planSlugStrips) holds it to the part. A
   // strip the network laid between parts never reaches a hole — it reaches OVERLAP_MM into
   // its part, and a hole's cut stands a cutter radius and more inside the outline.
@@ -96,7 +100,7 @@ export function withBridges(segs: MotionSegment[], tool: Tool, params: { depthMM
   if (!b) return segs
   const top = holdTopZ(startZ, params.depthMM, b.heightMM, params.stockBottomZMM)
   // The cutter's reach at the strip's top, measured up from the TIP — the bottom of the cut.
-  return clampToBridges(segs, b, bridgeClearRadiusMM(tool, Math.max(0, top - (startZ - params.depthMM))), top, tabRampOf(params))
+  return clampToBridges(segs, b, bridgeClearRadiusMM(tool, Math.max(0, top - (startZ - params.depthMM))), top, tabRampOf({ tabRampDeg: params.stripRampDeg }))
 }
 
 function fitCircle(pts: Pt2[]): { cx: number; cy: number; r: number } | null {

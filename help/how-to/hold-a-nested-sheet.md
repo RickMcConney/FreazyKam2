@@ -15,6 +15,7 @@ the gaps, and through each other to the sheet's edge.
    | Joins Per Part | `2`, or `4` for long thin parts |
    | Width | `5` mm |
    | Height | `2`–`3` mm |
+   | Ramp Over Strips | off, or `15`° |
 
 6. Click **Place Strips**.
 
