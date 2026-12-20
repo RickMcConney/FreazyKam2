@@ -4,11 +4,12 @@ import * as THREE from 'three'
 import { HeightfieldMaterial } from './HeightfieldMaterial'
 import { parseGcode } from '../sim/gcodeParser'
 
-const tool = (name: string, extra = '') => [`(Tool: ${name}  dia 6.000mm  flutes:2)`, extra].filter(Boolean)
+const tool = (name: string, extra = '', label = 'Tool') => [`(${label}: ${name}  dia 6.000mm  flutes:2)`, extra].filter(Boolean)
 const rows = (z: number, y0: number) => Array.from({ length: 12 }, (_, i) => [
   `G0 X5 Y${y0 + i * 2} Z5`, `G1 Z${z} F300`, `G1 X45 Y${y0 + i * 2 + 1} Z${z - 0.5} F1000`, 'G0 Z5']).flat()
 const P = parseGcode([
-  ...tool('End Mill'), ...rows(-2, 5),
+  // A roughing pass, whose ground the view keeps marked until a later cut reaches it.
+  ...tool('End Mill', '', 'Roughing'), ...rows(-2, 5),
   // A rapid into stock, which leaves a red mark a later cut may clear.
   'G0 X25 Y38', 'G0 Z-3', 'G0 Z5',
   ...tool('Ball', '(ballnose)'), ...rows(-3, 10),
@@ -19,8 +20,10 @@ const make = () => new HeightfieldMaterial(50, 50, 10, P.segments, P.toolStates,
 type Hf = ReturnType<typeof make>
 const go = (hf: Hf, idx: number, t: number, budget?: number) => { do hf.applyUpTo(P.segments, idx, t, budget); while (hf.catchingUp) }
 const damage = (hf: Hf) => (hf as unknown as { _damage: Uint8Array })._damage
+const rough = (hf: Hf) => (hf as unknown as { _rough: Uint8Array })._rough
 const same = (a: Hf, b: Hf) =>
-  a.topZ.every((z, i) => z === b.topZ[i]) && damage(a).every((d, i) => d === damage(b)[i])
+  a.topZ.every((z, i) => z === b.topZ[i]) && damage(a).every((d, i) => d === damage(b)[i]) &&
+  rough(a).every((d, i) => d === rough(b)[i])
 const LAST = P.segments.length - 1
 
 describe('HeightfieldMaterial — jumping to a point in the run', () => {
@@ -28,6 +31,7 @@ describe('HeightfieldMaterial — jumping to a point in the run', () => {
     const hf = make()
     go(hf, LAST, 1)
     expect(P.toolStarts).toHaveLength(3)
+    expect(rough(hf).some((r) => r === 1)).toBe(true)   // the roughing's ground no later pass reached
     expect(hf.savedCount).toBeGreaterThanOrEqual(3)   // two changes and the end
   })
 

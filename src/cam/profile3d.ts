@@ -936,6 +936,9 @@ class PassEmitter {
 
   get allowanceMM(): number { return this.stockAllowanceMM }
 
+  /** The radius of the tool this pass cuts with. */
+  get toolReachMM(): number { return this.motion.enter.reachMM }
+
   /** `exactTipZ` on the limit itself, which a containment test may read either way. */
   edgeTipZ(x: number, y: number): number | null {
     return this.tip(x, y, this.bestZ(x, y))
@@ -1381,6 +1384,8 @@ function rasterInto(
   /** `passHand`: the stock on the right of every row (true), on the left (false), or null
    *  for the zigzag. */
   hand: boolean | null = null,
+  /** A finishing pass: its patches are walked in row order across a fork (`orderRuns`). */
+  finishing = false,
 ): void {
   const { scanBox: bbox, sampleStep } = em
   const θ  = (rasterAngleDeg * Math.PI) / 180
@@ -1409,6 +1414,16 @@ function rasterInto(
   // so each connected patch is finished before the tool leaves it, and a lift is paid per
   // patch rather than per gap per row.
   const fixedForward = hand === null ? null : !hand
+  // A short stretch with nothing to take — the surface at the stock top, or ground the
+  // roughing already left within REST_TOL_MM — between two points with stock to take is cut
+  // through rather than split off as a gap. A nose touching the top broke two rows into
+  // halves that the patch walk cut an hour apart, and left the touch point as a patch of raw
+  // stock, standing proud wherever the board is not dead flat at Z0. Only up to a tool's
+  // width, so a broad top or a finished flat is still ridden or lifted over; and the stock
+  // top only with no Skip finished top, whose band is the user's to leave. A finish only:
+  // a roughing level's gaps leave nothing the finish will not take.
+  const bridgeMM = finishing ? 2 * em.toolReachMM : 0
+  const bridgeAir = em.airAboveZ === 0
   const rows: RasterRun[][] = []
   const ys = scanlineOffsets(rsMinY, rsMaxY, stepoverMM)
   const rxRange: number[] = []
@@ -1418,6 +1433,8 @@ function rasterInto(
     const runs: RasterRun[] = []
     let cur: RasterRun | null = null
     let gapCleared = true    // every point skipped since the last run was cleared ground
+    let air: [number, number, number][] = []   // in-air points since the run's last cut point
+    const endRun = () => { cur = null; air = [] }
     for (const rx of rxRange) {
       const cncX = rx * cosA - ry * sinA
       const cncY = rx * sinA + ry * cosA
@@ -1427,16 +1444,22 @@ function rasterInto(
       const h = em.surfaceZ(cncX, cncY)
       // Outside the boundary the tool may not go: a gap in the run, lifted over. (Ground the
       // model does not cover — round it, or a hole through it — is a floor, not a gap.)
-      if (h === null) { gapCleared = false; cur = null; continue }
+      if (h === null) { gapCleared = false; endRun(); continue }
       // Already cleared by a previous roughing level: a gap the link may ride along. Judged
       // on the surface the cut itself follows — exact where the pass has it: read off the
       // grid, ground beside a wall that a level above could not reach looked cleared.
-      if (prevPassDepthMM > 0 && (em.bestZ(cncX, cncY) ?? h) >= -prevPassDepthMM + 1e-6) { cur = null; continue }
+      if (prevPassDepthMM > 0 && (em.bestZ(cncX, cncY) ?? h) >= -prevPassDepthMM + 1e-6) { endRun(); continue }
 
       const toolZ = em.exactTipZ(cncX, cncY) ?? em.tipZ(cncX, cncY)!
       // Already finished by the roughing, or above the stock it is roughing: nothing to
       // take, ridden over like a cleared level (or lifted over, if that is quicker).
-      if (em.inAir(toolZ) || !em.needsCut(cncX, cncY, toolZ)) { cur = null; continue }
+      const airy = em.inAir(toolZ)
+      if (airy || !em.needsCut(cncX, cncY, toolZ)) {
+        if (cur && (!airy || bridgeAir) && (air.length + 1) * sampleStep <= bridgeMM) air.push([cncX, cncY, toolZ])
+        else endRun()
+        continue
+      }
+      if (cur && air.length) { pushAll(cur.pts, air); air = [] }
       if (!cur) {
         // A gap within this line is cleared ground only if the boundary did not interrupt it.
         cur = { row, k: runs.length, rx0: rx, rx1: rx, pts: [], clearedBefore: runs.length > 0 && gapCleared }
@@ -1468,7 +1491,7 @@ function rasterInto(
   // Both orders are cut and the quicker kept, as a pocket keeps the order with fewer lifts:
   // a frame of floor round the model joins every patch into one ring, and the greedy walk
   // round it can strand a piece that the plain row order would have crossed to.
-  const byRegion = orderRuns(rows, em.at, fixedForward, stepoverMM)
+  const byRegion = orderRuns(rows, em.at, fixedForward, stepoverMM, finishing)
   const byRow = rowOrder(rows, fixedForward)
   const m = em.mark()
   cutInOrder(byRegion)
@@ -1492,7 +1515,7 @@ function rowOrder(rows: RasterRun[][], fixedForward: boolean | null): { run: Ras
 }
 
 /** One stretch of a raster row with stock to take, its points in +rx order. */
-interface RasterRun {
+export interface RasterRun {
   row: number
   /** Its place along the row, from the −rx end. */
   k: number
@@ -1511,9 +1534,20 @@ interface RasterRun {
  * end, so a plain patch comes out the familiar zigzag. With none left touching, the nearest
  * run anywhere starts the next patch. A one-hand raster cuts every run forward; it only
  * picks which.
+ *
+ * Where a patch forks round a gap and the two branches join again, the run that joins them
+ * is HELD until both are cut: the walk went up one branch, on through the join and the rest
+ * of the patch, and left the other branch to the very end of the job (the Santa tray: half a
+ * face's width of six rows, cut an hour later — a step in Z between them would have shown as
+ * a line). Now, at the join, the walk crosses to the other branch, cuts it back down, and
+ * returns to the join before it carries on, so the raster still advances in row order.
+ * Only a finish does this: a roughing level's order leaves nothing the finish will not take,
+ * and holding there cost lifts (the rosette's flat rough 3 → 4).
  */
-function orderRuns(
+export function orderRuns(
   rows: RasterRun[][], from: { x: number; y: number } | null, fixedForward: boolean | null, slackMM: number,
+  /** Hold a join until both branches are cut (below) — for a finish, whose order shows. */
+  holdJoins = false,
 ): { run: RasterRun; forward: boolean }[] {
   const all = rows.flat()
   if (!all.length) return []
@@ -1528,6 +1562,9 @@ function orderRuns(
     return da <= db ? { forward: true, d: da } : { forward: false, d: db }
   }
   const take = (r: RasterRun, forward: boolean) => { done.add(r); out.push({ run: r, forward }) }
+  const overlaps = (a: RasterRun, b: RasterRun) => a.rx0 <= b.rx1 + slackMM && a.rx1 >= b.rx0 - slackMM
+  /** Joins held back until the branch being cut is finished. */
+  const held: RasterRun[] = []
   // The first: the nearest to the tool, or the first run of the first row read forward.
   if (from) {
     let best: RasterRun = all[0], bf = true, bd = Infinity
@@ -1541,18 +1578,35 @@ function orderRuns(
     const [ex, ey] = ends(last)[forward ? 1 : 0]
     let best: RasterRun | null = null, bf = true, bd = Infinity
     const consider = (r: RasterRun | undefined) => {
-      if (!r || done.has(r)) return
+      if (!r || done.has(r) || held.includes(r)) return
       const e = entry(r, ex, ey)
       if (e.d < bd) { bd = e.d; best = r; bf = e.forward }
     }
     for (const dr of [1, -1]) {
       for (const r of rows[last.row + dr] ?? []) {
-        if (r.rx0 <= last.rx1 + slackMM && r.rx1 >= last.rx0 - slackMM) consider(r)
+        if (overlaps(r, last)) consider(r)
       }
     }
     const row = rows[last.row]
     if (row[last.k + 1]?.clearedBefore) consider(row[last.k + 1])
     if (last.clearedBefore) consider(row[last.k - 1])
+    // A join on the next row that another branch, not yet cut, also reaches from this row:
+    // hold it, and go and cut that branch first.
+    const join = best as RasterRun | null
+    if (holdJoins && join && join.row !== last.row) {
+      let other: RasterRun | null = null, od = Infinity, of = true
+      for (const r of rows[last.row]) {
+        if (r === last || done.has(r) || held.includes(r) || !overlaps(r, join)) continue
+        const e = entry(r, ex, ey)
+        if (e.d < od) { od = e.d; other = r; of = e.forward }
+      }
+      if (other) { held.push(join); best = other; bf = of }
+    }
+    // Nothing touching: back to the join held most recently, if it is still to cut.
+    while (!best && held.length) {
+      const r = held.pop()!
+      if (!done.has(r)) { const e = entry(r, ex, ey); best = r; bf = e.forward }
+    }
     if (!best) {
       for (const r of all) consider(r)
     }
@@ -1833,7 +1887,7 @@ export function generateProfile3d(
           ? flatWaterlineSlicer(positions, indices, bounds, bbox, tool.diameterMM / 2, zOff) : undefined,
       })
     } else {
-      rasterInto(em, stepoverMM, params.rasterAngleDeg, 0, hand)
+      rasterInto(em, stepoverMM, params.rasterAngleDeg, 0, hand, true)
     }
     wallInto(em, finishPass.area.wall ?? [], 0, !!stock, hand)
     return em.done()

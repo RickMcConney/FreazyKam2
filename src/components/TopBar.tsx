@@ -2,7 +2,7 @@
 // steps in the middle, and undo, units, theme, help and Export on the right. Everything the
 // old toolbar did has a place here or in the File and Libraries menus; snap, lock and the sheet picker
 // moved to the canvas, measure to the tool rail.
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown, PenTool, Route, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download,
   FilePlus, FolderOpen, Save, Upload, Share, Pencil, Plug, Wrench, FileCode2, Check, Gauge,
@@ -21,7 +21,7 @@ import { buildExportPreflight, type ExportPreflight } from '../cam/exportPreflig
 import { importFile } from '../io/importFile'
 import { openProjectFile, requestNewProject } from '../io/projectLoad'
 import { goSimulate } from '../sim/startSimulation'
-import ExportPreflightDialog from './ExportPreflightDialog'
+import ExportPreflightDialog, { ExportPreflightChecking } from './ExportPreflightDialog'
 import DxfUnitsDialog from './DxfUnitsDialog'
 import ConfirmNewProjectDialog from './ConfirmNewProjectDialog'
 import ScreenCalibrationDialog from './ScreenCalibrationDialog'
@@ -198,8 +198,23 @@ export default function TopBar() {
   const hasToolpaths = useToolpathStore((s) => s.operations.some((o) => o.status === 'done' && o.visible))
   const exportOpen = useUIStore((s) => s.exportOpen)
   const setExportOpen = useUIStore((s) => s.setExportOpen)
-  // Built when the dialog opens, not on every render: it generates the whole program.
-  const preflight = useMemo<ExportPreflight | null>(() => (exportOpen ? buildExportPreflight() : null), [exportOpen])
+  // Built when the dialog opens, not on every render: it generates, times and carves the
+  // whole program — seconds on a big 3D job (5 s on an 800k-line relief). It used to be built
+  // DURING the render that opened the dialog, so nothing painted until it finished and the
+  // click looked missed. Now the dialog opens at once on a spinner, the check runs after that
+  // frame has painted, and its result is dropped if the dialog was closed meanwhile.
+  const [preflight, setPreflightState] = useState<ExportPreflight | null>(null)
+  useEffect(() => {
+    if (!exportOpen) { setPreflightState(null); return }
+    let live = true
+    // Two frames: the first paints the spinner, the timeout runs after it is on screen.
+    const raf = requestAnimationFrame(() => setTimeout(() => {
+      if (!live) return
+      const report = buildExportPreflight()
+      if (live) setPreflightState(report)
+    }, 0))
+    return () => { live = false; cancelAnimationFrame(raf) }
+  }, [exportOpen])
   const setPreflight = (_: null) => setExportOpen(false)
   const [renaming, setRenaming] = useState(false)
   const [mcpOpen, setMcpOpen] = useState(false)
@@ -252,7 +267,8 @@ export default function TopBar() {
 
       <HelpPanel />
       {mcpOpen && <McpDialog onClose={() => setMcpOpen(false)} />}
-      {preflight && (
+      {exportOpen && !preflight && <ExportPreflightChecking onCancel={() => setPreflight(null)} />}
+      {exportOpen && preflight && (
         <ExportPreflightDialog
           report={preflight}
           onCancel={() => setPreflight(null)}

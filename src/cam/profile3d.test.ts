@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest'
 import { findRapidGouges } from '../sim/rapidGouge'
 import type { SimSegment, ToolState } from '../sim/gcodeParser'
-import { buildHeightMap, generateProfile3d, StockModel, ballKernel, flatKernel, profile3dDepthMM, modelBelowCut, modelPreviewTrim, type Profile3dParams } from './profile3d'
+import { buildHeightMap, generateProfile3d, StockModel, ballKernel, flatKernel, profile3dDepthMM, modelBelowCut, modelPreviewTrim, orderRuns, type Profile3dParams, type RasterRun } from './profile3d'
 import { maxCutRadiusMM, toolProfileHeightMM } from './geom'
 import type { Tool } from '../store/toolStore'
 import type { MotionSegment } from '../store/toolpathStore'
@@ -657,6 +657,72 @@ describe('roughing then rest-machining', () => {
     const xs = new Set(plunges.map((s) => Math.round(s.x * 1e6)))
     const ys = new Set(plunges.map((s) => Math.round(s.y * 1e6)))
     expect(xs.size).toBeGreaterThan(ys.size)
+  })
+})
+
+describe('a finishing raster keeps to row order', () => {
+  /** The finish's cutting moves over the model's box, each with the point it came from. */
+  const rowCuts = (segs: MotionSegment[]) => {
+    const out: { i: number; a: MotionSegment; b: MotionSegment }[] = []
+    for (let i = 1; i < segs.length; i++) {
+      const a = segs[i - 1], b = segs[i]
+      if (b.rapid || b.travel || !inBox(a) || !inBox(b) || Math.abs(a.y - b.y) > 1e-6) continue
+      out.push({ i, a, b })
+    }
+    return out
+  }
+
+  it('cuts both branches of a row split round a gap before it goes on past where they join', () => {
+    // Rows 2–7 are split round a gap into a left and a right run, joined again on row 8. The
+    // walk went up one branch and on through the join and the rows above, and left the other
+    // branch to the end of the job — where a step in Z between the two shows as a line
+    // across the face (the Santa tray). The join is held until both branches are cut.
+    const run = (row: number, k: number, x0: number, x1: number): RasterRun =>
+      ({ row, k, rx0: x0, rx1: x1, pts: [[x0, row, -1], [x1, row, -1]], clearedBefore: false })
+    const rows: RasterRun[][] = []
+    for (let r = 0; r < 12; r++) rows.push(r >= 2 && r <= 7 ? [run(r, 0, 0, 20), run(r, 1, 30, 40)] : [run(r, 0, 0, 40)])
+    const order = orderRuns(rows, null, null, 1, true)
+    expect(order.length).toBe(rows.flat().length)
+    const at = (r: RasterRun) => order.findIndex((o) => o.run === r)
+    const fork = rows.slice(2, 8).flat()
+    expect(Math.max(...fork.map(at))).toBeLessThan(at(rows[8][0]))
+    // …and the rows still come in order: every row before the fork, the fork, then the rest.
+    expect(order.slice(0, 2).map((o) => o.run.row)).toEqual([0, 1])
+    expect(order.slice(14).map((o) => o.run.row)).toEqual([8, 9, 10, 11])
+    // A roughing level does not hold its joins: its order leaves nothing the finish will not take.
+    const rough = orderRuns(rows, null, null, 1, false)
+    expect(Math.max(...fork.map((r) => rough.findIndex((o) => o.run === r)))).toBeGreaterThan(rough.findIndex((o) => o.run === rows[8][0]))
+  })
+
+  it('cuts straight across a narrow ridge at the stock top rather than breaking the row there', () => {
+    // A ridge 1 mm wide touching Z0 has nothing on it to take, and every row across it used
+    // to break there: a gap the walk took as two runs (cut far apart, as above), and a strip
+    // of raw stock left on the ridge, proud wherever the board is not dead flat at Z0.
+    const RIDGE: Height = (x, y) => (x >= 20 && x <= 21 && y >= 10 && y <= 30 ? 0 : -3)
+    const m = mesh(RIDGE, W, W, 40)
+    const segs = generateProfile3d(m.positions, null, m.bounds, box(0, 0, W, W), BALL, params())
+    const rows = new Map<string, [number, number][]>()
+    for (const { a, b } of rowCuts(segs)) {
+      if (b.y < 12 || b.y > 28) continue
+      const k = b.y.toFixed(4)
+      if (!rows.has(k)) rows.set(k, [])
+      rows.get(k)!.push([Math.min(a.x, b.x), Math.max(a.x, b.x)])
+    }
+    expect(rows.size).toBeGreaterThan(5)
+    for (const [y, iv] of rows) {
+      iv.sort((p, q) => p[0] - q[0])
+      let reach = -Infinity
+      for (const [x0, x1] of iv) { if (x0 <= reach + 1e-6 || reach === -Infinity) reach = Math.max(reach, x1); else if (x0 > 18 && x0 < 23) break }
+      expect({ y, across: reach >= 23 }).toEqual({ y, across: true })
+    }
+  })
+
+  it('still leaves a ridge at the stock top alone with Skip finished top ticked', () => {
+    const RIDGE: Height = (x, y) => (x >= 20 && x <= 21 && y >= 10 && y <= 30 ? 0 : -3)
+    const m = mesh(RIDGE, W, W, 40)
+    const segs = generateProfile3d(m.positions, null, m.bounds, box(0, 0, W, W), BALL, params({ skipFlatTolMM: 0.05 }))
+    const onRidge = rowCuts(segs).filter(({ a, b }) => b.y > 12 && b.y < 28 && a.z > -0.05 && b.z > -0.05)
+    expect(onRidge.length).toBe(0)
   })
 })
 

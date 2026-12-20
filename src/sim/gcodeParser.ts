@@ -47,6 +47,10 @@ export interface ToolState {
   // Which way the flutes twist, read from the tool's NAME on the `dia` line (see
   // fluteHelixFromName). Drawn by the 3D sim only; absent is an upcut.
   toolHelix?: FluteHelix
+  // A ROUGHING pass, which leaves stock for a finish: our 3D Profile names its rougher on a
+  // "Roughing:" tool line. The 3D sim draws what it leaves darker than a finished surface,
+  // so a spot the finish never reached shows.
+  toolRoughing?: boolean
   spindleRpm: number             // active spindle speed (S word); 0 if none seen
   fluteCount: number             // from "flutes:N" comment; defaults to 2
 }
@@ -300,6 +304,7 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
   let toolChipCeilingMM: number | undefined
   let toolDrill: boolean | undefined
   let toolHelix: FluteHelix | undefined
+  let toolRoughing: boolean | undefined
   let spindleRpm = 0
   let fluteCount = 2
   let cumT = 0
@@ -328,14 +333,14 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
   const matchesCur = (t: ToolState) =>
     t.toolDiameterMM === toolDiameterMM && t.toolVbitHalfAngleTan === toolVbitHalfAngleTan &&
     t.toolTipRadiusMM === toolTipRadiusMM &&
-    t.toolBallNose === toolBallNose && t.toolCornerRadiusMM === toolCornerRadiusMM && t.toolChipCeilingMM === toolChipCeilingMM && t.toolDrill === toolDrill && t.toolHelix === toolHelix &&
+    t.toolBallNose === toolBallNose && t.toolCornerRadiusMM === toolCornerRadiusMM && t.toolChipCeilingMM === toolChipCeilingMM && t.toolDrill === toolDrill && t.toolHelix === toolHelix && t.toolRoughing === toolRoughing &&
     t.spindleRpm === spindleRpm && t.fluteCount === fluteCount
   const syncToolState = () => {
     if (matchesCur(toolStates[curStateIdx])) return
     const found = toolStates.findIndex(matchesCur)
     if (found >= 0) { curStateIdx = found; return }
     curStateIdx = toolStates.length
-    toolStates.push({ toolDiameterMM, toolVbitHalfAngleTan, toolTipRadiusMM, toolBallNose, toolCornerRadiusMM, toolChipCeilingMM, toolDrill, toolHelix, spindleRpm, fluteCount })
+    toolStates.push({ toolDiameterMM, toolVbitHalfAngleTan, toolTipRadiusMM, toolBallNose, toolCornerRadiusMM, toolChipCeilingMM, toolDrill, toolHelix, toolRoughing, spindleRpm, fluteCount })
   }
 
   // Axis words: absolute (G90) coordinates, or deltas from the current
@@ -360,6 +365,7 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
         // The name rides on the same line as `dia` (ours, and most CAM's tool comments).
         const helix = fluteHelixFromName(raw)
         toolHelix = helix === 'up' ? undefined : helix
+        toolRoughing = /^\s*[;(]?\s*Roughing:/i.test(raw) || undefined
         const name = raw.match(/^\s*[;(]?\s*(?:(?:Tool|Roughing|Finishing):)?\s*(.*?)(?:\s+tip Ø\S+)?\s+dia\s/i)?.[1] || `Ø${toolDiameterMM} mm`
         toolsNamed = true
         useTool(`${name}|${toolDiameterMM}`, name, li)

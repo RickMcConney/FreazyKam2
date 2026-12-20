@@ -27,6 +27,8 @@ export type HeatPieces = readonly (readonly [number, number, number])[]
  * nearest the sample. So the surface shows the chip of the pass that last took material off it.
  */
 export interface HeatMark { cells: Uint8Array; pieces: HeatPieces }
+/** Where a roughing pass left the surface (`Heightfield.carve`): `on` for a roughing cut. */
+export interface RoughMark { cells: Uint8Array; on: boolean }
 
 /** The band of `pieces` at fraction `t` of the move. */
 export function bandAt(pieces: HeatPieces, t: number): number {
@@ -222,6 +224,10 @@ export class Heightfield {
   // CLEARS the mark wherever it reaches the surface already there, not only where it goes
   // deeper: a pocket's later pass cuts to the very floor a rapid reached first, lowers
   // nothing, and would otherwise leave that floor showing as the rapid's.
+  //
+  // `rough`, when given, records which surfaces a ROUGHING pass left (1) — set where a
+  // roughing cut lowers a cell, cleared where any other cut lowers it or reaches it, so what
+  // stays marked is ground the finish never touched.
   carve(
     ax: number, ay: number, bx: number, by: number,
     prevZ: number, endZ: number,
@@ -233,6 +239,7 @@ export class Heightfield {
     mark?: Uint8Array,
     markValue = 1,
     heat?: HeatMark,
+    rough?: RoughMark,
   ): number {
     const dz = endZ - prevZ
     // Deliberately NOT capped at the tool's own diameter: this model has always let the
@@ -275,6 +282,7 @@ export class Heightfield {
     const dTsq = dT * dT
     let removed = 0
     const clearing = mark !== undefined && markValue === 0
+    const unrough = rough !== undefined && !rough.on
 
     for (let j = jMin; j <= jMax; j++) {
       const py = gy0 + j * sy
@@ -282,7 +290,7 @@ export class Heightfield {
       for (let i = iMin; i <= iMax; i++) {
         const idx = rowBase + i
         const cur = topZ[idx]
-        if (cur <= flatH && !(clearing && mark[idx])) continue
+        if (cur <= flatH && !(clearing && mark[idx]) && !(unrough && rough.cells[idx])) continue
         const px = gx0 + i * sx
 
         const ex = px - ax, ey = py - ay
@@ -381,12 +389,13 @@ export class Heightfield {
           if (cur - newH > removed) removed = cur - newH
           if (mark) mark[idx] = markValue
           if (heat) heat.cells[idx] = bandAt(heat.pieces, tc_raw < 0 ? 0 : tc_raw > 1 ? 1 : tc_raw) + 1
+          if (rough) rough.cells[idx] = rough.on ? 1 : 0
           topZ[idx] = newH
           this.dirty = true
           this.anyCarved = true
-        } else if (clearing && mark[idx] && newH <= cur + MARK_REACH_MM) {
-          mark[idx] = 0
-          this.dirty = true
+        } else if (newH <= cur + MARK_REACH_MM) {
+          if (clearing && mark[idx]) { mark[idx] = 0; this.dirty = true }
+          if (unrough && rough.cells[idx]) { rough.cells[idx] = 0; this.dirty = true }
         }
       }
     }

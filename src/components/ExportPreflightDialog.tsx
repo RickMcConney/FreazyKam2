@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fmtDuration } from '../cam/opTime'
-import { AlertTriangle, Info, CheckCircle2, X } from 'lucide-react'
+import { AlertTriangle, Info, CheckCircle2, Loader2, X } from 'lucide-react'
 import { ICON } from '../theme'
 import { rigidityInfo } from '../rigidity'
 import { useProjectStore } from '../store/projectStore'
@@ -13,6 +13,30 @@ function Row({ label, value }: { label: string; value: string }) {
     <div className="flex justify-between gap-4 py-0.5">
       <span className="text-tertiary">{label}</span>
       <span className="text-primary text-right font-mono">{value}</span>
+    </div>
+  )
+}
+
+/** What the dialog shows while the review is worked out (TopBar): open at once, so the click
+ *  is seen to have landed. The check runs on this thread, so Cancel is read once it ends. */
+export function ExportPreflightChecking({ onCancel }: { onCancel: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onCancel() } }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onCancel])
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onCancel}>
+      <div className="bg-panel rounded-lg shadow-2xl border border-subtle w-[460px] flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-3 border-b border-subtle">
+          <h2 className="text-base font-semibold text-primary">G-code review</h2>
+          <button onClick={onCancel} className="text-secondary hover:text-primary transition-colors"><X size={18} /></button>
+        </div>
+        <div className="flex items-center gap-3 px-5 py-8 text-[13px] text-secondary" role="status" aria-live="polite">
+          <Loader2 size={20} className="animate-spin text-primary flex-shrink-0" />
+          <span>Checking the program — writing it, timing it and looking for rapids into stock. A big job takes a few seconds.</span>
+        </div>
+      </div>
     </div>
   )
 }
