@@ -1,9 +1,9 @@
 // THE PROJECT PANEL of the Design step, right of the canvas (01 Design › LeftPanel, moved): the stock, the objects on it,
 // a compact view of the program those objects make, and whether it would pass preflight.
-// Everything here is a way IN to something that is edited elsewhere: the stock card opens
-// Setup, an object selects it, a program row opens its operation in the inspector.
+// Everything here is a way IN to something that is edited elsewhere: the stock and job cards
+// open their panels, an object selects it, a program row opens its operation in the inspector.
 import { useMemo, type ReactNode } from 'react'
-import { Plus, SlidersHorizontal, Timer, Wrench, Type, PenTool, Shapes, Settings2, Upload } from 'lucide-react'
+import { Plus, SlidersHorizontal, Timer, Wrench, Type, PenTool, Shapes, Settings2, Upload, ClipboardList } from 'lucide-react'
 import { useWorkpieceStore, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore, pathIdsOf, type AnyOperation } from '../store/toolpathStore'
@@ -23,7 +23,8 @@ import { fmtMinSec, compactOpName } from './format'
 import { toolHues } from './toolHue'
 import { Menu, cx } from '../ui'
 import { helpAttr } from '../help/helpTopics'
-import WorkpiecePanel from '../panels/WorkpiecePanel'
+import { StockSettings, JobSettings } from '../panels/WorkpiecePanel'
+import { openJob } from './openJob'
 import { PanelHeader } from './PanelHeader'
 import { materialInfo, materialColors, useMaterialLibrary } from '../store/materialStore'
 
@@ -50,8 +51,8 @@ function StockCard() {
   const size = `${num(wp.widthMM, u)} × ${num(wp.heightMM, u)} × ${num(wp.thicknessMM, u)} ${u === 'in' ? 'in' : 'mm'}`
   return (
     <div className="px-3 pt-3 pb-2" {...helpAttr('setup')}>
-      <button type="button" onClick={() => useUIStore.getState().setSetupPanelOpen(true)}
-        title="Stock and machine setup"
+      <button type="button" onClick={() => useUIStore.getState().setSetupPanel('stock')}
+        title="The stock: size, origin and material"
         className="w-full flex items-center gap-2.5 p-2.5 rounded-lg bg-raised border border-subtle hover:border-default text-left">
         <span className="w-7 h-7 rounded-[5px] flex-shrink-0" style={{ background: swatchOf(wp.material) }} />
         <span className="flex-1 min-w-0 flex flex-col gap-0.5">
@@ -61,6 +62,29 @@ function StockCard() {
           </span>
         </span>
         <SlidersHorizontal size={16} className="text-icon flex-shrink-0" />
+      </button>
+    </div>
+  )
+}
+
+// THE JOB under the stock: how this project is cut (issue #7) — safe height, Auto Feeds and
+// how the parts are held. One line, as the stock card above it is the bigger thing.
+function JobCard() {
+  const wp = useWorkpieceStore()
+  const tabbed = useTabStore((s) => s.tabs.length > 0)
+  const held = [tabbed && 'tabs', wp.bridges && 'strips', wp.doubleSided && 'two-sided', wp.tiling && 'tiled'].filter(Boolean).join(', ')
+  return (
+    <div className="px-3 pb-2" {...helpAttr('job')}>
+      <button type="button" onClick={openJob} title="The job: safe height, Auto Feeds and hold-down"
+        className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg bg-raised border border-subtle hover:border-default text-left">
+        <ClipboardList size={16} className="text-icon flex-shrink-0" />
+        <span className="flex-1 min-w-0 text-label text-secondary truncate">
+          <span className="text-primary font-semibold">Job</span>
+          {' · '}Safe Z {num(wp.safeHeightMM, wp.units)} {wp.units === 'in' ? 'in' : 'mm'}
+          {' · '}Auto Feeds {wp.autoFeedEnabled ? 'on' : 'off'}
+          {held && <>{' · '}{held}</>}
+        </span>
+        <SlidersHorizontal size={14} className="text-icon flex-shrink-0" />
       </button>
     </div>
   )
@@ -262,18 +286,22 @@ function PreflightLine() {
 }
 
 export default function LeftPanel() {
-  const setupOpen = useUIStore((s) => s.setupPanelOpen)
-  // Setup opens here, in place of the panel, from the stock card at its top: where it was
-  // clicked, with the way back in its header.
-  if (setupOpen) return (
-    <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0" aria-label="Setup" {...helpAttr('setup')}>
-      <PanelHeader title="Setup" subtitle="Stock, origin, material, machine limits" onClose={() => useUIStore.getState().setSetupPanelOpen(false)} />
-      <div className="flex-1 overflow-y-auto"><WorkpiecePanel /></div>
+  const setup = useUIStore((s) => s.setupPanel)
+  // Stock and Job open here, in place of the panel, from their cards at its top: where they
+  // were clicked, with the way back in their header. The machine profile is a sheet.
+  if (setup) return (
+    <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0"
+      aria-label={setup === 'stock' ? 'Stock' : 'Job'} {...helpAttr(setup === 'stock' ? 'setup' : 'job')}>
+      <PanelHeader title={setup === 'stock' ? 'Stock' : 'Job'}
+        subtitle={setup === 'stock' ? 'Size, origin and material' : 'How this project is cut'}
+        onClose={() => useUIStore.getState().setSetupPanel(null)} />
+      <div className="flex-1 overflow-y-auto">{setup === 'stock' ? <StockSettings /> : <JobSettings />}</div>
     </aside>
   )
   return (
     <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0" aria-label="Stock, objects and program">
       <StockCard />
+      <JobCard />
       <Objects />
       <Program />
       <PreflightLine />

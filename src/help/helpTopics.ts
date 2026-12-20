@@ -42,6 +42,8 @@ export const HELP_TOPICS = {
   'paths-list': 'docs/02-canvas.md#the-paths-list',
   'toolpaths-list': 'help/how-to/change-the-cut-order.md',
   'setup': 'help/how-to/set-up-your-stock.md',
+  'job': 'help/how-to/set-up-the-job.md',
+  'machine-profile': 'help/how-to/set-up-your-machine.md',
   'properties': 'docs/02-canvas.md#the-properties-panel',
   'objects-strip': 'help/reference/screen.md#objects-strip',
   'status-bar': 'help/reference/screen.md#status-bar',

@@ -14,7 +14,7 @@ fly loose. It takes about 10 minutes.
 
 ## 1. Set the stock
 
-1. Click the **Setup** tab in the left sidebar.
+1. Click the stock card at the top of the right-hand panel.
 2. Type these values:
 
    | Field | Value |

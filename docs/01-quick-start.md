@@ -35,7 +35,7 @@ Five regions, and everything in this guide happens in one of them:
 |---|---|---|
 | **Toolbar** | across the top | New / open / save, import, export G-code, export SVG, undo / redo, simulate, and on the right the mm ⇄ inch toggle, snap, theme and **?** help |
 | **View tabs** | under the toolbar | **2D View** to draw and generate, **3D View** to watch material come off, **Tool Library** for your cutters, **Post-Processor** for your controller's dialect |
-| **Sidebar** | down the left | Three tabs: **Draw** (the menu in the picture), **Paths** (two views: **Paths**, everything in the project, and **Toolpaths**, the program in cut order with each toolpath's time), **Setup** (stock, origin, material, feeds) |
+| **Sidebar** | down the left | Three tabs: **Draw** (the menu in the picture), **Paths** (two views: **Paths**, everything in the project, and **Toolpaths**, the program in cut order with each toolpath's time), **Stock** and **Job** open from the cards at the top of the right-hand panel |
 | **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked |
 | **Objects strip** | along the bottom | What's in the project, one chip each. Below it the status bar shows the current mode, the stock, and the grid |
 
@@ -101,9 +101,9 @@ Before anything else, tell the app what is on your table. The stock is the refer
 everything else is measured from — cut depths, the origin, the simulation, and the
 warnings you get at export.
 
-Click **Setup** in the sidebar tab bar (next to *Draw* and *Paths*). The sidebar fills
-with the setup panel, and the 2D view keeps showing the stock so you can see your edits
-land as you make them.
+Click the stock card at the top of the right-hand panel. The panel fills with the
+**Stock** settings, and the 2D view keeps showing the stock so you can see your edits land
+as you make them.
 
 Set:
 
@@ -124,7 +124,7 @@ warnings later.
 
 Close the setup panel with the **×**.
 
-![The Setup panel with stock dimensions, work origin and material set](images/01-setup-stock.png)
+![The Stock panel with stock dimensions, work origin and material set](images/01-setup-stock.png)
 
 *Stock, origin and material — everything else in the project is measured from these.*
 

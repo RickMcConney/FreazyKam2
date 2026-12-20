@@ -13,6 +13,7 @@ import StatusBar from './components/StatusBar'
 import ToolLibrarySheet from './panels/ToolLibrary'
 import { SpindleLink } from './panels/SpindleLibrary'
 import PostProcessorPanel from './panels/PostProcessorPanel'
+import { MachineSettings } from './panels/WorkpiecePanel'
 import { useUIStore, showsCanvas, openShapes } from './store/uiStore'
 import { usePostProcessorStore } from './store/postProcessorStore'
 import { activeSpindleReversed, opsWithSpindleHand } from './cam/spindleHand'
@@ -113,7 +114,7 @@ function RightColumn() {
   return gcodeOpen ? <aside className={`w-[304px] ${column}`} aria-label="G-code"><GcodeViewer fill /></aside> : <LeftPanel />
 }
 
-// The Tool library and the post-processor open as sheets over whatever step is on show.
+// The Tool library, the post-processor and the machine profile open as sheets over whatever step is on show.
 function Sheets() {
   const sheet = useUIStore((s) => s.sheet)
   const setSheet = useUIStore((s) => s.setSheet)
@@ -123,6 +124,16 @@ function Sheets() {
       <ToolLibrarySheet open={sheet === 'tools'} onClose={close} />
       <Sheet open={sheet === 'post'} onClose={close} title="Post-processor" width={1100} actions={<SpindleLink />}>
         <div className="flex-1 min-w-0 flex flex-col" {...helpAttr('post-processor')}><PostProcessorPanel /></div>
+      </Sheet>
+      {/* The router on the desk (issue #7): this browser's, never a project's. A sheet, so the
+          Machine step, the Libraries menu and the link under an operation's feeds all open it
+          where they are. */}
+      <Sheet open={sheet === 'machine'} onClose={close} title="Machine profile" width={880}
+        subtitle="Your router: limits, spindle and motion. Kept in this browser, not in projects."
+        actions={<button type="button" onClick={() => setSheet('post')}
+          className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-default text-body text-tint-select-fg hover:bg-hover">
+          Post-processor…</button>}>
+        <div className="flex-1 min-w-0 flex flex-col" {...helpAttr('machine-profile')}><MachineSettings columns /></div>
       </Sheet>
     </>
   )

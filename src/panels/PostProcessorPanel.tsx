@@ -29,7 +29,7 @@ function lengthWarning(template: string, multiline: boolean): string | undefined
 // A motion template that swaps the axes — said here, because the program it writes looks
 // fine and only the part on the machine shows it is mirrored.
 const SWAP_WARNING = 'Swaps the axes — this mirrors the part and runs every arc the wrong way. ' +
-  'Put the placeholders back ({x} after X, {y} after Y) and set Setup → Machine Axes instead.'
+  'Put the placeholders back ({x} after X, {y} after Y) and set Machine profile → Machine Axes instead.'
 
 function motionWarning(template: string): string | undefined {
   return [lengthWarning(template, false), templateSwapsAxes(template) ? SWAP_WARNING : undefined]

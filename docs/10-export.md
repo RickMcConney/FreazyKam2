@@ -130,7 +130,7 @@ duplicate a profile and edit the copy.
 The toolbar's mm/in toggle is a display setting and has no effect on the exported file.
 
 **Keep the placeholders on their own axes** — `X{x} Y{y}`, `I{i} J{j}`. If your machine's
-axes run the other way round, set **Setup → Machine Axes** ([Machine
+axes run the other way round, set **Machine profile → Machine Axes** ([Machine
 axes](03-stock-and-tools.md#machine-axes)) rather than swapping them here: a swap mirrors
 the part and runs every arc backwards, and the move and arc fields say so in amber if a
 template does it.

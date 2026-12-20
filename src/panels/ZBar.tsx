@@ -6,7 +6,7 @@
 // readout beside the tip always says where it really is.
 //
 // The safe height and the depth are the loaded job's own (the Z its rapids travel at, its
-// deepest feed move). With no job loaded: Setup's safe height, and no cut depth.
+// deepest feed move). With no job loaded: the Job's safe height, and no cut depth.
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -49,7 +49,7 @@ function usePlace(stockBox: StockBox | null) {
 }
 
 // While probing, the bar draws what IS known: the stock, with Z0 on its top or bottom as
-// Setup says, and the touch plate lying on the Z0 surface at its thickness — on the stock
+// the Stock panel says, and the touch plate lying on the Z0 surface at its thickness — on the stock
 // top, or for a bottom-of-stock origin on the TABLE, flush with the stock's bottom, where it
 // overlaps the stock in this side view. What is NOT known until the bit touches the plate is
 // where the tool is — unless Z is already ✓ zeroed (an earlier probe, or zeroed by hand):
@@ -100,7 +100,7 @@ function ProbeZBar({ stockBox, view }: { stockBox: StockBox | null; view: { star
       <div className={place ? 'absolute w-20' : 'absolute inset-0'}
         style={place ? { top: place.top, height: place.height, left: place.cx - 40 } : undefined}>
         <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[10px] font-semibold uppercase tracking-wider text-warn">Probing</span>
-        {/* The stock, Z0 where Setup puts it, and the plate lying on its top. */}
+        {/* The stock, Z0 where the Stock panel puts it, and the plate lying on its top. */}
         <div className="absolute left-1/2 -translate-x-1/2 w-5 border border-black/40 dark:border-white/40"
           style={{ top: at(top), bottom: `calc(100% - ${at(bottom)})`, background: stockFill }}
           title={`Stock: top Z${fmt(top)}, bottom Z${fmt(bottom)} ${units}`} />
@@ -149,7 +149,7 @@ function StockZBar({ stockBox }: { stockBox: StockBox | null }) {
   const connected = useMachineStore((s) => s.link === 'connected')
   const zeroedZ = useMachineStore((s) => s.zeroed.z)
   const toolZ = useMachineStore((s) => s.position.wpos[2])
-  // The loaded job's own heights; without one, Setup's safe height and no cut depth —
+  // The loaded job's own heights; without one, the Job's safe height and no cut depth —
   // the design is not on the machine until it is sent and loaded.
   const job = useMachineStore((s) => s.job)
   const { thicknessMM, zOrigin, safeHeightMM, material, units } = useWorkpieceStore(useShallow((s) => ({ thicknessMM: s.thicknessMM, zOrigin: s.zOrigin, safeHeightMM: s.safeHeightMM, material: s.material, units: s.units })))

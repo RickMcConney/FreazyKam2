@@ -40,6 +40,8 @@ Short steps for one task.
 
 **Set up**
 - [Set up your stock](how-to/set-up-your-stock.md)
+- [Set up the job](how-to/set-up-the-job.md)
+- [Set up your machine](how-to/set-up-your-machine.md)
 - [Set your work origin (X0 Y0 Z0)](how-to/set-your-work-origin.md)
 - [Add a tool](how-to/add-a-tool.md)
 - [Import a maker's tool catalogue](how-to/import-a-tool-catalogue.md)

@@ -188,7 +188,7 @@ interface FeedCalcInput {
   // axial step-down go much deeper (toward the flute length) for the same tool load.
   // Omitted/undefined ⇒ treated as 1, so non-trochoidal operations are unaffected.
   radialEngagementFraction?: number
-  /** Setup's Z Max Rate. A plunge is a pure Z move, so it can go no faster than Z can, and
+  /** The machine profile's Z Max Rate. A plunge is a pure Z move, so it can go no faster than Z can, and
    *  writing a faster F only claims a rate the machine never reaches (the readout said 1040
    *  on a machine whose Z tops out at 400). 0 or absent = not known: no cap. */
   maxRateZMmMin?: number

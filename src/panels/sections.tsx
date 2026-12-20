@@ -1,5 +1,5 @@
 // What the folding sections share — the tool boxes of the CAM forms (ToolSection in
-// machine/shared) and the Setup panel's sections. One idea: a closed section lists the values
+// machine/shared) and the Stock, Job and machine profile sections. One idea: a closed section lists the values
 // inside it, so folding a panel up tidies it without hiding anything.
 import { useFormDefaultsStore } from '../store/formDefaultsStore'
 

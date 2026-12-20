@@ -7,12 +7,21 @@ warnings at export — follows from them.
 
 ---
 
-## Setup: the stock
+## The stock, the job and the machine
 
-**Setup** is the third tab in the sidebar. It fills the panel and leaves the view
-visible, so edits show up live.
+What used to be one Setup panel is three, each opened where it is used:
 
-![The Setup panel: stock dimensions, work origin and material](images/01-setup-stock.png)
+| Panel | Holds | Opens from | Kept |
+|---|---|---|---|
+| **Stock** | Size, work origin, material | The stock card at the top of Design's right-hand panel | In the project |
+| **Job** | Safe height, Auto Feeds, and a summary of the hold-down (tabs, strips, two-sided, tiling) | The **Job** line under the stock card, or the Hold-down panel | In the project |
+| **Machine profile** | Rigidity and spindle, machine limits and axes, motion, the settings file | The **Machine profile** card on the Machine step, **Libraries → Machine profile**, or the link under an operation's feeds | In this browser, never in a project |
+
+Stock and Job fill the right-hand panel and leave the view visible, so edits show up live.
+The machine profile is a sheet over whatever step is on show. A project you share carries
+its stock and job, but not your machine.
+
+![The Stock panel: stock dimensions, work origin and material](images/01-setup-stock.png)
 
 ### Dimensions
 
@@ -51,8 +60,8 @@ the stock. Some run the other way round — X along the table's length, away fro
 across it. On those the drawing and the machine don't agree, and a part drawn landscape is
 cut portrait.
 
-Tell the app which way your machine's axes run under **Setup → Machine Limits → Machine
-Axes**. The small picture shows your machine's X (red) and Y (green) as they lie on the
+Tell the app which way your machine's axes run under **Machine profile → Machine Limits →
+Machine Axes**. The small picture shows your machine's X (red) and Y (green) as they lie on the
 drawing; **Rotate** turns them a quarter-turn at a time, and the line under the button says
 it in words:
 
@@ -129,8 +138,8 @@ The number on each tab is how many tools it holds; click a tab to show its tools
   you've bought becomes one of yours.
 
 **Add Tool** adds to the folder you're looking at, and **Export** saves *that folder* as a
-`.fkset` file to share. (The whole library, every folder, goes out with Setup's
-**Export** — see [settings files](#your-settings-in-a-file).)
+`.fkset` file to share. (The whole library, every folder, goes out with the machine
+profile's **Export** — see [settings files](#your-settings-in-a-file).)
 
 ### Importing a tool set
 
@@ -183,7 +192,7 @@ check that a row says what you meant.
 | **Flutes** | With RPM and feed, this sets chip load |
 | **Chip** | The bit's **rated chip load** per tooth — the maker's recommendation. Fixed: the feeds are checked against it. Blank for no rating ([below](#the-rated-chip-load)) |
 | **RPM** | Spindle speed |
-| **Dial** | The router's speed dial setting for that RPM — shown only when Setup names a trim router with a dial ([Spindle](#spindle)) |
+| **Dial** | The router's speed dial setting for that RPM — shown only when the machine profile names a trim router with a dial ([Spindle](#spindle)) |
 | **XY Feed** | Cutting feed |
 | **Z Feed** | Plunge feed — always slower; a cutter plunging is cutting with its worst geometry |
 | **Max Z** | Deepest this tool may cut, i.e. its usable flute length |
@@ -251,8 +260,8 @@ rounded foot leaves a hairline gap at the finished face.
 
 ## Feeds and speeds
 
-The bottom of the Setup panel decides how hard the machine is driven. **Auto Feeds &
-Speeds** is on by default, and it is the right default: it computes a feed, plunge feed,
+The machine profile decides how hard the machine is driven, and the **Job** decides whether
+the app works the feeds out. **Auto Feeds & Speeds** is on by default, and it is the right default: it computes a feed, plunge feed,
 spindle speed and step-down per operation, from the tool, the material and your machine.
 
 ### How the chip load is chosen
@@ -364,7 +373,7 @@ watch the gauge on a simulated run before you cut anything.
 
 ## Your settings in a file
 
-**Setup → Settings File** saves everything this browser keeps for you — machine, tool
+**Machine profile → Settings File** saves everything this browser keeps for you — machine, tool
 library, post-processors, last-used form values, the Machine tab's settings and interface
 choices — as one `.fkset` file. Use it to move to another computer or browser, to keep a
 backup, or to send along with a problem report.

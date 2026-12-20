@@ -118,10 +118,11 @@ function LibrariesMenu() {
     { label: 'Materials', icon: <Layers size={14} />, title: 'The material library: what you cut, and the numbers Auto Feeds works from', onSelect: lib('materials') },
     { label: 'Spindles', icon: <Gauge size={14} />, title: 'Your spindles and routers, and their speed dials', onSelect: lib('spindles') },
     { kind: 'separator' },
+    { label: 'Machine profile', icon: <Joystick size={14} />, title: 'Your router: limits, spindle and motion. Kept in this browser, not in projects.', onSelect: () => useUIStore.getState().setSheet('machine') },
     { label: 'Post-processor', icon: <FileCode2 size={14} />, onSelect: () => useUIStore.getState().setSheet('post') },
   ]
   return (
-    <Menu items={items} title="Libraries: tools, materials, spindles, post-processor" help={helpAttr('tool-library')}
+    <Menu items={items} title="Libraries: tools, materials, spindles, machine profile, post-processor" help={helpAttr('tool-library')}
       buttonClassName={menuBtnCls} trigger={<>Libraries<ChevronDown size={14} className="text-icon" /></>} />
   )
 }

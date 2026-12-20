@@ -38,6 +38,9 @@ import { AXIS_COLORS } from '../colors'
 import { mapRotationFor } from '../machine/mapRotation'
 import ImportSettingsDialog from '../components/ImportSettingsDialog'
 import { materialGroups, materialInfo, useMaterialLibrary } from '../store/materialStore'
+import { useTabStore } from '../store/tabStore'
+import { openHoldDown } from '../design/openHoldDown'
+import { openJob } from '../design/openJob'
 
 function DimInput({
   label,
@@ -262,28 +265,41 @@ const X_DIR_HELP =
   "its right end — pick the end you stand at. With parts already drawn, only the axes turn."
 
 
-export default function WorkpiecePanel() {
+// THREE HOMES FOR WHAT SETUP HELD (issue #7). The store underneath already keeps them apart:
+// the STOCK and the JOB are the project's (saved with it, undoable), the MACHINE is this
+// browser's (projectLoad: "THE MACHINE IS NOT PART OF THE DOCUMENT"). Each now has its own
+// panel, opened where it is used: Stock and Job in the Design step's project panel, the
+// machine profile as a sheet over any step (the Machine step, the Libraries menu, the link
+// under an operation's feeds).
+
+const linkCls = 'inline text-body text-tint-select-fg hover:underline'
+
+/** The other two homes, at the foot of each panel: where a setting that is not here went. */
+function ElsewhereNote({ here }: { here: 'stock' | 'job' | 'machine' }) {
+  const ui = () => useUIStore.getState()
+  const links: Record<typeof here, React.ReactNode> = {
+    stock: <button type="button" className={linkCls} onClick={() => ui().setSetupPanel('stock')}>Stock</button>,
+    job: <button type="button" className={linkCls} onClick={() => openJob()}>Job</button>,
+    machine: <button type="button" className={linkCls} onClick={() => ui().setSheet('machine')}>Machine profile</button>,
+  }
+  return (
+    <p className="px-3 py-3 text-body text-secondary">
+      {here === 'stock' && <>Safe height and Auto Feeds are in {links.job}. Limits, spindle and motion are in the {links.machine}, which stays with this browser, not the project.</>}
+      {here === 'job' && <>Size, origin and material are in {links.stock}. Limits, spindle and motion are in the {links.machine}, which stays with this browser, not the project.</>}
+      {here === 'machine' && <>These belong to your machine and stay in this browser: opening a project never changes them, and they are not saved in one. Stock size and material are in {links.stock}; safe height and Auto Feeds in {links.job}.</>}
+    </p>
+  )
+}
+
+/** THE STOCK — the document: its size, where its origin is, what it is made of. */
+export function StockSettings() {
   useMaterialLibrary()
   const {
-    widthMM, heightMM, thicknessMM, units, origin, zOrigin, material,
-    tableLimitWidthMM, tableLimitHeightMM, tableLimitDepthMM, safeHeightMM,
-    machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, spindleType, customDialRpm, autoFeedEnabled,
-    accelXYMmS2, accelZMmS2, maxRateZMmMin, junctionDeviationMM, machineXDir, setMachineXDir, feedTime,
-    rapidRateXYMmMin, setRapidRateXY,
-    setAccelXY, setAccelZ, setMaxRateZ, setJunctionDeviation,
+    widthMM, heightMM, thicknessMM, units, origin, zOrigin, material, machineXDir,
     setWidth, setHeight, setThickness, setOrigin, setZOrigin, setMaterial,
-    setTableLimitWidth, setTableLimitHeight, setTableLimitDepth, setSafeHeight,
-    setMachineRigidity, setMaxFeed, setMinSpindleRpm, setMaxSpindleRpm, setSpindleType, setAutoFeedEnabled,
-  } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, units: s.units, origin: s.origin, zOrigin: s.zOrigin, material: s.material, tableLimitWidthMM: s.tableLimitWidthMM, tableLimitHeightMM: s.tableLimitHeightMM, tableLimitDepthMM: s.tableLimitDepthMM, safeHeightMM: s.safeHeightMM, machineRigidity: s.machineRigidity, maxFeedMmMin: s.maxFeedMmMin, minSpindleRpm: s.minSpindleRpm, maxSpindleRpm: s.maxSpindleRpm, spindleType: s.spindleType, customDialRpm: s.customDialRpm, autoFeedEnabled: s.autoFeedEnabled, accelXYMmS2: s.accelXYMmS2, accelZMmS2: s.accelZMmS2, maxRateZMmMin: s.maxRateZMmMin, junctionDeviationMM: s.junctionDeviationMM, machineXDir: s.machineXDir, setMachineXDir: s.setMachineXDir, feedTime: s.feedTime, rapidRateXYMmMin: s.rapidRateXYMmMin, setRapidRateXY: s.setRapidRateXY, setAccelXY: s.setAccelXY, setAccelZ: s.setAccelZ, setMaxRateZ: s.setMaxRateZ, setJunctionDeviation: s.setJunctionDeviation, setWidth: s.setWidth, setHeight: s.setHeight, setThickness: s.setThickness, setOrigin: s.setOrigin, setZOrigin: s.setZOrigin, setMaterial: s.setMaterial, setTableLimitWidth: s.setTableLimitWidth, setTableLimitHeight: s.setTableLimitHeight, setTableLimitDepth: s.setTableLimitDepth, setSafeHeight: s.setSafeHeight, setMachineRigidity: s.setMachineRigidity, setMaxFeed: s.setMaxFeed, setMinSpindleRpm: s.setMinSpindleRpm, setMaxSpindleRpm: s.setMaxSpindleRpm, setSpindleType: s.setSpindleType, setAutoFeedEnabled: s.setAutoFeedEnabled })))
-  const feedId = useId()
-  const mySpindles = useSpindleStore((s) => s.spindles)
-  const dialTable = spindleDialTable(spindleType, customDialRpm)
+  } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, units: s.units, origin: s.origin, zOrigin: s.zOrigin, material: s.material, machineXDir: s.machineXDir, setWidth: s.setWidth, setHeight: s.setHeight, setThickness: s.setThickness, setOrigin: s.setOrigin, setZOrigin: s.setZOrigin, setMaterial: s.setMaterial })))
   const len = (mm: number) => fmtLen(mm, units)
-  const feed = (mmMin: number) => fmtFeed(mmMin, units, feedTime)
-  const accel = (mm: number) => (mm > 0 ? `${units === 'in' ? fromMM(mm, units).toFixed(1) : Math.round(mm)} ${units}/s²` : 'Ignored')
   const corner = origin.replace(/-/g, ' ')
-  const [importing, setImporting] = useState<SettingsFile | null>(null)
-
   return (
     <div className="flex flex-col">
       <Section id="stock" title="Stock Dimensions" defaultOpen values={[
@@ -360,15 +376,31 @@ export default function WorkpiecePanel() {
         </button>
       </div>
 
-      <Section id="feeds" title="Feeds & Speeds" values={[
-        { label: 'Auto Feeds & Speeds', value: autoFeedEnabled ? 'On' : 'Off', wide: true },
-        { label: 'Rigidity', value: `${machineRigidity} · ${RIGIDITY_LABELS[machineRigidity]}`, wide: true },
-        { label: 'Spindle', value: spindleInfo(spindleType).label, wide: true },
-        { label: 'Spindle Range', value: `${minSpindleRpm}–${maxSpindleRpm} RPM`, wide: true },
-      ]}
-        alert={spindleHasDial(spindleType) && !dialTable
-          ? "This router's dial speeds do not rise with the setting, so no dial settings are shown." : null}>
-        <div className="flex items-center gap-2 mb-3">
+      <ElsewhereNote here="stock" />
+    </div>
+  )
+}
+
+/** THE JOB — how this project is cut: the height it travels at, whether the feeds are worked
+ *  out for it, and how its parts are held (the Hold-down panel, #6). Saved with the project. */
+export function JobSettings() {
+  const {
+    units, safeHeightMM, autoFeedEnabled, doubleSided, tiling, bridges, setSafeHeight, setAutoFeedEnabled,
+  } = useWorkpieceStore(useShallow((s) => ({ units: s.units, safeHeightMM: s.safeHeightMM, autoFeedEnabled: s.autoFeedEnabled, doubleSided: s.doubleSided, tiling: s.tiling, bridges: s.bridges, setSafeHeight: s.setSafeHeight, setAutoFeedEnabled: s.setAutoFeedEnabled })))
+  const tabs = useTabStore((s) => s.tabs)
+  const tabbed = new Set(tabs.map((t) => t.pathId)).size
+  const strips = bridges?.lines.length ?? 0
+  return (
+    <div className="flex flex-col">
+      <div className="border-b border-default px-3 pt-2 pb-3">
+        <DimInput label="Safe Height" valueMM={safeHeightMM} units={units} onChange={setSafeHeight} min={0.1} />
+        <p className="text-body text-secondary mt-1">
+          How high above the stock the cutter travels between cuts.
+        </p>
+      </div>
+
+      <div className="border-b border-default px-3 pt-3 pb-3">
+        <div className="flex items-center gap-2">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
@@ -381,20 +413,70 @@ export default function WorkpiecePanel() {
             </span>
           </label>
           <InfoPopover text={AUTO_FEED_HELP} />
-          {(() => {
-            const rig = rigidityInfo(machineRigidity)
-            return (
-              <span className="ml-auto" title={`Rigidity ${machineRigidity} · ${RIGIDITY_LABELS[machineRigidity]}`}>
-                <rig.Icon size={40} className={rig.color} />
-              </span>
-            )
-          })()}
         </div>
 
+        <p className="text-body text-secondary mt-1">
+          {autoFeedEnabled
+            ? 'Feeds, speeds and step-downs are worked out from the material, the tool and your machine profile.'
+            : "Every operation cuts with its tool's own feeds and the step-down you type."}
+        </p>
+      </div>
+
+      <div className="border-b border-default px-3 pt-2 pb-3">
+        <div className="mb-1.5"><SectionTitle title="Hold-down" /></div>
+        <ValueList values={[
+          { label: 'Tabs', value: tabbed > 0 ? `${tabs.length} on ${tabbed} part${tabbed !== 1 ? 's' : ''}` : 'None' },
+          { label: 'Holding strips', value: strips > 0 ? `${strips}` : 'None' },
+          { label: 'Two-sided', value: doubleSided ? 'On' : 'Off' },
+          { label: 'Tiling', value: tiling ? 'On' : 'Off' },
+        ]} />
+        <button type="button" onClick={() => openHoldDown()} className={`mt-2 ${linkCls}`}
+          title="Tabs, holding strips, two-sided and tiling">
+          Open Hold-down…
+        </button>
+      </div>
+      <ElsewhereNote here="job" />
+    </div>
+  )
+}
+
+/** THE MACHINE PROFILE — the router on the desk: how stiff it is, its spindle, how far and
+ *  how fast it moves. Kept in this browser and in .fkset files, never in a project. */
+export function MachineSettings({ columns = false }: { columns?: boolean }) {
+  const {
+    units, tableLimitWidthMM, tableLimitHeightMM, tableLimitDepthMM,
+    machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, spindleType, customDialRpm,
+    accelXYMmS2, accelZMmS2, maxRateZMmMin, junctionDeviationMM, machineXDir, setMachineXDir, feedTime,
+    rapidRateXYMmMin, setRapidRateXY,
+    setAccelXY, setAccelZ, setMaxRateZ, setJunctionDeviation,
+    setTableLimitWidth, setTableLimitHeight, setTableLimitDepth,
+    setMachineRigidity, setMaxFeed, setMinSpindleRpm, setMaxSpindleRpm, setSpindleType,
+  } = useWorkpieceStore(useShallow((s) => ({ units: s.units, tableLimitWidthMM: s.tableLimitWidthMM, tableLimitHeightMM: s.tableLimitHeightMM, tableLimitDepthMM: s.tableLimitDepthMM, machineRigidity: s.machineRigidity, maxFeedMmMin: s.maxFeedMmMin, minSpindleRpm: s.minSpindleRpm, maxSpindleRpm: s.maxSpindleRpm, spindleType: s.spindleType, customDialRpm: s.customDialRpm, accelXYMmS2: s.accelXYMmS2, accelZMmS2: s.accelZMmS2, maxRateZMmMin: s.maxRateZMmMin, junctionDeviationMM: s.junctionDeviationMM, machineXDir: s.machineXDir, setMachineXDir: s.setMachineXDir, feedTime: s.feedTime, rapidRateXYMmMin: s.rapidRateXYMmMin, setRapidRateXY: s.setRapidRateXY, setAccelXY: s.setAccelXY, setAccelZ: s.setAccelZ, setMaxRateZ: s.setMaxRateZ, setJunctionDeviation: s.setJunctionDeviation, setTableLimitWidth: s.setTableLimitWidth, setTableLimitHeight: s.setTableLimitHeight, setTableLimitDepth: s.setTableLimitDepth, setMachineRigidity: s.setMachineRigidity, setMaxFeed: s.setMaxFeed, setMinSpindleRpm: s.setMinSpindleRpm, setMaxSpindleRpm: s.setMaxSpindleRpm, setSpindleType: s.setSpindleType })))
+  const feedId = useId()
+  const mySpindles = useSpindleStore((s) => s.spindles)
+  const dialTable = spindleDialTable(spindleType, customDialRpm)
+  const len = (mm: number) => fmtLen(mm, units)
+  const feed = (mmMin: number) => fmtFeed(mmMin, units, feedTime)
+  const accel = (mm: number) => (mm > 0 ? `${units === 'in' ? fromMM(mm, units).toFixed(1) : Math.round(mm)} ${units}/s²` : 'Ignored')
+  const [importing, setImporting] = useState<SettingsFile | null>(null)
+
+  const router = (
+    <>
+      <Section id="spindle" defaultOpen={columns} title="Spindle & Rigidity" values={[
+        { label: 'Rigidity', value: `${machineRigidity} · ${RIGIDITY_LABELS[machineRigidity]}`, wide: true },
+        { label: 'Spindle', value: spindleInfo(spindleType).label, wide: true },
+        { label: 'Spindle Range', value: `${minSpindleRpm}–${maxSpindleRpm} RPM`, wide: true },
+      ]}
+        alert={spindleHasDial(spindleType) && !dialTable
+          ? "This router's dial speeds do not rise with the setting, so no dial settings are shown." : null}>
         <div className="mb-3">
           <div className="flex items-center gap-2 mb-1">
             <label htmlFor="stock-rigidity" className="text-tertiary text-body">Machine Rigidity</label>
             <InfoPopover text={RIGIDITY_HELP} />
+            {(() => {
+              const rig = rigidityInfo(machineRigidity)
+              return <span className="ml-auto" title={`Rigidity ${machineRigidity} · ${RIGIDITY_LABELS[machineRigidity]}`}><rig.Icon size={28} className={rig.color} /></span>
+            })()}
           </div>
           <select
             id="stock-rigidity"
@@ -487,15 +569,14 @@ export default function WorkpiecePanel() {
         ))}
       </Section>
 
-      <Section id="limits" title="Machine Limits" values={[
+      <Section id="limits" defaultOpen={columns} title="Machine Limits" values={[
         { label: 'Width', value: len(tableLimitWidthMM) },
         { label: 'Height', value: len(tableLimitHeightMM) },
         { label: 'Z Travel', value: len(tableLimitDepthMM) },
-        { label: 'Safe Z', value: len(safeHeightMM) },
         { label: 'Machine Axes', value: X_DIR_LABELS[machineXDir], wide: true },
       ]}>
         <p className="text-body text-secondary mb-2">
-          Maximum travel for pre-export validation.
+          Maximum travel, checked before export.
         </p>
         <DimInput
           label={`Table Width (${drawingAxes(machineXDir).across})`}
@@ -514,13 +595,6 @@ export default function WorkpiecePanel() {
           valueMM={tableLimitDepthMM}
           units={units}
           onChange={setTableLimitDepth}
-        />
-        <DimInput
-          label="Safe Height"
-          valueMM={safeHeightMM}
-          units={units}
-          onChange={setSafeHeight}
-          min={0.1}
         />
         <div className="flex items-center gap-2 mt-2">
           <span className="text-tertiary text-body w-24 shrink-0">Machine Axes</span>
@@ -559,7 +633,11 @@ export default function WorkpiecePanel() {
         </div>
       </Section>
 
-      <Section id="motion" title="Machine Motion" values={[
+    </>
+  )
+  const moves = (
+    <>
+      <Section id="motion" defaultOpen={columns} title="Machine Motion" values={[
         { label: 'Max Feed', value: feed(maxFeedMmMin) },
         { label: 'Accel XY', value: accel(accelXYMmS2) },
         { label: 'Rapid', value: feed(rapidRateMmMin({ rapidRateXYMmMin, maxFeedMmMin })) },
@@ -617,6 +695,22 @@ export default function WorkpiecePanel() {
           <RotateCcw size={ICON.sm} /> Restore default machine settings…
         </RestoreMachineButton>
       </Section>
+    </>
+  )
+  if (columns) return (
+    <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="grid grid-cols-2 gap-x-6 px-2">
+        <div className="flex flex-col min-w-0">{router}</div>
+        <div className="flex flex-col min-w-0">{moves}</div>
+      </div>
+      <ElsewhereNote here="machine" />
+    </div>
+  )
+  return (
+    <div className="flex flex-col">
+      {router}
+      {moves}
+      <ElsewhereNote here="machine" />
     </div>
   )
 }
