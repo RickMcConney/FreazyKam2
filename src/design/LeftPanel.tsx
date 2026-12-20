@@ -234,8 +234,12 @@ function Program() {
 function PreflightLine() {
   const pre = usePreflight()
   // The controller, not the profile's full name: "FluidNC (mm)" reads as "FluidNC · mm".
-  const post = usePostProcessorStore((s) => s.profiles.find((p) => p.id === s.activeId)?.name ?? 'Post').replace(/\s*\(.*\)\s*$/, '')
-  const units = useWorkpieceStore((s) => s.units)
+  // The units are the post's own (`unitMode`, the one thing that decides G20/G21), not the
+  // display units: an inch drawing posted by a mm profile is mm G-code. The same profile
+  // the G-code is written with (`getActiveProfile`, which falls back to the first).
+  const profile = usePostProcessorStore((s) => s.getActiveProfile())
+  const post = (profile?.name ?? 'Post').replace(/\s*\(.*\)\s*$/, '')
+  const units = profile?.unitMode ?? 'mm'
   const [dot, text] =
     pre.state === 'empty' ? ['bg-subtle', 'No toolpaths yet']
       : pre.state === 'checking' ? ['bg-tertiary animate-pulse', 'Checking…']
