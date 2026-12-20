@@ -3,6 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  # A fork can deploy any branch by hand, as a preview of work in progress.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,6 +29,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # freazykam.com serves the app at the root. A fork's Pages site serves it under
+          # /<repo name>/, which vite.config.ts takes from BASE_PATH.
+          BASE_PATH: ${{ github.repository == 'RickMcConney/FreazyKam2' && '/' || format('/{0}/', github.event.repository.name) }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
