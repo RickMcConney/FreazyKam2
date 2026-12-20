@@ -11,6 +11,7 @@ Tabs are small bridges of wood that keep a part from flying loose on the last pa
    | Count | `4` |
    | Length | `8` mm |
    | Height | `2`–`3` mm |
+   | Ramp Over Tabs | off, or `15`° |
 
 4. Click **Apply Tabs**.
 5. Drag any tab along the line to move it.
@@ -18,6 +19,13 @@ Tabs are small bridges of wood that keep a part from flying loose on the last pa
 Any **Profile** on this outline now leaves the tabs.
 
 ![The Tabs form beside a hexagon with four orange tabs on its outline, listed under Current Tabs](../../docs/images/05-tabs.png)
+
+## Ramp over them
+
+With **Ramp Over Tabs** ticked, the cutter slopes up onto each tab and down off it instead
+of lifting straight up. That is gentler on the bit and leaves a cleaner tab. The angle
+belongs to the tabs, so every profile on the outline uses it. A change applies straight
+away to the tabs that are there.
 
 ## Place them by hand
 

@@ -15,6 +15,7 @@ the gaps, and through each other to the sheet's edge.
    | Joins Per Part | `2`, or `4` for long thin parts |
    | Width | `5` mm |
    | Height | `2`–`3` mm |
+   | Ramp Over Strips | off, or `15`° |
 
 6. Click **Place Strips**.
 
@@ -27,7 +28,8 @@ The strips show as amber bands. Every cut through the stock lifts over them.
 - Joins to the sheet's edge stop about 20 mm out.
 - Holes cut straight through. Labels and other shallow cuts aren't lifted.
 
-**Re-place Strips** replaces them all. **Remove Strips**, or deleting the *Strips* chip,
+**Ramp Over Strips** and its angle change the strips already there straight away, without
+moving them. **Re-place Strips** replaces them all. **Remove Strips**, or deleting the *Strips* chip,
 takes them off. One undo puts things back either way.
 
 **More joins hold better but leave more to clean up.**

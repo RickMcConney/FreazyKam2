@@ -17,8 +17,9 @@ import { buildHoldIndex, stripEnds, type HoldIndex } from '../cam/bridgePick'
  *  each — and `count` strips into the slug of each hole in them (`holdableHoles`), replacing
  *  the ones an earlier Apply laid. Strips placed or moved BY HAND (`manual`) stay exactly
  *  where they are — a new strip that would land on one is left out — and take the new width
- *  and height, which belong to the set. Returns the set, or null when there was nothing to hold. */
-export function applyBridges(paths: ImportedPath[], widthMM: number, heightMM: number, count: number): BridgeSet | null {
+ *  and height, which belong to the set. `rampDeg` is the set's ramp (0 = square; absent keeps
+ *  the one it had). Returns the set, or null when there was nothing to hold. */
+export function applyBridges(paths: ImportedPath[], widthMM: number, heightMM: number, count: number, rampDeg?: number): BridgeSet | null {
   const wp = useWorkpieceStore.getState()
   const ops = useToolpathStore.getState().operations
   const parts = holdableParts(paths, ops, wp.thicknessMM, heightMM)
@@ -35,12 +36,24 @@ export function applyBridges(paths: ImportedPath[], widthMM: number, heightMM: n
   const lines = [...kept, ...planned]
   if (lines.length === 0) return null
   const pathIds = [...new Set([...(kept.length > 0 ? wp.bridges!.pathIds : []), ...parts.map((p) => p.id), ...slugs.map((s) => s.hole)])]
-  const set: BridgeSet = { lines, widthMM, heightMM, pathIds }
+  const deg = rampDeg ?? wp.bridges?.rampDeg ?? 0
+  const set: BridgeSet = { lines, widthMM, heightMM, pathIds, ...(deg > 0 ? { rampDeg: deg } : {}) }
   wp.setBridges(set)
   regenerateMany(bridgedOps(useToolpathStore.getState().operations))
   return set
 }
 
+
+/** The ramp over every strip (0 = square), where they stand: one step, and the cuts that ride
+ *  over them rebuilt. */
+export function setStripRamp(rampDeg: number): void {
+  const wp = useWorkpieceStore.getState()
+  const cur = wp.bridges
+  if (!cur || (cur.rampDeg ?? 0) === rampDeg) return
+  const { rampDeg: _old, ...rest } = cur
+  wp.setBridges(rampDeg > 0 ? { ...rest, rampDeg } : rest)
+  regenerateMany(bridgedOps(useToolpathStore.getState().operations))
+}
 
 export function removeBridges(): void {
   const wp = useWorkpieceStore.getState()
@@ -117,15 +130,16 @@ function regenerateNear(lines: BridgeLine[], halfWidthMM: number, partIds: strin
   if (hit.length > 0) regenerateMany(hit)
 }
 
-/** Add one strip joining `a` to `b` (a part id, or the frame) — the first one starts the set. */
-export function addStrip(line0: BridgeLine, a: string, b: string, widthMM: number, heightMM: number): void {
+/** Add one strip joining `a` to `b` (a part id, or the frame) — the first one starts the set,
+ *  with ramp `rampDeg`; a later one rides as the set does. */
+export function addStrip(line0: BridgeLine, a: string, b: string, widthMM: number, heightMM: number, rampDeg = 0): void {
   const line: BridgeLine = { ...line0, manual: true }
   const wp = useWorkpieceStore.getState()
   const cur = wp.bridges
   const ids = [a, ...(b === 'frame' ? [] : [b])]
   const next: BridgeSet = cur
     ? { ...cur, lines: [...cur.lines, line], pathIds: [...new Set([...cur.pathIds, ...ids])] }
-    : { lines: [line], widthMM, heightMM, pathIds: ids }
+    : { lines: [line], widthMM, heightMM, pathIds: ids, ...(rampDeg > 0 ? { rampDeg } : {}) }
   wp.setBridges(next)
   regenerateNear([line], next.widthMM / 2, ids)
 }

@@ -81,8 +81,6 @@ export function profileFormDefaults(defaultTool: Tool | undefined, thicknessMM: 
     allowanceMM: 0,
     roundCorners: true,
     cornerToleranceMM: DEFAULT_CORNER_TOLERANCE_MM,
-    rampTabs: false,
-    tabRampDeg: DEFAULT_TAB_RAMP_DEG,
     finishPass: false,
     finishPassMM: DEFAULT_FINISH_PASS_MM,
     springPass: false,

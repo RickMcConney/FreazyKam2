@@ -12,7 +12,7 @@ import { activeSpindleReversed, forSpindle } from './spindleHand'
 import { profile3dDepthMM, modelBelowCut, MODEL_BELOW_CUT_MSG, type Profile3dParams } from './profile3d'
 import { DEFAULT_RELIEF_MM } from './depthMapMesh'
 import { flattenPath, requireClosedSubpaths, type Pt2 } from './pathFlattener'
-import { tabsForGeneration } from '../store/tabStore'
+import { tabsForGeneration, tabRampDegOf } from '../store/tabStore'
 import { tabPointAt } from './tabPlacement'
 import { tabOutline } from './stlOutline'
 import { holdTopZ } from './profile'
@@ -180,7 +180,9 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
     const result = await runInWorkerFor(opId, 'generateSharedLineProfile', parts, tool, {
       side: op.side, depthMM: op.depthMM, stepDownMM: stepDown(tool, op.stepDownMM, op.depthMM, undefined, op.stepDownManual), direction: forSpindle(op.direction, spindleReversed),
       startNear: op.entryHint, rampIn: op.rampIn, safeHeightMM, allowanceMM: op.allowanceMM, startZMM, bridges,
-      tabRampDeg: op.tabRampDeg,
+      // The strips' ramp is theirs (BridgeSet `rampDeg`). A shared-line cut does not ramp
+      // over its parts' tabs.
+      stripRampDeg: bridges?.rampDeg,
       stockBottomZMM: -thicknessMM,
     }, machineRates(), { bridgeMaxMM: op.bridgeMaxMM ?? 0 })
     setSegments(opId, result.segments, builtWith)
@@ -195,7 +197,10 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       allowanceMM: op.allowanceMM,
       cornerToleranceMM: op.cornerToleranceMM,
       cornerRelief: op.cornerRelief, reliefShortPct: op.reliefShortPct,
-      tabRampDeg: op.tabRampDeg,
+      // Ramps belong to what is ridden over, not to the cut: the path's tabs (tabStore
+      // `rampDeg`) and the sheet's strips (BridgeSet `rampDeg`).
+      tabRampDeg: tabRampDegOf(tabsForGeneration(op.pathId)),
+      stripRampDeg: bridges?.rampDeg,
       finishPassMM: op.finishPassMM, springPass: op.springPass,
       startZMM, bridges, stockBottomZMM: -thicknessMM,
     }, tabsForGeneration(op.pathId)), builtWith)

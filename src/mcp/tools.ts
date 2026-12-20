@@ -480,11 +480,14 @@ export const TOOLS: ToolDef[] = [
       'Put holding tabs on paths, spaced evenly round each one (replacing any it had), and ' +
       'regenerate the profiles that cut them so the tabs are left standing. Tabs belong to the ' +
       'path, so a profile made later uses them too. Defaults are the Tabs form\'s last-used ' +
-      'values (4 tabs, 5 mm long, 2 mm high when never used). heightMM is measured up from ' +
-      'the bottom of the cut.',
+      'values (4 tabs, 5 mm long, 2 mm high, square when never used). heightMM is measured up from ' +
+      'the bottom of the cut. rampDeg: profiles ride over the tabs on a slope this many degrees ' +
+      'from horizontal instead of lifting straight up; 0 = square. The ramp belongs to the tabs, ' +
+      'so every profile on the path rides over them the same way.',
     inputSchema: input({
       pathIds: ids(), count: int(undefined, { minimum: 1, maximum: 20 }),
       lengthMM: num(undefined, { minimum: 0.5 }), heightMM: num(undefined, { minimum: 0.1 }),
+      rampDeg: num(undefined, { minimum: 0, maximum: 45 }),
     }, ['pathIds']),
   },
   {

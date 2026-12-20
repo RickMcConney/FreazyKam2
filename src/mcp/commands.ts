@@ -929,22 +929,24 @@ const tabCommands: Record<string, Command> = {
     const ids = optStrings(p, 'pathIds')
     if (!ids?.length) throw new Error('"pathIds" must name at least one path.')
     const paths = pathsById(ids)
-    const saved = useFormDefaultsStore.getState().load('tabs') as { count?: number; lengthMM?: number; heightMM?: number } | null
+    const saved = useFormDefaultsStore.getState().load('tabs') as { count?: number; lengthMM?: number; heightMM?: number; rampOn?: boolean; rampDeg?: number } | null
     const count = optInt(p, 'count', 1, 20) ?? saved?.count ?? 4
     const lengthMM = optNum(p, 'lengthMM') ?? saved?.lengthMM ?? 5
     const heightMM = optNum(p, 'heightMM') ?? saved?.heightMM ?? 2
     if (lengthMM < 0.5) throw new Error('"lengthMM" must be at least 0.5.')
     if (heightMM < 0.1) throw new Error('"heightMM" must be at least 0.1.')
+    const rampDeg = optNum(p, 'rampDeg') ?? (saved?.rampOn ? saved.rampDeg ?? 0 : 0)
+    if (rampDeg < 0 || rampDeg > 45) throw new Error('"rampDeg" must be 0 (square) to 45.')
     // A tab as tall as the cut leaves nothing to cut; say so rather than quietly cutting air.
     const ops = useToolpathStore.getState().operations
     const tooTall = ops.filter((o): o is Extract<AnyOperation, { type: 'profile' | 'trochoidal' }> => (o.type === 'profile' || o.type === 'trochoidal') && ids.includes(o.pathId) && heightMM >= o.depthMM)
     if (tooTall.length) throw new Error(`A ${heightMM} mm tab is as tall as the ${tooTall[0].depthMM} mm cut of ${tooTall[0].name}; make it lower.`)
-    useTabStore.getState().applyTabsMany(paths, count, lengthMM, heightMM)
+    useTabStore.getState().applyTabsMany(paths, count, lengthMM, heightMM, { rampDeg })
     regenerateAffectedMany(ids)
     await waitForGeneration(GENERATION_WAIT_MS)
     const affected = useToolpathStore.getState().operations.filter((o) => (o.type === 'profile' || o.type === 'trochoidal') && ids.includes(o.pathId))
     return {
-      tabs: paths.map((x) => ({ pathId: x.id, name: x.name, count, lengthMM, heightMM })),
+      tabs: paths.map((x) => ({ pathId: x.id, name: x.name, count, lengthMM, heightMM, rampDeg })),
       regenerated: affected.map((o) => toolpathSummary(o, useToolStore.getState().tools)),
       ...(affected.length === 0 ? { note: 'No profile cuts these paths yet; the tabs will be used by any profile made later.' } : {}),
     }

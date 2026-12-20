@@ -1,0 +1,556 @@
+{
+  "version": 5,
+  "name": "Untitled Project",
+  "workpiece": {
+    "widthMM": 300,
+    "heightMM": 200,
+    "thicknessMM": 18,
+    "units": "mm",
+    "origin": "bottom-left",
+    "zOrigin": "top",
+    "material": "mdf",
+    "materialDef": {
+      "label": "MDF",
+      "kind": "wood",
+      "hardness": 0.8,
+      "chipLoadMM": 0.15
+    },
+    "bridges": {
+      "lines": [
+        {
+          "x1": 166.26389400027858,
+          "y1": 42.14376885860245,
+          "x2": 175.7976944948091,
+          "y2": 23.432631850646732
+        },
+        {
+          "x1": 216.26389400027858,
+          "y1": 42.14376885860245,
+          "x2": 225.7976944948091,
+          "y2": 23.432631850646732
+        },
+        {
+          "x1": 158.72895078035938,
+          "y1": 78.79868558072228,
+          "x2": 158.72895078035938,
+          "y2": 99.79868558072228
+        },
+        {
+          "x1": 208.72895078035938,
+          "y1": 78.79868558072228,
+          "x2": 208.72895078035938,
+          "y2": 99.79868558072228
+        }
+      ],
+      "widthMM": 5,
+      "heightMM": 2,
+      "pathIds": [
+        "shape-mxwcbnw4-xavp9u",
+        "shape-mxwcbnwl-nge78f"
+      ]
+    },
+    "tableLimitWidthMM": 800,
+    "tableLimitHeightMM": 600,
+    "tableLimitDepthMM": 70,
+    "machineRigidity": 3,
+    "maxFeedMmMin": 3000,
+    "minSpindleRpm": 8000,
+    "maxSpindleRpm": 24000,
+    "autoFeedEnabled": true,
+    "safeHeightMM": 5,
+    "spindleType": "vfd",
+    "customDialRpm": [
+      10000,
+      14000,
+      18000,
+      22000,
+      26000,
+      30000
+    ]
+  },
+  "tools": [
+    {
+      "id": "default-1",
+      "name": "1/4\" End Mill",
+      "type": "endmill",
+      "diameterMM": 6.35,
+      "fluteCount": 2,
+      "rpm": 19000,
+      "xyFeedMmMin": 1778,
+      "zFeedMmMin": 762,
+      "maxDepthMM": 25.4,
+      "chipLoadMM": 0.04679
+    },
+    {
+      "id": "default-2",
+      "name": "1/8\" End Mill",
+      "type": "endmill",
+      "diameterMM": 3.175,
+      "fluteCount": 2,
+      "rpm": 22000,
+      "xyFeedMmMin": 1270,
+      "zFeedMmMin": 381,
+      "maxDepthMM": 19.05,
+      "chipLoadMM": 0.02886
+    },
+    {
+      "id": "default-3",
+      "name": "60\u00b0 V-Bit",
+      "type": "vbit",
+      "diameterMM": 6.35,
+      "fluteCount": 2,
+      "rpm": 22000,
+      "xyFeedMmMin": 1524,
+      "zFeedMmMin": 508,
+      "maxDepthMM": 5.5,
+      "vbitAngleDeg": 60,
+      "chipLoadMM": 0.03464
+    },
+    {
+      "id": "default-4",
+      "name": "1/4\" Ball Nose",
+      "type": "ballnose",
+      "diameterMM": 6.35,
+      "fluteCount": 2,
+      "rpm": 19000,
+      "xyFeedMmMin": 1778,
+      "zFeedMmMin": 762,
+      "maxDepthMM": 35.56,
+      "chipLoadMM": 0.04679
+    },
+    {
+      "id": "default-7",
+      "name": "1/2\" Bull Nose",
+      "type": "bullnose",
+      "diameterMM": 12.7,
+      "fluteCount": 2,
+      "rpm": 17000,
+      "xyFeedMmMin": 3048,
+      "zFeedMmMin": 1524,
+      "maxDepthMM": 25.4,
+      "cornerRadiusMM": 4.762,
+      "chipLoadMM": 0.08965
+    },
+    {
+      "id": "default-5",
+      "name": "3mm Drill",
+      "type": "drill",
+      "diameterMM": 3,
+      "fluteCount": 2,
+      "rpm": 17000,
+      "xyFeedMmMin": 0,
+      "zFeedMmMin": 500,
+      "maxDepthMM": 20
+    },
+    {
+      "id": "default-6",
+      "name": "5\u00b0 Taper 1mm Tip",
+      "type": "taper",
+      "diameterMM": 1,
+      "fluteCount": 2,
+      "rpm": 18000,
+      "xyFeedMmMin": 1200,
+      "zFeedMmMin": 300,
+      "maxDepthMM": 25,
+      "vbitAngleDeg": 5,
+      "chipLoadMM": 0.03333
+    }
+  ],
+  "paths": [
+    {
+      "id": "shape-mxwcbnv0-fm2823",
+      "name": "Rectangle",
+      "d": "M30,40 L90,40 L90,80 L30,80 Z",
+      "visible": true,
+      "color": "#60a5fa",
+      "shapeParams": {
+        "type": "rectangle",
+        "x": 30,
+        "y": 40,
+        "w": 60,
+        "h": 40
+      }
+    },
+    {
+      "id": "shape-mxwcbnw4-xavp9u",
+      "name": "Circle",
+      "d": "M140,60 A20,20,0,0,0,180,60 A20,20,0,0,0,140,60 Z",
+      "visible": true,
+      "color": "#60a5fa",
+      "shapeParams": {
+        "type": "circle",
+        "cx": 160,
+        "cy": 60,
+        "radius": 20
+      }
+    },
+    {
+      "id": "shape-mxwcbnwl-nge78f",
+      "name": "Circle",
+      "d": "M190,60 A20,20,0,0,0,230,60 A20,20,0,0,0,190,60 Z",
+      "visible": true,
+      "color": "#60a5fa",
+      "shapeParams": {
+        "type": "circle",
+        "cx": 210,
+        "cy": 60,
+        "radius": 20
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "Profile: Rectangle (1/4\" End Mill)",
+      "type": "profile",
+      "toolId": "default-1",
+      "side": "outside",
+      "depthMM": 18,
+      "stepDownMM": 3.175,
+      "stepDownManual": false,
+      "direction": "climb",
+      "rampIn": true,
+      "allowanceMM": 0,
+      "cornerToleranceMM": 0.2,
+      "finishPassMM": 0,
+      "springPass": false,
+      "sharedLines": false,
+      "bridgeMaxMM": 0,
+      "startFrom": {
+        "mode": "auto"
+      },
+      "cornerRelief": "none",
+      "reliefShortPct": 10,
+      "pathId": "shape-mxwcbnv0-fm2823",
+      "id": "op-mxwcbnwz-jh701f",
+      "color": "#f97316",
+      "visible": true,
+      "generatedWith": {
+        "safeHeightMM": 5,
+        "startZMM": 0,
+        "stepDowns": [
+          {
+            "toolId": "default-1",
+            "userMM": 3.175,
+            "depthMM": 18,
+            "mm": 4.5
+          }
+        ]
+      },
+      "status": "needs-update",
+      "tabRampDeg": 20,
+      "segments": []
+    },
+    {
+      "name": "Profile: Circle (1/4\" End Mill)",
+      "type": "profile",
+      "toolId": "default-1",
+      "side": "outside",
+      "depthMM": 18,
+      "stepDownMM": 3.175,
+      "stepDownManual": false,
+      "direction": "climb",
+      "rampIn": true,
+      "allowanceMM": 0,
+      "cornerToleranceMM": 0.2,
+      "finishPassMM": 0,
+      "springPass": false,
+      "sharedLines": false,
+      "bridgeMaxMM": 0,
+      "startFrom": {
+        "mode": "auto"
+      },
+      "cornerRelief": "none",
+      "reliefShortPct": 10,
+      "pathId": "shape-mxwcbnw4-xavp9u",
+      "id": "op-mxwcbnyw-xiey7q",
+      "color": "#f97316",
+      "visible": true,
+      "batchId": "batch-mxwcbnyw-2uyylj",
+      "entryHint": {
+        "x": 26.828876943411373,
+        "y": 49.53914340824053
+      },
+      "generatedWith": {
+        "entryHint": {
+          "x": 26.828876943411373,
+          "y": 49.53914340824053
+        },
+        "safeHeightMM": 5,
+        "startZMM": 0,
+        "stepDowns": [
+          {
+            "toolId": "default-1",
+            "userMM": 3.175,
+            "depthMM": 18,
+            "mm": 4.5
+          }
+        ]
+      },
+      "status": "needs-update",
+      "tabRampDeg": 20,
+      "segments": []
+    },
+    {
+      "name": "Profile: Circle (1/4\" End Mill)",
+      "type": "profile",
+      "toolId": "default-1",
+      "side": "outside",
+      "depthMM": 18,
+      "stepDownMM": 3.175,
+      "stepDownManual": false,
+      "direction": "climb",
+      "rampIn": true,
+      "allowanceMM": 0,
+      "cornerToleranceMM": 0.2,
+      "finishPassMM": 0,
+      "springPass": false,
+      "sharedLines": false,
+      "bridgeMaxMM": 0,
+      "startFrom": {
+        "mode": "auto"
+      },
+      "cornerRelief": "none",
+      "reliefShortPct": 10,
+      "pathId": "shape-mxwcbnwl-nge78f",
+      "id": "op-mxwcbnyw-trw11z",
+      "color": "#f97316",
+      "visible": true,
+      "batchId": "batch-mxwcbnyw-2uyylj",
+      "entryHint": {
+        "x": 139.3260279109801,
+        "y": 70.48740028040433
+      },
+      "generatedWith": {
+        "entryHint": {
+          "x": 139.3260279109801,
+          "y": 70.48740028040433
+        },
+        "safeHeightMM": 5,
+        "startZMM": 0,
+        "stepDowns": [
+          {
+            "toolId": "default-1",
+            "userMM": 3.175,
+            "depthMM": 18,
+            "mm": 4.5
+          }
+        ]
+      },
+      "status": "needs-update",
+      "tabRampDeg": 20,
+      "segments": []
+    }
+  ],
+  "postProcessors": {
+    "profiles": [
+      {
+        "linksAsRapids": true,
+        "id": "fluidnc-mm",
+        "name": "FluidNC (mm)",
+        "unitMode": "mm",
+        "commentStyle": "parenthesis",
+        "startGcode": "G90 (absolute positioning)\nG94 (feed in units per minute)\nG17 (XY plane)",
+        "toolChangeGcode": "M5\nM0",
+        "endGcode": "M5 (spindle off)\nG0 Z10.000 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)",
+        "builtin": true,
+        "spindleOnTemplate": "M3 S{s}",
+        "spindleOffGcode": "M5",
+        "rapidTemplate": "G0 X{x} Y{y} Z{z}",
+        "cutTemplate": "G1 X{x} Y{y} Z{z} F{f}",
+        "arcCWTemplate": "G2 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "arcCCWTemplate": "G3 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "outputArcs": true
+      },
+      {
+        "linksAsRapids": true,
+        "id": "fluidnc-in",
+        "name": "FluidNC (inches)",
+        "unitMode": "in",
+        "commentStyle": "parenthesis",
+        "startGcode": "G90 (absolute positioning)\nG94 (feed in units per minute)\nG17 (XY plane)",
+        "toolChangeGcode": "M5\nM0",
+        "endGcode": "M5 (spindle off)\nG0 Z0.400 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)",
+        "builtin": true,
+        "spindleOnTemplate": "M3 S{s}",
+        "spindleOffGcode": "M5",
+        "rapidTemplate": "G0 X{x} Y{y} Z{z}",
+        "cutTemplate": "G1 X{x} Y{y} Z{z} F{f}",
+        "arcCWTemplate": "G2 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "arcCCWTemplate": "G3 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "outputArcs": true
+      },
+      {
+        "linksAsRapids": true,
+        "id": "lowrider4-mm",
+        "name": "LowRider (mm)",
+        "unitMode": "mm",
+        "commentStyle": "parenthesis",
+        "startGcode": "G90\nG94\n;G10 L20 P0 X0 Y0 Z0 (set current location to zero, survives reboot)\nG0 X10 Y10 F2000 (move to probing location)\nM0 (MSG Attach probe)\nG38.2 Z-110 F200 P0.5 (probe down set thickness )\nG1 Z20 F900\nM0 (MSG Remove probe)\nM62 P1 (If used start spindle pin27 )",
+        "toolChangeGcode": "M63 P1 (turn off pin 27)\nG4 P0 (finish move buffer before home Z)\n$HZ\nG0 X10 Y10 F2000 (move to probing location, match first location)\nM0 (MSG, {tool} - change tool, probe)\nG38.2 Z-110 F200 P0.5 (Probe set thickness)\nG00 Z10.0000 F500 (Clearance)\nM0 (MSG remove probe)\nM62 P1 (turn on pin27)",
+        "endGcode": "M63 P1 (stop spindle pin27)\nG4 P0 (finish move buffer before home Z)\n$HZ\nM30",
+        "builtin": true,
+        "spindleOnTemplate": "M3 S{s}",
+        "spindleOffGcode": "M5",
+        "rapidTemplate": "G0 X{x} Y{y} Z{z}",
+        "cutTemplate": "G1 X{x} Y{y} Z{z} F{f}",
+        "arcCWTemplate": "G2 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "arcCCWTemplate": "G3 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "outputArcs": true
+      },
+      {
+        "linksAsRapids": true,
+        "id": "grbl-mm",
+        "name": "Grbl (mm)",
+        "unitMode": "mm",
+        "commentStyle": "parenthesis",
+        "startGcode": "G90 (absolute positioning)\nG17 (XY plane)",
+        "toolChangeGcode": "M5\nM0",
+        "endGcode": "M5 (spindle off)\nG0 Z10.000 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)",
+        "builtin": true,
+        "spindleOnTemplate": "M3 S{s}",
+        "spindleOffGcode": "M5",
+        "rapidTemplate": "G0 X{x} Y{y} Z{z}",
+        "cutTemplate": "G1 X{x} Y{y} Z{z} F{f}",
+        "arcCWTemplate": "G2 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "arcCCWTemplate": "G3 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "outputArcs": true
+      },
+      {
+        "linksAsRapids": true,
+        "id": "grbl-in",
+        "name": "Grbl (inches)",
+        "unitMode": "in",
+        "commentStyle": "parenthesis",
+        "startGcode": "G90 (absolute positioning)\nG17 (XY plane)",
+        "toolChangeGcode": "M5\nM0",
+        "endGcode": "M5 (spindle off)\nG0 Z0.400 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)",
+        "builtin": true,
+        "spindleOnTemplate": "M3 S{s}",
+        "spindleOffGcode": "M5",
+        "rapidTemplate": "G0 X{x} Y{y} Z{z}",
+        "cutTemplate": "G1 X{x} Y{y} Z{z} F{f}",
+        "arcCWTemplate": "G2 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "arcCCWTemplate": "G3 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "outputArcs": true
+      },
+      {
+        "linksAsRapids": true,
+        "id": "grblhal-mm",
+        "name": "grblHAL (mm)",
+        "unitMode": "mm",
+        "commentStyle": "parenthesis",
+        "startGcode": "G90 (absolute positioning)\nG94 (feed in units per minute)\nG17 (XY plane)",
+        "toolChangeGcode": "M5\nM0",
+        "endGcode": "M5 (spindle off)\nG0 Z10.000 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)",
+        "builtin": true,
+        "spindleOnTemplate": "M3 S{s}",
+        "spindleOffGcode": "M5",
+        "rapidTemplate": "G0 X{x} Y{y} Z{z}",
+        "cutTemplate": "G1 X{x} Y{y} Z{z} F{f}",
+        "arcCWTemplate": "G2 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "arcCCWTemplate": "G3 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "outputArcs": true
+      },
+      {
+        "id": "linuxcnc-mm",
+        "name": "LinuxCNC (mm)",
+        "unitMode": "mm",
+        "commentStyle": "parenthesis",
+        "startGcode": "G90 (absolute positioning)\nG94 (feed in units per minute)\nG17 (XY plane)\nG54 (work offset 1)\nG64 P0.01 (path blending, 0.01 tolerance)",
+        "toolChangeGcode": "M5\nM0",
+        "endGcode": "M5 (spindle off)\nM9 (coolant off)\nG0 Z10.000 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)",
+        "builtin": true,
+        "spindleOnTemplate": "M3 S{s}",
+        "spindleOffGcode": "M5",
+        "rapidTemplate": "G0 X{x} Y{y} Z{z}",
+        "cutTemplate": "G1 X{x} Y{y} Z{z} F{f}",
+        "arcCWTemplate": "G2 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "arcCCWTemplate": "G3 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "outputArcs": true
+      },
+      {
+        "id": "mach3-mm",
+        "name": "Mach3 (mm)",
+        "unitMode": "mm",
+        "commentStyle": "parenthesis",
+        "startGcode": "G90 (absolute positioning)\nG17 (XY plane)\nG40 (cancel cutter compensation)\nG49 (cancel tool length offset)\nG80 (cancel canned cycle)",
+        "toolChangeGcode": "M5\nM0",
+        "endGcode": "M5 (spindle off)\nM9 (coolant off)\nG0 Z10.000 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)",
+        "builtin": true,
+        "spindleOnTemplate": "M3 S{s}",
+        "spindleOffGcode": "M5",
+        "rapidTemplate": "G0 X{x} Y{y} Z{z}",
+        "cutTemplate": "G1 X{x} Y{y} Z{z} F{f}",
+        "arcCWTemplate": "G2 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "arcCCWTemplate": "G3 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "outputArcs": true
+      },
+      {
+        "id": "uccnc-mm",
+        "name": "UCCNC (mm)",
+        "unitMode": "mm",
+        "commentStyle": "parenthesis",
+        "startGcode": "G90 (absolute positioning)\nG17 (XY plane)\nG40 (cancel cutter compensation)\nG49 (cancel tool length offset)\nG80 (cancel canned cycle)",
+        "toolChangeGcode": "M5\nM0",
+        "endGcode": "M5 (spindle off)\nG0 Z10.000 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)",
+        "builtin": true,
+        "spindleOnTemplate": "M3 S{s}",
+        "spindleOffGcode": "M5",
+        "rapidTemplate": "G0 X{x} Y{y} Z{z}",
+        "cutTemplate": "G1 X{x} Y{y} Z{z} F{f}",
+        "arcCWTemplate": "G2 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "arcCCWTemplate": "G3 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "outputArcs": true
+      },
+      {
+        "id": "generic-mm",
+        "name": "Generic (mm)",
+        "unitMode": "mm",
+        "commentStyle": "semicolon",
+        "startGcode": "G90 ; absolute positioning",
+        "toolChangeGcode": "M5\nM0",
+        "endGcode": "M5 ; spindle off\nM30 ; program end",
+        "builtin": true,
+        "spindleOnTemplate": "M3 S{s}",
+        "spindleOffGcode": "M5",
+        "rapidTemplate": "G0 X{x} Y{y} Z{z}",
+        "cutTemplate": "G1 X{x} Y{y} Z{z} F{f}",
+        "arcCWTemplate": "G2 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "arcCCWTemplate": "G3 X{x} Y{y} Z{z} I{i} J{j} F{f}",
+        "outputArcs": true
+      }
+    ],
+    "activeId": "fluidnc-mm"
+  },
+  "tabs": [
+    {
+      "id": "tab-mxwcbnzf-j4sjin",
+      "pathId": "shape-mxwcbnv0-fm2823",
+      "t": 0.125,
+      "lengthMM": 8,
+      "heightMM": 3
+    },
+    {
+      "id": "tab-mxwcbnzf-78niwv",
+      "pathId": "shape-mxwcbnv0-fm2823",
+      "t": 0.375,
+      "lengthMM": 8,
+      "heightMM": 3
+    },
+    {
+      "id": "tab-mxwcbnzf-91599t",
+      "pathId": "shape-mxwcbnv0-fm2823",
+      "t": 0.625,
+      "lengthMM": 8,
+      "heightMM": 3
+    },
+    {
+      "id": "tab-mxwcbnzf-i4jri2",
+      "pathId": "shape-mxwcbnv0-fm2823",
+      "t": 0.875,
+      "lengthMM": 8,
+      "heightMM": 3
+    }
+  ],
+  "constraints": []
+}

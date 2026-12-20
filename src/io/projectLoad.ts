@@ -29,6 +29,7 @@ import type { SpindleType } from '../store/spindle'
 import { normalizeDoubleSided, type DoubleSided } from '../cam/doubleSided'
 import { normalizeTiling } from '../cam/tiling'
 import { normalizeBridges } from '../cam/bridges'
+import { migrateTabRamp } from './migrateTabRamp'
 
 interface SavedWorkpiece {
   widthMM: number
@@ -171,15 +172,18 @@ export function parseProject(data: unknown): ParsedProject {
     throw new ProjectFileError('its drawing history could not be read')
   }
 
+  // Tab ramp moved from the profiles to the tabs and strips they ride over (io/migrateTabRamp).
+  const ramp = migrateTabRamp(operations, tabs, workpiece.bridges, workpiece.thicknessMM)
+
   const post = isObj(data.postProcessors) ? data.postProcessors as ProjectData['postProcessors'] : undefined
   return {
     name: str(data.name) ? data.name as string : '',
-    workpiece,
+    workpiece: ramp.bridges === workpiece.bridges ? workpiece : { ...workpiece, bridges: ramp.bridges },
     tools,
     paths: migrated.paths,
-    operations,
+    operations: ramp.operations,
     postProcessors: Array.isArray(post?.profiles) ? post : undefined,
-    tabs,
+    tabs: ramp.tabs,
     constraints: migrateConstraints(constraints),
     migrated: { stamped: migrated.stamped, clocks: migrated.clocks },
     newerVersion: version > PROJECT_VERSION,

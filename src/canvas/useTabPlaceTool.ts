@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from 'react'
 import { usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
-import { useTabStore } from '../store/tabStore'
+import { useTabStore, tabRampDegOf } from '../store/tabStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { regenerateAffected } from '../cam/regenerate'
 import { stripAt, type StripPick } from '../cam/bridgePick'
@@ -131,9 +131,12 @@ export function useTabPlaceTool({ stageRef, viewportRef }: CanvasView, getFlat: 
     const vp = viewportRef.current
     const cnc = screenToCNC(sx, sy, vp)
     const plan = planAt(cnc.x, cnc.y, vp.scale, getFlat)
-    if (plan?.kind === 'strip') addStrip(plan.pick.line, plan.pick.a, plan.pick.b, plan.widthMM, plan.heightMM)
+    if (plan?.kind === 'strip') addStrip(plan.pick.line, plan.pick.a, plan.pick.b, plan.widthMM, plan.heightMM, ui.tabPlace.rampDeg ?? 0)
     else if (plan?.kind === 'tab') {
-      useTabStore.getState().addTab(plan.pathId, plan.t, ui.tabPlace.lengthMM, ui.tabPlace.heightMM)
+      // One ramp per path: a tab added to a path that has some rides as they do.
+      const own = useTabStore.getState().getPathTabs(plan.pathId)
+      const rampDeg = own.length > 0 ? tabRampDegOf(own) : ui.tabPlace.rampDeg ?? 0
+      useTabStore.getState().addTab(plan.pathId, plan.t, ui.tabPlace.lengthMM, ui.tabPlace.heightMM, rampDeg)
       regenerateAffected(plan.pathId)
     }
     ui.setHoldPreview(null)
