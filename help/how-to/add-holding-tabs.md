@@ -24,8 +24,8 @@ Any **Profile** on this outline now leaves the tabs.
 
 With **Ramp Over Tabs** ticked, the cutter slopes up onto each tab and down off it instead
 of lifting straight up. That is gentler on the bit and leaves a cleaner tab. The angle
-belongs to the tabs, so every profile on the outline uses it. Change it and click
-**Apply Tabs** again.
+belongs to the tabs, so every profile on the outline uses it. A change applies straight
+away to the tabs that are there.
 
 ## Place them by hand
 

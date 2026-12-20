@@ -1,7 +1,7 @@
 // ─── Tabs form ────────────────────────────────────────────────────────────────
 import { FormShell, PathChip, PathListSection, GenerateBtn, LengthInput, CheckRow } from './shared'
 import { DEFAULT_TAB_RAMP_DEG } from './opDefaults'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { NumericInput } from '../../components/NumericInput'
 import { ICON } from '../../theme'
 import { AlertCircle, MousePointerClick, Trash2 } from 'lucide-react'
@@ -10,7 +10,7 @@ import { usePathsStore } from '../../store/pathsStore'
 import { useTabStore } from '../../store/tabStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { regenerateAffected, regenerateAffectedMany } from '../../cam/regenerate'
-import { applyBridges, removeStripsOf, stripsOf, holdableParts, holdableHoles } from '../../tools/bridgesRun'
+import { applyBridges, setStripRamp, removeStripsOf, stripsOf, holdableParts, holdableHoles } from '../../tools/bridgesRun'
 import { MIN_SLUG_MM } from '../../cam/bridges'
 import { getBBox } from '../../canvas/selectionUtils'
 import { useToolpathStore } from '../../store/toolpathStore'
@@ -32,8 +32,8 @@ interface TabsFormState {
   /** Over several paths, which way to hold them; one path always takes tabs. */
   mode: HoldMode
   /** RAMP over the tabs or strips (cam/tabRamp): a setting of what is ridden over, so every
-   *  profile on the path takes it (tabStore `rampDeg`, BridgeSet `rampDeg`). Applied with
-   *  the sizes. */
+   *  profile on the path takes it (tabStore `rampDeg`, BridgeSet `rampDeg`). Live on the
+   *  tabs or strips already there (`setRamp`); new ones take it as they are placed. */
   rampOn: boolean
   rampDeg: number
 }
@@ -148,6 +148,28 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
     if (useUIStore.getState().tabPlace) useUIStore.getState().setTabPlace({ kind: form.mode, lengthMM: form.lengthMM, heightMM: form.heightMM, widthMM: form.bridgeWidthMM, rampDeg })
   }, [form.mode, form.lengthMM, form.heightMM, form.bridgeWidthMM, rampDeg])
   useEffect(() => () => useUIStore.getState().setTabPlace(null), [])
+
+  // THE RAMP IS LIVE on what is already there: it changes how the cut rides over the tabs or
+  // strips, not where they stand, so it needs no Apply. Re-place Strips would throw away
+  // strips placed or moved by hand just to change an angle. A slider drag settles first.
+  const rampTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (rampTimer.current) clearTimeout(rampTimer.current) }, [])
+  function setRamp(on: boolean, deg: number) {
+    setForm((f) => ({ ...f, rampOn: on, rampDeg: deg }))
+    if (rampTimer.current) clearTimeout(rampTimer.current)
+    rampTimer.current = setTimeout(() => {
+      rampTimer.current = null
+      const live = on && !modelsOnly ? deg : 0
+      if (mode === 'bridges') {
+        if (useWorkpieceStore.getState().bridges?.lines.length) setStripRamp(live)
+        return
+      }
+      const own = targets.map((p) => p.id).filter((id) => tabsOn.has(id))
+      if (own.length === 0) return
+      useTabStore.getState().setTabsRamp(own, live)
+      regenerateAffectedMany(own)
+    }, 250)
+  }
 
   function handleApply() {
     if (targets.length === 0) return
@@ -303,7 +325,7 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
       )}
       {!modelsOnly && (
         <div>
-          <CheckRow id="tabs-ramp" checked={form.rampOn} onChange={(v) => up('rampOn', v)}
+          <CheckRow id="tabs-ramp" checked={form.rampOn} onChange={(v) => setRamp(v, form.rampDeg)}
             label={mode === 'bridges' ? 'Ramp Over Strips' : 'Ramp Over Tabs'} hint="so the machine need not stop" />
           {form.rampOn && (
             <>
@@ -311,7 +333,7 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
                 Ramp Angle <span className="text-tertiary normal-case">{form.rampDeg}°</span>
               </label>
               <input id="tabs-ramp-deg" type="range" min={5} max={45} step={1} value={form.rampDeg}
-                onChange={(e) => up('rampDeg', parseInt(e.target.value))}
+                onChange={(e) => setRamp(true, parseInt(e.target.value))}
                 className="w-full accent-tint-select-fg" />
               <p className="text-label text-secondary mt-0.5">
                 Every profile on {mode === 'bridges' ? 'the sheet climbs over each strip' : 'the path climbs over each tab'} and
