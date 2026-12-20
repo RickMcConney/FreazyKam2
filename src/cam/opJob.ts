@@ -306,6 +306,8 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       widthMM: stockW, heightMM: stockH,
       depthMM: op.depthMM, stepDownMM: stepDown(tool, op.stepDownMM, op.depthMM, undefined, op.stepDownManual),
       stepoverPercent: op.stepoverPercent, passAngleDeg: op.passAngleDeg,
+      // In M3 terms, as every cut with a hand; mixed zigzags whichever way the spindle turns.
+      direction: op.direction === 'climb' || op.direction === 'conventional' ? forSpindle(op.direction, spindleReversed) : op.direction,
       safeHeightMM,
     }), builtWith)
 

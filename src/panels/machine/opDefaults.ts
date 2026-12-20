@@ -313,6 +313,7 @@ export function surfaceFormDefaults(defaultTool: Tool | undefined) {
     stepDownManual: false,
     stepoverPercent: 40,
     passAngleDeg: 0,
+    direction: 'mixed' as PassDirection,
   }
 }
 

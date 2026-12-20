@@ -1,6 +1,6 @@
 import { zPasses } from './geom'
 import type { MotionSegment } from '../store/toolpathStore'
-import type { Tool } from '../store/toolStore'
+import type { Tool, PassDirection } from '../store/toolStore'
 
 export interface SurfaceParams {
   widthMM: number
@@ -10,6 +10,10 @@ export interface SurfaceParams {
   stepoverPercent: number
   passAngleDeg: number
   safeHeightMM?: number
+  /** Which way every pass cuts, in M3 terms — an M4 op's arrives swapped (`forSpindle`, in
+   *  opJob). Climb keeps the uncut stock on the RIGHT of the feed, as every other cut does.
+   *  Unset or 'mixed': the zigzag, byte-identical to every surface made before this existed. */
+  direction?: PassDirection
 }
 
 function workpieceBounds(widthMM: number, heightMM: number) {
@@ -91,7 +95,19 @@ export function generateSurface(tool: Tool, params: SurfaceParams): MotionSegmen
   const segs: MotionSegment[] = []
   segs.push({ x: minX, y: minY, z: safeZ, rapid: true })
 
-  for (const zDepth of zLevels) {
+  // ONE HAND: the scanlines step toward +ry, so the uncut stock lies on the +ry side of every
+  // row — the LEFT of a row run toward +rx. Climb keeps it on the right, so climb runs every
+  // row toward -rx, conventional toward +rx. Mixed (or unset) zigzags.
+  const oneHand = params.direction === 'climb' || params.direction === 'conventional'
+  const forward = params.direction === 'conventional'
+
+  for (let level = 0; level < zLevels.length; level++) {
+    const zDepth = zLevels[level]
+    // A one-hand pass ends at the far edge, so it lifts and goes back for the next row. Over a
+    // level below the first it rides 1 mm over the face the level above left, which is flat
+    // and known; over the first it goes to safe height — a slab is surfaced BECAUSE its top is
+    // not flat, and Z0 says nothing about how far above it the high spots stand.
+    const liftZ = level === 0 ? safeZ : Math.min(safeZ, zLevels[level - 1] + 1)
     let firstInLevel = true
     let pass = -1
     let lastX = 0, lastY = 0
@@ -104,10 +120,12 @@ export function generateSurface(tool: Tool, params: SurfaceParams): MotionSegmen
       if (clip[1] - clip[0] < 1e-9) continue
       pass++
 
-      // Zigzag: even passes left-to-right, odd passes right-to-left
+      // Zigzag: even passes left-to-right, odd passes right-to-left. One hand: every pass the
+      // same way (see `forward` above).
       const [clipLo, clipHi] = clip
-      const startRX = pass % 2 === 0 ? clipLo : clipHi
-      const endRX = pass % 2 === 0 ? clipHi : clipLo
+      const lowToHigh = oneHand ? forward : pass % 2 === 0
+      const startRX = lowToHigh ? clipLo : clipHi
+      const endRX = lowToHigh ? clipHi : clipLo
 
       // Rotate back to CNC space (+θ)
       const sx = startRX * cosA - ry * sinA
@@ -119,6 +137,13 @@ export function generateSurface(tool: Tool, params: SurfaceParams): MotionSegmen
         segs.push({ x: sx, y: sy, z: safeZ, rapid: true })
         segs.push({ x: sx, y: sy, z: zDepth, rapid: false })
         firstInLevel = false
+      } else if (oneHand) {
+        // Up off the row just cut, across over the face, and fed back down at the next row's
+        // start. Going back at depth would cut the row the other way, the very thing a one-hand
+        // pass is asked not to do.
+        segs.push({ x: lastX, y: lastY, z: liftZ, rapid: true })
+        segs.push({ x: sx, y: sy, z: liftZ, rapid: true })
+        segs.push({ x: sx, y: sy, z: zDepth, rapid: false })
       } else {
         // Stay at cut depth and FEED across to the next scanline's start. The link
         // runs along the stock edge into ground no pass has touched yet (the next

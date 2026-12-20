@@ -12,7 +12,7 @@
 // about a person clicking, not about what an operation is.
 
 import type { ReliefChoice } from './CornerReliefField'
-import type { Tool, CuttingDirection } from '../../store/toolStore'
+import type { Tool, CuttingDirection, PassDirection } from '../../store/toolStore'
 import type { CutSide, AddPayload, AnyOperation } from '../../store/toolpathStore'
 import type { ImportedPath } from '../../importers/svgImporter'
 import type { PocketStrategy } from '../../cam/pocket'
@@ -392,6 +392,7 @@ const surface: ToolpathKind = {
     stepDownMM: STEP_DOWN,
     stepoverPercent: { type: 'number', exclusiveMinimum: 0, maximum: 100, description: 'Distance between passes, % of the tool diameter' },
     passAngleDeg: { type: 'number', description: 'Direction of the passes, degrees' },
+    direction: { type: 'string', enum: ['mixed', 'climb', 'conventional'], description: 'Hand of the passes. mixed = zigzag, both ways, no lift between passes (the default). climb / conventional = every pass the same hand, with a lift and a rapid back to the start of the next pass' },
   },
   allowedTools: (tools) => toolsOfType(tools, SURFACE_TOOL_TYPES),
   plan(_paths, s, ctx) {
@@ -403,6 +404,7 @@ const surface: ToolpathKind = {
         toolId: tool.id, depthMM: s.depthMM ?? base.depthMM,
         stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined,
         stepoverPercent: s.stepoverPercent ?? base.stepoverPercent, passAngleDeg: s.passAngleDeg ?? base.passAngleDeg,
+        direction: (s.direction ?? base.direction) as PassDirection,
       },
       items: [{ key: 'surface', name: `Surface (${tool.name})`, fields: {} }],
     }

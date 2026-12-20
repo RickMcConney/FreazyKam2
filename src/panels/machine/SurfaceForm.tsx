@@ -1,8 +1,8 @@
 // ─── Surface form ─────────────────────────────────────────────────────────────
-import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useSingleGenerate, StepoverField } from './shared'
+import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useSingleGenerate, StepoverField, ToggleRow, noteCls } from './shared'
 import { ToolPicker } from './ToolPicker'
 import { useState } from 'react'
-import { useToolStore } from '../../store/toolStore'
+import { useToolStore, type PassDirection } from '../../store/toolStore'
 import { type SurfaceOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
@@ -17,7 +17,12 @@ interface SurfaceFormState {
   stepDownManual: boolean
   stepoverPercent: number
   passAngleDeg: number
+  /** Which way every pass cuts; mixed zigzags (cam/surfacing). */
+  direction: PassDirection
 }
+
+const PASS_DIRECTIONS: readonly PassDirection[] = ['mixed', 'climb', 'conventional']
+const DIRECTION_LABEL: Record<PassDirection, string> = { mixed: 'Mixed', climb: 'Climb', conventional: 'Conventional' }
 
 export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?: SurfaceOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
@@ -33,7 +38,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
   const [form, setForm] = useState<SurfaceFormState>(() => {
     const base = editOp ? {
       toolId: editOp.toolId, depthMM: editOp.depthMM, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
-      stepoverPercent: editOp.stepoverPercent, passAngleDeg: editOp.passAngleDeg,
+      stepoverPercent: editOp.stepoverPercent, passAngleDeg: editOp.passAngleDeg, direction: editOp.direction ?? 'mixed',
     } : mergeWithDefaults(load('surface'), surfaceFormDefaults(defaultTool), tools)
     return { ...base, stepDownManual: editOp ? base.stepDownManual : false, toolId: pickToolId(base.toolId, endMills) }
   })
@@ -59,7 +64,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
       name: `Surface (${selectedTool.name})`,
       settings: {
         toolId: form.toolId, depthMM: form.depthMM, stepDownMM: form.stepDownMM, stepDownManual: form.stepDownManual,
-        stepoverPercent: form.stepoverPercent, passAngleDeg: form.passAngleDeg,
+        stepoverPercent: form.stepoverPercent, passAngleDeg: form.passAngleDeg, direction: form.direction,
       },
       editOp,
     }, form)
@@ -80,6 +85,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
           { label: 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
           stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
           { label: 'Angle', value: `${form.passAngleDeg}°`, changed: toDefault('passAngleDeg', (v) => `${v}°`) },
+          { label: 'Direction', value: DIRECTION_LABEL[form.direction], changed: toDefault('direction', (v) => DIRECTION_LABEL[v]), wide: form.direction === 'conventional' },
         ]}>
         <StepoverField id="surface-stepover" percent={form.stepoverPercent} onPercent={(v) => up('stepoverPercent', v)}
           minPct={10} maxPct={90} toolDiaMM={selectedTool?.diameterMM} />
@@ -96,6 +102,11 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
             className="w-full accent-tint-select-fg"
           />
         </div>
+        <ToggleRow label="Direction" options={PASS_DIRECTIONS} value={form.direction}
+          labels={DIRECTION_LABEL} onChange={(v) => up('direction', v)} />
+        {form.direction !== 'mixed' && (
+          <p className={`${noteCls} -mt-1`}>Every pass is cut the same way, lifting and going back to start the next. Mixed zigzags with no lift.</p>
+        )}
       </ToolSection>
       <FormError msg={errorMsg} />
       <GenerateBtn

@@ -112,6 +112,86 @@ describe('generateSurface — the raster', () => {
   })
 })
 
+describe('generateSurface — direction', () => {
+  // The rows (rapid: false, at depth, along a scanline) with the way each was run.
+  function rows(segs: MotionSegment[]) {
+    const out: { a: MotionSegment; b: MotionSegment }[] = []
+    for (let i = 1; i < segs.length; i++) {
+      const a = segs[i - 1], b = segs[i]
+      if (!b.rapid && b.z < 0 && a.z === b.z && Math.hypot(b.x - a.x, b.y - a.y) > 10) out.push({ a, b })
+    }
+    return out
+  }
+  /** Which side of each row the NEXT row lies on — the stock still to cut. +1 right, -1 left. */
+  function stockSides(segs: MotionSegment[]): number[] {
+    const r = rows(segs)
+    const sides: number[] = []
+    for (let i = 0; i + 1 < r.length; i++) {
+      if (r[i].a.z !== r[i + 1].a.z) continue // the last row of a level
+      const dx = r[i].b.x - r[i].a.x, dy = r[i].b.y - r[i].a.y
+      const ox = r[i + 1].a.x - r[i].a.x, oy = r[i + 1].a.y - r[i].a.y
+      sides.push(Math.sign(dx * oy - dy * ox) < 0 ? 1 : -1) // cross < 0: the offset is to the right
+    }
+    return sides
+  }
+
+  it('climb keeps the uncut stock on the right of every pass, at any angle', () => {
+    // The rule every other cut follows for an M3 spindle (cam/spindleHand.ts).
+    for (const passAngleDeg of [0, 30, 90, 135]) {
+      const sides = stockSides(generateSurface(EM6, params({ passAngleDeg, depthMM: 2, stepDownMM: 1, direction: 'climb' })))
+      expect(sides.length).toBeGreaterThan(10)
+      expect(sides.every((s) => s === 1), `${passAngleDeg}°`).toBe(true)
+    }
+  })
+
+  it('conventional keeps it on the left of every pass', () => {
+    for (const passAngleDeg of [0, 30, 90, 135]) {
+      const sides = stockSides(generateSurface(EM6, params({ passAngleDeg, direction: 'conventional' })))
+      expect(sides.every((s) => s === -1), `${passAngleDeg}°`).toBe(true)
+    }
+  })
+
+  it('mixed is the zigzag, move for move the same as a surface with no direction set', () => {
+    // An op saved before the setting existed has none, and must regenerate exactly as it did.
+    for (const passAngleDeg of [0, 30, 90]) {
+      const p = params({ passAngleDeg, depthMM: 3, stepDownMM: 1 })
+      expect(generateSurface(EM6, { ...p, direction: 'mixed' })).toEqual(generateSurface(EM6, p))
+    }
+    expect(new Set(stockSides(generateSurface(EM6, params()))).size).toBe(2)
+  })
+
+  it('a one-hand pass lifts between rows and is fed back down — never fed back across at depth', () => {
+    const segs = generateSurface(EM6, params({ direction: 'climb' }))
+    for (let i = 1; i < segs.length; i++) {
+      const a = segs[i - 1], b = segs[i]
+      // Any move at depth runs along a scanline: there are no links across rows.
+      if (a.z < 0 && b.z < 0) expect(b.y).toBeCloseTo(a.y, 9)
+    }
+    expect(segs.filter((s) => s.rapid && s.z < 0)).toHaveLength(0)
+  })
+
+  it('goes back over the first level at safe height, and over a later one just above the face the level above left', () => {
+    // The first level is the raw slab, whose high spots stand an unknown height over Z0. A
+    // later one is over a face the level above cut flat, so 1 mm over it is enough.
+    const segs = generateSurface(EM6, params({ depthMM: 3, stepDownMM: 1, safeHeightMM: 5, direction: 'climb' }))
+    const crossings: number[] = []
+    for (let i = 1; i < segs.length; i++) {
+      const a = segs[i - 1], b = segs[i]
+      if (a.rapid && b.rapid && a.z === b.z && (a.x !== b.x || a.y !== b.y)) crossings.push(b.z)
+    }
+    const heights = [...new Set(crossings)].sort((x, y) => x - y)
+    expect(heights).toEqual([-1, 0, 5]) // over level 3 at -1, over level 2 at 0, over level 1 at safe height
+  })
+
+  it('still sweeps the whole stock cutting one way', () => {
+    for (const direction of ['climb', 'conventional'] as const) {
+      for (const passAngleDeg of [0, 45, 90]) {
+        expect(uncoveredPoint(generateSurface(EM6, params({ passAngleDeg, direction })), 100, 50, 3, 0.5)).toBeNull()
+      }
+    }
+  })
+})
+
 describe('generateSurface — pass angle', () => {
   it('keeps every move inside the stock at any angle', () => {
     // The scanlines are struck in a rotated frame and clipped back to the stock

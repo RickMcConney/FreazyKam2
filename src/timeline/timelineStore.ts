@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { uid } from '../uid'
-import { labelFor, TRANSFORM_GESTURES, type TimelineEvent, type TimelineEventPayload } from './events'
+import { labelFor, TRANSFORM_GESTURES, type TimelineEvent, type TimelineEventPayload, type SerializedOperation } from './events'
 import type { ImportedPath, PathUpdate } from '../store/pathsStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore, type AnyOperation } from '../store/toolpathStore'
@@ -269,7 +269,12 @@ function coalesce(last: TimelineEvent, payload: TimelineEventPayload): TimelineE
     case 'op.update': {
       if (last.kind !== 'op.update' || last.opId !== payload.opId) return null
       if ((last.linked ?? []).join() !== (payload.linked ?? []).join()) return null
-      return { ...last, updates: { ...last.updates, ...payload.updates } }
+      // Spread as one Partial: spreading the two union-typed Partials into each other makes
+      // TypeScript cross every operation type with every other, and past ~120 members it
+      // reports the mix (a drill's type with a profile's fields) as unassignable. Both are
+      // updates of the SAME op, so the merge is one op's fields.
+      const updates: Partial<SerializedOperation> = { ...(last.updates as object), ...(payload.updates as object) }
+      return { ...last, updates }
     }
     case 'tabs.moveT': {
       if (last.kind !== 'tabs.moveT' || last.tabId !== payload.tabId) return null

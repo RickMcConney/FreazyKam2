@@ -197,6 +197,9 @@ export interface SurfaceOperation extends BaseOperation {
   stepDownMM: number
   stepoverPercent: number
   passAngleDeg: number
+  /** Which way every pass cuts (cam/surfacing). Absent or 'mixed': the zigzag, as every
+   *  surface saved before this existed, so an old project regenerates exactly as it did. */
+  direction?: PassDirection
 }
 
 export interface VCarveOperation extends BaseOperation {
