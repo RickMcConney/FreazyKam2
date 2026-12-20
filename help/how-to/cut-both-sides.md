@@ -3,7 +3,7 @@
 Cut side A, turn the board over onto two dowel pins, cut side B.
 
 1. Make sure the stock is the only sheet (move any parts off other sheets onto it).
-2. Under **CAM Operations**, click **Double-Sided**.
+2. In the tool rail, click **Hold-down**, then **Two-Sided**.
 3. Under **Pick the Flip to Start**, click how you will turn the board over:
 
    | Flip | Side B appears |

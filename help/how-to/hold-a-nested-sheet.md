@@ -6,7 +6,7 @@ the gaps, and through each other to the sheet's edge.
 
 1. Profile the parts first. Strips only join parts that are cut **through** the stock.
 2. Select the sheet's parts (drag a box — labels and holes it catches are left out).
-3. Under **Path Tools**, click **Tabs**.
+3. In the tool rail, click **Hold-down**, then **Strips**.
 4. Choose **Joined by strips**.
 5. Set:
 

@@ -69,7 +69,7 @@ You now have two circles, one inside the other.
 ## 4. Add tabs
 
 1. Click the **outer circle**.
-2. Under **Path Tools**, click **Tabs**.
+2. In the tool rail, click **Hold-down**, then **Tabs**.
 3. Set **Count** `4`, **Length** `8`, **Height** `2`.
 4. Click **Apply Tabs**.
 5. Click **×**.

@@ -34,7 +34,7 @@ Also listed in the app under the **?** button.
 | L | Lock dragging on/off: parts can still be selected, but not dragged, resized or rotated by mistake |
 | M | Measure tool: click two points to measure between them |
 | C | Constrain tool |
-| E | Path tools: Boolean, Weld, Offset, Pattern, Nest, Tabs, Corners, Along path, Trace, Duplicate |
+| E | Path tools: Boolean, Weld, Offset, Pattern, Nest, Corners, Along path, Trace, Duplicate |
 | A | Add toolpath: pick an operation for the selection |
 | ? | Help mode: click any button or panel to open its help page. Esc to cancel |
 

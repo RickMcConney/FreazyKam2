@@ -1,13 +1,14 @@
 // THE TOOL RAIL (01 Design › ToolRail): a 60 px column of tools, each with its name under its
 // icon, since an icon alone left testers guessing. Three kinds, in this order:
 //   drawing   — Select, Pen, Text; Shapes and Parts open their picker in the inspector
-//   making    — Path tools and Add toolpath, each a picker in the inspector, as Shapes is
+//   making    — Path tools, Add toolpath and Hold-down, each a picker in the inspector, as
+//               Shapes is — in job order: edit the geometry, cut it, hold it
 //   canvas    — Measure, Constrain
 // and Import at the foot. Every button that opens something opens it in the inspector beside
 // the rail, so what is picked here is filled in right next to it.
 import { useRef } from 'react'
-import { ADD_TOOLPATHS, PATH_TOOL_LIST } from './AddToolpaths'
-import { useUIStore, openShapes } from '../store/uiStore'
+import { ADD_TOOLPATHS, HOLD_DOWN_FORMS, PATH_TOOL_LIST } from './AddToolpaths'
+import { useUIStore, openShapes, type PickerPanel } from '../store/uiStore'
 import { RAIL_ICONS, type IconComponent } from '../icons/registry'
 import { importFile } from '../io/importFile'
 import { withShortcut } from '../shortcuts'
@@ -17,6 +18,7 @@ import { cx } from '../ui'
 const SHAPE_TOOLS = new Set(['select', 'pen', 'text', 'constrain', 'measure', 'stamp', 'region', 'drill'])
 const CAM_FORMS = new Set(ADD_TOOLPATHS.map(([t]) => t))
 const PATH_FORMS = new Set(PATH_TOOL_LIST.map((e) => e.id))
+const HOLD_FORMS = new Set(HOLD_DOWN_FORMS)
 
 function RailButton({ name, title, Icon, active, onClick, help }: {
   name: string; title: string; Icon: IconComponent; active?: boolean; onClick: () => void; help?: HelpTopic
@@ -49,7 +51,7 @@ export default function ToolRail() {
     s.pickTool(s.activeTool === tool ? 'select' : tool)
   }
   const shapeTool = !SHAPE_TOOLS.has(activeTool)
-  const togglePicker = (p: 'toolpaths' | 'pathtools') => ui().setPickerPanel(picker === p ? null : p)
+  const togglePicker = (p: PickerPanel) => ui().setPickerPanel(picker === p ? null : p)
 
   return (
     <nav className="w-[60px] flex-shrink-0 flex flex-col items-center gap-0.5 py-1.5 bg-panel border-r border-subtle overflow-y-auto" aria-label="Tools">
@@ -64,10 +66,12 @@ export default function ToolRail() {
         active={(shapesOpen && shapesPicker === 'parts') || clockOpen} onClick={() => openShapes('parts')} />
       <Sep />
       {/* Each lit while its picker is open or one of its forms is. */}
-      <RailButton name="Paths" title={withShortcut('Path tools — boolean, offset, tabs, corners…', 'path-tools')} Icon={RAIL_ICONS.pathtools}
+      <RailButton name="Paths" title={withShortcut('Path tools — boolean, offset, corners…', 'path-tools')} Icon={RAIL_ICONS.pathtools}
         active={picker === 'pathtools' || PATH_FORMS.has(form ?? '')} onClick={() => togglePicker('pathtools')} />
       <RailButton name="Toolpath" title={withShortcut('Add toolpath — profile, pocket, drill, V-carve…', 'add-toolpath')} Icon={RAIL_ICONS.toolpath} help="toolpaths-list"
         active={picker === 'toolpaths' || CAM_FORMS.has(form ?? '')} onClick={() => togglePicker('toolpaths')} />
+      <RailButton name="Hold" title="Hold-down — tabs, holding strips, double-sided, tiling" Icon={RAIL_ICONS.holddown} help="holddown"
+        active={picker === 'holddown' || HOLD_FORMS.has(form ?? '')} onClick={() => togglePicker('holddown')} />
       <Sep />
       <RailButton name="Measure" title={withShortcut('Measure — click two points', 'measure')} Icon={RAIL_ICONS.measure} active={activeTool === 'measure'} onClick={() => toggle('measure')} help="measure" />
       <RailButton name="Constrain" title={withShortcut('Constrain — hold one part relative to another', 'constrain')} Icon={RAIL_ICONS.constrain} active={activeTool === 'constrain'} onClick={() => toggle('constrain')} />

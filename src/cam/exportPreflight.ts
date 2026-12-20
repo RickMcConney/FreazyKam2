@@ -1,4 +1,5 @@
 import { opCell, opsAtSheetOrigins, opsOnCell, programSheetCount, sameCell, STOCK_CELL } from './sheets'
+import { holdStatusNow } from '../tools/holdStatus'
 import { dowelDepthMM } from './doubleSided'
 import { tileCount, tileOps, tilingProblem } from './tiling'
 import { reachesProgram } from './programOps'
@@ -312,6 +313,19 @@ export function buildExportPreflight(): ExportPreflight {
     warnings.push({
       level: 'info',
       text: `Deepest cut ${fmt(deepestPartCutMM)} goes through the ${fmt(thicknessMM)} stock — use a spoilboard or tabs to hold the part.`,
+    })
+  }
+
+  // A PART CUT FREE WITH NOTHING HOLDING IT (tools/holdStatus — the rule Hold-down's list
+  // uses): on the last pass the cutter throws it, or it shifts into the bit and breaks it.
+  // Easy to miss on the canvas, so it is said by name.
+  const loose = holdStatusNow().filter((h) => h.heldBy === 'none')
+  if (loose.length > 0) {
+    const names = loose.slice(0, 4).map((h) => h.path.name).join(', ') + (loose.length > 4 ? `, +${loose.length - 4} more` : '')
+    warnings.push({
+      level: 'warn',
+      text: `${loose.length} part${nS(loose.length)} ${nIsAre(loose.length)} cut free with nothing holding ${loose.length === 1 ? 'it' : 'them'} (${names}) — ` +
+        `the cutter can throw a loose part or break the bit. Add tabs or holding strips in Hold-down.`,
     })
   }
 

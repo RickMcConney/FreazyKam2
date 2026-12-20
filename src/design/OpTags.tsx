@@ -1,5 +1,6 @@
 // The small tags on an object row (01 Design › Objects): which toolpaths cut it, in their
-// colour, and how many holding tabs it carries. A tag opens its toolpath.
+// colour, and how many holding tabs it carries. A tag opens its toolpath; the tab count opens
+// Hold-down's Tabs form on the object.
 import { useMemo } from 'react'
 import { useToolpathStore, pathIdsOf, type AnyOperation } from '../store/toolpathStore'
 import { useTabStore } from '../store/tabStore'
@@ -7,6 +8,7 @@ import { usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
 import { opColor, OP_TYPE_COLORS } from '../colors'
 import { OpGlyph } from '../icons/registry'
+import { openHoldDown } from './openHoldDown'
 
 export const OP_TYPE_LABEL: Record<string, string> = {
   profile: 'Profile', pocket: 'Pocket', drill: 'Drill', vcarve: 'V-Carve', surface: 'Surface',
@@ -66,9 +68,11 @@ export function OpTags({ ids, byPath, selected }: { ids: string[]; byPath: Map<s
       })}
       {more > 0 && <span className="text-label text-tertiary">+{more}</span>}
       {tabCount > 0 && (
-        <span className="inline-flex items-center gap-1 h-5 px-1.5 rounded text-label bg-raised text-secondary" title={`${tabCount} holding tab${tabCount === 1 ? '' : 's'}`}>
+        <button type="button" title={`${tabCount} holding tab${tabCount === 1 ? '' : 's'} — edit in Hold-down`}
+          onClick={(e) => { e.stopPropagation(); openHoldDown('tabs', ids) }}
+          className="inline-flex items-center gap-1 h-5 px-1.5 rounded text-label bg-raised text-secondary hover:text-primary">
           <OpGlyph type="tabs" color={OP_TYPE_COLORS.tabs} size={10} />{tabCount}
-        </span>
+        </button>
       )}
     </span>
   )
