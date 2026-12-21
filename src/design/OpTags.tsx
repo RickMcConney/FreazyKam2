@@ -2,7 +2,7 @@
 // colour, and how many holding tabs it carries. A tag opens its toolpath; the tab count opens
 // Hold-down's Tabs form on the object.
 import { useMemo } from 'react'
-import { useToolpathStore, pathIdsOf, type AnyOperation } from '../store/toolpathStore'
+import { useToolpathStore, batchOf, pathIdsOf, type AnyOperation } from '../store/toolpathStore'
 import { useTabStore } from '../store/tabStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
@@ -37,8 +37,11 @@ export function openOperation(op: AnyOperation) {
   const ui = useUIStore.getState()
   // Simulate has a form host too (beside the player), so the form opens where you are.
   if (ui.step === 'machine') ui.setStep('design')
+  // The whole BATCH's paths, as a program row selects them: the form edits every operation
+  // one Generate made, and the forms read their path list back out of the selection, where
+  // one member's paths would read as "the others were taken away" (and Regenerate would).
   const live = new Set(usePathsStore.getState().paths.map((p) => p.id))
-  const ids = pathIdsOf(op).filter((id) => live.has(id))
+  const ids = [...new Set(batchOf(op, useToolpathStore.getState().operations).flatMap(pathIdsOf))].filter((id) => live.has(id))
   if (ids.length) usePathsStore.getState().setSelectedIds(ids)
   ui.closeDrawPanels()
   ui.setRequestEditOpId(op.id)
