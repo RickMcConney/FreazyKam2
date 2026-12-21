@@ -3,7 +3,8 @@
 // this panel's place (an operation's form, a path tool, Stock, Job), and its header leads back
 // here; the drawing tools and the canvas tools only switch the tool. Sections, in job order:
 //   Setup      — the Stock, the Job and the Machine profile (a sheet over the step)
-//   Draw       — Select, Pen, Text, and the last shape (its strip opens shapes and parts);
+//   Draw       — Pen, Text, and the last shape (its strip opens shapes and parts); each opens
+//                its settings in the panel's place, and its × goes back to selecting;
 //                Import is in the File menu, Measure on the canvas bar, Constrain in Properties
 //   Path tools — the edits that make or change paths: next to Draw, as they are what a
 //                selected shape wants, and Properties under the tiles must not hide them
@@ -84,7 +85,6 @@ function openHold(id: string) {
 
 export default function ToolPanel() {
   const activeTool = useUIStore((s) => s.activeTool)
-  const nodeEdit = useUIStore((s) => s.nodeEditPathId)
   const paths = usePathsStore((s) => s.paths)
   const selectedIds = usePathsStore((s) => s.selectedIds)
   const sel = paths.filter((p) => selectedIds.includes(p.id))
@@ -108,8 +108,6 @@ export default function ToolPanel() {
           onClick={() => ui().setSheet('machine')} />
       </Section>
       <Section title="Draw">
-        <Tile label="Select" title={withShortcut('Select', 'select')} Icon={RAIL_ICONS.select}
-          active={activeTool === 'select' && !nodeEdit} onClick={() => ui().pickTool('select')} />
         <Tile label="Pen" title={withShortcut('Pen — click to add points, drag for curves', 'pen')} Icon={RAIL_ICONS.pen} color={PATH_COLOR}
           active={activeTool === 'pen'} onClick={() => toggle('pen')} help="pen" />
         <Tile label="Text" title={withShortcut('Text', 'text')} Icon={RAIL_ICONS.text} color={PATH_COLOR}

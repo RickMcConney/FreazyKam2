@@ -4,8 +4,9 @@
 //   2. Stock or Job, from their tiles
 //   3. a picker (Add toolpath from a shortcut, the selection bar or a right click)
 //   4. the shape picker or the clock designer
-//   5. otherwise the TOOL PANEL (every tool as a tile), with under it Constrain, the
-//      selection's Properties, or the options of the drawing tool in use
+//   5. a drawing tool's settings (Pen, Text, a shape), with the Properties of what it drew
+//   6. otherwise the TOOL PANEL (every tool as a tile), with under it Constrain or the
+//      selection's Properties
 import { useEffect, useRef } from 'react'
 import { useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -20,6 +21,7 @@ import { PanelHeader } from './PanelHeader'
 import { pathVisual } from '../panels/TimelinePanel'
 import { StockSettings, JobSettings } from '../panels/WorkpiecePanel'
 import ToolPanel from './ToolPanel'
+import { SHAPE_META } from '../panels/draw/ShapePanel'
 
 export default function Inspector() {
   const formActive = useUIStore((s) => s.machineFormActive)
@@ -45,8 +47,34 @@ export default function Inspector() {
   const drawingTool = activeTool !== 'select' && activeTool !== 'constrain' && activeTool !== 'measure'
     && activeTool !== 'stamp' && activeTool !== 'region' && activeTool !== 'drill'
 
-  // What goes UNDER the tool tiles: the selection's Properties, Constrain, or the drawing
-  // tool's options. It takes the room it needs (up to 60%) and the tiles scroll above it.
+  // A drawing tool in use (Pen, Text, a shape) takes the panel, as a form does, and shows ONE
+  // thing at a time: before anything is drawn, its settings for the next one; once it has
+  // drawn something (the selection is no longer what it was when the tool was picked), that
+  // thing's Properties, with the tool still on for another. Either × goes back to the tiles.
+  const selKey = usePathsStore((s) => s.selectedIds.join(','))
+  const pickedWith = useRef<{ tool: string; sel: string }>({ tool: activeTool, sel: selKey })
+  if (pickedWith.current.tool !== activeTool) pickedWith.current = { tool: activeTool, sel: selKey }
+  const drewSomething = drawingTool && hasSelection && selKey !== pickedWith.current.sel
+  const backToTiles = () => { usePathsStore.getState().selectPath(null); useUIStore.getState().pickTool('select') }
+  const toolTitle = activeTool === 'pen' ? 'Pen' : activeTool === 'text' ? 'Text' : SHAPE_META[activeTool]?.label ?? 'Shape'
+  const toolHint = activeTool === 'pen' ? 'Click to add points, drag for curves'
+    : activeTool === 'text' ? 'Click on the canvas to place it' : 'Drag on the canvas to draw it'
+  const toolBody = drewSomething ? (
+    <div className="flex-1 min-h-0 flex flex-col">
+      <PanelHeader title={selCount === 1 ? first?.name ?? '' : `${selCount} objects`}
+        subtitle={`${selCount === 1 && first ? pathVisual(first).label + ' · ' : ''}Properties · ${toolTitle} still on: draw another`}
+        onClose={backToTiles} />
+      <div className="flex-1 min-h-0 overflow-y-auto" {...helpAttr('properties')}><PropertiesPanel /></div>
+    </div>
+  ) : (
+    <div className="flex-1 min-h-0 flex flex-col">
+      <PanelHeader title={toolTitle} subtitle={toolHint} onClose={backToTiles} />
+      <div className="flex-1 min-h-0 overflow-y-auto"><ShapePanel palette={false} /></div>
+    </div>
+  )
+
+  // What goes UNDER the tool tiles: the selection's Properties, or Constrain. It takes the
+  // room it needs (up to 60%) and the tiles scroll above it.
   let below: React.ReactNode = null
   if (activeTool === 'constrain' || focusConstraintId) below = (
     <div className="flex flex-col">
@@ -60,11 +88,9 @@ export default function Inspector() {
       <PanelHeader title={selCount === 1 ? first?.name ?? '' : `${selCount} objects`}
         subtitle={selCount === 1 && first ? `${pathVisual(first).label} · Properties` : 'Properties'}
         onClose={() => usePathsStore.getState().selectPath(null)} />
-      {drawingTool && <ShapePanel palette={false} />}
       <div className="contents" {...helpAttr('properties')}><PropertiesPanel /></div>
     </div>
   )
-  else if (drawingTool) below = <ShapePanel palette={false} />
 
   let body: React.ReactNode = null
   if (formActive) body = null
@@ -81,6 +107,7 @@ export default function Inspector() {
   else if (picker) body = <Picker kind={picker} />
   else if (clockOpen) body = <ClockPanel />
   else if (shapesOpen) body = <ShapePanel fill />
+  else if (drawingTool) body = toolBody
   else body = (
     <>
       {/* The tiles take what Properties leave; Properties take only the height they need,
