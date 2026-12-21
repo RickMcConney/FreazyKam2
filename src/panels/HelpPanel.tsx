@@ -92,8 +92,8 @@ const FEATURES = [
     desc: 'Select paths, then pick from CAM Operations in the Draw tab: Profile, Trochoidal, Pocket, Drill, Surface, V-Carve, Photo V-Carve, Inlay or 3D Profile. Simulate G-code previews the motion; Export G-code downloads Grbl-compatible output.',
   },
   {
-    title: 'Path tools',
-    desc: 'Under CAM Operations, the Path Tools row reshapes geometry rather than cutting it: Boolean (union, intersect, subtract), Weld (joins the ends of open paths into closed shapes), Offset (a rectangle, rounded rect, sign, circle, ellipse, polygon, star, heart, slot or shield stays that shape with new parameters; any other outline is offset exactly, or with Keep shape scaled to an average gap), Pattern (linear or circular array), Tabs (holding tabs), Corners (round, chamfer, dogbone) and Duplicate (copies of the selection follow the mouse and each click places one, snapping corner to corner and edge to edge so copies butt together; Esc to finish, or Ctrl+D).',
+    title: 'Modify',
+    desc: 'Under Modify in the tool list, these reshape geometry rather than cutting it: Boolean (union, intersect, subtract), Weld (joins the ends of open paths into closed shapes), Offset (a rectangle, rounded rect, sign, circle, ellipse, polygon, star, heart, slot or shield stays that shape with new parameters; any other outline is offset exactly, or with Keep shape scaled to an average gap), Pattern (linear or circular array), Corners (round, chamfer, dogbone) and Duplicate (copies of the selection follow the mouse and each click places one, snapping corner to corner and edge to edge so copies butt together; Esc to finish, or Ctrl+D).',
   },
   {
     title: 'Objects strip',

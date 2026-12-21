@@ -65,7 +65,7 @@ export function selectionItems(extra: MenuItem[] = []): MenuItem[] {
     ...extra,
     { label: 'Add toolpath…', icon: <Route size={14} />, shortcut: shortcutLabel('add-toolpath'), onSelect: () => ui.setPickerPanel('toolpaths') },
     ...holdMenuItems(ps.selectedIds),
-    { label: 'Path tools…', icon: <Spline size={14} />, shortcut: shortcutLabel('path-tools'), onSelect: () => ui.setPickerPanel('pathtools') },
+    { label: 'Modify…', icon: <Spline size={14} />, shortcut: shortcutLabel('path-tools'), onSelect: () => ui.setPickerPanel('pathtools') },
     ...(one && !one.imageSrc ? [compound
       ? { label: 'Split into parts', icon: <PencilLine size={14} />, title: 'This path is several outlines: make each its own path', onSelect: () => ps.splitPath(one.id, splitCompoundPath(one.d)) }
       : { label: 'Edit points', icon: <PencilLine size={14} />, title: 'Move, add and remove its points (double-click does it too)', onSelect: () => { ui.setActiveTool('select'); ui.setNodeEditPathId(one.id) } }] : []),

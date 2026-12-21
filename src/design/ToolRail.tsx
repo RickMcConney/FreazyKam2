@@ -5,12 +5,12 @@
 //   Draw        — the pen, a row per curve type (no card of its own), and Text
 //   Shapes      — each shape tool
 //   Parts       — each parametric part, and the clock
-//   Path tools  — the edits that make or change paths (Boolean, Offset, Corners…)
+//   Modify      — the edits that make or change paths (Boolean, Offset, Corners…)
 //   Toolpaths   — each CAM operation
 //   Hold-down   — tabs, holding strips
 //   Job         — how the job is laid out on the machine: double-sided, tiling
 // COLOUR, by the app's one rule (colors.ts): an icon wears the colour of what it leaves on the
-// canvas. Drawing, shapes, parts and path tools make paths, so they are the path blue; each
+// canvas. Drawing, shapes, parts and Modify make paths, so they are the path blue; each
 // toolpath its type's colour; tabs and strips amber, the double-sided flip and the tiling seams theirs;
 // Select and Measure leave nothing, so grey, and Constrain the green of a held point. A group's
 // icon in its header is its colour, so the groups tell apart
@@ -172,7 +172,7 @@ function useGroups(): { top: Row[]; groups: Group[] } {
       { key: 'clock', name: 'Clock', title: 'Clock — a whole going train from the beat', icon: <Clock size={16} />, color: PATH,
         active: clockOpen, onClick: () => { closeFlyouts(); ui().setActiveTool('select'); ui().setClockPanelOpen(true) } },
     ] },
-    { key: 'pathtools', label: 'Path tools', Icon: RAIL_ICONS.pathtools, flyout: 'pathtools', color: PATH,
+    { key: 'pathtools', label: 'Modify', Icon: RAIL_ICONS.pathtools, flyout: 'pathtools', color: PATH,
       rows: PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], () => openForm(e.id), PATH)) },
     { key: 'toolpaths', label: 'Toolpaths', Icon: RAIL_ICONS.toolpath, flyout: 'toolpaths',
       rows: TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], () => openForm(e.id), opColor({ type: e.id }))) },

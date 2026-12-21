@@ -12,7 +12,7 @@ describe('the ⌘K search', () => {
     expect(rank(items, 'xyz')).toEqual([])
   })
   it('puts a label that starts with the query before one that only contains it', () => {
-    expect(rank([item('Corner plate', 'Object'), item('Corners', 'Path tools'), item('Round corner', 'Object')], 'corner').map((i) => i.label))
+    expect(rank([item('Corner plate', 'Object'), item('Corners', 'Modify'), item('Round corner', 'Object')], 'corner').map((i) => i.label))
       .toEqual(['Corner plate', 'Corners', 'Round corner'])
   })
   it('an empty query keeps everything in order', () => {

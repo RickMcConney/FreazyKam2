@@ -5,7 +5,7 @@
 | Area | Where | Holds |
 |---|---|---|
 | **Top bar** | Top | File and Workshop menus, the project name, the three steps, Undo, Redo, **Search** (Ctrl+K), mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
-| **Tool list** | Far left | **Select**, **Measure** and **Constrain**, then every tool in groups: Draw, Shapes, Parts, Path tools, Toolpaths, Hold-down, Job. Folds to its icons |
+| **Tool list** | Far left | **Select**, **Measure** and **Constrain**, then every tool in groups: Draw, Shapes, Parts, Modify, Toolpaths, Hold-down, Job. Folds to its icons |
 | **Canvas** | Middle | Your drawing and toolpaths; a card top left with a drawing tool's settings (the next shape, the next text) or, when something is selected, its **Properties** (fold it with its chevron, close it with × or Esc); a right click opens a menu for the part under the pointer or for the canvas (rows in Objects and Program have one too); with the **Program** open, a **View** button in the bar top left (which operations, rapids, tool width, direction) and the cut order as a slim strip along the bottom |
 | **Right panel** | Right | The **Stock** and **Job** cards, **Objects** and the **Program** (each folding by its header). A form, Constrain, the clock, Stock or Job opens in its place, with the way back in its header |
 | **Status bar** | Very bottom | Mode, cursor position, grid, machine |
@@ -41,7 +41,7 @@ the open one folds. The button beside **Tools**, above it, folds the whole list 
 name on hover; the app remembers both. **Import** is in the **File** menu.
 
 Each icon has the colour of what it leaves on the canvas: blue for the drawing, shape, part
-and path tools (they make paths), the operation's own colour for a toolpath, amber for tabs
+and Modify (they make paths), the operation's own colour for a toolpath, amber for tabs
 and strips. Select and Measure leave nothing and are grey.
 
 | Group | Tools |
@@ -49,12 +49,12 @@ and strips. Select and Measure leave nothing and are grey.
 | **Draw** | [The pen](../how-to/draw-with-the-pen.md), a row per kind of line: Lines · Bézier · Smooth curve · Spline · Arcs; and [Text](../how-to/add-text.md) |
 | **Shapes** | Rectangle · Rounded rectangle · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield · Spirograph · Maze |
 | **Parts** | Board · Gear · Cam · Ratchet · Escapement · Pendulum · Track · Box · Finger joint · Dovetail · Bowtie · Clock |
-| **Path tools** | Boolean · Weld · Offset · Pattern · Nest · Corners · Along Path · Trace · Duplicate |
+| **Modify** | Boolean · Weld · Offset · Pattern · Nest · Corners · Along Path · Trace · Duplicate |
 | **Toolpaths** | Profile · Pocket · Drill · V-Carve · Surface · Inlay · Trochoidal · Photo V-Carve · 3D Profile · Fluting |
 | **Hold-down** | Tabs · Holding Strips |
 | **Job** | [Double-Sided](../how-to/cut-both-sides.md) · [Tiling](../how-to/cut-a-long-board-in-tiles.md) |
 
-With something selected, a bar under it offers the same **Add toolpath** and **Path tools**,
+With something selected, a bar under it offers the same **Add toolpath** and **Modify**,
 and **Duplicate**.
 
 ## Canvas bar

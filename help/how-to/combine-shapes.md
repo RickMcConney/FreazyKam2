@@ -1,7 +1,7 @@
 # Combine shapes (Boolean)
 
 Merge shapes, keep only where they overlap, or cut one out of another. **Boolean** is under
-**Path Tools** in the Draw tab.
+**Modify** in the tool list.
 
 1. Click the shape to **keep** first, then Shift-click the others.
 2. Click **Boolean**.

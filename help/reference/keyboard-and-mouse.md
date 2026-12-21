@@ -35,7 +35,7 @@ Also listed in the app under the **?** button.
 | L | Lock dragging on/off: parts can still be selected, but not dragged, resized or rotated by mistake |
 | M | Measure tool: click two points to measure between them |
 | C | Constrain tool |
-| E | Path tools: Boolean, Weld, Offset, Pattern, Nest, Corners, Along path, Trace, Duplicate |
+| E | Modify: Boolean, Weld, Offset, Pattern, Nest, Corners, Along path, Trace, Duplicate |
 | A | Add toolpath: pick an operation for the selection |
 | ? | Help mode: click any button or panel to open its help page. Esc to cancel |
 
@@ -52,7 +52,7 @@ Also listed in the app under the **?** button.
 | Click a picked area (form open) | Take it back out of the operation |
 | Click empty canvas | Deselect |
 | Shift + hover (a part selected) | The gaps to the part under the pointer, or to the stock |
-| Right-click a part | Select it and open its menu: add a toolpath, path tools, edit points, cut, copy, paste, duplicate, flip, rotate 90°, group, hide, delete |
+| Right-click a part | Select it and open its menu: add a toolpath, Modify, edit points, cut, copy, paste, duplicate, flip, rotate 90°, group, hide, delete |
 | Right-click empty canvas | Paste, select all, a drawing tool, snap, lock dragging, zoom to fit |
 | Right-click a row in Objects | The same menu as on the canvas, with Rename |
 | Right-click an operation in Program | Edit, rename, regenerate, hide, cut earlier or later, delete |

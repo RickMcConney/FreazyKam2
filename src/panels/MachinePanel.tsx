@@ -53,7 +53,7 @@ function AddOperationMenu({ onSelect }: { onSelect: (t: OpType) => void }) {
           </button>
         ))}
       </div>
-      <p className="text-label font-semibold text-secondary uppercase tracking-wider">Path Tools</p>
+      <p className="text-label font-semibold text-secondary uppercase tracking-wider">Modify</p>
       <div className="grid grid-cols-3 gap-1">
         {([
           ['boolean', 'Boolean', 'Union, intersect, or subtract paths', <ToolIcon type='boolean' />],

@@ -1,7 +1,7 @@
 # Repeat a shape (Pattern)
 
-Lay out copies of a shape in a grid or a ring. **Pattern** is under **Path Tools** in the
-Draw tab.
+Lay out copies of a shape in a grid or a ring. **Pattern** is under **Modify** in the
+tool list.
 
 1. Select one shape or group.
 2. Click **Pattern**.

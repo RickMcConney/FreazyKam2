@@ -1,6 +1,6 @@
 # Shapes and parts
 
-Field names are as they appear in the Draw tab and the Properties panel.
+Field names are as they appear in the tool list and the Properties panel.
 
 ## The shape picker
 

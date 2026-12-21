@@ -1,6 +1,6 @@
 // THE PICKERS the tool rail opens in the inspector, as Shapes opens the shape picker:
 //   Add toolpath — the ten CAM operations
-//   Path tools   — the nine edits that make or change paths (Boolean, Offset, Corners…)
+//   Modify       — the nine edits that make or change paths (Boolean, Offset, Corners…)
 //   Hold-down    — how the parts are held while they are cut: tabs and holding strips, with
 //                  the list of parts a cut sets free and what holds each (HoldDown.tsx)
 // and, for the tool list only, the JOB: the double-sided and tiled jobs, which are job setup
@@ -62,7 +62,7 @@ const JOB: Entry[] = [
 
 /** Every toolpath the app can add, in picker order: also the Program panel's Add operation. */
 export const ADD_TOOLPATHS: [string, string][] = TOOLPATHS.map((e) => [e.id, e.label])
-/** The path tools, in picker order: also the selection bar's Path tools menu. */
+/** The path tools, in picker order: also the selection bar's Modify menu. */
 export const PATH_TOOL_LIST: readonly Entry[] = PATH_TOOLS
 export const TOOLPATH_LIST: readonly Entry[] = TOOLPATHS
 export const HOLD_DOWN_LIST: readonly Entry[] = HOLD_DOWN
@@ -100,7 +100,7 @@ function Tile({ entry, Icon, color, from, reason }: { entry: Entry; Icon: IconCo
 
 const KIND: Record<PickerPanel, { title: string; entries: Entry[]; help?: HelpTopic }> = {
   toolpaths: { title: 'Add toolpath', entries: TOOLPATHS, help: 'toolpaths-list' },
-  pathtools: { title: 'Path tools', entries: PATH_TOOLS },
+  pathtools: { title: 'Modify', entries: PATH_TOOLS },
   holddown: { title: 'Hold-down', entries: HOLD_DOWN, help: 'holddown' },
 }
 

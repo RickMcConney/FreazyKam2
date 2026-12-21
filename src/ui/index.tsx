@@ -353,7 +353,7 @@ export function ContextMenu({ x, y, items, onClose, label }: { x: number; y: num
 }
 
 // ─── Pickers ────────────────────────────────────────────────────────────────
-// Add toolpath, Path tools, Shapes and Parts: a PanelHeader, then a PickerGrid of
+// Add toolpath, Modify, Shapes and Parts: a PanelHeader, then a PickerGrid of
 // PickerTiles. One inset and one tile, so the four look the same.
 
 const PICKER_TILE_CLS = 'aspect-square min-w-0 flex flex-col items-center justify-center gap-1.5 px-1 rounded-md border bg-app hover:bg-hover transition-colors'

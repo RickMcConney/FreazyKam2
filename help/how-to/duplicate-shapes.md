@@ -1,7 +1,7 @@
 # Place copies with the mouse (Duplicate)
 
-Stamp copies of a selection wherever you click. **Duplicate** is under **Path Tools** in
-the Draw tab, or press **Ctrl+D**.
+Stamp copies of a selection wherever you click. **Duplicate** is under **Modify** in
+the tool list, or press **Ctrl+D**.
 
 1. Select one or more shapes.
 2. Click **Duplicate**, or press **Ctrl+D**.

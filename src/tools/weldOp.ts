@@ -1,4 +1,4 @@
-// WELD — join the loose ends of open paths into closed shapes (Path Tools → Weld).
+// WELD — join the loose ends of open paths into closed shapes (Modify → Weld).
 //
 // The unit is the open SUBPATH (a "piece"), and only its two end points ever join. A piece
 // is used only if it ends up in a CLOSED shape: one that does not is left exactly as it was,

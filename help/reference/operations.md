@@ -250,7 +250,7 @@ No Generate button: the pin holes are drilled automatically, first in every tile
 
 ---
 
-## Path Tools
+## Modify
 
 | Tool | Fields | Button |
 |---|---|---|

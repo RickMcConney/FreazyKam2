@@ -169,7 +169,7 @@ interface UIState {
     | { kind: 'tab'; x: number; y: number; tx: number; ty: number; lengthMM: number; heightMM: number; outSide: 1 | -1 }
     | null
   shapesPanelOpen: boolean
-  /** A picker in the inspector: Add toolpath (the CAM operations), Path tools (the edits
+  /** A picker in the inspector: Add toolpath (the CAM operations), Modify (the edits
    *  that make or change paths) or Hold-down (how the parts are held while they are cut),
    *  each opened from its tool rail button (the first two from the selection bar too). */
   pickerPanel: PickerPanel | null

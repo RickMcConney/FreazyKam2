@@ -27,7 +27,7 @@ Nearly everything you can do from the Draw and Paths tabs:
 - **Draw** shapes and parts (gears, boxes, text, …), **change** their settings later, move,
   rotate, scale, mirror, group and delete them.
 - **Import** SVG, DXF and pictures, and trace a picture into outlines.
-- Use the **path tools**: offset, combine, pattern, text along a path, corners, nesting.
+- Use the **Modify** tools: offset, combine, pattern, text along a path, corners, nesting.
 - **Make toolpaths** of every kind, add **tabs**, change the cut order.
 - **Check the job** (the same check as Export G-code), read the G-code, and export it.
 - Add a bit you own to your **tool library**, or change one.

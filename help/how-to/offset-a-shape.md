@@ -1,7 +1,7 @@
 # Grow or shrink a shape (Offset)
 
 Draw a new outline a set distance outside or inside a shape. **Offset** is under
-**Path Tools** in the Draw tab.
+**Modify** in the tool list.
 
 1. Select one or more shapes.
 2. Click **Offset**.

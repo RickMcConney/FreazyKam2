@@ -71,7 +71,7 @@ export const HELP_TOPICS = {
   'doublesided': 'help/how-to/cut-both-sides.md',
   'tiling': 'help/how-to/cut-a-long-board-in-tiles.md',
 
-  // ── Path tools (same) ──────────────────────────────────────────────────────
+  // ── Modify (same) ────────────────────────────────────────────────────────
   'boolean': 'help/how-to/combine-shapes.md',
   'weld': 'help/how-to/weld-paths.md',
   'offset': 'help/how-to/offset-a-shape.md',

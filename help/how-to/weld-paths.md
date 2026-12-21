@@ -1,7 +1,7 @@
 # Join open paths into closed shapes (Weld)
 
 A pocket or V-carve needs a closed shape. **Weld** joins loose lines and curves end to end
-to make one. It is under **Path Tools** in the Draw tab.
+to make one. It is under **Modify** in the tool list.
 
 1. Select the paths to join.
 2. Click **Weld**.

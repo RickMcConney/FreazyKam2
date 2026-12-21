@@ -65,7 +65,7 @@ function commands(): Item[] {
     }),
     ...PATH_TOOL_LIST.map((e): Item => {
       const Icon = PATH_TOOL_ICONS[e.id] ?? Spline
-      return { id: `pt-${e.id}`, label: e.label, group: 'Path tools', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openForm(e.id, 'pathtools')) }
+      return { id: `pt-${e.id}`, label: e.label, group: 'Modify', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openForm(e.id, 'pathtools')) }
     }),
     ...HOLD_DOWN_LIST.map((e): Item => {
       const Icon = HOLD_DOWN_ICONS[e.id] ?? Route

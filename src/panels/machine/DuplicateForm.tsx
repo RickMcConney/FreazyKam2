@@ -6,7 +6,7 @@ import { ICON } from '../../theme'
 import { useSelectedPathsInOrder } from '../../store/pathsStore'
 import { useUIStore } from '../../store/uiStore'
 
-// THE STAMP (Ctrl/⌘+D) as a Path Tools form, so it is found and explained the way every
+// THE STAMP (Ctrl/⌘+D) as a Modify form, so it is found and explained the way every
 // other tool is: always enabled, and with nothing selected it says what to do rather than
 // sitting greyed out. The work is the canvas tool (canvas/useStampTool) — copies of the
 // selection follow the mouse and each click places one — and this form is its front door

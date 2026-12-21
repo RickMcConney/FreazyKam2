@@ -3,7 +3,7 @@
 **Nest** packs parts onto the stock to save material.
 
 1. Select the parts.
-2. Under **Path Tools**, click **Nest**.
+2. Under **Modify**, click **Nest**.
 3. Set:
 
    | Setting | Typical |

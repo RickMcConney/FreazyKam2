@@ -107,13 +107,13 @@ export function SelectionBar() {
       </span>
       <BarSep />
       {/* What to do with the selection: cut it, change it, copy it. The rest of the edits
-          (group, delete) wait under ⋯; the path tools are the rail's Path tools, as a menu. */}
+          (group, delete) wait under ⋯; the path tools are the tool list's Modify group, as a menu. */}
       <BarButton onClick={() => useUIStore.getState().setPickerPanel('toolpaths')} help="toolpaths-list" title="Add a toolpath that cuts the selection">
         <Route size={14} className="text-icon" />Add toolpath
       </BarButton>
-      <Menu title="Path tools" align="right"
+      <Menu title="Modify" align="right"
         buttonClassName="h-[26px] flex items-center gap-1 pl-1.5 pr-1 rounded-[5px] text-label text-secondary hover:bg-hover hover:text-primary"
-        trigger={<><Spline size={14} className="text-icon" />Path tools<ChevronDown size={14} className="text-icon" /></>}
+        trigger={<><Spline size={14} className="text-icon" />Modify<ChevronDown size={14} className="text-icon" /></>}
         items={PATH_TOOL_LIST.filter((e) => e.id !== 'duplicate').map((e) => {
           const reason = unfitReason(e.id, selected, allPaths)
           const ToolIcon = PATH_TOOL_ICONS[e.id]

@@ -1,4 +1,4 @@
-// THE RAIL FLYOUT: what a tool rail button picks from — Shapes, Parts, Path tools, Add toolpath
+// THE RAIL FLYOUT: what a tool rail button picks from — Shapes, Parts, Modify, Add toolpath
 // and Hold-down — opens in a window beside that button, over the canvas. What is picked is
 // filled in in the panel on the right (design/LeftPanel), so there is no column beside the
 // rail and the canvas keeps the room.

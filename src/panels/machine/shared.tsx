@@ -79,7 +79,7 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
   const kind = first ? pathVisual(first).label : ''
   const what = first ? (kind && kind !== first.name ? `${kind} · ${first.name}` : first.name)
     : selected ? `${selected} paths` : ''
-  const subtitle = what || (isOp ? (editing ? 'No paths' : 'Select what to cut') : 'Path tool')
+  const subtitle = what || (isOp ? (editing ? 'No paths' : 'Select what to cut') : 'Modify')
   const OpIcon = isOp ? OP_ICONS[form] : undefined
   // Back to the picker the form was chosen from, keeping the selection: picking another
   // operation for the same paths is the commonest reason to go back.
@@ -91,7 +91,7 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
   } : undefined
   return (
     <PanelHeader title={name} subtitle={subtitle} onBack={back}
-      backLabel={origin === 'pathtools' ? 'Back to Path tools' : origin === 'holddown' ? 'Back to Hold-down' : 'Back to Add toolpath'}
+      backLabel={origin === 'pathtools' ? 'Back to Modify' : origin === 'holddown' ? 'Back to Hold-down' : 'Back to Add toolpath'}
       lead={
         <span className="w-8 h-8 rounded-[7px] flex items-center justify-center flex-shrink-0 bg-raised"
           style={color ? { background: `color-mix(in srgb, ${color} 18%, transparent)` } : undefined}>

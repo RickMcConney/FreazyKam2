@@ -1,9 +1,9 @@
 # Lay text along a path (Along Path)
 
-Run a line of text round a circle or along a curve. **Along Path** is under **Path Tools**
-in the Draw tab.
+Run a line of text round a circle or along a curve. **Along Path** is under **Modify**
+in the tool list.
 
-1. Add your text with [**Text**](add-text.md) in the Draw tab, and draw the path to follow.
+1. Add your text with [**Text**](add-text.md) under **Draw** in the tool list, and draw the path to follow.
 2. Select the text, then Shift-click the path.
 3. Click **Along Path**.
 4. Under **Letters**, pick where they stand: **Outside**, **On Line** or **Inside** for a
