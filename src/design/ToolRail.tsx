@@ -12,7 +12,7 @@
 // canvas. Drawing, shapes, parts and path tools make paths, so they are the path blue; each
 // toolpath its type's colour; tabs, strips, the double-sided flip and the tiling seams theirs;
 // Select and Measure leave nothing, so grey, and Constrain the green of a held point. A group's
-// icon in its header, and the line beside its rows, are its colour, so the groups tell apart
+// icon in its header is its colour, so the groups tell apart
 // even folded to icons; Toolpaths (many colours) and Canvas (none) have the text's colour.
 //
 // One group is open at a time: opening one from its header folds the other. The whole list
@@ -69,7 +69,7 @@ type Row = {
 
 type Group = {
   key: string; label: string; Icon: IconComponent; flyout?: FlyoutKind; rows: Row[]
-  /** Its colour (header icon, the line beside its rows); none for a group of many colours. */
+  /** Its header icon's colour; none for a group of many colours, or of none. */
   color?: string
 }
 
@@ -256,11 +256,11 @@ export default function ToolRail() {
                   <span className="truncate">{g.label}</span>
                 </button>
               )}
-              {/* The open group's rows, a line in its colour beside them (as a tool's block in the Program). */}
+              {/* The open group's rows: set in under the header; folded to icons, a rule closes them. */}
               {open && (
-                <div className={cx('flex flex-col border-l-2', collapsed ? 'self-stretch ml-1 items-center' : 'ml-2.5 pl-1')}
-                  style={{ borderColor: g.color ?? 'rgb(var(--border-default))' }}>
+                <div className={cx('flex flex-col', collapsed ? 'items-center' : 'pl-3')}>
                   {g.rows.map(row)}
+                  {collapsed && <span className="w-6 h-px bg-default mt-1" />}
                 </div>
               )}
             </div>
