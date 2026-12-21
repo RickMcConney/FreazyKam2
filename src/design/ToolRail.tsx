@@ -172,6 +172,9 @@ function useGroups(): { top: Row[]; groups: Group[] } {
   return { top, groups }
 }
 
+/** The groups of the list's second half, each set apart. */
+const CUTTING = new Set(['toolpaths', 'holddown', 'job'])
+
 export default function ToolRail() {
   const { top, groups } = useGroups()
   const collapsed = useUIStore((s) => s.railCollapsed)
@@ -225,8 +228,9 @@ export default function ToolRail() {
           return (
             // Folded to icons, the open group is a tray: its icon and its rows on one raised block,
             // so where it starts and ends shows without a line.
-            // Toolpaths starts the second half of the list, the cutting: Toolpaths, Hold-down, Job.
-            <div key={g.key} data-group={g.key} className={cx('flex flex-col flex-shrink-0', open && 'mb-1', g.key === 'toolpaths' && 'mt-4',
+            // Toolpaths starts the second half of the list, the cutting: Toolpaths, Hold-down, Job,
+            // each a step of its own, with the space that sets the half apart between them too.
+            <div key={g.key} data-group={g.key} className={cx('flex flex-col flex-shrink-0', open && 'mb-1', CUTTING.has(g.key) && 'mt-4',
               collapsed && 'items-center', collapsed && open && 'w-10 my-0.5 py-0.5 rounded-lg bg-raised border border-subtle')}>
               {collapsed ? (
                 // Folded to icons: each group is its tile, which opens it (and folds the open
