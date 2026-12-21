@@ -129,11 +129,11 @@ export function useShapeDraw(g: Gesture, viewportRef: { current: Viewport }) {
         Math.hypot(m.currentCNC.x - m.startCNC.x, m.currentCNC.y - m.startCNC.y) * vp.scale)
       const dragged = didDragRef.current && !slipped && !SCALE_LOCKED_SHAPES.has(shapeType)
 
-      // ENDING THE TOOL is Esc, the tool's own button or any other tool — never a
-      // click. Every placement, click or drag, keeps the tool on, so a shape selected
-      // as the template (the selected shape IS the default — see shapes/shapeDefaults)
-      // can be clicked out as many times as wanted. (A click straight after a drag
-      // used to exit instead; it read as a click that did nothing.)
+      // ONE SHAPE PER PICK: once it is placed the tool goes back to Select, with the new
+      // shape selected and its Properties in the canvas card — what comes next is nearly
+      // always adjusting it, not drawing a twin. (It used to stay on, which left a second
+      // square under the next click.) Another is the tool's key or rail button again, or
+      // Duplicate for copies.
 
       // Where it lands: normally the mousedown point, but a scale-locked shape
       // follows the cursor and drops where it was released — the drag chooses
@@ -146,6 +146,7 @@ export function useShapeDraw(g: Gesture, viewportRef: { current: Viewport }) {
         : shapeParamsFromConfig(shapeType, at.x, at.y, shapeToolConfig)
 
       placeShape(params, { fromCenter: shapeFromCenter })
+      useUIStore.getState().setActiveTool('select')
     }
   }, [endGesture])
 

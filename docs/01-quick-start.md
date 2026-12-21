@@ -78,9 +78,9 @@ of this chapter does it four times.
 
 Click one and its settings open in a small card on the canvas, top left under the canvas
 bar, which also tells you what the next click will do — *"Click to place, drag to size ·
-Esc to finish."* Pen and Text have a card of their own too. The status bar bottom-left shows the mode, so you always know what a click is
-about to do. **The tool stays on**, so each click places another; click **Select** at the
-top of the rail (or press **Esc** with the pointer over the canvas) to stop.
+Esc to cancel."* Pen and Text have a card of their own too. The status bar bottom-left shows the mode, so you always know what a click is
+about to do. Once a shape is placed the tool goes back to **Select**, with the new shape selected and its
+**Properties** in the card; pick the shape again for another.
 
 > **Gear, Escapement, Pendulum and Track ignore drag-sizing.** They are placed at the
 > size their own settings give them — a gear's size comes from its module and tooth
