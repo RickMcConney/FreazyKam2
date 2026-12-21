@@ -4,8 +4,8 @@
 import { formMayClose, openForm, useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 
-/** What Hold-down opens: tabs, holding strips (the Tabs form on its other kind), or a job. */
-export type HoldDownForm = 'tabs' | 'bridges' | 'doublesided' | 'tiling'
+/** What Hold-down opens: tabs, or holding strips (the Tabs form on its other kind). */
+export type HoldDownForm = 'tabs' | 'bridges'
 
 /**
  * Open Hold-down: the panel, or one of its forms with the panel as its way back. `pathIds`,
@@ -19,7 +19,7 @@ export function openHoldDown(form?: HoldDownForm, pathIds?: string[]) {
   if (ui.step !== 'design') ui.setStep('design')
   if (pathIds) usePathsStore.getState().setSelectedIds(pathIds)
   if (!form) { ui.setPickerPanel('holddown'); return }
-  if (form === 'tabs' || form === 'bridges') ui.setRequestTabsMode(form)
-  openForm(form === 'bridges' ? 'tabs' : form, 'holddown')
+  ui.setRequestTabsMode(form)
+  openForm('tabs', 'holddown')
 }
 

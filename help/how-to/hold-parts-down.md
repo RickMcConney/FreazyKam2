@@ -1,15 +1,13 @@
 # Hold parts down
 
-**Hold-down** is everything about how the job stays put while it is cut: tabs, holding
-strips, and the double-sided and tiled jobs. It is a group in the tool list on the left,
-under **Toolpaths**.
+**Hold-down** is how the parts stay put while they are cut: tabs and holding strips. It is
+a group in the tool list on the left, under **Toolpaths**. A double-sided or tiled job is
+set up under **Job**, just below it.
 
 | Tile | Use it for |
 |---|---|
 | **Tabs** | A few parts with space round them. See [Add holding tabs](add-holding-tabs.md). |
 | **Strips** | A tightly nested sheet. See [Hold a nested sheet](hold-a-nested-sheet.md). |
-| **Two-Sided** | Cutting both faces of a board. See [Cut both sides](cut-both-sides.md). |
-| **Tiling** | A board longer than the machine. See [Cut a long board in tiles](cut-a-long-board-in-tiles.md). |
 
 ## Parts cut free
 
@@ -37,8 +35,7 @@ slug drops through the hole it leaves.
   one button for each when a selection mixes them. Click one to edit that, or to choose in
   Hold-down.
 - Right-click a part: **Add tabs…** or **Edit tabs…**, and **Hold with strips…** or **Edit
-  holding strips…**. Right-click empty canvas for **Hold-down…**, where a double-sided or
-  tiled job is set up.
+  holding strips…**. Right-click empty canvas for **Hold-down…**.
 - In **Add toolpath**: the **Hold-down** link under the operations.
 
 **Related:** [Cut out a part](cut-out-a-part.md) · [Add holding tabs](add-holding-tabs.md)

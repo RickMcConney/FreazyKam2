@@ -11,8 +11,9 @@ The **Job** is how this project is cut. It is saved with the project.
    | **Safe Height** | How high above the stock the cutter travels between cuts |
    | **Auto Feeds & Speeds** | On: feeds, speeds and step-downs are worked out from the material, the tool and your [machine profile](set-up-your-machine.md). Off: each operation uses its tool's own feeds and the step-down you type |
 
-3. Under **Hold-down**, see what holds the parts: tabs, holding strips, two-sided and
-   tiling. Click **Open Hold-down…** to change them.
+3. Under **Hold-down**, see what holds the parts: tabs and holding strips. Click **Open
+   Hold-down…** to change them. Under **Double-sided and tiling**, see whether the job is
+   either; its links open their settings.
 4. Click **×**.
 
 The **Hold-down** panel links back here too.

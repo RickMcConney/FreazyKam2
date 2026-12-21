@@ -7,13 +7,14 @@
 //   Parts       — each parametric part, and the clock
 //   Path tools  — the edits that make or change paths (Boolean, Offset, Corners…)
 //   Toolpaths   — each CAM operation
-//   Hold-down   — tabs, holding strips, double-sided, tiling
+//   Hold-down   — tabs, holding strips
+//   Job         — how the job is laid out on the machine: double-sided, tiling
 // COLOUR, by the app's one rule (colors.ts): an icon wears the colour of what it leaves on the
 // canvas. Drawing, shapes, parts and path tools make paths, so they are the path blue; each
-// toolpath its type's colour; tabs, strips, the double-sided flip and the tiling seams theirs;
+// toolpath its type's colour; tabs and strips amber, the double-sided flip and the tiling seams theirs;
 // Select and Measure leave nothing, so grey, and Constrain the green of a held point. A group's
 // icon in its header is its colour, so the groups tell apart
-// even folded to icons; Toolpaths (many colours) has the text's colour.
+// even folded to icons; Toolpaths and Job (many colours) have the text's colour.
 //
 // One group is open at a time: opening one from its header folds the other. The whole list
 // folds to its icons, with the name on hover, to give the canvas the room. Both are
@@ -23,8 +24,8 @@
 // the shortcuts, the canvas menu, the selection bar's Add toolpath — still opens it in a
 // flyout (RailFlyout), now beside its group here (data-rail). Import is in the File menu.
 import { useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Clock, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { HOLD_DOWN_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
+import { ChevronDown, ChevronRight, ClipboardList, Clock, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { useUIStore, openForm } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -167,10 +168,12 @@ function useGroups(): { top: Row[]; groups: Group[] } {
     { key: 'holddown', label: 'Hold-down', Icon: RAIL_ICONS.holddown, flyout: 'holddown', color: opColor({ type: 'tabs' }),
       rows: HOLD_DOWN_LIST.map((e) => {
         // Holding strips are tabs between parts: the tabs' colour.
-        const r = entry(e, HOLD_DOWN_ICONS[e.id], () => openHoldDown(e.id as HoldDownForm), opColor({ type: e.id === 'bridges' ? 'tabs' : e.id }))
+        const r = entry(e, HOLD_DOWN_ICONS[e.id], () => openHoldDown(e.id as HoldDownForm), opColor({ type: 'tabs' }))
         // Holding strips are the Tabs form on its strips kind: lit with Tabs, not on their own.
         return e.id === 'bridges' ? { ...r, active: false } : r
       }) },
+    { key: 'job', label: 'Job', Icon: ClipboardList,
+      rows: JOB_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id), opColor({ type: e.id }))) },
   ]
   // Select, Measure and Constrain stand above the groups: always in reach, as they act on
   // what is there rather than make something.

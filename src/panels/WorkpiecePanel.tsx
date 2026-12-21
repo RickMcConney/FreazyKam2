@@ -32,7 +32,7 @@ import { exportSettings, pickSettingsFile } from '../io/settingsFile'
 import type { SettingsFile } from '../io/settingsMerge'
 import { fromMachine, nextMachineXDir, drawingAxes, type MachineXDir } from '../cam/machineFrame'
 import { usePathsStore } from '../store/pathsStore'
-import { useUIStore } from '../store/uiStore'
+import { useUIStore, openForm } from '../store/uiStore'
 import { useMachineStore } from '../machine/machineStore'
 import { AXIS_COLORS } from '../colors'
 import { mapRotationFor } from '../machine/mapRotation'
@@ -427,13 +427,24 @@ export function JobSettings() {
         <ValueList values={[
           { label: 'Tabs', value: tabbed > 0 ? `${tabs.length} on ${tabbed} part${tabbed !== 1 ? 's' : ''}` : 'None' },
           { label: 'Holding strips', value: strips > 0 ? `${strips}` : 'None' },
-          { label: 'Two-sided', value: doubleSided ? 'On' : 'Off' },
-          { label: 'Tiling', value: tiling ? 'On' : 'Off' },
         ]} />
         <button type="button" onClick={() => openHoldDown()} className={`mt-2 ${linkCls}`}
-          title="Tabs, holding strips, two-sided and tiling">
+          title="Tabs and holding strips">
           Open Hold-down…
         </button>
+      </div>
+
+      {/* How the job is laid out on the machine (the tool list's Job group). */}
+      <div className="border-b border-default px-3 pt-2 pb-3">
+        <div className="mb-1.5"><SectionTitle title="Double-sided and tiling" /></div>
+        <ValueList values={[
+          { label: 'Double-sided', value: doubleSided ? 'On' : 'Off' },
+          { label: 'Tiling', value: tiling ? 'On' : 'Off' },
+        ]} />
+        <div className="mt-2 flex gap-3">
+          <button type="button" onClick={() => openForm('doublesided')} className={linkCls}>Double-sided…</button>
+          <button type="button" onClick={() => openForm('tiling')} className={linkCls}>Tiling…</button>
+        </div>
       </div>
       <ElsewhereNote here="job" />
     </div>

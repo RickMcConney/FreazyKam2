@@ -15,7 +15,7 @@ import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
 import { useCanvasStore, visibleRectMM, fitViewTo } from '../store/canvasStore'
-import { TOOLPATH_LIST, PATH_TOOL_LIST, HOLD_DOWN_LIST } from '../design/AddToolpaths'
+import { TOOLPATH_LIST, PATH_TOOL_LIST, HOLD_DOWN_LIST, JOB_LIST } from '../design/AddToolpaths'
 import { OP_ICONS, PATH_TOOL_ICONS, HOLD_DOWN_ICONS } from '../icons/registry'
 import { openHoldDown, type HoldDownForm } from '../design/openHoldDown'
 import { openOperation } from '../design/OpTags'
@@ -70,6 +70,10 @@ function commands(): Item[] {
     ...HOLD_DOWN_LIST.map((e): Item => {
       const Icon = HOLD_DOWN_ICONS[e.id] ?? Route
       return { id: `hd-${e.id}`, label: e.label, group: 'Hold-down', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openHoldDown(e.id as HoldDownForm)) }
+    }),
+    ...JOB_LIST.map((e): Item => {
+      const Icon = HOLD_DOWN_ICONS[e.id] ?? Route
+      return { id: `job-${e.id}`, label: e.label, group: 'Job', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openForm(e.id)) }
     }),
     { id: 'lib-tools', label: 'Tool library', group: 'Workshop', icon: I(Wrench), keywords: 'bits cutters end mill', run: () => ui.openLibrary('tools') },
     { id: 'lib-materials', label: 'Materials', group: 'Workshop', icon: I(Layers), keywords: 'wood mdf plywood feeds', run: () => ui.openLibrary('materials') },

@@ -104,7 +104,7 @@ export function canvasItems(): MenuItem[] {
     { label: 'Snap to grid', checked: ui.snapEnabled, shortcut: shortcutLabel('snap'), onSelect: () => ui.toggleSnap() },
     { label: 'Lock dragging', checked: ui.moveLocked, shortcut: shortcutLabel('lock'), title: 'Parts move only by Shift-drag, arrow keys or typed values', onSelect: () => ui.toggleMoveLock() },
     { kind: 'separator' },
-    { label: 'Hold-down…', icon: <HoldIcon size={14} />, title: 'How the job is held: tabs, holding strips, a double-sided or a tiled job', onSelect: () => openHoldDown() },
+    { label: 'Hold-down…', icon: <HoldIcon size={14} />, title: 'How the parts are held: tabs and holding strips', onSelect: () => openHoldDown() },
     { label: 'Zoom to fit', icon: <Maximize size={14} />, onSelect: () => useCanvasStore.getState().requestFit() },
   ]
 }

@@ -1,9 +1,10 @@
 // THE PICKERS the tool rail opens in the inspector, as Shapes opens the shape picker:
 //   Add toolpath — the ten CAM operations
 //   Path tools   — the nine edits that make or change paths (Boolean, Offset, Corners…)
-//   Hold-down    — how the parts are held while they are cut: tabs, holding strips, and the
-//                  double-sided and tiled jobs, which are job setup rather than operations;
-//                  with the list of parts a cut sets free and what holds each (HoldDown.tsx)
+//   Hold-down    — how the parts are held while they are cut: tabs and holding strips, with
+//                  the list of parts a cut sets free and what holds each (HoldDown.tsx)
+// and, for the tool list only, the JOB: the double-sided and tiled jobs, which are job setup
+// rather than operations or holding (design/ToolRail).
 // A tile per entry, all in view (none behind a More, which testers did not think to open),
 // with its name under the icon. A tile opens its form in the picker's place, and the form's
 // header leads back here. A tile that cannot work on the current selection is dimmed and
@@ -51,6 +52,10 @@ const PATH_TOOLS: Entry[] = [
 const HOLD_DOWN: Entry[] = [
   { id: 'tabs', label: 'Tabs', desc: 'Small bridges on a part\'s outline that keep it attached to the stock', help: 'tabs' },
   { id: 'bridges', label: 'Holding Strips', tile: 'Strips', desc: 'Strips joining the parts of a tight nest to each other and the sheet', help: 'strips' },
+]
+
+// How the job is laid out on the machine: the ids are the forms they open.
+const JOB: Entry[] = [
   { id: 'doublesided', label: 'Double-Sided', tile: 'Two-Sided', desc: 'Cut both faces of a board, flipped on dowels', help: 'doublesided' },
   { id: 'tiling', label: 'Tiling', desc: 'A board longer than the machine, cut in tiles', help: 'tiling' },
 ]
@@ -61,8 +66,7 @@ export const ADD_TOOLPATHS: [string, string][] = TOOLPATHS.map((e) => [e.id, e.l
 export const PATH_TOOL_LIST: readonly Entry[] = PATH_TOOLS
 export const TOOLPATH_LIST: readonly Entry[] = TOOLPATHS
 export const HOLD_DOWN_LIST: readonly Entry[] = HOLD_DOWN
-/** The forms Hold-down opens (the Tabs form for both tabs and strips). */
-export const HOLD_DOWN_FORMS: readonly string[] = ['tabs', 'doublesided', 'tiling']
+export const JOB_LIST: readonly Entry[] = JOB
 
 /**
  * Why an entry cannot work on this selection, or null when it can. Only what is sure: an area

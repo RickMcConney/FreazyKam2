@@ -51,7 +51,7 @@ Every job is a matter of picking something from the rail:
   under the selection (**Add toolpath**).
 - **Paths** opens the path tools, which change geometry rather than cut it: Boolean,
   Weld, Offset, Pattern, Nest, Corners, Along, Trace, Duplicate.
-- **Hold** opens hold-down: Tabs, Strips, Two-Sided and Tiling.
+- **Hold-down** holds Tabs and Holding Strips; **Job** holds Double-Sided and Tiling.
 
 Each opens its choices in a window beside the button, over the canvas; a click anywhere
 else puts it away. **Clicking a choice opens that tool's form in the right panel.** Fill it in, press the
