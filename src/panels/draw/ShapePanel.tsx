@@ -21,6 +21,7 @@ import { trackDims, BRIO } from '../../shapes/trackGenerator'
 import { BOARD_EDGE_LABEL, BOARD_HANDLE_LABELS, BOARD_HANDLE_HAS_INSET, BOARD_HANDLE_DEFAULTS } from '../../shapes/cuttingBoardGenerator'
 import { loadFont, isFontLoaded, SINGLE_LINE_FONT_FAMILY } from '../../shapes/textGenerator'
 import { PATH_COLOR } from '../../colors'
+import { LinearIcon, BezierIcon, CatmullRomIcon, SplineIcon, ArcIcon } from './penCurveIcons'
 import { helpAttr } from '../../help/helpTopics'
 import { NumericInput } from '../../components/NumericInput'
 import FontSelect from '../../components/FontSelect'
@@ -954,21 +955,17 @@ export default function ShapePanel({ fill = false, palette = true, card = false 
       {activeTool === 'pen' && (
         <div className="space-y-1.5 pt-0.5">
           <p className="text-label text-secondary font-medium">Curve type</p>
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-5 gap-1.5">
             {([
-              ['linear',       'Linear' ],
-              ['bezier',       'Bezier' ],
-              ['catmull-rom',  'C-Rom'  ],
-              ['cubic-spline', 'Spline' ],
-              ['arc-fit',      'Arc'    ],
-            ] as const).map(([type, label]) => (
-              <button
-                key={type}
-                onClick={() => setPenCurveType(type)}
-                className={toolBtnCls(penCurveType === type)}
-              >
-                <span className="text-label">{label}</span>
-              </button>
+              ['linear',       'Linear', LinearIcon,     'Straight lines from point to point'],
+              ['bezier',       'Bezier', BezierIcon,     'Curves with handles: drag as you click to shape them'],
+              ['catmull-rom',  'C-Rom',  CatmullRomIcon, 'Catmull-Rom: a smooth curve through every point'],
+              ['cubic-spline', 'Spline', SplineIcon,     'Cubic spline: the roundest curve through every point'],
+              ['arc-fit',      'Arc',    ArcIcon,        'Circular arcs fitted through the points'],
+            ] as const).map(([type, label, Icon, desc]) => (
+              <PickerTile key={type} onClick={() => setPenCurveType(type)} title={`${label}: ${desc}`}
+                aria-pressed={penCurveType === type}
+                icon={<Icon />} color={PATH_COLOR} label={label} active={penCurveType === type} />
             ))}
           </div>
           <p className="text-label text-secondary">Shift-click: straight segment</p>
