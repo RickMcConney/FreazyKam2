@@ -13,6 +13,7 @@ import { opSummary, orderChecks, toolChangeHow, type ProgramCtx } from '../desig
 import { OpGlyph } from '../icons/registry'
 import { Menu, cx } from '../ui'
 import { helpAttr } from '../help/helpTopics'
+import { SectionHeader } from '../design/SectionHeader'
 import { ADD_TOOLPATHS } from '../design/AddToolpaths'
 import { useToolpathStore, batchOf, pathIdsOf, nothingToCut, GCODE_IMPORT_TOOL_ID, type AnyOperation } from '../store/toolpathStore'
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
@@ -656,32 +657,25 @@ export default function ToolpathsPanel({ open = true, onToggle }: { open?: boole
 function ProgramHeader({ ops, tools, stale = 0, totalS = 0, open, onToggle }: {
   ops: number; tools: number; stale?: number; totalS?: number; open: boolean; onToggle?: () => void
 }) {
-  const Chevron = open ? ChevronDown : ChevronRight
   return (
-    <div className="h-9 flex items-center gap-1.5 pl-2 pr-2 pt-1 flex-shrink-0 border-t border-subtle" {...helpAttr('toolpaths-list')}>
-      <button type="button" onClick={onToggle} aria-expanded={open}
-        title={open ? 'Fold the program' : 'Unfold the program'}
-        className="flex items-center gap-1 min-w-0 h-6 pl-1 pr-1.5 rounded-[5px] hover:bg-hover">
-        <Chevron size={14} className="text-icon flex-shrink-0" />
-        <span className="text-section uppercase text-tertiary">Program</span>
-      </button>
-      <span className="text-[11px] text-tertiary truncate">
+    <SectionHeader label="Program" open={open} onToggle={() => onToggle?.()} {...helpAttr('toolpaths-list')}
+      meta={<>
         {ops} op{ops === 1 ? '' : 's'} · {tools} tool{tools === 1 ? '' : 's'}
-        {stale > 0 && <span className="ml-1 text-warn" title={`${stale} operation${stale === 1 ? '' : 's'} need regenerating`}>· {stale} out of date</span>}
-      </span>
-      <span className="flex-1" />
-      {ops > 0 && <>
+        {stale > 0 && <span className="text-warn" title={`${stale} operation${stale === 1 ? '' : 's'} need regenerating`}> · {stale} out of date</span>}
+      </>}
+      trailing={totalS > 0 && (
+        <span className="flex items-center gap-1.5 mr-1 text-secondary" title="Estimated total">
+          <Timer size={14} className="text-icon" />
+          <span className="font-mono text-[11px] tabular">{fmtMinSec(totalS)}</span>
+        </span>
+      )}
+      actions={ops > 0 && (
         <button type="button" onClick={() => regenerateAll()} title="Regenerate every toolpath from its current settings"
           aria-label="Regenerate all"
-          className="w-6 h-6 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong">
+          className="w-7 h-7 flex items-center justify-center rounded-md text-icon hover:bg-hover hover:text-icon-strong">
           <RefreshCw size={14} />
         </button>
-        {totalS > 0 && <>
-          <Timer size={16} className="text-icon" />
-          <span className="font-mono text-[11px] text-secondary tabular">{fmtMinSec(totalS)}</span>
-        </>}
-      </>}
-    </div>
+      )} />
   )
 }
 
@@ -716,7 +710,7 @@ function ProgramSummary({ cutS, rapidS, totalS, toolChanges, manual }: {
   cutS: number; rapidS: number; totalS: number; toolChanges: number; manual: boolean
 }) {
   return (
-    <div className="flex-shrink-0 border-t border-subtle px-4 py-2 flex items-center gap-3 text-[11px] text-tertiary"
+    <div className="flex-shrink-0 border-t border-subtle px-3 py-2 flex items-center gap-3 text-[11px] text-tertiary"
       title="Timed by the machine's planner (Machine Motion settings); no time for tool changes">
       <span className="flex-1 min-w-0 truncate">
         Cutting <span className="font-mono tabular text-secondary">{fmtMinSec(cutS)}</span>

@@ -362,11 +362,11 @@ export default function PathsPanel({ embedded = false }: { embedded?: boolean })
           Nothing drawn yet. Draw with the tools on the left, or import a file.
         </div>
       ) : sheets.length <= 1 ? (
-        <ul className="px-2 pb-2 space-y-0.5" onMouseLeave={() => hover([])}>
+        <ul className={embedded ? 'space-y-0.5' : 'px-2 pb-2 space-y-0.5'} onMouseLeave={() => hover([])}>
           <PathTree paths={paths} openSource={openSource} toggleSource={toggleSource} />
         </ul>
       ) : (
-        <ul className="px-2 pb-2 space-y-1" onMouseLeave={() => hover([])}>
+        <ul className={embedded ? 'space-y-1' : 'px-2 pb-2 space-y-1'} onMouseLeave={() => hover([])}>
           {sheets.map((g) => {
             const name = g.k >= 0 ? sheetName(g.cell, g.k, doubleSided) : 'Hidden, off the sheets'
             const open = !folded.has(g.key)

@@ -5,7 +5,7 @@
 // reorder, hide, delete, group by tool, the order checks and the times; there is no separate
 // Toolpaths step any more. Objects and Program each fold by their header.
 import { useMemo } from 'react'
-import { Plus, SlidersHorizontal, ChevronDown, ChevronRight, Type, PenTool, Shapes, Settings2, Upload, ClipboardList } from 'lucide-react'
+import { Plus, SlidersHorizontal, X, Type, PenTool, Shapes, Settings2, Upload, ClipboardList } from 'lucide-react'
 import { useWorkpieceStore, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -17,7 +17,8 @@ import PathsPanel from '../panels/PathsPanel'
 import ToolpathsPanel from '../panels/ToolpathsPanel'
 import { buildChips, activateChip, chipDeleter, type ObjectChip } from '../panels/TimelinePanel'
 import { usePreflight } from './usePreflight'
-import { Menu, cx } from '../ui'
+import { IconButton, Menu, cx } from '../ui'
+import { SectionHeader } from './SectionHeader'
 import { helpAttr } from '../help/helpTopics'
 import { StockSettings, JobSettings } from '../panels/WorkpiecePanel'
 import { openJob } from './openJob'
@@ -77,7 +78,7 @@ function JobCard() {
   const tabbed = useTabStore((s) => s.tabs.length > 0)
   const held = [tabbed && 'tabs', wp.bridges && 'strips', wp.doubleSided && 'two-sided', wp.tiling && 'tiled'].filter(Boolean).join(', ')
   return (
-    <div className="px-3 pb-2" {...helpAttr('job')}>
+    <div className="px-3 pb-3" {...helpAttr('job')}>
       <button type="button" onClick={openJob} title="The job: safe height, Auto Feeds and hold-down"
         className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg bg-raised border border-subtle hover:border-default text-left">
         <ClipboardList size={16} className="text-icon flex-shrink-0" />
@@ -149,22 +150,12 @@ function Objects({ programOpen }: { programOpen: boolean }) {
   const count = usePathsStore((s) => s.paths.length)
   const extras = useExtraChips()
   const open = useUIStore((s) => s.objectsOpen)
-  const Chevron = open ? ChevronDown : ChevronRight
   return (
     <>
-      <div className="h-8 flex items-center gap-1.5 pl-2 pr-2 flex-shrink-0">
-        <button type="button" onClick={() => useUIStore.getState().setObjectsOpen(!open)} aria-expanded={open}
-          title={open ? 'Fold the objects' : 'Unfold the objects'}
-          className="flex items-center gap-1 h-6 pl-1 pr-1.5 rounded-[5px] hover:bg-hover">
-          <Chevron size={14} className="text-icon flex-shrink-0" />
-          <span className="text-section uppercase text-tertiary">Objects</span>
-        </button>
-        <span className="font-mono text-[11px] text-tertiary">{count}</span>
-        <span className="flex-1" />
-        <AddMenu />
-      </div>
+      <SectionHeader label="Objects" meta={count} open={open}
+        onToggle={() => useUIStore.getState().setObjectsOpen(!open)} actions={<AddMenu />} />
       {/* With the program open below, the objects take up to 40% and scroll; alone, all of it. */}
-      {open && <div className={cx('overflow-y-auto px-1.5 pb-2', programOpen ? 'flex-initial min-h-[64px] max-h-[40%]' : 'flex-1 min-h-0')}>
+      {open && <div className={cx('overflow-y-auto px-3 pb-3', programOpen ? 'flex-initial min-h-[64px] max-h-[40%]' : 'flex-1 min-h-0')}>
         {extras.map((c) => <ExtraRow key={c.key} chip={c} />)}
         <PathsPanel embedded />
       </div>}
@@ -192,7 +183,7 @@ function PreflightLine() {
         : pre.warnings === 0 ? ['bg-ok', 'Preflight passed']
           : ['bg-warn', `${pre.warnings} warning${pre.warnings === 1 ? '' : 's'}`]
   return (
-    <div className="h-10 flex items-center gap-2 px-4 border-t border-subtle flex-shrink-0">
+    <div className="h-10 flex items-center gap-2 px-3 border-t border-subtle flex-shrink-0">
       <button type="button" disabled={pre.state === 'empty'} onClick={() => useUIStore.getState().setExportOpen(true)}
         title="Open the export check" className="flex items-center gap-2 min-w-0 disabled:cursor-default">
         <span className={cx('w-2 h-2 rounded-full flex-shrink-0', dot)} />
@@ -213,13 +204,17 @@ function PreflightLine() {
 function Selection() {
   const selCount = usePathsStore((s) => s.selectedIds.length)
   const first = usePathsStore((s) => (s.selectedIds.length ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
+  const open = useUIStore((s) => s.propertiesOpen)
   if (selCount === 0) return null
+  // The name once, after the label; its kind only where the name does not already say it.
+  const name = selCount === 1 ? first?.name ?? '' : `${selCount} objects`
+  const kind = selCount === 1 && first ? pathVisual(first).label : ''
   return (
-    <div className="flex-initial min-h-[120px] max-h-[55%] flex flex-col border-b border-subtle" aria-label="Properties">
-      <PanelHeader title={selCount === 1 ? first?.name ?? '' : `${selCount} objects`}
-        subtitle={selCount === 1 && first ? `${pathVisual(first).label} · Properties` : 'Properties'}
-        onClose={() => usePathsStore.getState().selectPath(null)} />
-      <div className="min-h-0 overflow-y-auto" {...helpAttr('properties')}><PropertiesPanel /></div>
+    <div className={cx('flex flex-col', open && 'flex-initial min-h-[120px] max-h-[55%]')} aria-label="Properties">
+      <SectionHeader label="Properties" open={open} onToggle={() => useUIStore.getState().setPropertiesOpen(!open)}
+        meta={<><span className="text-primary">{name}</span>{kind && kind !== name && <span> · {kind}</span>}</>}
+        actions={<IconButton label="Deselect (Esc)" size={28} onClick={() => usePathsStore.getState().selectPath(null)}><X size={16} /></IconButton>} />
+      {open && <div className="min-h-0 overflow-y-auto flex flex-col" {...helpAttr('properties')}><PropertiesPanel /></div>}
     </div>
   )
 }

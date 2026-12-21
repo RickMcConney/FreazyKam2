@@ -222,6 +222,8 @@ interface UIState {
   // An open Program also brings its canvas bars (the toolpath filters and the cut order).
   objectsOpen: boolean
   programOpen: boolean
+  propertiesOpen: boolean
+  setPropertiesOpen: (open: boolean) => void
   setObjectsOpen: (open: boolean) => void
   setProgramOpen: (open: boolean) => void
   // Which list the sidebar's Paths tab shows: the document's paths, or the program —
@@ -435,6 +437,7 @@ export const useUIStore = create<UIState>()(
   timelineOpen: true,
   objectsOpen: true,
   programOpen: true,
+  propertiesOpen: true,
   pathsView: 'paths' as const,
   requestEditOpId: null,
   hoverOpIds: [],
@@ -515,6 +518,7 @@ export const useUIStore = create<UIState>()(
   setTracePreview: (preview) => set({ tracePreview: preview }),
   setTimelineOpen: (open) => set({ timelineOpen: open }),
   setObjectsOpen: (open) => set({ objectsOpen: open }),
+  setPropertiesOpen: (open) => set({ propertiesOpen: open }),
   setProgramOpen: (open) => set({ programOpen: open }),
   setPathsView: (v) => set({ pathsView: v }),
   setRequestEditOpId: (id) => set({ requestEditOpId: id }),
@@ -579,7 +583,7 @@ export const useUIStore = create<UIState>()(
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked }),
     }
   )
 )

@@ -115,7 +115,7 @@ function RawField({ label, value, onChange, suffix, step = 0.01, min, max }: {
 // from nothing.
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-label font-semibold text-secondary uppercase tracking-wider mt-2 mb-1">
+    <p className="text-[11px] font-medium text-tertiary uppercase tracking-wider mt-4 mb-2 first:mt-1">
       {children}
     </p>
   )
@@ -1231,10 +1231,10 @@ export default function PropertiesPanel() {
     // (`min-h-0 overflow-y-auto`). Its top edge is then fixed by whatever sits
     // above, which does not move, and a warning grows into the space below.
     <div className={[
-      'px-3 py-2 flex-1 min-h-0 overflow-y-auto transition-shadow duration-300',
+      'px-3 pt-1 pb-4 flex-1 min-h-0 overflow-y-auto transition-shadow duration-300',
       flashing ? 'ring-2 ring-inset ring-tint-select-fg' : '',
     ].join(' ')}>
-      {/* The name is in the inspector's header (design/Inspector). */}
+      {/* The name is in the Properties section's header (design/LeftPanel). */}
       <DuplicateLink selected={selectedPaths} />
 
       {/* ONE PANEL, TWO SECTIONS: what the thing IS, then where it SITS.

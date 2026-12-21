@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { RotateCw, RulerDimensionLine, Trash2 } from 'lucide-react'
+import { RotateCw, Trash2 } from 'lucide-react'
 import { usePathsStore, useSelectedPathsInOrder, type ImportedPath } from '../store/pathsStore'
 import { useConstraintsStore } from '../store/constraintsStore'
 import {
@@ -297,10 +297,9 @@ export default function ConstraintsSection() {
   const mineBad = mine.filter((c) => badIds.has(c.id)).length
 
   return (
-    <div className="mt-2">
-      <p className="text-label font-semibold text-secondary uppercase tracking-wider mb-1 flex items-center gap-1">
-        <RulerDimensionLine size={14} /> Constraints
-      </p>
+    <div className="mt-4">
+      {/* The same small heading as Properties' Shape and Transform, whose section this is. */}
+      <p className="text-[11px] font-medium text-tertiary uppercase tracking-wider mb-2">Constraints</p>
 
       {/* THE TOOL IS THE WAY IN. Building a constraint here meant picking two
           shapes, then a mode, then two anchors from dropdowns, then typing —
