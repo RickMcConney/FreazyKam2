@@ -584,7 +584,7 @@ export default function ToolpathsPanel() {
                 setConfirmRun(null)
                 useToolpathStore.getState().deleteOperations(runIds)
               }}
-              className={confirmRun === confirmKey ? '!flex text-white bg-danger' : 'hidden group-hover/run:flex hover:text-danger'}>
+              className={confirmRun === confirmKey ? '!flex text-on-inverse bg-danger' : 'hidden group-hover/run:flex hover:text-danger'}>
               <Trash2 size={15} />
             </RowButton>}
             {runTimeS > 0 && (

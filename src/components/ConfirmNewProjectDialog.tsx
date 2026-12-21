@@ -70,7 +70,7 @@ export default function ConfirmNewProjectDialog() {
           </button>
           <button
             onClick={() => newProject()}
-            className="px-3 py-1.5 text-body rounded bg-danger hover:bg-danger text-white transition-colors"
+            className="px-3 py-1.5 text-body rounded bg-danger hover:bg-danger text-on-inverse transition-colors"
           >
             Discard and Start New
           </button>

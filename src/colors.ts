@@ -64,8 +64,9 @@ export const ORIGINAL_COLOR = '#22c55e'  // green-500
 // PATH_COLOR and their chips no tint — which is why they have no entry here.
 //
 // The types the design names (op/* tokens) take their colours from tokens.ts in both themes;
-// the others keep their own hue and go one Tailwind step darker in the light theme.
-// tokens.test.ts checks that the two tables agree with the tokens.
+// the others keep their own hue and go darker in the light theme, far enough to stand out
+// 3:1 from the light canvas and the stock on it (WCAG 1.4.11, as the op/* tokens do).
+// tokens.test.ts checks that the two tables agree with the tokens, and the 3:1.
 const opTok = (theme: Theme) => ({
   profile: COLOR_TOKENS[theme]['op/profile'],
   pocket:  COLOR_TOKENS[theme]['op/pocket'],
@@ -90,8 +91,8 @@ export const OP_TYPE_COLORS: Record<string, string> = {
 export const OP_TYPE_COLORS_LIGHT: Record<string, string> = {
   ...opTok('light'),
   photovcarve: '#ec4899', // pink-500
-  profile3d:  '#10b981', // emerald-500
-  trochoidal: '#f97316', // orange-500
+  profile3d:  '#059669', // emerald-600
+  trochoidal: '#ea580c', // orange-600
   fluting:  '#e11d48',  // rose-600
   doublesided: '#b45309', // amber-700
   tiling:   '#0284c7',  // sky-600

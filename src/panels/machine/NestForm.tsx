@@ -356,7 +356,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
             </span>
           </div>
           <button onClick={() => cancelWork(NEST_JOB)} title="Stop this nest — nothing in the drawing moves"
-            className="shrink-0 px-2.5 py-1.5 rounded text-body font-medium bg-danger hover:bg-danger text-white transition-colors flex items-center gap-1.5">
+            className="shrink-0 px-2.5 py-1.5 rounded text-body font-medium bg-danger hover:bg-danger text-on-inverse transition-colors flex items-center gap-1.5">
             <Square size={ICON.sm} className="fill-current" />Stop
           </button>
         </div>

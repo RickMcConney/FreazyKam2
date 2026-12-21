@@ -128,7 +128,7 @@ function ProbeZBar({ stockBox, view }: { stockBox: StockBox | null; view: { star
               <div className={`absolute inset-x-0 bottom-0 h-2 [clip-path:polygon(0_0,100%_0,50%_100%)] ${touching ? 'bg-ok' : 'bg-info'}`} />
             </div>
             {above && <ChevronUp size={14} className="absolute -top-3.5 left-1/2 -translate-x-1/2" />}
-            <span className={`absolute left-[calc(50%+12px)] -translate-y-1/2 z-10 px-1 rounded text-[10px] leading-tight font-mono tabular-nums pointer-events-none ${touching ? 'bg-ok text-white' : 'bg-info text-white'}`}
+            <span className={`absolute left-[calc(50%+12px)] -translate-y-1/2 z-10 px-1 rounded text-[10px] leading-tight font-mono tabular-nums pointer-events-none ${touching ? 'bg-ok text-on-inverse' : 'bg-info text-on-inverse'}`}
               style={{ top: at(toolZ) }} title="Tool tip, work Z as the probe is setting it">
               {touching ? 'touch' : fmt(toolZ)}
             </span>
