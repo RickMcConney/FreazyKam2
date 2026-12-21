@@ -23,6 +23,10 @@ Click a part in the list to open its tabs (or its strips), with the part selecte
 An onion skin (a cut that stops just short of the bottom) holds the part by itself, so it
 is not listed.
 
+An **inside** profile through the stock frees the piece inside its line: a hole's slug, or a
+part cut to the inside of its line. It is listed once it is 25 mm across or more; a smaller
+slug drops through the hole it leaves.
+
 ## Other ways in
 
 - The **Tabs** line in a Profile form: **Add tabs** or **Edit** opens the Tabs form on the

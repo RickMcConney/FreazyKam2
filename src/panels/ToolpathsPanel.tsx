@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Wrench, Loader2, AlertCircle, Eye, EyeOff, Combine, GripVertical, Trash2, CircleSlash, Route,
   ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, Plus, RefreshCw, CircleCheck, TriangleAlert,
@@ -23,6 +23,7 @@ import { useToolStore, type Tool } from '../store/toolStore'
 import { useUIStore } from '../store/uiStore'
 import { opColor } from '../colors'
 import { toolRuns, startToolOf, groupedByTool, sameOrder, reorderedFor, groupBySheet, type Run, type RunRow } from './operationsOrder'
+import { holdStatus, stripHeldIds } from '../tools/holdStatus'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { fmtDuration } from '../cam/opTime'
 import { useOpRunTimes } from '../design/useOpRunTimes'
@@ -294,9 +295,14 @@ export default function ToolpathsPanel() {
   const doubleSided = useWorkpieceStore((s) => s.doubleSided)
   const { cells, cell: activeCell } = useActiveSheet()
 
+  const bridges = useWorkpieceStore((s) => s.bridges)
+  // What comes loose, by holdStatus — the rule Hold-down and the export preflight use.
+  const loose = useMemo(() => new Set(holdStatus(paths, operations, thicknessMM, tabs, stripHeldIds(bridges))
+    .filter((h) => h.heldBy === 'none').map((h) => h.path.id)), [paths, operations, thicknessMM, tabs, bridges])
   const ctx: ProgramCtx = {
     thicknessMM, units,
     tabsOn: (id) => tabs.reduce((n, t) => n + (t.pathId === id ? 1 : 0), 0),
+    loose: (id) => loose.has(id),
   }
   const hueOf = toolHues(operations)
   const listRef = useRef<HTMLDivElement>(null)

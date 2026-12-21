@@ -45,6 +45,14 @@ describe('cutFreeIds — the paths a visible cut goes right through the stock ro
 })
 
 describe('holdStatus — what holds each part a cut sets free', () => {
+  it('counts the piece an inside cut frees, once it is big enough to be thrown', () => {
+    const inside = [op({ side: 'inside', pathId: 'a', pathIds: ['small'], depthMM: 18 })]
+    const small = path('small', rect(200, 0, 20, 20))
+    expect(holdStatus([a, small], inside, 18, [], new Set()).map((h) => [h.path.id, h.heldBy])).toEqual([['a', 'none']])
+    expect(holdStatus([a], [op({ side: 'inside', pathId: 'a', depthMM: 17 })], 18, [], new Set())).toEqual([])
+    expect(holdStatus([a], inside, 18, [tab('a', 0)], new Set())[0].heldBy).toBe('tabs')
+  })
+
   const ops = [op({ side: 'outside', pathId: 'a', pathIds: ['b', 'c'], sharedLines: true, depthMM: 18 })]
 
   it('says tabs, strips or nothing, in drawing order', () => {

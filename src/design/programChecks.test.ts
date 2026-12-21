@@ -26,6 +26,17 @@ describe('programChecks', () => {
     expect(bad.map((c) => c.level)).toEqual(['warn', 'warn', 'warn', 'warn'])
     expect(bad[2].text).toBe('2 tool changes: the machine pauses twice')
   })
+  it('counts a part held by a holding strip as held, as the preflight does', () => {
+    const strips: ProgramCtx = { ...ctx(), loose: (id) => id !== 'p-a' }
+    expect(orderChecks([profile('a', 3)], strips, 0, 0)[1]).toEqual({ level: 'ok', text: 'Every part cut free is held by tabs or strips' })
+    expect(orderChecks([profile('a', 3)], ctx(), 0, 0)[1].level).toBe('warn')
+  })
+  it('an inside cut through the stock frees the piece inside, so it is checked too', () => {
+    const inside = { ...profile('a', 3), side: 'inside' } as AnyOperation
+    const loose: ProgramCtx = { ...ctx(), loose: () => true }
+    expect(orderChecks([inside], loose, 0, 0)[0]).toEqual({ level: 'warn', text: '1 through-cut frees a part with no tabs or strips — it will come loose' })
+    expect(orderChecks([inside], { ...ctx(), loose: () => false }, 0, 0)[0].level).toBe('ok')
+  })
   it('a hidden operation is not cut, so it cannot run after a through-cut', () => {
     const checks = orderChecks([profile('a', 3), { ...vcarve('v'), visible: false } as AnyOperation], ctx({ 'p-a': 4 }), 0, 0)
     expect(checks[0].level).toBe('ok')
