@@ -211,7 +211,7 @@ export default function SdCardPanel() {
               {!f.isDir && <span className="tabular-nums text-tertiary">{f.size}</span>}
               {!f.isDir && (armed === f.name
                 ? (
-                  <button className="px-1.5 rounded bg-danger text-white" onMouseLeave={() => setArmed(null)}
+                  <button className="px-1.5 rounded bg-danger text-on-inverse" onMouseLeave={() => setArmed(null)}
                     onClick={() => { setArmed(null); void m.sdDelete(f.name) }}>Delete?</button>
                 )
                 : (

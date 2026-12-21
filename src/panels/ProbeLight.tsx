@@ -14,7 +14,7 @@ export default function ProbeLight({ className = '' }: { className?: string }) {
         ? 'The probe input — connect to read it'
         : 'The probe input as the controller reads it. Touch the plate to the bit to test the clip and lead: it should turn green.'}
       className={`w-16 h-16 flex flex-col items-center justify-center gap-1 rounded-xl border-2 text-[11px] font-bold tracking-wider ${lit
-        ? 'bg-ok border-ok text-white shadow-lg shadow-ok/40'
+        ? 'bg-ok border-ok text-on-inverse shadow-lg shadow-ok/40'
         : 'bg-raised border-default text-tertiary'} ${connected ? '' : 'opacity-40'} ${className}`}>
       <span className={`w-6 h-6 rounded-full ${lit ? 'bg-white' : 'bg-hover ring-1 ring-strong'}`} />
       {lit ? 'TOUCH' : 'PROBE'}

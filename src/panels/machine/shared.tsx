@@ -832,7 +832,7 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
       {/* Generating is not disabled-looking: it is the progress, so it stays at full colour. */}
       <div className="flex-1 min-w-0 flex [&>button:disabled]:opacity-100 [&>button:disabled]:cursor-default">{main}</div>
       <button onClick={() => { if (abortGeneration() === 0) useUIStore.getState().showStatus('Generation stopped') }} title="Stop generating — finished toolpaths are kept; the rest are left to regenerate"
-        className="shrink-0 px-2.5 py-1.5 rounded text-body font-medium bg-danger hover:bg-danger text-white transition-colors flex items-center gap-1.5">
+        className="shrink-0 px-2.5 py-1.5 rounded text-body font-medium bg-danger hover:bg-danger text-on-inverse transition-colors flex items-center gap-1.5">
         <Square size={ICON.sm} className="fill-current" />Stop
       </button>
     </div>

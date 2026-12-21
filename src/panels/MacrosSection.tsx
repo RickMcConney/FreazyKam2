@@ -65,7 +65,7 @@ export default function MacrosSection({ sectionCls, headCls }: Props) {
               <Pencil size={ICON.sm} />
             </button>
             {armed === mac.id ? (
-              <button className="px-1.5 h-7 rounded text-xs bg-danger text-white" onMouseLeave={() => setArmed(null)}
+              <button className="px-1.5 h-7 rounded text-xs bg-danger text-on-inverse" onMouseLeave={() => setArmed(null)}
                 onClick={() => { setArmed(null); m.deleteMacro(mac.id) }}>Delete?</button>
             ) : (
               <button className={`${iconBtn} opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-danger`} title="Delete"

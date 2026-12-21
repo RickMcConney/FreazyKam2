@@ -7,6 +7,7 @@ import { useUIStore } from '../../store/uiStore'
 import { backCell, guideTransform, normalizeDoubleSided, pinCentres } from '../../cam/doubleSided'
 import { cellOffset, sameCell, STOCK_CELL } from '../../cam/sheets'
 import { pathCell } from '../useSheets'
+import { OP_TYPE_COLORS_LIGHT } from '../../colors'
 
 /**
  * A DOUBLE-SIDED job's guide (cam/doubleSided): side A drawn faintly onto side B as the
@@ -40,7 +41,7 @@ export const DoubleSidedGuideLayer = memo(function DoubleSidedGuideLayer({ viewp
   if (!ds) return null
 
   const sw = 1 / viewport.scale
-  const axisColor = dark ? '#fbbf24' : '#d97706'
+  const axisColor = dark ? '#fbbf24' : OP_TYPE_COLORS_LIGHT.doublesided
   const g = guideTransform(ds.flip, stock)
   const back = cellOffset(backCell(ds.flip), stock)
   // The flip axis, on each sheet: the centre line the board turns over about.

@@ -223,7 +223,7 @@ function ConstraintRow({ c, paths, units, stock, badIds, focus }: {
           ? 'Not applied — see the status bar. Delete this constraint (the parts stay where they are).'
           : 'Delete this constraint (the parts stay where they are)'}
         onClick={() => deleteConstraints([c.id])}
-        className={['flex-shrink-0 w-4 h-4 flex items-center justify-center rounded hover:text-white hover:bg-danger',
+        className={['flex-shrink-0 w-4 h-4 flex items-center justify-center rounded hover:text-on-inverse hover:bg-danger',
           bad ? 'text-danger' : 'text-tertiary'].join(' ')}
       >
         <Trash2 size={11} />

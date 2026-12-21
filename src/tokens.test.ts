@@ -74,3 +74,48 @@ describe('canvas colours come from the tokens', () => {
     expect(canvasTheme(true).grid.axisMn).toBe(COLOR_TOKENS.dark['canvas/grid-minor'])
   })
 })
+
+// CONTRAST, so a token change cannot quietly make text unreadable (WCAG 2.2 AA): text 4.5:1
+// on the surfaces it sits on, lines and shapes on the canvas 3:1 (1.4.11). Hover rows and
+// disabled or placeholder text are left out: WCAG does not ask it of them.
+describe('contrast', () => {
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const ratio = (a: string, b: string) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x)
+    return (hi + 0.05) / (lo + 0.05)
+  }
+
+  for (const theme of ['dark', 'light'] as const) {
+    const t = COLOR_TOKENS[theme]
+    it(`text is 4.5:1 on the panels in the ${theme} theme`, () => {
+      const text = ['text/primary', 'text/secondary', 'text/tertiary', 'status/danger', 'status/warn',
+        'status/ok', 'status/info', 'tint/ok-text', 'tint/select-fg'] as const
+      for (const fg of text) for (const bg of ['bg/panel', 'bg/raised', 'bg/app'] as const) {
+        expect(ratio(t[fg], t[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+      }
+      expect(ratio(t['text/tertiary'], t['bg/canvas']), 'text/tertiary on bg/canvas').toBeGreaterThanOrEqual(4.5)
+    })
+
+    it(`a tint's text is 4.5:1 on its own background in the ${theme} theme`, () => {
+      for (const [fg, bg] of [['tint/ok-fg', 'tint/ok-bg'], ['tint/ok-text', 'tint/ok-bg'],
+        ['tint/warn-fg', 'tint/warn-bg'], ['tint/select-fg', 'tint/select-bg'],
+        ['tint/vcarve-fg', 'tint/vcarve-bg']] as const) {
+        expect(ratio(t[fg], t[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+
+    it(`toolpaths and canvas lines are 3:1 on the canvas and the stock in the ${theme} theme`, () => {
+      const ops = theme === 'dark' ? OP_TYPE_COLORS : OP_TYPE_COLORS_LIGHT
+      const lines = { ...ops, rapid: t['canvas/rapid'], 'stock edge': t['material/stock-edge'], path: t['op/path'] }
+      for (const [name, c] of Object.entries(lines)) for (const bg of ['bg/canvas', 'material/stock-fill'] as const) {
+        expect(ratio(c, t[bg]), `${name} on ${bg}`).toBeGreaterThanOrEqual(3)
+      }
+    })
+  }
+})
