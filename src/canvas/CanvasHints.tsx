@@ -3,14 +3,32 @@ import { shapeDisplayName, SCALE_LOCKED_SHAPES, type ShapeType } from '../shapes
 import { useUIStore, type RegionPickOp } from '../store/uiStore'
 import type { AnchorCandidate } from '../store/constraints'
 
-/** The pills across the top of the canvas saying what the current mode wants next. */
-/** The region-picking hint's form name and verb, per form that has it on. */
-const REGION_HINT: Record<RegionPickOp, [string, string]> = {
-  pocket: ['Pocket', 'pocket'],
-  vcarve: ['V-Carve', 'carve'],
-  profile: ['Profile', 'profile'],
-  trochoidal: ['Trochoidal', 'cut'],
-  inlay: ['Inlay', 'inlay'],
+/** The hints across the top of the canvas saying what the current mode wants next. */
+/** The region-picking hint's form name, per form that has it on. */
+const REGION_HINT: Record<RegionPickOp, string> = {
+  pocket: 'Pocket', vcarve: 'V-Carve', profile: 'Profile', trochoidal: 'Trochoidal', inlay: 'Inlay',
+}
+
+/** The mode's colour, on its name only: the pill itself stays as quiet as the card beside it. */
+const TONE = {
+  neutral: 'bg-inverse text-on-inverse',
+  amber: 'bg-amber-600 text-white',
+  emerald: 'bg-emerald-700 text-white',
+  violet: 'bg-violet-600 text-white',
+  purple: 'bg-purple-600 text-white',
+} as const
+
+/** One hint: the mode's name as a small coloured label, then its steps, short and dotted
+ *  apart, in the canvas's own small type. Centred in the room right of the card. */
+function Hint({ mode, steps, tone = 'neutral' }: { mode: string; steps: string[]; tone?: keyof typeof TONE }) {
+  return (
+    <div role="status" className="absolute top-[var(--hint-top,76px)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] w-max -translate-x-1/2 flex items-start gap-2 py-1 pl-1 pr-3 rounded-2xl bg-raised/95 border border-default shadow-[0_4px_12px_rgb(0_0_0/0.25)] text-label text-secondary pointer-events-none">
+      <span className={`flex-shrink-0 h-5 px-2 rounded-full flex items-center font-semibold ${TONE[tone]}`}>{mode}</span>
+      <span className="min-w-0 leading-5">
+        {steps.map((t, i) => <span key={i}>{i > 0 && <span className="text-tertiary mx-1.5">·</span>}{t}</span>)}
+      </span>
+    </div>
+  )
 }
 
 export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosing, pickHeld }: {
@@ -46,82 +64,32 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
       '--hint-top': top,
       ...(card ? { '--hint-left': `calc(50% + ${cardRight / 2}px)`, '--hint-max': `calc(100% - ${cardRight + 24}px)` } : {}),
     } as React.CSSProperties}>
-      {/* Linkage arranging indicator */}
-      {clockLinkPathId && (
-        <div className="absolute top-[var(--hint-top,76px)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] -translate-x-1/2 text-center bg-amber-600/90 text-white text-body px-3 py-1 rounded-full pointer-events-none">
-          Drag a joint to fold the train · Shift snaps 15° · the escapement is fixed · Esc to finish
-        </div>
-      )}
+      {clockLinkPathId && <Hint tone="amber" mode="Linkage" steps={['Drag a joint to fold the train', 'Shift snaps 15°', 'the escapement stays put', 'Esc to finish']} />}
 
-      {/* Node edit indicator */}
-      {nodeEditPathId && (
-        <div className="absolute top-[var(--hint-top,76px)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] -translate-x-1/2 text-center bg-emerald-700/90 text-white text-body px-3 py-1 rounded-full pointer-events-none">
-          {connecting
-            ? 'Click any point to connect · Esc to cancel'
-            : hoveredEditNode !== null
-              ? 'Delete key to remove point'
-              : hoverSegIdx !== null
-                ? 'Click to insert point · Delete key to delete segment'
-              : 'Drag points or handles · Shift-click point to toggle curve · Click segment to insert · Esc to finish'}
-        </div>
-      )}
+      {nodeEditPathId && <Hint tone="emerald" mode="Edit points" steps={
+        connecting ? ['Click a point to connect', 'Esc to cancel']
+          : hoveredEditNode !== null ? ['Delete removes this point']
+            : hoverSegIdx !== null ? ['Click to add a point', 'Delete removes the segment']
+              : ['Drag points or handles', 'Shift-click: curve or corner', 'Click a segment to add a point', 'Esc to finish']} />}
 
-      {/* Tool active indicator */}
-      {activeTool === 'drill' && (
-        <div className="absolute top-[var(--hint-top,76px)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] -translate-x-1/2 text-center bg-inverse/90 text-on-inverse text-body px-3 py-1 rounded-full pointer-events-none">
-          Drill Point Mode — click to place points, Esc to exit
-        </div>
-      )}
-      {activeTool === 'pen' && (
-        <div className="absolute top-[var(--hint-top,76px)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] -translate-x-1/2 text-center bg-violet-600/90 text-white text-body px-3 py-1 rounded-full pointer-events-none">
-          {penClosing
-            ? 'Click to close path'
-            : penNodes.length === 0
-              ? penCurveType === 'bezier'
-                ? 'Pen Tool — click for corner, drag to curve'
-                : 'Pen Tool — click to place points'
-              : penCurveType === 'bezier'
-                ? 'Click to add point, drag to curve, Shift for straight segment, click first point to close, Esc to finish'
-                : 'Click to add point, Shift for straight segment, click first point to close, Esc to finish'}
-        </div>
-      )}
-      {/* The Constrain tool is not a shape, and the catch-all below read as one:
-          it announced "Drawing constrain — click to place, drag to size". It says
+      {activeTool === 'drill' && <Hint mode="Drill" steps={['Click to place points', 'Esc to finish']} />}
+      {activeTool === 'pen' && <Hint tone="violet" mode="Pen" steps={
+        penClosing ? ['Click to close the path']
+          : penNodes.length === 0 ? [penCurveType === 'bezier' ? 'Click for a corner, drag for a curve' : 'Click to place points']
+            : [penCurveType === 'bezier' ? 'Click to add, drag to curve' : 'Click to add a point', 'Shift: straight', 'First point closes', 'Esc to finish']} />}
+      {/* The Constrain tool is not a shape, and the catch-all below read as one: it says
           the gesture instead, and the gesture has two halves. */}
-      {activeTool === 'constrain' && (
-        <div className="absolute top-[var(--hint-top,76px)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] -translate-x-1/2 text-center bg-purple-600/90 text-white text-body px-3 py-1 rounded-full pointer-events-none">
-          {pickHeld
-            ? 'Now a point on another part or a stock edge — or press on it and drag the part into place · Esc to cancel'
-            : 'Constrain — click a corner, edge or centre on one part, then a point on another part or a stock edge, and drag to set the dimension · Esc to exit'}
-        </div>
-      )}
-      {activeTool === 'region' && (
-        <div className="absolute top-[var(--hint-top,76px)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] -translate-x-1/2 text-center bg-inverse/90 text-on-inverse text-body px-3 py-1 rounded-full pointer-events-none">
-          {REGION_HINT[regionPickOp ?? 'pocket'][0]} — click a path to select it, or click inside any area the lines enclose to {REGION_HINT[regionPickOp ?? 'pocket'][1]} that area · Shift to add
-        </div>
-      )}
-      {activeTool === 'measure' && (
-        <div className="absolute top-[var(--hint-top,76px)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] -translate-x-1/2 text-center bg-inverse/90 text-on-inverse text-body px-3 py-1 rounded-full pointer-events-none">
-          Measure — click two points · Shift for 15° steps · Esc to clear, Esc again to leave
-        </div>
-      )}
-      {activeTool === 'stamp' && (
-        <div className="absolute top-[var(--hint-top,76px)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] -translate-x-1/2 text-center bg-inverse/90 text-on-inverse text-body px-3 py-1 rounded-full pointer-events-none">
-          Duplicate — click to place copies · Esc to finish
-        </div>
-      )}
-      {!cardShown && activeTool !== 'select' && activeTool !== 'drill' && activeTool !== 'pen' && activeTool !== 'constrain' && activeTool !== 'region' && activeTool !== 'measure' && activeTool !== 'stamp' && (
-        <div className="absolute top-[var(--hint-top,76px)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] -translate-x-1/2 text-center bg-inverse/90 text-on-inverse text-body px-3 py-1 rounded-full pointer-events-none">
-          Drawing {shapeDisplayName(activeTool as ShapeType)} — {SCALE_LOCKED_SHAPES.has(activeTool as ShapeType)
-            ? 'click to place at its designed size, as many as you like · Esc to finish'
-            : `click to place, drag to size${shapeFromCenterPref ? ' from the centre' : ''} · Esc to finish`}
-        </div>
-      )}
-      {cornerPickPathId && !nodeEditPathId && (
-        <div className="absolute top-[var(--hint-top,76px)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] -translate-x-1/2 text-center bg-amber-600/90 text-white text-body px-3 py-1 rounded-full pointer-events-none">
-          Corner Treatment — click corner markers to pick corners, none picked = all
-        </div>
-      )}
+      {activeTool === 'constrain' && <Hint tone="purple" mode="Constrain" steps={
+        pickHeld ? ['Now a point on another part or a stock edge', 'or drag the part into place', 'Esc to cancel']
+          : ['Click a corner, edge or centre', 'then one on another part or a stock edge', 'Esc to exit']} />}
+      {activeTool === 'region' && <Hint mode={REGION_HINT[regionPickOp ?? 'pocket']} steps={['Click a path, or inside an area the lines close', 'Shift adds']} />}
+      {activeTool === 'measure' && <Hint mode="Measure" steps={['Click two points', 'Shift: 15° steps', 'Esc clears, again leaves']} />}
+      {activeTool === 'stamp' && <Hint mode="Duplicate" steps={['Click to place copies', 'Esc to finish']} />}
+      {!cardShown && activeTool !== 'select' && activeTool !== 'drill' && activeTool !== 'pen' && activeTool !== 'constrain' && activeTool !== 'region' && activeTool !== 'measure' && activeTool !== 'stamp' &&
+        <Hint mode={shapeDisplayName(activeTool as ShapeType)} steps={SCALE_LOCKED_SHAPES.has(activeTool as ShapeType)
+          ? ['Click to place at its designed size', 'Esc to finish']
+          : [`Click to place, drag to size${shapeFromCenterPref ? ' from the centre' : ''}`, 'Esc to finish']} />}
+      {cornerPickPathId && !nodeEditPathId && <Hint tone="amber" mode="Corners" steps={['Click the markers to pick corners', 'none picked means all']} />}
       {/* Select mode's hint is the status bar's (StatusBar modeHint), as the design has it:
           a pill over the drawing for the commonest mode covered the parts being moved. */}
     </div>
