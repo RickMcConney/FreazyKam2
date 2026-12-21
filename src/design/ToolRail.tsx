@@ -236,14 +236,17 @@ export default function ToolRail() {
           const open = openGroup === g.key
           const lit = !!g.flyout && flyout === g.flyout
           return (
-            <div key={g.key} className={cx('flex flex-col flex-shrink-0', collapsed && 'items-center w-full', open && 'mb-1')}>
+            // Folded to icons, the open group is a tray: its icon and its rows on one raised block,
+            // so where it starts and ends shows without a line.
+            <div key={g.key} className={cx('flex flex-col flex-shrink-0', open && 'mb-1',
+              collapsed && 'items-center', collapsed && open && 'w-10 my-0.5 py-0.5 rounded-lg bg-raised border border-subtle')}>
               {collapsed ? (
                 // Folded to icons: each group is its icon, which opens it (and folds the
                 // open one); the open group's rows follow it.
                 <button type="button" data-rail={g.flyout} aria-label={open ? `Fold ${g.label}` : `Show ${g.label}`} aria-expanded={open}
                   onClick={() => { hideTip(); ui().toggleRailGroup(g.key) }}
                   onMouseEnter={showTip(g.label)} onMouseLeave={hideTip}
-                  className={cx('w-9 h-8 flex items-center justify-center rounded-md text-primary hover:bg-hover', (open || lit) && 'bg-hover')}
+                  className={cx('w-9 h-8 flex items-center justify-center rounded-md text-primary hover:bg-hover', lit && 'bg-hover')}
                   style={g.color ? { color: g.color } : undefined}>
                   <g.Icon size={16} />
                 </button>
@@ -256,11 +259,10 @@ export default function ToolRail() {
                   <span className="truncate">{g.label}</span>
                 </button>
               )}
-              {/* The open group's rows: set in under the header; folded to icons, a rule closes them. */}
+              {/* The open group's rows: set in under the header (folded to icons, in the tray). */}
               {open && (
                 <div className={cx('flex flex-col', collapsed ? 'items-center' : 'pl-3')}>
                   {g.rows.map(row)}
-                  {collapsed && <span className="w-6 h-px bg-default mt-1" />}
                 </div>
               )}
             </div>
