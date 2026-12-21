@@ -4,7 +4,7 @@
 
 | Area | Where | Holds |
 |---|---|---|
-| **Top bar** | Top | File and Workshop menus, the project name, the three steps, Undo, Redo, mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
+| **Top bar** | Top | File and Workshop menus, the project name, the three steps, Undo, Redo, **Search** (Ctrl+K), mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
 | **Tool rail** | Far left | The drawing, path, toolpath and hold-down tools, and **Import**. Shapes, Parts, Paths, Toolpath and Hold open their choices in a window beside the button |
 | **Canvas** | Middle | Your drawing and toolpaths; a card top left with a drawing tool's settings (the next shape, the next text, the pen's curve) or, when something is selected, its **Properties** (fold it with its chevron, close it with × or Esc); a right click opens a menu for the part under the pointer or for the canvas (rows in Objects and Program have one too); with the **Program** open, a **View** button in the bar top left (which operations, rapids, tool width, direction) and the cut order as a slim strip along the bottom |
 | **Right panel** | Right | The **Stock** and **Job** cards, **Objects** and the **Program** (each folding by its header). A form, Constrain, the clock, Stock or Job opens in its place, with the way back in its header |

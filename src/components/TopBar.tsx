@@ -4,7 +4,7 @@
 // moved to the canvas, measure to the tool rail.
 import { useEffect, useRef, useState } from 'react'
 import {
-  ChevronDown, PenTool, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download,
+  ChevronDown, PenTool, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download, Search,
   FilePlus, FolderOpen, Save, Upload, Share, Pencil, Plug, Wrench, FileCode2, Check, Gauge,
   Layers,
 } from 'lucide-react'
@@ -20,6 +20,7 @@ import { triggerProjectSave, triggerGcodeExport, triggerGcodeExportSplit } from 
 import { buildExportPreflight, type ExportPreflight } from '../cam/exportPreflight'
 import { importFile } from '../io/importFile'
 import { openProjectFile, requestNewProject } from '../io/projectLoad'
+import { openPalette } from './CommandPalette'
 import { goSimulate } from '../sim/startSimulation'
 import ExportPreflightDialog, { ExportPreflightChecking } from './ExportPreflightDialog'
 import DxfUnitsDialog from './DxfUnitsDialog'
@@ -241,6 +242,7 @@ export default function TopBar() {
         <IconButton label={`Redo (${shortcutLabel('redo')})`} {...helpAttr('undo-redo')} size={28}
           onClick={localRedo ? nodeEditRedo! : mainRedo} disabled={!localRedo && !canRedo}><Redo2 size={16} /></IconButton>
         <Divider vertical className="mx-1.5" />
+        <IconButton label={`Search commands, objects, operations and tools (${shortcutLabel('palette')})`} size={28} onClick={openPalette}><Search size={16} /></IconButton>
         <Units />
         <McpButton onClick={() => setMcpOpen(true)} />
         <IconButton label={darkMode ? 'Light theme' : 'Dark theme'} {...helpAttr('theme')} size={28} onClick={toggleDarkMode}>

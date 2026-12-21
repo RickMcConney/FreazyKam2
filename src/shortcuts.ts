@@ -27,6 +27,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'open', keys: ['o'], mod: true, where: 'anywhere', label: 'Open project', group: 'File' },
   { id: 'save', keys: ['s'], mod: true, where: 'anywhere', label: 'Save project', group: 'File' },
 
+  { id: 'palette', keys: ['k'], mod: true, where: 'anywhere', label: 'Search commands, objects, operations and tools', group: 'File' },
   { id: 'undo', keys: ['z'], mod: true, where: 'anywhere', label: 'Undo', group: 'Edit' },
   { id: 'redo', keys: ['y'], mod: true, where: 'anywhere', label: 'Redo', group: 'Edit' },
   { id: 'redo-alt', keys: ['z'], mod: true, shift: true, where: 'anywhere', label: 'Redo', group: 'Edit' },
