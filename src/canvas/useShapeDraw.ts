@@ -145,8 +145,10 @@ export function useShapeDraw(g: Gesture, viewportRef: { current: Viewport }) {
         ? shapeParamsFromDrag(shapeType, m.startCNC, m.currentCNC, shapeToolConfig, shapeFromCenter)
         : shapeParamsFromConfig(shapeType, at.x, at.y, shapeToolConfig)
 
-      placeShape(params, { fromCenter: shapeFromCenter })
+      const made = placeShape(params, { fromCenter: shapeFromCenter })
       useUIStore.getState().setActiveTool('select')
+      // Its Properties stay on the left, in the card the tool's settings were in.
+      useUIStore.getState().setFreshIds(made)
     }
   }, [endGesture])
 

@@ -176,6 +176,15 @@ interface UIState {
   setPickerPanel: (p: PickerPanel | null) => void
   /** The picker the open form was chosen from, for its header's way back. */
   formOrigin: PickerPanel | null
+  /** Which side the open form shows on: where it was started. Something new chosen in the
+   *  tool list (or its flyout) opens on the left, in the canvas card beside it; an existing
+   *  operation or path opened for editing, and anything else, on the right. */
+  formSide: 'left' | 'right'
+  /** The paths just made with a drawing tool: while they are the selection their Properties
+   *  stay in the canvas card on the left, where the tool was; any other selection has them on
+   *  the right. Cleared as soon as the selection changes (design/CanvasCard). */
+  freshIds: string[] | null
+  setFreshIds: (ids: string[] | null) => void
   /** The open form has been typed in or toggled since it opened or last applied: putting it
    *  away for something else asks first (formMayClose). */
   formDirty: boolean
@@ -427,6 +436,8 @@ export const useUIStore = create<UIState>()(
   shapesPanelOpen: false,
   pickerPanel: null,
   formOrigin: null,
+  formSide: 'right',
+  freshIds: null,
   formDirty: false,
   shapesPicker: 'shapes',
   openFormId: null,
@@ -536,12 +547,13 @@ export const useUIStore = create<UIState>()(
   setPropertiesOpen: (open) => set({ propertiesOpen: open }),
   setProgramOpen: (open) => set({ programOpen: open }),
   setPathsView: (v) => set({ pathsView: v }),
-  setRequestEditOpId: (id) => set({ requestEditOpId: id }),
+  setRequestEditOpId: (id) => set(id ? { requestEditOpId: id, formSide: 'right' } : { requestEditOpId: id }),
+  setFreshIds: (ids) => set({ freshIds: ids }),
   setHoverOpIds: (ids) => set((s) => (ids.length === 0 && s.hoverOpIds.length === 0 ? s : { hoverOpIds: ids })),
   setHoverPathIds: (ids) => set((s) => (ids.length === 0 && s.hoverPathIds.length === 0 ? s : { hoverPathIds: ids })),
   setActiveSheet: (c) => set({ activeSheet: c }),
   setActiveTile: (k) => set({ activeTile: k }),
-  setRequestEditPathId: (id) => set({ requestEditPathId: id }),
+  setRequestEditPathId: (id) => set(id ? { requestEditPathId: id, formSide: 'right' } : { requestEditPathId: id }),
   setRequestMachineForm: (form) => set({ requestMachineForm: form }),
   setRequestTabsMode: (mode) => set({ requestTabsMode: mode }),
   flashProperties: () => set((s) => ({ propertiesFlashSeq: s.propertiesFlashSeq + 1 })),
@@ -555,7 +567,7 @@ export const useUIStore = create<UIState>()(
     const ui = useUIStore.getState()
     if (step === ui.step || !formMayClose()) return
     const carry = step !== 'machine' && ui.machineFormActive ? ui.editOpId : null
-    set({ step, machineFormActive: false, formDirty: false, formOrigin: null, requestEditOpId: carry,
+    set({ step, machineFormActive: false, formDirty: false, formOrigin: null, formSide: 'right', freshIds: null, requestEditOpId: carry,
       ...(step === 'design' ? {} : { shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, setupPanel: null, activeTool: 'select', nodeEditPathId: null }) })
   },
   setSimView: (simView) => set({ simView }),
@@ -636,12 +648,13 @@ export function openShapes(kind: 'shapes' | 'parts' = 'shapes') {
   ui.setShapesPanelOpen(true)
 }
 
-/** Open a path tool's or an operation's form in the inspector (rail, dock, selection bar). */
-export function openForm(form: string, from?: PickerPanel) {
+/** Open a path tool's or an operation's form (tool list, flyout, selection bar, program):
+ *  on the left when started from the tool list or its flyout, else in the right panel. */
+export function openForm(form: string, from?: PickerPanel, side: 'left' | 'right' = 'right') {
   const ui = useUIStore.getState()
   if (ui.step !== 'design') ui.setStep('design')
   if (ui.machineFormActive && ui.openFormId !== form && !formMayClose()) return
-  useUIStore.setState({ shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null })
+  useUIStore.setState({ shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null, formSide: side })
   ui.setRequestMachineForm(form)
 }
 

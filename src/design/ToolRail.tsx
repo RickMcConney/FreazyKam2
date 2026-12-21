@@ -173,18 +173,18 @@ function useGroups(): { top: Row[]; groups: Group[] } {
         active: clockOpen, onClick: () => { closeFlyouts(); ui().setActiveTool('select'); ui().setClockPanelOpen(true) } },
     ] },
     { key: 'pathtools', label: 'Modify', Icon: RAIL_ICONS.pathtools, flyout: 'pathtools', color: PATH,
-      rows: PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], () => openForm(e.id), PATH)) },
+      rows: PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], () => openForm(e.id, undefined, 'left'), PATH)) },
     { key: 'toolpaths', label: 'Toolpaths', Icon: RAIL_ICONS.toolpath, flyout: 'toolpaths',
-      rows: TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], () => openForm(e.id), opColor({ type: e.id }))) },
+      rows: TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
     { key: 'holddown', label: 'Hold-down', Icon: RAIL_ICONS.holddown, flyout: 'holddown', color: opColor({ type: 'tabs' }),
       rows: HOLD_DOWN_LIST.map((e) => {
         // Holding strips are tabs between parts: the tabs' colour.
-        const r = entry(e, HOLD_DOWN_ICONS[e.id], () => openHoldDown(e.id as HoldDownForm), opColor({ type: 'tabs' }))
+        const r = entry(e, HOLD_DOWN_ICONS[e.id], () => openHoldDown(e.id as HoldDownForm, undefined, 'left'), opColor({ type: 'tabs' }))
         // Holding strips are the Tabs form on its strips kind: lit with Tabs, not on their own.
         return e.id === 'bridges' ? { ...r, active: false } : r
       }) },
     { key: 'job', label: 'Job', Icon: ClipboardList,
-      rows: JOB_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id), opColor({ type: e.id }))) },
+      rows: JOB_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
   ]
   // Select, Measure and Constrain stand above the groups: always in reach, as they act on
   // what is there rather than make something.

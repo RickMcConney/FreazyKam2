@@ -91,7 +91,7 @@ export function unfitReason(id: string, sel: ImportedPath[], all: ImportedPath[]
 
 function Tile({ entry, Icon, color, from, reason }: { entry: Entry; Icon: IconComponent; color?: string; from: PickerPanel; reason: string | null }) {
   return (
-    <PickerTile onClick={() => (from === 'holddown' ? openHoldDown(entry.id as HoldDownForm) : openForm(entry.id, from))}
+    <PickerTile onClick={() => (from === 'holddown' ? openHoldDown(entry.id as HoldDownForm, undefined, 'left') : openForm(entry.id, from, 'left'))}
       title={reason ? `${entry.label}: ${reason}` : `${entry.label}: ${entry.desc}`}
       {...(entry.help ? helpAttr(entry.help) : {})}
       icon={<Icon />} color={color} label={entry.tile ?? entry.label} dimmed={!!reason} />

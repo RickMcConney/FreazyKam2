@@ -35,9 +35,9 @@ Five regions, and everything in this guide happens in one of them:
 | Region | Where | What it's for |
 |---|---|---|
 | **Top bar** | across the top | **File** and **Workshop** menus, the project name, the three steps (**Design · Simulate · Machine**), undo / redo, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
-| **Tool rail** | down the far left | Select, Pen, Text, **Shapes**, **Parts**, **Paths** (path tools), **Toolpath**, **Hold** (tabs and other hold-down), Measure, Constrain, and **Import** at the foot |
-| **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked; a drawing tool's settings in a card top left |
-| **Right panel** | down the right | The **Stock** and **Job** cards, **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times). A form you open takes its place until you close it |
+| **Tool list** | down the far left | **Select**, **Measure** and **Constrain**, then every tool in groups: **Draw**, **Shapes**, **Parts**, **Modify**, **Toolpaths**, **Hold-down**, **Job**. It folds to its icons |
+| **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked; a card top left with what you started in the tool list: a drawing tool's settings, the **Properties** of the shape you just drew, or the form of the toolpath you picked |
+| **Right panel** | down the right | The **Stock** and **Job** cards, the **Properties** of what you select, **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times). A toolpath you open from the Program takes its place until you close it |
 | **Status bar** | along the bottom | The current mode and what a click will do, the cursor position, the grid, and your machine |
 
 ### The tool rail is the menu for everything
@@ -80,7 +80,7 @@ Click one and its settings open in a small card on the canvas, top left under th
 bar, which also tells you what the next click will do — *"Click to place, drag to size ·
 Esc to cancel."* Text has a card of its own too. The status bar bottom-left shows the mode, so you always know what a click is
 about to do. Once a shape is placed the tool goes back to **Select**, with the new shape selected and its
-**Properties** on the right; pick the shape again for another.
+**Properties** in the card; pick the shape again for another.
 
 > **Gear, Escapement, Pendulum and Track ignore drag-sizing.** They are placed at the
 > size their own settings give them — a gear's size comes from its module and tooth
@@ -137,7 +137,7 @@ and share the file with someone working in mm.
 3. Click once in the middle of the stock on the canvas.
 
 The circle is placed at the size you typed, centred on where you clicked, and its
-**Properties** open at the top of the right panel. (You could also have dragged to size it by eye —
+**Properties** open in the card on the canvas. Select it again later and they are at the top of the right panel. (You could also have dragged to size it by eye —
 click places at the typed size, drag sizes interactively.)
 
 Now the recess. The Circle tool is still on:
@@ -155,7 +155,7 @@ them if not.
 > drag repeatedly from one point and you get concentric shapes without measuring.
 > **Resize from centre** in Properties makes the shape resize about its middle afterwards.
 
-![Two concentric circles on the stock, the inner one selected with its Properties open on the right, both listed under Objects](images/01-two-circles.png)
+![Two concentric circles on the stock, the inner one selected with its Properties open in the card, both listed under Objects](images/01-two-circles.png)
 
 *Both circles are still shapes, not frozen outlines — Properties gives you back the
 diameter for the life of the project.*

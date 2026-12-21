@@ -10,9 +10,9 @@ export type HoldDownForm = 'tabs' | 'bridges'
 /**
  * Open Hold-down: the panel, or one of its forms with the panel as its way back. `pathIds`,
  * when given, are selected first: the Tabs form tabs the selection, so a Profile's "Edit"
- * or an object's tab count opens it on that part.
+ * or an object's tab count opens it on that part. `side`: where the form shows (uiStore formSide).
  */
-export function openHoldDown(form?: HoldDownForm, pathIds?: string[]) {
+export function openHoldDown(form?: HoldDownForm, pathIds?: string[], side: 'left' | 'right' = 'right') {
   const ui = useUIStore.getState()
   // Asked once, before the selection changes: a half-filled form is not lost unasked.
   if (ui.machineFormActive && !formMayClose()) return
@@ -20,6 +20,6 @@ export function openHoldDown(form?: HoldDownForm, pathIds?: string[]) {
   if (pathIds) usePathsStore.getState().setSelectedIds(pathIds)
   if (!form) { ui.setPickerPanel('holddown'); return }
   ui.setRequestTabsMode(form)
-  openForm('tabs', 'holddown')
+  openForm('tabs', 'holddown', side)
 }
 

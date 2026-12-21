@@ -23,7 +23,8 @@ import { helpAttr } from '../help/helpTopics'
 import { StockSettings, JobSettings } from '../panels/WorkpiecePanel'
 import { openJob } from './openJob'
 import { PanelHeader } from './PanelHeader'
-import MachinePanel from '../panels/MachinePanel'
+import { FormHost, FormSlot } from './FormHost'
+import { useCanvasCard } from './CanvasCard'
 import PropertiesPanel from '../panels/PropertiesPanel'
 import { SelectionCuts } from './OpTags'
 import ConstraintsSection from '../panels/ConstraintsSection'
@@ -223,7 +224,11 @@ function Selection() {
   const selCount = usePathsStore((s) => s.selectedIds.length)
   const first = usePathsStore((s) => (s.selectedIds.length ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
   const open = useUIStore((s) => s.propertiesOpen)
-  if (selCount === 0) return null
+  // Not while a form is open (it has the selection in hand), nor while the shape just drawn
+  // keeps its Properties in the canvas card on the left.
+  const formOpen = useUIStore((s) => s.machineFormActive)
+  const onCard = useCanvasCard() === 'properties'
+  if (selCount === 0 || formOpen || onCard) return null
   // The name once, after the label; its kind only where the name does not already say it.
   const name = selCount === 1 ? first?.name ?? '' : `${selCount} objects`
   const kind = selCount === 1 && first ? pathVisual(first).label : ''
@@ -254,12 +259,13 @@ function ConstrainPage() {
  * Constrain, the Stock or Job settings, or an opened G-code file's listing. Each has its
  * way back in its header. The canvas beside it keeps one width throughout.
  *
- * The form host (MachinePanel) is always mounted, hidden when no form is open: it takes the
- * requests that open a form, from the rail's flyouts, the program rows and the shortcuts.
+ * The form host (design/FormHost) is mounted here for the whole step: it takes the requests
+ * that open a form, and shows the form here or, for one started in the tool list, on the left.
  */
 export default function LeftPanel() {
   const setup = useUIStore((s) => s.setupPanel)
-  const formActive = useUIStore((s) => s.machineFormActive)
+  // A form started in the tool list shows in the canvas card on the left; the project stays here.
+  const formHere = useUIStore((s) => s.machineFormActive && s.formSide === 'right')
   const clockOpen = useUIStore((s) => s.clockPanelOpen)
   const constrain = useUIStore((s) => s.activeTool === 'constrain' || !!s.focusConstraintId)
   const gcodeOpen = useSimStore((s) => s.gcodeViewerOpen && !!s.gcode)
@@ -268,7 +274,7 @@ export default function LeftPanel() {
 
   let body: React.ReactNode = null
   let label = 'Stock, objects and program'
-  if (formActive) label = 'Form'
+  if (formHere) label = 'Form'
   else if (clockOpen) { body = <ClockPanel />; label = 'Clock' }
   else if (constrain) { body = <ConstrainPage />; label = 'Constrain' }
   // Stock and Job open here from their cards at the top: where they were clicked. The
@@ -299,10 +305,8 @@ export default function LeftPanel() {
 
   return (
     <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0 overflow-hidden" aria-label={label}>
-      <div className={formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
-        <MachinePanel fill menu={false} />
-      </div>
-      {body}
+      <FormHost />
+      {formHere ? <FormSlot /> : body}
     </aside>
   )
 }
