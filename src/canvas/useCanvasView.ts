@@ -1,7 +1,8 @@
+import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type Konva from 'konva'
 import { layoutExtent } from '../cam/sheets'
-import { registerViewFit, registerViewRect, useCanvasStore } from '../store/canvasStore'
+import { keepView, keptCanvasView, registerViewFit, registerViewRect, useCanvasStore } from '../store/canvasStore'
 import { useUIStore } from '../store/uiStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useRealScale } from './screenScale'
@@ -22,8 +23,11 @@ export function useCanvasView(selectionBBoxRef: MutableRefObject<BBox | null>) {
   // Read inside the gesture callbacks, which must not re-create on a resize.
   const sizeRef = useRef(size)
   sizeRef.current = size
-  const [viewport, setViewportState] = useState<Viewport>({ x: 0, y: 0, scale: 2 })
+  // Back from a step without the canvas: the view it had (see keepView), not a fresh fit.
+  const [kept] = useState(keptCanvasView)
+  const [viewport, setViewportState] = useState<Viewport>(() => kept ? { x: kept.x, y: kept.y, scale: kept.scale } : { x: 0, y: 0, scale: 2 })
   const viewportRef = useRef<Viewport>(viewport)
+  const leftRef = useRef<number | null>(kept?.left ?? null)
   const setZoomPct = useCanvasStore((s) => s.setZoomPct)
   const widthMM = useWorkpieceStore((s) => s.widthMM)
   const heightMM = useWorkpieceStore((s) => s.heightMM)
@@ -59,9 +63,30 @@ export function useCanvasView(selectionBBoxRef: MutableRefObject<BBox | null>) {
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
+    // A resize is drawn in the frame it happens in. The observer runs after layout and before
+    // paint, but a state update from it rendered after the paint, so for a frame or two (a
+    // step change, a panel opening) the stage kept its old size and position — cleared or
+    // offset — and then jumped: the glitch. flushSync renders it now, and draw() paints the
+    // resized stage before the browser does, rather than on Konva's next animation frame.
+    //
+    // The drawing also stays where it is on SCREEN when the canvas's left edge moves (a step
+    // with a column on the left, the G-code beside Simulate): the view pans back by as much.
+    // Not before the first fit, nor while the canvas is hidden (the Machine step), where the
+    // edge means nothing.
+    let left: number | null = kept?.left ?? null
     const ro = new ResizeObserver((entries) => {
       const { width, height } = entries[0].contentRect
-      if (width > 0 && height > 0) setSize({ width, height })
+      if (width > 0 && height > 0) {
+        const now = el.getBoundingClientRect().left
+        const dx = left !== null && didFitRef.current ? now - left : 0
+        left = now
+        leftRef.current = now
+        flushSync(() => {
+          if (dx !== 0) setViewport((v) => ({ ...v, x: v.x - dx }))
+          setSize({ width, height })
+        })
+        stageRef.current?.draw()
+      } else left = null
     })
     ro.observe(el)
     return () => ro.disconnect()
@@ -106,7 +131,7 @@ export function useCanvasView(selectionBBoxRef: MutableRefObject<BBox | null>) {
   }, [])
 
   const fitRequest = useCanvasStore((s) => s.fitRequest)
-  const didFitRef = useRef(false)
+  const didFitRef = useRef(!!kept)
   useEffect(() => {
     if (size.width > 100 && !didFitRef.current) {
       didFitRef.current = true
@@ -119,7 +144,7 @@ export function useCanvasView(selectionBBoxRef: MutableRefObject<BBox | null>) {
   // made before the canvas has been measured is carried out once it has; keyed on it alone,
   // a project load left every later window resize, panel change or wake re-measure throwing
   // the user's zoom and pan away.
-  const fittedForRef = useRef('')
+  const fittedForRef = useRef(kept?.fittedFor ?? '')
   useEffect(() => {
     if (fitRequest === 0 || size.width <= 100) return
     const owed = `${fitRequest}|${widthMM}|${heightMM}`
@@ -127,6 +152,12 @@ export function useCanvasView(selectionBBoxRef: MutableRefObject<BBox | null>) {
     fittedForRef.current = owed
     setViewport(fitViewport(size.width, size.height, sheetBoxRef.current))
   }, [fitRequest, size, widthMM, heightMM, setViewport])
+
+  // Kept as the canvas goes, for when it comes back. Only once it has been fitted: a canvas
+  // gone before its first measure has no view of its own to keep.
+  useEffect(() => () => {
+    if (didFitRef.current) keepView({ ...viewportRef.current, left: leftRef.current, fittedFor: fittedForRef.current })
+  }, [])
 
   const fitToWorkpiece = useCallback(() => {
     setViewport(fitViewport(size.width, size.height, sheetBox))
