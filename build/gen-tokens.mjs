@@ -1,7 +1,15 @@
-// Generates src/tokens.ts and src/tokens.css from the FigCraft variable export.
-// Usage: node build/gen-tokens.mjs <variables.json>  (FigCraft: run_command variable.export, save its output)
+// Generates src/tokens.ts and src/tokens.css from the colour and space variables of the design
+// file, design/freazykam-redesign.figcraft. Change a colour there, never in the generated files.
+// To regenerate, from the repo root (figcraft-cli: the CLI of FigCraft 0.19 or newer):
+//   echo '[{"command":"variable.export","params":{}}]' > /tmp/exp.json
+//   figcraft-cli run /tmp/exp.json --in design/freazykam-redesign.figcraft \
+//     --automation-read-root . --automation-read-root /tmp --automation-write-root /tmp > /tmp/vars.jsonl
+//   node build/gen-tokens.mjs /tmp/vars.jsonl
+// It also takes an object whose `text` is variable.export's output (an MCP run_command result).
 import { readFileSync, writeFileSync } from 'node:fs'
-const raw = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+const input = readFileSync(process.argv[2], 'utf8')
+// `figcraft-cli run` prints one JSON line per step; its first line is the export's.
+const raw = input.trimStart().startsWith('{"command"') ? JSON.parse(input.split('\n')[0]).result : JSON.parse(input)
 const j = JSON.parse(raw.text)
 const vars = Object.values(j.meta.variables)
 const hex = c => { const h = x => Math.round(x * 255).toString(16).padStart(2, '0'); return '#' + h(c.r) + h(c.g) + h(c.b) }

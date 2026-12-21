@@ -1,6 +1,7 @@
 # Redesign: what the design shows that the app does not do yet
 
-The UI follows the FigCraft file "FreazyKam redesign" (frames 01–05). The redesign
+The UI follows the FigCraft file "FreazyKam redesign" (frames 01–05), kept in the repo as
+[design/freazykam-redesign.figcraft](design/freazykam-redesign.figcraft). The redesign
 changed the UI only: G-code, the project format and the machine commands are as they
 were. Where a frame shows something the app cannot do yet, no button was added for it
 (a control that does nothing is worse than none). This list says what is still open.
