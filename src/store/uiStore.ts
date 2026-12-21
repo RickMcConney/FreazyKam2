@@ -537,11 +537,19 @@ export const useUIStore = create<UIState>()(
   setRequestMachineForm: (form) => set({ requestMachineForm: form }),
   setRequestTabsMode: (mode) => set({ requestTabsMode: mode }),
   flashProperties: () => set((s) => ({ propertiesFlashSeq: s.propertiesFlashSeq + 1 })),
-  // Simulate and Machine have no inspector: an open form or panel is put away on the way
-  // there, so no canvas mode (tabs, region picking) stays armed behind them.
-  setStep: (step) => (step !== 'design' && !formMayClose()) ? undefined : set(step === 'design'
-    ? { step }
-    : { step, machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, setupPanel: null, activeTool: 'select', nodeEditPathId: null }),
+  // Each step has its own form host, so an open form is put away on the way out (asked first
+  // when changed). An OPERATION's form goes along between Design and Simulate: the next host
+  // opens it again (requestEditOpId), so its settings can be tuned while the carve plays and
+  // regenerating reloads the simulation (sim/simAutoReload). Simulate and Machine have no
+  // drawing panels: those are put away too, so no canvas mode (tabs, region picking) stays
+  // armed behind them.
+  setStep: (step) => {
+    const ui = useUIStore.getState()
+    if (step === ui.step || !formMayClose()) return
+    const carry = step !== 'machine' && ui.machineFormActive ? ui.editOpId : null
+    set({ step, machineFormActive: false, formDirty: false, formOrigin: null, requestEditOpId: carry,
+      ...(step === 'design' ? {} : { shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, setupPanel: null, activeTool: 'select', nodeEditPathId: null }) })
+  },
   setSimView: (simView) => set({ simView }),
   setSheet: (sheet) => set({ sheet }),
   openLibrary: (tab) => set({ sheet: 'tools', libraryTab: tab }),

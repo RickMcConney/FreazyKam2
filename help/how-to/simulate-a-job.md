@@ -54,7 +54,11 @@ It closes the simulation too, even when you've hidden the player in the 3D view.
 - The **chip load** colour: 🟢 is good.
 - Pockets too deep, flat spots, missed areas.
 
-Change an operation and the simulation updates by itself.
+Change an operation and the simulation updates by itself. You don't have to leave Simulate
+to do it: the sliders button on the operation card, or on a row of the **Program** list,
+opens that operation's settings on the left, next to the carve. Change them and press
+**Regenerate Toolpath**. An operation's settings that are open in Design stay open when you
+go to Simulate, and the other way round.
 
 A job stopped part way on the machine? Pause on the line where it stopped and use
 **Resume from line N** in the G-code viewer: [Restart a job](resume-a-job.md).

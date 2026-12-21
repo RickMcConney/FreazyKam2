@@ -7,6 +7,7 @@ import ToolRail from './design/ToolRail'
 import SimulatePanel, { SimViewBar } from './design/SimulatePanel'
 import GcodeViewer from './panels/GcodeViewer'
 import SdCardPanel from './panels/SdCardPanel'
+import MachinePanel from './panels/MachinePanel'
 import StatusBar from './components/StatusBar'
 import ToolLibrarySheet from './panels/ToolLibrary'
 import { SpindleLink } from './panels/SpindleLibrary'
@@ -85,14 +86,32 @@ function MainWorkspace() {
 
 // What sits LEFT of the main view in each step: in Design the tool rail alone (what it picks
 // from opens in a flyout beside it, and is filled in in the panel on the right); in Simulate
-// the G-code; on the Machine the card's files.
+// the G-code, or an operation's form while one is open; on the Machine the card's files.
 function LeftColumn() {
   const step = useUIStore((s) => s.step)
-  const hasGcode = useSimStore((s) => !!s.gcode)
   const column = 'flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
   if (step === 'machine') return <aside className={`w-[280px] xl:w-[320px] ${column}`} aria-label="Machine and job"><SdCardPanel /></aside>
-  if (step === 'simulate') return hasGcode ? <aside className={`w-[320px] ${column}`} aria-label="G-code"><GcodeViewer fill /></aside> : null
+  if (step === 'simulate') return <SimulateLeft column={column} />
   return <ToolRail />
+}
+
+// Simulate's left column: an operation's form, opened from the run's panel (or carried over
+// from Design), so its settings can be changed with the carve in view; regenerating reloads
+// the simulation. Otherwise the G-code. The form host stays mounted in one place throughout
+// (hidden while no form is open), as in Design's panel: it takes the requests that open a
+// form, and moving it would close the form it holds.
+function SimulateLeft({ column }: { column: string }) {
+  const hasGcode = useSimStore((s) => !!s.gcode)
+  const formActive = useUIStore((s) => s.machineFormActive)
+  const shown = formActive || hasGcode
+  return (
+    <aside className={shown ? `w-[320px] ${column}` : 'hidden'} aria-label={formActive ? 'Operation settings' : 'G-code'}>
+      <div className={formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
+        <MachinePanel fill menu={false} />
+      </div>
+      {!formActive && hasGcode && <GcodeViewer fill />}
+    </aside>
+  )
 }
 
 // What sits RIGHT of the main view: in Design the one panel (design/LeftPanel) — the project,

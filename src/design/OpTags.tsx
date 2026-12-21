@@ -35,7 +35,8 @@ export function useOpsByPath(): Map<string, AnyOperation[]> {
 /** Open an operation in the panel on the right, with what it cuts selected (as a program row does). */
 export function openOperation(op: AnyOperation) {
   const ui = useUIStore.getState()
-  if (ui.step !== 'design') ui.setStep('design')
+  // Simulate has a form host too (beside the player), so the form opens where you are.
+  if (ui.step === 'machine') ui.setStep('design')
   const live = new Set(usePathsStore.getState().paths.map((p) => p.id))
   const ids = pathIdsOf(op).filter((id) => live.has(id))
   if (ids.length) usePathsStore.getState().setSelectedIds(ids)

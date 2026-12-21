@@ -2,7 +2,7 @@
 // The operation at the playhead (its feeds as the machine runs them, and the chip load),
 // the program as a list to jump through, the checks, and on to the machine.
 import { useMemo } from 'react'
-import { Wrench, ArrowLeft, CircleCheck, Circle, CirclePlay, Loader2, TriangleAlert, X, Play } from 'lucide-react'
+import { Wrench, ArrowLeft, CircleCheck, Circle, CirclePlay, Loader2, TriangleAlert, X, Play, SlidersHorizontal } from 'lucide-react'
 import { useSimStore } from '../store/simStore'
 import { useUIStore } from '../store/uiStore'
 import { useToolStore } from '../store/toolStore'
@@ -15,6 +15,8 @@ import { hasSimulatableToolpaths, startSimulation } from '../sim/startSimulation
 import { useSimInstant, progFz, type CHIP_STATUS } from '../sim/simInstant'
 import { useSimOps, opAt, type SimOp } from '../sim/simOps'
 import { opColor } from '../colors'
+import { openOperation } from './OpTags'
+import type { AnyOperation } from '../store/toolpathStore'
 import { compactOpName, fmtMinSec } from './format'
 import { opSummary, toolChangeHow, type ProgramCtx } from './programChecks'
 import { usePostProcessorStore } from '../store/postProcessorStore'
@@ -32,6 +34,17 @@ function clockOf(s: number): string {
 }
 
 const thousands = (n: number) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
+
+/** Open an operation's form beside the player (App's SimulateLeft): change it with the carve in
+ *  view; regenerating reloads the simulation. Imported G-code has no form. */
+function EditOpButton({ op, className }: { op: AnyOperation | null | undefined; className?: string }) {
+  if (!op || op.type === 'gcode') return null
+  return (
+    <IconButton label={`Edit ${op.name}`} size={24} className={className} onClick={() => openOperation(op)}>
+      <SlidersHorizontal size={14} />
+    </IconButton>
+  )
+}
 
 function Badge({ tone, children }: { tone: 'ok' | 'live' | 'idle'; children: React.ReactNode }) {
   return (
@@ -93,6 +106,7 @@ function OperationCard({ sim, finished }: { sim: SimOp; finished: boolean }) {
             <div className="truncate text-body font-semibold text-primary">{op ? compactOpName(op, tool) : 'Program'}</div>
             {op && <div className="truncate text-label text-tertiary">{opSummary(op, ctx)}</div>}
           </div>
+          <EditOpButton op={op} className="-mt-0.5 -mr-1" />
         </div>
         <div className="h-1 rounded-full overflow-hidden" style={{ background: `color-mix(in srgb, ${color} 25%, transparent)` }}>
           <div className="h-full rounded-full" style={{ width: `${through * 100}%`, background: color }} />
@@ -135,18 +149,20 @@ function ProgramList({ ops, cur, finished }: { ops: SimOp[]; cur: number; finish
         const state = finished || i < cur ? 'done' : i === cur ? 'now' : 'next'
         const color = o.op ? opColor(o.op) : 'rgb(var(--text-secondary))'
         return (
-          <button key={o.opId + i} onClick={() => seek(o.startS)} title="Go to the start of this operation"
-            className={cx('w-full flex items-center gap-2.5 h-8 px-1.5 -mx-1.5 rounded-md text-left hover:bg-hover',
-              state === 'now' && 'bg-hover')}>
-            {state === 'done' ? <CircleCheck size={15} className="text-icon flex-shrink-0" />
-              : state === 'now' ? <CirclePlay size={15} className="flex-shrink-0" style={{ color }} />
-              : <Circle size={15} className="text-tertiary flex-shrink-0" />}
-            <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: color }} />
-            <span className={cx('flex-1 min-w-0 truncate text-body', state === 'next' ? 'text-secondary' : 'text-primary')}>
-              {o.op ? compactOpName(o.op, tools.find((t) => t.id === o.op!.toolId)) : 'Removed operation'}
-            </span>
-            <span className="font-mono text-[12px] text-tertiary tabular">{fmtMinSec(o.endS - o.startS)}</span>
-          </button>
+          <div key={o.opId + i} className={cx('group flex items-center h-8 -mx-1.5 rounded-md hover:bg-hover', state === 'now' && 'bg-hover')}>
+            <button onClick={() => seek(o.startS)} title="Go to the start of this operation"
+              className="flex-1 min-w-0 flex items-center gap-2.5 h-full px-1.5 rounded-md text-left">
+              {state === 'done' ? <CircleCheck size={15} className="text-icon flex-shrink-0" />
+                : state === 'now' ? <CirclePlay size={15} className="flex-shrink-0" style={{ color }} />
+                : <Circle size={15} className="text-tertiary flex-shrink-0" />}
+              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: color }} />
+              <span className={cx('flex-1 min-w-0 truncate text-body', state === 'next' ? 'text-secondary' : 'text-primary')}>
+                {o.op ? compactOpName(o.op, tools.find((t) => t.id === o.op!.toolId)) : 'Removed operation'}
+              </span>
+              <span className="font-mono text-[12px] text-tertiary tabular">{fmtMinSec(o.endS - o.startS)}</span>
+            </button>
+            <EditOpButton op={o.op} className="mr-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" />
+          </div>
         )
       })}
     </section>
