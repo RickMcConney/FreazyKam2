@@ -5,7 +5,7 @@
 // reorder, hide, delete, group by tool, the order checks and the times; there is no separate
 // Toolpaths step any more. Objects and Program each fold by their header.
 import { useMemo } from 'react'
-import { Plus, SlidersHorizontal, X, Type, PenTool, Shapes, Settings2, Upload, ClipboardList } from 'lucide-react'
+import { Plus, SlidersHorizontal, Type, PenTool, Shapes, Settings2, Upload, ClipboardList } from 'lucide-react'
 import { useWorkpieceStore, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -17,18 +17,16 @@ import PathsPanel from '../panels/PathsPanel'
 import ToolpathsPanel from '../panels/ToolpathsPanel'
 import { buildChips, activateChip, chipDeleter, type ObjectChip } from '../panels/TimelinePanel'
 import { usePreflight } from './usePreflight'
-import { IconButton, Menu, cx } from '../ui'
+import { Menu, cx } from '../ui'
 import { SectionHeader } from './SectionHeader'
 import { helpAttr } from '../help/helpTopics'
 import { StockSettings, JobSettings } from '../panels/WorkpiecePanel'
 import { openJob } from './openJob'
 import { PanelHeader } from './PanelHeader'
 import MachinePanel from '../panels/MachinePanel'
-import PropertiesPanel from '../panels/PropertiesPanel'
 import ConstraintsSection from '../panels/ConstraintsSection'
 import ClockPanel from '../panels/draw/ClockPanel'
 import GcodeViewer from '../panels/GcodeViewer'
-import { pathVisual } from '../panels/TimelinePanel'
 import { useSimStore } from '../store/simStore'
 import { materialInfo, materialColors, useMaterialLibrary } from '../store/materialStore'
 
@@ -198,27 +196,6 @@ function PreflightLine() {
   )
 }
 
-// THE SELECTION, at the top of the project, over the objects and the program it belongs to:
-// its Properties, with a × that drops it. A section rather than a page, as a selection is
-// the commonest thing there is — another object stays one click away in the list below.
-function Selection() {
-  const selCount = usePathsStore((s) => s.selectedIds.length)
-  const first = usePathsStore((s) => (s.selectedIds.length ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
-  const open = useUIStore((s) => s.propertiesOpen)
-  if (selCount === 0) return null
-  // The name once, after the label; its kind only where the name does not already say it.
-  const name = selCount === 1 ? first?.name ?? '' : `${selCount} objects`
-  const kind = selCount === 1 && first ? pathVisual(first).label : ''
-  return (
-    <div className={cx('flex flex-col', open && 'flex-initial min-h-[120px] max-h-[55%]')} aria-label="Properties">
-      <SectionHeader label="Properties" open={open} onToggle={() => useUIStore.getState().setPropertiesOpen(!open)}
-        meta={<><span className="text-primary">{name}</span>{kind && kind !== name && <span> · {kind}</span>}</>}
-        actions={<IconButton label="Deselect (Esc)" size={28} onClick={() => usePathsStore.getState().selectPath(null)}><X size={16} /></IconButton>} />
-      {open && <div className="min-h-0 overflow-y-auto flex flex-col" {...helpAttr('properties')}><PropertiesPanel /></div>}
-    </div>
-  )
-}
-
 function ConstrainPage() {
   return (
     <div className="flex-1 min-h-0 flex flex-col">
@@ -230,8 +207,8 @@ function ConstrainPage() {
 }
 
 /**
- * The one panel of the Design step, right of the canvas. The project — stock, job, the
- * selection's Properties, objects, program, preflight — and, in its place while one is open,
+ * The one panel of the Design step, right of the canvas. The project — stock, job, objects,
+ * program, preflight — and, in its place while one is open,
  * what is being worked on: an operation's or a path tool's form, the clock designer,
  * Constrain, the Stock or Job settings, or an opened G-code file's listing. Each has its
  * way back in its header. The canvas beside it keeps one width throughout.
@@ -271,7 +248,6 @@ export default function LeftPanel() {
     <>
       <StockCard />
       <JobCard />
-      <Selection />
       <Objects programOpen={programOpen} />
       <Program />
       {/* Both folded: the headers stay together at the top and the preflight at the foot. */}

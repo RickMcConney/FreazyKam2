@@ -222,6 +222,8 @@ interface UIState {
   // An open Program also brings its canvas bars (the toolpath filters and the cut order).
   objectsOpen: boolean
   programOpen: boolean
+  // The canvas card (design/CanvasCard), the tool's settings or the selection's Properties:
+  // open, or folded to its header.
   propertiesOpen: boolean
   setPropertiesOpen: (open: boolean) => void
   setObjectsOpen: (open: boolean) => void

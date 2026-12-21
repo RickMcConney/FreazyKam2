@@ -36,8 +36,8 @@ Five regions, and everything in this guide happens in one of them:
 |---|---|---|
 | **Top bar** | across the top | **File** and **Libraries** menus, the project name, the three steps (**Design · Simulate · Machine**), undo / redo, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
 | **Tool rail** | down the far left | Select, Pen, Text, **Shapes**, **Parts**, **Paths** (path tools), **Toolpath**, **Hold** (tabs and other hold-down), Measure, Constrain, and **Import** at the foot |
-| **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked; a drawing tool's settings in a card top left |
-| **Right panel** | down the right | The **Stock** card and the **Job** line, the selection's **Properties**, **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times). A form you open takes its place until you close it |
+| **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked; a card top left with a drawing tool's settings, or the **Properties** of what you selected |
+| **Right panel** | down the right | The **Stock** card and the **Job** line, **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times). A form you open takes its place until you close it |
 | **Status bar** | along the bottom | The current mode and what a click will do, the cursor position, the grid, and your machine |
 
 ### The tool rail is the menu for everything
@@ -137,7 +137,7 @@ and share the file with someone working in mm.
 3. Click once in the middle of the stock on the canvas.
 
 The circle is placed at the size you typed, centred on where you clicked, and its
-**Properties** open at the top of the right panel. (You could also have dragged to size it by eye —
+**Properties** open in a card at the top left of the canvas. (You could also have dragged to size it by eye —
 click places at the typed size, drag sizes interactively.)
 
 Now the recess. The Circle tool is still on:
@@ -155,7 +155,7 @@ them if not.
 > drag repeatedly from one point and you get concentric shapes without measuring.
 > **Resize from centre** in Properties makes the shape resize about its middle afterwards.
 
-![Two concentric circles on the stock, the inner one selected with its Properties open on the left, both listed under Objects](images/01-two-circles.png)
+![Two concentric circles on the stock, the inner one selected with its Properties open in the card, both listed under Objects](images/01-two-circles.png)
 
 *Both circles are still shapes, not frozen outlines — Properties gives you back the
 diameter for the life of the project.*

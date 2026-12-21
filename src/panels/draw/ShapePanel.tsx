@@ -3,7 +3,7 @@ import { PickerGrid, PickerTile } from '../../ui'
 import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ICON } from '../../theme'
-import { Square, Circle, Ellipse, Hexagon, Star as StarIcon, PenTool, Type, Squircle, Heart, Shield, Orbit, Grid3x3, Cog, Cloud, Dices, ChevronDown, Clock, Weight, X, TrainTrack, Webhook, Package } from 'lucide-react'
+import { Square, Circle, Ellipse, Hexagon, Star as StarIcon, PenTool, Type, Squircle, Heart, Shield, Orbit, Grid3x3, Cog, Cloud, Dices, ChevronDown, Clock, Weight, TrainTrack, Webhook, Package } from 'lucide-react'
 import { SignIcon, SlotIcon, BoardIcon, EscapementIcon, FingerJointIcon, DovetailIcon, BowtieIcon } from './shapeIcons'
 import { useUIStore } from '../../store/uiStore'
 import { useSelectedPaths } from '../../store/pathsStore'
@@ -748,26 +748,20 @@ function FromCentreCheck({ checked, onChange }: { checked: boolean; onChange: (v
 // The parametric parts the rail's Parts button opens; the Shapes button (S) opens the rest.
 const PART_TYPES = new Set(['board', 'gear', 'cam', 'ratchet', 'escapement', 'pendulum', 'track', 'box', 'fingerjoint', 'dovetail', 'bowtie'])
 
-/** `fill`: the picker. Otherwise the drawing tool's options; `palette` adds the old Draw grid
- *  (Pen, Text, last shape), which the tool rail replaces in the redesign. `card`: the options
- *  as the canvas's tool card (design/ToolOptionsCard), headed by the tool and its ×. */
-export default function ShapePanel({ fill = false, palette = true, card = false }: { fill?: boolean; palette?: boolean; card?: boolean }) {
-  const picker = useUIStore((s) => s.shapesPicker)
-  const { activeTool, setActiveTool, shapeToolConfig, setShapeToolConfig, setShapesPanelOpen, setClockPanelOpen, penCurveType, setPenCurveType, lastShapeType, setLastShapeType, shapeFromCenter, setShapeFromCenter } = useUIStore(useShallow((s) => ({ activeTool: s.activeTool, setActiveTool: s.setActiveTool, shapeToolConfig: s.shapeToolConfig, setShapeToolConfig: s.setShapeToolConfig, setShapesPanelOpen: s.setShapesPanelOpen, setClockPanelOpen: s.setClockPanelOpen, penCurveType: s.penCurveType, setPenCurveType: s.setPenCurveType, lastShapeType: s.lastShapeType, setLastShapeType: s.setLastShapeType, shapeFromCenter: s.shapeFromCenter, setShapeFromCenter: s.setShapeFromCenter })))
-  const { units } = useWorkpieceStore(useShallow((s) => ({ units: s.units })))
-  const isShapeTool = SHAPES.some((s) => s.type === activeTool)
-  // ONE SET OF SHAPE FIELDS ON SCREEN AT A TIME. While a shape of the active tool's
-  // type is selected (the one just drawn, typically — the tool stays on for more),
-  // the Properties panel below shows its fields, and those ARE the defaults in
-  // effect: selecting, drawing or editing a shape writes it back as the default for
-  // its type (startShapeDefaultsSync). Showing the defaults block as well put two sets of the
-  // same fields with different numbers on screen and left it unclear which a click
-  // would change. A selection of some OTHER type does not hide it — a gear's
-  // fields beside "Next rectangle" ask nothing of each other.
+/**
+ * Does the drawing tool's card show the NEXT shape's defaults? Not while a shape of the
+ * active tool's type is selected (the one just drawn, typically — the tool stays on for
+ * more): its Properties ARE the defaults in effect, as selecting, drawing or editing a shape
+ * writes it back as the default for its type (startShapeDefaultsSync), and two sets of the
+ * same fields with different numbers left it unclear which a click would change. The
+ * canvas card (design/CanvasCard) then shows that shape's Properties instead. A selection of
+ * some OTHER type does not count — a gear's fields beside "Next rectangle" ask nothing of
+ * each other — nor does a clock wheel selected with the gear tool on, which does not sync.
+ */
+export function useToolDefaultsShown(): boolean {
+  const activeTool = useUIStore((s) => s.activeTool)
+  const shapeToolConfig = useUIStore((s) => s.shapeToolConfig)
   const selectedPaths = useSelectedPaths()
-  // Selecting a shape MAKES it the default (startShapeDefaultsSync), so the two
-  // normally agree; the comparison is for the one shape that does not sync — a
-  // clock wheel selected with the gear tool on must not hide the gear defaults.
   const selectedShape = useMemo(() => {
     const first = selectedPaths[0]
     if (!first?.shapeParams) return null
@@ -775,8 +769,31 @@ export default function ShapePanel({ fill = false, palette = true, card = false 
     return first.groupId && selectedPaths.every((p) => p.groupId === first.groupId && p.shapePart !== undefined)
       ? first.shapeParams : null
   }, [selectedPaths])
-  const showDefaults = !selectedShape || selectedShape.type !== activeTool
+  return !selectedShape || selectedShape.type !== activeTool
     || JSON.stringify(defaultsFromParams(shapeToolConfig, selectedShape)[selectedShape.type]) !== JSON.stringify(shapeToolConfig[selectedShape.type])
+}
+
+/** The drawing tool's name, icon and what a click does: the canvas card's header. */
+export function toolCardMeta(activeTool: string, fromCentre: boolean): { label: string; icon: React.ReactNode; hint: string } {
+  const meta = activeTool === 'pen' ? { label: 'Pen', icon: <PenTool size={ICON.md} /> }
+    : activeTool === 'text' ? { label: 'Text', icon: <Type size={ICON.md} /> }
+      : SHAPE_META[activeTool] ?? { label: 'Shape', icon: null }
+  const hint = activeTool === 'pen' ? 'Click to add points, drag for curves'
+    : activeTool === 'text' ? 'Click to place · Esc to finish'
+      : SCALE_LOCKED_SHAPES.has(activeTool as ShapeType) ? 'Click to place at its size · Esc to finish'
+        : `Click to place, drag to size${fromCentre ? ' from the centre' : ''} · Esc to finish`
+  return { ...meta, hint }
+}
+
+/** `fill`: the picker. Otherwise the drawing tool's options; `palette` adds the old Draw grid
+ *  (Pen, Text, last shape), which the tool rail replaces in the redesign. `card`: the options
+ *  as the body of the canvas card (design/CanvasCard), which heads it with the tool. */
+export default function ShapePanel({ fill = false, palette = true, card = false }: { fill?: boolean; palette?: boolean; card?: boolean }) {
+  const picker = useUIStore((s) => s.shapesPicker)
+  const { activeTool, setActiveTool, shapeToolConfig, setShapeToolConfig, setShapesPanelOpen, setClockPanelOpen, penCurveType, setPenCurveType, lastShapeType, setLastShapeType, shapeFromCenter, setShapeFromCenter } = useUIStore(useShallow((s) => ({ activeTool: s.activeTool, setActiveTool: s.setActiveTool, shapeToolConfig: s.shapeToolConfig, setShapeToolConfig: s.setShapeToolConfig, setShapesPanelOpen: s.setShapesPanelOpen, setClockPanelOpen: s.setClockPanelOpen, penCurveType: s.penCurveType, setPenCurveType: s.setPenCurveType, lastShapeType: s.lastShapeType, setLastShapeType: s.setLastShapeType, shapeFromCenter: s.shapeFromCenter, setShapeFromCenter: s.setShapeFromCenter })))
+  const { units } = useWorkpieceStore(useShallow((s) => ({ units: s.units })))
+  const isShapeTool = SHAPES.some((s) => s.type === activeTool)
+  const showDefaults = useToolDefaultsShown()
   const lastShape = SHAPE_META[lastShapeType] ?? SHAPE_META.rectangle
 
   const [fontReady, setFontReady] = useState(() => isFontLoaded(shapeToolConfig.text.fontFamily))
@@ -862,32 +879,12 @@ export default function ShapePanel({ fill = false, palette = true, card = false 
   // ── Normal draw tool row ───────────────────────────────────────────────────
   if (!palette && !isShapeTool && activeTool !== 'text' && activeTool !== 'pen') return null
 
-  const meta = activeTool === 'pen' ? { label: 'Pen', icon: <PenTool size={ICON.md} /> }
-    : activeTool === 'text' ? { label: 'Text', icon: <Type size={ICON.md} /> }
-      : SHAPE_META[activeTool] ?? { label: 'Shape', icon: null }
-  const hint = activeTool === 'pen' ? 'Click to add points, drag for curves'
-    : activeTool === 'text' ? 'Click to place · Esc to finish'
-      : SCALE_LOCKED_SHAPES.has(activeTool as ShapeType) ? 'Click to place at its size · Esc to finish'
-        : `Click to place, drag to size${shapeFromCenter ? ' from the centre' : ''} · Esc to finish`
   // The card's header says which tool; the old "Next star" line under it would say it twice.
   const nextLabel = (what: string) => !card && <p className="text-label text-secondary font-medium">Next {what}</p>
 
   return (
     <div className={card ? '' : 'px-3 py-2 space-y-2 border-b border-default'} {...helpAttr(activeTool === 'pen' ? 'pen' : activeTool === 'text' ? 'text' : 'shape')}>
-      {card && (
-        <div className="flex items-center gap-2.5 pl-3 pr-1.5 pt-2.5 pb-2">
-          <span className="w-7 h-7 rounded-md bg-hover flex items-center justify-center flex-shrink-0" style={{ color: PATH_COLOR }}>{meta.icon}</span>
-          <span className="flex-1 min-w-0 flex flex-col">
-            <span className="text-body font-semibold text-primary truncate">{meta.label}</span>
-            <span className="text-[11px] text-tertiary truncate">{hint}</span>
-          </span>
-          <button type="button" onClick={() => setActiveTool('select')} title="Done — back to Select (Esc)" aria-label="Done"
-            className="w-7 h-7 flex items-center justify-center rounded-md text-icon hover:bg-hover hover:text-icon-strong flex-shrink-0">
-            <X size={ICON.md} />
-          </button>
-        </div>
-      )}
-      <div className={card ? 'px-3 pb-3 space-y-2' : 'contents'}>
+      <div className={card ? 'px-3 pt-1 pb-3 space-y-2' : 'contents'}>
       {palette && <>
       <p className="text-label font-semibold text-secondary uppercase tracking-wider">Draw</p>
       <div className="grid grid-cols-3 gap-1">
@@ -943,12 +940,6 @@ export default function ShapePanel({ fill = false, palette = true, card = false 
           {!SCALE_LOCKED_SHAPES.has(activeTool as ShapeType) &&
             <FromCentreCheck checked={shapeFromCenter} onChange={setShapeFromCenter} />}
         </div>
-      )}
-
-      {card && (isShapeTool || activeTool === 'text') && !showDefaults && (
-        <p className="text-label text-tertiary">
-          The selected {meta.label.toLowerCase()}'s fields are in Properties, on the right; the next one is drawn the same.
-        </p>
       )}
 
       {activeTool === 'text' && showDefaults && (
