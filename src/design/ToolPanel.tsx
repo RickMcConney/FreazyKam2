@@ -10,8 +10,8 @@
 //                selected shape wants, and Properties under the tiles must not hide them
 //   Toolpaths  — the ten CAM operations
 //   Hold-down  — tabs, holding strips, double-sided and tiled jobs
-// A tile that cannot work on the current selection is dimmed and says why, but still opens:
-// the form explains the rest, as the pickers do (AddToolpaths unfitReason).
+// No tile is dimmed: one that cannot work on the current selection says why in its tooltip
+// (AddToolpaths unfitReason) and still opens, and its form explains the rest.
 import type { ReactNode } from 'react'
 import { openForm, openShapes, useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -26,16 +26,15 @@ import { cx } from '../ui'
 import { HOLD_DOWN_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openJob } from './openJob'
 
-function Tile({ label, title, Icon, color, active = false, dimmed = false, onClick, help }: {
-  label: string; title: string; Icon: IconComponent; color?: string; active?: boolean; dimmed?: boolean
+function Tile({ label, title, Icon, color, active = false, onClick, help }: {
+  label: string; title: string; Icon: IconComponent; color?: string; active?: boolean
   onClick: () => void; help?: HelpTopic
 }) {
   return (
     <button type="button" title={title} aria-label={title} aria-pressed={active} onClick={onClick}
       {...(help ? helpAttr(help) : {})}
       className={cx('min-w-0 h-[46px] flex flex-col items-center justify-center gap-1 px-0.5 rounded-md border transition-colors',
-        active ? 'border-tint-select-fg bg-hover' : 'border-default bg-app hover:bg-hover hover:border-strong',
-        dimmed ? 'opacity-50 hover:opacity-80' : '')}>
+        active ? 'border-tint-select-fg bg-hover' : 'border-default bg-app hover:bg-hover hover:border-strong')}>
       <span className={cx('flex', !color && 'text-icon')} style={color ? { color } : undefined}><Icon size={18} /></span>
       <span className={cx('text-label leading-none truncate max-w-full', active ? 'text-primary font-semibold' : 'text-secondary')}>{label}</span>
     </button>
@@ -94,7 +93,7 @@ export default function ToolPanel() {
   const shapeTool = !DRAWING.has(activeTool)
   const entryTile = (e: Entry, Icon: IconComponent, color: string | undefined, open: (id: string) => void) => {
     const reason = unfitReason(e.id, sel, paths)
-    return <Tile key={e.id} label={e.id === 'doublesided' ? '2-Sided' : e.tile ?? e.label} Icon={Icon} color={color} dimmed={!!reason}
+    return <Tile key={e.id} label={e.id === 'doublesided' ? '2-Sided' : e.tile ?? e.label} Icon={Icon} color={color}
       title={reason ? `${e.label}: ${reason}` : `${e.label}: ${e.desc}`} help={e.help} onClick={() => open(e.id)} />
   }
 
