@@ -20,7 +20,7 @@ Higher = harder = gentler feeds.
 
 ## How a material looks
 
-In **Libraries → Materials**, every material has a **Texture** and a **Colour**. Both only
+In **Workshop → Materials**, every material has a **Texture** and a **Colour**. Both only
 change how the stock is drawn, never how it is cut.
 
 | Field | Does |
@@ -62,7 +62,7 @@ speeds. For a custom router, editing dial 1 or dial 6 updates them too.
 
 ## Machine profile fields
 
-Open it with **Libraries → Machine profile**. Each section lists its values while it is
+Open it with **Workshop → Machine profile**. Each section lists its values while it is
 closed. Click its title line to change them. **Safe Height** is in the [Job](../how-to/set-up-the-job.md).
 
 | Section | Field | Meaning |

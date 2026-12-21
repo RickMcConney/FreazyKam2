@@ -1,6 +1,6 @@
 // THE TOP BAR (01 Design workspace › TopBar): the project on the left, the four workflow
 // steps in the middle, and undo, units, theme, help and Export on the right. Everything the
-// old toolbar did has a place here or in the File and Libraries menus; snap, lock and the sheet picker
+// old toolbar did has a place here or in the File and Workshop menus; snap, lock and the sheet picker
 // moved to the canvas, measure to the tool rail.
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -106,7 +106,7 @@ function FileMenu() {
   )
 }
 
-function LibrariesMenu() {
+function WorkshopMenu() {
   const lib = (tab: LibraryTab) => () => useUIStore.getState().openLibrary(tab)
   const items: MenuItem[] = [
     { label: 'Tool library', icon: <Wrench size={14} />, onSelect: lib('tools') },
@@ -117,8 +117,8 @@ function LibrariesMenu() {
     { label: 'Post-processor', icon: <FileCode2 size={14} />, onSelect: () => useUIStore.getState().setSheet('post') },
   ]
   return (
-    <Menu items={items} title="Libraries: tools, materials, spindles, machine profile, post-processor" help={helpAttr('tool-library')}
-      buttonClassName={menuBtnCls} trigger={<>Libraries<ChevronDown size={14} className="text-icon" /></>} />
+    <Menu items={items} title="Workshop: your tools, materials, spindles, machine profile and post-processor — kept in this browser, not in projects" help={helpAttr('tool-library')}
+      buttonClassName={menuBtnCls} trigger={<>Workshop<ChevronDown size={14} className="text-icon" /></>} />
   )
 }
 
@@ -227,7 +227,7 @@ export default function TopBar() {
         <span className="text-body font-semibold text-primary">FreazyKam</span>
         <Divider vertical />
         <FileMenu />
-        <LibrariesMenu />
+        <WorkshopMenu />
         <Divider vertical />
         {renaming ? <RenameField onDone={() => setRenaming(false)} /> : <ProjectName onRename={() => setRenaming(true)} />}
         <SavedState />

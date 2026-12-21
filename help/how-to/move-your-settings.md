@@ -5,14 +5,14 @@ them to a file to move or back them up.
 
 ## Save
 
-1. Open **Libraries → Machine profile**.
+1. Open **Workshop → Machine profile**.
 2. Under **Settings File**, click **Export**.
 
 You get a `.fkset` file.
 
 ## Load
 
-1. On the other computer, open **Libraries → Machine profile**, then **Settings File → Import…**.
+1. On the other computer, open **Workshop → Machine profile**, then **Settings File → Import…**.
 2. Tick the parts you want.
 3. For your own backup, tick **Machine**, **stock defaults**, **form values**, **Machine tab**
    and **interface** too. Leave them unticked for someone else's file.

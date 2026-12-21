@@ -4,7 +4,7 @@
 
 | Area | Where | Holds |
 |---|---|---|
-| **Top bar** | Top | File and Libraries menus, the project name, the three steps, Undo, Redo, mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
+| **Top bar** | Top | File and Workshop menus, the project name, the three steps, Undo, Redo, mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
 | **Tool rail** | Far left | The drawing, path, toolpath and hold-down tools, and **Import**. Shapes, Parts, Paths, Toolpath and Hold open their choices in a window beside the button |
 | **Canvas** | Middle | Your drawing and toolpaths; a card top left with a drawing tool's settings (the next shape, the next text, the pen's curve) or, when something is selected, its **Properties** (fold it with its chevron, close it with × or Esc); with the **Program** open, a **View** button in the bar top left (which operations, rapids, tool width, direction) and the cut order as a slim strip along the bottom |
 | **Right panel** | Right | The **Stock** and **Job** cards, **Objects** and the **Program** (each folding by its header). A form, Constrain, the clock, Stock or Job opens in its place, with the way back in its header |
@@ -15,7 +15,7 @@
 | Control | Does |
 |---|---|
 | File | New project, Open, Save as ([save and reopen a project](../how-to/save-a-project.md)), Import file ([a drawing or model](../how-to/import-a-file.md)), and Export SVG or DXF: the selected paths, or all of them, for another program |
-| Libraries | The tool library, materials, spindles, the machine profile and the post-processor |
+| Workshop | Your own shop, kept in this browser rather than in a project: the tool library, materials, spindles, the machine profile and the post-processor |
 | Project name | Click to rename the project. The note beside it says whether your work is kept in this browser |
 | Design · Simulate · Machine | The [three steps](#the-three-steps) |
 | Undo, Redo | Step back and forward through your edits |
@@ -78,7 +78,7 @@ to the eyes in a dim room.
 | Part | Holds |
 |---|---|
 | **Stock** card | Size, origin and material. Click it to open the Stock panel |
-| **Job** line | Safe height, Auto Feeds and hold-down. Limits, spindle, motion and the settings file are in the machine profile (**Libraries → Machine profile**) |
+| **Job** line | Safe height, Auto Feeds and hold-down. Limits, spindle, motion and the settings file are in the machine profile (**Workshop → Machine profile**) |
 | **Objects** | The document: [one row per thing](#objects) |
 | **Program** | The toolpaths: [one row per operation, in cut order](#program) |
 
