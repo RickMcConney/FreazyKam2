@@ -2,7 +2,7 @@
 // left (with the Program open, its View button too), zoom top right, and at the bottom the
 // selection bar, with the Program's cut order under it.
 // They float on the canvas rather than sit in a toolbar so the drawing keeps the room.
-import { type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { FileStack, Magnet, LayoutGrid, Lock, LockOpen, ChevronDown, Ellipsis, Route, Spline } from 'lucide-react'
 import { useUIStore, openForm } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -37,6 +37,20 @@ function BarButton({ children, active, onClick, title, help, className }: {
 }
 
 /** Sheet, snap, grid, lock dragging. Top left, clear of the rulers. */
+/** Is the canvas this bar floats on narrower than `px`? A start panel beside the tool list
+ *  (design/StartPanel) or a small window leaves the top bars too little room for their words. */
+function useNarrowCanvas(bar: React.RefObject<HTMLElement | null>, px: number): boolean {
+  const [narrow, setNarrow] = useState(false)
+  useLayoutEffect(() => {
+    const host = bar.current?.parentElement
+    if (!host) return
+    const ro = new ResizeObserver(() => setNarrow(host.clientWidth < px))
+    ro.observe(host)
+    return () => ro.disconnect()
+  }, [bar, px])
+  return narrow
+}
+
 export function CanvasControls() {
   const snap = useUIStore((s) => s.snapEnabled)
   const locked = useUIStore((s) => s.moveLocked)
@@ -48,18 +62,21 @@ export function CanvasControls() {
   const several = tiling ? true : cells.length > 1
   const programShown = useProgramShown()
   const ui = () => useUIStore.getState()
+  // Short of room beside the zoom controls, the words go and the icons (with their tooltips) stay.
+  const bar = useRef<HTMLDivElement>(null)
+  const compact = useNarrowCanvas(bar, 860)
   return (
-    <div className={cx('absolute z-10', floatCls)} style={{ left: RULER_W + 12, top: RULER_H + 12 }}>
+    <div ref={bar} className={cx('absolute z-10', floatCls)} style={{ left: RULER_W + 12, top: RULER_H + 12 }}>
       {several
         ? <span className="contents" {...helpAttr('sheets')}><SheetPicker /></span>
         : <span className="h-6 flex items-center gap-1.5 pl-1.5 pr-2 text-label text-secondary" {...helpAttr('sheets')}
             title="All parts fit on one sheet of stock. A nest that needs more adds sheets.">
-            <FileStack size={16} className="text-icon" />Sheet 1 of 1
+            <FileStack size={16} className="text-icon" />{compact ? '1/1' : 'Sheet 1 of 1'}
           </span>}
       <BarSep />
       <BarButton active={snap} onClick={() => ui().toggleSnap()} help="snap"
         title={withShortcut(`Snap to grid — ${snap ? 'on' : 'off'}`, 'snap')}>
-        <Magnet size={16} className={snap ? 'text-icon-strong' : 'text-icon'} />Snap
+        <Magnet size={16} className={snap ? 'text-icon-strong' : 'text-icon'} />{!compact && 'Snap'}
       </BarButton>
       <span className="h-6 flex items-center gap-1.5 pl-1.5 pr-2 text-icon" title="Grid square at this zoom">
         <LayoutGrid size={16} /><span className="font-mono text-[11px] text-secondary tabular">{grid}</span>
@@ -70,7 +87,7 @@ export function CanvasControls() {
           : 'Lock dragging — stop parts being dragged, resized or rotated by mistake', 'lock')}>
         {locked ? <Lock size={16} className="text-icon-strong" /> : <LockOpen size={16} className="text-icon" />}
       </BarButton>
-      {programShown && <><BarSep /><ToolpathViewButton /></>}
+      {programShown && <><BarSep /><ToolpathViewButton compact={compact} /></>}
     </div>
   )
 }

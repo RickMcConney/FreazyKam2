@@ -64,7 +64,6 @@ import { CanvasControls, CanvasBottomBars } from '../design/CanvasBars'
 import { selectionItems, canvasItems } from '../design/CanvasContextMenu'
 import { openContextMenu } from '../ui/contextMenu'
 import { useProgramShown } from '../design/useProgramShown'
-import CanvasCard from '../design/CanvasCard'
 import { useTransformGestures } from './useTransformGestures'
 import { screenToCNC } from './viewport'
 
@@ -861,7 +860,6 @@ useNudge(gesture)
       {inSimulate && <SimulationPlayer />}
 
       {inDesign && <CanvasControls />}
-      {inDesign && <CanvasCard />}
       {inDesign && <CanvasBottomBars cutOrder={programShown} />}
       <ZoomControls zoomBy={zoomBy} fitToWorkpiece={fitToWorkpiece} zoomToActualSize={zoomToActualSize} realPx={realPx} />
     </div>

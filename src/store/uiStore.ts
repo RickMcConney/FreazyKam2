@@ -172,12 +172,12 @@ interface UIState {
   /** The tool list's group the open form was chosen from, for its header's way back. */
   formOrigin: PickerPanel | null
   /** Which side the open form shows on: where it was started. Something new chosen in the
-   *  tool list opens on the left, in the canvas card beside it; an existing
+   *  tool list opens on the left, in the start panel beside it; an existing
    *  operation or path opened for editing, and anything else, on the right. */
   formSide: 'left' | 'right'
   /** The paths just made with a drawing tool: while they are the selection their Properties
-   *  stay in the canvas card on the left, where the tool was; any other selection has them on
-   *  the right. Cleared as soon as the selection changes (design/CanvasCard). */
+   *  stay in the start panel on the left, where the tool was; any other selection has them on
+   *  the right. Cleared as soon as the selection changes (design/StartPanel). */
   freshIds: string[] | null
   setFreshIds: (ids: string[] | null) => void
   /** The open form has been typed in or toggled since it opened or last applied: putting it
@@ -231,8 +231,7 @@ interface UIState {
   // An open Program also brings its canvas bars (the toolpath filters and the cut order).
   objectsOpen: boolean
   programOpen: boolean
-  // The canvas card (design/CanvasCard), the tool's settings or the selection's Properties:
-  // open, or folded to its header.
+  // The right panel's Properties section (design/LeftPanel): open, or folded to its header.
   propertiesOpen: boolean
   setPropertiesOpen: (open: boolean) => void
   setObjectsOpen: (open: boolean) => void

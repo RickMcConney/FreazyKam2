@@ -25,7 +25,7 @@ import { StockSettings, JobSettings } from '../panels/WorkpiecePanel'
 import { openJob } from './openJob'
 import { PanelHeader } from './PanelHeader'
 import { FormHost, FormSlot } from './FormHost'
-import { useCanvasCard } from './CanvasCard'
+import { useStartPanel } from './StartPanel'
 import PropertiesPanel from '../panels/PropertiesPanel'
 import { SelectionCuts } from './OpTags'
 import ConstraintsSection from '../panels/ConstraintsSection'
@@ -226,9 +226,9 @@ function Selection() {
   const first = usePathsStore((s) => (s.selectedIds.length ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
   const open = useUIStore((s) => s.propertiesOpen)
   // Not while a form is open (it has the selection in hand), nor while the shape just drawn
-  // keeps its Properties in the canvas card on the left.
+  // keeps its Properties in the start panel on the left.
   const formOpen = useUIStore((s) => s.machineFormActive)
-  const onCard = useCanvasCard() === 'properties'
+  const onCard = useStartPanel() === 'properties'
   if (selCount === 0 || formOpen || onCard) return null
   // The name once, after the label; its kind only where the name does not already say it.
   const name = selCount === 1 ? first?.name ?? '' : `${selCount} objects`
@@ -265,7 +265,7 @@ function ConstrainPage() {
  */
 export default function LeftPanel() {
   const setup = useUIStore((s) => s.setupPanel)
-  // A form started in the tool list shows in the canvas card on the left; the project stays here.
+  // A form started in the tool list shows in the start panel on the left; the project stays here.
   const formHere = useUIStore((s) => s.machineFormActive && s.formSide === 'right')
   const clockOpen = useUIStore((s) => s.clockPanelOpen)
   const constrain = useUIStore((s) => s.activeTool === 'constrain' || !!s.focusConstraintId)

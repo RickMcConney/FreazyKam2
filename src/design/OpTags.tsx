@@ -87,7 +87,7 @@ export function OpTags({ ids, byPath, selected, noTabs }: { ids: string[]; byPat
 }
 
 /**
- * The top of the canvas card's Properties: which toolpaths cut the selection, and what holds
+ * The top of the start panel's Properties: which toolpaths cut the selection, and what holds
  * it as a button of its own — "Tabs · 4", "Strips", or "Not held" on a part a through cut sets
  * free with nothing holding it — so Hold-down is one click from a part picked on the canvas.
  */

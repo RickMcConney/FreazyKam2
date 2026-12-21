@@ -1,4 +1,4 @@
-import { useCanvasCard, CARD_LEFT, CARD_W } from '../design/CanvasCard'
+import { useStartPanel } from '../design/StartPanel'
 import { shapeDisplayName, SCALE_LOCKED_SHAPES, type ShapeType } from '../shapes/shapeGenerators'
 import { useUIStore, type RegionPickOp } from '../store/uiStore'
 import type { AnchorCandidate } from '../store/constraints'
@@ -49,21 +49,15 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
   const penCurveType = useUIStore((s) => s.penCurveType)
   const shapeFromCenterPref = useUIStore((s) => s.shapeFromCenter)
   const top = '76px'
-  // The canvas card (design/CanvasCard) holds the top left. A shape tool's card says how to
-  // draw it, so its pill stands down while the card shows it; every other pill is centred in
-  // the room right of the card rather than on the canvas, so the two never overlap.
-  const card = useCanvasCard()
-  const cardShown = card === 'tool'
-  const cardRight = CARD_LEFT + CARD_W + 12
+  // A shape tool's settings, beside the tool list (design/StartPanel), say how to draw it, so
+  // its pill stands down while they show.
+  const cardShown = useStartPanel() === 'tool'
 
   // After every hook: returning before one renders fewer hooks than the last time, which
   // React refuses (it crashed the canvas the moment Help was switched on).
   if (helpMode) return null
   return (
-    <div className="contents" style={{
-      '--hint-top': top,
-      ...(card ? { '--hint-left': `calc(50% + ${cardRight / 2}px)`, '--hint-max': `calc(100% - ${cardRight + 24}px)` } : {}),
-    } as React.CSSProperties}>
+    <div className="contents" style={{ '--hint-top': top } as React.CSSProperties}>
       {clockLinkPathId && <Hint tone="amber" mode="Linkage" steps={['Drag a joint to fold the train', 'Shift snaps 15°', 'the escapement stays put', 'Esc to finish']} />}
 
       {nodeEditPathId && <Hint tone="emerald" mode="Edit points" steps={

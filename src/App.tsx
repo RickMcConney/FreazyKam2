@@ -4,6 +4,7 @@ import TopBar from './components/TopBar'
 import { Sheet } from './ui'
 import LeftPanel from './design/LeftPanel'
 import ToolRail from './design/ToolRail'
+import StartPanel from './design/StartPanel'
 import SimulatePanel, { SimViewBar } from './design/SimulatePanel'
 import GcodeViewer from './panels/GcodeViewer'
 import SdCardPanel from './panels/SdCardPanel'
@@ -84,8 +85,8 @@ function MainWorkspace() {
   )
 }
 
-// What sits LEFT of the main view in each step: in Design the tool list alone (what is started
-// from it is set up in the canvas card beside it); in Simulate
+// What sits LEFT of the main view in each step: in Design the tool list, and beside it, while
+// something new is being set up, the start panel (design/StartPanel); in Simulate
 // the G-code; on the Machine the card's files.
 function LeftColumn() {
   const step = useUIStore((s) => s.step)
@@ -93,7 +94,7 @@ function LeftColumn() {
   const column = 'flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
   if (step === 'machine') return <aside className={`w-[280px] xl:w-[320px] ${column}`} aria-label="Machine and job"><SdCardPanel /></aside>
   if (step === 'simulate') return hasGcode ? <aside className={`w-[320px] ${column}`} aria-label="G-code"><GcodeViewer fill /></aside> : null
-  return <ToolRail />
+  return <><ToolRail /><StartPanel /></>
 }
 
 // What sits RIGHT of the main view: in Design the one panel (design/LeftPanel) — the project,

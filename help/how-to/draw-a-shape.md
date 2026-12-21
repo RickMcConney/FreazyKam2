@@ -8,7 +8,7 @@
    size it by eye.
 
 Once the shape is placed the tool goes back to **Select**, with the new shape selected and its
-Properties open in the card. For another, pick the shape again (or press **S**); for copies, use
+Properties open in the panel beside the tool list. For another, pick the shape again (or press **S**); for copies, use
 **Duplicate**. **Esc** puts the tool down before you place anything.
 
 ![The Shapes panel](../../docs/images/01-shapes.png)

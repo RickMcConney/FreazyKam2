@@ -30,7 +30,7 @@ slug drops through the hole it leaves.
 - The **Tabs** line in a Profile form: **Add tabs** or **Edit** opens the Tabs form on the
   parts that profile cuts.
 - The tab count beside an object in **Objects**.
-- A selected part's card on the canvas: under **Held by**, what holds it — **Tabs · 4**,
+- A selected part's **Properties**: under **Held by**, what holds it — **Tabs · 4**,
   **Strips**, or **Not held** in amber when a through cut sets it free and nothing holds it,
   one button for each when a selection mixes them. Click one to edit that, or to choose in
   Hold-down.

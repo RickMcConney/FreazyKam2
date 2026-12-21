@@ -20,7 +20,7 @@
 // folds to its icons, with the name on hover, to give the canvas the room. Both are
 // remembered (uiStore railCollapsed, railOpen).
 //
-// A row arms its tool or opens its form in the canvas card beside the list (something new is
+// A row arms its tool or opens its form in the start panel beside the list (something new is
 // set up where it was started). The same rows open as a small menu by the part from a right
 // click or A and E, or show here with S (design/toolMenus). Import is in the File menu.
 import { useState, type ReactNode } from 'react'

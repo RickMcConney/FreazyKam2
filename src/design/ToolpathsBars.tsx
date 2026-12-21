@@ -44,7 +44,7 @@ function Row({ on, onClick, title, children, round }: {
 }
 
 /** The View button of the canvas bar, and what it drops down. Stays open while it is used. */
-export function ToolpathViewButton() {
+export function ToolpathViewButton({ compact = false }: { compact?: boolean }) {
   const view = useUIStore((s) => s.tpView)
   const set = useUIStore((s) => s.setTpView)
   const [open, setOpen] = useState(false)
@@ -64,7 +64,7 @@ export function ToolpathViewButton() {
         title="What the toolpaths show: which operations, rapids, tool width, direction"
         className={cx('h-6 flex items-center gap-1.5 pl-1.5 pr-1.5 rounded-[5px] text-label',
           open ? 'bg-hover text-primary' : 'text-secondary hover:bg-hover hover:text-primary')}>
-        <Eye size={16} className={plain ? 'text-icon' : 'text-icon-strong'} />View
+        <Eye size={16} className={plain ? 'text-icon' : 'text-icon-strong'} />{!compact && 'View'}
         {!plain && <span className="w-1.5 h-1.5 rounded-full bg-tint-select-fg" />}
         <ChevronDown size={12} className="text-icon" />
       </button>

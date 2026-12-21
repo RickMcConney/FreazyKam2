@@ -755,7 +755,7 @@ export const PART_TYPES = new Set(['board', 'gear', 'cam', 'ratchet', 'escapemen
  * more): its Properties ARE the defaults in effect, as selecting, drawing or editing a shape
  * writes it back as the default for its type (startShapeDefaultsSync), and two sets of the
  * same fields with different numbers left it unclear which a click would change. The
- * canvas card (design/CanvasCard) then shows that shape's Properties instead. A selection of
+ * start panel (design/StartPanel) then shows that shape's Properties instead. A selection of
  * some OTHER type does not count — a gear's fields beside "Next rectangle" ask nothing of
  * each other — nor does a clock wheel selected with the gear tool on, which does not sync.
  */
@@ -774,7 +774,7 @@ export function useToolDefaultsShown(): boolean {
     || JSON.stringify(defaultsFromParams(shapeToolConfig, selectedShape)[selectedShape.type]) !== JSON.stringify(shapeToolConfig[selectedShape.type])
 }
 
-/** The drawing tool's name, icon and what a click does: the canvas card's header. */
+/** The drawing tool's name, icon and what a click does: the start panel's header. */
 export function toolCardMeta(activeTool: string, fromCentre: boolean): { label: string; icon: React.ReactNode; hint: string } {
   const meta = activeTool === 'pen' ? { label: 'Pen', icon: <PenTool size={ICON.md} /> }
     : activeTool === 'text' ? { label: 'Text', icon: <Type size={ICON.md} /> }
@@ -787,7 +787,7 @@ export function toolCardMeta(activeTool: string, fromCentre: boolean): { label: 
 }
 
 /** The drawing tool's options — the next shape, the next text, the pen's curve. `card`: as the
- *  body of the canvas card (design/CanvasCard), which heads it with the tool. The shapes
+ *  body of the start panel (design/StartPanel), which heads it with the tool. The shapes
  *  themselves are rows of the tool list (design/ToolRail). */
 export default function ShapePanel({ card = false }: { card?: boolean }) {
   const { activeTool, shapeToolConfig, setShapeToolConfig, penCurveType, setPenCurveType, shapeFromCenter, setShapeFromCenter } = useUIStore(useShallow((s) => ({ activeTool: s.activeTool, shapeToolConfig: s.shapeToolConfig, setShapeToolConfig: s.setShapeToolConfig, penCurveType: s.penCurveType, setPenCurveType: s.setPenCurveType, shapeFromCenter: s.shapeFromCenter, setShapeFromCenter: s.setShapeFromCenter })))

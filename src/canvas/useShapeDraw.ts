@@ -130,7 +130,7 @@ export function useShapeDraw(g: Gesture, viewportRef: { current: Viewport }) {
       const dragged = didDragRef.current && !slipped && !SCALE_LOCKED_SHAPES.has(shapeType)
 
       // ONE SHAPE PER PICK: once it is placed the tool goes back to Select, with the new
-      // shape selected and its Properties in the canvas card — what comes next is nearly
+      // shape selected and its Properties in the start panel — what comes next is nearly
       // always adjusting it, not drawing a twin. (It used to stay on, which left a second
       // square under the next click.) Another is the tool's key or rail button again, or
       // Duplicate for copies.

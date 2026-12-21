@@ -1,5 +1,5 @@
 // WHAT HOLDS THE SELECTED PARTS, for the ways into Hold-down from a part picked on the canvas:
-// the button at the top of the canvas card and the right-click menu. The same rule as
+// the button at the top of the start panel and the right-click menu. The same rule as
 // Hold-down's own list (tools/holdStatus): a part a through cut sets free is held by its tabs,
 // by holding strips, or by nothing. Tabs and strips belong to a part; a double-sided or tiled
 // job belongs to the whole job, so those are reached from Hold-down itself.

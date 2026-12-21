@@ -1,6 +1,6 @@
 // THE FORM HOST of the Design step: the one MachinePanel, which takes every request to open a
 // form (tool list, menus by the part, program rows, shortcuts) and shows the open one. It shows on the side
-// the form was started from (uiStore formSide): in the canvas card on the left for something
+// the form was started from (uiStore formSide): in the start panel on the left for something
 // new chosen in the tool list, in the right panel for an existing operation or path.
 //
 // MachinePanel must stay mounted while the step lasts: unmounting it closes the form
