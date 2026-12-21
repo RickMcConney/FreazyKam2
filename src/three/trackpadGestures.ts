@@ -8,6 +8,14 @@
 // before the controls' own listener on the canvas — and takes the pans and orbits for
 // itself; a pinch and a mouse wheel go on to the controls, which zoom well. Safari's
 // pinch arrives as GestureEvents, which the controls do not know: it is dollied here.
+//
+// A ZOOM STEP IS A SHARE OF THE DISTANCE TO THE ORBIT TARGET (OrbitControls dollies by it).
+// After a pan or a zoom towards the cursor that target can sit just in front of the camera
+// while the stock under the cursor is still far off, and every step then shrank with it: the
+// zoom crawled before it reached the detail. So before each zoom the target is put, straight
+// ahead as it was, at the depth of the stock under the cursor — its top face, or its bottom
+// from below it — and a step is a share of the real distance. The view does not move; the
+// orbit then turns about what was zoomed into.
 
 import * as THREE from 'three'
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -17,7 +25,8 @@ import { panDelta, wheelClassifier } from '../canvas/wheelGesture'
 // distance turns.
 const ORBIT_RAD_PER_PX = 0.006
 
-export function installTrackpadGestures(el: HTMLElement, camera: THREE.PerspectiveCamera, controls: OrbitControls): () => void {
+export function installTrackpadGestures(el: HTMLElement, camera: THREE.PerspectiveCamera, controls: OrbitControls,
+  stockTopY: () => number): () => void {
   const classify = wheelClassifier()
   const offset = new THREE.Vector3()
   const move = new THREE.Vector3()
@@ -52,12 +61,35 @@ export function installTrackpadGestures(el: HTMLElement, camera: THREE.Perspecti
     controls.update()
   }
 
+  const ray = new THREE.Raycaster()
+  const ndc = new THREE.Vector2()
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+  const hit = new THREE.Vector3()
+  const ahead = new THREE.Vector3()
+  /** The orbit target, still straight ahead, at the depth of the stock under (x, y). */
+  const retarget = (clientX: number, clientY: number) => {
+    const r = el.getBoundingClientRect()
+    if (r.width <= 0 || r.height <= 0) return
+    ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1)
+    camera.updateMatrixWorld()
+    ray.setFromCamera(ndc, camera)
+    camera.getWorldDirection(ahead)
+    for (const y of [stockTopY(), 0]) {
+      plane.constant = -y
+      if (!ray.ray.intersectPlane(plane, hit)) continue
+      const depth = hit.sub(camera.position).dot(ahead)
+      if (depth <= camera.near) continue
+      controls.target.copy(camera.position).addScaledVector(ahead, depth)
+      return
+    }
+  }
+
   const onWheel = (e: WheelEvent) => {
     if (controls.enabled === false) return
     // Never the page: Ctrl + wheel (a pinch, on Windows and in Chrome) would zoom it.
     e.preventDefault()
     const kind = classify(e as WheelEvent & { wheelDeltaY?: number })
-    if (kind !== 'pan') return   // a pinch or a mouse wheel: the controls zoom
+    if (kind !== 'pan') { retarget(e.clientX, e.clientY); return }   // a pinch or a mouse wheel: the controls zoom
     e.stopPropagation()
     const { dx, dy } = panDelta(e, el.clientHeight)
     if (e.shiftKey) orbit(dx, dy)
@@ -66,7 +98,11 @@ export function installTrackpadGestures(el: HTMLElement, camera: THREE.Perspecti
 
   // Safari: each change carries the scale since the pinch began.
   let last = 1
-  const gStart = (e: Event) => { e.preventDefault(); last = 1 }
+  const gStart = (e: Event) => {
+    e.preventDefault(); last = 1
+    const g = e as Event & { clientX?: number; clientY?: number }
+    if (e.type === 'gesturestart' && g.clientX !== undefined && g.clientY !== undefined) retarget(g.clientX, g.clientY)
+  }
   const gChange = (e: Event) => {
     e.preventDefault()
     const scale = (e as Event & { scale: number }).scale

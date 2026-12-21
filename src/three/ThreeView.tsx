@@ -215,7 +215,7 @@ export default function ThreeView() {
     // Zoom towards what is under the cursor, as the 2D canvas does.
     controls.zoomToCursor = true
     // Trackpad: two fingers pan, Shift + two fingers orbit, a pinch zooms (trackpadGestures.ts).
-    const removeTrackpadGestures = installTrackpadGestures(container, camera, controls)
+    const removeTrackpadGestures = installTrackpadGestures(container, camera, controls, () => useWorkpieceStore.getState().thicknessMM)
 
     const workpieceGroup = new THREE.Group()
     const toolpathGroup  = new THREE.Group()
