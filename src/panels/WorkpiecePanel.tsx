@@ -40,6 +40,7 @@ import ImportSettingsDialog from '../components/ImportSettingsDialog'
 import { materialGroups, materialInfo, useMaterialLibrary } from '../store/materialStore'
 import { useTabStore } from '../store/tabStore'
 import { openHoldDown } from '../design/openHoldDown'
+import { HoldStatusList } from '../design/HoldDown'
 import { openJob } from '../design/openJob'
 
 function DimInput({
@@ -428,10 +429,12 @@ export function JobSettings() {
           { label: 'Tabs', value: tabbed > 0 ? `${tabs.length} on ${tabbed} part${tabbed !== 1 ? 's' : ''}` : 'None' },
           { label: 'Holding strips', value: strips > 0 ? `${strips}` : 'None' },
         ]} />
-        <button type="button" onClick={() => openHoldDown()} className={`mt-2 ${linkCls}`}
-          title="Tabs and holding strips">
-          Open Hold-down…
-        </button>
+        <div className="mt-2 flex gap-3">
+          <button type="button" onClick={() => openHoldDown('tabs')} className={linkCls}>Tabs…</button>
+          <button type="button" onClick={() => openHoldDown('bridges')} className={linkCls}>Holding strips…</button>
+        </div>
+        {/* Every part a cut sets free, and what holds it: the one that comes loose is the line that matters. */}
+        <HoldStatusList />
       </div>
 
       {/* How the job is laid out on the machine (the tool list's Job group). */}

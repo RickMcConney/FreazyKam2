@@ -51,6 +51,12 @@ let viewGetter: (() => ViewRectMM | null) | null = null
 export function registerViewRect(get: (() => ViewRectMM | null) | null): void { viewGetter = get }
 export function visibleRectMM(): ViewRectMM | null { return viewGetter ? viewGetter() : null }
 
+// Where a CNC point is on screen (client px), for what opens beside a part from the keyboard
+// — the A and E menus (design/toolMenus). Null while no canvas is shown.
+let clientPointGetter: ((x: number, y: number) => { x: number; y: number } | null) | null = null
+export function registerClientPoint(get: typeof clientPointGetter): void { clientPointGetter = get }
+export function clientPointOf(x: number, y: number): { x: number; y: number } | null { return clientPointGetter ? clientPointGetter(x, y) : null }
+
 // And the other way: frame a region, as Zoom to fit frames the stock — for a script that has
 // to show the same part of the drawing every time (scripts/screenshots).
 let viewFitter: ((box: ViewRectMM) => void) | null = null

@@ -22,6 +22,17 @@ export function openContextMenu(e: { clientX: number; clientY: number; preventDe
   useContextMenuStore.getState().set(items.length ? { x: e.clientX, y: e.clientY, items, label } : null)
 }
 
+/** Open a menu at a point on screen (client px): a menu that follows another in its place,
+ *  or one a key opens beside the selection. */
+export function openMenuAt(x: number, y: number, items: MenuItem[], label?: string) {
+  useContextMenuStore.getState().set(items.length ? { x, y, items, label } : null)
+}
+
+/** Where the last menu opened: an item of it can open a further menu in the same place. */
+export function lastMenuPoint(): { x: number; y: number } | null { return last }
+let last: { x: number; y: number } | null = null
+useContextMenuStore.subscribe((s) => { if (s.open) last = { x: s.open.x, y: s.open.y } })
+
 export function closeContextMenu() { useContextMenuStore.getState().set(null) }
 
 function nativeWanted(e: MouseEvent): boolean {

@@ -67,15 +67,12 @@ export function useCanvasKeys({ spaceHeldRef, setAltDown, setShiftDown }: Gestur
           latest.current.cancelTool()
         } else {
           // No tool to leave: Escape puts away what is open, one thing a press — an open
-          // form (and what it was given to cut), else the toolpath picker — and else drops
+          // form (and what it was given to cut) — and drops
           // the selection. Not while a dialog or a sheet has the keyboard: Escape is theirs.
           const ui = useUIStore.getState()
           if (ui.sheet || document.querySelector('[role="dialog"]')) return
-          if (ui.machineFormActive) {
-            ui.setMachineFormActive(false)
-            usePathsStore.getState().selectPath(null)
-          } else if (ui.pickerPanel) ui.setPickerPanel(null)
-          else usePathsStore.getState().selectPath(null)
+          if (ui.machineFormActive) ui.setMachineFormActive(false)
+          usePathsStore.getState().selectPath(null)
         }
       }
     }

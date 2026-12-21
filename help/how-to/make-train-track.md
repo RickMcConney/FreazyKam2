@@ -2,7 +2,7 @@
 
 Makes BRIO-compatible wooden track from 12 mm stock.
 
-1. Open the shape picker and click **Track**.
+1. Under **Parts** in the tool list, click **Track**.
 2. Set **Kind**: **Straight**, **Curve** or **Turnout**.
 3. Set **End A** and **End B** (on a turnout: **Toe**, **Main**, **Branch**) to **Peg**,
    **Socket** or **Square**.

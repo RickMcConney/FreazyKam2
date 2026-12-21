@@ -1,25 +1,16 @@
-// THE PICKERS the tool rail opens in the inspector, as Shapes opens the shape picker:
+// THE TOOL LIST'S ENTRIES (design/ToolRail), also its menus by the part (design/toolMenus):
 //   Add toolpath — the ten CAM operations
 //   Modify       — the nine edits that make or change paths (Boolean, Offset, Corners…)
 //   Hold-down    — how the parts are held while they are cut: tabs and holding strips, with
-//                  the list of parts a cut sets free and what holds each (HoldDown.tsx)
+//                  the parts a cut sets free and what holds each in the Job settings (HoldDown.tsx)
 // and, for the tool list only, the JOB: the double-sided and tiled jobs, which are job setup
 // rather than operations or holding (design/ToolRail).
-// A tile per entry, all in view (none behind a More, which testers did not think to open),
-// with its name under the icon. A tile opens its form in the picker's place, and the form's
-// header leads back here. A tile that cannot work on the current selection is dimmed and
-// says why, but still opens: the form explains the rest, and a click on the canvas may be
-// what it needs next.
-import { openForm, useUIStore, type PickerPanel } from '../store/uiStore'
-import { usePathsStore, type ImportedPath } from '../store/pathsStore'
-import { opColor } from '../colors'
-import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, type IconComponent } from '../icons/registry'
-import { helpAttr, type HelpTopic } from '../help/helpTopics'
+// An entry that cannot work on the current selection is dimmed and says why (unfitReason),
+// but still opens: the form explains the rest, and a click on the canvas may be what it
+// needs next.
+import { type ImportedPath } from '../store/pathsStore'
+import { type HelpTopic } from '../help/helpTopics'
 import { isOpenPath } from '../panels/machine/containment'
-import { PickerGrid, PickerTile } from '../ui'
-import { PanelHeader } from './PanelHeader'
-import { openHoldDown, type HoldDownForm } from './openHoldDown'
-import { HoldStatusList } from './HoldDown'
 
 export type Entry = { id: string; label: string; tile?: string; desc: string; help?: HelpTopic }
 
@@ -60,9 +51,9 @@ const JOB: Entry[] = [
   { id: 'tiling', label: 'Tiling', desc: 'A board longer than the machine, cut in tiles', help: 'tiling' },
 ]
 
-/** Every toolpath the app can add, in picker order: also the Program panel's Add operation. */
+/** Every toolpath the app can add, in the tool list's order: also the Program panel's Add operation. */
 export const ADD_TOOLPATHS: [string, string][] = TOOLPATHS.map((e) => [e.id, e.label])
-/** The path tools, in picker order: also the selection bar's Modify menu. */
+/** The path tools, in the tool list's order: also the selection bar's Modify menu. */
 export const PATH_TOOL_LIST: readonly Entry[] = PATH_TOOLS
 export const TOOLPATH_LIST: readonly Entry[] = TOOLPATHS
 export const HOLD_DOWN_LIST: readonly Entry[] = HOLD_DOWN
@@ -87,61 +78,4 @@ export function unfitReason(id: string, sel: ImportedPath[], all: ImportedPath[]
     case 'bridges': return n === 0 ? 'Select the parts first' : null
   }
   return null
-}
-
-function Tile({ entry, Icon, color, from, reason }: { entry: Entry; Icon: IconComponent; color?: string; from: PickerPanel; reason: string | null }) {
-  return (
-    <PickerTile onClick={() => (from === 'holddown' ? openHoldDown(entry.id as HoldDownForm, undefined, 'left') : openForm(entry.id, from, 'left'))}
-      title={reason ? `${entry.label}: ${reason}` : `${entry.label}: ${entry.desc}`}
-      {...(entry.help ? helpAttr(entry.help) : {})}
-      icon={<Icon />} color={color} label={entry.tile ?? entry.label} dimmed={!!reason} />
-  )
-}
-
-const KIND: Record<PickerPanel, { title: string; entries: Entry[]; help?: HelpTopic }> = {
-  toolpaths: { title: 'Add toolpath', entries: TOOLPATHS, help: 'toolpaths-list' },
-  pathtools: { title: 'Modify', entries: PATH_TOOLS },
-  holddown: { title: 'Hold-down', entries: HOLD_DOWN, help: 'holddown' },
-}
-
-const ICONS: Record<PickerPanel, Record<string, IconComponent>> = {
-  toolpaths: OP_ICONS, pathtools: PATH_TOOL_ICONS, holddown: HOLD_DOWN_ICONS,
-}
-
-/** A picker, in the rail's flyout (RailFlyout). */
-export function Picker({ kind }: { kind: PickerPanel }) {
-  const paths = usePathsStore((s) => s.paths)
-  const selectedIds = usePathsStore((s) => s.selectedIds)
-  const sel = paths.filter((p) => selectedIds.includes(p.id))
-  const n = sel.length
-  const { title, entries, help } = KIND[kind]
-  const subtitle = kind === 'holddown' ? 'How the parts stay put while they are cut'
-    : n > 0 ? `For ${n === 1 ? 'the selected object' : `${n} selected objects`}`
-      : kind === 'toolpaths' ? 'Pick one, then what it cuts' : 'Select the paths first'
-  return (
-    <div className="flex-1 min-h-0 flex flex-col" aria-label={title} {...(help ? helpAttr(help) : {})}>
-      <PanelHeader title={title} subtitle={subtitle}
-        onClose={() => useUIStore.getState().setPickerPanel(null)} />
-      <PickerGrid after={<>
-        {kind === 'toolpaths' && n === 0 && (
-          <p className="text-label text-tertiary mt-3">
-            Nothing is selected: pick an operation, then click the paths or the areas it should cut.
-          </p>
-        )}
-        {kind === 'toolpaths' && (
-          <p className="text-label text-tertiary mt-2">
-            Or click an operation in the Program, on the right, to edit it. To hold the parts down, open{' '}
-            <button type="button" className="underline hover:text-primary" onClick={() => openHoldDown()}>Hold-down</button>.
-          </p>
-        )}
-        {kind === 'holddown' && <HoldStatusList />}
-      </>}>
-        {entries.map((e) => (
-          <Tile key={e.id} entry={e} from={kind} reason={unfitReason(e.id, sel, paths)}
-            Icon={ICONS[kind][e.id]}
-            color={kind === 'toolpaths' ? opColor({ type: e.id }) : undefined} />
-        ))}
-      </PickerGrid>
-    </div>
-  )
 }

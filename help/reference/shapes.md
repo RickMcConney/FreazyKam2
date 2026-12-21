@@ -2,9 +2,11 @@
 
 Field names are as they appear in the tool list and the Properties panel.
 
-## The shape picker
+## In the tool list
 
-| Family | Buttons |
+Shapes are under **Shapes** and **Parts** in the tool list (or right-click the canvas › **Shapes…**).
+
+| Family | Shapes |
 |---|---|
 | Outlines | Rect · Round · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield |
 | Patterns | Spiro · Maze |

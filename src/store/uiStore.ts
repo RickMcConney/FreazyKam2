@@ -38,6 +38,7 @@ export type LibraryTab = 'tools' | 'spindles' | 'materials'
 // and every click places one (canvas/useStampTool).
 /** Which form has region picking on — words the canvas hint. */
 export type RegionPickOp = 'pocket' | 'vcarve' | 'profile' | 'trochoidal' | 'inlay'
+/** A group of the tool list (design/ToolRail) that a form can be opened from, for its way back. */
 export type PickerPanel = 'toolpaths' | 'pathtools' | 'holddown'
 
 type ActiveTool = 'select' | 'drill' | 'pen' | 'constrain' | 'region' | 'measure' | 'stamp' | ShapeType
@@ -168,16 +169,10 @@ interface UIState {
   holdPreview: { kind: 'strip'; x1: number; y1: number; x2: number; y2: number; widthMM: number }
     | { kind: 'tab'; x: number; y: number; tx: number; ty: number; lengthMM: number; heightMM: number; outSide: 1 | -1 }
     | null
-  shapesPanelOpen: boolean
-  /** A picker in the inspector: Add toolpath (the CAM operations), Modify (the edits
-   *  that make or change paths) or Hold-down (how the parts are held while they are cut),
-   *  each opened from its tool rail button (the first two from the selection bar too). */
-  pickerPanel: PickerPanel | null
-  setPickerPanel: (p: PickerPanel | null) => void
-  /** The picker the open form was chosen from, for its header's way back. */
+  /** The tool list's group the open form was chosen from, for its header's way back. */
   formOrigin: PickerPanel | null
   /** Which side the open form shows on: where it was started. Something new chosen in the
-   *  tool list (or its flyout) opens on the left, in the canvas card beside it; an existing
+   *  tool list opens on the left, in the canvas card beside it; an existing
    *  operation or path opened for editing, and anything else, on the right. */
   formSide: 'left' | 'right'
   /** The paths just made with a drawing tool: while they are the selection their Properties
@@ -189,8 +184,6 @@ interface UIState {
    *  away for something else asks first (formMayClose). */
   formDirty: boolean
   setFormDirty: (dirty: boolean) => void
-  /** Which half of the picker the rail opened: plain shapes (S) or the parametric parts. */
-  shapesPicker: 'shapes' | 'parts'
   /** The form open in the inspector (MachinePanel's form type), for the rail and the dock to light up. */
   openFormId: string | null
   /** The operation the open form edits (MachinePanel publishes it), for the inspector's read-outs. */
@@ -312,7 +305,6 @@ interface UIState {
   setTabsFormActive: (active: boolean) => void
   setTabPlace: (v: UIState['tabPlace']) => void
   setHoldPreview: (v: UIState['holdPreview']) => void
-  setShapesPanelOpen: (open: boolean) => void
   setClockPanelOpen: (open: boolean) => void
   setClockEdit: (clockId: string | null) => void
   setSetupPanel: (panel: SetupPanel | null) => void
@@ -433,13 +425,10 @@ export const useUIStore = create<UIState>()(
   tabsFormActive: false,
   tabPlace: null,
   holdPreview: null,
-  shapesPanelOpen: false,
-  pickerPanel: null,
   formOrigin: null,
   formSide: 'right',
   freshIds: null,
   formDirty: false,
-  shapesPicker: 'shapes',
   openFormId: null,
   editOpId: null,
   tpView: { scope: 'all', rapids: true, width: false, direction: false },
@@ -496,13 +485,11 @@ export const useUIStore = create<UIState>()(
   // THE INSPECTOR SHOWS ONE THING (design/Inspector): opening the shapes, the clock designer
   // or Setup puts an open form away. The old sidebar did that by unmounting MachinePanel;
   // the inspector keeps it mounted, so it is said here.
-  setShapesPanelOpen: (open) => { if (open && !formMayClose()) return; set(open ? { shapesPanelOpen: true, machineFormActive: false, formDirty: false, formOrigin: null, pickerPanel: null } : { shapesPanelOpen: false }) },
-  setPickerPanel: (p) => { if (p && !formMayClose()) return; set(p ? { pickerPanel: p, machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null, activeTool: 'select', nodeEditPathId: null } : { pickerPanel: null }) },
   setFormDirty: (dirty) => set({ formDirty: dirty }),
   // Closing the designer always drops the edit target, so the next time it is
   // opened from the shapes grid it starts a NEW clock rather than silently
   // rewriting the last one.
-  setClockPanelOpen: (open) => { if (open && !formMayClose()) return; set({ clockPanelOpen: open, ...(open ? { machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, pickerPanel: null } : { clockEditId: null }) }) },
+  setClockPanelOpen: (open) => { if (open && !formMayClose()) return; set({ clockPanelOpen: open, ...(open ? { machineFormActive: false, formDirty: false, formOrigin: null } : { clockEditId: null }) }) },
   setClockEdit: (clockId) => set({ clockEditId: clockId }),
   // Stock and Job open in the project panel, where their cards are, not in the inspector:
   // they put nothing in the inspector away, and a form can stay open beside them.
@@ -513,13 +500,13 @@ export const useUIStore = create<UIState>()(
     set(setupPanel ? { setupPanel, machineFormActive: false, formDirty: false, formOrigin: null, clockPanelOpen: false, clockEditId: null } : { setupPanel })
   },
   closeDrawPanels: () => set({
-    setupPanel: null, shapesPanelOpen: false, pickerPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
+    setupPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
     clockPanelOpen: false, clockEditId: null,
     clockInfoOpen: false, clockDraft: null, tracePreview: null,
   }),
   closeDocumentUi: () => set({
     // Panels and forms (closeDrawPanels' set, plus the two it leaves alone).
-    setupPanel: null, shapesPanelOpen: false, pickerPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
+    setupPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
     clockPanelOpen: false, clockEditId: null, clockInfoOpen: false, clockDraft: null, tracePreview: null,
     tabsFormActive: false, tabPlace: null, holdPreview: null, escapementInfoOpen: false,
     // Canvas modes working on a path of the outgoing document. Node edit is ABANDONED, not
@@ -568,7 +555,7 @@ export const useUIStore = create<UIState>()(
     if (step === ui.step || !formMayClose()) return
     const carry = step !== 'machine' && ui.machineFormActive ? ui.editOpId : null
     set({ step, machineFormActive: false, formDirty: false, formOrigin: null, formSide: 'right', freshIds: null, requestEditOpId: carry,
-      ...(step === 'design' ? {} : { shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, setupPanel: null, activeTool: 'select', nodeEditPathId: null }) })
+      ...(step === 'design' ? {} : { clockPanelOpen: false, clockEditId: null, setupPanel: null, activeTool: 'select', nodeEditPathId: null }) })
   },
   setSimView: (simView) => set({ simView }),
   setSheet: (sheet) => set({ sheet }),
@@ -579,7 +566,7 @@ export const useUIStore = create<UIState>()(
   toggleMoveLock: () => set((s) => ({ moveLocked: !s.moveLocked })),
   toggleAspectLock: () => set((s) => ({ aspectLocked: !s.aspectLocked })),
   setActiveTool: (tool) => set({ activeTool: tool, nodeEditPathId: null }),
-  pickTool: (tool) => set({ activeTool: tool, nodeEditPathId: null, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null, pickerPanel: null }),
+  pickTool: (tool) => set({ activeTool: tool, nodeEditPathId: null, clockPanelOpen: false, clockEditId: null }),
   setConstrainMode: (mode) => set({ constrainMode: mode }),
   setFocusConstraint: (id) => set({ focusConstraintId: id }),
   setConstrainSubject: (ids) => set({ constrainSubjectIds: ids }),
@@ -639,22 +626,13 @@ export function showDrawing() {
   if (ui.sheet) ui.setSheet(null)
 }
 
-/** The shape picker (rail, S), or its parametric parts half: over whatever was open. */
-export function openShapes(kind: 'shapes' | 'parts' = 'shapes') {
-  const ui = useUIStore.getState()
-  if (ui.step !== 'design') ui.setStep('design')
-  ui.setClockPanelOpen(false)
-  useUIStore.setState({ shapesPicker: kind })
-  ui.setShapesPanelOpen(true)
-}
-
-/** Open a path tool's or an operation's form (tool list, flyout, selection bar, program):
- *  on the left when started from the tool list or its flyout, else in the right panel. */
+/** Open a path tool's or an operation's form (tool list, selection bar, program): on the
+ *  left when started from the tool list, else in the right panel. */
 export function openForm(form: string, from?: PickerPanel, side: 'left' | 'right' = 'right') {
   const ui = useUIStore.getState()
   if (ui.step !== 'design') ui.setStep('design')
   if (ui.machineFormActive && ui.openFormId !== form && !formMayClose()) return
-  useUIStore.setState({ shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null, formSide: side })
+  useUIStore.setState({ clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null, formSide: side })
   ui.setRequestMachineForm(form)
 }
 

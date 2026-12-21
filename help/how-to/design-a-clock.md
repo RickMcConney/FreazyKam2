@@ -2,7 +2,7 @@
 
 The clock designer works out a whole set of wheels from the beat you want.
 
-1. Open the shape picker and click **Clock**.
+1. Under **Parts** in the tool list, click **Clock**.
 2. Under **Pendulum**, set **Beat** (seconds) and **Esc teeth**.
 3. Under **Going train**, set **Max wheel Ø** to fit your stock.
 4. Under **Hour hand**, tick **Motion work** if you want an hour hand.

@@ -1,6 +1,6 @@
-// HOLD-DOWN (01 Design › tool rail › Hold-down): how the job is held while it is cut. The panel
-// is a picker (design/AddToolpaths `HOLD_DOWN`): tiles for tabs, holding strips, a double-sided
-// job and a tiled one. Under them, this list: every part a cut sets free, and what holds it
+// HOLD-DOWN: how the job is held while it is cut. Tabs and holding strips are rows of the tool
+// list's Hold-down group (design/AddToolpaths `HOLD_DOWN`); the Job settings' Hold-down section
+// shows this list under them: every part a cut sets free, and what holds it
 // (tools/holdStatus). A part held by nothing is the line that matters — the cutter throws it
 // on the last pass, or it shifts into the bit — so it is amber here and a preflight warning
 // too. A row opens what holds that part, or the Tabs form on it when nothing does.

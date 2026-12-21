@@ -9,6 +9,7 @@ import { AlertCircle, AlertTriangle, Loader2, RotateCcw, Square } from 'lucide-r
 import { OP_ICONS, PATH_TOOL_ICONS } from '../../icons/registry'
 import { opColor } from '../../colors'
 import OpReadouts from '../../design/OpReadouts'
+import { showToolGroup } from '../../design/toolMenus'
 import { pathVisual } from '../TimelinePanel'
 import { abortGeneration } from '../../workers/abortGeneration'
 import { useUIStore, formMayClose } from '../../store/uiStore'
@@ -81,13 +82,13 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
     : selected ? `${selected} paths` : ''
   const subtitle = what || (isOp ? (editing ? 'No paths' : 'Select what to cut') : 'Modify')
   const OpIcon = isOp ? OP_ICONS[form] : undefined
-  // Back to the picker the form was chosen from, keeping the selection: picking another
-  // operation for the same paths is the commonest reason to go back.
+  // Back to the tool list's group the form was chosen from, keeping the selection: picking
+  // another for the same paths is the commonest reason to go back.
   const origin = useUIStore((s) => s.formOrigin)
   const back = origin ? () => {
     if (!formMayClose()) return
     onClose()
-    useUIStore.getState().setPickerPanel(origin)
+    showToolGroup(origin)
   } : undefined
   return (
     <PanelHeader title={name} subtitle={subtitle} onBack={back}

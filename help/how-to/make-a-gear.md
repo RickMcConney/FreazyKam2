@@ -1,6 +1,6 @@
 # Make a gear
 
-1. Open the shape picker and click **Gear**.
+1. Under **Parts** in the tool list, click **Gear**.
 2. Set:
 
    | Field | Enter |

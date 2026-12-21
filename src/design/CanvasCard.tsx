@@ -5,15 +5,14 @@
 //     same fields as the next shape's, useToolDefaultsShown). Any other selection, or the
 //     same shape picked again later, has its Properties in the right panel (design/LeftPanel);
 //   - the form of a toolpath, a Modify tool, Hold-down or Job chosen in the tool list or its
-//     flyout (design/FormHost). The same form opened on an existing operation shows right.
+//     menu by the part (design/FormHost, design/toolMenus). The same form opened on an existing operation shows right.
 //
 // Tool and Properties fold to their header (remembered); the × puts the tool down or drops
 // the selection; a form has its own header. It scrolls inside a height that leaves the
 // bottom bars free.
 //
-// Not shown while a rail flyout is open (picking a shape arms its tool at once, and the card
-// would show behind the picker), nor while the panel on the right holds a form, Constrain or
-// the clock: that is then what is being worked on.
+// Not shown while the panel on the right holds a form, Constrain or the clock: that is then
+// what is being worked on.
 import { ChevronDown, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useUIStore } from '../store/uiStore'
@@ -44,8 +43,7 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((
 export function useCanvasCard(): CanvasCardKind | null {
   const design = useUIStore((s) => s.step === 'design')
   const form = useUIStore((s) => (s.machineFormActive ? s.formSide : null))
-  const blocked = useUIStore((s) => !!s.pickerPanel || s.shapesPanelOpen
-    || s.clockPanelOpen || s.activeTool === 'constrain' || !!s.focusConstraintId)
+  const blocked = useUIStore((s) => s.clockPanelOpen || s.activeTool === 'constrain' || !!s.focusConstraintId)
   const drawing = useUIStore((s) => !NOT_DRAWING.has(s.activeTool))
   const fresh = useUIStore((s) => s.freshIds)
   const selected = usePathsStore((s) => s.selectedIds)
@@ -114,7 +112,7 @@ export default function CanvasCard() {
     const meta = toolCardMeta(activeTool, fromCentre)
     header = <Header icon={meta.icon} title={meta.label} sub={meta.hint} open={open}
       closeLabel="Done — back to Select (Esc)" onClose={() => useUIStore.getState().setActiveTool('select')} />
-    body = <ShapePanel palette={false} card />
+    body = <ShapePanel card />
   } else {
     // The name once; its kind only where the name does not already say it.
     const name = selCount === 1 ? first?.name ?? '' : `${selCount} objects`

@@ -1,5 +1,5 @@
 // THE FORM HOST of the Design step: the one MachinePanel, which takes every request to open a
-// form (rail, flyouts, program rows, shortcuts) and shows the open one. It shows on the side
+// form (tool list, menus by the part, program rows, shortcuts) and shows the open one. It shows on the side
 // the form was started from (uiStore formSide): in the canvas card on the left for something
 // new chosen in the tool list, in the right panel for an existing operation or path.
 //

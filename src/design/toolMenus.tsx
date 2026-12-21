@@ -1,0 +1,98 @@
+// THE TOOL LIST'S GROUPS, ELSEWHERE. What used to open a picker in a window beside the tool
+// list now either
+//   - opens the group's rows as a small menu by the part: a right click's Add toolpath,
+//     Modify, Hold-down or Shapes opens it in the right-click menu's place, and A and E open
+//     it beside the selection. The same rows as the tool list, with the same icons, colours
+//     and dimming; what is picked is new, so its form opens on the left (uiStore formSide);
+//   - or shows the group in the tool list itself, its first row focused (S, the command
+//     palette's Shapes and Parts, a form's way back).
+import type { ReactNode } from 'react'
+import { type MenuItem } from '../ui'
+import { lastMenuPoint, openMenuAt } from '../ui/contextMenu'
+import { useUIStore, openForm } from '../store/uiStore'
+import { usePathsStore } from '../store/pathsStore'
+import { clientPointOf, visibleRectMM } from '../store/canvasStore'
+import { getBBox } from '../canvas/selectionUtils'
+import { HOLD_DOWN_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
+import { openHoldDown, type HoldDownForm } from './openHoldDown'
+import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, type IconComponent } from '../icons/registry'
+import { SHAPES, PART_TYPES } from '../panels/draw/ShapePanel'
+import type { ShapeType } from '../shapes/shapeGenerators'
+import { opColor } from '../colors'
+
+/** A group of the tool list (design/ToolRail), by its key there. */
+export type ToolGroup = 'shapes' | 'parts' | 'pathtools' | 'toolpaths' | 'holddown'
+/** The groups that open as a menu by the part. */
+export type MenuGroup = 'shapes' | 'pathtools' | 'toolpaths' | 'holddown'
+
+const MENU_TITLE: Record<MenuGroup, string> = { shapes: 'Shapes', pathtools: 'Modify', toolpaths: 'Add toolpath', holddown: 'Hold-down' }
+
+// A shape's name in a row, where its own label is the short word a tile once had room for.
+export const SHAPE_NAME: Record<string, string> = {
+  rectangle: 'Rectangle', roundrect: 'Rounded rectangle', inroundrect: 'Sign', spirograph: 'Spirograph',
+  escapement: 'Escapement', pendulum: 'Pendulum', fingerjoint: 'Finger joint',
+}
+
+const PATH = 'rgb(var(--op-path))'
+
+/** Arm a shape tool, as its row in the tool list does. */
+export function armShape(type: ShapeType) {
+  const ui = useUIStore.getState()
+  if (ui.activeTool === type) { ui.setActiveTool('select'); return }
+  ui.setClockPanelOpen(false)
+  ui.setActiveTool(type)
+  ui.setLastShapeType(type)
+}
+
+const tinted = (icon: ReactNode, color: string) =>
+  <span className="flex [&>svg]:w-3.5 [&>svg]:h-3.5" style={{ color }}>{icon}</span>
+
+/** A group's rows as menu items: what the tool list shows, faded where it does not fit the selection. */
+export function groupMenuItems(g: MenuGroup): MenuItem[] {
+  const { paths, selectedIds } = usePathsStore.getState()
+  const sel = paths.filter((p) => selectedIds.includes(p.id))
+  const entry = (e: Entry, Icon: IconComponent, color: string, open: () => void): MenuItem => {
+    const reason = unfitReason(e.id, sel, paths)
+    return { label: e.label, icon: tinted(<Icon size={14} />, color), title: reason ?? e.desc, dimmed: !!reason, onSelect: open }
+  }
+  const items: MenuItem[] = g === 'toolpaths' ? TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], opColor({ type: e.id }), () => openForm(e.id, undefined, 'left')))
+    : g === 'pathtools' ? PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], PATH, () => openForm(e.id, undefined, 'left')))
+      : g === 'holddown' ? HOLD_DOWN_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], opColor({ type: 'tabs' }), () => openHoldDown(e.id as HoldDownForm, undefined, 'left')))
+        : SHAPES.filter((s) => !PART_TYPES.has(s.type)).map((s) => ({ label: SHAPE_NAME[s.type] ?? s.label, icon: tinted(s.icon, PATH), onSelect: () => armShape(s.type) }))
+  return [{ kind: 'label', label: MENU_TITLE[g] }, ...items]
+}
+
+/** The group as a menu where the right-click menu just was: picked from it, in its place. */
+export function openGroupMenuHere(g: MenuGroup) {
+  const at = lastMenuPoint()
+  if (at) openMenuAt(at.x, at.y, groupMenuItems(g), MENU_TITLE[g])
+}
+
+/** The group as a menu from the keyboard: beside the selection (its right edge, halfway up),
+ *  or in the middle of the canvas when nothing is selected. */
+export function openGroupMenuAtSelection(g: MenuGroup) {
+  const ui = useUIStore.getState()
+  if (ui.step !== 'design') { ui.setStep('design'); if (useUIStore.getState().step !== 'design') return }
+  const { paths, selectedIds } = usePathsStore.getState()
+  const boxes = paths.filter((p) => selectedIds.includes(p.id)).map((p) => getBBox(p.d)).filter((b): b is NonNullable<typeof b> => !!b)
+  let at: { x: number; y: number } | null = null
+  if (boxes.length) {
+    const maxX = Math.max(...boxes.map((b) => b.maxX))
+    const midY = (Math.min(...boxes.map((b) => b.minY)) + Math.max(...boxes.map((b) => b.maxY))) / 2
+    const p = clientPointOf(maxX, midY)
+    if (p) at = { x: p.x + 8, y: p.y }
+  }
+  if (!at) {
+    const v = visibleRectMM()
+    at = v ? clientPointOf((v.minX + v.maxX) / 2, (v.minY + v.maxY) / 2) : null
+  }
+  if (at) openMenuAt(at.x, at.y, groupMenuItems(g), MENU_TITLE[g])
+}
+
+/** Show a group in the tool list: opened there (folding the open one), its first row focused. */
+export function showToolGroup(key: ToolGroup) {
+  const ui = useUIStore.getState()
+  if (ui.step !== 'design') { ui.setStep('design'); if (useUIStore.getState().step !== 'design') return }
+  if (useUIStore.getState().railOpen !== key) useUIStore.getState().toggleRailGroup(key)
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`nav[aria-label="Tools"] [data-group="${key}"] [data-row]`)?.focus())
+}

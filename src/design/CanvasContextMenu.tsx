@@ -1,10 +1,13 @@
 // THE RIGHT-CLICK MENU on the Design canvas. On a part: what can be done with the selection
 // (the right click selects the part first, as a left click would). On empty canvas: paste,
 // select all, a drawing tool, and the canvas's own settings. Every entry is something that
-// already has a button or a key elsewhere; the menu only brings it to the pointer.
+// already has a button or a key elsewhere; the menu only brings it to the pointer. Add
+// toolpath, Modify, Shapes and Hold-down open the tool list's group as a menu in its place
+// (design/toolMenus).
 import { Route, Spline, PenTool, Type, Shapes, Copy, Scissors, ClipboardPaste, CopyPlus, FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, Group, Ungroup, EyeOff, Eye, Trash2, SquareDashedMousePointer, Maximize, PencilLine } from 'lucide-react'
 import { type MenuItem } from '../ui'
-import { useUIStore, openShapes } from '../store/uiStore'
+import { useUIStore } from '../store/uiStore'
+import { openGroupMenuHere } from './toolMenus'
 import { usePathsStore, bakePathsStep } from '../store/pathsStore'
 import { useCanvasStore } from '../store/canvasStore'
 import { getBBox, isRegistrationPath } from '../canvas/selectionUtils'
@@ -14,7 +17,6 @@ import { pastePathsFromText } from '../io/pathClipboard'
 import { pathVisual } from '../panels/TimelinePanel'
 import { shortcutLabel } from '../shortcuts'
 import { holdMenuItems } from './selectionHold'
-import { openHoldDown } from './openHoldDown'
 import { HOLD_DOWN_ICONS } from '../icons/registry'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -63,9 +65,9 @@ export function selectionItems(extra: MenuItem[] = []): MenuItem[] {
   return [
     { kind: 'label', label: one ? one.name || pathVisual(one).label : `${n} objects` },
     ...extra,
-    { label: 'Add toolpath…', icon: <Route size={14} />, shortcut: shortcutLabel('add-toolpath'), onSelect: () => ui.setPickerPanel('toolpaths') },
+    { label: 'Add toolpath…', icon: <Route size={14} />, shortcut: shortcutLabel('add-toolpath'), onSelect: () => openGroupMenuHere('toolpaths') },
     ...holdMenuItems(ps.selectedIds),
-    { label: 'Modify…', icon: <Spline size={14} />, shortcut: shortcutLabel('path-tools'), onSelect: () => ui.setPickerPanel('pathtools') },
+    { label: 'Modify…', icon: <Spline size={14} />, shortcut: shortcutLabel('path-tools'), onSelect: () => openGroupMenuHere('pathtools') },
     ...(one && !one.imageSrc ? [compound
       ? { label: 'Split into parts', icon: <PencilLine size={14} />, title: 'This path is several outlines: make each its own path', onSelect: () => ps.splitPath(one.id, splitCompoundPath(one.d)) }
       : { label: 'Edit points', icon: <PencilLine size={14} />, title: 'Move, add and remove its points (double-click does it too)', onSelect: () => { ui.setActiveTool('select'); ui.setNodeEditPathId(one.id) } }] : []),
@@ -99,12 +101,12 @@ export function canvasItems(): MenuItem[] {
     { kind: 'separator' },
     { label: 'Pen', icon: <PenTool size={14} />, shortcut: shortcutLabel('pen'), onSelect: () => ui.setActiveTool('pen') },
     { label: 'Text', icon: <Type size={14} />, shortcut: shortcutLabel('text'), onSelect: () => ui.setActiveTool('text') },
-    { label: 'Shapes…', icon: <Shapes size={14} />, shortcut: shortcutLabel('shapes'), onSelect: () => openShapes('shapes') },
+    { label: 'Shapes…', icon: <Shapes size={14} />, shortcut: shortcutLabel('shapes'), onSelect: () => openGroupMenuHere('shapes') },
     { kind: 'separator' },
     { label: 'Snap to grid', checked: ui.snapEnabled, shortcut: shortcutLabel('snap'), onSelect: () => ui.toggleSnap() },
     { label: 'Lock dragging', checked: ui.moveLocked, shortcut: shortcutLabel('lock'), title: 'Parts move only by Shift-drag, arrow keys or typed values', onSelect: () => ui.toggleMoveLock() },
     { kind: 'separator' },
-    { label: 'Hold-down…', icon: <HoldIcon size={14} />, title: 'How the parts are held: tabs and holding strips', onSelect: () => openHoldDown() },
+    { label: 'Hold-down…', icon: <HoldIcon size={14} />, title: 'How the parts are held: tabs and holding strips', onSelect: () => openGroupMenuHere('holddown') },
     { label: 'Zoom to fit', icon: <Maximize size={14} />, onSelect: () => useCanvasStore.getState().requestFit() },
   ]
 }

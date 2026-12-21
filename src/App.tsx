@@ -12,7 +12,8 @@ import ToolLibrarySheet from './panels/ToolLibrary'
 import { SpindleLink } from './panels/SpindleLibrary'
 import PostProcessorPanel from './panels/PostProcessorPanel'
 import { MachineSettings } from './panels/WorkpiecePanel'
-import { useUIStore, showsCanvas, openShapes } from './store/uiStore'
+import { useUIStore, showsCanvas } from './store/uiStore'
+import { openGroupMenuAtSelection, showToolGroup } from './design/toolMenus'
 import { usePostProcessorStore } from './store/postProcessorStore'
 import { activeSpindleReversed, opsWithSpindleHand } from './cam/spindleHand'
 import { usePathsStore } from './store/pathsStore'
@@ -83,8 +84,8 @@ function MainWorkspace() {
   )
 }
 
-// What sits LEFT of the main view in each step: in Design the tool rail alone (what it picks
-// from opens in a flyout beside it, and is filled in in the panel on the right); in Simulate
+// What sits LEFT of the main view in each step: in Design the tool list alone (what is started
+// from it is set up in the canvas card beside it); in Simulate
 // the G-code; on the Machine the card's files.
 function LeftColumn() {
   const step = useUIStore((s) => s.step)
@@ -202,12 +203,12 @@ function useKeyboardShortcuts() {
           return
         }
         case 'select': ui.pickTool('select'); return
-        // The two pickers, as their rail buttons: a press opens, a second puts it away.
-        case 'path-tools': ui.setPickerPanel(ui.pickerPanel === 'pathtools' ? null : 'pathtools'); return
-        case 'add-toolpath': ui.setPickerPanel(ui.pickerPanel === 'toolpaths' ? null : 'toolpaths'); return
+        // Modify and Add toolpath: the tool list's group as a small menu beside the selection.
+        case 'path-tools': openGroupMenuAtSelection('pathtools'); return
+        case 'add-toolpath': openGroupMenuAtSelection('toolpaths'); return
         case 'pen': toggleTool('pen'); return
         case 'text': toggleTool('text'); return
-        case 'shapes': openShapes(); return
+        case 'shapes': showToolGroup('shapes'); return
         case 'snap': ui.toggleSnap(); return
         case 'lock': ui.toggleMoveLock(); return
         // C and M enter and leave their tool; Escape also leaves it.

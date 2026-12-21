@@ -1,9 +1,8 @@
-import { PanelHeader } from '../../design/PanelHeader'
-import { PickerGrid, PickerTile } from '../../ui'
+import { PickerTile } from '../../ui'
 import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ICON } from '../../theme'
-import { Square, Circle, Ellipse, Hexagon, Star as StarIcon, PenTool, Type, Squircle, Heart, Shield, Orbit, Grid3x3, Cog, Cloud, Dices, ChevronDown, Clock, Weight, TrainTrack, Webhook, Package } from 'lucide-react'
+import { Square, Circle, Ellipse, Hexagon, Star as StarIcon, PenTool, Type, Squircle, Heart, Shield, Orbit, Grid3x3, Cog, Cloud, Dices, Weight, TrainTrack, Webhook, Package } from 'lucide-react'
 import { SignIcon, SlotIcon, BoardIcon, EscapementIcon, FingerJointIcon, DovetailIcon, BowtieIcon } from './shapeIcons'
 import { useUIStore } from '../../store/uiStore'
 import { useSelectedPaths } from '../../store/pathsStore'
@@ -25,7 +24,7 @@ import { LinearIcon, BezierIcon, CatmullRomIcon, SplineIcon, ArcIcon } from './p
 import { helpAttr } from '../../help/helpTopics'
 import { NumericInput } from '../../components/NumericInput'
 import FontSelect from '../../components/FontSelect'
-import { NumInput, PlainInput, Select, Check, UnitSpacer, SliderValue, inputCls, labelCls, toolBtnCls, toolBtnState } from './shared'
+import { NumInput, PlainInput, Select, Check, UnitSpacer, SliderValue, inputCls, labelCls } from './shared'
 import { BoxFields, FingerJointFields, DovetailFields, BowtieFields } from './JointFields'
 
 
@@ -787,16 +786,14 @@ export function toolCardMeta(activeTool: string, fromCentre: boolean): { label: 
   return { ...meta, hint }
 }
 
-/** `fill`: the picker. Otherwise the drawing tool's options; `palette` adds the old Draw grid
- *  (Pen, Text, last shape), which the tool rail replaces in the redesign. `card`: the options
- *  as the body of the canvas card (design/CanvasCard), which heads it with the tool. */
-export default function ShapePanel({ fill = false, palette = true, card = false }: { fill?: boolean; palette?: boolean; card?: boolean }) {
-  const picker = useUIStore((s) => s.shapesPicker)
-  const { activeTool, setActiveTool, shapeToolConfig, setShapeToolConfig, setShapesPanelOpen, setClockPanelOpen, penCurveType, setPenCurveType, lastShapeType, setLastShapeType, shapeFromCenter, setShapeFromCenter } = useUIStore(useShallow((s) => ({ activeTool: s.activeTool, setActiveTool: s.setActiveTool, shapeToolConfig: s.shapeToolConfig, setShapeToolConfig: s.setShapeToolConfig, setShapesPanelOpen: s.setShapesPanelOpen, setClockPanelOpen: s.setClockPanelOpen, penCurveType: s.penCurveType, setPenCurveType: s.setPenCurveType, lastShapeType: s.lastShapeType, setLastShapeType: s.setLastShapeType, shapeFromCenter: s.shapeFromCenter, setShapeFromCenter: s.setShapeFromCenter })))
+/** The drawing tool's options — the next shape, the next text, the pen's curve. `card`: as the
+ *  body of the canvas card (design/CanvasCard), which heads it with the tool. The shapes
+ *  themselves are rows of the tool list (design/ToolRail). */
+export default function ShapePanel({ card = false }: { card?: boolean }) {
+  const { activeTool, shapeToolConfig, setShapeToolConfig, penCurveType, setPenCurveType, shapeFromCenter, setShapeFromCenter } = useUIStore(useShallow((s) => ({ activeTool: s.activeTool, shapeToolConfig: s.shapeToolConfig, setShapeToolConfig: s.setShapeToolConfig, penCurveType: s.penCurveType, setPenCurveType: s.setPenCurveType, shapeFromCenter: s.shapeFromCenter, setShapeFromCenter: s.setShapeFromCenter })))
   const { units } = useWorkpieceStore(useShallow((s) => ({ units: s.units })))
   const isShapeTool = SHAPES.some((s) => s.type === activeTool)
   const showDefaults = useToolDefaultsShown()
-  const lastShape = SHAPE_META[lastShapeType] ?? SHAPE_META.rectangle
 
   const [fontReady, setFontReady] = useState(() => isFontLoaded(shapeToolConfig.text.fontFamily))
 
@@ -838,48 +835,8 @@ export default function ShapePanel({ fill = false, palette = true, card = false 
     localStorage.setItem(LS_TEXT_KEY, JSON.stringify(config.text))
   }
 
-  useEffect(() => {
-    if (!fill) return
-    setActiveTool(lastShapeType)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fill])
-
-  // ── Full-panel shapes selector ─────────────────────────────────────────────
-  if (fill) {
-    return (
-      <div className="flex flex-col flex-1 overflow-hidden" {...helpAttr('shape')}>
-        <PanelHeader title={picker === 'parts' ? 'Parts' : 'Shapes'}
-          subtitle="Pick one, then draw it on the canvas"
-          onClose={() => { setShapesPanelOpen(false); if (isShapeTool) setActiveTool('select') }} />
-        <PickerGrid>
-          {SHAPES.filter(({ type }) => PART_TYPES.has(type) === (picker === 'parts')).map(({ type, label, icon }) => (
-            <PickerTile
-              key={type}
-              onClick={() => {
-                setActiveTool(type)
-                setLastShapeType(type)
-                setShapesPanelOpen(false)
-              }}
-              title={label}
-              icon={icon} color={PATH_COLOR} label={label} active={activeTool === type}
-            />
-          ))}
-          {/* Not a shape tool, and so not in SHAPES: a clock is a whole train
-              worked out from the beat, emitted as five INDEPENDENT shapes with
-              a chip each. It lives here because this is where a user looks for
-              the gear and the escapement it is built from. */}
-          {picker === 'parts' && <PickerTile
-            onClick={() => { setActiveTool('select'); setShapesPanelOpen(false); setClockPanelOpen(true) }}
-            title="Clock — a whole going train from the beat"
-            icon={<Clock />} color={PATH_COLOR} label="Clock"
-          />}
-        </PickerGrid>
-      </div>
-    )
-  }
-
   // ── Normal draw tool row ───────────────────────────────────────────────────
-  if (!palette && !isShapeTool && activeTool !== 'text' && activeTool !== 'pen') return null
+  if (!isShapeTool && activeTool !== 'text' && activeTool !== 'pen') return null
 
   // The card's header says which tool; the old "Next star" line under it would say it twice.
   const nextLabel = (what: string) => !card && <p className="text-label text-secondary font-medium">Next {what}</p>
@@ -887,53 +844,6 @@ export default function ShapePanel({ fill = false, palette = true, card = false 
   return (
     <div className={card ? '' : 'px-3 py-2 space-y-2 border-b border-default'} {...helpAttr(activeTool === 'pen' ? 'pen' : activeTool === 'text' ? 'text' : 'shape')}>
       <div className={card ? 'px-3 pt-1 pb-3 space-y-2' : 'contents'}>
-      {palette && <>
-      <p className="text-label font-semibold text-secondary uppercase tracking-wider">Draw</p>
-      <div className="grid grid-cols-3 gap-1">
-        <button
-          {...helpAttr('pen')}
-          onClick={() => setActiveTool(activeTool === 'pen' ? 'select' : 'pen')}
-          title="Pen Tool — click to add points, drag for curves"
-          className={toolBtnCls(activeTool === 'pen')}
-        >
-          <span style={{ color: PATH_COLOR }}><PenTool size={ICON.md} /></span>
-          <span className="text-label text-tertiary">Pen</span>
-        </button>
-        <button
-          {...helpAttr('text')}
-          onClick={() => setActiveTool(activeTool === 'text' ? 'select' : 'text')}
-          title="Text Tool"
-          className={toolBtnCls(activeTool === 'text')}
-        >
-          <span style={{ color: PATH_COLOR }}><Type size={ICON.md} /></span>
-          <span className="text-label text-tertiary">Text</span>
-        </button>
-        {/* Split control: the tile activates the last shape, the strip below opens
-            the picker. The chevron used to float in the tile's top-right corner at
-            19px square, on top of the full-width tile — two touch-target failures at
-            once (under 24x24, and zero spacing between overlapping targets). Stacked
-            instead of side-by-side because the sidebar resizes down to 180px, where a
-            cell is ~48px: a 24px chevron column would leave 24px for a 32px icon.
-            Full width costs ~24px of height and keeps the label legible at any size. */}
-        <div className={`flex flex-col rounded text-body transition-colors border ${toolBtnState(isShapeTool)}`}>
-          <button
-            onClick={() => setActiveTool(activeTool === lastShapeType ? 'select' : lastShapeType)}
-            title={`${lastShape.label} — click the chevron below to pick a different shape`}
-            className="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5"
-          >
-            <span style={{ color: PATH_COLOR }}>{lastShape.icon}</span>
-            <span className="text-label text-tertiary">{lastShape.label}</span>
-          </button>
-          <button
-            onClick={() => setShapesPanelOpen(true)}
-            title="Pick a different shape"
-            className="h-6 flex items-center justify-center border-t border-inherit rounded-b text-secondary hover:text-secondary hover:bg-hover/70"
-          >
-            <ChevronDown size={ICON.sm} />
-          </button>
-        </div>
-      </div>
-      </>}
 
       {isShapeTool && showDefaults && (
         <div className="space-y-1.5 pt-0.5">

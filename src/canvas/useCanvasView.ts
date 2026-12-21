@@ -2,7 +2,7 @@ import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type Konva from 'konva'
 import { layoutExtent } from '../cam/sheets'
-import { keepView, keptCanvasView, registerViewFit, registerViewRect, useCanvasStore } from '../store/canvasStore'
+import { keepView, keptCanvasView, registerClientPoint, registerViewFit, registerViewRect, useCanvasStore } from '../store/canvasStore'
 import { useUIStore } from '../store/uiStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useRealScale } from './screenScale'
@@ -57,7 +57,13 @@ export function useCanvasView(selectionBBoxRef: MutableRefObject<BBox | null>) {
       return { minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minY: Math.min(a.y, b.y), maxY: Math.max(a.y, b.y) }
     })
     registerViewFit((box) => setViewport(fitViewport(sizeRef.current.width, sizeRef.current.height, box)))
-    return () => { registerViewRect(null); registerViewFit(null) }
+    registerClientPoint((x, y) => {
+      const r = containerRef.current?.getBoundingClientRect()
+      if (!r) return null
+      const vp = viewportRef.current
+      return { x: r.left + vp.x + x * vp.scale, y: r.top + vp.y - y * vp.scale }
+    })
+    return () => { registerViewRect(null); registerViewFit(null); registerClientPoint(null) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

@@ -12,7 +12,8 @@ import { useToolpathStore } from '../store/toolpathStore'
 import { useTabStore } from '../store/tabStore'
 import { useConstraintsStore } from '../store/constraintsStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
-import { useUIStore, openShapes } from '../store/uiStore'
+import { useUIStore } from '../store/uiStore'
+import { showToolGroup } from './toolMenus'
 import PathsPanel from '../panels/PathsPanel'
 import ToolpathsPanel from '../panels/ToolpathsPanel'
 import { buildChips, activateChip, chipDeleter, pathVisual, type ObjectChip } from '../panels/TimelinePanel'
@@ -153,8 +154,8 @@ function AddMenu() {
       buttonClassName="w-6 h-6 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong"
       trigger={<Plus size={16} />}
       items={[
-        { kind: 'item', label: 'Shape', icon: <Shapes size={16} />, onSelect: () => openShapes('shapes') },
-        { kind: 'item', label: 'Parametric part', icon: <Settings2 size={16} />, onSelect: () => openShapes('parts') },
+        { kind: 'item', label: 'Shape', icon: <Shapes size={16} />, onSelect: () => showToolGroup('shapes') },
+        { kind: 'item', label: 'Parametric part', icon: <Settings2 size={16} />, onSelect: () => showToolGroup('parts') },
         { kind: 'item', label: 'Text', icon: <Type size={16} />, onSelect: () => ui().pickTool('text') },
         { kind: 'item', label: 'Draw with the pen', icon: <PenTool size={16} />, onSelect: () => ui().pickTool('pen') },
         { kind: 'separator' },

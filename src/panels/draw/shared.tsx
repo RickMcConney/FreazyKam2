@@ -93,17 +93,3 @@ export function Check({ label, checked, onChange, title }: { label: string; chec
   )
 }
 
-// Border/fill for a tool tile, split out so the shape cell can put it on a
-// container div whose children are the actual buttons.
-export const toolBtnState = (active: boolean) =>
-  active
-    ? 'border-tint-select-fg bg-inverse/20'
-    : 'border-strong hover:bg-hover'
-
-// justify-center so a tile stays centred when the grid stretches it to match a
-// taller sibling (the shape cell is taller: it carries a chevron strip).
-export const toolBtnCls = (active: boolean) =>
-  [
-    'flex flex-col items-center justify-center gap-0.5 py-1.5 rounded text-body transition-colors border',
-    toolBtnState(active),
-  ].join(' ')

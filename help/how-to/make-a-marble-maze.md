@@ -1,6 +1,6 @@
 # Make a marble maze
 
-1. Open the shape picker and click **Maze**.
+1. Under **Shapes** in the tool list, click **Maze**.
 2. Set **Width** and **Height**.
 3. Set **Spacing** to your cutter's diameter plus the wall thickness you want.
    Example: 6 mm ball nose + 2 mm walls → `8`.

@@ -23,7 +23,7 @@ Also listed in the app under the **?** button.
 | Delete, Backspace | Delete selected |
 | Ctrl+A / Ctrl+Shift+A | Select all / Deselect all |
 | Arrow keys | Nudge 1 mm (0.1"). Shift ×10, Alt ÷10. Not while an operation's form is open |
-| Esc | Cancel the current tool; with none, close the open form or the toolpath picker; with neither, deselect |
+| Esc | Cancel the current tool; with none, close the open form and deselect |
 
 ## View
 
@@ -35,8 +35,9 @@ Also listed in the app under the **?** button.
 | L | Lock dragging on/off: parts can still be selected, but not dragged, resized or rotated by mistake |
 | M | Measure tool: click two points to measure between them |
 | C | Constrain tool |
-| E | Modify: Boolean, Weld, Offset, Pattern, Nest, Corners, Along path, Trace, Duplicate |
-| A | Add toolpath: pick an operation for the selection |
+| S | Shapes: opens the group in the tool list |
+| E | Modify, as a menu beside the selection: Boolean, Weld, Offset, Pattern, Nest, Corners, Along path, Trace, Duplicate |
+| A | Add toolpath, as a menu beside the selection: pick an operation for it |
 | ? | Help mode: click any button or panel to open its help page. Esc to cancel |
 
 ## Selecting

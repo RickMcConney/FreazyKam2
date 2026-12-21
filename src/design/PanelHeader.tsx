@@ -1,4 +1,4 @@
-// The head every inspector panel wears (a form, a picker, Properties, Constrain, Stock, Job): what
+// The head every inspector panel wears (a form, Properties, Constrain, Stock, Job): what
 // it is, what it works on, the way back to where it was opened from, and the way out. One
 // head for all, so a panel never has to be learnt on its own.
 import type { ReactNode } from 'react'
@@ -10,7 +10,7 @@ export function PanelHeader({ title, subtitle, onClose, onBack, backLabel, lead 
   subtitle?: ReactNode
   /** The way out; left out where the panel is the step's standing one. */
   onClose?: () => void
-  /** Back to the picker this was chosen from. */
+  /** Back to the tool list's group this was chosen from. */
   onBack?: () => void
   backLabel?: string
   /** A mark in front of the title: a form's operation tile. */

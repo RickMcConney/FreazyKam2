@@ -2,6 +2,7 @@
 // line, an object's tab count, Add toolpath. Here rather than in uiStore, which pathsStore
 // imports: selecting the part first needs pathsStore.
 import { formMayClose, openForm, useUIStore } from '../store/uiStore'
+import { showToolGroup } from './toolMenus'
 import { usePathsStore } from '../store/pathsStore'
 
 /** What Hold-down opens: tabs, or holding strips (the Tabs form on its other kind). */
@@ -18,7 +19,7 @@ export function openHoldDown(form?: HoldDownForm, pathIds?: string[], side: 'lef
   if (ui.machineFormActive && !formMayClose()) return
   if (ui.step !== 'design') ui.setStep('design')
   if (pathIds) usePathsStore.getState().setSelectedIds(pathIds)
-  if (!form) { ui.setPickerPanel('holddown'); return }
+  if (!form) { showToolGroup('holddown'); return }
   ui.setRequestTabsMode(form)
   openForm('tabs', 'holddown', side)
 }

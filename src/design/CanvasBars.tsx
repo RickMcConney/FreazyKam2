@@ -16,8 +16,7 @@ import { shortcutLabel, withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { Menu, cx } from '../ui'
 import { RULER_H, RULER_W } from '../canvas/types'
-import { PATH_TOOL_LIST, unfitReason } from './AddToolpaths'
-import { PATH_TOOL_ICONS } from '../icons/registry'
+import { groupMenuItems } from './toolMenus'
 import { CutOrderBar, ToolpathViewButton } from './ToolpathsBars'
 import { useProgramShown } from './useProgramShown'
 
@@ -97,8 +96,6 @@ export function SelectionBar() {
   const Icon = vis.Icon
   const text = n === 1 && first.shapeParams?.type === 'text' ? first.shapeParams : null
   const paths = usePathsStore.getState()
-  const allPaths = paths.paths
-  const selected = allPaths.filter((p) => selectedIds.includes(p.id))
   return (
     <div className={cx(floatCls, 'pointer-events-auto')} role="toolbar" aria-label="Selection">
       <span className="h-6 flex items-center gap-1.5 pl-2 pr-2.5 max-w-[180px]">
@@ -107,18 +104,15 @@ export function SelectionBar() {
       </span>
       <BarSep />
       {/* What to do with the selection: cut it, change it, copy it. The rest of the edits
-          (group, delete) wait under ⋯; the path tools are the tool list's Modify group, as a menu. */}
-      <BarButton onClick={() => useUIStore.getState().setPickerPanel('toolpaths')} help="toolpaths-list" title="Add a toolpath that cuts the selection">
-        <Route size={14} className="text-icon" />Add toolpath
-      </BarButton>
+          (group, delete) wait under ⋯; Add toolpath and Modify are the tool list's groups, as menus (design/toolMenus). */}
+      <Menu title="Add a toolpath that cuts the selection" align="right" help={helpAttr('toolpaths-list')}
+        buttonClassName="h-[26px] flex items-center gap-1 pl-1.5 pr-1 rounded-[5px] text-label text-secondary hover:bg-hover hover:text-primary"
+        trigger={<><Route size={14} className="text-icon" />Add toolpath<ChevronDown size={14} className="text-icon" /></>}
+        items={groupMenuItems('toolpaths')} />
       <Menu title="Modify" align="right"
         buttonClassName="h-[26px] flex items-center gap-1 pl-1.5 pr-1 rounded-[5px] text-label text-secondary hover:bg-hover hover:text-primary"
         trigger={<><Spline size={14} className="text-icon" />Modify<ChevronDown size={14} className="text-icon" /></>}
-        items={PATH_TOOL_LIST.filter((e) => e.id !== 'duplicate').map((e) => {
-          const reason = unfitReason(e.id, selected, allPaths)
-          const ToolIcon = PATH_TOOL_ICONS[e.id]
-          return { label: e.label, icon: <ToolIcon size={14} />, title: reason ?? e.desc, disabled: !!reason, onSelect: () => openForm(e.id, 'pathtools') }
-        })} />
+        items={groupMenuItems('pathtools').filter((it) => it.kind !== 'item' || it.label !== 'Duplicate')} />
       {text && <>
         <BarButton onClick={() => focusInspector('text')} help="text">Edit text</BarButton>
         <BarButton onClick={() => focusInspector('font')} title="Font" className="pr-1.5">

@@ -10,7 +10,8 @@ import {
   ClipboardList, Play, Compass,
 } from 'lucide-react'
 import { create } from 'zustand'
-import { useUIStore, openForm, openShapes } from '../store/uiStore'
+import { useUIStore, openForm } from '../store/uiStore'
+import { showToolGroup } from '../design/toolMenus'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
@@ -55,8 +56,8 @@ function commands(): Item[] {
     { id: 'select', label: 'Select', group: 'Draw', icon: I(MousePointer2), hint: shortcutLabel('select'), run: tool('select') },
     { id: 'pen', label: 'Pen', group: 'Draw', icon: I(PenTool), hint: shortcutLabel('pen'), run: tool('pen') },
     { id: 'text', label: 'Text', group: 'Draw', icon: I(Type), hint: shortcutLabel('text'), run: tool('text') },
-    { id: 'shapes', label: 'Shapes…', group: 'Draw', icon: I(Shapes), hint: shortcutLabel('shapes'), keywords: 'rectangle circle star polygon', run: inDesign(() => openShapes('shapes')) },
-    { id: 'parts', label: 'Parts…', group: 'Draw', icon: I(Settings2), keywords: 'gear clock box joint', run: inDesign(() => openShapes('parts')) },
+    { id: 'shapes', label: 'Shapes…', group: 'Draw', icon: I(Shapes), hint: shortcutLabel('shapes'), keywords: 'rectangle circle star polygon', run: inDesign(() => showToolGroup('shapes')) },
+    { id: 'parts', label: 'Parts…', group: 'Draw', icon: I(Settings2), keywords: 'gear clock box joint', run: inDesign(() => showToolGroup('parts')) },
     { id: 'measure', label: 'Measure', group: 'Draw', icon: I(Ruler), hint: shortcutLabel('measure'), run: tool('measure') },
     { id: 'constrain', label: 'Constrain', group: 'Draw', icon: I(Link2), hint: shortcutLabel('constrain'), run: tool('constrain') },
     ...TOOLPATH_LIST.map((e): Item => {

@@ -242,7 +242,9 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, action
 export type MenuItem =
   | { kind?: 'item'; label: ReactNode; icon?: ReactNode; shortcut?: string; onSelect: () => void; disabled?: boolean; danger?: boolean; title?: string
       /** An on/off setting: a tick where the icon goes while it is on. */
-      checked?: boolean }
+      checked?: boolean
+      /** Does not fit now (its title says why), but can still be picked: shown faded. */
+      dimmed?: boolean }
   | { kind: 'separator' }
   | { kind: 'label'; label: ReactNode }
 
@@ -311,7 +313,7 @@ const MenuList = forwardRef<HTMLDivElement, { items: MenuItem[]; style: CSSPrope
               disabled={it.disabled} title={it.title}
               onClick={() => { onDone(); it.onSelect() }}
               className={cx('w-full flex items-center gap-2.5 h-8 px-3 text-body text-left disabled:opacity-40',
-                it.danger ? 'text-danger hover:bg-hover' : 'text-primary hover:bg-hover')}>
+                it.danger ? 'text-danger hover:bg-hover' : 'text-primary hover:bg-hover', it.dimmed && 'opacity-50')}>
               <span className="w-4 flex justify-center text-icon">{toggle ? (it.checked && <Check size={14} />) : it.icon}</span>
               <span className="flex-1 truncate">{it.label}</span>
               {it.shortcut && <span className="text-label text-tertiary font-mono">{it.shortcut}</span>}
@@ -352,24 +354,12 @@ export function ContextMenu({ x, y, items, onClose, label }: { x: number; y: num
   )
 }
 
-// ─── Pickers ────────────────────────────────────────────────────────────────
-// Add toolpath, Modify, Shapes and Parts: a PanelHeader, then a PickerGrid of
-// PickerTiles. One inset and one tile, so the four look the same.
+// ─── Picker tiles ───────────────────────────────────────────────────────────
+// A choice among a few, as square tiles: the pen's curve types.
 
 const PICKER_TILE_CLS = 'aspect-square min-w-0 flex flex-col items-center justify-center gap-1.5 px-1 rounded-md border bg-app hover:bg-hover transition-colors'
 
-/** The body of a picker under its PanelHeader: three tiles across, inset as the header is,
- *  scrolling when they do not fit. `after`: notes under the tiles. */
-export function PickerGrid({ children, after }: { children: ReactNode; after?: ReactNode }) {
-  return (
-    <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
-      <div className="grid grid-cols-3 gap-1.5">{children}</div>
-      {after}
-    </div>
-  )
-}
-
-/** A square tile in a PickerGrid: an icon over its name. `color` tints the icon (an
+/** A square tile: an icon over its name. `color` tints the icon (an
  *  operation's colour); `active` marks the one in use; `dimmed`, one that does not fit the
  *  selection now but can still be picked. */
 export function PickerTile({ icon, label, color, active = false, dimmed = false, className, ...rest }: {
