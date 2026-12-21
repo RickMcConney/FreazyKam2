@@ -787,9 +787,9 @@ export function toolCardMeta(activeTool: string, fromCentre: boolean): { label: 
     : activeTool === 'text' ? { label: 'Text', icon: <Type size={ICON.md} /> }
       : SHAPE_META[activeTool] ? { ...SHAPE_META[activeTool], label: SHAPE_NAME[activeTool] ?? SHAPE_META[activeTool].label } : { label: 'Shape', icon: null }
   const hint = activeTool === 'pen' ? 'Click to add points, drag for curves'
-    : activeTool === 'text' ? 'Click to place · Esc to finish'
-      : SCALE_LOCKED_SHAPES.has(activeTool as ShapeType) ? 'Click to place at its size · Esc to cancel'
-        : `Click to place, drag to size${fromCentre ? ' from the centre' : ''} · Esc to cancel`
+    : activeTool === 'text' ? 'Click where the text goes'
+      : SCALE_LOCKED_SHAPES.has(activeTool as ShapeType) ? 'Click to place at its size'
+        : fromCentre ? 'Click, or drag from centre' : 'Click, or drag to size'
   return { ...meta, hint }
 }
 

@@ -48,7 +48,9 @@ export default function StartPanel() {
   const fromCentre = useUIStore((s) => s.shapeFromCenter)
 
   if (!kind) return null
-  const column = 'w-[320px] flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
+  // 256 px: the narrowest every form, shape, part and the clock still fit without a cut-off
+  // label or value (the closed tool settings go to one per row here).
+  const column = 'w-[256px] flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
 
   if (kind === 'form') return <aside className={column} aria-label="Form"><FormSlot /></aside>
   if (kind === 'clock') return <aside className={column} aria-label="Clock"><ClockPanel /></aside>

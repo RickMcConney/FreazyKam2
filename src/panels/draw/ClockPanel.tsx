@@ -405,7 +405,7 @@ export default function ClockPanel() {
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
       <PanelHeader title={clockEditId ? 'Edit clock' : 'New clock'}
-        subtitle={clockEditId ? 'Change anything, then Update clock' : 'A whole going train from the beat'}
+        subtitle={clockEditId ? 'Change, then Update clock' : 'Going train from the beat'}
         lead={<span className="w-8 h-8 rounded-[7px] flex items-center justify-center flex-shrink-0 bg-raised" style={{ color: PATH_COLOR }}><Clock size={16} /></span>}
         onClose={() => setClockPanelOpen(false)} />
 

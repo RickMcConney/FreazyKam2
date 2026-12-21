@@ -44,13 +44,14 @@ export function SectionTitle({ title, open }: { title: string; open?: boolean })
   )
 }
 
-/** A closed section's values, two to a row. The value is the larger: it is what gets read, and
- *  a label at its size does not fit beside it ("Step Down 4.50 mm"). */
+/** A closed section's values, two to a row where there is room and one where there is not (the
+ *  narrow panel beside the tool list), so no label is cut short. The value is the larger: it is
+ *  what gets read, and a label at its size does not fit beside it ("Step Down 4.50 mm"). */
 export function ValueList({ values }: { values: SectionValue[] }) {
   return (
-    <span className="grid grid-cols-[1.2fr_1fr] gap-x-2.5 gap-y-0.5 min-w-0">
+    <span className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-2.5 gap-y-0.5 min-w-0">
       {values.map((v) => (
-        <span key={v.label} className={`flex items-baseline justify-between gap-1 min-w-0 ${v.wide ? 'col-span-2' : ''}`} title={v.changed ? `Default: ${v.changed.to}` : undefined}>
+        <span key={v.label} className={`flex items-baseline justify-between gap-1 min-w-0 ${v.wide ? 'col-span-full' : ''}`} title={v.changed ? `Default: ${v.changed.to}` : undefined}>
           <span className="text-label text-secondary truncate">{v.label}</span>
           <span className={`text-body whitespace-nowrap ${v.changed ? 'text-tint-select-fg' : 'text-primary'}`}>{v.value}</span>
         </span>

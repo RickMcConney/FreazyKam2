@@ -77,8 +77,7 @@ of this chapter does it four times.
 | **Parts** | Board · Gear · Cam · Ratchet · Escape · Pend · Track · Box · Finger · Dovetail · Bowtie · Clock | Working mechanisms and joinery, not lookalikes — a gear is a true involute profile, a joint is fitted to your board's thickness and your bit, and the clock is a whole going train solved from the beat |
 
 Click one and its settings open in a panel beside the tool list, which also tells you what
-the next click will do — *"Click to place, drag to size ·
-Esc to cancel."* Text has its settings there too. The status bar bottom-left shows the mode, so you always know what a click is
+the next click will do — *"Click, or drag to size."* Esc cancels. Text has its settings there too. The status bar bottom-left shows the mode, so you always know what a click is
 about to do. Once a shape is placed the tool goes back to **Select**, with the new shape selected and its
 **Properties** in the right panel; pick the shape again for another.
 

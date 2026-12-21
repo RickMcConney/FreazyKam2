@@ -117,8 +117,10 @@ export function FluteProfileEditor({ profile, smooth, depthMM, onChange }: {
           </text>
         </svg>
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        <div>
+      {/* The count on its own line, then the picked point's two fields side by side: three in a
+          row leave no room for a value in a narrow panel. */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="col-span-2">
           <label htmlFor="flute-breakpoints" className={labelCls}>Points</label>
           <NumericInput id="flute-breakpoints" value={profile.length} min={MIN_BREAKPOINTS} max={MAX_BREAKPOINTS} step={1} integer
             onChange={(n) => { onChange(resampleProfile(profile, n, smooth)); setSelected(0) }} className={FIELD_CLS} />
