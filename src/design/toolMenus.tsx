@@ -16,7 +16,7 @@ import { getBBox } from '../canvas/selectionUtils'
 import { HOLD_DOWN_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, type IconComponent } from '../icons/registry'
-import { SHAPES, PART_TYPES } from '../panels/draw/ShapePanel'
+import { SHAPES, PART_TYPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
 import type { ShapeType } from '../shapes/shapeGenerators'
 import { opColor } from '../colors'
 
@@ -26,12 +26,6 @@ export type ToolGroup = 'shapes' | 'parts' | 'pathtools' | 'toolpaths' | 'holddo
 export type MenuGroup = 'shapes' | 'pathtools' | 'toolpaths' | 'holddown'
 
 const MENU_TITLE: Record<MenuGroup, string> = { shapes: 'Shapes', pathtools: 'Modify', toolpaths: 'Add toolpath', holddown: 'Hold-down' }
-
-// A shape's name in a row, where its own label is the short word a tile once had room for.
-export const SHAPE_NAME: Record<string, string> = {
-  rectangle: 'Rectangle', roundrect: 'Rounded rectangle', inroundrect: 'Sign', spirograph: 'Spirograph',
-  escapement: 'Escapement', pendulum: 'Pendulum', fingerjoint: 'Finger joint',
-}
 
 const PATH = 'rgb(var(--op-path))'
 

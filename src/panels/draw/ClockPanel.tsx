@@ -15,7 +15,8 @@
 // is no clock left in the document, only ordinary shapes that happen to mesh,
 // each editable through its own chip in the usual way.
 
-import CloseButton from '../../components/CloseButton'
+import { PanelHeader } from '../../design/PanelHeader'
+import { PATH_COLOR } from '../../colors'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Clock, Info, Lock, LockOpen } from 'lucide-react'
@@ -403,12 +404,10 @@ export default function ClockPanel() {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
-      <div className="flex items-center justify-between px-3 py-2 border-b border-default flex-shrink-0">
-        <span className="flex items-center gap-1.5 text-body font-semibold text-secondary">
-          <Clock size={ICON.sm} /> {clockEditId ? 'Edit clock' : 'Clock'}
-        </span>
-        <CloseButton onClick={() => setClockPanelOpen(false)} />
-      </div>
+      <PanelHeader title={clockEditId ? 'Edit clock' : 'New clock'}
+        subtitle={clockEditId ? 'Change anything, then Update clock' : 'A whole going train from the beat'}
+        lead={<span className="w-8 h-8 rounded-[7px] flex items-center justify-center flex-shrink-0 bg-raised" style={{ color: PATH_COLOR }}><Clock size={16} /></span>}
+        onClose={() => setClockPanelOpen(false)} />
 
       {/* Inputs only. Everything derived went to the floating readout — see
           clockReadout.ts — which is what stopped this list pushing the button

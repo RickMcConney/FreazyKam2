@@ -221,7 +221,7 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
     : 0
 
   return (
-    <FormShell title="Tabs" onClose={onClose}>
+    <FormShell title={mode === 'bridges' ? 'Holding strips' : 'Tabs'} onClose={onClose}>
       <div>
         <div className={labelCls}>Path</div>
         {singlePath ? (

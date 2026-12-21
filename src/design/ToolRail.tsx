@@ -30,14 +30,14 @@ import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { useUIStore, openForm } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, RAIL_ICONS, type IconComponent } from '../icons/registry'
-import { SHAPES, PART_TYPES } from '../panels/draw/ShapePanel'
+import { SHAPES, PART_TYPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
 import { LinearIcon, BezierIcon, CatmullRomIcon, SplineIcon, ArcIcon } from '../panels/draw/penCurveIcons'
 import type { PenCurveType } from '../cam/penCurves'
 import { opColor } from '../colors'
 import { withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { cx } from '../ui'
-import { SHAPE_NAME, armShape } from './toolMenus'
+import { armShape } from './toolMenus'
 
 // The pen, a row per curve type: each arms the pen drawing that kind of line.
 const PEN_CURVES: [PenCurveType, string, () => ReactNode, string][] = [
@@ -146,7 +146,7 @@ function useGroups(): { top: Row[]; groups: Group[] } {
       ...SHAPES.filter((s) => PART_TYPES.has(s.type)).map(shape),
       // Not a shape tool: a clock is a whole going train, worked out in its own panel.
       { key: 'clock', name: 'Clock', title: 'Clock — a whole going train from the beat', icon: <Clock size={16} />, color: PATH,
-        active: clockOpen, onClick: () => { ui().setActiveTool('select'); ui().setClockPanelOpen(true) } },
+        active: clockOpen, onClick: () => { ui().setActiveTool('select'); ui().setClockPanelOpen(true, 'left') } },
     ] },
     { key: 'pathtools', label: 'Modify', Icon: RAIL_ICONS.pathtools, color: PATH,
       rows: PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], () => openForm(e.id, undefined, 'left'), PATH)) },

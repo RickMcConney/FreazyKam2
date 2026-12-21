@@ -225,9 +225,9 @@ function Selection() {
   const selCount = usePathsStore((s) => s.selectedIds.length)
   const first = usePathsStore((s) => (s.selectedIds.length ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
   const open = useUIStore((s) => s.propertiesOpen)
-  // Not while a form is open (it has the selection in hand), nor while the shape just drawn
+  // Not while a form or the clock designer is open (it has the selection in hand), nor while the shape just drawn
   // keeps its Properties in the start panel on the left.
-  const formOpen = useUIStore((s) => s.machineFormActive)
+  const formOpen = useUIStore((s) => s.machineFormActive || s.clockPanelOpen)
   const onCard = useStartPanel() === 'properties'
   if (selCount === 0 || formOpen || onCard) return null
   // The name once, after the label; its kind only where the name does not already say it.
@@ -267,7 +267,7 @@ export default function LeftPanel() {
   const setup = useUIStore((s) => s.setupPanel)
   // A form started in the tool list shows in the start panel on the left; the project stays here.
   const formHere = useUIStore((s) => s.machineFormActive && s.formSide === 'right')
-  const clockOpen = useUIStore((s) => s.clockPanelOpen)
+  const clockOpen = useUIStore((s) => s.clockPanelOpen && s.formSide === 'right')
   const constrain = useUIStore((s) => s.activeTool === 'constrain' || !!s.focusConstraintId)
   const gcodeOpen = useSimStore((s) => s.gcodeViewerOpen && !!s.gcode)
   const programOpen = useUIStore((s) => s.programOpen)

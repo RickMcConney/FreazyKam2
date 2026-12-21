@@ -171,9 +171,10 @@ interface UIState {
     | null
   /** The tool list's group the open form was chosen from, for its header's way back. */
   formOrigin: PickerPanel | null
-  /** Which side the open form shows on: where it was started. Something new chosen in the
-   *  tool list opens on the left, in the start panel beside it; an existing
-   *  operation or path opened for editing, and anything else, on the right. */
+  /** Which side the open form (or the clock designer) shows on: where it was started.
+   *  Something new chosen in the tool list opens on the left, in the start panel beside it;
+   *  an existing operation, path or clock opened for editing, and anything else, on the right.
+   *  A new clock stays on the left once placed, as its editor. */
   formSide: 'left' | 'right'
   /** The paths just made with a drawing tool: while they are the selection their Properties
    *  stay in the start panel on the left, where the tool was; any other selection has them on
@@ -304,7 +305,8 @@ interface UIState {
   setTabsFormActive: (active: boolean) => void
   setTabPlace: (v: UIState['tabPlace']) => void
   setHoldPreview: (v: UIState['holdPreview']) => void
-  setClockPanelOpen: (open: boolean) => void
+  /** `side`: where the designer shows (formSide) — the left for a new clock from the tool list. */
+  setClockPanelOpen: (open: boolean, side?: 'left' | 'right') => void
   setClockEdit: (clockId: string | null) => void
   setSetupPanel: (panel: SetupPanel | null) => void
   // Close every draw-tab panel, leaving the properties panel for the selection.
@@ -488,7 +490,7 @@ export const useUIStore = create<UIState>()(
   // Closing the designer always drops the edit target, so the next time it is
   // opened from the shapes grid it starts a NEW clock rather than silently
   // rewriting the last one.
-  setClockPanelOpen: (open) => { if (open && !formMayClose()) return; set({ clockPanelOpen: open, ...(open ? { machineFormActive: false, formDirty: false, formOrigin: null } : { clockEditId: null }) }) },
+  setClockPanelOpen: (open, side = 'right') => { if (open && !formMayClose()) return; set({ clockPanelOpen: open, ...(open ? { machineFormActive: false, formDirty: false, formOrigin: null, formSide: side } : { clockEditId: null }) }) },
   setClockEdit: (clockId) => set({ clockEditId: clockId }),
   // Stock and Job open in the project panel, where their cards are, not in the inspector:
   // they put nothing in the inspector away, and a form can stay open beside them.

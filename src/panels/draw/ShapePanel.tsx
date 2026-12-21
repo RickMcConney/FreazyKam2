@@ -747,6 +747,13 @@ function FromCentreCheck({ checked, onChange }: { checked: boolean; onChange: (v
 // ─── Main ShapePanel ──────────────────────────────────────────────────────────
 
 // The parametric parts the rail's Parts button opens; the Shapes button (S) opens the rest.
+/** A shape's name where there is room for it — a row of the tool list, the start panel's
+ *  header — where its own label is the short word a tile once had room for. */
+export const SHAPE_NAME: Record<string, string> = {
+  rectangle: 'Rectangle', roundrect: 'Rounded rectangle', inroundrect: 'Sign', spirograph: 'Spirograph',
+  escapement: 'Escapement', pendulum: 'Pendulum', fingerjoint: 'Finger joint',
+}
+
 export const PART_TYPES = new Set(['board', 'gear', 'cam', 'ratchet', 'escapement', 'pendulum', 'track', 'box', 'fingerjoint', 'dovetail', 'bowtie'])
 
 /**
@@ -778,7 +785,7 @@ export function useToolDefaultsShown(): boolean {
 export function toolCardMeta(activeTool: string, fromCentre: boolean): { label: string; icon: React.ReactNode; hint: string } {
   const meta = activeTool === 'pen' ? { label: 'Pen', icon: <PenTool size={ICON.md} /> }
     : activeTool === 'text' ? { label: 'Text', icon: <Type size={ICON.md} /> }
-      : SHAPE_META[activeTool] ?? { label: 'Shape', icon: null }
+      : SHAPE_META[activeTool] ? { ...SHAPE_META[activeTool], label: SHAPE_NAME[activeTool] ?? SHAPE_META[activeTool].label } : { label: 'Shape', icon: null }
   const hint = activeTool === 'pen' ? 'Click to add points, drag for curves'
     : activeTool === 'text' ? 'Click to place · Esc to finish'
       : SCALE_LOCKED_SHAPES.has(activeTool as ShapeType) ? 'Click to place at its size · Esc to cancel'

@@ -6,15 +6,17 @@
 //     same shape picked again later, has its Properties in the right panel (design/LeftPanel);
 //   - the form of a toolpath, a Modify tool, Hold-down or Job chosen in the tool list or in
 //     its menu by the part (design/FormHost, design/toolMenus). The same form opened on an
-//     existing operation shows right.
+//     existing operation shows right;
+//   - the clock designer, for a new clock (Parts › Clock); it stays here as that clock's
+//     editor once placed. An existing clock reopened from its chip shows right.
 //
 // A column rather than a card over the canvas, so nothing of the drawing is covered; the
 // canvas narrows while it shows, and the drawing stays where it is on screen (the view pans
 // back by as much, canvas/useCanvasView). Its × puts the tool down, drops the selection or
 // closes the form.
 //
-// Not shown while the panel on the right holds a form, Constrain or the clock: that is then
-// what is being worked on.
+// Not shown while the panel on the right holds a form or the clock, or Constrain is on: that
+// is then what is being worked on.
 import { useEffect } from 'react'
 import { useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -23,11 +25,12 @@ import { pathVisual } from '../panels/TimelinePanel'
 import ShapePanel, { toolCardMeta, useToolDefaultsShown } from '../panels/draw/ShapePanel'
 import { SelectionCuts } from './OpTags'
 import { FormSlot } from './FormHost'
+import ClockPanel from '../panels/draw/ClockPanel'
 import { PanelHeader } from './PanelHeader'
 import { helpAttr } from '../help/helpTopics'
 import { PATH_COLOR } from '../colors'
 
-export type StartPanelKind = 'tool' | 'properties' | 'form'
+export type StartPanelKind = 'tool' | 'properties' | 'form' | 'clock'
 
 // The pen has no settings of its own: its curve types are rows of the tool list (design/ToolRail).
 const NOT_DRAWING = new Set(['select', 'pen', 'constrain', 'measure', 'stamp', 'region', 'drill'])
@@ -38,14 +41,15 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((
  *  settings, the Properties of the shape just drawn, or nothing (and then it is not there). */
 export function useStartPanel(): StartPanelKind | null {
   const design = useUIStore((s) => s.step === 'design')
-  const form = useUIStore((s) => (s.machineFormActive ? s.formSide : null))
-  const blocked = useUIStore((s) => s.clockPanelOpen || s.activeTool === 'constrain' || !!s.focusConstraintId)
+  const form = useUIStore((s) => (s.machineFormActive || s.clockPanelOpen ? s.formSide : null))
+  const clock = useUIStore((s) => s.clockPanelOpen)
+  const blocked = useUIStore((s) => s.activeTool === 'constrain' || !!s.focusConstraintId)
   const drawing = useUIStore((s) => !NOT_DRAWING.has(s.activeTool))
   const fresh = useUIStore((s) => s.freshIds)
   const selected = usePathsStore((s) => s.selectedIds)
   const defaultsShown = useToolDefaultsShown()
   if (!design) return null
-  if (form === 'left') return 'form'
+  if (form === 'left') return clock ? 'clock' : 'form'
   if (form || blocked) return null
   if (drawing && defaultsShown) return 'tool'
   return fresh && selected.length > 0 && sameSet(fresh, selected) ? 'properties' : null
@@ -70,6 +74,7 @@ export default function StartPanel() {
   const column = 'w-[320px] flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
 
   if (kind === 'form') return <aside className={column} aria-label="Form"><FormSlot /></aside>
+  if (kind === 'clock') return <aside className={column} aria-label="Clock"><ClockPanel /></aside>
 
   let header: React.ReactNode
   let body: React.ReactNode
