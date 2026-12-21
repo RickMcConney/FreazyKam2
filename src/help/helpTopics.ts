@@ -30,22 +30,22 @@ export const HELP_TOPICS = {
   'mcp': 'help/how-to/connect-an-ai-assistant.md#4-turn-it-on-in-freazykam',
 
   // ── View tabs ──────────────────────────────────────────────────────────────
-  'view-2d': 'help/reference/screen.md#view-tabs',
+  'view-2d': 'help/reference/screen.md#the-four-steps',
   'view-3d': 'docs/10-export.md#2d-and-3d',
   'tool-library': 'help/reference/tools.md',
   'post-processor': 'help/reference/post-processor.md',
   'machine-tab': 'help/reference/machine-tab.md',
 
   // ── Sidebar ────────────────────────────────────────────────────────────────
-  'draw-tab': 'help/reference/screen.md#draw-tab-groups',
-  'paths-tab': 'help/reference/screen.md#sidebar-tabs',
+  'draw-tab': 'help/reference/screen.md#tool-rail',
+  'paths-tab': 'help/reference/screen.md#program',
   'paths-list': 'docs/02-canvas.md#the-paths-list',
   'toolpaths-list': 'help/how-to/change-the-cut-order.md',
   'setup': 'help/how-to/set-up-your-stock.md',
   'job': 'help/how-to/set-up-the-job.md',
   'machine-profile': 'help/how-to/set-up-your-machine.md',
   'properties': 'docs/02-canvas.md#the-properties-panel',
-  'objects-strip': 'help/reference/screen.md#objects-strip',
+  'objects-strip': 'help/reference/screen.md#objects',
   'status-bar': 'help/reference/screen.md#status-bar',
 
   // ── Canvas zoom controls ───────────────────────────────────────────────────

@@ -4,11 +4,12 @@ You will make a **coaster**: a 100 mm disc with a 3 mm recess, held by tabs so i
 fly loose. It takes about 10 minutes.
 
 > **Prefer to watch?** [This tutorial as a 4-minute video](https://youtu.be/XWXQmcoXm5g), narrated, with captions.
+> The video shows an older layout of the app; the steps are the same.
 
 > **Stuck?** The finished project is [`01-circles.fkam`](../../docs/01-circles.fkam).
-> Open it with the toolbar's **Open** button to compare.
+> Open it from the **File** menu to compare.
 
-![The app on opening](../../docs/images/01-empty.png)
+![The app on opening: the tool rail on the left, the stock on the canvas, the stock card, Objects and Program on the right](../../docs/images/01-empty.png)
 
 ---
 
@@ -23,7 +24,7 @@ fly loose. It takes about 10 minutes.
    | Height (Y) | `150` |
    | Thickness (Z) | `12` |
 
-3. Leave **Work Origin** on bottom-left and **Z Origin** on **Top of stock**.
+3. Leave **Work Origin** on **Bottom left** and **Z0** on **Top**.
 4. Pick your wood under **Material**.
 5. Click **×** to close the panel.
 
@@ -31,45 +32,47 @@ fly loose. It takes about 10 minutes.
 
 ## 2. Draw two circles
 
-1. Click the **Draw** tab.
-2. Click the **shape button**. If it doesn't say Circle, click the arrow under it and pick
-   **Circle**.
-3. Set **Diameter** to `100`.
-4. Click once in the middle of the stock. The circle is placed, and the app goes back to
-   selecting.
-5. Click the **shape button** again (it now says Circle).
-6. Change **Diameter** to `80`.
-7. Click on **the same spot** again.
+1. Click **Shapes** in the tool rail, then **Circle**.
+2. Set **Diameter** to `100`.
+3. Click in the middle of the stock. The circle is placed centred where you click, and its
+   **Properties** open on the left.
+4. Click on **the same spot** again. A second circle is placed on top of the first.
+5. In **Properties**, change its **Ø** to `80`.
+6. Click **Select** at the top of the tool rail to stop drawing circles.
 
-You now have two circles, one inside the other.
+You now have two circles, one inside the other. Check both read **CX** `75` and **CY**
+`75` in **Properties**; type them if not.
 
-![Two circles on the stock](../../docs/images/01-two-circles.png)
+![Two circles on the stock, the inner one selected with its Properties open](../../docs/images/01-two-circles.png)
 
 ---
 
 ## 3. Pocket the recess
 
 1. Click the **inner circle**.
-2. Under **CAM Operations**, click **Pocket**.
+2. Click **Add toolpath** (in the bar under the selection, or **Toolpath** in the tool rail),
+   then **Pocket**.
 3. Set:
 
    | Field | Value |
    |---|---|
-   | Tool | 1/4" end mill |
    | Depth | `3` |
+   | Clearing: tool | 1/4" end mill |
 
 4. Leave everything else as it is.
 5. Click **Generate Toolpath**.
 6. Click **×** to close the form.
 
-![The pocket toolpath](../../docs/images/01-pocket-toolpath.png)
+The pocket appears under **Program** on the right, with its run time.
+
+![The pocket toolpath filling the inner circle, listed under Program](../../docs/images/01-pocket-toolpath.png)
 
 ---
 
 ## 4. Add tabs
 
 1. Click the **outer circle**.
-2. In the tool rail, click **Hold-down**, then **Tabs**.
+2. In the tool rail, click **Hold**, then **Tabs**.
 3. Set **Count** `4`, **Length** `8`, **Height** `2`.
 4. Click **Apply Tabs**.
 5. Click **×**.
@@ -79,48 +82,49 @@ You now have two circles, one inside the other.
 ## 5. Cut it out
 
 1. Keep the **outer circle** selected.
-2. Under **CAM Operations**, click **Profile**.
+2. Click **Add toolpath**, then **Profile**.
 3. Set:
 
    | Field | Value |
    |---|---|
-   | Tool | 1/4" end mill |
-   | Cut Side | **outside** |
+   | Cut Side | **Outside** |
    | Depth | `12.5` |
+   | Tool | 1/4" end mill |
 
 4. Click **Generate Toolpath**.
 5. Click **×**.
 
 You'll see four gaps in the outline. Those are the tabs.
 
-![Pocket and profile with tab gaps](../../docs/images/01-profile-tabs.png)
+![The Profile form open, the outside profile round the outer circle with four tabs, the pocket inside](../../docs/images/01-profile-tabs.png)
 
 ---
 
 ## 6. Check the order
 
-1. Click the **Paths** tab, then **Toolpaths**.
-2. Make sure **Pocket** is above **Profile**. If not, drag it up.
+Look at **Program** at the bottom of the right-hand panel. **Pocket** should be above
+**Profile**. If not, drag it up.
 
 ---
 
 ## 7. Watch it cut
 
-1. Click **Simulate G-code** in the toolbar.
-2. Click the **3D View** tab.
+1. Click **Simulate** at the top of the window.
+2. Click **3D**.
 3. Press **Play**.
 
-![The 3D simulation part-way through](../../docs/images/01-sim-3d.png)
+![The 3D simulation part way through: the recess cut, the outline being cut round it](../../docs/images/01-sim-3d.png)
 
-Close the player with **×** when you're done.
+Click **Design** when you're done to go back to drawing.
 
 ---
 
 ## 8. Export
 
-1. Click **Export G-code** in the toolbar.
-2. Read the review. Check the origin lines match how you'll zero the machine.
-3. Click **Export**.
+1. Click **Export G-code** at the top right.
+2. Read the review. Check the origin lines match how you'll zero the machine. It notes that
+   the cut goes through the stock: that's expected, and it's what the tabs are for.
+3. Click **Export anyway**.
 
 The `.gcode` file is in your downloads folder.
 
@@ -128,8 +132,8 @@ The `.gcode` file is in your downloads folder.
 
 ## 9. Save
 
-Press **Ctrl+S** and name the file. This `.fkam` file keeps everything, so you can edit it
-later.
+Press **Ctrl+S** (or **File → Save as…**) and name the file. This `.fkam` file keeps
+everything, so you can edit it later.
 
 ---
 
@@ -139,7 +143,7 @@ You've used the five steps every job follows:
 
 1. Set the stock
 2. Draw
-3. Select, pick an operation, generate
+3. Select, add a toolpath, generate
 4. Check the order and simulate
 5. Export
 

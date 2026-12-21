@@ -33,6 +33,7 @@ Follow these from start to finish. Each one makes one thing.
 1. [Make your first part](tutorials/01-first-part.md): a coaster with a recess and tabs ([video](https://youtu.be/XWXQmcoXm5g))
 2. [Carve a picture in 3D](tutorials/02-carve-a-picture.md): a relief plaque from a greyscale image
 3. [Run your first job on the machine](tutorials/03-first-cut.md): FluidNC over WiFi
+4. [Carve a gnome tray](tutorials/04-gnome-tray.md): pockets, a 3D carve from an STL and a tabbed cut-out in one job
 
 ## How-to guides
 

@@ -224,7 +224,7 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
   // Only whether ANY member is selected: subscribing to the whole selection re-rendered
   // every folder, and rebuilt its sourceTree, on every click anywhere.
   const anySelected = usePathsStore((s) => { const sel = selectedSet(s.selectedIds); return members.some((p) => sel.has(p.id)) })
-  const { toggleGroupCollapsed, setPathsVisible, applyPathEdit } = usePathsStore.getState()
+  const { toggleGroupCollapsed, setPathsVisible, applyPathEdit, setSelectedIds } = usePathsStore.getState()
   const [renaming, setRenaming] = useState(false)
   // Acting on the members SHOWN: under a sheet folder that is the part of the group on
   // that sheet, which is what its eye and its delete are seen to be beside.
@@ -238,12 +238,21 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
           'flex items-center gap-1.5 h-8 px-1 rounded-md cursor-pointer group select-none',
           anySelected ? 'bg-hover/60' : 'hover:bg-hover/60',
         ].join(' ')}
+        title="Click to select this group's paths; shift-click to add them"
         onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
-        onClick={() => toggleGroupCollapsed(groupId)}
+        // The row selects, as a file's own groups inside it do (SourceItems): selecting the
+        // whole import is the everyday reason to click it. Only the chevron opens it.
+        onClick={(e) => {
+          if (!e.shiftKey) { setSelectedIds(ids); return }
+          const sel = selectedSet(usePathsStore.getState().selectedIds)
+          setSelectedIds([...usePathsStore.getState().selectedIds, ...ids.filter((id) => !sel.has(id))])
+        }}
       >
-        <span className="text-secondary flex-shrink-0">
+        <button title={collapsed ? 'Expand' : 'Collapse'}
+          onClick={(e) => { e.stopPropagation(); toggleGroupCollapsed(groupId) }}
+          className="text-secondary flex-shrink-0">
           {collapsed ? <ChevronRight size={ICON.sm} /> : <ChevronDown size={ICON.sm} />}
-        </span>
+        </button>
         <span className="text-secondary flex-shrink-0">
           {collapsed ? <Folder size={ICON.sm} /> : <FolderOpen size={ICON.sm} />}
         </span>

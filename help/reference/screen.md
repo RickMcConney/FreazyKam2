@@ -4,34 +4,67 @@
 
 | Area | Where | Holds |
 |---|---|---|
-| **Toolbar** | Top | New, Open, Save, Import, Export G-code, Export SVG, Undo, Redo, Simulate (Stop while a simulation is open), mm/in, Snap, Theme, **MCP** (AI assistant), **?** help mode (click it, then click any button or panel to open its help page) |
-| **View tabs** | Under toolbar | 2D View, 3D View, Tool Library, Post-Processor, Machine |
-| **Sidebar** | Left | Draw, Paths tabs |
+| **Top bar** | Top | File and Libraries menus, the project name, the four steps, Undo, Redo, mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
+| **Tool rail** | Far left | The drawing, path, toolpath and hold-down tools, and **Import** |
+| **Left panel** | Beside the rail | The selection's **Properties**, or the form of the tool you picked |
 | **Canvas** | Middle | Your drawing and toolpaths |
-| **Objects strip** | Bottom | One chip per thing in the project |
-| **Status bar** | Very bottom | Mode, stock size, rigidity, snap, grid |
+| **Right panel** | Right | The **Stock** card and **Job** line, **Objects** and **Program** |
+| **Status bar** | Very bottom | Mode, cursor position, grid, machine |
 
-## Toolbar
+## Top bar
 
-| Button | Does |
+| Control | Does |
 |---|---|
-| File | New project, Open, Save as ([save and reopen a project](../how-to/save-a-project.md)), Import ([a drawing or model](../how-to/import-a-file.md)), and Export SVG or DXF: the selected paths, or all of them, for another program |
-| Libraries | The tool library, materials, spindles and the post-processor |
-| Export G-code | [Export G-code](../how-to/export-g-code.md) |
+| File | New project, Open, Save as ([save and reopen a project](../how-to/save-a-project.md)), Import file ([a drawing or model](../how-to/import-a-file.md)), and Export SVG or DXF: the selected paths, or all of them, for another program |
+| Libraries | The tool library, materials, spindles, the machine profile and the post-processor |
+| Project name | Click to rename the project. The note beside it says whether your work is kept in this browser |
+| Design · Toolpaths · Simulate · Machine | The [four steps](#the-four-steps) |
 | Undo, Redo | Step back and forward through your edits |
-| Simulate | [Simulate a job](../how-to/simulate-a-job.md). Turns into **Stop** while a simulation is open |
-| Project name | Click to rename the project |
-| mm / in, /min / /s | [Switch between mm and inches](../how-to/switch-units.md) |
-| Magnet | [Snap to the grid and to other parts](../how-to/snap-to-grid.md) (G) |
-| Lock | [Stop parts moving by accident](../how-to/lock-dragging.md) (L) |
-| Ruler | [Measure a distance](../how-to/measure-a-distance.md) (M) |
-| Sun / moon | [Light or dark theme](#light-or-dark-theme) |
+| mm / in, /min / /s | [Switch between mm and inches](../how-to/switch-units.md), and how feeds are shown |
 | Plug | [Connect an AI assistant](../how-to/connect-an-ai-assistant.md); the dot shows whether it is connected |
+| Sun / moon | [Light or dark theme](#light-or-dark-theme) |
 | ? | Help mode: click any button or panel to open its help page (?) |
+| Export G-code | [Export G-code](../how-to/export-g-code.md) |
+
+## The four steps
+
+| Step | Shows |
+|---|---|
+| **Design** | The drawing and its toolpaths, where you draw and generate |
+| **Toolpaths** | **Add toolpath** on the left; the **Program** large on the right, with order checks and the time split into cutting, rapids and tool changes; the cut order as a bar under the canvas |
+| **Simulate** | [The job played back](../how-to/simulate-a-job.md), in **2D** or **3D**, with the G-code alongside |
+| **Machine** | [Driving a FluidNC machine](machine-tab.md) |
+
+## Tool rail
+
+| Button | Opens |
+|---|---|
+| **Select** | Back to selecting; also stops a drawing tool |
+| **Pen** | [Draw with the pen](../how-to/draw-with-the-pen.md) |
+| **Text** | [Add text](../how-to/add-text.md) |
+| **Shapes** | Rect · Round · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield · Spiro · Maze |
+| **Parts** | Board · Gear · Cam · Ratchet · Escape · Pend · Track · Box · Finger · Dovetail · Bowtie · Clock |
+| **Paths** | Path tools: Boolean · Weld · Offset · Pattern · Nest · Corners · Along · Trace · Duplicate |
+| **Toolpath** | Add toolpath: Profile · Pocket · Drill · V-Carve · Surface · Inlay · Trochoidal · Photo · 3D Profile · Fluting |
+| **Hold** | Hold-down: Tabs · Strips · Two-Sided · Tiling |
+| **Measure** | [Measure a distance](../how-to/measure-a-distance.md) (M) |
+| **Constrain** | [Keep a part a set distance from another](../how-to/use-constraints.md) (C) |
+| **Import** | [Import a drawing or model](../how-to/import-a-file.md) |
+
+With something selected, a bar under it offers the same **Add toolpath** and **Path tools**,
+and **Duplicate**.
+
+## Canvas bar
+
+Across the top of the canvas: the **sheet** you are on, **Snap** ([snap to the grid and to
+other parts](../how-to/snap-to-grid.md), G), the grid size, and the **lock**
+([stop parts moving by accident](../how-to/lock-dragging.md), L). On the right, zoom out,
+the zoom level, zoom in, fit the stock, and **1:1** (real size, once the screen is
+calibrated).
 
 ## Light or dark theme
 
-The **sun / moon** button in the toolbar switches the whole app between a dark theme and a
+The **sun / moon** button in the top bar switches the whole app between a dark theme and a
 light one. In the dark theme it shows a sun (click for light); in the light theme, a moon
 (click for dark).
 
@@ -42,56 +75,47 @@ the G-code.
 Light can be easier to read in a bright workshop or on a screen in sunlight; dark is kinder
 to the eyes in a dim room.
 
-## View tabs
+## Right panel
 
-| Tab | Shows |
+| Part | Holds |
 |---|---|
-| **2D View** | The drawing and its toolpaths, where you draw and generate |
-| **3D View** | The stock in 3D, carved as a simulation runs |
-| **Tool Library** | [Your cutters](tools.md) |
-| **Post-Processor** | [How G-code is written for your controller](post-processor.md) |
-| **Machine** | [Driving a FluidNC machine](machine-tab.md) |
+| **Stock** card | Size, origin and material. Click it to open the Stock panel |
+| **Job** line | Safe height, Auto Feeds and hold-down. Limits, spindle, motion and the settings file are in the machine profile (**Libraries → Machine profile**) |
+| **Objects** | The document: [one row per thing](#objects) |
+| **Program** | The toolpaths: [one row per operation, in cut order](#program) |
 
-## Objects strip
+### Objects
 
-The strip under the canvas has one chip per thing in the project: every path, clock and
-operation. A group, a multi-part shape, or everything one Generate made is one chip.
-Tabs and corner treatments get their own chip, beside the path they belong to.
+One row per thing in the project: every path, group and imported model, with a badge for
+each toolpath that cuts it and its tab count. An import or a group is a folder.
 
-- **Click** a chip to select what it stands for and reopen the form that made it.
-- **Hover** a chip and click its **✕** to delete the thing itself.
+- **Click** a row to select what it stands for and see its Properties. Clicking a folder
+  selects everything in it; **Shift-click** adds to the selection.
+- **Click the arrow** on a folder to open or close it.
+- **Hover** a row for rename, hide and delete.
+
+### Program
+
+One row per toolpath, in the order the machine runs them, which is the order they are
+written to G-code. Toolpaths on the same tool sit under one header with the tool's name and
+total time, and a **Tool change** line separates the runs.
+
+- **Click** a row to reopen its form.
+- **Drag** a row to change the cut order.
 
 ## Status bar
 
 | Shows | Means |
 |---|---|
-| **Mode** | The tool in use |
-| **SNAP** | [Snapping](../how-to/snap-to-grid.md) is on |
+| **Mode** | The tool in use, and what a click or drag does |
 | **X, Y** | Where the mouse is, measured from the work origin |
-| Material and size | The stock. Change it in the **Stock** panel |
-| Rigidity | How hard auto feeds and speeds push. Change it in the **machine profile** |
 | **Grid** | The size of one grid square at this zoom |
-| **Calibrate screen** / **Scale** | Set up this screen so **1:1** shows parts at real size |
+| **Calibrate** | Set up this screen so **1:1** shows parts at real size |
+| Machine | The machine profile, the post-processor, and whether a machine is connected |
 
 Messages appear here too. Click one to dismiss it.
 
-## Sidebar tabs
-
-| Tab | Contains |
-|---|---|
-| **Draw** | Draw (Pen, Text, shapes) · CAM Operations · Path Tools |
-| **Paths** | **Paths** view (everything by name, plus Properties) · **Toolpaths** view (cut order and times) |
-| **Stock** · **Job** | The cards at the top of Design's right-hand panel: size, origin and material · safe height, Auto Feeds and hold-down. Limits, spindle, motion and the settings file are in the machine profile (**Libraries → Machine profile**) |
-
-## Draw tab groups
-
-| Group | Buttons |
-|---|---|
-| Draw | Pen · Text · Shape button (arrow opens the picker) |
-| CAM Operations | Profile · Trochoidal · Pocket · Drill · Surface · V-Carve · Photo V-Carve · Inlay · 3D Profile · Fluting |
-| Path Tools | Boolean · Offset · Pattern · Nest · Tabs · Corners · Trace · Along Path · Duplicate |
-
-## Status ring on chips and rows
+## Status ring on rows
 
 | Ring | Means |
 |---|---|

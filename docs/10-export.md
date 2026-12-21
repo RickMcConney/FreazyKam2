@@ -169,7 +169,7 @@ which built-ins lose your edits and which come back before anything changes.
 **Export G-code** runs a preflight check first and shows you a **G-code review** before
 writing anything.
 
-![The G-code review dialog: a clean pass, with the machine, stock and job summary and the tool list](images/01-export-preflight.png)
+![The G-code review dialog: one note, that the cut goes through the stock, then the machine, stock and job summary and the tool list](images/01-export-preflight.png)
 
 ### The summary
 

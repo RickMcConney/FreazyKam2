@@ -223,6 +223,9 @@ function imageSize(abs: string): { w: number; h: number } | null {
   return null
 }
 
+/** Files a doc links to for the reader to keep: they download rather than open. */
+const DOWNLOADS = /\.(fkam|dxf|stl|gcode|nc)$/i
+
 function renderBody(page: DocPage, published: Set<string>, site: DocSite, root: string): Rendered {
   // The capture notes ("<!-- FULL APP · 1600 px wide -->") are instructions for whoever
   // recaptures a screenshot, not content.
@@ -251,7 +254,11 @@ function renderBody(page: DocPage, published: Set<string>, site: DocSite, root: 
     if (url.startsWith('https://rickmcconney.github.io/FreazyKam2')) return `${attr}="/app/"`
     if (isAbsolute(url)) return m
     const [target, hash] = url.split('#')
-    if (!target.endsWith('.md')) return m   // .fkam downloads and images pass through
+    // A project, drawing, model or program is for saving, not reading: without `download`
+    // the browser shows a .fkam or .dxf as a page of text (it only saved the .stl because it
+    // cannot show one).
+    if (DOWNLOADS.test(target)) return `${m} download="${decodeURIComponent(posix.basename(target))}"`
+    if (!target.endsWith('.md')) return m   // images and other files pass through
     const resolved = posix.normalize(posix.join(pageDir, target))
     // The guide's `../README.md` is the repo's feature list — the landing page says the same thing.
     if (resolved === '../README.md') return `${attr}="/"`

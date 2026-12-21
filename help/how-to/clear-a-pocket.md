@@ -3,7 +3,8 @@
 Use **Pocket** to cut away the area inside a closed shape.
 
 1. Select a closed shape.
-2. Under **CAM Operations**, click **Pocket**.
+2. Click **Add toolpath** (in the bar under the selection, or **Toolpath** in the tool
+   rail), then **Pocket**.
 3. Set **Depth**.
 4. Pick a tool under **Clearing**.
 5. Click **Generate Toolpath**.
