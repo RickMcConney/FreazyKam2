@@ -70,7 +70,6 @@ function modeHint(activeTool: string, nodeEditPathId: string | null, selected: b
 export default function StatusBar() {
   const showCanvas = useUIStore((s) => showsCanvas(s))
   const activeTool = useUIStore((s) => s.activeTool)
-  const inToolpaths = useUIStore((s) => s.step === 'toolpaths')
   const inSimulate = useUIStore((s) => s.step === 'simulate')
   const inMachine = useUIStore((s) => s.step === 'machine')
   const nodeEditPathId = useUIStore((s) => s.nodeEditPathId)
@@ -116,7 +115,7 @@ export default function StatusBar() {
   return (
     <footer className="h-7 flex items-center gap-4 px-3 bg-app border-t border-subtle text-label text-tertiary select-none flex-shrink-0">
       <div className="flex-1 min-w-0 flex items-center gap-3">
-        <span className="text-secondary font-medium whitespace-nowrap">{inToolpaths ? 'Toolpaths' : inSimulate ? 'Simulate' : inMachine ? 'Machine' : modeLabel(activeTool, nodeEditPathId)}</span>
+        <span className="text-secondary font-medium whitespace-nowrap">{inSimulate ? 'Simulate' : inMachine ? 'Machine' : modeLabel(activeTool, nodeEditPathId)}</span>
         {statusMessage ? (
           <span className={`${msgColor} truncate min-w-0 cursor-pointer`} title={statusMessage.text} onClick={clearStatus}>
             {statusMessage.text}
@@ -126,8 +125,6 @@ export default function StatusBar() {
             ? 'Arrows jog as the pad points · Page Up/Down jog Z · Esc is feed hold · click the bed to move there'
             : inSimulate
             ? 'Space play/pause · ← / → previous/next operation · drag the timeline to scrub · click a G-code line to go there'
-            : inToolpaths
-            ? 'Drag an operation to change the cut order · Shift-click hides it from the export'
             : modeHint(activeTool, nodeEditPathId, hasSelection, moveLocked)}</span>
         )}
       </div>

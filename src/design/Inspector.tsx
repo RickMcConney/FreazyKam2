@@ -2,8 +2,7 @@
 // order of precedence:
 //   1. an open form (an operation, a path tool or a hold-down form) — MachinePanel, kept mounted
 //   2. Stock or Job, from their tiles
-//   3. a picker (Add toolpath from a shortcut, the selection bar or a right click); in
-//      Toolpaths with no form open, Add toolpath stands here
+//   3. a picker (Add toolpath from a shortcut, the selection bar or a right click)
 //   4. the shape picker or the clock designer
 //   5. otherwise the TOOL PANEL (every tool as a tile), with under it Constrain, the
 //      selection's Properties, or the options of the drawing tool in use
@@ -28,7 +27,6 @@ export default function Inspector() {
   const clockOpen = useUIStore((s) => s.clockPanelOpen)
   const activeTool = useUIStore((s) => s.activeTool)
   const focusConstraintId = useUIStore((s) => s.focusConstraintId)
-  const step = useUIStore((s) => s.step)
   const picker = useUIStore((s) => s.pickerPanel)
   const setup = useUIStore((s) => s.setupPanel)
   const selCount = usePathsStore((s) => s.selectedIds.length)
@@ -81,8 +79,6 @@ export default function Inspector() {
     </div>
   )
   else if (picker) body = <Picker kind={picker} />
-  // Toolpaths: the inspector is the operation editor, and with none open it is where one is added.
-  else if (step === 'toolpaths') body = <Picker kind="toolpaths" embedded />
   else if (clockOpen) body = <ClockPanel />
   else if (shapesOpen) body = <ShapePanel fill />
   else body = (

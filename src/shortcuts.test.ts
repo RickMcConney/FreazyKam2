@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { SHORTCUTS, matchShortcut, applies, withShortcut } from './shortcuts'
 
 const where = ['anywhere', 'canvas', 'design', 'edit'] as const
-const steps = ['design', 'toolpaths', 'simulate', 'machine'] as const
+const steps = ['design', 'simulate', 'machine'] as const
 
 describe('shortcut table', () => {
   it('no two shortcuts answer the same key in the same place', () => {
@@ -37,10 +37,10 @@ describe('shortcut table', () => {
   })
 
   it('drawing tools only in Design; Delete not on the Machine step', () => {
-    expect(matchShortcut(key('p'), { step: 'toolpaths', canvas: true })).toBeNull()
-    expect(matchShortcut(key('g'), { step: 'toolpaths', canvas: true })?.id).toBe('snap')
+    expect(matchShortcut(key('p'), { step: 'simulate', canvas: true })).toBeNull()
+    expect(matchShortcut(key('g'), { step: 'simulate', canvas: true })?.id).toBe('snap')
     expect(matchShortcut(key('Delete'), { step: 'machine', canvas: false })).toBeNull()
-    expect(matchShortcut(key('Delete'), { step: 'toolpaths', canvas: true })?.id).toBe('delete')
+    expect(matchShortcut(key('Delete'), { step: 'design', canvas: true })?.id).toBe('delete')
   })
 
   it('tooltips carry the key', () => {

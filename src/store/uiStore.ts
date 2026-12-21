@@ -16,9 +16,10 @@ interface StatusMessage {
   kind: StatusKind
   seq: number
 }
-// THE WORKFLOW (top bar): draw, plan the cut, check it, run it. Simulate shows the 2D canvas
-// or the 3D view (simView). The Tool library, the post-processor and the machine profile are sheets over any step.
-export type Step = 'design' | 'toolpaths' | 'simulate' | 'machine'
+// THE WORKFLOW (top bar): draw and plan the cut, check it, run it. Design holds the program
+// too (the Program section of its project panel; there is no separate Toolpaths step).
+// Simulate shows the 2D canvas or the 3D view (simView). The Tool library, the post-processor and the machine profile are sheets over any step.
+export type Step = 'design' | 'simulate' | 'machine'
 export type SimView = '2d' | '3d'
 export type SheetId = 'tools' | 'post' | 'machine'
 /** The settings that open in the Design step's project panel (issue #7): the STOCK, which is
@@ -49,8 +50,8 @@ export type PenNode = {
   corner?: boolean
 }
 
-/** The Toolpaths step's canvas filters: which operations are drawn at full strength, and
- *  what is drawn with them. Design always draws everything, with rapids, as before. */
+/** The Program's canvas filters, there while Design's Program is open: which operations are
+ *  drawn at full strength, and what is drawn with them. Folded, everything is drawn, with rapids. */
 export interface ToolpathView {
   scope: 'all' | 'tool' | 'selected'
   rapids: boolean
@@ -181,7 +182,7 @@ interface UIState {
   openFormId: string | null
   /** The operation the open form edits (MachinePanel publishes it), for the inspector's read-outs. */
   editOpId: string | null
-  /** How the Toolpaths step draws the program (its canvas filter bar). View state only. */
+  /** How the open Program draws the toolpaths (its canvas filter bar). View state only. */
   tpView: ToolpathView
   setTpView: (patch: Partial<ToolpathView>) => void
   /** What the Simulate step's 3D view shows (its top bar and More menu). View state only. */
@@ -220,6 +221,12 @@ interface UIState {
   // when it closes. `groupId` is the trace being re-done, hidden on the canvas meanwhile.
   tracePreview: { ds: string[]; colors: string[]; groupId?: string } | null
   timelineOpen: boolean
+  // The two lists of Design's project panel, each folded by its header. Kept between visits.
+  // An open Program also brings its canvas bars (the toolpath filters and the cut order).
+  objectsOpen: boolean
+  programOpen: boolean
+  setObjectsOpen: (open: boolean) => void
+  setProgramOpen: (open: boolean) => void
   // Which list the sidebar's Paths tab shows: the document's paths, or the program —
   // every toolpath in the order the machine runs it (ToolpathsPanel). Different
   // orderings of different things, so two views rather than one mixed list.
@@ -431,6 +438,8 @@ export const useUIStore = create<UIState>()(
   clockDraft: null,
   tracePreview: null,
   timelineOpen: true,
+  objectsOpen: true,
+  programOpen: true,
   pathsView: 'paths' as const,
   requestEditOpId: null,
   hoverOpIds: [],
@@ -505,6 +514,8 @@ export const useUIStore = create<UIState>()(
   setClockDraft: (spec) => set({ clockDraft: spec }),
   setTracePreview: (preview) => set({ tracePreview: preview }),
   setTimelineOpen: (open) => set({ timelineOpen: open }),
+  setObjectsOpen: (open) => set({ objectsOpen: open }),
+  setProgramOpen: (open) => set({ programOpen: open }),
   setPathsView: (v) => set({ pathsView: v }),
   setRequestEditOpId: (id) => set({ requestEditOpId: id }),
   setHoverOpIds: (ids) => set((s) => (ids.length === 0 && s.hoverOpIds.length === 0 ? s : { hoverOpIds: ids })),
@@ -517,7 +528,7 @@ export const useUIStore = create<UIState>()(
   flashProperties: () => set((s) => ({ propertiesFlashSeq: s.propertiesFlashSeq + 1 })),
   // Simulate and Machine have no inspector: an open form or panel is put away on the way
   // there, so no canvas mode (tabs, region picking) stays armed behind them.
-  setStep: (step) => (step !== 'design' && step !== 'toolpaths' && !formMayClose()) ? undefined : set(step === 'design' || step === 'toolpaths'
+  setStep: (step) => (step !== 'design' && !formMayClose()) ? undefined : set(step === 'design'
     ? { step }
     : { step, machineFormActive: false, formDirty: false, formOrigin: null, shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, setupPanel: null, activeTool: 'select', nodeEditPathId: null }),
   setSimView: (simView) => set({ simView }),
@@ -569,18 +580,18 @@ export const useUIStore = create<UIState>()(
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, timelineOpen: s.timelineOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
     }
   )
 )
 
-/** Does the workspace show the 2D canvas right now? (Design, Toolpaths, Simulate in 2D.) */
+/** Does the workspace show the 2D canvas right now? (Design, Simulate in 2D.) */
 export function showsCanvas(s: { step: Step; simView: SimView }): boolean {
-  return s.step === 'design' || s.step === 'toolpaths' || (s.step === 'simulate' && s.simView === '2d')
+  return s.step === 'design' || (s.step === 'simulate' && s.simView === '2d')
 }
 
 /** Back to a step that shows the drawing, from the Machine step — what an import or a
- *  project load does so the new paths are on screen. Design, Toolpaths and Simulate stay. */
+ *  project load does so the new paths are on screen. Design and Simulate stay. */
 export function showDrawing() {
   const ui = useUIStore.getState()
   if (ui.step === 'machine') ui.setStep('design')
@@ -599,7 +610,7 @@ export function openShapes(kind: 'shapes' | 'parts' | 'all' = 'shapes') {
 /** Open a path tool's or an operation's form in the inspector (rail, dock, selection bar). */
 export function openForm(form: string, from?: PickerPanel) {
   const ui = useUIStore.getState()
-  if (ui.step !== 'design' && ui.step !== 'toolpaths') ui.setStep('design')
+  if (ui.step !== 'design') ui.setStep('design')
   if (ui.machineFormActive && ui.openFormId !== form && !formMayClose()) return
   useUIStore.setState({ shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null })
   ui.setRequestMachineForm(form)

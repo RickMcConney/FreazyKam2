@@ -5,7 +5,6 @@ import { Sheet } from './ui'
 import LeftPanel from './design/LeftPanel'
 import Inspector from './design/Inspector'
 import SimulatePanel, { SimViewBar } from './design/SimulatePanel'
-import ToolpathsPanel from './panels/ToolpathsPanel'
 import GcodeViewer from './panels/GcodeViewer'
 import SdCardPanel from './panels/SdCardPanel'
 import StatusBar from './components/StatusBar'
@@ -65,7 +64,7 @@ function MainWorkspace() {
     <main className="flex-1 min-w-0 flex flex-col overflow-hidden bg-canvas">
       <div className="flex-1 relative overflow-hidden">
         <HelpModeBanner />
-        {/* ONE canvas for Design, Toolpaths and Simulate in 2D: it stays mounted between
+        {/* ONE canvas for Design and Simulate in 2D: it stays mounted between
             them, so the zoom and the view survive a step change. */}
         {canvas && (
           <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-secondary text-body">Loading canvas…</div>}>
@@ -85,10 +84,8 @@ function MainWorkspace() {
 }
 
 // What sits LEFT of the main view in each step: in Design the inspector, whose tool panel
-// holds every tool and whose forms open in its place; in Toolpaths the inspector
-// (the operation editor); in Simulate the G-code; on the Machine the card's files. The
-// inspector is the same child in both Design and Toolpaths, so it stays mounted — and an
-// open form stays open — across the step change.
+// holds every tool and whose forms (an operation's too) open in its place; in Simulate the
+// G-code; on the Machine the card's files.
 function LeftColumn() {
   const step = useUIStore((s) => s.step)
   const hasGcode = useSimStore((s) => !!s.gcode)
@@ -102,15 +99,13 @@ function LeftColumn() {
   )
 }
 
-// What sits RIGHT of the main view: in Design the stock, objects and program (a G-code file
-// opened in Design shows its listing in their place); in Toolpaths the program; in Simulate
-// the run's panel.
+// What sits RIGHT of the main view: in Design the stock, the job, the objects and the program
+// (a G-code file opened in Design shows its listing in their place); in Simulate the run's panel.
 function RightColumn() {
   const step = useUIStore((s) => s.step)
   const gcodeOpen = useSimStore((s) => s.gcodeViewerOpen && !!s.gcode)
   const column = 'flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0 overflow-hidden'
   if (step === 'simulate') return <SimulatePanel />
-  if (step === 'toolpaths') return <aside className={`w-[384px] ${column}`} aria-label="Program" {...helpAttr('toolpaths-list')}><ToolpathsPanel /></aside>
   if (step !== 'design') return null
   return gcodeOpen ? <aside className={`w-[304px] ${column}`} aria-label="G-code"><GcodeViewer fill /></aside> : <LeftPanel />
 }

@@ -237,7 +237,7 @@ After a nest, the form reports what happened:
 Nesting moves your parts. Two things follow:
 
 - **Operations that referenced those paths need regenerating** — they'll be marked amber
-  in **Paths → Toolpaths**.
+  in the **Program**.
 - **Check your holding tabs.** Tabs travel with the path — and are copied onto filled
   copies — but a tab that was in a sensible place before may now be facing a neighbour with
   3 mm between them.

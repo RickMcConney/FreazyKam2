@@ -32,7 +32,7 @@ export function useOpsByPath(): Map<string, AnyOperation[]> {
 /** Open an operation in the inspector, with what it cuts selected (as a program row does). */
 export function openOperation(op: AnyOperation) {
   const ui = useUIStore.getState()
-  if (ui.step !== 'design' && ui.step !== 'toolpaths') ui.setStep('design')
+  if (ui.step !== 'design') ui.setStep('design')
   const live = new Set(usePathsStore.getState().paths.map((p) => p.id))
   const ids = pathIdsOf(op).filter((id) => live.has(id))
   if (ids.length) usePathsStore.getState().setSelectedIds(ids)

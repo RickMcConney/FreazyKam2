@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Wrench, Loader2, AlertCircle, Eye, EyeOff, Combine, GripVertical, Trash2, CircleSlash, Route,
+  Wrench, Loader2, AlertCircle, Eye, EyeOff, Combine, GripVertical, Trash2, CircleSlash, Timer,
   ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, Plus, RefreshCw, CircleCheck, TriangleAlert,
   SlidersHorizontal, ArrowUp, ArrowDown,
 } from 'lucide-react'
-import { ICON } from '../theme'
 import { useTabStore } from '../store/tabStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { regenerateAll, regenerateOperation } from '../cam/regenerate'
@@ -15,7 +14,8 @@ import { toolHues } from '../design/toolHue'
 import { compactOpName, fmtMinSec } from '../design/format'
 import { opSummary, orderChecks, toolChangeHow, type ProgramCtx } from '../design/programChecks'
 import { OpGlyph } from '../icons/registry'
-import { Button, Menu, cx, type MenuItem } from '../ui'
+import { Menu, cx, type MenuItem } from '../ui'
+import { helpAttr } from '../help/helpTopics'
 import { ADD_TOOLPATHS } from '../design/AddToolpaths'
 import { useToolpathStore, batchOf, pathIdsOf, nothingToCut, GCODE_IMPORT_TOOL_ID, type AnyOperation } from '../store/toolpathStore'
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
@@ -30,8 +30,10 @@ import { useOpRunTimes } from '../design/useOpRunTimes'
 import { cellKey, opCell, opCentre, sameCell, STOCK_CELL, type Cell, type Stock } from '../cam/sheets'
 import { pathCell, sheetName, useActiveSheet } from '../canvas/useSheets'
 
-// The PROGRAM list, in the sidebar's Toolpaths view: one row per operation, in the
-// order the machine will run them, each with its run time and its share of the job.
+// The PROGRAM list, the Program section of Design's project panel (design/LeftPanel), under
+// the objects: one row per operation, in the order the machine will run them, each with its
+// run time and its share of the job. It folds by its header; open, it also brings the
+// toolpath filters and the cut order onto the canvas (useProgramShown).
 // (It was a strip of chips under the canvas; on a real project with many toolpaths the
 // chips shrank to icons and every time was a hover away, so it moved here, where a row
 // has room to say it. The logic is the strip's — only the layout changed.)
@@ -282,7 +284,7 @@ function opSheet(op: AnyOperation, pathById: Map<string, ImportedPath>, stock: S
   return STOCK_CELL
 }
 
-export default function ToolpathsPanel() {
+export default function ToolpathsPanel({ open = true, onToggle }: { open?: boolean; onToggle?: () => void }) {
   const operations = useToolpathStore((s) => s.operations)
   const tools = useToolStore((s) => s.tools)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
@@ -507,13 +509,14 @@ export default function ToolpathsPanel() {
 
   if (operations.length === 0) {
     return (
-      <div className="flex flex-col h-full">
-        <ProgramHeader ops={0} tools={0} />
-        <div className="px-4 py-8 text-body text-secondary text-center">
-          <Route size={ICON.lg} className="mx-auto mb-2 opacity-30" />
-          No toolpaths yet. Pick an operation on the left, or add one below.
-        </div>
-        <div className="px-3"><AddOperation /></div>
+      <div className={cx('flex flex-col min-h-0', open && 'flex-1')}>
+        <ProgramHeader ops={0} tools={0} open={open} onToggle={onToggle} />
+        {open && <div className="px-3 pb-3">
+          <p className="text-label text-tertiary px-1 pb-2">
+            No toolpaths yet. Select an object and choose Add toolpath, in the tool rail or the bar under it.
+          </p>
+          <AddOperation />
+        </div>}
       </div>
     )
   }
@@ -628,10 +631,13 @@ export default function ToolpathsPanel() {
   const changeHow = toolChangeHow(toolChangeGcode)
   const toolCount = new Set(operations.filter((o) => o.toolId !== GCODE_IMPORT_TOOL_ID).map((o) => o.toolId)).size
   const checks = orderChecks(operations, ctx, toolChanges, staleCount)
+  const header = <ProgramHeader ops={operations.length} tools={toolCount} stale={staleCount}
+    totalS={totalTimeS} open={open} onToggle={onToggle} />
+  if (!open) return header
 
   return (
-    <div className="flex flex-col h-full min-h-0 select-none">
-      <ProgramHeader ops={operations.length} tools={toolCount} stale={staleCount} />
+    <div className="flex-1 flex flex-col min-h-0 select-none">
+      {header}
       {/* What grouping would save: explicit and undoable, one op.reorder event. */}
       {savedChanges > 0 && (
         <button
@@ -704,22 +710,34 @@ export default function ToolpathsPanel() {
   )
 }
 
-function ProgramHeader({ ops, tools, stale = 0 }: { ops: number; tools: number; stale?: number }) {
+function ProgramHeader({ ops, tools, stale = 0, totalS = 0, open, onToggle }: {
+  ops: number; tools: number; stale?: number; totalS?: number; open: boolean; onToggle?: () => void
+}) {
+  const Chevron = open ? ChevronDown : ChevronRight
   return (
-    <div className="flex items-start gap-2 px-4 pt-3.5 pb-3 flex-shrink-0">
-      <div className="flex-1 min-w-0">
-        <div className="text-title font-semibold text-primary">Program</div>
-        <div className="text-label text-tertiary">
-          {ops} operation{ops === 1 ? '' : 's'} · {tools} tool{tools === 1 ? '' : 's'}
-          {stale > 0 && <span className="ml-1.5 text-warn" title={`${stale} operation${stale === 1 ? '' : 's'} need regenerating`}>· {stale} out of date</span>}
-        </div>
-      </div>
-      {ops > 0 && (
-        <Button size="sm" icon={<RefreshCw size={14} />} onClick={() => regenerateAll()}
-          title="Regenerate every toolpath from its current settings">
-          Regenerate all
-        </Button>
-      )}
+    <div className="h-9 flex items-center gap-1.5 pl-2 pr-2 pt-1 flex-shrink-0 border-t border-subtle" {...helpAttr('toolpaths-list')}>
+      <button type="button" onClick={onToggle} aria-expanded={open}
+        title={open ? 'Fold the program' : 'Unfold the program'}
+        className="flex items-center gap-1 min-w-0 h-6 pl-1 pr-1.5 rounded-[5px] hover:bg-hover">
+        <Chevron size={14} className="text-icon flex-shrink-0" />
+        <span className="text-section uppercase text-tertiary">Program</span>
+      </button>
+      <span className="text-[11px] text-tertiary truncate">
+        {ops} op{ops === 1 ? '' : 's'} · {tools} tool{tools === 1 ? '' : 's'}
+        {stale > 0 && <span className="ml-1 text-warn" title={`${stale} operation${stale === 1 ? '' : 's'} need regenerating`}>· {stale} out of date</span>}
+      </span>
+      <span className="flex-1" />
+      {ops > 0 && <>
+        <button type="button" onClick={() => regenerateAll()} title="Regenerate every toolpath from its current settings"
+          aria-label="Regenerate all"
+          className="w-6 h-6 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong">
+          <RefreshCw size={14} />
+        </button>
+        {totalS > 0 && <>
+          <Timer size={16} className="text-icon" />
+          <span className="font-mono text-[11px] text-secondary tabular">{fmtMinSec(totalS)}</span>
+        </>}
+      </>}
     </div>
   )
 }
@@ -754,20 +772,15 @@ function OrderChecks({ checks }: { checks: { level: 'ok' | 'warn'; text: string 
 function ProgramSummary({ cutS, rapidS, totalS, toolChanges, manual }: {
   cutS: number; rapidS: number; totalS: number; toolChanges: number; manual: boolean
 }) {
-  const row = (label: string, value: string, strong = false) => (
-    <div className="flex items-center justify-between">
-      <span className={strong ? 'text-body font-semibold text-primary' : 'text-label text-secondary'}>{label}</span>
-      <span className={cx('font-mono tabular', strong ? 'text-[13px] font-semibold text-primary' : 'text-[12px] text-secondary')}>{value}</span>
-    </div>
-  )
   return (
-    <div className="flex-shrink-0 border-t border-subtle px-4 py-3 space-y-1.5"
+    <div className="flex-shrink-0 border-t border-subtle px-4 py-2 flex items-center gap-3 text-[11px] text-tertiary"
       title="Timed by the machine's planner (Machine Motion settings); no time for tool changes">
-      {row('Cutting', fmtMinSec(cutS))}
-      {row('Rapids', fmtMinSec(rapidS))}
-      {row('Tool changes', `${toolChanges}${toolChanges > 0 ? ` · ${manual ? 'manual' : 'automatic'}` : ''}`)}
-      <div className="h-px bg-subtle my-1" />
-      {row('Estimated total', fmtMinSec(totalS), true)}
+      <span className="flex-1 min-w-0 truncate">
+        Cutting <span className="font-mono tabular text-secondary">{fmtMinSec(cutS)}</span>
+        {' · '}Rapids <span className="font-mono tabular text-secondary">{fmtMinSec(rapidS)}</span>
+        {' · '}{toolChanges} tool change{toolChanges === 1 ? '' : 's'}{toolChanges > 0 ? ` (${manual ? 'manual' : 'automatic'})` : ''}
+      </span>
+      <span className="font-mono tabular text-[12px] font-semibold text-primary" title="Estimated total">{fmtMinSec(totalS)}</span>
     </div>
   )
 }

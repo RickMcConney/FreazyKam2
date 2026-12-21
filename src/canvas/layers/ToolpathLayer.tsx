@@ -8,6 +8,7 @@ import { usePostProcessorStore, linksAsRapids } from '../../store/postProcessorS
 import { useToolStore, type Tool } from '../../store/toolStore'
 import { useUIStore, type ToolpathView } from '../../store/uiStore'
 import { usePathsStore } from '../../store/pathsStore'
+import { useProgramShown } from '../../design/useProgramShown'
 import { arcAngles, maxCutRadiusMM } from '../../cam/geom'
 import { makeBatch, groupInto, runBox, strokeBatches, drawFrame, nativeCtx, type Box, type BatchItem, type StrokeBatch } from '../batchDraw'
 
@@ -148,7 +149,7 @@ interface Drawn {
   looseHoles: Map<string, Dot[]>
 }
 
-/** What the Toolpaths step's filters ask of the drawing. Design passes the default. */
+/** What the Program's canvas filters ask of the drawing. With the Program folded, the default. */
 interface BuildOpts {
   /** Operations drawn faint: outside the filter's scope. Null = none. */
   faint: Set<string> | null
@@ -365,9 +366,10 @@ export const ToolpathLayer = memo(function ToolpathLayer(_props: Props) {
   // converted inside the draw, so a pan or zoom only repaints.
   // The scene function is the same object until the toolpaths change — a new one would
   // make Konva redraw the layer on every stage re-render (the cursor readout is enough).
-  // The Toolpaths step's filter bar. Its focus is the operation being edited, else the
-  // first one whose paths are all selected (a click on its Program row selects them).
-  const inToolpaths = useUIStore((s) => s.step === 'toolpaths')
+  // The toolpath filter bar, there while Design's Program is open. Its focus is the operation
+  // being edited, else the first one whose paths are all selected (a click on its Program row
+  // selects them).
+  const inToolpaths = useProgramShown()
   const view = useUIStore((s) => s.tpView)
   const editOpId = useUIStore((s) => s.editOpId)
   const selectedIds = usePathsStore((s) => s.selectedIds)
@@ -378,7 +380,7 @@ export const ToolpathLayer = memo(function ToolpathLayer(_props: Props) {
     return operations.find((o) => { const ids = pathIdsOf(o); return ids.length > 0 && ids.every((id) => sel.has(id)) })?.id ?? null
   }, [inToolpaths, view.scope, editOpId, selectedIds, operations])
 
-  // Where the operation being edited starts cutting, labelled in Toolpaths.
+  // Where the operation being edited starts cutting, labelled while the Program is open.
   const start = useMemo(() => {
     if (!inToolpaths || !editOpId) return null
     const op = operations.find((o) => o.id === editOpId)

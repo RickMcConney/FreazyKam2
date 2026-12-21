@@ -1,13 +1,13 @@
 # Change the cut order
 
-1. Click the **Paths** tab in the sidebar.
-2. Click **Toolpaths**.
-3. Drag a row up or down. Drag a tool's header to move all its rows.
+1. In **Design**, find the **Program** on the right, under **Objects**. If it is folded,
+   click its header.
+2. Drag a row up or down. Drag a tool's header to move all its rows.
    The chevron on a tool's header folds its rows to one line, to make room for a long program.
 
 The list top-to-bottom is the order the machine cuts.
 
-![The Toolpaths list](../../docs/images/04-toolpaths.png)
+![The Program list](../../docs/images/04-toolpaths.png)
 
 ## Fewer tool changes
 

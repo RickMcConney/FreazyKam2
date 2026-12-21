@@ -32,6 +32,6 @@ slug drops through the hole it leaves.
 - The **Tabs** line in a Profile form: **Add tabs** or **Edit** opens the Tabs form on the
   parts that profile cuts.
 - The tab count beside an object in **Objects**.
-- In the **Toolpaths** step: the **Hold-down** link under Add toolpath.
+- In **Add toolpath**: the **Hold-down** link under the operations.
 
 **Related:** [Cut out a part](cut-out-a-part.md) · [Add holding tabs](add-holding-tabs.md)

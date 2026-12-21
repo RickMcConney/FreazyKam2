@@ -104,8 +104,8 @@ const ICONS: Record<PickerPanel, Record<string, IconComponent>> = {
   toolpaths: OP_ICONS, pathtools: PATH_TOOL_ICONS, holddown: HOLD_DOWN_ICONS,
 }
 
-/** A picker in the inspector. `embedded`: the Toolpaths step's standing panel, with no close. */
-export function Picker({ kind, embedded = false }: { kind: PickerPanel; embedded?: boolean }) {
+/** A picker in the inspector. */
+export function Picker({ kind }: { kind: PickerPanel }) {
   const paths = usePathsStore((s) => s.paths)
   const selectedIds = usePathsStore((s) => s.selectedIds)
   const sel = paths.filter((p) => selectedIds.includes(p.id))
@@ -117,16 +117,16 @@ export function Picker({ kind, embedded = false }: { kind: PickerPanel; embedded
   return (
     <div className="flex-1 min-h-0 flex flex-col" aria-label={title} {...(help ? helpAttr(help) : {})}>
       <PanelHeader title={title} subtitle={subtitle}
-        onClose={embedded ? undefined : () => useUIStore.getState().setPickerPanel(null)} />
+        onClose={() => useUIStore.getState().setPickerPanel(null)} />
       <PickerGrid after={<>
         {kind === 'toolpaths' && n === 0 && (
           <p className="text-label text-tertiary mt-3">
             Nothing is selected: pick an operation, then click the paths or the areas it should cut.
           </p>
         )}
-        {embedded && (
+        {kind === 'toolpaths' && (
           <p className="text-label text-tertiary mt-2">
-            Or click an operation in the Program to edit it here. To hold the parts down, open{' '}
+            Or click an operation in the Program, on the right, to edit it here. To hold the parts down, open{' '}
             <button type="button" className="underline hover:text-primary" onClick={() => openHoldDown()}>Hold-down</button>.
           </p>
         )}

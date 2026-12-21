@@ -61,7 +61,8 @@ import { useSelectionInfo } from './useSelectionInfo'
 import { useShapeDraw } from './useShapeDraw'
 import { useTouchInput } from './useTouchInput'
 import { CanvasControls, CanvasBottomBars } from '../design/CanvasBars'
-import { ToolpathFilters, CutOrderBar } from '../design/ToolpathsBars'
+import { ToolpathFilters } from '../design/ToolpathsBars'
+import { useProgramShown } from '../design/useProgramShown'
 import { selectionItems, canvasItems } from '../design/CanvasContextMenu'
 import { openContextMenu } from '../ui/contextMenu'
 import { useTransformGestures } from './useTransformGestures'
@@ -98,7 +99,7 @@ export default function CanvasStage() {
   const selectPath = usePathsStore((s) => s.selectPath)
   const inSimulate = useUIStore((s) => s.step === 'simulate')
   const inDesign = useUIStore((s) => s.step === 'design')
-  const inToolpaths = useUIStore((s) => s.step === 'toolpaths')
+  const programShown = useProgramShown()
   const nodeEditPathId = useUIStore((s) => s.nodeEditPathId)
   // A running mesh animation draws the whole group itself, in mesh, so the
   // group's own paths step aside for it — an escapement's wheel and anchor, or a
@@ -860,8 +861,8 @@ useNudge(gesture)
       {inSimulate && <SimulationPlayer />}
 
       {inDesign && <CanvasControls />}
-      {inDesign && <CanvasBottomBars />}
-      {inToolpaths && <><ToolpathFilters /><CutOrderBar /></>}
+      {inDesign && <CanvasBottomBars cutOrder={programShown} />}
+      {programShown && <ToolpathFilters />}
       <ZoomControls zoomBy={zoomBy} fitToWorkpiece={fitToWorkpiece} zoomToActualSize={zoomToActualSize} realPx={realPx} />
     </div>
   )
