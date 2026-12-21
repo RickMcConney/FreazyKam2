@@ -1,12 +1,15 @@
 // THE TOOL LIST'S GROUPS, ELSEWHERE. What used to open a picker in a window beside the tool
 // list now either
-//   - opens the group's rows as a small menu by the part: a right click's Add toolpath,
-//     Modify, Hold-down or Shapes opens it in the right-click menu's place, and A and E open
-//     it beside the selection. The same rows as the tool list, with the same icons, colours
-//     and dimming; what is picked is new, so its form opens on the left (uiStore formSide);
+//   - opens the group's rows as a small menu where it was asked for: a right click's Add
+//     toolpath, Modify, Hold-down or Shapes opens it in the right-click menu's place, A and E
+//     and the way back of a form on the right open it beside the selection, and the objects'
+//     + menu's Shape and Parametric part open it at the +. The same rows as the tool list,
+//     with the same icons, colours and dimming; what is picked is new, so its form opens on
+//     the left (uiStore formSide);
 //   - or shows the group in the tool list itself, its first row focused (S, the command
-//     palette's Shapes and Parts, a form's way back).
+//     palette's Shapes and Parts, the way back of a form on the left, beside the list).
 import type { ReactNode } from 'react'
+import { Clock } from 'lucide-react'
 import { type MenuItem } from '../ui'
 import { lastMenuPoint, openMenuAt } from '../ui/contextMenu'
 import { useUIStore, openForm } from '../store/uiStore'
@@ -22,10 +25,10 @@ import { opColor } from '../colors'
 
 /** A group of the tool list (design/ToolRail), by its key there. */
 export type ToolGroup = 'shapes' | 'parts' | 'pathtools' | 'toolpaths' | 'holddown'
-/** The groups that open as a menu by the part. */
-export type MenuGroup = 'shapes' | 'pathtools' | 'toolpaths' | 'holddown'
+/** The groups that open as a menu by the part: all of them. */
+export type MenuGroup = ToolGroup
 
-const MENU_TITLE: Record<MenuGroup, string> = { shapes: 'Shapes', pathtools: 'Modify', toolpaths: 'Add toolpath', holddown: 'Hold-down' }
+const MENU_TITLE: Record<MenuGroup, string> = { shapes: 'Shapes', parts: 'Parts', pathtools: 'Modify', toolpaths: 'Add toolpath', holddown: 'Hold-down' }
 
 const PATH = 'rgb(var(--op-path))'
 
@@ -52,8 +55,16 @@ export function groupMenuItems(g: MenuGroup): MenuItem[] {
   const items: MenuItem[] = g === 'toolpaths' ? TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], opColor({ type: e.id }), () => openForm(e.id, undefined, 'left')))
     : g === 'pathtools' ? PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], PATH, () => openForm(e.id, undefined, 'left')))
       : g === 'holddown' ? HOLD_DOWN_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], opColor({ type: 'tabs' }), () => openHoldDown(e.id as HoldDownForm, undefined, 'left')))
-        : SHAPES.filter((s) => !PART_TYPES.has(s.type)).map((s) => ({ label: SHAPE_NAME[s.type] ?? s.label, icon: tinted(s.icon, PATH), onSelect: () => armShape(s.type) }))
+        : SHAPES.filter((s) => (g === 'parts') === PART_TYPES.has(s.type)).map((s): MenuItem => ({ label: SHAPE_NAME[s.type] ?? s.label, icon: tinted(s.icon, PATH), onSelect: () => armShape(s.type) }))
+  // Not a shape tool: a clock is a whole going train, worked out in its own panel (ToolRail).
+  if (g === 'parts') items.push({ label: 'Clock', icon: tinted(<Clock size={14} />, PATH), title: 'A whole going train from the beat',
+    onSelect: () => { useUIStore.getState().setActiveTool('select'); useUIStore.getState().setClockPanelOpen(true, 'left') } })
   return [{ kind: 'label', label: MENU_TITLE[g] }, ...items]
+}
+
+/** The group as a menu at a point on screen. */
+export function openGroupMenu(g: MenuGroup, x: number, y: number) {
+  openMenuAt(x, y, groupMenuItems(g), MENU_TITLE[g])
 }
 
 /** The group as a menu where the right-click menu just was: picked from it, in its place. */

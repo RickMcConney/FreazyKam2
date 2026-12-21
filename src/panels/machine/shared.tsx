@@ -9,7 +9,7 @@ import { AlertCircle, AlertTriangle, Loader2, RotateCcw, Square } from 'lucide-r
 import { OP_ICONS, PATH_TOOL_ICONS } from '../../icons/registry'
 import { opColor } from '../../colors'
 import OpReadouts from '../../design/OpReadouts'
-import { showToolGroup } from '../../design/toolMenus'
+import { openGroupMenuAtSelection, showToolGroup } from '../../design/toolMenus'
 import { pathVisual } from '../TimelinePanel'
 import { abortGeneration } from '../../workers/abortGeneration'
 import { useUIStore, formMayClose } from '../../store/uiStore'
@@ -82,13 +82,16 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
     : selected ? `${selected} paths` : ''
   const subtitle = what || (isOp ? (editing ? 'No paths' : 'Select what to cut') : 'Modify')
   const OpIcon = isOp ? OP_ICONS[form] : undefined
-  // Back to the tool list's group the form was chosen from, keeping the selection: picking
-  // another for the same paths is the commonest reason to go back.
+  // Back to the group the form was chosen from, keeping the selection: picking another for the
+  // same paths is the commonest reason to go back. On the left the tool list is right beside
+  // it; on the right the group opens as a menu by the selection, as A and E open it.
   const origin = useUIStore((s) => s.formOrigin)
+  const side = useUIStore((s) => s.formSide)
   const back = origin ? () => {
     if (!formMayClose()) return
     onClose()
-    showToolGroup(origin)
+    if (side === 'left') showToolGroup(origin)
+    else openGroupMenuAtSelection(origin)
   } : undefined
   return (
     <PanelHeader title={name} subtitle={subtitle} onBack={back}

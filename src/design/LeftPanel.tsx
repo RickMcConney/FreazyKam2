@@ -4,7 +4,7 @@
 // operation in the inspector. The program is the whole of it (panels/ToolpathsPanel): drag to
 // reorder, hide, delete, group by tool, the order checks and the times; there is no separate
 // Toolpaths step any more. Objects and Program each fold by their header.
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { Plus, SlidersHorizontal, X, Type, PenTool, Shapes, Settings2, Upload, ClipboardList } from 'lucide-react'
 import { useWorkpieceStore, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -13,7 +13,7 @@ import { useTabStore } from '../store/tabStore'
 import { useConstraintsStore } from '../store/constraintsStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useUIStore } from '../store/uiStore'
-import { showToolGroup } from './toolMenus'
+import { openGroupMenu } from './toolMenus'
 import PathsPanel from '../panels/PathsPanel'
 import ToolpathsPanel from '../panels/ToolpathsPanel'
 import { buildChips, activateChip, chipDeleter, pathVisual, type ObjectChip } from '../panels/TimelinePanel'
@@ -148,18 +148,24 @@ function useExtraChips(): ObjectChip[] {
 
 function AddMenu() {
   const ui = () => useUIStore.getState()
+  // Shape and Parametric part open their list as a second menu at the +, not in the tool list.
+  const at = useRef<HTMLSpanElement>(null)
+  const group = (g: 'shapes' | 'parts') => () => {
+    const r = at.current?.getBoundingClientRect()
+    if (r) openGroupMenu(g, r.left, r.bottom + 4)
+  }
   return (
-    <Menu title="Add an object" align="right"
+    <span ref={at} className="flex"><Menu title="Add an object" align="right"
       buttonClassName="w-6 h-6 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong"
       trigger={<Plus size={16} />}
       items={[
-        { kind: 'item', label: 'Shape', icon: <Shapes size={16} />, onSelect: () => showToolGroup('shapes') },
-        { kind: 'item', label: 'Parametric part', icon: <Settings2 size={16} />, onSelect: () => showToolGroup('parts') },
+        { kind: 'item', label: 'Shape', icon: <Shapes size={16} />, onSelect: group('shapes') },
+        { kind: 'item', label: 'Parametric part', icon: <Settings2 size={16} />, onSelect: group('parts') },
         { kind: 'item', label: 'Text', icon: <Type size={16} />, onSelect: () => ui().pickTool('text') },
         { kind: 'item', label: 'Draw with the pen', icon: <PenTool size={16} />, onSelect: () => ui().pickTool('pen') },
         { kind: 'separator' },
         { kind: 'item', label: 'Import…', icon: <Upload size={16} />, onSelect: () => document.querySelector<HTMLInputElement>('nav[aria-label="Tools"] input[type=file]')?.click() },
-      ]} />
+      ]} /></span>
   )
 }
 
