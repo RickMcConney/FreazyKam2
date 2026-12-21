@@ -23,20 +23,26 @@ body {
 /* Numbers line up in columns everywhere (readouts, fields, tables). */
 input, .tabular { font-variant-numeric: tabular-nums; }
 
-/* Thin scrollbars */
-::-webkit-scrollbar        { width: 6px; height: 6px; }
-::-webkit-scrollbar-track  { background: transparent; }
-::-webkit-scrollbar-thumb  { background: rgb(var(--border-strong)); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: rgb(var(--text-tertiary)); }
-
-/* Timeline strip: chunkier, always-visible scrollbar with a visible track —
-   scrolling the history is a primary control there, and the global 6px overlay
-   scrollbar was too hard to grab once the strip fills up. */
-.timeline-strip { scrollbar-width: auto; }               /* Firefox */
-.timeline-strip::-webkit-scrollbar        { height: 10px; }
-.timeline-strip::-webkit-scrollbar-track  { background: rgb(var(--bg-raised)); border-radius: 5px; }
-.timeline-strip::-webkit-scrollbar-thumb  { background: rgb(var(--border-strong)); border-radius: 5px; }
-.timeline-strip::-webkit-scrollbar-thumb:hover { background: rgb(var(--text-tertiary)); }
+/* Scrollbars, in the panels' own colours: a 6 px pill with 2 px of air to the edge (the
+   transparent border, clipped out of the thumb), no track and no arrows. Quiet until the
+   pointer is over the list it scrolls, stronger on the pill itself, and the same in the
+   light theme (the tokens follow it). Chrome, Edge and Safari read the ::-webkit rules. */
+::-webkit-scrollbar        { width: 10px; height: 10px; }
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-thumb  {
+  background: rgb(var(--border-default)); background-clip: padding-box;
+  border: 2px solid transparent; border-radius: 5px; min-height: 32px;
+}
+:hover::-webkit-scrollbar-thumb        { background-color: rgb(var(--border-strong)); }
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active       { background-color: rgb(var(--text-tertiary)); }
+/* Firefox has no ::-webkit-scrollbar: the standard properties, as close as they go. Only
+   there, because in Chrome they would switch the rules above off. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--border-strong)) transparent; }
+}
 
 /* Remove number input arrows */
 input[type="number"]::-webkit-inner-spin-button,
