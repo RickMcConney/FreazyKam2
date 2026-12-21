@@ -38,6 +38,18 @@ A project opened in a browser that does not have its material brings the texture
 colour along. Where the browser has the same material, cut with the same numbers, it shows
 it the way its own library does.
 
+## Sharing materials
+
+In **Libraries → Materials**, **Export materials** saves your own materials and your edits
+to the built-ins as a `.fkset` file. A built-in as it ships is in every FreazyKam, so it is
+left out. **Import** reads the materials from a `.fkset` and shows what it would change
+first:
+
+- a material you don't have is added;
+- a built-in you have not edited takes the file's numbers (**Restore default** puts it back);
+- a material that differs from one of yours comes in beside it as a copy, so yours is never overwritten;
+- a material you already have, with the same numbers, is skipped.
+
 ## Machine Rigidity
 
 | Icon | Level | Machine |

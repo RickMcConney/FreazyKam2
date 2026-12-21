@@ -211,6 +211,8 @@ export interface MaterialMergePlan {
   overrides: MaterialState['overrides']
   custom: CustomMaterial[]
   added: string[]
+  /** Of `added`: built-ins the file gives new numbers to (the user's own were as shipped). */
+  edited: string[]
   copied: string[]
   same: number
 }
@@ -227,7 +229,7 @@ export function planMaterialMerge(section: unknown, s: Pick<MaterialState, 'over
   const o = (section && typeof section === 'object' ? section : {}) as Record<string, unknown>
   const overrides = { ...s.overrides }
   const custom = [...s.custom]
-  const plan: MaterialMergePlan = { overrides, custom, added: [], copied: [], same: 0 }
+  const plan: MaterialMergePlan = { overrides, custom, added: [], edited: [], copied: [], same: 0 }
   const now = (id: Material) => materialInfo(id, { overrides, custom })
   const asCopy = (m: MaterialInfo) => {
     if (custom.some((c) => sameMaterial(c, m))) { plan.same++; return }
@@ -239,7 +241,7 @@ export function planMaterialMerge(section: unknown, s: Pick<MaterialState, 'over
     if (!isBuiltinMaterial(k)) continue
     const m = normalizeMaterialInfo(v, MATERIAL_INFO[k])
     if (sameMaterial(now(k), m)) { plan.same++; continue }
-    if (!overrides[k]) { overrides[k] = m; plan.added.push(m.label); continue }
+    if (!overrides[k]) { overrides[k] = m; plan.added.push(m.label); plan.edited.push(m.label); continue }
     asCopy({ ...m, look: m.look ?? k })
   }
   for (const raw of Array.isArray(o.custom) ? o.custom : []) {
