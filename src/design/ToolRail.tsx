@@ -13,7 +13,7 @@
 // toolpath its type's colour; tabs, strips, the double-sided flip and the tiling seams theirs;
 // Select and Measure leave nothing, so grey, and Constrain the green of a held point. A group's
 // icon in its header, and the line beside its rows, are its colour, so the groups tell apart
-// even folded to icons; Toolpaths, many colours, has none of its own.
+// even folded to icons; Toolpaths (many colours) and Canvas (none) have the text's colour.
 //
 // One group is open at a time: opening one from its header folds the other. The whole list
 // folds to its icons, with the name on hover, to give the canvas the room. Both are
@@ -243,8 +243,7 @@ export default function ToolRail() {
                 <button type="button" data-rail={g.flyout} aria-label={open ? `Fold ${g.label}` : `Show ${g.label}`} aria-expanded={open}
                   onClick={() => { hideTip(); ui().toggleRailGroup(g.key) }}
                   onMouseEnter={showTip(g.label)} onMouseLeave={hideTip}
-                  className={cx('w-9 h-8 flex items-center justify-center rounded-md hover:bg-hover',
-                    open || lit ? 'bg-hover text-primary' : 'text-icon')}
+                  className={cx('w-9 h-8 flex items-center justify-center rounded-md text-primary hover:bg-hover', (open || lit) && 'bg-hover')}
                   style={g.color ? { color: g.color } : undefined}>
                   <g.Icon size={16} />
                 </button>
@@ -253,7 +252,7 @@ export default function ToolRail() {
                   aria-expanded={open} title={open ? `Fold ${g.label}` : `Show ${g.label}`}
                   className={cx('flex items-center gap-1.5 h-7 px-1 rounded text-section uppercase hover:text-primary', open || lit ? 'text-primary' : 'text-secondary')}>
                   {open ? <ChevronDown size={12} className="text-icon flex-shrink-0" /> : <ChevronRight size={12} className="text-icon flex-shrink-0" />}
-                  <span className={cx('flex-shrink-0', !g.color && 'text-icon')} style={g.color ? { color: g.color } : undefined}><g.Icon size={14} /></span>
+                  <span className="flex-shrink-0 text-primary" style={g.color ? { color: g.color } : undefined}><g.Icon size={14} /></span>
                   <span className="truncate">{g.label}</span>
                 </button>
               )}
