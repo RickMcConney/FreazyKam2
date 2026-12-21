@@ -5,16 +5,15 @@
 //   2. the clock designer
 //   3. Constrain, while that tool is on or a constraint is in focus
 //   4. Properties of the selection
-//   5. the options of the drawing tool in use (pen curve, next shape, next text)
 // The pickers (Shapes, Parts, Path tools, Add toolpath, Hold-down) are not here: they open
-// in a flyout beside their rail button (design/RailFlyout), over the canvas.
+// in a flyout beside their rail button (design/RailFlyout), over the canvas, and the drawing
+// tool's own settings (next shape, next text, pen curve) in a card on it (ToolOptionsCard).
 // (Stock and Job open in the project panel on the other side, where their cards are.)
 import { useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import MachinePanel from '../panels/MachinePanel'
 import PropertiesPanel from '../panels/PropertiesPanel'
 import ConstraintsSection from '../panels/ConstraintsSection'
-import ShapePanel from '../panels/draw/ShapePanel'
 import ClockPanel from '../panels/draw/ClockPanel'
 import { helpAttr } from '../help/helpTopics'
 import { PanelHeader } from './PanelHeader'
@@ -26,13 +25,9 @@ export default function Inspector() {
   const clockOpen = useUIStore((s) => s.clockPanelOpen)
   const activeTool = useUIStore((s) => s.activeTool)
   const focusConstraintId = useUIStore((s) => s.focusConstraintId)
-  const step = useUIStore((s) => s.step)
   const selCount = usePathsStore((s) => s.selectedIds.length)
   const first = usePathsStore((s) => (s.selectedIds.length ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
   const hasSelection = selCount > 0
-
-  const drawingTool = activeTool !== 'select' && activeTool !== 'constrain' && activeTool !== 'measure'
-    && activeTool !== 'stamp' && activeTool !== 'region' && activeTool !== 'drill'
 
   let body: React.ReactNode = null
   if (formActive) body = null
@@ -49,11 +44,9 @@ export default function Inspector() {
       <PanelHeader title={selCount === 1 ? first?.name ?? '' : `${selCount} objects`}
         subtitle={selCount === 1 && first ? `${pathVisual(first).label} · Properties` : 'Properties'}
         onClose={() => usePathsStore.getState().selectPath(null)} />
-      {drawingTool && step === 'design' && <ShapePanel palette={false} />}
       <div className="contents" {...helpAttr('properties')}><PropertiesPanel /></div>
     </div>
   )
-  else if (drawingTool && step === 'design') body = <div className="flex-1 min-h-0 overflow-y-auto"><ShapePanel palette={false} /></div>
 
   // Nothing to edit: no panel at all, and the canvas runs up to the rail. Hidden rather than
   // unmounted, as the form host inside takes the requests that open a form.

@@ -30,6 +30,9 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
   const penCurveType = useUIStore((s) => s.penCurveType)
   const shapeFromCenterPref = useUIStore((s) => s.shapeFromCenter)
   const top = '76px'
+  // A shape tool's own card (design/ToolOptionsCard) says how to draw it; its pill is only
+  // wanted while a rail flyout hides the card.
+  const cardShown = useUIStore((s) => s.step === 'design' && !s.pickerPanel && !s.shapesPanelOpen)
 
   // After every hook: returning before one renders fewer hooks than the last time, which
   // React refuses (it crashed the canvas the moment Help was switched on).
@@ -100,7 +103,7 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
           Duplicate — click to place copies · Esc to finish
         </div>
       )}
-      {activeTool !== 'select' && activeTool !== 'drill' && activeTool !== 'pen' && activeTool !== 'constrain' && activeTool !== 'region' && activeTool !== 'measure' && activeTool !== 'stamp' && (
+      {!cardShown && activeTool !== 'select' && activeTool !== 'drill' && activeTool !== 'pen' && activeTool !== 'constrain' && activeTool !== 'region' && activeTool !== 'measure' && activeTool !== 'stamp' && (
         <div className="absolute top-[var(--hint-top,76px)] left-1/2 -translate-x-1/2 bg-inverse/90 text-on-inverse text-body px-3 py-1 rounded-full pointer-events-none">
           Drawing {shapeDisplayName(activeTool as ShapeType)} — {SCALE_LOCKED_SHAPES.has(activeTool as ShapeType)
             ? 'click to place at its designed size, as many as you like · Esc to finish'

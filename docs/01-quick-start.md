@@ -77,9 +77,9 @@ of this chapter does it four times.
 | **Shapes** | Rect · Round · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield · Spiro · Maze | Everyday geometry, each with its own settings; Spiro and Maze are computed from a rule rather than drawn |
 | **Parts** | Board · Gear · Cam · Ratchet · Escape · Pend · Track · Box · Finger · Dovetail · Bowtie · Clock | Working mechanisms and joinery, not lookalikes — a gear is a true involute profile, a joint is fitted to your board's thickness and your bit, and the clock is a whole going train solved from the beat |
 
-Click one and its settings fill the left panel, and a banner across the canvas tells you
-what the next click will do — *"Drawing Circle — click to place, drag to size · Esc to
-finish."* The status bar bottom-left shows the mode, so you always know what a click is
+Click one and its settings open in a small card on the canvas, top left under the canvas
+bar, which also tells you what the next click will do — *"Click to place, drag to size ·
+Esc to finish."* Pen and Text have a card of their own too. The status bar bottom-left shows the mode, so you always know what a click is
 about to do. **The tool stays on**, so each click places another; click **Select** at the
 top of the rail (or press **Esc** with the pointer over the canvas) to stop.
 
@@ -134,7 +134,7 @@ and share the file with someone working in mm.
 ## 2. Draw the coaster
 
 1. Click **Shapes** in the tool rail, then **Circle**.
-2. Set **Diameter** to `100` in the left panel.
+2. Set **Diameter** to `100` in the card on the canvas.
 3. Click once in the middle of the stock on the canvas.
 
 The circle is placed at the size you typed, centred on where you clicked, and its

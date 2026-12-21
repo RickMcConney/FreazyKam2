@@ -3,7 +3,7 @@ import { PickerGrid, PickerTile } from '../../ui'
 import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ICON } from '../../theme'
-import { Square, Circle, Ellipse, Hexagon, Star as StarIcon, PenTool, Type, Squircle, Heart, Shield, Orbit, Grid3x3, Cog, Cloud, Dices, ChevronDown, Clock, Weight, TrainTrack, Webhook, Package } from 'lucide-react'
+import { Square, Circle, Ellipse, Hexagon, Star as StarIcon, PenTool, Type, Squircle, Heart, Shield, Orbit, Grid3x3, Cog, Cloud, Dices, ChevronDown, Clock, Weight, X, TrainTrack, Webhook, Package } from 'lucide-react'
 import { SignIcon, SlotIcon, BoardIcon, EscapementIcon, FingerJointIcon, DovetailIcon, BowtieIcon } from './shapeIcons'
 import { useUIStore } from '../../store/uiStore'
 import { useSelectedPaths } from '../../store/pathsStore'
@@ -749,8 +749,9 @@ function FromCentreCheck({ checked, onChange }: { checked: boolean; onChange: (v
 const PART_TYPES = new Set(['board', 'gear', 'cam', 'ratchet', 'escapement', 'pendulum', 'track', 'box', 'fingerjoint', 'dovetail', 'bowtie'])
 
 /** `fill`: the picker. Otherwise the drawing tool's options; `palette` adds the old Draw grid
- *  (Pen, Text, last shape), which the tool rail replaces in the redesign. */
-export default function ShapePanel({ fill = false, palette = true }: { fill?: boolean; palette?: boolean }) {
+ *  (Pen, Text, last shape), which the tool rail replaces in the redesign. `card`: the options
+ *  as the canvas's tool card (design/ToolOptionsCard), headed by the tool and its ×. */
+export default function ShapePanel({ fill = false, palette = true, card = false }: { fill?: boolean; palette?: boolean; card?: boolean }) {
   const picker = useUIStore((s) => s.shapesPicker)
   const { activeTool, setActiveTool, shapeToolConfig, setShapeToolConfig, setShapesPanelOpen, setClockPanelOpen, penCurveType, setPenCurveType, lastShapeType, setLastShapeType, shapeFromCenter, setShapeFromCenter } = useUIStore(useShallow((s) => ({ activeTool: s.activeTool, setActiveTool: s.setActiveTool, shapeToolConfig: s.shapeToolConfig, setShapeToolConfig: s.setShapeToolConfig, setShapesPanelOpen: s.setShapesPanelOpen, setClockPanelOpen: s.setClockPanelOpen, penCurveType: s.penCurveType, setPenCurveType: s.setPenCurveType, lastShapeType: s.lastShapeType, setLastShapeType: s.setLastShapeType, shapeFromCenter: s.shapeFromCenter, setShapeFromCenter: s.setShapeFromCenter })))
   const { units } = useWorkpieceStore(useShallow((s) => ({ units: s.units })))
@@ -861,8 +862,32 @@ export default function ShapePanel({ fill = false, palette = true }: { fill?: bo
   // ── Normal draw tool row ───────────────────────────────────────────────────
   if (!palette && !isShapeTool && activeTool !== 'text' && activeTool !== 'pen') return null
 
+  const meta = activeTool === 'pen' ? { label: 'Pen', icon: <PenTool size={ICON.md} /> }
+    : activeTool === 'text' ? { label: 'Text', icon: <Type size={ICON.md} /> }
+      : SHAPE_META[activeTool] ?? { label: 'Shape', icon: null }
+  const hint = activeTool === 'pen' ? 'Click to add points, drag for curves'
+    : activeTool === 'text' ? 'Click to place · Esc to finish'
+      : SCALE_LOCKED_SHAPES.has(activeTool as ShapeType) ? 'Click to place at its size · Esc to finish'
+        : `Click to place, drag to size${shapeFromCenter ? ' from the centre' : ''} · Esc to finish`
+  // The card's header says which tool; the old "Next star" line under it would say it twice.
+  const nextLabel = (what: string) => !card && <p className="text-label text-secondary font-medium">Next {what}</p>
+
   return (
-    <div className="px-3 py-2 space-y-2 border-b border-default" {...helpAttr('shape')}>
+    <div className={card ? '' : 'px-3 py-2 space-y-2 border-b border-default'} {...helpAttr(activeTool === 'pen' ? 'pen' : activeTool === 'text' ? 'text' : 'shape')}>
+      {card && (
+        <div className="flex items-center gap-2.5 pl-3 pr-1.5 pt-2.5 pb-2">
+          <span className="w-7 h-7 rounded-md bg-hover flex items-center justify-center flex-shrink-0" style={{ color: PATH_COLOR }}>{meta.icon}</span>
+          <span className="flex-1 min-w-0 flex flex-col">
+            <span className="text-body font-semibold text-primary truncate">{meta.label}</span>
+            <span className="text-[11px] text-tertiary truncate">{hint}</span>
+          </span>
+          <button type="button" onClick={() => setActiveTool('select')} title="Done — back to Select (Esc)" aria-label="Done"
+            className="w-7 h-7 flex items-center justify-center rounded-md text-icon hover:bg-hover hover:text-icon-strong flex-shrink-0">
+            <X size={ICON.md} />
+          </button>
+        </div>
+      )}
+      <div className={card ? 'px-3 pb-3 space-y-2' : 'contents'}>
       {palette && <>
       <p className="text-label font-semibold text-secondary uppercase tracking-wider">Draw</p>
       <div className="grid grid-cols-3 gap-1">
@@ -913,16 +938,22 @@ export default function ShapePanel({ fill = false, palette = true }: { fill?: bo
 
       {isShapeTool && showDefaults && (
         <div className="space-y-1.5 pt-0.5">
-          <p className="text-label text-secondary font-medium">Next {shapeDisplayName(activeTool as ShapeType).toLowerCase()}</p>
+          {nextLabel(shapeDisplayName(activeTool as ShapeType).toLowerCase())}
           <ShapeConfig type={activeTool as ShapeType} config={shapeToolConfig} onChange={updateConfig} units={units} />
           {!SCALE_LOCKED_SHAPES.has(activeTool as ShapeType) &&
             <FromCentreCheck checked={shapeFromCenter} onChange={setShapeFromCenter} />}
         </div>
       )}
 
+      {card && (isShapeTool || activeTool === 'text') && !showDefaults && (
+        <p className="text-label text-tertiary">
+          The selected {meta.label.toLowerCase()}'s fields are in Properties, on the left; the next one is drawn the same.
+        </p>
+      )}
+
       {activeTool === 'text' && showDefaults && (
         <div className="space-y-1.5 pt-0.5">
-          <p className="text-label text-secondary font-medium">Next text</p>
+          {nextLabel('text')}
           {!fontReady && <p className="text-label text-yellow-500">Loading font…</p>}
           <ShapeConfig type="text" config={shapeToolConfig} onChange={updateConfig} units={units} />
           <FromCentreCheck checked={shapeFromCenter} onChange={setShapeFromCenter} />
@@ -952,6 +983,7 @@ export default function ShapePanel({ fill = false, palette = true }: { fill?: bo
           <p className="text-label text-secondary">Shift-click: straight segment</p>
         </div>
       )}
+      </div>
     </div>
   )
 }

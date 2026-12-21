@@ -62,6 +62,7 @@ import { useShapeDraw } from './useShapeDraw'
 import { useTouchInput } from './useTouchInput'
 import { CanvasControls, CanvasBottomBars } from '../design/CanvasBars'
 import { useProgramShown } from '../design/useProgramShown'
+import ToolOptionsCard from '../design/ToolOptionsCard'
 import { useTransformGestures } from './useTransformGestures'
 import { screenToCNC } from './viewport'
 
@@ -827,6 +828,7 @@ useNudge(gesture)
       {inSimulate && <SimulationPlayer />}
 
       {inDesign && <CanvasControls />}
+      {inDesign && <ToolOptionsCard />}
       {inDesign && <CanvasBottomBars cutOrder={programShown} />}
       <ZoomControls zoomBy={zoomBy} fitToWorkpiece={fitToWorkpiece} zoomToActualSize={zoomToActualSize} realPx={realPx} />
     </div>
