@@ -183,6 +183,7 @@ share.*
 |---|---|
 | Drag a row | Reorder — this changes the program |
 | Drag a tool's header | Move that whole tool's block at once |
+| Chevron on a tool's header | Fold its block to one line, and unfold it. A folded block still drags and takes drops above or below it |
 | Hover → eye | Hide. **A hidden operation is left out of exported G-code** |
 | Hover → × | Delete (on a tool's header, deletes its whole block — click twice) |
 | Alt-click | Hide or show (a header: the whole block) |

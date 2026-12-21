@@ -407,7 +407,8 @@ export default function ToolpathsPanel() {
       y = rel(rows[at].getBoundingClientRect().top) - 2
     }
     const below = rows[at]?.dataset.opId
-    const above = rows[at - 1]?.dataset.opId
+    // A folded run's line stands for all its rows: what is above a drop below it is its last.
+    const above = rows[at - 1] && (rows[at - 1].dataset.lastOpId ?? rows[at - 1].dataset.opId)
     const index = below ? indexOf(below) : indexOf(above!) + 1
 
     const aboveTool = above ? operations[indexOf(above)]?.toolId : undefined
@@ -531,6 +532,12 @@ export default function ToolpathsPanel() {
     const runTimeS = run.rows.reduce((t, r) => t + (rowTimeOf(r) ?? 0), 0)
     const n = own.length
     const confirmKey = `${sheet}:${ri}`
+    // Folded runs, by sheet and tool: view state only, like a folded sheet. Keyed by the
+    // tool rather than the run's place, so a fold survives a reorder; two runs of one tool
+    // fold together.
+    const foldKey = `run:${sheet}|${run.toolId}`
+    const runOpen = !folded.has(foldKey)
+    const rowCount = run.rows.length
     return (
       <div key={`${run.toolId}-${ri}`}>
         {/* Tool change between runs — at full weight because it is the expensive thing in
@@ -552,7 +559,12 @@ export default function ToolpathsPanel() {
           <div onMouseDown={beginDrag(grabIds, sheet)}
             onMouseEnter={() => hover(rowIds)} onMouseLeave={() => hover([])}
             title={`${toolLabel(run.toolId, tool)} — drag to move ${n === 0 ? 'the 3D profile it roughs for' : `all ${n} operation${n === 1 ? '' : 's'}`}`}
-            className="group/run flex items-center gap-1.5 h-8 pl-1.5 pr-0.5 cursor-grab active:cursor-grabbing">
+            className="group/run flex items-center gap-1.5 h-8 pl-0.5 pr-0.5 cursor-grab active:cursor-grabbing">
+            {/* Its own button: a click on the header opens the first operation's form. */}
+            <RowButton title={runOpen ? `Fold — hide the ${rowCount} row${rowCount === 1 ? '' : 's'} on this tool` : `Unfold — show the ${rowCount} row${rowCount === 1 ? '' : 's'} on this tool`}
+              onClick={() => toggleFold(foldKey)} className="!w-5 hover:text-primary">
+              {runOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            </RowButton>
             <span className="flex-1 min-w-0 truncate text-body">
               <span className="font-semibold text-primary">{run.toolId === GCODE_IMPORT_TOOL_ID ? 'Imported G-code' : tool?.name ?? 'Unknown tool'}</span>
               {tool && <span className="ml-1.5 font-mono text-label text-tertiary">Ø{tool.diameterMM}</span>}
@@ -582,7 +594,22 @@ export default function ToolpathsPanel() {
               </span>
             )}
           </div>
-          {run.rows.map((row) => (
+          {/* Folded: one line in the rows' place. It carries the run's first and last
+              operation, so a drop above its middle lands before the run and one below it
+              after (dropAt reads data-last-op-id), as it would with the rows showing. */}
+          {!runOpen && (
+            <div data-op-id={run.rows[0].op.id} data-last-op-id={run.rows[rowCount - 1].op.id} data-sheet={sheet}
+              onClick={() => toggleFold(foldKey)}
+              onMouseEnter={() => hover(rowIds)} onMouseLeave={() => hover([])}
+              title="Click to unfold"
+              className="flex items-center gap-1.5 h-7 pl-7 pr-2 rounded-md cursor-pointer text-label text-secondary hover:bg-hover/60">
+              {[...new Set(run.rows.map((r) => opColor(r.op)))].map((c) => (
+                <span key={c} className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: c }} />
+              ))}
+              <span className="truncate">{rowCount} operation{rowCount === 1 ? '' : 's'}</span>
+            </div>
+          )}
+          {runOpen && run.rows.map((row) => (
             <OpRow key={row.op.id} op={row.op} stage={row.stage} sheet={sheet}
               dragging={draggingIds.includes(row.op.id)}
               noCut={nothingToCut(row.op, operations)}
