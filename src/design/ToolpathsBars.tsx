@@ -101,9 +101,10 @@ export function CutOrderBar() {
     || (!editOpId && pathIdsOf(o).length > 0 && pathIdsOf(o).every((id) => sel.has(id)))
   const hover = (ids: string[]) => useUIStore.getState().setHoverOpIds(ids)
   return (
-    <div className="w-full max-w-[560px] pointer-events-none">
+    <div className="w-full max-w-[640px] pointer-events-none">
       <div className="pointer-events-auto flex items-center gap-2.5 h-7 px-2.5 rounded-lg bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.35)]"
-        role="group" aria-label="Cut order" title="Cut order: each operation as long as it runs">
+        role="group" aria-label="Cut order" title="The order the machine cuts, left to right: each operation as long as it runs">
+        <span className="text-section uppercase text-tertiary flex-shrink-0">Cut order</span>
         <div className="flex-1 min-w-0 flex items-stretch gap-[2px] h-[8px]" onMouseLeave={() => hover([])}>
           {live.map((op, i) => {
             const change = i > 0 && live[i - 1].toolId !== op.toolId
