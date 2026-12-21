@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type Konva from 'konva'
 import { layoutExtent } from '../cam/sheets'
@@ -59,21 +60,28 @@ export function useCanvasView(selectionBBoxRef: MutableRefObject<BBox | null>) {
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
-    // The drawing stays where it is on SCREEN when the canvas's left edge moves: the
-    // inspector beside the rail comes and goes with what there is to edit, and without this
-    // every selection would throw the drawing 300 px sideways. Not before the first fit, nor
-    // while the canvas is hidden (a step without it), where the edge means nothing.
+    // A resize is drawn in the frame it happens in. The observer runs after layout and before
+    // paint, but a state update from it rendered after the paint, so for a frame or two (a
+    // step change, a panel opening) the stage kept its old size and position — cleared or
+    // offset — and then jumped: the glitch. flushSync renders it now, and draw() paints the
+    // resized stage before the browser does, rather than on Konva's next animation frame.
+    //
+    // The drawing also stays where it is on SCREEN when the canvas's left edge moves (a step
+    // with a column on the left, the G-code beside Simulate): the view pans back by as much.
+    // Not before the first fit, nor while the canvas is hidden (the Machine step), where the
+    // edge means nothing.
     let left: number | null = null
     const ro = new ResizeObserver((entries) => {
       const { width, height } = entries[0].contentRect
       if (width > 0 && height > 0) {
         const now = el.getBoundingClientRect().left
-        if (left !== null && now !== left && didFitRef.current) {
-          const dx = now - left
-          setViewport((v) => ({ ...v, x: v.x - dx }))
-        }
+        const dx = left !== null && didFitRef.current ? now - left : 0
         left = now
-        setSize({ width, height })
+        flushSync(() => {
+          if (dx !== 0) setViewport((v) => ({ ...v, x: v.x - dx }))
+          setSize({ width, height })
+        })
+        stageRef.current?.draw()
       } else left = null
     })
     ro.observe(el)
