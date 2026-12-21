@@ -15,7 +15,7 @@ What used to be one Setup panel is three, each opened where it is used:
 |---|---|---|---|
 | **Stock** | Size, work origin, material | The stock card at the top of Design's right-hand panel | In the project |
 | **Job** | Safe height, Auto Feeds, and a summary of the hold-down (tabs, strips, two-sided, tiling) | The **Job** line under the stock card, or the Hold-down panel | In the project |
-| **Machine profile** | Rigidity and spindle, machine limits and axes, motion, the settings file | The **Machine profile** card on the Machine step, **Libraries → Machine profile**, or the link under an operation's feeds | In this browser, never in a project |
+| **Machine profile** | Rigidity and spindle, machine limits and axes, motion, the settings file | The **Machine profile** card on the Machine step, **Workshop → Machine profile**, or the link under an operation's feeds | In this browser, never in a project |
 
 Stock and Job fill the right-hand panel and leave the view visible, so edits show up live.
 The machine profile is a sheet over whatever step is on show. A project you share carries
@@ -107,7 +107,7 @@ Aluminium and brass additionally carry a **maximum surface speed**, because the 
 mode in metal is not a broken cutter but a bit that overheats and welds swarf to its own
 edge. If your spindle cannot run slow enough to respect it, the export review says so.
 
-Add your own materials, or change the numbers of a built-in one, in **Libraries →
+Add your own materials, or change the numbers of a built-in one, in **Workshop →
 Materials**. **Export materials** there saves your own and your edited ones as a `.fkset`
 file, to share or keep; **Import** brings them in from one. An import is always *added*
 beside yours — a material that differs from one of yours comes in as a copy — and the

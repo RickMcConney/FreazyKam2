@@ -5,7 +5,7 @@
 How hard a material is to cut, relative to MDF at 0.8. Higher means shallower passes and
 gentler feeds. It is not a hardness test such as Janka: the numbers come from cutting
 experience — the woods and plastics in steps of about 0.1 — so if a material cuts badly you can move it a step up
-or down in **Libraries → Materials**.
+or down in **Workshop → Materials**.
 
 | Material | Cutting resistance |
 |---|---|
@@ -23,7 +23,7 @@ or down in **Libraries → Materials**.
 
 ## How a material looks
 
-In **Libraries → Materials**, every material has a **Texture** and a **Colour**. Both only
+In **Workshop → Materials**, every material has a **Texture** and a **Colour**. Both only
 change how the stock is drawn, never how it is cut.
 
 | Field | Does |
@@ -40,7 +40,7 @@ it the way its own library does.
 
 ## Sharing materials
 
-In **Libraries → Materials**, **Export materials** saves your own materials and your edits
+In **Workshop → Materials**, **Export materials** saves your own materials and your edits
 to the built-ins as a `.fkset` file. A built-in as it ships is in every FreazyKam, so it is
 left out. **Import** reads the materials from a `.fkset` and shows what it would change
 first:
@@ -77,7 +77,7 @@ speeds. For a custom router, editing dial 1 or dial 6 updates them too.
 
 ## Machine profile fields
 
-Open it with **Libraries → Machine profile**. Each section lists its values while it is
+Open it with **Workshop → Machine profile**. Each section lists its values while it is
 closed. Click its title line to change them. **Safe Height** is in the [Job](../how-to/set-up-the-job.md).
 
 | Section | Field | Meaning |

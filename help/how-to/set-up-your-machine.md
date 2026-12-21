@@ -7,7 +7,7 @@ is not saved in one, so a project you share does not carry your machine's settin
 Open it from any of these:
 
 - the **Machine profile** card on the **Machine** step;
-- **Libraries → Machine profile**;
+- **Workshop → Machine profile**;
 - the **Machine profile** link under an operation's feeds.
 
 | Section | Holds |

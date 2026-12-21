@@ -269,7 +269,7 @@ const X_DIR_HELP =
 // the STOCK and the JOB are the project's (saved with it, undoable), the MACHINE is this
 // browser's (projectLoad: "THE MACHINE IS NOT PART OF THE DOCUMENT"). Each now has its own
 // panel, opened where it is used: Stock and Job in the Design step's project panel, the
-// machine profile as a sheet over any step (the Machine step, the Libraries menu, the link
+// machine profile as a sheet over any step (the Machine step, the Workshop menu, the link
 // under an operation's feeds).
 
 const linkCls = 'inline text-body text-tint-select-fg hover:underline'

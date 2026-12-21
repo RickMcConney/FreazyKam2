@@ -34,7 +34,7 @@ Six regions, and everything in this guide happens in one of them:
 
 | Region | Where | What it's for |
 |---|---|---|
-| **Top bar** | across the top | **File** and **Libraries** menus, the project name, the three steps (**Design · Simulate · Machine**), undo / redo, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
+| **Top bar** | across the top | **File** and **Workshop** menus, the project name, the three steps (**Design · Simulate · Machine**), undo / redo, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
 | **Tool rail** | down the far left | Select, Pen, Text, **Shapes**, **Parts**, **Paths** (path tools), **Toolpath**, **Hold** (tabs and other hold-down), Measure, Constrain, and **Import** at the foot |
 | **Left panel** | beside the rail | Whatever you are working on: the **Properties** of the selection, or the form of the tool you picked |
 | **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked |
@@ -166,7 +166,7 @@ diameter for the life of the project.*
 
 ## 3. Check your tool
 
-Open **Libraries → Tool library**. The library ships with a starter set of cutters and is
+Open **Workshop → Tool library**. The library ships with a starter set of cutters and is
 saved both with the project and in your browser between sessions.
 
 Find the **1/4" end mill**, or add one with **New tool**. What matters for this job:
@@ -346,7 +346,7 @@ panel) to go back to drawing.
 
 ## 9. Export the G-code
 
-Open **Libraries → Post-processor** and check the active profile is right for your
+Open **Workshop → Post-processor** and check the active profile is right for your
 controller. **FluidNC (mm)** is the default; **Grbl**, **grblHAL**, **LowRider**,
 **LinuxCNC**, **Mach3**, **UCCNC** and a **Generic** profile are built in too. Any profile,
 built-in included, can be edited — a built-in carries a **Reset** button that puts it back

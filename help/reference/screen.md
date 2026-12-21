@@ -4,7 +4,7 @@
 
 | Area | Where | Holds |
 |---|---|---|
-| **Top bar** | Top | File and Libraries menus, the project name, the three steps, Undo, Redo, **Search** (Ctrl+K), mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
+| **Top bar** | Top | File and Workshop menus, the project name, the three steps, Undo, Redo, **Search** (Ctrl+K), mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
 | **Tool panel** | Left | Every tool as a tile: **Setup** (Stock, Job, Machine), drawing, toolpaths, hold-down and path tools. A tool with settings opens them in the panel's place, with the way back in its header; the selection's **Properties** sit under the tiles |
 | **Canvas** | Middle | Your drawing and toolpaths; a right click opens a menu for the part under the pointer or for the canvas (rows in Objects and Program have one too); with the **Program** open, the toolpath filters along the top and the cut order along the bottom |
 | **Right panel** | Right | **Objects** and the **Program**, each folding by its header |
@@ -15,7 +15,7 @@
 | Control | Does |
 |---|---|
 | File | New project, Open, Save as ([save and reopen a project](../how-to/save-a-project.md)), Import file ([a drawing or model](../how-to/import-a-file.md)), and Export SVG or DXF: the selected paths, or all of them, for another program |
-| Libraries | The tool library, materials, spindles, the machine profile and the post-processor |
+| Workshop | Your own shop, kept in this browser rather than in a project: the tool library, materials, spindles, the machine profile and the post-processor |
 | Project name | Click to rename the project. The note beside it says whether your work is kept in this browser |
 | Design · Simulate · Machine | The [three steps](#the-three-steps) |
 | Undo, Redo | Step back and forward through your edits |
@@ -81,7 +81,7 @@ to the eyes in a dim room.
 | Part | Holds |
 |---|---|
 | **Stock** card | Size, origin and material. Click it to open the Stock panel |
-| **Job** line | Safe height, Auto Feeds and hold-down. Limits, spindle, motion and the settings file are in the machine profile (**Libraries → Machine profile**) |
+| **Job** line | Safe height, Auto Feeds and hold-down. Limits, spindle, motion and the settings file are in the machine profile (**Workshop → Machine profile**) |
 | **Objects** | The document: [one row per thing](#objects) |
 | **Program** | The toolpaths: [one row per operation, in cut order](#program) |
 

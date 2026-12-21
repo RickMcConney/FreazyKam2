@@ -122,7 +122,7 @@ function Sheets() {
         <div className="flex-1 min-w-0 flex flex-col" {...helpAttr('post-processor')}><PostProcessorPanel /></div>
       </Sheet>
       {/* The router on the desk (issue #7): this browser's, never a project's. A sheet, so the
-          Machine step, the Libraries menu and the link under an operation's feeds all open it
+          Machine step, the Workshop menu and the link under an operation's feeds all open it
           where they are. */}
       <Sheet open={sheet === 'machine'} onClose={close} title="Machine profile" width={880}
         subtitle="Your router: limits, spindle and motion. Kept in this browser, not in projects."
