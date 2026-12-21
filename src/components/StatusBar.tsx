@@ -122,7 +122,7 @@ export default function StatusBar() {
           </span>
         ) : (showCanvas || inSimulate || inMachine) && (
           <span className="truncate min-w-0">{inMachine
-            ? 'Click the bed to move there · STOP halts every move, jog or job'
+            ? 'Arrows jog X Y · Page Up/Down jog Z · Esc is feed hold · click the bed to move there'
             : inSimulate
             ? 'Space play/pause · drag the timeline to scrub · click a G-code line to go there'
             : modeHint(activeTool, nodeEditPathId, hasSelection, moveLocked)}</span>

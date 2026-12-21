@@ -86,6 +86,14 @@ Also listed in the app under the **?** button.
 | Alt-click point | Corner ↔ curve |
 | Esc | Finish |
 
+## Machine
+
+| Input | Does |
+|---|---|
+| ← → ↑ ↓ | Jog X / Y one step |
+| Page Up / Page Down | Jog Z one step |
+| Esc | Feed hold while anything moves |
+
 ## Simulator
 
 | Input | Does |

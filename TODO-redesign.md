@@ -13,7 +13,6 @@ were. Where a frame shows something the app cannot do yet, no button was added f
 | **Simulate op**: simulate one operation alone | 01 Design, inspector footer | `src/design/OpReadouts.tsx` |
 | **Feeds per operation**: override the tool's feeds on one toolpath | 01 Design, inspector "Feeds & speeds" | `src/design/OpReadouts.tsx` |
 | **Dry run**: run the job above the stock | 04 Machine, Job card beside Pause | `src/panels/SdCardPanel.tsx` |
-| **Jogging with keys** (arrows XY, Page Up/Down Z, Esc = feed hold) | 04 Machine, status bar hint and STOP subtitle | `src/panels/MachineControlPanel.tsx` |
 | **Docs and help texts** for the new screens | all | `docs/`, `src/help/` |
 
 ## In the design, not decided yet
@@ -36,4 +35,3 @@ were. Where a frame shows something the app cannot do yet, no button was added f
   controller reports, not a slider; −10 / −1 / Reset / +1 / +10 set it.
 - **3D background** in dark mode is slate (`#334155`), not the frame's near-black, so the
   dark tool holder and walnut stock stay visible.
-- **STOP** has no "Feed hold · Esc" line: Esc is not bound yet (see jogging with keys).
