@@ -8,7 +8,10 @@ import { usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
 import { opColor, OP_TYPE_COLORS } from '../colors'
 import { OpGlyph } from '../icons/registry'
-import { openHoldDown, selectionTabs } from './openHoldDown'
+import { openHoldDown } from './openHoldDown'
+import { selectionHold } from './selectionHold'
+import { useWorkpieceStore } from '../store/workpieceStore'
+import { cx } from '../ui'
 
 export const OP_TYPE_LABEL: Record<string, string> = {
   profile: 'Profile', pocket: 'Pocket', drill: 'Drill', vcarve: 'V-Carve', surface: 'Surface',
@@ -80,27 +83,35 @@ export function OpTags({ ids, byPath, selected, noTabs }: { ids: string[]; byPat
 }
 
 /**
- * The top of the canvas card's Properties: which toolpaths cut the selection, and its tabs as
- * a button of their own — "Tabs · 4", or "Add tabs" on a profiled part with none — so the
- * Tabs form is one click from a part picked on the canvas.
+ * The top of the canvas card's Properties: which toolpaths cut the selection, and what holds
+ * it as a button of its own — "Tabs · 4", "Strips", or "Not held" on a part a through cut sets
+ * free with nothing holding it — so Hold-down is one click from a part picked on the canvas.
  */
 export function SelectionCuts() {
   const ids = usePathsStore((s) => s.selectedIds)
   const byPath = useOpsByPath()
-  // Re-read when tabs change; selectionTabs reads the stores itself.
+  // Re-read when what holds a part changes; selectionHold reads the stores itself.
   useTabStore((s) => s.tabs)
-  const tabs = selectionTabs(ids)
+  useWorkpieceStore((s) => `${s.thicknessMM}|${s.bridges?.lines.length ?? 0}`)
+  usePathsStore((s) => s.paths)
+  const hold = selectionHold(ids)
   const cut = ids.some((id) => byPath.has(id))
-  if (!cut && !tabs) return null
+  if (!cut && !hold) return null
+  const btn = !hold ? null
+    : hold.loose ? { label: hold.free > 1 ? `${hold.loose} not held` : 'Not held', warn: true, open: () => openHoldDown(undefined, ids),
+      title: 'A through cut sets this free and nothing holds it: add tabs or holding strips (Hold-down)' }
+      : hold.tabs ? { label: `Tabs · ${hold.tabs}`, warn: false, open: () => openHoldDown('tabs', ids), title: 'Edit the holding tabs (Hold-down → Tabs)' }
+        : hold.strips ? { label: 'Strips', warn: false, open: () => openHoldDown('bridges', ids), title: 'Held by holding strips: edit them (Hold-down → Holding strips)' }
+          : null
   return (
     <div className="flex items-center gap-2 px-3 py-2 border-b border-subtle">
       <span className="text-label text-tertiary flex-shrink-0">{cut ? 'Cut by' : 'Not cut yet'}</span>
       <span className="flex-1 min-w-0 flex"><OpTags ids={ids} byPath={byPath} selected noTabs /></span>
-      {tabs && (
-        <button type="button" onClick={tabs.open}
-          title={tabs.count ? 'Edit the holding tabs on this part (Hold-down → Tabs)' : 'Hold this part with tabs (Hold-down → Tabs)'}
-          className="flex-shrink-0 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md bg-hover text-body text-primary hover:brightness-125">
-          <OpGlyph type="tabs" color={OP_TYPE_COLORS.tabs} size={11} />{tabs.label}
+      {btn && (
+        <button type="button" onClick={btn.open} title={btn.title}
+          className={cx('flex-shrink-0 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-body hover:brightness-125',
+            btn.warn ? 'bg-tint-warn-bg text-tint-warn-fg' : 'bg-hover text-primary')}>
+          <OpGlyph type="tabs" color={btn.warn ? 'currentColor' : OP_TYPE_COLORS.tabs} size={11} />{btn.label}
         </button>
       )}
     </div>

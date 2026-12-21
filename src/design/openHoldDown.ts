@@ -3,8 +3,6 @@
 // imports: selecting the part first needs pathsStore.
 import { formMayClose, openForm, useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
-import { useTabStore } from '../store/tabStore'
-import { useToolpathStore, pathIdsOf } from '../store/toolpathStore'
 
 /** What Hold-down opens: tabs, holding strips (the Tabs form on its other kind), or a job. */
 export type HoldDownForm = 'tabs' | 'bridges' | 'doublesided' | 'tiling'
@@ -25,15 +23,3 @@ export function openHoldDown(form?: HoldDownForm, pathIds?: string[]) {
   openForm(form === 'bridges' ? 'tabs' : form, 'holddown')
 }
 
-/**
- * The way back to the tabs of what is selected: "Tabs · 4" when the parts carry tabs, "Add
- * tabs" when a Profile cuts them and none do, else nothing. Both open the Tabs form on them.
- */
-export function selectionTabs(ids: string[]): { count: number; label: string; open: () => void } | null {
-  if (!ids.length) return null
-  const count = useTabStore.getState().tabs.reduce((n, t) => n + (ids.includes(t.pathId) ? 1 : 0), 0)
-  const profiled = count > 0 || useToolpathStore.getState().operations
-    .some((op) => op.type === 'profile' && pathIdsOf(op).some((id) => ids.includes(id)))
-  if (!profiled) return null
-  return { count, label: count ? `Tabs · ${count}` : 'Add tabs', open: () => openHoldDown('tabs', ids) }
-}
