@@ -1,8 +1,8 @@
 // The redesign's building blocks (00 Foundations). Everything is drawn from the design
 // tokens (tailwind.config.js), so the two themes come for free.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type CSSProperties } from 'react'
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { X, ChevronDown } from 'lucide-react'
+import { X, ChevronDown, Check } from 'lucide-react'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -240,7 +240,9 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, action
 // ─── Menu ───────────────────────────────────────────────────────────────────
 
 export type MenuItem =
-  | { kind?: 'item'; label: ReactNode; icon?: ReactNode; shortcut?: string; onSelect: () => void; disabled?: boolean; danger?: boolean; title?: string }
+  | { kind?: 'item'; label: ReactNode; icon?: ReactNode; shortcut?: string; onSelect: () => void; disabled?: boolean; danger?: boolean; title?: string
+      /** An on/off setting: a tick where the icon goes while it is on. */
+      checked?: boolean }
   | { kind: 'separator' }
   | { kind: 'label'; label: ReactNode }
 
@@ -285,22 +287,7 @@ export function Menu({ trigger, items, align = 'left', className, buttonClassNam
       {open && createPortal(
         <>
           <div className="fixed inset-0 z-50" onClick={() => setOpen(false)} />
-          <div ref={list} role="menu" className="fixed z-50 min-w-[220px] py-1 rounded-lg bg-raised border border-default shadow-xl overflow-y-auto" style={pos}>
-            {items.map((it, i) => {
-              if (it.kind === 'separator') return <div key={i} className="my-1 h-px bg-subtle" />
-              if (it.kind === 'label') return <div key={i} className="px-3 pt-2 pb-1 text-section uppercase text-tertiary">{it.label}</div>
-              return (
-                <button key={i} type="button" role="menuitem" disabled={it.disabled} title={it.title}
-                  onClick={() => { setOpen(false); it.onSelect() }}
-                  className={cx('w-full flex items-center gap-2.5 h-8 px-3 text-body text-left disabled:opacity-40',
-                    it.danger ? 'text-danger hover:bg-hover' : 'text-primary hover:bg-hover')}>
-                  <span className="w-4 flex justify-center text-icon">{it.icon}</span>
-                  <span className="flex-1 truncate">{it.label}</span>
-                  {it.shortcut && <span className="text-label text-tertiary font-mono">{it.shortcut}</span>}
-                </button>
-              )
-            })}
-          </div>
+          <MenuList ref={list} items={items} style={pos} onDone={() => setOpen(false)} />
         </>,
         document.body,
       )}
@@ -309,6 +296,61 @@ export function Menu({ trigger, items, align = 'left', className, buttonClassNam
 }
 
 export { ChevronDown }
+
+/** The list of a Menu or a ContextMenu: its items, separators and labels. */
+const MenuList = forwardRef<HTMLDivElement, { items: MenuItem[]; style: CSSProperties; onDone: () => void; label?: string }>(
+  function MenuList({ items, style, onDone, label }, ref) {
+    return (
+      <div ref={ref} role="menu" aria-label={label} className="fixed z-50 min-w-[220px] py-1 rounded-lg bg-raised border border-default shadow-xl overflow-y-auto" style={style}>
+        {items.map((it, i) => {
+          if (it.kind === 'separator') return <div key={i} className="my-1 h-px bg-subtle" />
+          if (it.kind === 'label') return <div key={i} className="px-3 pt-2 pb-1 text-section uppercase text-tertiary truncate">{it.label}</div>
+          const toggle = it.checked !== undefined
+          return (
+            <button key={i} type="button" role={toggle ? 'menuitemcheckbox' : 'menuitem'} aria-checked={toggle ? it.checked : undefined}
+              disabled={it.disabled} title={it.title}
+              onClick={() => { onDone(); it.onSelect() }}
+              className={cx('w-full flex items-center gap-2.5 h-8 px-3 text-body text-left disabled:opacity-40',
+                it.danger ? 'text-danger hover:bg-hover' : 'text-primary hover:bg-hover')}>
+              <span className="w-4 flex justify-center text-icon">{toggle ? (it.checked && <Check size={14} />) : it.icon}</span>
+              <span className="flex-1 truncate">{it.label}</span>
+              {it.shortcut && <span className="text-label text-tertiary font-mono">{it.shortcut}</span>}
+            </button>
+          )
+        })}
+      </div>
+    )
+  })
+
+/** A Menu opened where the pointer is (a right click): it keeps inside the window, and
+ *  closes on a pick, a click elsewhere, another right click, Esc, a resize or a scroll. */
+export function ContextMenu({ x, y, items, onClose, label }: { x: number; y: number; items: MenuItem[]; onClose: () => void; label?: string }) {
+  const list = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<CSSProperties>({ left: x, top: y, visibility: 'hidden' })
+  useLayoutEffect(() => {
+    const el = list.current
+    if (!el) return
+    const w = el.offsetWidth, h = el.scrollHeight
+    const left = Math.max(8, Math.min(x, window.innerWidth - w - 8))
+    // Below the pointer by preference; above it when there is not the room.
+    const top = y + h + 8 <= window.innerHeight ? y : Math.max(8, y - h)
+    setPos({ left, top, maxHeight: window.innerHeight - 16 })
+  }, [x, y, items.length])
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('resize', onClose)
+    window.addEventListener('wheel', onClose, { passive: true })
+    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('resize', onClose); window.removeEventListener('wheel', onClose) }
+  }, [onClose])
+  return createPortal(
+    <>
+      <div className="fixed inset-0 z-50" onPointerDown={onClose} onContextMenu={(e) => { e.preventDefault(); onClose() }} />
+      <MenuList ref={list} items={items} style={pos} onDone={onClose} label={label} />
+    </>,
+    document.body,
+  )
+}
 
 // ─── Pickers ────────────────────────────────────────────────────────────────
 // Add toolpath, Path tools, Shapes and Parts: a PanelHeader, then a PickerGrid of

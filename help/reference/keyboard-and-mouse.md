@@ -50,6 +50,8 @@ Also listed in the app under the **?** button.
 | Shift-click (form open) | Add or remove a path from the operation |
 | Click a picked area (form open) | Take it back out of the operation |
 | Click empty canvas | Deselect |
+| Right-click a part | Select it and open its menu: add a toolpath, path tools, edit points, cut, copy, paste, duplicate, flip, rotate 90°, group, hide, delete |
+| Right-click empty canvas | Paste, select all, a drawing tool, snap, lock dragging, zoom to fit |
 
 ## Handles
 

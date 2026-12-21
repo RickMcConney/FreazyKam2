@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Stage, Layer, Group, Circle } from 'react-konva'
 import type Konva from 'konva'
 import { useCanvasStore } from '../store/canvasStore'
@@ -61,6 +61,7 @@ import { useSelectionInfo } from './useSelectionInfo'
 import { useShapeDraw } from './useShapeDraw'
 import { useTouchInput } from './useTouchInput'
 import { CanvasControls, CanvasBottomBars } from '../design/CanvasBars'
+import { CanvasContextMenu, type CanvasMenuAt } from '../design/CanvasContextMenu'
 import { useProgramShown } from '../design/useProgramShown'
 import CanvasCard from '../design/CanvasCard'
 import { useTransformGestures } from './useTransformGestures'
@@ -197,6 +198,30 @@ export default function CanvasStage() {
   // fire for a finger). A finger has no hover, and several tools place what their hover
   // preview showed (a shape, the stamp, a measure snap), so a press that is not a mouse's
   // first hovers where it lands, as a mouse would have on the way there.
+  // The right-click menu (design/CanvasContextMenu). Only with Select on and no point being
+  // edited: in a drawing tool the right button is nobody's yet. A right click on a part
+  // selects it first, unless it is already in the selection, as the menu acts on that.
+  const [menuAt, setMenuAt] = useState<CanvasMenuAt | null>(null)
+  const closeMenu = useCallback(() => setMenuAt(null), [])
+  const handleContextMenu = useCallback((e: React.MouseEvent) => {
+    if (!(e.target instanceof HTMLCanvasElement)) return
+    e.preventDefault()
+    const { step, activeTool, nodeEditPathId: neid } = useUIStore.getState()
+    const stage = stageRef.current
+    if (step !== 'design' || activeTool !== 'select' || neid || !stage) return
+    stage.setPointersPositions(e.nativeEvent)
+    const pointer = stage.getPointerPosition()
+    if (!pointer) return
+    const vp = viewportRef.current
+    const cnc = screenToCNC(pointer.x, pointer.y, vp)
+    const { paths, selectedIds } = usePathsStore.getState()
+    const candidates = paths.filter((p) => onCanvas(p))
+    const hit = closestVisiblePath(cnc.x, cnc.y, candidates, 8 / vp.scale, (p) => getFlat(p, 0.05))
+      ?? imageUnder(cnc.x, cnc.y, candidates, (p) => getFlat(p, 0.05))
+    if (hit && !selectedIds.includes(hit.id)) usePathsStore.getState().setSelectedIds(expandUserGroups([hit.id], paths))
+    setMenuAt({ x: e.clientX, y: e.clientY, onPart: !!hit })
+  }, [stageRef, viewportRef, getFlat])
+
   const moveBodyRef = useRef<(e: Konva.KonvaEventObject<PointerEvent>) => void>(() => {})
   const handleStageMouseDown = useCallback((e: Konva.KonvaEventObject<PointerEvent>) => {
     const touch = e.evt.pointerType === 'touch'
@@ -604,6 +629,7 @@ useNudge(gesture)
       onMouseDown={(e) => { if (e.button === 1) e.preventDefault() }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={handleCanvasDrop}
+      onContextMenu={handleContextMenu}
     >
       {size.width > 0 && size.height > 0 && <Stage
         ref={stageRef}
@@ -830,6 +856,7 @@ useNudge(gesture)
       {inDesign && <CanvasControls />}
       {inDesign && <CanvasCard />}
       {inDesign && <CanvasBottomBars cutOrder={programShown} />}
+      {inDesign && menuAt && <CanvasContextMenu at={menuAt} onClose={closeMenu} />}
       <ZoomControls zoomBy={zoomBy} fitToWorkpiece={fitToWorkpiece} zoomToActualSize={zoomToActualSize} realPx={realPx} />
     </div>
   )
