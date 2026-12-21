@@ -21,7 +21,7 @@ Also listed in the app under the **?** button.
 | Ctrl+Shift+G | Ungroup |
 | Delete, Backspace | Delete selected |
 | Ctrl+A / Ctrl+Shift+A | Select all / Deselect all |
-| Arrow keys | Nudge 1 mm (0.1"). Shift ×10, Alt ÷10 |
+| Arrow keys | Nudge 1 mm (0.1"). Shift ×10, Alt ÷10. Not while an operation's form is open |
 | Esc | Cancel the current tool; with none, close the open form or the toolpath picker; with neither, deselect |
 
 ## View
@@ -94,11 +94,19 @@ Also listed in the app under the **?** button.
 | Page Up / Page Down | Jog Z one step |
 | Esc | Feed hold while anything moves |
 
+## Program
+
+| Keys | Does |
+|---|---|
+| ← / → | With an operation's form open: open the one before / after it in the cut order |
+| H | Hide or show the open operation (hidden is left out of the exported G-code) |
+
 ## Simulator
 
 | Input | Does |
 |---|---|
 | Space | Play / Pause |
+| ← / → | To the start of the operation before / after the one playing |
 
 ## Generate
 

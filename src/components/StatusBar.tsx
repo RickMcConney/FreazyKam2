@@ -124,7 +124,7 @@ export default function StatusBar() {
           <span className="truncate min-w-0">{inMachine
             ? 'Arrows jog X Y · Page Up/Down jog Z · Esc is feed hold · click the bed to move there'
             : inSimulate
-            ? 'Space play/pause · drag the timeline to scrub · click a G-code line to go there'
+            ? 'Space play/pause · ← / → previous/next operation · drag the timeline to scrub · click a G-code line to go there'
             : modeHint(activeTool, nodeEditPathId, hasSelection, moveLocked)}</span>
         )}
       </div>

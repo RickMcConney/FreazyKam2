@@ -50,17 +50,25 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'lock', keys: ['l'], where: 'canvas', label: 'Lock dragging — parts move only by Shift-drag, arrows or typed values', group: 'Canvas' },
 
   { id: 'play', keys: [' '], where: 'anywhere', label: 'Play / pause the simulation', group: 'Simulate' },
+  // The program, one operation at a time (issue #17). In Design they act only while an
+  // operation's form is open (and the arrows then do not nudge what it cuts); in Simulate
+  // they move the playhead.
+  { id: 'prev-op', keys: ['ArrowLeft'], where: 'anywhere', label: 'Previous operation — in Design while one is open, in Simulate to the start of the one before', group: 'Simulate' },
+  { id: 'next-op', keys: ['ArrowRight'], where: 'anywhere', label: 'Next operation — in Design while one is open, in Simulate to the start of the next', group: 'Simulate' },
+  { id: 'hide-op', keys: ['h'], where: 'design', label: 'Hide or show the open operation — kept out of the exported G-code while hidden', group: 'Edit' },
 ]
 
 const byId = new Map(SHORTCUTS.map((s) => [s.id, s]))
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
+const ARROWS: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }
+
 /** How a shortcut is written: "V", "⌘G", "Ctrl+Shift+G", "Space". */
 export function shortcutLabel(id: string): string {
   const s = byId.get(id)
   if (!s) return ''
-  const k = s.keys[0] === ' ' ? 'Space' : s.keys[0].length === 1 ? s.keys[0].toUpperCase() : s.keys[0]
+  const k = s.keys[0] === ' ' ? 'Space' : s.keys[0].length === 1 ? s.keys[0].toUpperCase() : ARROWS[s.keys[0]] ?? s.keys[0]
   if (!s.mod) return (s.shift ? 'Shift+' : '') + k
   return isMac ? `${s.shift ? '⇧' : ''}⌘${k}` : `Ctrl+${s.shift ? 'Shift+' : ''}${k}`
 }

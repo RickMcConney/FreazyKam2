@@ -214,7 +214,9 @@ Depths are always measured *from* the start surface, and the tool-reach and past
 | `C` | Constrain tool — hold one part relative to another |
 | `M` | Measure tool — distance, ΔX, ΔY and angle between two points |
 | `Alt` + hover | With a part selected: the gaps to another part, or to the stock |
-| `S` | Toggle snap to grid |
+| `G` | Toggle snap to grid |
+| `H` | Hide or show the open operation |
+| `←` / `→` | Previous / next operation: in Design while one is open, in Simulate the playhead to its start |
 | `Space` | Play / pause simulation |
 | `Escape` | Cancel pen drawing / exit point edit |
 

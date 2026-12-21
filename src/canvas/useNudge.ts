@@ -69,6 +69,9 @@ export function useNudge({ modeRef, setLiveTransform, setFollowTransforms, setSn
       if (modeRef.current.type !== 'idle') return
       const ui = useUIStore.getState()
       if ((ui.activeTool !== 'select' && ui.activeTool !== 'region') || ui.nodeEditPathId) return
+      // An operation's form open: the selection is what it cuts, and ← / → step through the
+      // program (design/stepProgram) — the arrows do not move the parts under a form.
+      if (ui.machineFormActive && ui.editOpId) return
       const { selectedIds } = usePathsStore.getState()
       if (selectedIds.length === 0) return
       e.preventDefault()
