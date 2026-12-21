@@ -110,6 +110,12 @@ describe('resizeScale — the scale a handle drag asks for', () => {
     expect(sx).toBeCloseTo(-25 / Math.hypot(10, 10), 12)
     expect(sy).toBeCloseTo(-sx, 12)
   })
+  it('the aspect lock makes an edge handle scale the other axis by as much', () => {
+    expect(resizeScale('r', { x: 0, y: 5 }, { x: 10, y: 5 }, { x: 20, y: 50 }, true, true)).toEqual({ sx: 2, sy: 2 })
+    expect(resizeScale('t', { x: 5, y: 0 }, { x: 5, y: 10 }, { x: 50, y: 30 }, true, true)).toEqual({ sx: 3, sy: 3 })
+    // Dragged through its anchor: the pulled axis mirrors, the other only grows or shrinks.
+    expect(resizeScale('r', { x: 0, y: 5 }, { x: 10, y: 5 }, { x: -20, y: 5 }, true, true)).toEqual({ sx: -2, sy: 2 })
+  })
   it('a handle dragged almost onto its anchor keeps a sliver of size, with its sign', () => {
     expect(resizeScale('r', { x: 0, y: 5 }, { x: 10, y: 5 }, { x: -0.0001, y: 5 }, false).sx).toBe(-0.001)
   })

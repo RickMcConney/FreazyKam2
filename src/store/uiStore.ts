@@ -85,6 +85,9 @@ interface UIState {
    *  keys and typed values. Shift-drag overrides it. A press-and-drag on a part draws a
    *  selection box instead. Persisted: someone who turns it on wants it to stay on. */
   moveLocked: boolean
+  /** Width and height keep their ratio: a typed W sets H to match, and a handle drag scales
+   *  both, as Shift on a corner does. Persisted, like the move lock. */
+  aspectLocked: boolean
   activeTool: ActiveTool
   /** What the stamp tool copies: the selection when Cmd+D turned it on. Session only. */
   stampIds: string[]
@@ -338,6 +341,7 @@ interface UIState {
   toggleSnap: () => void
   setSnap: (enabled: boolean) => void
   toggleMoveLock: () => void
+  toggleAspectLock: () => void
   setActiveTool: (tool: ActiveTool) => void
   /** A tool picked on the rail or by its key: also puts away the shapes grid, the clock
    *  designer and the pickers, which would otherwise stay in the inspector over its options. */
@@ -386,6 +390,7 @@ export const useUIStore = create<UIState>()(
   libraryTab: 'tools',
   snapEnabled: true,
   moveLocked: false,
+  aspectLocked: false,
   activeTool: 'select',
   stampIds: [],
   toggleStamp: (ids) => set((s) => s.activeTool === 'stamp'
@@ -544,6 +549,7 @@ export const useUIStore = create<UIState>()(
   toggleSnap: () => set((s) => ({ snapEnabled: !s.snapEnabled })),
   setSnap: (enabled) => set({ snapEnabled: enabled }),
   toggleMoveLock: () => set((s) => ({ moveLocked: !s.moveLocked })),
+  toggleAspectLock: () => set((s) => ({ aspectLocked: !s.aspectLocked })),
   setActiveTool: (tool) => set({ activeTool: tool, nodeEditPathId: null }),
   pickTool: (tool) => set({ activeTool: tool, nodeEditPathId: null, shapesPanelOpen: false, clockPanelOpen: false, clockEditId: null, pickerPanel: null }),
   setConstrainMode: (mode) => set({ constrainMode: mode }),
@@ -585,7 +591,7 @@ export const useUIStore = create<UIState>()(
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
     }
   )
 )

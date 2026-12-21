@@ -94,11 +94,13 @@ export function resolveResizePoint(
  * The scale a handle drag asks for, about `anchor`: the handle's new offset from the
  * anchor over its old one, per axis. An edge handle leaves the other axis at 1. `uniform`
  * (Shift on a corner) takes one factor from the diagonal distance, keeping each axis's own
- * sign so a corner dragged through the anchor still mirrors. Never below 0.001 in size, so
- * a drag onto the anchor does not collapse the shape to nothing.
+ * sign so a corner dragged through the anchor still mirrors. `locked` (the aspect lock)
+ * makes an EDGE handle scale the other axis by as much too, so the lock holds whichever handle
+ * is pulled. Never below 0.001 in size, so a drag onto the anchor does not collapse the shape
+ * to nothing.
  */
 export function resizeScale(
-  handle: HandleType, anchor: Pt, initHandle: Pt, point: Pt, uniform: boolean,
+  handle: HandleType, anchor: Pt, initHandle: Pt, point: Pt, uniform: boolean, locked = false,
 ): { sx: number; sy: number } {
   const dhx = initHandle.x - anchor.x
   const dhy = initHandle.y - anchor.y
@@ -112,6 +114,8 @@ export function resizeScale(
     const s = Math.sign(sx) * Math.hypot(newHx, newHy) / Math.hypot(dhx, dhy)
     sx = s; sy = Math.sign(sy) * Math.abs(s)
   }
+  if (locked && (handle === 't' || handle === 'b')) sx = Math.abs(sy)
+  if (locked && (handle === 'l' || handle === 'r')) sy = Math.abs(sx)
   // Not Math.sign(s) * 0.001: a handle dropped EXACTLY on its anchor (the grid snaps it
   // there) has s = 0, whose sign is 0, and a zero scale baked a zero-width outline and a
   // placement matrix with no inverse. Exactly 0 reads as not mirrored.
