@@ -13,6 +13,9 @@ import { splitCompoundPath } from '../canvas/nodeUtils'
 import { pastePathsFromText } from '../io/pathClipboard'
 import { pathVisual } from '../panels/TimelinePanel'
 import { shortcutLabel } from '../shortcuts'
+import { selectionTabs } from './openHoldDown'
+import { OpGlyph } from '../icons/registry'
+import { OP_TYPE_COLORS } from '../colors'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 const mod = (k: string) => (isMac ? `⌘${k}` : `Ctrl+${k}`)
@@ -57,10 +60,13 @@ export function selectionItems(extra: MenuItem[] = []): MenuItem[] {
   const compound = one ? splitCompoundPath(one.d).length > 1 : false
   const allVisible = sel.every((p) => p.visible)
   const grouped = sel.some((p) => (p.userGroups?.length ?? 0) > 0)
+  const tabs = selectionTabs(ps.selectedIds)
   return [
     { kind: 'label', label: one ? one.name || pathVisual(one).label : `${n} objects` },
     ...extra,
     { label: 'Add toolpath…', icon: <Route size={14} />, shortcut: shortcutLabel('add-toolpath'), onSelect: () => ui.setPickerPanel('toolpaths') },
+    ...(tabs ? [{ label: tabs.count ? `Edit tabs (${tabs.count})…` : 'Add tabs…', icon: <OpGlyph type="tabs" color={OP_TYPE_COLORS.tabs} size={14} />,
+      title: 'Open Hold-down → Tabs on this selection', onSelect: tabs.open }] : []),
     { label: 'Path tools…', icon: <Spline size={14} />, shortcut: shortcutLabel('path-tools'), onSelect: () => ui.setPickerPanel('pathtools') },
     ...(one && !one.imageSrc ? [compound
       ? { label: 'Split into parts', icon: <PencilLine size={14} />, title: 'This path is several outlines: make each its own path', onSelect: () => ps.splitPath(one.id, splitCompoundPath(one.d)) }

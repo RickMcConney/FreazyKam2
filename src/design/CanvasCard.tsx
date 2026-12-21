@@ -18,6 +18,7 @@ import { usePathsStore } from '../store/pathsStore'
 import ShapePanel, { toolCardMeta, useToolDefaultsShown } from '../panels/draw/ShapePanel'
 import PropertiesPanel from '../panels/PropertiesPanel'
 import { pathVisual } from '../panels/TimelinePanel'
+import { SelectionCuts } from './OpTags'
 import { RULER_H, RULER_W } from '../canvas/types'
 import { PATH_COLOR } from '../colors'
 import { helpAttr } from '../help/helpTopics'
@@ -86,7 +87,7 @@ export default function CanvasCard() {
     const what = selCount === 1 && first ? pathVisual(first).label : ''
     header = <Header title={name} sub={what && what !== name ? `${what} · Properties` : 'Properties'} open={open}
       closeLabel="Deselect (Esc)" onClose={() => usePathsStore.getState().selectPath(null)} />
-    body = <div className="contents" {...helpAttr('properties')}><PropertiesPanel /></div>
+    body = <div className="contents" {...helpAttr('properties')}><SelectionCuts /><PropertiesPanel /></div>
   }
   return (
     <div className="absolute z-10 flex flex-col rounded-xl bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.35)] overflow-hidden"

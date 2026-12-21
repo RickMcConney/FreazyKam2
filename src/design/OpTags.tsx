@@ -8,7 +8,7 @@ import { usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
 import { opColor, OP_TYPE_COLORS } from '../colors'
 import { OpGlyph } from '../icons/registry'
-import { openHoldDown } from './openHoldDown'
+import { openHoldDown, selectionTabs } from './openHoldDown'
 
 export const OP_TYPE_LABEL: Record<string, string> = {
   profile: 'Profile', pocket: 'Pocket', drill: 'Drill', vcarve: 'V-Carve', surface: 'Surface',
@@ -40,8 +40,9 @@ export function openOperation(op: AnyOperation) {
   ui.setRequestEditOpId(op.id)
 }
 
-export function OpTags({ ids, byPath, selected }: { ids: string[]; byPath: Map<string, AnyOperation[]>; selected?: boolean }) {
-  const tabCount = useTabStore((s) => s.tabs.reduce((n, t) => n + (ids.includes(t.pathId) ? 1 : 0), 0))
+export function OpTags({ ids, byPath, selected, noTabs }: { ids: string[]; byPath: Map<string, AnyOperation[]>; selected?: boolean; noTabs?: boolean }) {
+  const counted = useTabStore((s) => s.tabs.reduce((n, t) => n + (ids.includes(t.pathId) ? 1 : 0), 0))
+  const tabCount = noTabs ? 0 : counted
   const ops: AnyOperation[] = []
   for (const id of ids) for (const op of byPath.get(id) ?? []) if (!ops.includes(op)) ops.push(op)
   // One tag per type: three profiles on a sign are "Profile", not three tags.
@@ -75,5 +76,33 @@ export function OpTags({ ids, byPath, selected }: { ids: string[]; byPath: Map<s
         </button>
       )}
     </span>
+  )
+}
+
+/**
+ * The top of the canvas card's Properties: which toolpaths cut the selection, and its tabs as
+ * a button of their own — "Tabs · 4", or "Add tabs" on a profiled part with none — so the
+ * Tabs form is one click from a part picked on the canvas.
+ */
+export function SelectionCuts() {
+  const ids = usePathsStore((s) => s.selectedIds)
+  const byPath = useOpsByPath()
+  // Re-read when tabs change; selectionTabs reads the stores itself.
+  useTabStore((s) => s.tabs)
+  const tabs = selectionTabs(ids)
+  const cut = ids.some((id) => byPath.has(id))
+  if (!cut && !tabs) return null
+  return (
+    <div className="flex items-center gap-2 px-3 py-2 border-b border-subtle">
+      <span className="text-label text-tertiary flex-shrink-0">{cut ? 'Cut by' : 'Not cut yet'}</span>
+      <span className="flex-1 min-w-0 flex"><OpTags ids={ids} byPath={byPath} selected noTabs /></span>
+      {tabs && (
+        <button type="button" onClick={tabs.open}
+          title={tabs.count ? 'Edit the holding tabs on this part (Hold-down → Tabs)' : 'Hold this part with tabs (Hold-down → Tabs)'}
+          className="flex-shrink-0 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md bg-hover text-body text-primary hover:brightness-125">
+          <OpGlyph type="tabs" color={OP_TYPE_COLORS.tabs} size={11} />{tabs.label}
+        </button>
+      )}
+    </div>
   )
 }

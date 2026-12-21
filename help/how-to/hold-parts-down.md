@@ -28,6 +28,8 @@ is not listed.
 - The **Tabs** line in a Profile form: **Add tabs** or **Edit** opens the Tabs form on the
   parts that profile cuts.
 - The tab count beside an object in **Objects**.
+- A selected part's card on the canvas: **Tabs · 4** at the top (or **Add tabs** on a
+  profiled part without tabs). Right-click the part for **Edit tabs…** too.
 - In **Add toolpath**: the **Hold-down** link under the operations.
 
 **Related:** [Cut out a part](cut-out-a-part.md) · [Add holding tabs](add-holding-tabs.md)
