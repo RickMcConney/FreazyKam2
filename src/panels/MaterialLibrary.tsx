@@ -1,7 +1,7 @@
 // THE MATERIAL LIBRARY: the Tool library sheet's Materials tab.
 //
 // Every material stock can be cut from, with the numbers Auto Feeds works from: how hard
-// it is (the step-down), the chip a 6 mm end mill should take in it, and how fast its
+// it is to cut (the cutting resistance: the step-down), the chip a 6 mm end mill should take in it, and how fast its
 // edge may run before it melts or burns. The built-ins can be edited — Restore default
 // puts one back — and the user can add their own, blank or as a copy of another.
 
@@ -121,7 +121,7 @@ export default function MaterialLibrarySheet({ onClose }: { onClose: () => void 
                   <th className={th} style={{ width: 36 }} />
                   <th className={th}>Name</th>
                   <th className={th} style={{ width: 84 }}>Kind</th>
-                  <th className={th} style={{ width: 84 }} title="Relative machining hardness: MDF 0.8, oak 1.4, aluminium 2.5">Hardness</th>
+                  <th className={th} style={{ width: 104 }} title="Cutting resistance: how hard the material is to cut, relative to MDF at 0.8 (oak 1.4, aluminium 2.5). Set from cutting experience, not from a hardness test.">Resistance</th>
                   <th className={th} style={{ width: 96 }} title={`Chip load for a 6 mm end mill, ${units} per tooth`}>Chip load</th>
                   <th className={th} style={{ width: 96 }} title="Cutting-speed ceiling">{units === 'in' ? 'Max SFM' : 'Max m/min'}</th>
                 </tr>
@@ -209,7 +209,7 @@ function MaterialDetail({ id, onCopied, onDeleted }: { id: Material; onCopied: (
       </Labeled>
 
       <div className="grid grid-cols-2 gap-3">
-        <Labeled label="Hardness" title="Relative machining hardness: MDF 0.8, oak 1.4, aluminium 2.5. Sets the step-down — harder, shallower passes.">
+        <Labeled label="Cutting resistance" title="Cutting resistance: how hard the material is to cut, relative to MDF at 0.8 (oak 1.4, aluminium 2.5). Set from cutting experience, not from a hardness test. Sets the step-down — higher, shallower passes — and above 1 it lowers the feed too.">
           <NumericInput value={info.hardness} min={0.1} max={10} step={0.05} onChange={(hardness) => up({ hardness })} className={fieldCls} title={NUMERIC_HINT} />
         </Labeled>
         <Labeled label="Chip load (6 mm)" title="The chip per tooth a maker's chart gives for a 6 mm carbide end mill. Auto Feeds scales it for other sizes and tool types.">

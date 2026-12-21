@@ -95,10 +95,11 @@ sends you comes out right on your machine.
 
 ### Material
 
-The material is not decoration. Each has a **hardness factor** that drives the automatic
-feeds and speeds:
+The material is not decoration. Each has a **cutting resistance** — how hard it is to cut,
+relative to MDF at 0.8 — that drives the automatic feeds and speeds. It is set from cutting
+experience, not from a hardness test such as Janka:
 
-| Softer ← | | | | → Harder |
+| Easier to cut ← | | | | → Harder to cut |
 |---|---|---|---|---|
 | Cedar 0.5 · Pine 0.6 | HDPE 0.7 · MDF 0.8 · Plywood 0.9 | Walnut 1.1 · Cherry 1.2 | Maple 1.3 · Oak 1.4 | Aluminum 2.5 · Brass 2.8 |
 

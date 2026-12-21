@@ -1,10 +1,13 @@
 # Materials and machine rigidity
 
-## Material hardness
+## Cutting resistance
 
-Higher = harder = gentler feeds.
+How hard a material is to cut, relative to MDF at 0.8. Higher means shallower passes and
+gentler feeds. It is not a hardness test such as Janka: the numbers come from cutting
+experience — the woods and plastics in steps of about 0.1 — so if a material cuts badly you can move it a step up
+or down in **Libraries → Materials**.
 
-| Material | Hardness |
+| Material | Cutting resistance |
 |---|---|
 | Cedar | 0.5 |
 | Pine | 0.6 |
