@@ -44,6 +44,7 @@ import { installAutosave, armAutosave, readSnapshot, clearSnapshot, applySnapsho
 import { token } from './tokens'
 import { matchShortcut } from './shortcuts'
 import { onCanvas } from './canvas/pathHit'
+import { ContextMenuHost } from './ui/contextMenu'
 import { isRegistrationPath } from './canvas/selectionUtils'
 import { setActiveTheme } from './colors'
 
@@ -429,6 +430,8 @@ export default function App() {
           watched while a spinner is held down, not a dialog. */}
       <EscapementInfoPanel />
       <ClockInfoPanel />
+      {/* The one right-click menu, and no browser menu where the app has none. */}
+      <ContextMenuHost />
     </div>
   )
 }

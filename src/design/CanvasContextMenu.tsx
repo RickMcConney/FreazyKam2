@@ -3,7 +3,7 @@
 // select all, a drawing tool, and the canvas's own settings. Every entry is something that
 // already has a button or a key elsewhere; the menu only brings it to the pointer.
 import { Route, Spline, PenTool, Type, Shapes, Copy, Scissors, ClipboardPaste, CopyPlus, FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, Group, Ungroup, EyeOff, Eye, Trash2, SquareDashedMousePointer, Maximize, PencilLine } from 'lucide-react'
-import { ContextMenu, type MenuItem } from '../ui'
+import { type MenuItem } from '../ui'
 import { useUIStore, openShapes } from '../store/uiStore'
 import { usePathsStore, bakePathsStep } from '../store/pathsStore'
 import { useCanvasStore } from '../store/canvasStore'
@@ -13,8 +13,6 @@ import { splitCompoundPath } from '../canvas/nodeUtils'
 import { pastePathsFromText } from '../io/pathClipboard'
 import { pathVisual } from '../panels/TimelinePanel'
 import { shortcutLabel } from '../shortcuts'
-
-export type CanvasMenuAt = { x: number; y: number; onPart: boolean }
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 const mod = (k: string) => (isMac ? `⌘${k}` : `Ctrl+${k}`)
@@ -46,7 +44,9 @@ function transformSelection(step: { kind: 'mirror'; axis: 'x' | 'y' } | { kind: 
   bakePathsStep(sel.map((p) => p.id), { ...step, cx, cy }, step.kind)
 }
 
-function selectionItems(): MenuItem[] {
+/** What can be done with the selection: the canvas's menu on a part, and the Objects list's
+ *  on a row (which adds its own entries, such as Rename, after the name). */
+export function selectionItems(extra: MenuItem[] = []): MenuItem[] {
   const ps = usePathsStore.getState()
   const ui = useUIStore.getState()
   const sel = ps.paths.filter((p) => ps.selectedIds.includes(p.id))
@@ -59,6 +59,7 @@ function selectionItems(): MenuItem[] {
   const grouped = sel.some((p) => (p.userGroups?.length ?? 0) > 0)
   return [
     { kind: 'label', label: one ? one.name || pathVisual(one).label : `${n} objects` },
+    ...extra,
     { label: 'Add toolpath…', icon: <Route size={14} />, shortcut: shortcutLabel('add-toolpath'), onSelect: () => ui.setPickerPanel('toolpaths') },
     { label: 'Path tools…', icon: <Spline size={14} />, shortcut: shortcutLabel('path-tools'), onSelect: () => ui.setPickerPanel('pathtools') },
     ...(one && !one.imageSrc ? [compound
@@ -83,7 +84,7 @@ function selectionItems(): MenuItem[] {
   ]
 }
 
-function canvasItems(): MenuItem[] {
+export function canvasItems(): MenuItem[] {
   const ui = useUIStore.getState()
   const ps = usePathsStore.getState()
   return [
@@ -98,10 +99,4 @@ function canvasItems(): MenuItem[] {
     { label: 'Lock dragging', checked: ui.moveLocked, shortcut: shortcutLabel('lock'), title: 'Parts move only by Shift-drag, arrow keys or typed values', onSelect: () => ui.toggleMoveLock() },
     { label: 'Zoom to fit', icon: <Maximize size={14} />, onSelect: () => useCanvasStore.getState().requestFit() },
   ]
-}
-
-export function CanvasContextMenu({ at, onClose }: { at: CanvasMenuAt; onClose: () => void }) {
-  const items = at.onPart ? selectionItems() : canvasItems()
-  if (!items.length) return null
-  return <ContextMenu x={at.x} y={at.y} items={items} onClose={onClose} label={at.onPart ? 'Selection' : 'Canvas'} />
 }

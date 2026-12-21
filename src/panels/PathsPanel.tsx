@@ -25,6 +25,8 @@ import { OpTags, useOpsByPath } from '../design/OpTags'
 import { pathVisual } from './TimelinePanel'
 import type { AnyOperation } from '../store/toolpathStore'
 import { sourceTree, type SourceItem } from './sourceTree'
+import { selectionItems } from '../design/CanvasContextMenu'
+import { openContextMenu } from '../ui/contextMenu'
 
 // A row's buttons show on hover — and STAY while the row is selected, since a tablet has no
 // hover: there a tap selects the row, and its buttons are then there to be tapped.
@@ -103,6 +105,14 @@ function metaOf(p: ImportedPath): string {
   return ''
 }
 
+/** A row's right click: what it stands for becomes the selection (unless it is in it
+ *  already), and the canvas's selection menu opens on it, with Rename where it has one. */
+function rowMenu(e: React.MouseEvent, ids: string[], rename?: () => void) {
+  const ps = usePathsStore.getState()
+  if (!ids.every((id) => ps.selectedIds.includes(id))) ps.setSelectedIds(ids)
+  openContextMenu(e, selectionItems(rename ? [{ label: 'Rename', icon: <Pencil size={14} />, onSelect: rename }] : []), 'Object')
+}
+
 function PathRow({ p }: { p: ImportedPath }) {
   const byPath = useContext(OpsCtx)
   const selected = usePathsStore((s) => selectedSet(s.selectedIds).has(p.id))
@@ -118,6 +128,7 @@ function PathRow({ p }: { p: ImportedPath }) {
       ].join(' ')}
       onMouseEnter={() => hover([p.id])} onMouseLeave={() => hover([])}
       onClick={(e) => selectPath(selected && onlySelected ? null : p.id, e.shiftKey)}
+      onContextMenu={(e) => rowMenu(e, [p.id], () => setRenaming(true))}
     >
       <PathIcon p={p} selected={selected} />
       <NameField name={p.name} editing={renaming} className={selected ? 'text-body text-primary font-semibold' : 'text-body text-primary'}
@@ -180,6 +191,7 @@ function SourceItems({ items, open, onToggle }: {
               onClick={(e) => setSelectedIds(e.shiftKey
                 ? [...usePathsStore.getState().selectedIds, ...ids.filter((id) => !sel.has(id))]
                 : ids)}
+              onContextMenu={(e) => rowMenu(e, ids)}
             >
               <button title={isOpen ? 'Collapse' : 'Expand'}
                 onClick={(e) => { e.stopPropagation(); onToggle(it.id) }}
@@ -247,6 +259,7 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
           const sel = selectedSet(usePathsStore.getState().selectedIds)
           setSelectedIds([...usePathsStore.getState().selectedIds, ...ids.filter((id) => !sel.has(id))])
         }}
+        onContextMenu={(e) => rowMenu(e, ids, () => setRenaming(true))}
       >
         <button title={collapsed ? 'Expand' : 'Collapse'}
           onClick={(e) => { e.stopPropagation(); toggleGroupCollapsed(groupId) }}

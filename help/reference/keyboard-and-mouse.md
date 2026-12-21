@@ -52,6 +52,9 @@ Also listed in the app under the **?** button.
 | Click empty canvas | Deselect |
 | Right-click a part | Select it and open its menu: add a toolpath, path tools, edit points, cut, copy, paste, duplicate, flip, rotate 90°, group, hide, delete |
 | Right-click empty canvas | Paste, select all, a drawing tool, snap, lock dragging, zoom to fit |
+| Right-click a row in Objects | The same menu as on the canvas, with Rename |
+| Right-click an operation in Program | Edit, rename, regenerate, hide, cut earlier or later, delete |
+| Right-click anywhere else | Nothing: the browser's menu only appears in a text field or over selected text |
 
 ## Handles
 

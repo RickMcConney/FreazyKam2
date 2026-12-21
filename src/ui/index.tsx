@@ -304,7 +304,7 @@ const MenuList = forwardRef<HTMLDivElement, { items: MenuItem[]; style: CSSPrope
       <div ref={ref} role="menu" aria-label={label} className="fixed z-50 min-w-[220px] py-1 rounded-lg bg-raised border border-default shadow-xl overflow-y-auto" style={style}>
         {items.map((it, i) => {
           if (it.kind === 'separator') return <div key={i} className="my-1 h-px bg-subtle" />
-          if (it.kind === 'label') return <div key={i} className="px-3 pt-2 pb-1 text-section uppercase text-tertiary truncate">{it.label}</div>
+          if (it.kind === 'label') return <div key={i} className="px-3 pt-2 pb-1 text-section uppercase text-tertiary truncate max-w-[280px]">{it.label}</div>
           const toggle = it.checked !== undefined
           return (
             <button key={i} type="button" role={toggle ? 'menuitemcheckbox' : 'menuitem'} aria-checked={toggle ? it.checked : undefined}
