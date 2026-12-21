@@ -181,10 +181,13 @@ export function useTransformGestures(
       return
     }
 
-    const snapOn = useUIStore.getState().snapEnabled && !(shiftHeld && isCorner)
+    // The aspect lock is Shift on a corner, held down — and holds on an edge handle too.
+    const locked = useUIStore.getState().aspectLocked
+    const uniform = shiftHeld || locked
+    const snapOn = useUIStore.getState().snapEnabled && !(uniform && isCorner)
     const { point, guides } = resolveResizePoint(handle, cncMouse, m.snapTargets, OBJECT_SNAP_PX / vp.scale, snapOn, snapCNC)
     setSnapGuides(guides)
-    const { sx, sy } = resizeScale(handle, anchor, initHandle, point, shiftHeld)
+    const { sx, sy } = resizeScale(handle, anchor, initHandle, point, uniform, locked)
     setLiveTransform({ kind: 'scale', pathIds: idSet(pathIds), sx, sy, ax: anchor.x, ay: anchor.y })
     setLiveBBox(scaledBox(m.initBbox, anchor, sx, sy))
   }, [snapCNC, setLiveTransform, setLiveBBox])

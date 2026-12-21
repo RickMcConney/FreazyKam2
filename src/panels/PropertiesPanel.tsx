@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Dices, Eye, EyeOff, Link2, MousePointer2, PencilSparkles, Trash2, Unlink } from 'lucide-react'
+import { Copy, Dices, Eye, EyeOff, Link2, Lock, LockOpen, MousePointer2, PencilSparkles, Trash2, Unlink } from 'lucide-react'
 import { linkedOriginalOf, linkHighlights, unlinked } from '../tools/duplicateFollow'
 import { ICON } from '../theme'
 import { usePathsStore, bakePathsStep, bakePathsSteps, useSelectedPaths, outerGroupOf, transformObjects, type ImportedPath } from '../store/pathsStore'
@@ -113,13 +113,32 @@ function RawField({ label, value, onChange, suffix, step = 0.01, min, max }: {
 // groups rather than one long column of fields. Only drawn when there IS a
 // shape section — a pen path has one group and needs no label to separate it
 // from nothing.
-function SectionLabel({ children }: { children: React.ReactNode }) {
+function SectionLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <p className="text-label font-semibold text-secondary uppercase tracking-wider mt-2 mb-1">
-      {children}
-    </p>
+    <div className="flex items-center justify-between mt-2 mb-1">
+      <p className="text-label font-semibold text-secondary uppercase tracking-wider">{children}</p>
+      {action}
+    </div>
   )
 }
+
+/** Keep W and H in proportion (uiStore aspectLocked): a typed width sets the height to match,
+ *  and a handle drag scales both — what Shift does on a corner, held down. */
+function RatioLock() {
+  const on = useUIStore((s) => s.aspectLocked)
+  return (
+    <button type="button" onClick={() => useUIStore.getState().toggleAspectLock()} aria-pressed={on}
+      title={on ? 'Width and height keep their ratio — click to size them apart' : 'Keep the ratio of width and height (Shift on a corner handle does it for one drag)'}
+      className={['inline-flex items-center gap-1 h-6 px-1.5 rounded text-[11px]',
+        on ? 'bg-tint-select-bg text-tint-select-fg' : 'text-tertiary hover:text-primary hover:bg-hover'].join(' ')}>
+      {on ? <Lock size={12} /> : <LockOpen size={12} />} Ratio
+    </button>
+  )
+}
+
+/** The other side of a box a typed side changed, the ratio kept when the lock is on. */
+const keepRatio = (typed: number, was: number, other: number) =>
+  useUIStore.getState().aspectLocked && was > 0 ? other * typed / was : other
 
 // `baseAngle` is how far the shape ALREADY stands turned — read back out of its
 // placement recipe. The field used to be a pure nudge: type 10, it turned 10°
@@ -260,9 +279,9 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
     p: P, set: (patch: Partial<P>) => void,
   ) => (<>
     <EditField label="W" valueMM={p.w} units={u}
-      onChange={(w) => set((fromCenter ? { w, x: p.x + (p.w - w) / 2 } : { w }) as Partial<P>)} />
+      onChange={(w) => { const h = keepRatio(w, p.w, p.h); set((fromCenter ? { w, h, x: p.x + (p.w - w) / 2, y: p.y + (p.h - h) / 2 } : { w, h }) as Partial<P>) }} />
     <EditField label="H" valueMM={p.h} units={u}
-      onChange={(h) => set((fromCenter ? { h, y: p.y + (p.h - h) / 2 } : { h }) as Partial<P>)} />
+      onChange={(h) => { const w = keepRatio(h, p.h, p.w); set((fromCenter ? { w, h, x: p.x + (p.w - w) / 2, y: p.y + (p.h - h) / 2 } : { w, h }) as Partial<P>) }} />
   </>)
 
   switch (params.type) {
@@ -284,13 +303,13 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
       return (<>
         {/* Width and height, not radii — the Draw panel creates an ellipse by its W/H, and
             a 50 mm-wide ellipse must not come back as 25. */}
-        <EditField label="W" valueMM={params.rx * 2} units={u} onChange={(w) => update({ ...params, rx: w / 2 })} />
-        <EditField label="H" valueMM={params.ry * 2} units={u} onChange={(h) => update({ ...params, ry: h / 2 })} />
+        <EditField label="W" valueMM={params.rx * 2} units={u} onChange={(w) => update({ ...params, rx: w / 2, ry: keepRatio(w / 2, params.rx, params.ry) })} />
+        <EditField label="H" valueMM={params.ry * 2} units={u} onChange={(h) => update({ ...params, ry: h / 2, rx: keepRatio(h / 2, params.ry, params.rx) })} />
       </>)
     case 'shield':
       return (<>
-        <EditField label="W"  valueMM={params.w}  units={u} onChange={(w)  => update({ ...params, w })} />
-        <EditField label="H"  valueMM={params.h}  units={u} onChange={(h)  => update({ ...params, h })} />
+        <EditField label="W"  valueMM={params.w}  units={u} onChange={(w)  => update({ ...params, w, h: keepRatio(w, params.w, params.h) })} />
+        <EditField label="H"  valueMM={params.h}  units={u} onChange={(h)  => update({ ...params, h, w: keepRatio(h, params.h, params.w) })} />
       </>)
     case 'spirograph':
       return (<>
@@ -1257,7 +1276,9 @@ export default function PropertiesPanel() {
           not, for a pen path exactly as for a gear. */}
       {liveShapeParams && singleShape && (
         <>
-          <SectionLabel>Shape</SectionLabel>
+          {/* The ratio lock sits by the W and H it keeps: here when the shape states its size,
+              under Transform otherwise. */}
+          <SectionLabel action={'w' in liveShapeParams && 'h' in liveShapeParams ? <RatioLock /> : undefined}>Shape</SectionLabel>
           <div className="grid grid-cols-2 gap-1.5">
             <ShapeParamsEditor id={singleShape.id} params={liveShapeParams} units={units} fromCenter={singleShape.fromCenter} />
           </div>
@@ -1290,7 +1311,7 @@ export default function PropertiesPanel() {
         })()
         return (
           <>
-            {params && <SectionLabel>Transform</SectionLabel>}
+            {(params || !statesSize) && <SectionLabel action={!statesSize ? <RatioLock /> : undefined}>Transform</SectionLabel>}
             <div className="grid grid-cols-2 gap-1.5 space-y-0">
               {live ? (<>
                 <ReadField label="CX" value={fmt(posX - orgWorld.x)} units="mm" />
@@ -1306,9 +1327,9 @@ export default function PropertiesPanel() {
                 <ReadField label="H" value={fmt(displayBBox!.height)} units="mm" />
               </>) : (<>
                 <EditField label="W" valueMM={displayBBox!.width} units={units}
-                  onChange={(v) => applyResize(v, displayBBox!.height)} />
+                  onChange={(v) => applyResize(v, keepRatio(v, displayBBox!.width, displayBBox!.height))} />
                 <EditField label="H" valueMM={displayBBox!.height} units={units}
-                  onChange={(v) => applyResize(displayBBox!.width, v)} />
+                  onChange={(v) => applyResize(keepRatio(v, displayBBox!.height, displayBBox!.width), v)} />
               </>))}
               {/* Rotate under W, Scale under H. */}
               <RotationField liveAngle={liveRotationAngle} baseAngle={placedAngle} onApply={applyRotation} />
