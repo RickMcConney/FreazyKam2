@@ -1,8 +1,8 @@
 // THE SIMULATE PANEL (03 Simulate › right): what the simulation is doing and what it found.
 // The operation at the playhead (its feeds as the machine runs them, and the chip load),
 // the program as a list to jump through, the checks, and on to the machine.
-import { useMemo } from 'react'
-import { Wrench, ArrowLeft, CircleCheck, Circle, CirclePlay, Loader2, TriangleAlert, X, Play, SlidersHorizontal } from 'lucide-react'
+import { memo, useCallback, useMemo } from 'react'
+import { Wrench, ArrowLeft, CircleCheck, Circle, Loader2, TriangleAlert, X, Play, SlidersHorizontal } from 'lucide-react'
 import { useSimStore } from '../store/simStore'
 import { useUIStore } from '../store/uiStore'
 import { useToolStore } from '../store/toolStore'
@@ -15,9 +15,10 @@ import { hasSimulatableToolpaths, startSimulation } from '../sim/startSimulation
 import { useSimInstant, progFz, type CHIP_STATUS } from '../sim/simInstant'
 import { useSimOps, opAt, type SimOp } from '../sim/simOps'
 import { opColor } from '../colors'
+import ToolpathsPanel, { type ProgramPlay } from '../panels/ToolpathsPanel'
 import { openOperation } from './OpTags'
 import type { AnyOperation } from '../store/toolpathStore'
-import { compactOpName, fmtMinSec } from './format'
+import { compactOpName } from './format'
 import { opSummary, toolChangeHow, type ProgramCtx } from './programChecks'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { helpAttr } from '../help/helpTopics'
@@ -135,39 +136,42 @@ function OperationCard({ sim, finished }: { sim: SimOp; finished: boolean }) {
   )
 }
 
-function ProgramList({ ops, cur, finished }: { ops: SimOp[]; cur: number; finished: boolean }) {
-  const tools = useToolStore((s) => s.tools)
-  const seek = useSimStore((s) => s.seekToTime)
-  const done = finished ? ops.length : Math.max(0, cur)
+// The program, as in Design (panels/ToolpathsPanel): sorted, folded, hidden and deleted the
+// same way, and the simulation reloads itself after (sim/simAutoReload). Each row shows where
+// the playback is, and a click goes to the operation. Memoised on the run's sections: the
+// panel around it re-renders every frame of the playback, this only when the playhead moves
+// to another operation.
+const SimProgram = memo(function SimProgram({ ops }: { ops: SimOp[] }) {
+  const cur = useSimStore((s) => opAt(ops, s.elapsedTimeS))
+  const finished = useSimStore((s) => !s.playing && s.totalTimeS > 0 && s.elapsedTimeS >= s.totalTimeS)
+  const open = useUIStore((s) => s.programOpen)
+  const onToggle = useCallback(() => useUIStore.getState().setProgramOpen(!useUIStore.getState().programOpen), [])
+  const play = useMemo<ProgramPlay>(() => {
+    // An operation can run in more than one section (a sheet, a tile): it is playing while
+    // any of them is, and done once all are.
+    const at = new Map<string, number[]>()
+    ops.forEach((o, i) => at.set(o.opId, [...(at.get(o.opId) ?? []), i]))
+    return {
+      stateOf: (id) => {
+        const is = at.get(id)
+        if (!is) return undefined
+        if (finished || is.every((i) => i < cur)) return 'done'
+        return is.includes(cur) ? 'now' : 'next'
+      },
+      seek: (id) => {
+        const i = at.get(id)?.[0]
+        if (i !== undefined) useSimStore.getState().seekToTime(ops[i].startS)
+      },
+    }
+  }, [ops, cur, finished])
   return (
-    <section className="px-4 py-3.5 border-b border-subtle">
-      <div className="flex items-center mb-1.5">
-        <span className="flex-1 text-section uppercase text-tertiary">Program</span>
-        <span className="font-mono text-label text-tertiary">{done} of {ops.length}</span>
-      </div>
-      {ops.map((o, i) => {
-        const state = finished || i < cur ? 'done' : i === cur ? 'now' : 'next'
-        const color = o.op ? opColor(o.op) : 'rgb(var(--text-secondary))'
-        return (
-          <div key={o.opId + i} className={cx('group flex items-center h-8 -mx-1.5 rounded-md hover:bg-hover', state === 'now' && 'bg-hover')}>
-            <button onClick={() => seek(o.startS)} title="Go to the start of this operation"
-              className="flex-1 min-w-0 flex items-center gap-2.5 h-full px-1.5 rounded-md text-left">
-              {state === 'done' ? <CircleCheck size={15} className="text-icon flex-shrink-0" />
-                : state === 'now' ? <CirclePlay size={15} className="flex-shrink-0" style={{ color }} />
-                : <Circle size={15} className="text-tertiary flex-shrink-0" />}
-              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: color }} />
-              <span className={cx('flex-1 min-w-0 truncate text-body', state === 'next' ? 'text-secondary' : 'text-primary')}>
-                {o.op ? compactOpName(o.op, tools.find((t) => t.id === o.op!.toolId)) : 'Removed operation'}
-              </span>
-              <span className="font-mono text-[12px] text-tertiary tabular">{fmtMinSec(o.endS - o.startS)}</span>
-            </button>
-            <EditOpButton op={o.op} className="mr-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" />
-          </div>
-        )
-      })}
-    </section>
+    // At least room for a handful of rows: the card and the checks around it are tall, and
+    // the panel scrolls rather than squeezing the list to two rows.
+    <div className={cx('flex flex-col border-b border-subtle flex-shrink-0', open && 'flex-1 min-h-[400px]')}>
+      <ToolpathsPanel open={open} onToggle={onToggle} play={play} />
+    </div>
   )
-}
+})
 
 function Checks() {
   const elapsed = useSimStore((s) => s.elapsedTimeS)
@@ -257,7 +261,7 @@ export default function SimulatePanel() {
   const cur = opAt(ops, elapsed)
 
   return (
-    <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle overflow-hidden" aria-label="Simulation">
+    <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle overflow-hidden" aria-label="Simulation">
       <header className="flex items-start gap-2 px-4 pt-3.5 pb-3 border-b border-subtle flex-shrink-0">
         <div className="flex-1 min-w-0">
           <h2 className="text-title text-primary">Simulation</h2>
@@ -271,7 +275,7 @@ export default function SimulatePanel() {
         {gcode ? (
           <>
             {cur >= 0 && <OperationCard sim={ops[cur]} finished={finished} />}
-            {ops.length > 0 && <ProgramList ops={ops} cur={cur} finished={finished} />}
+            <SimProgram ops={ops} />
             <Checks />
           </>
         ) : (

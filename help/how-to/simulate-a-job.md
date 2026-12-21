@@ -55,8 +55,11 @@ It closes the simulation too, even when you've hidden the player in the 3D view.
 - Pockets too deep, flat spots, missed areas.
 
 Change an operation and the simulation updates by itself. You don't have to leave Simulate
-to do it: the sliders button on the operation card, or on a row of the **Program** list,
-opens that operation's settings on the left, next to the carve. Change them and press
+to do it. The **Program** list on the right is the same one as in Design: drag to change the
+order, fold a tool's block, hide or delete an operation. A tick marks what has run, and the
+operation playing now is highlighted. Click a row to go to that operation in the playback.
+The sliders button on the operation card, or on a row, opens that operation's settings on
+the left, next to the carve. Change them and press
 **Regenerate Toolpath**. An operation's settings that are open in Design stay open when you
 go to Simulate, and the other way round.
 

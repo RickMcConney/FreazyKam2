@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Wrench, Loader2, AlertCircle, Eye, EyeOff, Combine, GripVertical, Trash2, CircleSlash, Timer,
   ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, Plus, RefreshCw, CircleCheck, TriangleAlert,
-  SlidersHorizontal, ArrowUp, ArrowDown,
+  SlidersHorizontal, ArrowUp, ArrowDown, Circle, CirclePlay,
 } from 'lucide-react'
 import { useTabStore } from '../store/tabStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
@@ -173,7 +173,31 @@ function opSelected(op: AnyOperation, selectedIds: string[]): boolean {
   return ids.every((id) => sel.has(id))
 }
 
-function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHover, summary, tool }: {
+/** Where an operation stands in the simulation's playback. */
+export type PlayState = 'done' | 'now' | 'next'
+
+/**
+ * The list in the Simulate step (design/SimulatePanel): the same program, sorted, folded,
+ * hidden and deleted the same way (the simulation reloads itself, sim/simAutoReload), but
+ * each row shows where the playback is, a click goes to the operation in the playback
+ * rather than opening its form, and the form opens from the row's sliders button.
+ */
+export interface ProgramPlay {
+  /** Undefined for an operation the loaded program does not run (hidden, or not generated). */
+  stateOf: (opId: string) => PlayState | undefined
+  seek: (opId: string) => void
+}
+
+function PlayIcon({ state, color }: { state: PlayState | undefined; color: string }) {
+  const cls = 'flex-shrink-0'
+  if (state === 'done') return <CircleCheck size={14} className={cx(cls, 'text-icon')} />
+  if (state === 'now') return <CirclePlay size={14} className={cls} style={{ color }} />
+  return <Circle size={14} className={cx(cls, 'text-tertiary')} />
+}
+
+function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHover, summary, tool, play }: {
+  /** In Simulate: where this operation stands in the playback (see ProgramPlay). */
+  play?: { state: PlayState | undefined }
   op: AnyOperation
   /** The grey line under the name: how it cuts and how deep (design/programChecks). */
   summary: string
@@ -218,7 +242,7 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
       onMouseEnter={() => onHover([op.id])} onMouseLeave={() => onHover([])}
       className={cx(
         'group relative flex items-center gap-1.5 pl-1 pr-2 h-[42px] rounded-md border cursor-grab active:cursor-grabbing',
-        selected ? 'bg-hover' : 'border-transparent hover:bg-hover/60',
+        selected || play?.state === 'now' ? 'bg-hover' : 'border-transparent hover:bg-hover/60',
         hidden && !selected && 'border-dashed !border-default',
         dragging && 'opacity-30', ring,
       )}
@@ -230,6 +254,7 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
           {hidden ? <EyeOff size={15} /> : <Eye size={15} />}
         </RowButton>
       ) : <span className="w-6 flex-shrink-0" />}
+      {play && <PlayIcon state={play.state} color={color} />}
       <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
       <span className={cx('flex-1 min-w-0 flex flex-col ml-1', hidden ? 'opacity-50' : noCut ? 'opacity-60' : '')}>
         {renaming ? (
@@ -263,6 +288,13 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
         </span>
       )}
       <span className={renaming || stage === 'rough' ? 'hidden' : 'hidden group-hover:flex items-center gap-1'}>
+        {/* In Simulate a click goes to the operation in the playback, so the form has a button. */}
+        {play && op.type !== 'gcode' && (
+          <RowButton title={`Edit "${op.name}" — its settings open on the left, beside the simulation`}
+            onClick={() => openOperation(op)} className="hover:text-primary">
+            <SlidersHorizontal size={14} />
+          </RowButton>
+        )}
         <RowButton title="Rename — the name the G-code and the machine's display show for this toolpath"
           onClick={() => { setDraft(op.name); setRenaming(true) }} className="hover:text-primary">
           <Pencil size={14} />
@@ -285,7 +317,7 @@ function opSheet(op: AnyOperation, pathById: Map<string, ImportedPath>, stock: S
   return STOCK_CELL
 }
 
-export default function ToolpathsPanel({ open = true, onToggle }: { open?: boolean; onToggle?: () => void }) {
+export default function ToolpathsPanel({ open = true, onToggle, play }: { open?: boolean; onToggle?: () => void; play?: ProgramPlay }) {
   const operations = useToolpathStore((s) => s.operations)
   const tools = useToolStore((s) => s.tools)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
@@ -449,8 +481,8 @@ export default function ToolpathsPanel({ open = true, onToggle }: { open?: boole
   // The window listeners are added once; what they call from this render is read through
   // a ref. With no dependency array they were removed and re-added on every render —
   // and a drag re-renders on every mousemove (setDropY).
-  const liveRef = useRef({ dropAt, moveOps })
-  liveRef.current = { dropAt, moveOps }
+  const liveRef = useRef({ dropAt, moveOps, play })
+  liveRef.current = { dropAt, moveOps, play }
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       const d = dragRef.current
@@ -474,6 +506,9 @@ export default function ToolpathsPanel({ open = true, onToggle }: { open?: boole
         if (d.to >= 0) liveRef.current.moveOps(d.ids, d.to)
         return
       }
+      // In Simulate a click goes to the operation in the playback (a run header: its first).
+      const playing = liveRef.current.play
+      if (playing) { playing.seek(d.ids[0]); return }
       // No travel: a plain click. Select the paths the operation is built from — so the
       // canvas shows WHICH geometry this row cuts — and open its edit form.
       //
@@ -622,7 +657,8 @@ export default function ToolpathsPanel({ open = true, onToggle }: { open?: boole
               onGrab={beginDrag([row.op.id], sheet)}
               onHover={hover}
               summary={opSummary(row.op, ctx)}
-              tool={tools.find((t) => t.id === row.op.toolId)} />
+              tool={tools.find((t) => t.id === row.op.toolId)}
+              play={play && { state: play.stateOf(row.op.id) }} />
           ))}
         </div>
       </div>
@@ -702,7 +738,7 @@ export default function ToolpathsPanel({ open = true, onToggle }: { open?: boole
               </div>
             )
           })}
-        <div className="pt-1"><AddOperation /></div>
+        {!play && <div className="pt-1"><AddOperation /></div>}
         <OrderChecks checks={checks} />
       </div>
       <ProgramSummary cutS={runTimes.cutS} rapidS={runTimes.rapidS} totalS={totalTimeS}
