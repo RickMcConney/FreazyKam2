@@ -47,6 +47,7 @@ import { token } from './tokens'
 import { matchShortcut } from './shortcuts'
 import { onCanvas } from './canvas/pathHit'
 import { stepProgram } from './design/stepProgram'
+import { CommandPalette, togglePalette } from './components/CommandPalette'
 import { isRegistrationPath } from './canvas/selectionUtils'
 import { setActiveTheme } from './colors'
 
@@ -158,12 +159,13 @@ function useKeyboardShortcuts() {
       const sc = matchShortcut(e, { step: ui.step, canvas: showsCanvas(ui) && !ui.sheet })
       if (!sc) return
       // In a field only the file shortcuts work; undo there is the field's own.
-      if (inInput && !['save', 'open', 'new'].includes(sc.id)) return
+      if (inInput && !['save', 'open', 'new', 'palette'].includes(sc.id)) return
 
       const toggleTool = (tool: 'pen' | 'text' | 'measure' | 'constrain') =>
         ui.pickTool(ui.activeTool === tool ? 'select' : tool)
 
       switch (sc.id) {
+        case 'palette': e.preventDefault(); togglePalette(); return
         case 'save': e.preventDefault(); void triggerProjectSave(); return
         case 'open': e.preventDefault(); void openProjectFile(); return
         case 'new': e.preventDefault(); requestNewProject(); return
@@ -453,6 +455,7 @@ export default function App() {
           watched while a spinner is held down, not a dialog. */}
       <EscapementInfoPanel />
       <ClockInfoPanel />
+      <CommandPalette />
     </div>
   )
 }

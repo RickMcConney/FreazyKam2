@@ -20,7 +20,7 @@ import { PanelHeader } from './PanelHeader'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { HoldStatusList } from './HoldDown'
 
-type Entry = { id: string; label: string; tile?: string; desc: string; help?: HelpTopic }
+export type Entry = { id: string; label: string; tile?: string; desc: string; help?: HelpTopic }
 
 const TOOLPATHS: Entry[] = [
   { id: 'profile', label: 'Profile', desc: 'Cut along a path: outside, inside or on the line', help: 'profile' },
@@ -59,6 +59,8 @@ const HOLD_DOWN: Entry[] = [
 export const ADD_TOOLPATHS: [string, string][] = TOOLPATHS.map((e) => [e.id, e.label])
 /** The path tools, in picker order: also the selection bar's Path tools menu. */
 export const PATH_TOOL_LIST: readonly Entry[] = PATH_TOOLS
+export const TOOLPATH_LIST: readonly Entry[] = TOOLPATHS
+export const HOLD_DOWN_LIST: readonly Entry[] = HOLD_DOWN
 /** The forms Hold-down opens (the Tabs form for both tabs and strips). */
 export const HOLD_DOWN_FORMS: readonly string[] = ['tabs', 'doublesided', 'tiling']
 

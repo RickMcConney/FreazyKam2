@@ -4,7 +4,7 @@
 
 | Area | Where | Holds |
 |---|---|---|
-| **Top bar** | Top | File and Libraries menus, the project name, the four steps, Undo, Redo, mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
+| **Top bar** | Top | File and Libraries menus, the project name, the four steps, Undo, Redo, **Search** (Ctrl+K), mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
 | **Tool rail** | Far left | The drawing, path, toolpath and hold-down tools, and **Import** |
 | **Left panel** | Beside the rail | The selection's **Properties**, or the form of the tool you picked |
 | **Canvas** | Middle | Your drawing and toolpaths |

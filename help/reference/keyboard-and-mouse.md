@@ -9,6 +9,7 @@ Also listed in the app under the **?** button.
 | Ctrl+N | New project |
 | Ctrl+O | Open project |
 | Ctrl+S | Save project |
+| Ctrl+K | Search: type a command, an object, an operation or a tool, then Enter |
 
 ## Editing
 

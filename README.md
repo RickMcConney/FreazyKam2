@@ -205,6 +205,7 @@ Depths are always measured *from* the start surface, and the tool-reach and past
 | `Ctrl/Cmd+S` | Save project |
 | `Ctrl/Cmd+O` | Open project |
 | `Ctrl/Cmd+N` | New project |
+| `Ctrl/Cmd+K` | Search: commands, objects in the drawing, operations and tools |
 | `Ctrl/Cmd+Z` | Undo |
 | `Ctrl/Cmd+Y` / `Ctrl/Cmd+Shift+Z` | Redo |
 | `Ctrl/Cmd+D` | Duplicate: copies of the selection follow the mouse, click to place each one, Esc to finish |
