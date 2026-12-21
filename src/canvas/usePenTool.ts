@@ -228,7 +228,6 @@ export function usePenTool(g: Gesture, { viewportRef }: CanvasView, getFlat: Fla
           const { addPaths: add, selectPath: sel } = usePathsStore.getState()
           add([{ id, name: 'Pen Path', d, visible: true, color: nextPathColor() }], { source: 'pen' })
           sel(id)
-          useUIStore.getState().setFreshIds([id])
         }
       }
       clearPenNodes()
@@ -268,7 +267,6 @@ export function usePenTool(g: Gesture, { viewportRef }: CanvasView, getFlat: Fla
           const id = uid('pen')
           usePathsStore.getState().addPaths([{ id, name: 'Pen Path', d, visible: true, color: nextPathColor() }], { source: 'pen' })
           usePathsStore.getState().selectPath(id)
-          useUIStore.getState().setFreshIds([id])
         }
       }
     clearPenNodes()

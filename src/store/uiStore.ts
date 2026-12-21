@@ -176,11 +176,6 @@ interface UIState {
    *  an existing operation, path or clock opened for editing, and anything else, on the right.
    *  A new clock stays on the left once placed, as its editor. */
   formSide: 'left' | 'right'
-  /** The paths just made with a drawing tool: while they are the selection their Properties
-   *  stay in the start panel on the left, where the tool was; any other selection has them on
-   *  the right. Cleared as soon as the selection changes (design/StartPanel). */
-  freshIds: string[] | null
-  setFreshIds: (ids: string[] | null) => void
   /** The open form has been typed in or toggled since it opened or last applied: putting it
    *  away for something else asks first (formMayClose). */
   formDirty: boolean
@@ -428,7 +423,6 @@ export const useUIStore = create<UIState>()(
   holdPreview: null,
   formOrigin: null,
   formSide: 'right',
-  freshIds: null,
   formDirty: false,
   openFormId: null,
   editOpId: null,
@@ -536,7 +530,6 @@ export const useUIStore = create<UIState>()(
   setProgramOpen: (open) => set({ programOpen: open }),
   setPathsView: (v) => set({ pathsView: v }),
   setRequestEditOpId: (id) => set(id ? { requestEditOpId: id, formSide: 'right' } : { requestEditOpId: id }),
-  setFreshIds: (ids) => set({ freshIds: ids }),
   setHoverOpIds: (ids) => set((s) => (ids.length === 0 && s.hoverOpIds.length === 0 ? s : { hoverOpIds: ids })),
   setHoverPathIds: (ids) => set((s) => (ids.length === 0 && s.hoverPathIds.length === 0 ? s : { hoverPathIds: ids })),
   setActiveSheet: (c) => set({ activeSheet: c }),
@@ -555,7 +548,7 @@ export const useUIStore = create<UIState>()(
     const ui = useUIStore.getState()
     if (step === ui.step || !formMayClose()) return
     const carry = step !== 'machine' && ui.machineFormActive ? ui.editOpId : null
-    set({ step, machineFormActive: false, formDirty: false, formOrigin: null, formSide: 'right', freshIds: null, requestEditOpId: carry,
+    set({ step, machineFormActive: false, formDirty: false, formOrigin: null, formSide: 'right', requestEditOpId: carry,
       ...(step === 'design' ? {} : { clockPanelOpen: false, clockEditId: null, setupPanel: null, activeTool: 'select', nodeEditPathId: null }) })
   },
   setSimView: (simView) => set({ simView }),

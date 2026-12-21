@@ -25,7 +25,6 @@ import { StockSettings, JobSettings } from '../panels/WorkpiecePanel'
 import { openJob } from './openJob'
 import { PanelHeader } from './PanelHeader'
 import { FormHost, FormSlot } from './FormHost'
-import { useStartPanel } from './StartPanel'
 import PropertiesPanel from '../panels/PropertiesPanel'
 import { SelectionCuts } from './OpTags'
 import ConstraintsSection from '../panels/ConstraintsSection'
@@ -225,11 +224,9 @@ function Selection() {
   const selCount = usePathsStore((s) => s.selectedIds.length)
   const first = usePathsStore((s) => (s.selectedIds.length ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
   const open = useUIStore((s) => s.propertiesOpen)
-  // Not while a form or the clock designer is open (it has the selection in hand), nor while the shape just drawn
-  // keeps its Properties in the start panel on the left.
+  // Not while a form or the clock designer is open: it has the selection in hand.
   const formOpen = useUIStore((s) => s.machineFormActive || s.clockPanelOpen)
-  const onCard = useStartPanel() === 'properties'
-  if (selCount === 0 || formOpen || onCard) return null
+  if (selCount === 0 || formOpen) return null
   // The name once, after the label; its kind only where the name does not already say it.
   const name = selCount === 1 ? first?.name ?? '' : `${selCount} objects`
   const kind = selCount === 1 && first ? pathVisual(first).label : ''

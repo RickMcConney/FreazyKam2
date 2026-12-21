@@ -36,7 +36,7 @@ Five regions, and everything in this guide happens in one of them:
 |---|---|---|
 | **Top bar** | across the top | **File** and **Workshop** menus, the project name, the three steps (**Design · Simulate · Machine**), undo / redo, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
 | **Tool list** | down the far left | **Select**, **Measure** and **Constrain**, then every tool in groups: **Draw**, **Shapes**, **Parts**, **Modify**, **Toolpaths**, **Hold-down**, **Job**. It folds to its icons |
-| **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked. While you set up something new, a panel beside the tool list holds it: a drawing tool's settings, the **Properties** of the shape you just drew, or the form of the toolpath you picked |
+| **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked. While you set up something new, a panel beside the tool list holds it: a drawing tool's settings, or the form of the toolpath you picked |
 | **Right panel** | down the right | The **Stock** and **Job** cards, the **Properties** of what you select, **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times). A toolpath you open from the Program takes its place until you close it |
 | **Status bar** | along the bottom | The current mode and what a click will do, the cursor position, the grid, and your machine |
 
@@ -80,7 +80,7 @@ Click one and its settings open in a panel beside the tool list, which also tell
 the next click will do — *"Click to place, drag to size ·
 Esc to cancel."* Text has its settings there too. The status bar bottom-left shows the mode, so you always know what a click is
 about to do. Once a shape is placed the tool goes back to **Select**, with the new shape selected and its
-**Properties** in that panel; pick the shape again for another.
+**Properties** in the right panel; pick the shape again for another.
 
 > **Gear, Escapement, Pendulum and Track ignore drag-sizing.** They are placed at the
 > size their own settings give them — a gear's size comes from its module and tooth
@@ -137,7 +137,7 @@ and share the file with someone working in mm.
 3. Click once in the middle of the stock on the canvas.
 
 The circle is placed at the size you typed, centred on where you clicked, and its
-**Properties** open in the panel beside the tool list. Select it again later and they are at the top of the right panel. (You could also have dragged to size it by eye —
+**Properties** open at the top of the right panel. (You could also have dragged to size it by eye —
 click places at the typed size, drag sizes interactively.)
 
 Now the recess. The Circle tool is still on:
@@ -155,7 +155,7 @@ them if not.
 > drag repeatedly from one point and you get concentric shapes without measuring.
 > **Resize from centre** in Properties makes the shape resize about its middle afterwards.
 
-![Two concentric circles on the stock, the inner one selected with its Properties open beside the tool list, both listed under Objects](images/01-two-circles.png)
+![Two concentric circles on the stock, the inner one selected with its Properties open on the right, both listed under Objects](images/01-two-circles.png)
 
 *Both circles are still shapes, not frozen outlines — Properties gives you back the
 diameter for the life of the project.*

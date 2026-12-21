@@ -130,7 +130,7 @@ export function useShapeDraw(g: Gesture, viewportRef: { current: Viewport }) {
       const dragged = didDragRef.current && !slipped && !SCALE_LOCKED_SHAPES.has(shapeType)
 
       // ONE SHAPE PER PICK: once it is placed the tool goes back to Select, with the new
-      // shape selected and its Properties in the start panel — what comes next is nearly
+      // shape selected and its Properties in the right panel (it exists now) — what comes next is nearly
       // always adjusting it, not drawing a twin. (It used to stay on, which left a second
       // square under the next click.) Another is the tool's key or rail button again, or
       // Duplicate for copies.
@@ -145,10 +145,8 @@ export function useShapeDraw(g: Gesture, viewportRef: { current: Viewport }) {
         ? shapeParamsFromDrag(shapeType, m.startCNC, m.currentCNC, shapeToolConfig, shapeFromCenter)
         : shapeParamsFromConfig(shapeType, at.x, at.y, shapeToolConfig)
 
-      const made = placeShape(params, { fromCenter: shapeFromCenter })
+      placeShape(params, { fromCenter: shapeFromCenter })
       useUIStore.getState().setActiveTool('select')
-      // Its Properties stay on the left, in the card the tool's settings were in.
-      useUIStore.getState().setFreshIds(made)
     }
   }, [endGesture])
 

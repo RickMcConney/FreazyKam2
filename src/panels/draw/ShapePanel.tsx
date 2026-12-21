@@ -762,7 +762,7 @@ export const PART_TYPES = new Set(['board', 'gear', 'cam', 'ratchet', 'escapemen
  * more): its Properties ARE the defaults in effect, as selecting, drawing or editing a shape
  * writes it back as the default for its type (startShapeDefaultsSync), and two sets of the
  * same fields with different numbers left it unclear which a click would change. The
- * start panel (design/StartPanel) then shows that shape's Properties instead. A selection of
+ * right panel (design/LeftPanel) then has that shape's Properties instead. A selection of
  * some OTHER type does not count — a gear's fields beside "Next rectangle" ask nothing of
  * each other — nor does a clock wheel selected with the gear tool on, which does not sync.
  */
