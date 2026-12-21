@@ -8,6 +8,8 @@ export interface ProgramCtx {
   units: Units
   /** Holding tabs per path id. */
   tabsOn: (pathId: string) => number
+  /** Whether a holding strip has an end on the path (tools/holdStatus stripHeldIds). */
+  stripHeld?: (pathId: string) => boolean
 }
 
 const SIDE: Record<string, string> = { outside: 'outside', inside: 'inside', centerline: 'on line' }
@@ -27,6 +29,10 @@ export function isThroughCut(op: AnyOperation, thicknessMM: number): boolean {
 }
 
 const tabCount = (op: AnyOperation, ctx: ProgramCtx) => pathIdsOf(op).reduce((n, id) => n + ctx.tabsOn(id), 0)
+// A part is held by its tabs or by a holding strip: the rule Hold-down and the export
+// preflight use (tools/holdStatus), so this check cannot disagree with them.
+const leavesLoose = (op: AnyOperation, ctx: ProgramCtx) =>
+  pathIdsOf(op).some((id) => ctx.tabsOn(id) === 0 && !ctx.stripHeld?.(id))
 
 /** One grey line under an operation's name: how it cuts and how deep. */
 export function opSummary(op: AnyOperation, ctx: ProgramCtx): string {
@@ -84,10 +90,10 @@ export function orderChecks(ops: AnyOperation[], ctx: ProgramCtx, toolChanges: n
     out.push(after.length === 0
       ? { level: 'ok', text: 'Through-cuts run last, so the part stays held' }
       : { level: 'warn', text: `${after.length} operation${after.length === 1 ? ' runs' : 's run'} after a through-cut — the part may have moved` })
-    const untabbed = through.filter(([o]) => tabCount(o, ctx) === 0).length
-    out.push(untabbed === 0
-      ? { level: 'ok', text: 'Every through-cut has tabs' }
-      : { level: 'warn', text: `${untabbed} through-cut${untabbed === 1 ? ' has' : 's have'} no tabs — hold the part some other way` })
+    const loose = through.filter(([o]) => leavesLoose(o, ctx)).length
+    out.push(loose === 0
+      ? { level: 'ok', text: 'Every part cut free is held by tabs or strips' }
+      : { level: 'warn', text: `${loose} through-cut${loose === 1 ? ' frees a part' : 's free parts'} with no tabs or strips — it will come loose` })
   }
   if (toolChanges === 0) out.push({ level: 'ok', text: 'One tool: no tool changes' })
   else out.push({ level: 'warn', text: `${toolChanges} tool change${toolChanges === 1 ? '' : 's'}: the machine pauses ${toolChanges === 1 ? 'once' : toolChanges === 2 ? 'twice' : `${toolChanges} times`}` })
