@@ -74,7 +74,7 @@ export function withShortcut(label: string, id: string): string {
 /** The shortcut a key press means, given where the user is. */
 export function matchShortcut(
   e: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey?: boolean },
-  ctx: { step: 'design' | 'toolpaths' | 'simulate' | 'machine'; canvas: boolean },
+  ctx: { step: 'design' | 'simulate' | 'machine'; canvas: boolean },
 ): Shortcut | null {
   const mod = e.ctrlKey || e.metaKey
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
@@ -94,6 +94,6 @@ export function applies(where: ShortcutWhere, ctx: { step: string; canvas: boole
     case 'anywhere': return true
     case 'canvas': return ctx.canvas
     case 'design': return ctx.canvas && ctx.step === 'design'
-    case 'edit': return ctx.canvas && (ctx.step === 'design' || ctx.step === 'toolpaths')
+    case 'edit': return ctx.canvas && ctx.step === 'design'
   }
 }

@@ -34,7 +34,7 @@ Six regions, and everything in this guide happens in one of them:
 
 | Region | Where | What it's for |
 |---|---|---|
-| **Top bar** | across the top | **File** and **Libraries** menus, the project name, the four steps (**Design · Toolpaths · Simulate · Machine**), undo / redo, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
+| **Top bar** | across the top | **File** and **Libraries** menus, the project name, the three steps (**Design · Simulate · Machine**), undo / redo, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
 | **Tool rail** | down the far left | Select, Pen, Text, **Shapes**, **Parts**, **Paths** (path tools), **Toolpath**, **Hold** (tabs and other hold-down), Measure, Constrain, and **Import** at the foot |
 | **Left panel** | beside the rail | Whatever you are working on: the **Properties** of the selection, or the form of the tool you picked |
 | **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked |
@@ -297,8 +297,8 @@ they are the other way round, drag the Pocket row above the Profile row.
 
 Toolpaths that share a tool sit under one header with that tool's name and total time,
 and a **Tool change** line separates the runs, so you can see at a glance how many times
-you will be at the machine swapping bits. The **Toolpaths** step at the top shows the same
-program larger, with order checks and the time split into cutting, rapids and tool changes.
+you will be at the machine swapping bits. Under the rows the **Order checks** say what to look
+at, and the foot of the program splits the time into cutting, rapids and tool changes.
 
 ---
 

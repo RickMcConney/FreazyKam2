@@ -4,11 +4,11 @@
 
 | Area | Where | Holds |
 |---|---|---|
-| **Top bar** | Top | File and Libraries menus, the project name, the four steps, Undo, Redo, mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
+| **Top bar** | Top | File and Libraries menus, the project name, the three steps, Undo, Redo, mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
 | **Tool rail** | Far left | The drawing, path, toolpath and hold-down tools, and **Import** |
 | **Left panel** | Beside the rail | The selection's **Properties**, or the form of the tool you picked |
-| **Canvas** | Middle | Your drawing and toolpaths |
-| **Right panel** | Right | The **Stock** card and **Job** line, **Objects** and **Program** |
+| **Canvas** | Middle | Your drawing and toolpaths; with the **Program** open, the toolpath filters along the top and the cut order along the bottom |
+| **Right panel** | Right | The **Stock** card and **Job** line, **Objects** and the **Program**, each folding by its header |
 | **Status bar** | Very bottom | Mode, cursor position, grid, machine |
 
 ## Top bar
@@ -18,7 +18,7 @@
 | File | New project, Open, Save as ([save and reopen a project](../how-to/save-a-project.md)), Import file ([a drawing or model](../how-to/import-a-file.md)), and Export SVG or DXF: the selected paths, or all of them, for another program |
 | Libraries | The tool library, materials, spindles, the machine profile and the post-processor |
 | Project name | Click to rename the project. The note beside it says whether your work is kept in this browser |
-| Design · Toolpaths · Simulate · Machine | The [four steps](#the-four-steps) |
+| Design · Simulate · Machine | The [three steps](#the-three-steps) |
 | Undo, Redo | Step back and forward through your edits |
 | mm / in, /min / /s | [Switch between mm and inches](../how-to/switch-units.md), and how feeds are shown |
 | Plug | [Connect an AI assistant](../how-to/connect-an-ai-assistant.md); the dot shows whether it is connected |
@@ -26,12 +26,11 @@
 | ? | Help mode: click any button or panel to open its help page (?) |
 | Export G-code | [Export G-code](../how-to/export-g-code.md) |
 
-## The four steps
+## The three steps
 
 | Step | Shows |
 |---|---|
-| **Design** | The drawing and its toolpaths, where you draw and generate |
-| **Toolpaths** | **Add toolpath** on the left; the **Program** large on the right, with order checks and the time split into cutting, rapids and tool changes; the cut order as a bar under the canvas |
+| **Design** | The drawing and its toolpaths, where you draw, generate and [order the program](../how-to/change-the-cut-order.md): the **Program** on the right, with order checks and the time split into cutting, rapids and tool changes |
 | **Simulate** | [The job played back](../how-to/simulate-a-job.md), in **2D** or **3D**, with the G-code alongside |
 | **Machine** | [Driving a FluidNC machine](machine-tab.md) |
 

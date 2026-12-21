@@ -81,7 +81,7 @@ real job:
 > out with my 1/8" end mill, then the outline with four tabs, all through the stock.
 
 The assistant draws the gear, finds the tool in your library, makes the toolpaths, adds the
-tabs, and runs the export check. Check the cut order it chose in **Paths → Toolpaths**: the
+tabs, and runs the export check. Check the cut order it chose in the **Program**: the
 holes should come before the outline, so the part is still held while they are cut. Ask it
 to reorder them if not. Each step appears on the canvas and as a chip in the Objects strip as it
 happens.

@@ -1,15 +1,14 @@
-// The Toolpaths step's canvas bars (02 Toolpaths): the filter bar along the top, which
-// says which operations are drawn at full strength and what is drawn with them, and the
-// Cut order bar along the bottom, the program as one strip of its operations, each as
-// long as it takes to run.
+// The Program's canvas bars, there in Design while its Program section is open
+// (useProgramShown): the filter bar along the top, which says which operations are drawn at
+// full strength and what is drawn with them, and the Cut order bar along the bottom
+// (CanvasBottomBars), the program as one strip of its operations, each as long as it takes
+// to run. The sheet picker is Design's own, top left (CanvasControls).
 import { useUIStore, type ToolpathView } from '../store/uiStore'
 import { useToolpathStore, pathIdsOf, GCODE_IMPORT_TOOL_ID, type AnyOperation } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
 import { usePathsStore } from '../store/pathsStore'
 import { opColor } from '../colors'
-import { SheetPicker } from '../components/SheetPicker'
-import { useActiveSheet } from '../canvas/useSheets'
-import { RULER_H, RULER_W } from '../canvas/types'
+import { RULER_H } from '../canvas/types'
 import { useOpRunTimes } from './useOpRunTimes'
 import { fmtMinSec, compactOpName } from './format'
 import { openOperation } from './OpTags'
@@ -45,14 +44,8 @@ function FilterButton({ on, onClick, title, children, toggle }: {
 export function ToolpathFilters() {
   const view = useUIStore((s) => s.tpView)
   const set = useUIStore((s) => s.setTpView)
-  const { cells } = useActiveSheet()
   return (
     <>
-      {cells.length > 1 && (
-        <div className={cx('absolute z-10', floatCls)} style={{ left: RULER_W + 12, top: RULER_H + 12 }}>
-          <SheetPicker />
-        </div>
-      )}
       {/* Under the zoom bar, which holds the top right: a narrow canvas has no room for both in one row. */}
       <div className="absolute inset-x-0 z-10 flex justify-center pointer-events-none" style={{ top: RULER_H + 51 }}>
         <div className={cx(floatCls, 'pointer-events-auto')} role="toolbar" aria-label="Toolpath filters">
@@ -84,7 +77,7 @@ export function CutOrderBar() {
     || (!editOpId && pathIdsOf(o).length > 0 && pathIdsOf(o).every((id) => sel.has(id)))
   const hover = (ids: string[]) => useUIStore.getState().setHoverOpIds(ids)
   return (
-    <div className="absolute left-2 right-2 bottom-4 z-10 pointer-events-none">
+    <div className="w-full pointer-events-none">
       <div className="pointer-events-auto rounded-lg bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.35)] px-7 pt-3 pb-4"
         role="group" aria-label="Cut order">
         <div className="flex items-center justify-between mb-2">

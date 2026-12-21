@@ -10,7 +10,7 @@ and getting the file onto the machine.
 
 Press **Simulate G-code** in the toolbar — the green button, grey until there is a toolpath
 to simulate. The program is built from every visible operation, in program order
-(**Paths → Toolpaths**), and loaded into the player. While it's open the button turns into a
+(the **Program** in Design), and loaded into the player. While it's open the button turns into a
 red **Stop**, which closes the simulator just as the player's **×** does — useful when
 you've hidden the player in the 3D view.
 
@@ -227,7 +227,7 @@ This is usually the right choice. You load a bit, run its file, and stop cleanly
 than trusting your controller to do something sensible at a tool change. A single-tool job
 doesn't offer either option.
 
-The files are lettered **A, B, C…** in the order of the **Toolpaths** list: run them in that
+The files are lettered **A, B, C…** in the order of the **Program** list: run them in that
 order. A tool the job comes back to gets **another file**, so nothing is cut early. A 3D
 profile that roughs with a 6 mm end mill and finishes with a taper, followed by a 6 mm
 cut-out, is three files — 6 mm, taper, 6 mm — and the part is not cut free before it is

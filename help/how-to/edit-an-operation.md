@@ -2,7 +2,7 @@
 
 No need to start over if you missed a hole.
 
-1. Click the operation's row in **Paths → Toolpaths** (or its chip) to open its form.
+1. Click the operation's row in the **Program**, on the right (or its chip), to open its form.
 2. **Shift**-click paths on the canvas to add or remove them.
 3. Check the chips at the bottom of the form. Added ones are marked; removed ones are struck
    through.

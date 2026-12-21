@@ -4,7 +4,7 @@
 // moved to the canvas, measure to the tool rail.
 import { useEffect, useRef, useState } from 'react'
 import {
-  ChevronDown, PenTool, Route, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download,
+  ChevronDown, PenTool, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download,
   FilePlus, FolderOpen, Save, Upload, Share, Pencil, Plug, Wrench, FileCode2, Check, Gauge,
   Layers,
 } from 'lucide-react'
@@ -34,7 +34,6 @@ import { IconButton, Menu, Segmented, Divider, cx, type MenuItem } from '../ui'
 
 const STEPS: { id: Step; label: string; Icon: typeof PenTool; help: Parameters<typeof helpAttr>[0] }[] = [
   { id: 'design', label: 'Design', Icon: PenTool, help: 'view-2d' },
-  { id: 'toolpaths', label: 'Toolpaths', Icon: Route, help: 'toolpaths-list' },
   { id: 'simulate', label: 'Simulate', Icon: Box, help: 'simulate' },
   { id: 'machine', label: 'Machine', Icon: Joystick, help: 'machine-tab' },
 ]
@@ -42,7 +41,6 @@ const STEPS: { id: Step; label: string; Icon: typeof PenTool; help: Parameters<t
 function Workflow() {
   const step = useUIStore((s) => s.step)
   const setStep = useUIStore((s) => s.setStep)
-  const opCount = useToolpathStore((s) => s.operations.length)
   const link = useMachineStore((s) => s.link)
   const go = (id: Step) => (id === 'simulate' ? goSimulate() : setStep(id))
   return (
@@ -59,9 +57,6 @@ function Workflow() {
               active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary')}>
             <Icon size={16} className={cx('xl:hidden min-[1440px]:block', active ? 'text-icon-strong' : 'text-icon')} />
             <span className="hidden xl:inline">{label}</span>
-            {id === 'toolpaths' && opCount > 0 && (
-              <span className="px-1.5 rounded-[10px] bg-raised font-mono text-[11px] leading-[15px] text-secondary">{opCount}</span>
-            )}
             {id === 'machine' && (
               <span title={link === 'connected' ? 'Connected' : 'Not connected'}
                 className={cx('w-1.5 h-1.5 rounded-full', link === 'connected' ? 'bg-ok' : 'bg-tertiary')} />

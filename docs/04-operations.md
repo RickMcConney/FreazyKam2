@@ -20,7 +20,7 @@ Every operation is made the same way:
 4. **Press Generate Toolpath.**
 5. **Close the form** with the **×** to get the menu back.
 
-The toolpath appears on the canvas and a row for it appears under **Paths → Toolpaths** in the sidebar. Nothing is
+The toolpath appears on the canvas and a row for it appears in the **Program**, on the right. Nothing is
 committed until you press the button: changing a field doesn't alter an existing
 toolpath, and closing the form without pressing it leaves things as they were.
 
@@ -163,10 +163,11 @@ rather than adding another, and deleting the chip deletes the thing.
 A whole Generate is **one** chip. Profiling five paths makes five operations but was one
 decision, so it edits as one.
 
-### Toolpaths — the program
+### The program
 
-The sidebar's **Paths** tab has two views; switch to **Toolpaths** for the program. One
-row per operation, **in the order the machine runs them**, which is the order they are
+The **Program** sits in Design's right-hand panel, under **Objects**; each folds by its
+header. While it is open, the canvas shows the toolpath filters along the top and the cut
+order along the bottom. One row per operation, **in the order the machine runs them**, which is the order they are
 written to G-code — with how long each one takes and its share of the whole job, and a
 faint bar under the row the width of that share, so the long ones stand out down the list.
 This is the list to check before exporting.

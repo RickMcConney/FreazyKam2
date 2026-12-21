@@ -1,8 +1,7 @@
 // THE INSPECTOR (01 Design › Inspector): the panel left of the canvas, beside the tool rail, which always shows the one
 // thing being worked on. In order of precedence:
 //   1. an open form (an operation or a path tool) — MachinePanel, kept mounted
-//   2. a picker: Add toolpath or Path tools (their rail buttons, the selection bar);
-//      in Toolpaths with no form open, Add toolpath stands here
+//   2. a picker: Add toolpath, Path tools or Hold-down (their rail buttons, the selection bar)
 //   3. the shape picker or the clock designer
 //   4. Constrain, while that tool is on or a constraint is in focus
 //   5. Properties of the selection
@@ -55,8 +54,6 @@ export default function Inspector() {
   let body: React.ReactNode = null
   if (formActive) body = null
   else if (picker) body = <Picker kind={picker} />
-  // Toolpaths: the inspector is the operation editor, and with none open it is where one is added.
-  else if (step === 'toolpaths') body = <Picker kind="toolpaths" embedded />
   else if (clockOpen) body = <ClockPanel />
   else if (shapesOpen) body = <ShapePanel fill />
   else if (activeTool === 'constrain' || focusConstraintId) body = (
