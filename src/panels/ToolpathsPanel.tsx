@@ -2,17 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Wrench, Loader2, AlertCircle, Eye, EyeOff, Combine, GripVertical, Trash2, CircleSlash, Route,
   ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, Plus, RefreshCw, CircleCheck, TriangleAlert,
+  SlidersHorizontal, ArrowUp, ArrowDown,
 } from 'lucide-react'
 import { ICON } from '../theme'
 import { useTabStore } from '../store/tabStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
-import { regenerateAll } from '../cam/regenerate'
+import { regenerateAll, regenerateOperation } from '../cam/regenerate'
+import { openOperation } from '../design/OpTags'
+import { openContextMenu } from '../ui/contextMenu'
 import { openForm } from '../store/uiStore'
 import { toolHues } from '../design/toolHue'
 import { compactOpName, fmtMinSec } from '../design/format'
 import { opSummary, orderChecks, toolChangeHow, type ProgramCtx } from '../design/programChecks'
 import { OpGlyph } from '../icons/registry'
-import { Button, Menu, cx } from '../ui'
+import { Button, Menu, cx, type MenuItem } from '../ui'
 import { ADD_TOOLPATHS } from '../design/AddToolpaths'
 import { useToolpathStore, batchOf, pathIdsOf, nothingToCut, GCODE_IMPORT_TOOL_ID, type AnyOperation } from '../store/toolpathStore'
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
@@ -67,6 +70,26 @@ function moveOps(ids: string[], to: number): void {
   const ops = useToolpathStore.getState().operations
   const next = reorderedFor(ops, ids, to)
   if (!sameOrder(next, ops)) useToolpathStore.getState().reorderOperations(next)
+}
+
+/** An operation's right click: the row's own buttons, and what a click and a drag do. */
+function opMenuItems(op: AnyOperation, tool: Tool | undefined, rename: () => void): MenuItem[] {
+  const store = useToolpathStore.getState()
+  const i = store.operations.findIndex((o) => o.id === op.id)
+  const last = store.operations.length - 1
+  return [
+    { kind: 'label', label: compactOpName(op, tool) },
+    { label: 'Edit…', icon: <SlidersHorizontal size={14} />, onSelect: () => openOperation(op) },
+    { label: 'Rename', icon: <Pencil size={14} />, onSelect: rename },
+    { label: 'Regenerate', icon: <RefreshCw size={14} />, disabled: op.status === 'generating', onSelect: () => void regenerateOperation(op.id) },
+    { label: op.visible ? 'Hide' : 'Show', icon: op.visible ? <EyeOff size={14} /> : <Eye size={14} />,
+      title: op.visible ? 'Exclude from exported G-code' : 'Include in exported G-code', onSelect: () => store.toggleVisibility(op.id) },
+    { kind: 'separator' },
+    { label: 'Cut earlier', icon: <ArrowUp size={14} />, disabled: i <= 0, onSelect: () => moveOps([op.id], i - 1) },
+    { label: 'Cut later', icon: <ArrowDown size={14} />, disabled: i < 0 || i >= last, onSelect: () => moveOps([op.id], i + 2) },
+    { kind: 'separator' },
+    { label: 'Delete', icon: <Trash2 size={14} />, danger: true, onSelect: () => store.deleteOperation(op.id) },
+  ]
 }
 
 // Imported G-code has no editable form, so its chip carries what the (now retired)
@@ -187,6 +210,7 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
   }
   return (
     <div data-op-id={op.id} data-sheet={sheet} onMouseDown={renaming ? undefined : onGrab} title={renaming ? undefined : opTitle(op, noCut, timeS, share)}
+      onContextMenu={renaming ? undefined : (e) => openContextMenu(e, opMenuItems(op, tool, () => { setDraft(op.name); setRenaming(true) }), 'Operation')}
       onMouseEnter={() => onHover([op.id])} onMouseLeave={() => onHover([])}
       className={cx(
         'group relative flex items-center gap-1.5 pl-1 pr-2 h-[42px] rounded-md border cursor-grab active:cursor-grabbing',

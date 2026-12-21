@@ -48,6 +48,7 @@ import { matchShortcut } from './shortcuts'
 import { onCanvas } from './canvas/pathHit'
 import { stepProgram } from './design/stepProgram'
 import { CommandPalette, togglePalette } from './components/CommandPalette'
+import { ContextMenuHost } from './ui/contextMenu'
 import { isRegistrationPath } from './canvas/selectionUtils'
 import { setActiveTheme } from './colors'
 
@@ -456,6 +457,8 @@ export default function App() {
       <EscapementInfoPanel />
       <ClockInfoPanel />
       <CommandPalette />
+      {/* The one right-click menu, and no browser menu where the app has none. */}
+      <ContextMenuHost />
     </div>
   )
 }
