@@ -672,8 +672,9 @@ export default function ToolpathsPanel({ open = true, onToggle, play }: { open?:
     totalS={totalTimeS} open={open} onToggle={onToggle} />
   if (!open) return header
 
+  // Open, it keeps at least its header and a few rows: what is above it gives way first.
   return (
-    <div className="flex-1 flex flex-col min-h-0 select-none">
+    <div className="flex-1 flex flex-col min-h-[160px] select-none">
       {header}
       {/* What grouping would save: explicit and undoable, one op.reorder event. */}
       {savedChanges > 0 && (

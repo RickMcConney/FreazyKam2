@@ -53,7 +53,7 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
   // draw it, so its pill stands down while the card shows it; every other pill is centred in
   // the room right of the card rather than on the canvas, so the two never overlap.
   const card = useCanvasCard()
-  const cardShown = card === 'tool'
+  const cardShown = !!card
   const cardRight = CARD_LEFT + CARD_W + 12
 
   // After every hook: returning before one renders fewer hooks than the last time, which
