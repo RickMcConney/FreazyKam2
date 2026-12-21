@@ -106,6 +106,12 @@ Aluminium and brass additionally carry a **maximum surface speed**, because the 
 mode in metal is not a broken cutter but a bit that overheats and welds swarf to its own
 edge. If your spindle cannot run slow enough to respect it, the export review says so.
 
+Add your own materials, or change the numbers of a built-in one, in **Libraries →
+Materials**. **Export materials** there saves your own and your edited ones as a `.fkset`
+file, to share or keep; **Import** brings them in from one. An import is always *added*
+beside yours — a material that differs from one of yours comes in as a copy — and the
+dialog lists what changes before anything does.
+
 ---
 
 ## The tool library
