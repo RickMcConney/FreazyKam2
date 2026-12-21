@@ -2,7 +2,7 @@
 // left, zoom top right, and at the bottom the selection bar.
 // They float on the canvas rather than sit in a toolbar so the drawing keeps the room.
 import { type ReactNode } from 'react'
-import { FileStack, Magnet, LayoutGrid, Lock, LockOpen, ChevronDown, Ellipsis, Route, Spline } from 'lucide-react'
+import { FileStack, Magnet, LayoutGrid, Lock, LockOpen, ChevronDown, Ellipsis, Route, Spline, Ruler } from 'lucide-react'
 import { useUIStore, openForm } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useCanvasStore } from '../store/canvasStore'
@@ -38,6 +38,7 @@ function BarButton({ children, active, onClick, title, help, className }: {
 export function CanvasControls() {
   const snap = useUIStore((s) => s.snapEnabled)
   const locked = useUIStore((s) => s.moveLocked)
+  const measuring = useUIStore((s) => s.activeTool === 'measure')
   const units = useWorkpieceStore((s) => s.units)
   const scale = useCanvasStore((s) => s.zoomPct)
   const tiling = useWorkpieceStore((s) => s.tiling)
@@ -57,6 +58,10 @@ export function CanvasControls() {
       <BarButton active={snap} onClick={() => ui().toggleSnap()} help="snap"
         title={withShortcut(`Snap to grid — ${snap ? 'on' : 'off'}`, 'snap')}>
         <Magnet size={16} className={snap ? 'text-icon-strong' : 'text-icon'} />Snap
+      </BarButton>
+      <BarButton active={measuring} onClick={() => ui().pickTool(measuring ? 'select' : 'measure')} help="measure"
+        title={withShortcut('Measure — click two points', 'measure')}>
+        <Ruler size={16} className={measuring ? 'text-icon-strong' : 'text-icon'} />Measure
       </BarButton>
       <span className="h-6 flex items-center gap-1.5 pl-1.5 pr-2 text-icon" title="Grid square at this zoom">
         <LayoutGrid size={16} /><span className="font-mono text-[11px] text-secondary tabular">{grid}</span>

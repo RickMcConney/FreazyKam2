@@ -5,10 +5,9 @@
 | Area | Where | Holds |
 |---|---|---|
 | **Top bar** | Top | File and Libraries menus, the project name, the four steps, Undo, Redo, **Search** (Ctrl+K), mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
-| **Tool rail** | Far left | The drawing, path, toolpath and hold-down tools, and **Import** |
-| **Left panel** | Beside the rail | The selection's **Properties**, or the form of the tool you picked |
+| **Tool panel** | Left | Every tool as a tile: **Setup** (Stock, Job, Machine), drawing, toolpaths, hold-down and path tools. A tool with settings opens them in the panel's place, with the way back in its header; the selection's **Properties** sit under the tiles |
 | **Canvas** | Middle | Your drawing and toolpaths; a right click opens a menu for the part under the pointer or for the canvas (rows in Objects and Program have one too) |
-| **Right panel** | Right | The **Stock** card and **Job** line, **Objects** and **Program** |
+| **Right panel** | Right | **Objects** and **Program** |
 | **Status bar** | Very bottom | Mode, cursor position, grid, machine |
 
 ## Top bar
@@ -35,21 +34,24 @@
 | **Simulate** | [The job played back](../how-to/simulate-a-job.md), in **2D** or **3D**, with the G-code alongside |
 | **Machine** | [Driving a FluidNC machine](machine-tab.md) |
 
-## Tool rail
+## Tool panel
 
-| Button | Opens |
+| Tile | Opens |
 |---|---|
+| **Stock** | [The stock](../how-to/set-up-your-stock.md): size, origin and material |
+| **Job** | [The job](../how-to/set-up-the-job.md): safe height, Auto Feeds and hold-down |
+| **Machine** | [The machine profile](../how-to/set-up-your-machine.md): your router's limits, spindle and motion |
 | **Select** | Back to selecting; also stops a drawing tool |
 | **Pen** | [Draw with the pen](../how-to/draw-with-the-pen.md) |
 | **Text** | [Add text](../how-to/add-text.md) |
 | **Shapes** | Rect · Round · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield · Spiro · Maze |
 | **Parts** | Board · Gear · Cam · Ratchet · Escape · Pend · Track · Box · Finger · Dovetail · Bowtie · Clock |
-| **Paths** | Path tools: Boolean · Weld · Offset · Pattern · Nest · Corners · Along · Trace · Duplicate |
-| **Toolpath** | Add toolpath: Profile · Pocket · Drill · V-Carve · Surface · Inlay · Trochoidal · Photo · 3D Profile · Fluting |
-| **Hold** | Hold-down: Tabs · Strips · Two-Sided · Tiling |
+| **Import** | [Import a drawing or model](../how-to/import-a-file.md) |
 | **Measure** | [Measure a distance](../how-to/measure-a-distance.md) (M) |
 | **Constrain** | [Keep a part a set distance from another](../how-to/use-constraints.md) (C) |
-| **Import** | [Import a drawing or model](../how-to/import-a-file.md) |
+| **Toolpaths** | Profile · Pocket · Drill · V-Carve · Surface · Inlay · Trochoidal · Photo · 3D Profile · Fluting |
+| **Hold-down** | Tabs · Strips · Two-Sided · Tiling |
+| **Path tools** | Boolean · Weld · Offset · Pattern · Nest · Corners · Along · Trace · Duplicate |
 
 With something selected, a bar under it offers the same **Add toolpath** and **Path tools**,
 and **Duplicate**.

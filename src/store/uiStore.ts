@@ -176,7 +176,7 @@ interface UIState {
   formDirty: boolean
   setFormDirty: (dirty: boolean) => void
   /** Which half of the picker the rail opened: plain shapes (S) or the parametric parts. */
-  shapesPicker: 'shapes' | 'parts'
+  shapesPicker: 'shapes' | 'parts' | 'all'
   /** The form open in the inspector (MachinePanel's form type), for the rail and the dock to light up. */
   openFormId: string | null
   /** The operation the open form edits (MachinePanel publishes it), for the inspector's read-outs. */
@@ -588,7 +588,7 @@ export function showDrawing() {
 }
 
 /** The shape picker (rail, S), or its parametric parts half: over whatever was open. */
-export function openShapes(kind: 'shapes' | 'parts' = 'shapes') {
+export function openShapes(kind: 'shapes' | 'parts' | 'all' = 'shapes') {
   const ui = useUIStore.getState()
   if (ui.step !== 'design') ui.setStep('design')
   ui.setClockPanelOpen(false)

@@ -3,8 +3,8 @@
 // Everything here is a way IN to something that is edited elsewhere: the stock and job cards
 // open their panels, an object selects it, a program row opens its operation in the inspector.
 import { useMemo, type ReactNode } from 'react'
-import { Plus, SlidersHorizontal, Timer, Wrench, Type, PenTool, Shapes, Settings2, Upload, ClipboardList } from 'lucide-react'
-import { useWorkpieceStore, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
+import { Plus, Timer, Wrench, Type, PenTool, Shapes, Settings2, Upload } from 'lucide-react'
+import { useWorkpieceStore, lenValue } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore, pathIdsOf, type AnyOperation } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
@@ -23,72 +23,9 @@ import { fmtMinSec, compactOpName } from './format'
 import { toolHues } from './toolHue'
 import { Menu, cx } from '../ui'
 import { helpAttr } from '../help/helpTopics'
-import { StockSettings, JobSettings } from '../panels/WorkpiecePanel'
-import { openJob } from './openJob'
-import { PanelHeader } from './PanelHeader'
-import { materialInfo, materialColors, useMaterialLibrary } from '../store/materialStore'
-
-const ORIGIN_LABEL: Record<OriginPosition, string> = {
-  'top-left': 'top left', 'top-center': 'top centre', 'top-right': 'top right',
-  'mid-left': 'left middle', center: 'centre', 'mid-right': 'right middle',
-  'bottom-left': 'bottom left', 'bottom-center': 'bottom centre', 'bottom-right': 'bottom right',
-}
-
-// The material swatch: the colour the stock has elsewhere in the app (materialColors), as a
-// two-stop gradient — a light face over a darker edge.
-const swatchOf = (m: Material) => {
-  const c = materialColors(m).light
-  return `linear-gradient(${c}, color-mix(in srgb, ${c} 78%, black))`
-}
 
 /** A length without its unit and without trailing zeros: 100, 3.5, 0.25. */
 const num = (mm: number, u: 'mm' | 'in') => String(Number(lenValue(mm, u, 2)))
-
-function StockCard() {
-  const wp = useWorkpieceStore()
-  useMaterialLibrary()
-  const u = wp.units
-  const size = `${num(wp.widthMM, u)} × ${num(wp.heightMM, u)} × ${num(wp.thicknessMM, u)} ${u === 'in' ? 'in' : 'mm'}`
-  return (
-    <div className="px-3 pt-3 pb-2" {...helpAttr('setup')}>
-      <button type="button" onClick={() => useUIStore.getState().setSetupPanel('stock')}
-        title="The stock: size, origin and material"
-        className="w-full flex items-center gap-2.5 p-2.5 rounded-lg bg-raised border border-subtle hover:border-default text-left">
-        <span className="w-7 h-7 rounded-[5px] flex-shrink-0" style={{ background: swatchOf(wp.material) }} />
-        <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-          <span className="text-body font-semibold text-primary truncate">{materialInfo(wp.material).label} · {size}</span>
-          <span className="text-section font-normal tracking-normal text-tertiary truncate">
-            Origin {ORIGIN_LABEL[wp.origin]} · Z0 {wp.zOrigin === 'top' ? 'top' : 'bottom'}
-          </span>
-        </span>
-        <SlidersHorizontal size={16} className="text-icon flex-shrink-0" />
-      </button>
-    </div>
-  )
-}
-
-// THE JOB under the stock: how this project is cut (issue #7) — safe height, Auto Feeds and
-// how the parts are held. One line, as the stock card above it is the bigger thing.
-function JobCard() {
-  const wp = useWorkpieceStore()
-  const tabbed = useTabStore((s) => s.tabs.length > 0)
-  const held = [tabbed && 'tabs', wp.bridges && 'strips', wp.doubleSided && 'two-sided', wp.tiling && 'tiled'].filter(Boolean).join(', ')
-  return (
-    <div className="px-3 pb-2" {...helpAttr('job')}>
-      <button type="button" onClick={openJob} title="The job: safe height, Auto Feeds and hold-down"
-        className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg bg-raised border border-subtle hover:border-default text-left">
-        <ClipboardList size={16} className="text-icon flex-shrink-0" />
-        <span className="flex-1 min-w-0 text-label text-secondary truncate">
-          <span className="text-primary font-semibold">Job</span>
-          {' · '}Safe Z {num(wp.safeHeightMM, wp.units)} {wp.units === 'in' ? 'in' : 'mm'}
-          {' · '}Auto Feeds {wp.autoFeedEnabled ? 'on' : 'off'}
-          {held && <>{' · '}{held}</>}
-        </span>
-        <SlidersHorizontal size={14} className="text-icon flex-shrink-0" />
-      </button>
-    </div>
-  )
-}
 
 // Objects that are not one path of their own — a job, a nest, a clock, a chain of
 // constraints — keep a row: their chip's click and × as on the strip they replace.
@@ -248,7 +185,7 @@ function Program() {
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 px-3 pt-1 pb-3">
         {operations.length === 0
-          ? <p className="text-label text-tertiary px-1 pt-1">No toolpaths yet. Select an object and choose Add toolpath, in the tool rail or the bar under it.</p>
+          ? <p className="text-label text-tertiary px-1 pt-1">No toolpaths yet. Select an object and pick a toolpath in the tool panel, or Add toolpath in the bar under it.</p>
           : bands}
       </div>
     </>
@@ -286,22 +223,8 @@ function PreflightLine() {
 }
 
 export default function LeftPanel() {
-  const setup = useUIStore((s) => s.setupPanel)
-  // Stock and Job open here, in place of the panel, from their cards at its top: where they
-  // were clicked, with the way back in their header. The machine profile is a sheet.
-  if (setup) return (
-    <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0"
-      aria-label={setup === 'stock' ? 'Stock' : 'Job'} {...helpAttr(setup === 'stock' ? 'setup' : 'job')}>
-      <PanelHeader title={setup === 'stock' ? 'Stock' : 'Job'}
-        subtitle={setup === 'stock' ? 'Size, origin and material' : 'How this project is cut'}
-        onClose={() => useUIStore.getState().setSetupPanel(null)} />
-      <div className="flex-1 overflow-y-auto">{setup === 'stock' ? <StockSettings /> : <JobSettings />}</div>
-    </aside>
-  )
   return (
     <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0" aria-label="Stock, objects and program">
-      <StockCard />
-      <JobCard />
       <Objects />
       <Program />
       <PreflightLine />

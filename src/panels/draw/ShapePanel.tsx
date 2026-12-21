@@ -57,7 +57,7 @@ const SHAPES: { type: ShapeType; label: string; icon: React.ReactNode }[] = [
   { type: 'bowtie',   label: 'Bowtie',  icon: <BowtieIcon size={ICON.md} /> },
 ]
 
-const SHAPE_META: Record<string, { label: string; icon: React.ReactNode }> = Object.fromEntries(
+export const SHAPE_META: Record<string, { label: string; icon: React.ReactNode }> = Object.fromEntries(
   SHAPES.map((s) => [s.type, { label: s.label, icon: s.icon }])
 )
 
@@ -829,11 +829,11 @@ export default function ShapePanel({ fill = false, palette = true }: { fill?: bo
   if (fill) {
     return (
       <div className="flex flex-col flex-1 overflow-hidden" {...helpAttr('shape')}>
-        <PanelHeader title={picker === 'parts' ? 'Parts' : 'Shapes'}
+        <PanelHeader title={picker === 'parts' ? 'Parts' : picker === 'all' ? 'Shapes and parts' : 'Shapes'}
           subtitle="Pick one, then draw it on the canvas"
           onClose={() => { setShapesPanelOpen(false); if (isShapeTool) setActiveTool('select') }} />
         <PickerGrid>
-          {SHAPES.filter(({ type }) => PART_TYPES.has(type) === (picker === 'parts')).map(({ type, label, icon }) => (
+          {SHAPES.filter(({ type }) => picker === 'all' ? !PART_TYPES.has(type) : PART_TYPES.has(type) === (picker === 'parts')).map(({ type, label, icon }) => (
             <PickerTile
               key={type}
               onClick={() => {
@@ -849,7 +849,14 @@ export default function ShapePanel({ fill = false, palette = true }: { fill?: bo
               worked out from the beat, emitted as five INDEPENDENT shapes with
               a chip each. It lives here because this is where a user looks for
               the gear and the escapement it is built from. */}
-          {picker === 'parts' && <PickerTile
+          {/* Both halves at once (the tool panel's Shapes tile): the parts under their own head. */}
+          {picker === 'all' && <p className="col-span-3 text-section uppercase text-tertiary pt-2">Parts</p>}
+          {picker === 'all' && SHAPES.filter(({ type }) => PART_TYPES.has(type)).map(({ type, label, icon }) => (
+            <PickerTile key={type}
+              onClick={() => { setActiveTool(type); setLastShapeType(type); setShapesPanelOpen(false) }}
+              title={label} icon={icon} color={PATH_COLOR} label={label} active={activeTool === type} />
+          ))}
+          {picker !== 'shapes' && <PickerTile
             onClick={() => { setActiveTool('select'); setShapesPanelOpen(false); setClockPanelOpen(true) }}
             title="Clock — a whole going train from the beat"
             icon={<Clock />} color={PATH_COLOR} label="Clock"

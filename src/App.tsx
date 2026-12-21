@@ -3,7 +3,6 @@ import { preloadFonts, loadFont, SINGLE_LINE_FONT_FAMILY } from './shapes/textGe
 import TopBar from './components/TopBar'
 import { Sheet } from './ui'
 import LeftPanel from './design/LeftPanel'
-import ToolRail from './design/ToolRail'
 import Inspector from './design/Inspector'
 import SimulatePanel, { SimViewBar } from './design/SimulatePanel'
 import ToolpathsPanel from './panels/ToolpathsPanel'
@@ -85,10 +84,10 @@ function MainWorkspace() {
   )
 }
 
-// What sits LEFT of the main view in each step: in Design the tool rail and the inspector
-// beside it, so a tool is picked and filled in on the same side; in Toolpaths the inspector
+// What sits LEFT of the main view in each step: in Design the inspector, whose tool panel
+// holds every tool and whose forms open in its place; in Toolpaths the inspector
 // (the operation editor); in Simulate the G-code; on the Machine the card's files. The
-// inspector is the second child in both Design and Toolpaths, so it stays mounted — and an
+// inspector is the same child in both Design and Toolpaths, so it stays mounted — and an
 // open form stays open — across the step change.
 function LeftColumn() {
   const step = useUIStore((s) => s.step)
@@ -98,7 +97,6 @@ function LeftColumn() {
   if (step === 'simulate') return hasGcode ? <aside className={`w-[320px] ${column}`} aria-label="G-code"><GcodeViewer fill /></aside> : null
   return (
     <>
-      {step === 'design' && <ToolRail />}
       <Inspector />
     </>
   )

@@ -39,3 +39,34 @@ export const SimulateIcon = createLucideIcon('fk-simulate', [
 export const FlutingIcon = createLucideIcon('fk-fluting', [
   ['path', { d: 'M7 8A5 5 0 0 0 7 18C14 17.5 19 18.5 22 6C18.5 12.5 14 10 7 8Z', key: 'flute' }],
 ])
+
+// SETUP icons for the tool panel's Setup row (the Stock, Job and Machine profile tiles).
+
+// Stock: a board seen from above and in front — the top face, its thickness below, and a
+// dashed line of grain along the top (secondary, so dashed).
+export const StockIcon = createLucideIcon('fk-stock', [
+  ['path', { d: 'M12 5 2 10l10 5 10-5Z', key: 'top' }],
+  ['path', { d: 'M2 10v4l10 5 10-5v-4', key: 'sides' }],
+  ['path', { d: 'M12 15v4', key: 'edge' }],
+  ['path', { d: 'M8 9l7 3.5', strokeDasharray: '2 2', key: 'grain' }],
+])
+
+// Job: a clipboard holding the job's one picture — the safe height (dashed) above the stock
+// top, and the lift between them.
+export const JobIcon = createLucideIcon('fk-job', [
+  ['rect', { x: '4', y: '4', width: '16', height: '18', rx: '2', key: 'board' }],
+  ['rect', { x: '8', y: '2', width: '8', height: '4', rx: '1', key: 'clip' }],
+  ['path', { d: 'M8 10h8', strokeDasharray: '2 2', key: 'safe' }],
+  ['path', { d: 'M8 18h8', key: 'stock' }],
+  ['path', { d: 'M12 16v-3', key: 'lift' }],
+])
+
+// Machine: a gantry router — two uprights and a beam over the bed, the carriage on the beam
+// and its bit, over a board (dashed) on the bed.
+export const MachineIcon = createLucideIcon('fk-machine', [
+  ['path', { d: 'M2 21h20', key: 'bed' }],
+  ['path', { d: 'M4 21V7h16v14', key: 'gantry' }],
+  ['rect', { x: '9', y: '4', width: '6', height: '7', rx: '1', key: 'carriage' }],
+  ['path', { d: 'M12 11v4', key: 'bit' }],
+  ['path', { d: 'M8 18h8', strokeDasharray: '2 2', key: 'board' }],
+])
