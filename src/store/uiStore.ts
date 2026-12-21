@@ -118,6 +118,10 @@ interface UIState {
   hoverConstraintId: string | null
   shapeToolConfig: ShapeToolConfig
   lastShapeType: ShapeType
+  /** The tool list on the left (design/ToolRail) folded to its icons. Remembered. */
+  railCollapsed: boolean
+  /** The tool list's groups folded shut, by key. Remembered. */
+  railFolded: string[]
   pendingDrillPoints: { x: number; y: number }[]
   penNodes: PenNode[]
   penCurveType: PenCurveType
@@ -361,6 +365,8 @@ interface UIState {
   shapeFromCenter: boolean
   setShapeFromCenter: (v: boolean) => void
   setLastShapeType: (type: ShapeType) => void
+  setRailCollapsed: (collapsed: boolean) => void
+  toggleRailGroup: (key: string) => void
   addDrillPoint: (pt: { x: number; y: number }) => void
   setDrillPoints: (pts: { x: number; y: number }[]) => void
   clearDrillPoints: () => void
@@ -402,6 +408,9 @@ export const useUIStore = create<UIState>()(
   hoverConstraintId: null,
   shapeToolConfig: DEFAULT_SHAPE_CONFIG,
   lastShapeType: 'rectangle',
+  railCollapsed: false,
+  // Parts is the specialist half of drawing: folded until opened, so the list starts shorter.
+  railFolded: ['parts'],
   pendingDrillPoints: [],
   penNodes: [],
   penCurveType: 'catmull-rom',
@@ -571,6 +580,8 @@ export const useUIStore = create<UIState>()(
   shapeFromCenter: false,
   setShapeFromCenter: (v) => set({ shapeFromCenter: v }),
   setLastShapeType: (type) => set({ lastShapeType: type }),
+  setRailCollapsed: (railCollapsed) => set({ railCollapsed }),
+  toggleRailGroup: (key) => set((s) => ({ railFolded: s.railFolded.includes(key) ? s.railFolded.filter((k) => k !== key) : [...s.railFolded, key] })),
   addDrillPoint: (pt) => set((s) => ({ pendingDrillPoints: [...s.pendingDrillPoints, pt] })),
   setDrillPoints: (pts) => set({ pendingDrillPoints: pts }),
   clearDrillPoints: () => set({ pendingDrillPoints: [] }),
@@ -599,7 +610,7 @@ export const useUIStore = create<UIState>()(
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railFolded: s.railFolded, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
     }
   )
 )

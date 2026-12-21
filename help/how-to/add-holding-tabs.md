@@ -3,7 +3,7 @@
 Tabs are small bridges of wood that keep a part from flying loose on the last pass.
 
 1. Select the outline you'll cut out.
-2. In the tool rail, click **Hold-down**, then **Tabs**.
+2. In the tool list, under **Hold-down**, click **Tabs**.
 3. Set:
 
    | Field | Typical |

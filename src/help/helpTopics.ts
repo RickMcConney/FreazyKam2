@@ -37,7 +37,7 @@ export const HELP_TOPICS = {
   'machine-tab': 'help/reference/machine-tab.md',
 
   // ── Sidebar ────────────────────────────────────────────────────────────────
-  'draw-tab': 'help/reference/screen.md#tool-rail',
+  'draw-tab': 'help/reference/screen.md#tool-list',
   'paths-tab': 'help/reference/screen.md#program',
   'paths-list': 'docs/02-canvas.md#the-paths-list',
   'toolpaths-list': 'help/how-to/change-the-cut-order.md',

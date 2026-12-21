@@ -1,6 +1,6 @@
 # Round, chamfer or dogbone corners (Corners)
 
-Change the corners of a shape. **Corners** is under **Paths** on the tool rail (E).
+Change the corners of a shape. **Corners** is under **Path tools** in the tool list (E).
 
 1. Select one shape.
 2. Click **Corners**.

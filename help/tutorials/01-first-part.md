@@ -9,7 +9,7 @@ fly loose. It takes about 10 minutes.
 > **Stuck?** The finished project is [`01-circles.fkam`](../../docs/01-circles.fkam).
 > Open it from the **File** menu to compare.
 
-![The app on opening: the tool rail on the left, the stock on the canvas, the stock card, Objects and Program on the right](../../docs/images/01-empty.png)
+![The app on opening: the tool list on the left, the stock on the canvas, the stock card, Objects and Program on the right](../../docs/images/01-empty.png)
 
 ---
 
@@ -32,13 +32,13 @@ fly loose. It takes about 10 minutes.
 
 ## 2. Draw two circles
 
-1. Click **Shapes** in the tool rail, then **Circle**.
+1. In the tool list on the left, click **Circle** under **Shapes**.
 2. Set **Diameter** to `100`.
 3. Click in the middle of the stock. The circle is placed centred where you click, and its
    **Properties** open on the left.
 4. Click on **the same spot** again. A second circle is placed on top of the first.
 5. In **Properties**, change its **Ø** to `80`.
-6. Click **Select** at the top of the tool rail to stop drawing circles.
+6. Click **Select** at the top of the tool list to stop drawing circles.
 
 You now have two circles, one inside the other. Check both read **CX** `75` and **CY**
 `75` in **Properties**; type them if not.
@@ -50,7 +50,7 @@ You now have two circles, one inside the other. Check both read **CX** `75` and 
 ## 3. Pocket the recess
 
 1. Click the **inner circle**.
-2. Click **Add toolpath** (in the bar under the selection, or **Toolpath** in the tool rail),
+2. Click **Add toolpath** (in the bar under the selection, or the **Toolpaths** group in the tool list),
    then **Pocket**.
 3. Set:
 
@@ -72,7 +72,7 @@ The pocket appears under **Program** on the right, with its run time.
 ## 4. Add tabs
 
 1. Click the **outer circle**.
-2. In the tool rail, click **Hold**, then **Tabs**.
+2. In the tool list, under **Hold-down**, click **Tabs**.
 3. Set **Count** `4`, **Length** `8`, **Height** `2`.
 4. Click **Apply Tabs**.
 5. Click **×**.

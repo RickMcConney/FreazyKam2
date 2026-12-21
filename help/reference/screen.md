@@ -5,7 +5,7 @@
 | Area | Where | Holds |
 |---|---|---|
 | **Top bar** | Top | File and Workshop menus, the project name, the three steps, Undo, Redo, **Search** (Ctrl+K), mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
-| **Tool rail** | Far left | The drawing, path, toolpath and hold-down tools, and **Import**. Shapes, Parts, Paths, Toolpath and Hold open their choices in a window beside the button |
+| **Tool list** | Far left | Every tool, in groups: Draw, Shapes, Parts, Path tools, Toolpaths, Hold-down, Canvas. Folds to its icons |
 | **Canvas** | Middle | Your drawing and toolpaths; a card top left with a drawing tool's settings (the next shape, the next text, the pen's curve) or, when something is selected, its **Properties** (fold it with its chevron, close it with × or Esc); a right click opens a menu for the part under the pointer or for the canvas (rows in Objects and Program have one too); with the **Program** open, a **View** button in the bar top left (which operations, rapids, tool width, direction) and the cut order as a slim strip along the bottom |
 | **Right panel** | Right | The **Stock** and **Job** cards, **Objects** and the **Program** (each folding by its header). A form, Constrain, the clock, Stock or Job opens in its place, with the way back in its header |
 | **Status bar** | Very bottom | Mode, cursor position, grid, machine |
@@ -33,21 +33,21 @@
 | **Simulate** | [The job played back](../how-to/simulate-a-job.md), in **2D** or **3D**, with the G-code alongside |
 | **Machine** | [Driving a FluidNC machine](machine-tab.md) |
 
-## Tool rail
+## Tool list
 
-| Button | Opens |
+Every tool, under each other in groups, an icon and its name on each row. Click a group's
+name to fold it shut. The button at the top folds the whole list to its icons, with the name
+on hover; the app remembers both. **Import** is in the **File** menu.
+
+| Group | Tools |
 |---|---|
-| **Select** | Back to selecting; also stops a drawing tool |
-| **Pen** | [Draw with the pen](../how-to/draw-with-the-pen.md) |
-| **Text** | [Add text](../how-to/add-text.md) |
-| **Shapes** | Rect · Round · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield · Spiro · Maze |
-| **Parts** | Board · Gear · Cam · Ratchet · Escape · Pend · Track · Box · Finger · Dovetail · Bowtie · Clock |
-| **Paths** | Path tools: Boolean · Weld · Offset · Pattern · Nest · Corners · Along · Trace · Duplicate |
-| **Toolpath** | Add toolpath: Profile · Pocket · Drill · V-Carve · Surface · Inlay · Trochoidal · Photo · 3D Profile · Fluting |
-| **Hold** | Hold-down: Tabs · Strips · Two-Sided · Tiling |
-| **Measure** | [Measure a distance](../how-to/measure-a-distance.md) (M) |
-| **Constrain** | [Keep a part a set distance from another](../how-to/use-constraints.md) (C) |
-| **Import** | [Import a drawing or model](../how-to/import-a-file.md) |
+| **Draw** | **Select** (back to selecting; also stops a drawing tool) · [Pen](../how-to/draw-with-the-pen.md) · [Text](../how-to/add-text.md) |
+| **Shapes** | Rectangle · Rounded rectangle · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield · Spirograph · Maze |
+| **Parts** | Board · Gear · Cam · Ratchet · Escapement · Pendulum · Track · Box · Finger joint · Dovetail · Bowtie · Clock |
+| **Path tools** | Boolean · Weld · Offset · Pattern · Nest · Corners · Along Path · Trace · Duplicate |
+| **Toolpaths** | Profile · Pocket · Drill · V-Carve · Surface · Inlay · Trochoidal · Photo V-Carve · 3D Profile · Fluting |
+| **Hold-down** | Tabs · Holding Strips · Double-Sided · Tiling |
+| **Canvas** | [Measure](../how-to/measure-a-distance.md) (M) · [Constrain](../how-to/use-constraints.md) (C) |
 
 With something selected, a bar under it offers the same **Add toolpath** and **Path tools**,
 and **Duplicate**.

@@ -2,7 +2,7 @@
 
 Turn a logo, clip art or a cartoon (PNG or JPEG) into paths you can cut.
 
-1. Import the picture with **Import** in the toolbar.
+1. Import the picture with **File › Import file…**.
 2. Select it, then click **Trace Image** in the Properties panel, or **Trace** under
    **Path Tools** in the Draw tab.
 3. Under **Trace**, pick **Dark Areas** (ink on a light background) or **Light Areas**.

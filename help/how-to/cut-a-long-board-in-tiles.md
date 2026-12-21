@@ -4,7 +4,7 @@ Cut it in tiles, sliding the board along onto two dowel pins between them.
 
 1. In the **Stock** panel (click the stock card), set the stock to the board's **real** size.
 2. Draw the parts and make their toolpaths as if your machine were big enough.
-3. In the tool rail, click **Hold-down**, then **Tiling**.
+3. In the tool list, under **Hold-down**, click **Tiling**.
 4. Under **Pick the Slide Axis to Start**, click **Along X** or **Along Y** — the way the
    board will slide.
 5. Check **Machine Travel** in the form. The board is split into the fewest tiles that fit.

@@ -1,8 +1,8 @@
 # Hold parts down
 
 **Hold-down** is everything about how the job stays put while it is cut: tabs, holding
-strips, and the double-sided and tiled jobs. Click **Hold-down** in the tool rail, just
-under **Toolpath**.
+strips, and the double-sided and tiled jobs. It is a group in the tool list on the left,
+under **Toolpaths**.
 
 | Tile | Use it for |
 |---|---|

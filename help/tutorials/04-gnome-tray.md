@@ -57,7 +57,7 @@ This tutorial assumes you know where things are.
 
 ## 2. Import the gnome
 
-1. Click **Import** at the bottom of the tool rail and pick `nome_gnome_500k.stl`.
+1. Click **File › Import file…** and pick `nome_gnome_500k.stl`.
 2. The model appears on the canvas as a shaded relief, with its box round it. The
    **Properties** panel opens on the left.
 3. Type:
@@ -110,7 +110,7 @@ their own, `nome_tray_pockets`.
 
 1. Under **Objects**, click the **`nome_tray_pockets`** folder. All five pockets are
    selected. (The arrow beside it opens the folder, if you want to see them listed.)
-2. Click **Add toolpath** (in the bar under the selection, or **Toolpath** in the tool rail),
+2. Click **Add toolpath** (in the bar under the selection, or the **Toolpaths** group in the tool list),
    then **Pocket**.
 3. Set:
 
@@ -191,7 +191,7 @@ mill does much more cleanly than a ball nose can.
 ## 6. Add tabs
 
 1. Click the **outline** of the tray.
-2. In the tool rail, click **Hold**, then **Tabs**.
+2. In the tool list, under **Hold-down**, click **Tabs**.
 3. Set **Count** `4`, **Length** `10`, **Height** `5`.
 4. Click **Apply Tabs**.
 5. Drag the tabs along the outline onto smooth stretches: round the top, down the right-hand

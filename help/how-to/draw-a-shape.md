@@ -1,8 +1,8 @@
 # Draw a shape
 
-1. Click **Shapes** in the tool rail (or **Parts** for gears, joints, the clock and the
-   other working parts).
-2. Click a shape.
+1. In the tool list on the left, click a shape under **Shapes** (or under **Parts** for
+   gears, joints, the clock and the other working parts).
+2. Draw it on the canvas.
 3. Type its size in the fields that appear.
 4. **Click** the canvas to place it at that size, centred where you click, or **drag** to
    size it by eye.

@@ -31,7 +31,8 @@ import { BoxFields, FingerJointFields, DovetailFields, BowtieFields } from './Jo
 
 const LS_TEXT_KEY = 'kam:textConfig'
 
-const SHAPES: { type: ShapeType; label: string; icon: React.ReactNode }[] = [
+/** Every shape and part tool, in picker order: also the tool list (design/ToolRail). */
+export const SHAPES: { type: ShapeType; label: string; icon: React.ReactNode }[] = [
   { type: 'rectangle', label: 'Rect',    icon: <Square size={ICON.md} /> },
   { type: 'roundrect',   label: 'Round',   icon: <Squircle size={ICON.md} /> },
   { type: 'inroundrect', label: 'Sign',    icon: <SignIcon size={ICON.md} /> },
@@ -747,7 +748,7 @@ function FromCentreCheck({ checked, onChange }: { checked: boolean; onChange: (v
 // ─── Main ShapePanel ──────────────────────────────────────────────────────────
 
 // The parametric parts the rail's Parts button opens; the Shapes button (S) opens the rest.
-const PART_TYPES = new Set(['board', 'gear', 'cam', 'ratchet', 'escapement', 'pendulum', 'track', 'box', 'fingerjoint', 'dovetail', 'bowtie'])
+export const PART_TYPES = new Set(['board', 'gear', 'cam', 'ratchet', 'escapement', 'pendulum', 'track', 'box', 'fingerjoint', 'dovetail', 'bowtie'])
 
 /**
  * Does the drawing tool's card show the NEXT shape's defaults? Not while a shape of the

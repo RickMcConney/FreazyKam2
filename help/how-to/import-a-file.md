@@ -1,6 +1,6 @@
 # Import a drawing or model
 
-1. Click **Import File** in the toolbar, or drag the file onto the canvas.
+1. Click **File › Import file…**, or drag the file onto the canvas.
 2. Pick the file.
 
 | File | Comes in as |

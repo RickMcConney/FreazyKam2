@@ -1,91 +1,220 @@
-// THE TOOL RAIL (01 Design › ToolRail): a 60 px column of tools, each with its name under its
-// icon, since an icon alone left testers guessing. Three kinds, in this order:
-//   drawing   — Select, Pen, Text; Shapes and Parts open their picker in a flyout
-//   making    — Path tools, Add toolpath and Hold-down, each a picker in a flyout, as
-//               Shapes is — in job order: edit the geometry, cut it, hold it
-//   canvas    — Measure, Constrain
-// and Import at the foot. A button that opens a picker opens it in a flyout beside itself, over
-// the canvas (RailFlyout); what is picked there is filled in in the panel on the right.
-import { useRef } from 'react'
-import { ADD_TOOLPATHS, HOLD_DOWN_FORMS, PATH_TOOL_LIST } from './AddToolpaths'
-import { useUIStore, openShapes, type PickerPanel } from '../store/uiStore'
-import { RAIL_ICONS, type IconComponent } from '../icons/registry'
-import { importFile } from '../io/importFile'
+// THE TOOL LIST (01 Design, left): every tool under each other, in groups, an icon and its
+// name on each row, so nothing has to be remembered behind a button:
+//   Draw        — Select, Pen, Text
+//   Shapes      — each shape tool
+//   Parts       — each parametric part, and the clock
+//   Path tools  — the edits that make or change paths (Boolean, Offset, Corners…)
+//   Toolpaths   — each CAM operation
+//   Hold-down   — tabs, holding strips, double-sided, tiling
+//   Canvas      — Measure, Constrain
+// A group folds shut from its header. The whole list folds to its icons, with the name on
+// hover, to give the canvas the room. Both are remembered (uiStore railCollapsed, railFolded).
+//
+// A row arms its tool or opens its form in the panel on the right. What else opens a picker —
+// the shortcuts, the canvas menu, the selection bar's Add toolpath — still opens it in a
+// flyout (RailFlyout), now beside its group here (data-rail). Import is in the File menu.
+import { useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight, Clock, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { HOLD_DOWN_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
+import { openHoldDown, type HoldDownForm } from './openHoldDown'
+import { useUIStore, openForm } from '../store/uiStore'
+import { usePathsStore } from '../store/pathsStore'
+import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, RAIL_ICONS, type IconComponent } from '../icons/registry'
+import { SHAPES, PART_TYPES } from '../panels/draw/ShapePanel'
+import { opColor } from '../colors'
 import { withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { cx } from '../ui'
 import RailFlyout, { type FlyoutKind } from './RailFlyout'
 
-const SHAPE_TOOLS = new Set(['select', 'pen', 'text', 'constrain', 'measure', 'stamp', 'region', 'drill'])
-const CAM_FORMS = new Set(ADD_TOOLPATHS.map(([t]) => t))
-const PATH_FORMS = new Set(PATH_TOOL_LIST.map((e) => e.id))
-const HOLD_FORMS = new Set(HOLD_DOWN_FORMS)
-
-function RailButton({ name, title, Icon, active, onClick, help, rail }: {
-  name: string; title: string; Icon: IconComponent; active?: boolean; onClick: () => void; help?: HelpTopic
-  /** The flyout this button opens: it is placed beside the button with this name. */
-  rail?: FlyoutKind
-}) {
-  return (
-    <button type="button" title={title} aria-label={title} aria-pressed={active} onClick={onClick} data-rail={rail}
-      {...(help ? helpAttr(help) : {})}
-      className={cx('w-[52px] h-[46px] flex-shrink-0 flex flex-col items-center justify-center gap-[3px] rounded-md transition-colors',
-        active ? 'bg-hover text-primary' : 'text-icon hover:text-primary hover:bg-hover')}>
-      <Icon size={18} />
-      <span className={cx('text-[10px] leading-[12px] truncate max-w-full px-0.5', active ? 'text-primary font-semibold' : 'text-secondary')}>{name}</span>
-    </button>
-  )
+// The pickers' tiles have room for a word; a row has room for the name.
+const SHAPE_NAME: Record<string, string> = {
+  rectangle: 'Rectangle', roundrect: 'Rounded rectangle', inroundrect: 'Sign', spirograph: 'Spirograph',
+  escapement: 'Escapement', pendulum: 'Pendulum', fingerjoint: 'Finger joint',
 }
 
-const Sep = () => <span className="w-8 h-px bg-default my-1 flex-shrink-0" />
+type Row = {
+  key: string
+  name: string
+  /** The tooltip in the full list: what it does, its shortcut, or why it does not fit the selection. */
+  title: string
+  icon: ReactNode
+  color?: string
+  active: boolean
+  /** Cannot work on the selection now: dimmed, but still opens (its form says the rest). */
+  dimmed?: boolean
+  help?: HelpTopic
+  onClick: () => void
+}
 
-export default function ToolRail() {
+type Group = { key: string; label: string; Icon: IconComponent; flyout?: FlyoutKind; rows: Row[] }
+
+/** Put the pickers' flyout away: a row does what the flyout's tile would. */
+function closeFlyouts() {
+  const ui = useUIStore.getState()
+  if (ui.shapesPanelOpen) ui.setShapesPanelOpen(false)
+  if (ui.pickerPanel) ui.setPickerPanel(null)
+}
+
+function useGroups(): Group[] {
   const activeTool = useUIStore((s) => s.activeTool)
-  const shapesOpen = useUIStore((s) => s.shapesPanelOpen)
-  const shapesPicker = useUIStore((s) => s.shapesPicker)
   const clockOpen = useUIStore((s) => s.clockPanelOpen)
   const form = useUIStore((s) => s.openFormId)
-  const picker = useUIStore((s) => s.pickerPanel)
+  const formActive = useUIStore((s) => s.machineFormActive)
   const nodeEdit = useUIStore((s) => s.nodeEditPathId)
-  const importRef = useRef<HTMLInputElement>(null)
+  const shapesOpen = useUIStore((s) => s.shapesPanelOpen)
+  const picker = useUIStore((s) => s.pickerPanel)
+  const paths = usePathsStore((s) => s.paths)
+  const selectedIds = usePathsStore((s) => s.selectedIds)
+  const sel = paths.filter((p) => selectedIds.includes(p.id))
   const ui = () => useUIStore.getState()
+  const openForm_ = formActive ? form : null
+
   const toggle = (tool: 'pen' | 'text' | 'measure' | 'constrain') => {
+    closeFlyouts()
     const s = ui()
     s.pickTool(s.activeTool === tool ? 'select' : tool)
   }
-  const shapeTool = !SHAPE_TOOLS.has(activeTool)
-  const togglePicker = (p: PickerPanel) => ui().setPickerPanel(picker === p ? null : p)
+  const tool = (key: 'pen' | 'text' | 'measure' | 'constrain', name: string, title: string, help?: HelpTopic): Row => {
+    const Icon = RAIL_ICONS[key]
+    return { key, name, title: withShortcut(title, key), icon: <Icon size={16} />, active: activeTool === key, help, onClick: () => toggle(key) }
+  }
+  const shape = ({ type, label, icon }: (typeof SHAPES)[number]): Row => ({
+    key: type, name: SHAPE_NAME[type] ?? label, title: `${SHAPE_NAME[type] ?? label} — click, then draw it on the canvas`,
+    icon, active: activeTool === type, help: 'shape',
+    onClick: () => {
+      closeFlyouts()
+      const s = ui()
+      if (s.activeTool === type) { s.setActiveTool('select'); return }
+      s.setClockPanelOpen(false)
+      s.setActiveTool(type)
+      s.setLastShapeType(type)
+    },
+  })
+  const entry = (e: Entry, Icon: IconComponent, open: () => void, color?: string): Row => {
+    const reason = unfitReason(e.id, sel, paths)
+    return {
+      key: e.id, name: e.label, title: reason ? `${e.label}: ${reason}` : `${e.label}: ${e.desc}`,
+      icon: <Icon size={16} />, color, active: openForm_ === e.id, dimmed: !!reason, help: e.help,
+      onClick: () => { closeFlyouts(); open() },
+    }
+  }
+
+  const SelectIcon = RAIL_ICONS.select
+  return [
+    { key: 'draw', label: 'Draw', Icon: RAIL_ICONS.pen, rows: [
+      { key: 'select', name: 'Select', title: withShortcut('Select', 'select'), icon: <SelectIcon size={16} />,
+        active: activeTool === 'select' && !nodeEdit && !openForm_ && !shapesOpen && !clockOpen && !picker,
+        onClick: () => { closeFlyouts(); ui().pickTool('select') } },
+      tool('pen', 'Pen', 'Pen — click to add points, drag for curves', 'pen'),
+      tool('text', 'Text', 'Text', 'text'),
+    ] },
+    { key: 'shapes', label: 'Shapes', Icon: RAIL_ICONS.shapes, flyout: 'shapes',
+      rows: SHAPES.filter((s) => !PART_TYPES.has(s.type)).map(shape) },
+    { key: 'parts', label: 'Parts', Icon: RAIL_ICONS.parts, flyout: 'parts', rows: [
+      ...SHAPES.filter((s) => PART_TYPES.has(s.type)).map(shape),
+      // Not a shape tool: a clock is a whole going train, worked out in its own panel.
+      { key: 'clock', name: 'Clock', title: 'Clock — a whole going train from the beat', icon: <Clock size={16} />,
+        active: clockOpen, onClick: () => { closeFlyouts(); ui().setActiveTool('select'); ui().setClockPanelOpen(true) } },
+    ] },
+    { key: 'pathtools', label: 'Path tools', Icon: RAIL_ICONS.pathtools, flyout: 'pathtools',
+      rows: PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], () => openForm(e.id))) },
+    { key: 'toolpaths', label: 'Toolpaths', Icon: RAIL_ICONS.toolpath, flyout: 'toolpaths',
+      rows: TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], () => openForm(e.id), opColor({ type: e.id }))) },
+    { key: 'holddown', label: 'Hold-down', Icon: RAIL_ICONS.holddown, flyout: 'holddown',
+      rows: HOLD_DOWN_LIST.map((e) => {
+        const r = entry(e, HOLD_DOWN_ICONS[e.id], () => openHoldDown(e.id as HoldDownForm))
+        // Holding strips are the Tabs form on its strips kind: lit with Tabs, not on their own.
+        return e.id === 'bridges' ? { ...r, active: false } : r
+      }) },
+    { key: 'canvas', label: 'Canvas', Icon: RAIL_ICONS.measure, rows: [
+      tool('measure', 'Measure', 'Measure — click two points', 'measure'),
+      tool('constrain', 'Constrain', 'Constrain — hold one part relative to another'),
+    ] },
+  ]
+}
+
+export default function ToolRail() {
+  const groups = useGroups()
+  const collapsed = useUIStore((s) => s.railCollapsed)
+  const folded = useUIStore((s) => s.railFolded)
+  const picker = useUIStore((s) => s.pickerPanel)
+  const shapesOpen = useUIStore((s) => s.shapesPanelOpen)
+  const shapesPicker = useUIStore((s) => s.shapesPicker)
+  const flyout: FlyoutKind | null = picker ?? (shapesOpen ? shapesPicker : null)
+  // The name beside a row while the list is folded to its icons. Fixed, so the list's
+  // scrolling does not clip it.
+  const [tip, setTip] = useState<{ text: string; left: number; top: number } | null>(null)
+  const showTip = (text: string) => (e: React.MouseEvent<HTMLElement>) => {
+    if (!collapsed) return
+    const r = e.currentTarget.getBoundingClientRect()
+    setTip({ text, left: r.right + 8, top: r.top + r.height / 2 })
+  }
+  const hideTip = () => setTip(null)
+  const ui = () => useUIStore.getState()
 
   return (
     <>
-    <RailFlyout />
-    <nav className="w-[60px] flex-shrink-0 flex flex-col items-center gap-0.5 py-1.5 bg-panel border-r border-subtle overflow-y-auto" aria-label="Tools">
-      <RailButton name="Select" title={withShortcut('Select', 'select')} Icon={RAIL_ICONS.select}
-        active={activeTool === 'select' && !nodeEdit && !form && !shapesOpen && !clockOpen && !picker}
-        onClick={() => ui().pickTool('select')} />
-      <RailButton name="Pen" title={withShortcut('Pen — click to add points, drag for curves', 'pen')} Icon={RAIL_ICONS.pen} active={activeTool === 'pen'} onClick={() => toggle('pen')} help="pen" />
-      <RailButton name="Text" title={withShortcut('Text', 'text')} Icon={RAIL_ICONS.text} active={activeTool === 'text'} onClick={() => toggle('text')} help="text" />
-      <RailButton name="Shapes" title={withShortcut('Shapes — rectangles, circles, stars…', 'shapes')} Icon={RAIL_ICONS.shapes} help="shape" rail="shapes"
-        active={(shapesOpen && shapesPicker === 'shapes') || (shapeTool && !shapesOpen)} onClick={() => openShapes('shapes')} />
-      <RailButton name="Parts" title="Parametric parts — gears, boxes, joints, a clock" Icon={RAIL_ICONS.parts} help="shape" rail="parts"
-        active={(shapesOpen && shapesPicker === 'parts') || clockOpen} onClick={() => openShapes('parts')} />
-      <Sep />
-      {/* Each lit while its picker is open or one of its forms is. */}
-      <RailButton name="Paths" title={withShortcut('Path tools — boolean, offset, corners…', 'path-tools')} Icon={RAIL_ICONS.pathtools} rail="pathtools"
-        active={picker === 'pathtools' || PATH_FORMS.has(form ?? '')} onClick={() => togglePicker('pathtools')} />
-      <RailButton name="Toolpath" title={withShortcut('Add toolpath — profile, pocket, drill, V-carve…', 'add-toolpath')} Icon={RAIL_ICONS.toolpath} help="toolpaths-list" rail="toolpaths"
-        active={picker === 'toolpaths' || CAM_FORMS.has(form ?? '')} onClick={() => togglePicker('toolpaths')} />
-      <RailButton name="Hold" title="Hold-down — tabs, holding strips, double-sided, tiling" Icon={RAIL_ICONS.holddown} help="holddown" rail="holddown"
-        active={picker === 'holddown' || HOLD_FORMS.has(form ?? '')} onClick={() => togglePicker('holddown')} />
-      <Sep />
-      <RailButton name="Measure" title={withShortcut('Measure — click two points', 'measure')} Icon={RAIL_ICONS.measure} active={activeTool === 'measure'} onClick={() => toggle('measure')} help="measure" />
-      <RailButton name="Constrain" title={withShortcut('Constrain — hold one part relative to another', 'constrain')} Icon={RAIL_ICONS.constrain} active={activeTool === 'constrain'} onClick={() => toggle('constrain')} />
-      <div className="flex-1" />
-      <input ref={importRef} type="file" aria-hidden="true" tabIndex={-1} className="hidden"
-        accept=".svg,.dxf,.stl,.png,.jpg,.jpeg,.webp,.gcode,.nc,.ngc,.tap"
-        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importFile(f) }} />
-      <RailButton name="Import" title="Import — SVG, DXF, STL, image or G-code" Icon={RAIL_ICONS.import} onClick={() => importRef.current?.click()} help="import" />
-    </nav>
+      <RailFlyout />
+      <nav aria-label="Tools" onScroll={hideTip}
+        className={cx('flex-shrink-0 flex flex-col bg-panel border-r border-subtle overflow-y-auto overflow-x-hidden py-1.5',
+          collapsed ? 'w-[48px] items-center' : 'w-[184px] px-1.5')}>
+        <button type="button" onClick={() => { hideTip(); ui().setRailCollapsed(!collapsed) }}
+          title={collapsed ? 'Show the tools\' names' : 'Fold the list to its icons'}
+          aria-label={collapsed ? 'Expand the tool list' : 'Collapse the tool list'}
+          className={cx('flex items-center h-7 rounded-md text-icon hover:text-primary hover:bg-hover flex-shrink-0 mb-1',
+            collapsed ? 'w-9 justify-center' : 'self-end w-7 justify-center')}>
+          {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+        </button>
+        {groups.map((g, gi) => {
+          const open = !folded.includes(g.key)
+          const lit = !!g.flyout && flyout === g.flyout
+          return (
+            <div key={g.key} className={cx('flex flex-col flex-shrink-0', collapsed ? 'items-center w-full' : '', gi > 0 && 'mt-1')}>
+              {collapsed ? (
+                // Folded to icons: a line between groups; a group folded shut is its own icon,
+                // which opens it.
+                open
+                  ? <span data-rail={g.flyout} className="w-6 h-px bg-default my-1.5" />
+                  : <button type="button" data-rail={g.flyout} aria-label={`Show ${g.label}`} onClick={() => ui().toggleRailGroup(g.key)}
+                      onMouseEnter={showTip(g.label)} onMouseLeave={hideTip}
+                      className={cx('w-9 h-8 flex items-center justify-center rounded-md text-icon hover:text-primary hover:bg-hover', lit && 'bg-hover text-primary')}>
+                      <g.Icon size={16} />
+                    </button>
+              ) : (
+                <button type="button" data-rail={g.flyout} onClick={() => ui().toggleRailGroup(g.key)}
+                  aria-expanded={open} title={open ? `Fold ${g.label}` : `Show ${g.label}`}
+                  className={cx('flex items-center gap-1 h-6 px-1 rounded text-section uppercase text-tertiary hover:text-primary', lit && 'text-primary')}>
+                  {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                  <span className="truncate">{g.label}</span>
+                </button>
+              )}
+              {open && g.rows.map((r) => (
+                <button key={r.key} type="button" onClick={() => { hideTip(); r.onClick() }}
+                  aria-label={r.name} aria-pressed={r.active} title={collapsed ? undefined : r.title}
+                  onMouseEnter={showTip(r.name)} onMouseLeave={hideTip}
+                  {...(r.help ? helpAttr(r.help) : {})}
+                  className={cx('flex items-center flex-shrink-0 rounded-md h-7 transition-colors',
+                    collapsed ? 'w-9 justify-center' : 'w-full gap-2.5 px-2 text-left',
+                    r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover',
+                    r.dimmed && !r.active && 'opacity-50')}>
+                  <span className={cx('w-4 h-4 flex items-center justify-center flex-shrink-0 [&>svg]:w-4 [&>svg]:h-4', !r.color && (r.active ? 'text-primary' : 'text-icon'))}
+                    style={r.color ? { color: r.color } : undefined}>
+                    {r.icon}
+                  </span>
+                  {!collapsed && <span className="truncate text-body">{r.name}</span>}
+                </button>
+              ))}
+            </div>
+          )
+        })}
+      </nav>
+      {tip && (
+        <div role="tooltip" className="fixed z-50 -translate-y-1/2 px-2 py-1 rounded-md bg-inverse text-on-inverse text-label whitespace-nowrap pointer-events-none shadow-md"
+          style={{ left: tip.left, top: tip.top }}>
+          {tip.text}
+        </div>
+      )}
     </>
   )
 }
