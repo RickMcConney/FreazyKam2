@@ -1,5 +1,6 @@
 // THE FLOATING BARS over the Design canvas (01 Design › Viewport): the canvas controls top
-// left, zoom top right, and at the bottom the selection bar.
+// left (with the Program open, its View button too), zoom top right, and at the bottom the
+// selection bar, with the Program's cut order under it.
 // They float on the canvas rather than sit in a toolbar so the drawing keeps the room.
 import { type ReactNode } from 'react'
 import { FileStack, Magnet, LayoutGrid, Lock, LockOpen, ChevronDown, Ellipsis, Route, Spline } from 'lucide-react'
@@ -17,7 +18,8 @@ import { Menu, cx } from '../ui'
 import { RULER_H, RULER_W } from '../canvas/types'
 import { PATH_TOOL_LIST, unfitReason } from './AddToolpaths'
 import { PATH_TOOL_ICONS } from '../icons/registry'
-import { CutOrderBar } from './ToolpathsBars'
+import { CutOrderBar, ToolpathViewButton } from './ToolpathsBars'
+import { useProgramShown } from './useProgramShown'
 
 /** A floating bar: raised, bordered, a soft shadow so it reads above the drawing. */
 export const floatCls = 'flex items-center gap-0.5 p-[3px] rounded-lg bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.35)]'
@@ -45,6 +47,7 @@ export function CanvasControls() {
   const { cells } = useActiveSheet()
   const grid = formatRulerLabel(minorStepMM(majorStepMM(scale, units), units), units, false) + (units === 'in' ? '"' : ' mm')
   const several = tiling ? true : cells.length > 1
+  const programShown = useProgramShown()
   const ui = () => useUIStore.getState()
   return (
     <div className={cx('absolute z-10', floatCls)} style={{ left: RULER_W + 12, top: RULER_H + 12 }}>
@@ -68,6 +71,7 @@ export function CanvasControls() {
           : 'Lock dragging — stop parts being dragged, resized or rotated by mistake', 'lock')}>
         {locked ? <Lock size={16} className="text-icon-strong" /> : <LockOpen size={16} className="text-icon" />}
       </BarButton>
+      {programShown && <><BarSep /><ToolpathViewButton /></>}
     </div>
   )
 }

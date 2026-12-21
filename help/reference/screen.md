@@ -7,7 +7,7 @@
 | **Top bar** | Top | File and Libraries menus, the project name, the three steps, Undo, Redo, mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
 | **Tool rail** | Far left | The drawing, path, toolpath and hold-down tools, and **Import** |
 | **Left panel** | Beside the rail | The selection's **Properties**, or the form of the tool you picked |
-| **Canvas** | Middle | Your drawing and toolpaths; with the **Program** open, the toolpath filters along the top and the cut order along the bottom |
+| **Canvas** | Middle | Your drawing and toolpaths; with the **Program** open, a **View** button in the bar top left (which operations, rapids, tool width, direction) and the cut order as a slim strip along the bottom |
 | **Right panel** | Right | The **Stock** card and **Job** line, **Objects** and the **Program**, each folding by its header |
 | **Status bar** | Very bottom | Mode, cursor position, grid, machine |
 

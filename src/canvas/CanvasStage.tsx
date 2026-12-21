@@ -61,7 +61,6 @@ import { useSelectionInfo } from './useSelectionInfo'
 import { useShapeDraw } from './useShapeDraw'
 import { useTouchInput } from './useTouchInput'
 import { CanvasControls, CanvasBottomBars } from '../design/CanvasBars'
-import { ToolpathFilters } from '../design/ToolpathsBars'
 import { useProgramShown } from '../design/useProgramShown'
 import { useTransformGestures } from './useTransformGestures'
 import { screenToCNC } from './viewport'
@@ -829,7 +828,6 @@ useNudge(gesture)
 
       {inDesign && <CanvasControls />}
       {inDesign && <CanvasBottomBars cutOrder={programShown} />}
-      {programShown && <ToolpathFilters />}
       <ZoomControls zoomBy={zoomBy} fitToWorkpiece={fitToWorkpiece} zoomToActualSize={zoomToActualSize} realPx={realPx} />
     </div>
   )

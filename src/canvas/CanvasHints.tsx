@@ -1,7 +1,6 @@
 import { shapeDisplayName, SCALE_LOCKED_SHAPES, type ShapeType } from '../shapes/shapeGenerators'
 import { useUIStore, type RegionPickOp } from '../store/uiStore'
 import type { AnchorCandidate } from '../store/constraints'
-import { useProgramShown } from '../design/useProgramShown'
 
 /** The pills across the top of the canvas saying what the current mode wants next. */
 /** The region-picking hint's form name and verb, per form that has it on. */
@@ -30,8 +29,7 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
   const penNodes = useUIStore((s) => s.penNodes)
   const penCurveType = useUIStore((s) => s.penCurveType)
   const shapeFromCenterPref = useUIStore((s) => s.shapeFromCenter)
-  // With the Program open the toolpath filter bar sits under the zoom bar, so the pills go below both.
-  const top = useProgramShown() ? '120px' : '76px'
+  const top = '76px'
 
   // After every hook: returning before one renders fewer hooks than the last time, which
   // React refuses (it crashed the canvas the moment Help was switched on).
