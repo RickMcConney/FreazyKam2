@@ -31,6 +31,7 @@ export default function Inspector() {
   const focusConstraintId = useUIStore((s) => s.focusConstraintId)
   const picker = useUIStore((s) => s.pickerPanel)
   const setup = useUIStore((s) => s.setupPanel)
+  const editSide = useUIStore((s) => s.editSide)
   const selCount = usePathsStore((s) => s.selectedIds.length)
   const first = usePathsStore((s) => (s.selectedIds.length ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
   const hasSelection = selCount > 0
@@ -83,7 +84,7 @@ export default function Inspector() {
       <div className="px-4 py-3"><ConstraintsSection /></div>
     </div>
   )
-  else if (hasSelection) below = (
+  else if (hasSelection && editSide === 'left') below = (
     <div className="flex flex-col">
       <PanelHeader title={selCount === 1 ? first?.name ?? '' : `${selCount} objects`}
         subtitle={selCount === 1 && first ? `${pathVisual(first).label} · Properties` : 'Properties'}
@@ -93,7 +94,7 @@ export default function Inspector() {
   )
 
   let body: React.ReactNode = null
-  if (formActive) body = null
+  if (formActive && editSide === 'left') body = null
   // Stock and Job open here, in the tool panel's place, from their tiles; the way back is in
   // their header. The machine profile is a sheet over the step.
   else if (setup) body = (
@@ -119,10 +120,11 @@ export default function Inspector() {
 
   return (
     <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-r border-subtle overflow-hidden" aria-label="Tools and settings">
-      {/* Always mounted: it takes the requests that open a form, and shows the form. */}
-      <div className={formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
+      {/* Mounted on the side edits open on (uiStore editSide): it takes the requests that
+          open a form, and shows the form. On the right, the project panel holds it instead. */}
+      {editSide === 'left' && <div className={formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
         <MachinePanel fill menu={false} />
-      </div>
+      </div>}
       {body}
     </aside>
   )

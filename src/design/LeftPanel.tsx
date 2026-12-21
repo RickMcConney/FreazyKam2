@@ -1,10 +1,10 @@
 // THE PROJECT PANEL of the Design step, right of the canvas: the objects on the stock, the
-// program those objects make, and whether it would pass preflight. An object selects it, a
-// program row opens its operation in the tool panel on the left. The program is the whole of
+// program those objects make, and whether it would pass preflight. A click on an object or a
+// program row opens its Properties or its operation's form HERE, in place of the lists. The program is the whole of
 // it (panels/ToolpathsPanel): drag to reorder, hide, delete, group by tool, the order checks
 // and the times; there is no separate Toolpaths step any more. Objects and Program each fold
 // by their header. (Stock and Job are tiles in the tool panel.)
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Plus, ChevronDown, ChevronRight, Type, PenTool, Shapes, Settings2, Upload } from 'lucide-react'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -18,6 +18,11 @@ import ToolpathsPanel from '../panels/ToolpathsPanel'
 import { buildChips, activateChip, chipDeleter, type ObjectChip } from '../panels/TimelinePanel'
 import { usePreflight } from './usePreflight'
 import { Menu, cx } from '../ui'
+import MachinePanel from '../panels/MachinePanel'
+import PropertiesPanel from '../panels/PropertiesPanel'
+import { PanelHeader } from './PanelHeader'
+import { pathVisual } from '../panels/TimelinePanel'
+import { helpAttr } from '../help/helpTopics'
 
 // Objects that are not one path of their own — a job, a nest, a clock, a chain of
 // constraints — keep a row: their chip's click and × as on the strip they replace.
@@ -90,7 +95,12 @@ function Objects({ programOpen }: { programOpen: boolean }) {
         <AddMenu />
       </div>
       {/* With the program open below, the objects take up to 40% and scroll; alone, all of it. */}
-      {open && <div className={cx('overflow-y-auto px-1.5 pb-2', programOpen ? 'flex-initial min-h-[64px] max-h-[40%]' : 'flex-1 min-h-0')}>
+      {open && <div className={cx('overflow-y-auto px-1.5 pb-2', programOpen ? 'flex-initial min-h-[64px] max-h-[40%]' : 'flex-1 min-h-0')}
+        onClickCapture={(e) => {
+          // Not while a form is open on the left: a click here then adds a path to that form.
+          const ui = useUIStore.getState()
+          if (!(e.target as HTMLElement).closest('button, input') && !(ui.machineFormActive && ui.editSide === 'left')) ui.setEditSide('right')
+        }}>
         {extras.map((c) => <ExtraRow key={c.key} chip={c} />)}
         <PathsPanel embedded />
       </div>}
@@ -100,6 +110,7 @@ function Objects({ programOpen }: { programOpen: boolean }) {
 
 function Program() {
   const open = useUIStore((s) => s.programOpen)
+  // A click on an operation's row opens its form on this side (ToolpathsPanel sets editSide).
   return <ToolpathsPanel open={open} onToggle={() => useUIStore.getState().setProgramOpen(!open)} />
 }
 
@@ -136,13 +147,53 @@ function PreflightLine() {
 export default function LeftPanel() {
   const programOpen = useUIStore((s) => s.programOpen)
   const objectsOpen = useUIStore((s) => s.objectsOpen)
+  const editSide = useUIStore((s) => s.editSide)
+  const formActive = useUIStore((s) => s.machineFormActive)
+  const selecting = useUIStore((s) => s.activeTool === 'select' || s.activeTool === 'region')
+  const selCount = usePathsStore((s) => s.selectedIds.length)
+  const first = usePathsStore((s) => (s.selectedIds.length ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
+  const right = editSide === 'right'
+  // Nothing left to edit here — the selection was CLEARED (on the canvas), no form open: the
+  // next selection made on the canvas opens on the left again. Only on the change from some
+  // to none: a row's click switches sides a moment before it selects.
+  // An operation's form opened from the Program selected the paths it cuts, to show them;
+  // closing it goes back to the lists in one step, not to those paths' Properties.
+  const hadForm = useRef(formActive)
+  useEffect(() => {
+    const had = hadForm.current
+    hadForm.current = formActive
+    if (right && had && !formActive) { usePathsStore.getState().selectPath(null); useUIStore.getState().setEditSide('left') }
+  }, [right, formActive])
+  const hadSelection = useRef(selCount > 0)
+  useEffect(() => {
+    const had = hadSelection.current
+    hadSelection.current = selCount > 0
+    if (right && !formActive && had && selCount === 0) useUIStore.getState().setEditSide('left')
+  }, [right, formActive, selCount])
+  const width = 'w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0'
+  // EDITING FROM THE LISTS: a click on an object or an operation here opens its Properties or
+  // its form in this panel, in place of the lists, with the way back in the header. The form
+  // host (MachinePanel) lives on whichever side edits open on (see the inspector), and keeps
+  // ONE place in this tree, as moving it would remount it and close the form it just opened.
+  const props = right && !formActive && selCount > 0 && selecting
   return (
-    <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0" aria-label="Objects and program">
-      <Objects programOpen={programOpen} />
-      <Program />
-      {/* Both folded: the headers stay together at the top and the preflight at the foot. */}
-      {!programOpen && !objectsOpen && <span className="flex-1" />}
-      <PreflightLine />
+    <aside className={width} aria-label={right && formActive ? 'Operation' : props ? 'Properties' : 'Objects and program'}>
+      {right && <div className={formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
+        <MachinePanel fill menu={false} />
+      </div>}
+      {props && <div className="flex-1 min-h-0 flex flex-col overflow-y-auto">
+        <PanelHeader title={selCount === 1 ? first?.name ?? '' : `${selCount} objects`}
+          subtitle={selCount === 1 && first ? `${pathVisual(first).label} · Properties` : 'Properties'}
+          onClose={() => { usePathsStore.getState().selectPath(null); useUIStore.getState().setEditSide('left') }} />
+        <div className="contents" {...helpAttr('properties')}><PropertiesPanel /></div>
+      </div>}
+      {!(right && formActive) && !props && <>
+        <Objects programOpen={programOpen} />
+        <Program />
+        {/* Both folded: the headers stay together at the top and the preflight at the foot. */}
+        {!programOpen && !objectsOpen && <span className="flex-1" />}
+        <PreflightLine />
+      </>}
     </aside>
   )
 }

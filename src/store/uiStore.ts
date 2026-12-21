@@ -178,6 +178,11 @@ interface UIState {
   setFormDirty: (dirty: boolean) => void
   /** Which half of the picker the rail opened: plain shapes (S) or the parametric parts. */
   shapesPicker: 'shapes' | 'parts' | 'all'
+  /** Which side an EDIT opens on: 'right' after a click in the Objects or Program list (the
+   *  object's Properties, the operation's form, in the right-hand panel); 'left' otherwise —
+   *  creating from the tool panel, and a selection made on the canvas. */
+  editSide: 'left' | 'right'
+  setEditSide: (side: 'left' | 'right') => void
   /** The form open in the inspector (MachinePanel's form type), for the rail and the dock to light up. */
   openFormId: string | null
   /** The operation the open form edits (MachinePanel publishes it), for the inspector's read-outs. */
@@ -417,6 +422,8 @@ export const useUIStore = create<UIState>()(
   formOrigin: null,
   formDirty: false,
   shapesPicker: 'shapes',
+  editSide: 'left',
+  setEditSide: (editSide) => set({ editSide }),
   openFormId: null,
   editOpId: null,
   tpView: { scope: 'all', rapids: true, width: false, direction: false },
@@ -612,7 +619,8 @@ export function openForm(form: string, from?: PickerPanel) {
   const ui = useUIStore.getState()
   if (ui.step !== 'design') ui.setStep('design')
   if (ui.machineFormActive && ui.openFormId !== form && !formMayClose()) return
-  useUIStore.setState({ shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null })
+  // A new form is made from the tool panel or a picker, so it opens on the left.
+  useUIStore.setState({ shapesPanelOpen: false, pickerPanel: null, clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null, editSide: 'left' })
   ui.setRequestMachineForm(form)
 }
 
