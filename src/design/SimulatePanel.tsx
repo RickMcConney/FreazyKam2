@@ -16,6 +16,7 @@ import { useSimInstant, progFz, type CHIP_STATUS } from '../sim/simInstant'
 import { useSimOps, opAt, type SimOp } from '../sim/simOps'
 import { opColor } from '../colors'
 import ToolpathsPanel, { type ProgramPlay } from '../panels/ToolpathsPanel'
+import MachinePanel from '../panels/MachinePanel'
 import { openOperation } from './OpTags'
 import type { AnyOperation } from '../store/toolpathStore'
 import { compactOpName } from './format'
@@ -36,7 +37,7 @@ function clockOf(s: number): string {
 
 const thousands = (n: number) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
 
-/** Open an operation's form beside the player (App's SimulateLeft): change it with the carve in
+/** Open an operation's form in this panel's place, as in Design: change it with the carve in
  *  view; regenerating reloads the simulation. Imported G-code has no form. */
 function EditOpButton({ op, className }: { op: AnyOperation | null | undefined; className?: string }) {
   if (!op || op.type === 'gcode') return null
@@ -249,7 +250,16 @@ function Footer() {
   )
 }
 
+// The form host, as in Design's panel (design/LeftPanel): always mounted in one place, so it
+// takes the requests that open a form (and moving it would close the form it holds); it shows
+// nothing until one is open. Memoised with no props: the panel around it re-renders on every
+// frame of the playback, and a form need not.
+const FormHost = memo(function FormHost() {
+  return <MachinePanel fill menu={false} />
+})
+
 export default function SimulatePanel() {
+  const formActive = useUIStore((s) => s.machineFormActive)
   const gcode = useSimStore((s) => s.gcode)
   const autoReload = useSimStore((s) => s.autoReload)
   const playing = useSimStore((s) => s.playing)
@@ -261,33 +271,38 @@ export default function SimulatePanel() {
   const cur = opAt(ops, elapsed)
 
   return (
-    <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle overflow-hidden" aria-label="Simulation">
-      <header className="flex items-start gap-2 px-4 pt-3.5 pb-3 border-b border-subtle flex-shrink-0">
-        <div className="flex-1 min-w-0">
-          <h2 className="text-title text-primary">Simulation</h2>
-          <p className="text-label text-tertiary truncate">{simView === '3d' ? 'Material removal, in 3D' : 'Cut trail, chip load as heat'}</p>
-        </div>
-        {gcode && (finished ? <Badge tone="ok">Done</Badge> : playing ? <Badge tone="live">Playing</Badge> : <Badge tone="idle">{elapsed > 0 ? 'Paused' : 'Ready'}</Badge>)}
-        {!gcode && autoReload && <Badge tone="idle">Updating</Badge>}
-        {gcode && <IconButton label="Close the simulation" size={24} onClick={closeSimulation}><X size={14} /></IconButton>}
-      </header>
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
-        {gcode ? (
-          <>
-            {cur >= 0 && <OperationCard sim={ops[cur]} finished={finished} />}
-            <SimProgram ops={ops} />
-            <Checks />
-          </>
-        ) : (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 px-8 text-center">
-            <p className="text-body text-secondary">{autoReload ? 'Rebuilding the program…' : 'Nothing simulated yet'}</p>
-            {!autoReload && (hasSimulatableToolpaths()
-              ? <Button icon={<Play size={14} />} onClick={() => void startSimulation()}>Simulate the program</Button>
-              : <p className="text-label text-tertiary">Make a toolpath in Design or Toolpaths first.</p>)}
-          </div>
-        )}
+    <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle overflow-hidden" aria-label={formActive ? 'Form' : 'Simulation'}>
+      <div className={formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
+        <FormHost />
       </div>
-      <Footer />
+      {!formActive && <>
+        <header className="flex items-start gap-2 px-4 pt-3.5 pb-3 border-b border-subtle flex-shrink-0">
+          <div className="flex-1 min-w-0">
+            <h2 className="text-title text-primary">Simulation</h2>
+            <p className="text-label text-tertiary truncate">{simView === '3d' ? 'Material removal, in 3D' : 'Cut trail, chip load as heat'}</p>
+          </div>
+          {gcode && (finished ? <Badge tone="ok">Done</Badge> : playing ? <Badge tone="live">Playing</Badge> : <Badge tone="idle">{elapsed > 0 ? 'Paused' : 'Ready'}</Badge>)}
+          {!gcode && autoReload && <Badge tone="idle">Updating</Badge>}
+          {gcode && <IconButton label="Close the simulation" size={24} onClick={closeSimulation}><X size={14} /></IconButton>}
+        </header>
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+          {gcode ? (
+            <>
+              {cur >= 0 && <OperationCard sim={ops[cur]} finished={finished} />}
+              <SimProgram ops={ops} />
+              <Checks />
+            </>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center gap-3 px-8 text-center">
+              <p className="text-body text-secondary">{autoReload ? 'Rebuilding the program…' : 'Nothing simulated yet'}</p>
+              {!autoReload && (hasSimulatableToolpaths()
+                ? <Button icon={<Play size={14} />} onClick={() => void startSimulation()}>Simulate the program</Button>
+                : <p className="text-label text-tertiary">Make a toolpath in Design or Toolpaths first.</p>)}
+            </div>
+          )}
+        </div>
+        <Footer />
+      </>}
     </aside>
   )
 }

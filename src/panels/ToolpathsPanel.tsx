@@ -290,7 +290,7 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
       <span className={renaming || stage === 'rough' ? 'hidden' : 'hidden group-hover:flex items-center gap-1'}>
         {/* In Simulate a click goes to the operation in the playback, so the form has a button. */}
         {play && op.type !== 'gcode' && (
-          <RowButton title={`Edit "${op.name}" — its settings open on the left, beside the simulation`}
+          <RowButton title={`Edit "${op.name}" — its settings open in this panel's place, the simulation stays in view`}
             onClick={() => openOperation(op)} className="hover:text-primary">
             <SlidersHorizontal size={14} />
           </RowButton>
