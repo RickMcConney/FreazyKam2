@@ -385,7 +385,7 @@ export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
   step: 'design',
-  simView: '2d',
+  simView: '3d',  // the carved stock first: what the job makes; 2D is one click away
   sheet: null,
   libraryTab: 'tools',
   snapEnabled: true,

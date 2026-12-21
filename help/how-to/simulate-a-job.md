@@ -2,7 +2,7 @@
 
 1. Click **Simulate G-code** in the toolbar (the green button). It's grey until there is a
    toolpath to simulate.
-2. Click **3D View** to see material removed.
+2. It opens in the **3D View**, which shows the material removed.
 3. Press **Play** (or **Space**).
 
 It opens showing the finished part. Play starts from bare stock.
