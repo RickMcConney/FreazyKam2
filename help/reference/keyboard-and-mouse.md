@@ -81,6 +81,14 @@ Also listed in the app under the **?** button.
 | Alt-click point | Corner ↔ curve |
 | Esc | Finish |
 
+## Machine
+
+| Input | Does |
+|---|---|
+| ← → ↑ ↓ | Jog one step, the way the jog pad's arrows point (they follow the map's rotation) |
+| Page Up / Page Down | Jog Z one step |
+| Esc | Feed hold while anything moves |
+
 ## Simulator
 
 | Input | Does |

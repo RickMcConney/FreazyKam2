@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RotateCw, ChevronDown, ChevronRight,
-  ArrowUpLeft, ArrowUpRight, ArrowDownLeft, ArrowDownRight, OctagonX, Home, ArrowDownToLine, SquareTerminal,
+  ArrowUpLeft, ArrowUpRight, ArrowDownLeft, ArrowDownRight, OctagonX, Home, ArrowDownToLine, SquareTerminal, Play,
 } from 'lucide-react'
 import { ICON } from '../theme'
 import { useMachineStore, ACTION_MARK } from '../machine/machineStore'
@@ -19,6 +19,7 @@ import ZBar from './ZBar'
 import { screenDirToWork } from '../machine/mapRotation'
 import HomeZeroSection from './HomeZeroSection'
 import StopButton from './StopButton'
+import { useMachineKeys } from '../machine/useMachineKeys'
 import ProbeLight from './ProbeLight'
 import OverrideCards from './OverrideCards'
 import { AXIS_COLORS } from '../colors'
@@ -58,6 +59,7 @@ const btnCls = 'inline-flex items-center justify-center gap-2 h-9 px-3 rounded-m
 
 export default function MachineControlPanel() {
   const m = useMachineStore()
+  useMachineKeys()
   const units = useWorkpieceStore((s) => s.units)
   const ft = useWorkpieceStore((s) => s.feedTime)
   const zOrigin = useWorkpieceStore((s) => s.zOrigin)
@@ -102,6 +104,7 @@ export default function MachineControlPanel() {
   const zDownCuts = connected && m.zeroed.z && p.wpos[2] - stepZMM < stockTopZ - 1e-3
   // Zeroing (G10) and go-to are refused mid-motion, so both wait for Idle.
   const idle = connected && p.state === 'Idle'
+  const held = connected && (p.state === 'Hold' || p.state === 'Door')
   // 0.01, not lenValue's fixed 0.010: these are labels on buttons.
   const stepLabel = (mm: number) => String(Number(lenValue(mm, units, 1)))
   const axisLabel = (axis: string, sign: number) => `${axis}${sign > 0 ? '+' : '−'} ${stepLabel(axis === 'Z' ? stepZMM : stepMM)} ${units}`
@@ -282,10 +285,19 @@ export default function MachineControlPanel() {
           </div>
         </section>
 
-        {/* TODO(redesign): jogging with the keys (arrows XY, Page Up/Down Z) and Esc as feed
-            hold, as the design's status bar and STOP subtitle show — see TODO-redesign.md. */}
-        {/* ONE way to stop that always works, whatever is moving. */}
-        <div className="p-4 border-b border-subtle"><StopButton wide /></div>
+        {/* ONE way to stop that always works, whatever is moving — and beside it one way to
+            carry on that always works too: a hold can come from a STOP, a Pause, a program's
+            M0 or the controller itself, and Resume was only on the Job card after a Pause, so
+            any other hold left typing ~ in the console (issue #13). */}
+        <div className="p-4 border-b border-subtle flex gap-2">
+          <StopButton wide className="flex-1 min-w-0" />
+          <button type="button" onClick={(e) => { e.stopPropagation(); m.resume() }} disabled={!connected}
+            title="Resume (~, cycle start): carry on after any hold — a STOP, a Pause or a program's M0. Harmless when nothing is held."
+            className={cx('w-24 h-14 flex-shrink-0 flex flex-col items-center justify-center gap-0.5 rounded-xl border text-label font-semibold disabled:opacity-40',
+              held ? 'bg-[rgb(22_163_74)] border-transparent text-white hover:brightness-110' : 'bg-hover border-default text-primary hover:bg-hover/70')}>
+            <Play size={18} />Resume
+          </button>
+        </div>
 
         <section className="flex-1 min-h-[220px] flex flex-col">
           <div className={paneHeadCls}>

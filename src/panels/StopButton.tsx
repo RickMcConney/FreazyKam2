@@ -19,12 +19,14 @@ export default function StopButton({ className = '', wide = false }: { className
         ? 'Not connected — use the machine\'s own E-stop or power switch'
         : homing
           ? 'Stop homing (soft reset — the machine will alarm)'
-          : 'Stop all motion now: jogs and go-to moves cancel, a running job pauses (then Resume or Cancel)'}
+          : 'Stop all motion now (Esc): jogs and go-to moves cancel, a running job pauses (then Resume or Cancel)'}
       className={wide
         ? `w-full h-14 flex items-center justify-center gap-2.5 rounded-xl bg-[rgb(220_38_38)] hover:brightness-110 active:brightness-95 text-white text-[15px] font-bold tracking-wider disabled:opacity-40 disabled:hover:brightness-100 ${className}`
         : `w-16 h-16 flex flex-col items-center justify-center gap-0.5 rounded-xl shadow-lg bg-[rgb(220_38_38)] hover:brightness-110 text-white text-body font-bold tracking-wider disabled:opacity-40 ${className}`}>
       <OctagonX size={wide ? 22 : 24} />
-      STOP
+      {wide
+        ? <span className="flex flex-col items-start leading-tight">STOP<span className="text-[11px] font-medium tracking-normal opacity-80">Feed hold · Esc</span></span>
+        : 'STOP'}
     </button>
   )
 }

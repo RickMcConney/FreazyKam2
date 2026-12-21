@@ -33,6 +33,20 @@ Idle · Run · Jog · Hold · Home · Alarm (shows **Unlock**)
 
 Stopping distance at 1200 mm/min: about 1 mm.
 
+**Esc** is STOP while anything moves (a job, a jog, a go-to, a probe). Homing is left to the STOP button.
+
+**Resume**, beside STOP, sends `~` (cycle start): it carries on after any hold, a STOP, a Pause, a program's M0 or one the controller made itself. It turns green while the machine is held.
+
+## Keys
+
+| Key | Does |
+|---|---|
+| ← → ↑ ↓ | Jog by the XY step, the way the pad's arrow of the same direction points |
+| Page Up / Page Down | Jog Z by the Z step |
+| Esc | Feed hold, while anything moves |
+
+One step per press: holding a key down does not repeat it. The keys do nothing in a text field (the console's ↑ / ↓ are its history), with a dialog open, or while a job runs.
+
 ## Home & Zero
 
 | Row | Buttons | Does |
@@ -97,9 +111,11 @@ Lines over 80 characters warn. FluidNC stops at over 127.
 |---|---|
 | Run | Start (needs X, Y, Z zeroed and a job loaded) |
 | Pause | Feed hold |
-| Resume | Continue |
+| Resume | Continue (also beside STOP, for any hold) |
 | Cancel job | After pause. No alarm, lifts Z |
 | ■ Stop | Soft reset. Alarm |
+
+While a job runs the box shows how far it is, large, with how long it has run and about how long is left. The G-code holds no times, so "left" carries on the pace so far; it appears after about 20 seconds and starts over if the page is reloaded.
 
 ## Overrides
 

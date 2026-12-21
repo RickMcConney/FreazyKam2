@@ -258,6 +258,40 @@ function CheckLine({ ok, warn, label, sub, onClick, title }: {
     : <div className="flex items-start gap-2.5 py-0.5" title={title}>{body}</div>
 }
 
+/** How far a running job is, readable from across the shop (issue #13): the percentage in
+ *  the position readouts' size, a bar, the time it has run and about how long is left. The
+ *  G-code has no times in it, so "left" is the pace so far carried on: measured from when
+ *  this page first saw the job running (a reload mid-job starts over), and only once there
+ *  is enough of it to go on. The percentage is the controller's, of the file's bytes. */
+function JobProgress({ pct, held }: { pct: number; held: boolean }) {
+  const seen = useRef<{ t: number; pct: number } | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id) }, [])
+  useEffect(() => () => { seen.current = null }, [])
+  if (!seen.current) seen.current = { t: Date.now(), pct }
+  const ranS = (now - seen.current.t) / 1000
+  const done = pct - seen.current.pct
+  const leftS = !held && ranS >= 20 && done >= 0.5 ? (100 - pct) * ranS / done : null
+  const clock = (sec: number) => {
+    const m = Math.round(sec / 60)
+    return m < 1 ? '< 1 min' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`
+  }
+  return (
+    <div>
+      <div className="flex items-end gap-3">
+        <span className="font-mono text-[34px] leading-[38px] tabular-nums text-primary">{pct.toFixed(1)}<span className="text-[20px] text-secondary">%</span></span>
+        <span className="flex-1 text-right text-label leading-tight">
+          <span className="block text-secondary">{held ? 'Paused' : leftS !== null ? `about ${clock(leftS)} left` : 'working out the time left…'}</span>
+          <span className="block text-tertiary">{clock(ranS)} running</span>
+        </span>
+      </div>
+      <div className="mt-2 h-2 rounded-full bg-hover overflow-hidden">
+        <div className={`h-full transition-[width] ${held ? 'bg-warn' : 'bg-inverse'}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  )
+}
+
 function JobBox() {
   const m = useMachineStore(useShallow((s) => ({ link: s.link, position: s.position, job: s.job, zeroed: s.zeroed, unloadJob: s.unloadJob, sdBusy: s.sdBusy, runJob: s.runJob, resume: s.resume, feedHold: s.feedHold, cancelJob: s.cancelJob, softReset: s.softReset })))
   const origin = useWorkpieceStore((s) => s.origin)
@@ -331,14 +365,7 @@ function JobBox() {
           </div>
         )}
 
-        {running && sd && (
-          <div className="flex items-center gap-2">
-            <div className="flex-1 h-1.5 rounded-full bg-hover overflow-hidden">
-              <div className="h-full bg-inverse transition-[width]" style={{ width: `${pct}%` }} />
-            </div>
-            <span className="font-mono text-label tabular-nums text-secondary">{pct.toFixed(1)}%</span>
-          </div>
-        )}
+        {running && sd && <JobProgress pct={pct} held={held} />}
 
         {!running ? (
           <Button variant="primary" className="w-full h-10" icon={<Play size={15} />}
