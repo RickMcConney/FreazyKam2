@@ -1,6 +1,6 @@
 // THE TOOL LIST (01 Design, left): every tool under each other, in groups, an icon and its
-// name on each row, so nothing has to be remembered behind a button. Select stands above the
-// groups, always in reach:
+// name on each row, so nothing has to be remembered behind a button. Under the list's title
+// (and the fold of the whole list) Select stands above the groups, always in reach:
 //   Draw        — the pen, a row per curve type (no card of its own), and Text
 //   Shapes      — each shape tool
 //   Parts       — each parametric part, and the clock
@@ -220,17 +220,18 @@ export default function ToolRail() {
       <nav aria-label="Tools" onScroll={hideTip}
         className={cx('flex-shrink-0 flex flex-col bg-panel border-r border-subtle overflow-y-auto overflow-x-hidden py-1.5',
           collapsed ? 'w-[48px] items-center' : 'w-[184px] px-1.5')}>
-        {/* Select, above the groups and always in reach; beside it, the fold of the whole list. */}
-        <div className={cx('flex flex-shrink-0 mb-1.5', collapsed ? 'flex-col items-center gap-1' : 'items-center gap-1')}>
-          {!collapsed && <div className="flex-1 min-w-0">{row(select)}</div>}
+        {/* The list's title and the fold of the whole list; under it Select, above the
+            groups and always in reach. */}
+        <div className={cx('flex items-center flex-shrink-0 h-8 mb-0.5', collapsed ? 'justify-center' : 'pl-2 pr-0.5')}>
+          {!collapsed && <span className="flex-1 min-w-0 truncate text-section uppercase text-tertiary">Tools</span>}
           <button type="button" onClick={() => { hideTip(); ui().setRailCollapsed(!collapsed) }}
             title={collapsed ? 'Show the tools\' names' : 'Fold the list to its icons'}
             aria-label={collapsed ? 'Expand the tool list' : 'Collapse the tool list'}
             className="flex items-center justify-center w-7 h-7 rounded-md text-icon hover:text-primary hover:bg-hover flex-shrink-0">
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </button>
-          {collapsed && row(select)}
         </div>
+        <div className={cx('flex flex-col flex-shrink-0 mb-1.5', collapsed && 'items-center')}>{row(select)}</div>
         {groups.map((g) => {
           const open = openGroup === g.key
           const lit = !!g.flyout && flyout === g.flyout
