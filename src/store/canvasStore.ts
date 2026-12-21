@@ -56,3 +56,13 @@ export function visibleRectMM(): ViewRectMM | null { return viewGetter ? viewGet
 let viewFitter: ((box: ViewRectMM) => void) | null = null
 export function registerViewFit(fit: ((box: ViewRectMM) => void) | null): void { viewFitter = fit }
 export function fitViewTo(box: ViewRectMM): void { viewFitter?.(box) }
+
+// The view kept while the canvas is away. The Machine step and Simulate's 3D view unmount it,
+// and its viewport is local state: without this, coming back fitted the stock again and the
+// user's pan and zoom were lost. `left` is the canvas's left edge on screen when it was
+// kept, so the drawing comes back where it was on SCREEN if a column beside it changed;
+// `fittedFor` is the fit request last carried out, so a project load's fit is not run twice.
+export interface KeptView { x: number; y: number; scale: number; left: number | null; fittedFor: string }
+let keptView: KeptView | null = null
+export function keepView(v: KeptView | null): void { keptView = v }
+export function keptCanvasView(): KeptView | null { return keptView }
