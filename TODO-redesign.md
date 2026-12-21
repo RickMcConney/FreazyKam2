@@ -24,7 +24,6 @@ were. Where a frame shows something the app cannot do yet, no button was added f
 | "probed 1 min ago" under Z zero | 04 Machine, Job checklist | Needs the time of the last probe kept. `src/panels/SdCardPanel.tsx` |
 | Buffer count beside Wi-Fi | 04 Machine, connection card | The controller's planner buffer (`Bf:` in the status report) is not parsed. |
 | **⌘K**: command palette / search | 05 Tool library search field | |
-| "Alt shows gaps" | 01 Design, status bar hint | Showing the distance to neighbours while Alt is held. |
 | Centre of the jog pad as "Zero" | 04 Machine | The centre stays the jog cancel; Zero X/Y/Z are on the axis cards and Zero all under Homing. |
 
 ## Deliberately different from the design

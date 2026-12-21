@@ -50,6 +50,7 @@ Also listed in the app under the **?** button.
 | Shift-click (form open) | Add or remove a path from the operation |
 | Click a picked area (form open) | Take it back out of the operation |
 | Click empty canvas | Deselect |
+| Shift + hover (a part selected) | The gaps to the part under the pointer, or to the stock |
 
 ## Handles
 

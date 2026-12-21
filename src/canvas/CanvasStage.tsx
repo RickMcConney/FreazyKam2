@@ -152,9 +152,9 @@ export default function CanvasStage() {
     onMoveConstrainHover, onConstrainClick, onConstrainPress, landDraggedPoint, escapeConstrain, dropPicks,
   } = useConstrainTool(gesture, view, getFlat, activeTool)
   const {
-    measureA, measureB, measureHot,
-    onMoveMeasureHover, onMeasurePress, clearMeasure,
-  } = useMeasureTool(view, activeTool, allCandidatesRef)
+    measureA, measureB, measureHot, gapMeasure, setGapMeasure,
+    onMoveMeasureHover, updateGapMeasure, onMeasurePress, clearMeasure,
+  } = useMeasureTool(gesture, view, getFlat, activeTool, allCandidatesRef, selection.selectionBBoxRef)
   const { pendingDrillPoints, placeDrillPoint } = useDrillTool(gesture, view, getFlat, activeTool)
   const { placeHoldAt } = useTabPlaceTool(view, getFlat)
   const {
@@ -400,6 +400,9 @@ export default function CanvasStage() {
     if (!pointer) return
     const cncMouse = screenToCNC(pointer.x, pointer.y, vp)
 
+    // A Shift-hover measurement belongs to hovering; any gesture ends it.
+    if (m.type !== 'idle' && gapMeasure) setGapMeasure(null)
+
     // Modes that fully consume the move.
     if (m.type === 'move')   return onMoveTranslate(m, cncMouse, pointer, vp)
     if (m.type === 'resize') return onMoveResize(m, cncMouse, e, vp)
@@ -409,6 +412,7 @@ export default function CanvasStage() {
     if (m.type === 'dragbox')   onMoveDragbox(pointer)
     if (m.type === 'drawshape') onMoveDrawShape(m, cncMouse, pointer, vp)
     if (m.type === 'idle') { onMoveShapeHover(cncMouse); onMoveStampHover(cncMouse) }
+    if (m.type === 'idle' && (e.evt.shiftKey || gapMeasure)) updateGapMeasure(cncMouse, vp)
 
     if (m.type !== 'pendraw') onMovePenHover(cncMouse, pointer, vp)
 
@@ -424,7 +428,8 @@ export default function CanvasStage() {
     if (m.type === 'nodedit-drag' && editDragInitRef.current) onMoveNodeEditDrag(m, cncMouse, e)
   }, [setCursorMM, onMovePan, onMoveTranslate, onMoveResize, onMoveRotate, onMoveDragbox,
       onMoveDrawShape, onMovePenHover, onMoveConnectPreview, onMovePenDraw, onMoveNodeEditDrag,
-      onMoveConstrainHover, onMoveRegionHover, onMoveMeasureHover, onMoveShapeHover, onMoveStampHover])
+      onMoveConstrainHover, onMoveRegionHover, onMoveMeasureHover, onMoveShapeHover, onMoveStampHover,
+      updateGapMeasure, gapMeasure, setGapMeasure])
 
   const handleMouseMove = moveBody
   moveBodyRef.current = moveBody
@@ -768,6 +773,9 @@ useNudge(gesture)
           )}
           {snapGuides && (
             <SnapGuideLayer viewport={viewport} guides={snapGuides} width={size.width} height={size.height} />
+          )}
+          {gapMeasure && shiftDown && !snapGuides && (
+            <SnapGuideLayer viewport={viewport} guides={gapMeasure} width={size.width} height={size.height} color="#F97316" />
           )}
         </Layer>
 
