@@ -7,7 +7,7 @@ import { useTabStore } from '../store/tabStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
 import { opColor, OP_TYPE_COLORS } from '../colors'
-import { OpGlyph } from '../icons/registry'
+import { HOLD_DOWN_ICONS, OpGlyph } from '../icons/registry'
 import { openHoldDown } from './openHoldDown'
 import { selectionHold } from './selectionHold'
 import { useWorkpieceStore } from '../store/workpieceStore'
@@ -97,22 +97,36 @@ export function SelectionCuts() {
   const hold = selectionHold(ids)
   const cut = ids.some((id) => byPath.has(id))
   if (!cut && !hold) return null
-  const btn = !hold ? null
-    : hold.loose ? { label: hold.free > 1 ? `${hold.loose} not held` : 'Not held', warn: true, open: () => openHoldDown(undefined, ids),
-      title: 'A through cut sets this free and nothing holds it: add tabs or holding strips (Hold-down)' }
-      : hold.tabs ? { label: `Tabs · ${hold.tabs}`, warn: false, open: () => openHoldDown('tabs', ids), title: 'Edit the holding tabs (Hold-down → Tabs)' }
-        : hold.strips ? { label: 'Strips', warn: false, open: () => openHoldDown('bridges', ids), title: 'Held by holding strips: edit them (Hold-down → Holding strips)' }
-          : null
+  // One button for each way the parts are held: a selection can be part tabs, part strips.
+  const btns = !hold ? [] : [
+    hold.loose > 0 && { key: 'loose', label: hold.free > 1 ? `${hold.loose} not held` : 'Not held', warn: true, open: () => openHoldDown(undefined, ids),
+      title: 'A through cut sets this free and nothing holds it: add tabs or holding strips (Hold-down)' },
+    hold.tabs > 0 && { key: 'tabs', label: `Tabs · ${hold.tabs}`, warn: false, open: () => openHoldDown('tabs', ids), title: 'Edit the holding tabs (Hold-down → Tabs)' },
+    hold.strips > 0 && { key: 'bridges', label: hold.free > 1 ? `Strips · ${hold.strips}` : 'Strips', warn: false, open: () => openHoldDown('bridges', ids),
+      title: 'Held by holding strips: edit them (Hold-down → Holding strips)' },
+  ].filter((x): x is Exclude<typeof x, false> => !!x)
   return (
-    <div className="flex items-center gap-2 px-3 py-2 border-b border-subtle">
-      <span className="text-label text-tertiary flex-shrink-0">{cut ? 'Cut by' : 'Not cut yet'}</span>
-      <span className="flex-1 min-w-0 flex"><OpTags ids={ids} byPath={byPath} selected noTabs /></span>
-      {btn && (
-        <button type="button" onClick={btn.open} title={btn.title}
-          className={cx('flex-shrink-0 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-body hover:brightness-125',
-            btn.warn ? 'bg-tint-warn-bg text-tint-warn-fg' : 'bg-hover text-primary')}>
-          <OpGlyph type="tabs" color={btn.warn ? 'currentColor' : OP_TYPE_COLORS.tabs} size={11} />{btn.label}
-        </button>
+    <div className="px-3 py-2 space-y-1.5 border-b border-subtle">
+      <div className="flex items-center gap-2 min-h-7">
+        <span className="w-14 text-label text-tertiary flex-shrink-0">{cut ? 'Cut by' : 'Not cut'}</span>
+        <span className="flex-1 min-w-0 flex">{cut ? <OpTags ids={ids} byPath={byPath} selected noTabs /> : <span className="text-label text-tertiary">no toolpath yet</span>}</span>
+      </div>
+      {btns.length > 0 && (
+        <div className="flex items-start gap-2">
+          <span className="w-14 h-7 flex items-center text-label text-tertiary flex-shrink-0">Held by</span>
+          <span className="flex-1 min-w-0 flex flex-wrap gap-1">
+            {btns.map((b) => {
+              const Icon = HOLD_DOWN_ICONS[b.key === 'bridges' ? 'bridges' : 'tabs']
+              return (
+                <button key={b.key} type="button" onClick={b.open} title={b.title}
+                  className={cx('inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-body whitespace-nowrap hover:brightness-125',
+                    b.warn ? 'bg-tint-warn-bg text-tint-warn-fg' : 'bg-hover text-primary')}>
+                  <Icon size={13} style={{ color: b.warn ? 'currentColor' : OP_TYPE_COLORS.tabs }} />{b.label}
+                </button>
+              )
+            })}
+          </span>
+        </div>
       )}
     </div>
   )
