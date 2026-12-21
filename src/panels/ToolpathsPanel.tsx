@@ -24,7 +24,7 @@ import { useToolStore, type Tool } from '../store/toolStore'
 import { useUIStore } from '../store/uiStore'
 import { opColor } from '../colors'
 import { toolRuns, startToolOf, groupedByTool, sameOrder, reorderedFor, groupBySheet, type Run, type RunRow } from './operationsOrder'
-import { stripHeldIds } from '../tools/holdStatus'
+import { holdStatus, stripHeldIds } from '../tools/holdStatus'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { fmtDuration } from '../cam/opTime'
 import { useOpRunTimes } from '../design/useOpRunTimes'
@@ -299,12 +299,13 @@ export default function ToolpathsPanel({ open = true, onToggle }: { open?: boole
   const { cells, cell: activeCell } = useActiveSheet()
 
   const bridges = useWorkpieceStore((s) => s.bridges)
-  // Re-read when the strips, the parts or the cuts change: the hold index is built from all three.
-  const stripHeld = useMemo(() => stripHeldIds(bridges), [bridges, paths, operations]) // eslint-disable-line react-hooks/exhaustive-deps
+  // What comes loose, by holdStatus — the rule Hold-down and the export preflight use.
+  const loose = useMemo(() => new Set(holdStatus(paths, operations, thicknessMM, tabs, stripHeldIds(bridges))
+    .filter((h) => h.heldBy === 'none').map((h) => h.path.id)), [paths, operations, thicknessMM, tabs, bridges])
   const ctx: ProgramCtx = {
     thicknessMM, units,
     tabsOn: (id) => tabs.reduce((n, t) => n + (t.pathId === id ? 1 : 0), 0),
-    stripHeld: (id) => stripHeld.has(id),
+    loose: (id) => loose.has(id),
   }
   const hueOf = toolHues(operations)
   const listRef = useRef<HTMLDivElement>(null)
