@@ -1,8 +1,8 @@
 // THE TOOL CARD: the settings of the drawing tool in use — the next shape's size, the next
 // text, the pen's curve type — as a small card on the canvas, top left under the canvas bar,
-// headed by the tool and a × that puts it down (as Esc does). It was the top of the
-// inspector, a few fields over a column of nothing; here the inspector stays for what is
-// being edited, and the card is only as big as its fields.
+// headed by the tool and a × that puts it down (as Esc does). It was the top of an inspector
+// column beside the rail, a few fields over a column of nothing; the card is only as big as
+// its fields.
 //
 // Not while a rail flyout is open: picking a shape arms its tool at once, and the card
 // would show behind the picker before anything was picked.

@@ -78,7 +78,7 @@ export function CanvasControls() {
 
 // ─── Selection bar ───────────────────────────────────────────────────────────
 
-/** Focus a field of the inspector's Properties (the text, the font). */
+/** Focus a field of the panel's Properties (the text, the font). */
 function focusInspector(field: 'text' | 'font') {
   const el = document.querySelector<HTMLElement>(`[data-inspector-field="${field}"]`)
   const target = el?.matches('input,select,button') ? el : el?.querySelector<HTMLElement>('input,select,button')

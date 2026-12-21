@@ -83,9 +83,9 @@ function AddOperationMenu({ onSelect }: { onSelect: (t: OpType) => void }) {
 
 // ─── Main panel ───────────────────────────────────────────────────────────────
 
-/** The form host. In the inspector it stays mounted (so the rail, Add toolpath and the lists can
- *  open a form through uiStore's requests) and shows nothing until a form is open: the menu
- *  it used to show is the tool rail and the inspector's Add toolpath now (`menu={false}`). */
+/** The form host. In Design's panel it stays mounted (so the rail, Add toolpath and the lists
+ *  can open a form through uiStore's requests) and shows nothing until a form is open: the
+ *  menu it used to show is the tool rail and its Add toolpath flyout now (`menu={false}`). */
 const markFormDirty = () => { if (!useUIStore.getState().formDirty) useUIStore.setState({ formDirty: true }) }
 
 export default function MachinePanel({ fill = false, menu = true }: { fill?: boolean; menu?: boolean }) {

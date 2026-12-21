@@ -30,15 +30,14 @@ Open the app and this is what you get — an empty project on a default piece of
 <!-- FULL APP · 1600 px wide, downscaled from the 2800 px capture. Default state,
      Design step, nothing drawn. -->
 
-Six regions, and everything in this guide happens in one of them:
+Five regions, and everything in this guide happens in one of them:
 
 | Region | Where | What it's for |
 |---|---|---|
 | **Top bar** | across the top | **File** and **Libraries** menus, the project name, the three steps (**Design · Simulate · Machine**), undo / redo, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
 | **Tool rail** | down the far left | Select, Pen, Text, **Shapes**, **Parts**, **Paths** (path tools), **Toolpath**, **Hold** (tabs and other hold-down), Measure, Constrain, and **Import** at the foot |
-| **Left panel** | beside the rail | Whatever you are working on: the **Properties** of the selection, or the form of the tool you picked. With nothing to edit it is not there, and the canvas gets the room |
-| **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked |
-| **Right panel** | down the right | The **Stock** card and the **Job** line, **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times) |
+| **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked; a drawing tool's settings in a card top left |
+| **Right panel** | down the right | The **Stock** card and the **Job** line, the selection's **Properties**, **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times). A form you open takes its place until you close it |
 | **Status bar** | along the bottom | The current mode and what a click will do, the cursor position, the grid, and your machine |
 
 ### The tool rail is the menu for everything
@@ -55,7 +54,7 @@ Every job is a matter of picking something from the rail:
 - **Hold** opens hold-down: Tabs, Strips, Two-Sided and Tiling.
 
 Each opens its choices in a window beside the button, over the canvas; a click anywhere
-else puts it away. **Clicking a choice fills the left panel with that tool's form.** Fill it in, press the
+else puts it away. **Clicking a choice opens that tool's form in the right panel.** Fill it in, press the
 button at its foot, and close it with the **×** in its header. That one gesture —
 *select something, pick a tool, fill in the form, close it* — is the whole app. The rest
 of this chapter does it four times.
@@ -138,7 +137,7 @@ and share the file with someone working in mm.
 3. Click once in the middle of the stock on the canvas.
 
 The circle is placed at the size you typed, centred on where you clicked, and its
-**Properties** open in the left panel. (You could also have dragged to size it by eye —
+**Properties** open at the top of the right panel. (You could also have dragged to size it by eye —
 click places at the typed size, drag sizes interactively.)
 
 Now the recess. The Circle tool is still on:

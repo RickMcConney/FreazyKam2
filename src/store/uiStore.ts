@@ -477,7 +477,12 @@ export const useUIStore = create<UIState>()(
   setClockEdit: (clockId) => set({ clockEditId: clockId }),
   // Stock and Job open in the project panel, where their cards are, not in the inspector:
   // they put nothing in the inspector away, and a form can stay open beside them.
-  setSetupPanel: (setupPanel) => set({ setupPanel }),
+  // Stock and Job open in the panel's place, as a form does: one puts the other away (asking
+  // first if a form has unsaved changes), so the Job link in a Hold-down form shows the Job.
+  setSetupPanel: (setupPanel) => {
+    if (setupPanel && !formMayClose()) return
+    set(setupPanel ? { setupPanel, machineFormActive: false, formDirty: false, formOrigin: null, clockPanelOpen: false, clockEditId: null } : { setupPanel })
+  },
   closeDrawPanels: () => set({
     setupPanel: null, shapesPanelOpen: false, pickerPanel: null, machineFormActive: false, formDirty: false, formOrigin: null,
     clockPanelOpen: false, clockEditId: null,

@@ -947,7 +947,7 @@ export default function ShapePanel({ fill = false, palette = true, card = false 
 
       {card && (isShapeTool || activeTool === 'text') && !showDefaults && (
         <p className="text-label text-tertiary">
-          The selected {meta.label.toLowerCase()}'s fields are in Properties, on the left; the next one is drawn the same.
+          The selected {meta.label.toLowerCase()}'s fields are in Properties, on the right; the next one is drawn the same.
         </p>
       )}
 

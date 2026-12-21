@@ -5,7 +5,7 @@
 //               Shapes is — in job order: edit the geometry, cut it, hold it
 //   canvas    — Measure, Constrain
 // and Import at the foot. A button that opens a picker opens it in a flyout beside itself, over
-// the canvas (RailFlyout); what is picked there is filled in in the inspector beside the rail.
+// the canvas (RailFlyout); what is picked there is filled in in the panel on the right.
 import { useRef } from 'react'
 import { ADD_TOOLPATHS, HOLD_DOWN_FORMS, PATH_TOOL_LIST } from './AddToolpaths'
 import { useUIStore, openShapes, type PickerPanel } from '../store/uiStore'

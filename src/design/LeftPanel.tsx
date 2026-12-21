@@ -22,6 +22,13 @@ import { helpAttr } from '../help/helpTopics'
 import { StockSettings, JobSettings } from '../panels/WorkpiecePanel'
 import { openJob } from './openJob'
 import { PanelHeader } from './PanelHeader'
+import MachinePanel from '../panels/MachinePanel'
+import PropertiesPanel from '../panels/PropertiesPanel'
+import ConstraintsSection from '../panels/ConstraintsSection'
+import ClockPanel from '../panels/draw/ClockPanel'
+import GcodeViewer from '../panels/GcodeViewer'
+import { pathVisual } from '../panels/TimelinePanel'
+import { useSimStore } from '../store/simStore'
 import { materialInfo, materialColors, useMaterialLibrary } from '../store/materialStore'
 
 const ORIGIN_LABEL: Record<OriginPosition, string> = {
@@ -200,30 +207,90 @@ function PreflightLine() {
   )
 }
 
+// THE SELECTION, at the top of the project, over the objects and the program it belongs to:
+// its Properties, with a × that drops it. A section rather than a page, as a selection is
+// the commonest thing there is — another object stays one click away in the list below.
+function Selection() {
+  const selCount = usePathsStore((s) => s.selectedIds.length)
+  const first = usePathsStore((s) => (s.selectedIds.length ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
+  if (selCount === 0) return null
+  return (
+    <div className="flex-initial min-h-[120px] max-h-[55%] flex flex-col border-b border-subtle" aria-label="Properties">
+      <PanelHeader title={selCount === 1 ? first?.name ?? '' : `${selCount} objects`}
+        subtitle={selCount === 1 && first ? `${pathVisual(first).label} · Properties` : 'Properties'}
+        onClose={() => usePathsStore.getState().selectPath(null)} />
+      <div className="min-h-0 overflow-y-auto" {...helpAttr('properties')}><PropertiesPanel /></div>
+    </div>
+  )
+}
+
+function ConstrainPage() {
+  return (
+    <div className="flex-1 min-h-0 flex flex-col">
+      <PanelHeader title="Constrain" subtitle="Hold one part relative to another"
+        onClose={() => { const ui = useUIStore.getState(); ui.setFocusConstraint(null); if (ui.activeTool === 'constrain') ui.setActiveTool('select') }} />
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3"><ConstraintsSection /></div>
+    </div>
+  )
+}
+
+/**
+ * The one panel of the Design step, right of the canvas. The project — stock, job, the
+ * selection's Properties, objects, program, preflight — and, in its place while one is open,
+ * what is being worked on: an operation's or a path tool's form, the clock designer,
+ * Constrain, the Stock or Job settings, or an opened G-code file's listing. Each has its
+ * way back in its header. The canvas beside it keeps one width throughout.
+ *
+ * The form host (MachinePanel) is always mounted, hidden when no form is open: it takes the
+ * requests that open a form, from the rail's flyouts, the program rows and the shortcuts.
+ */
 export default function LeftPanel() {
   const setup = useUIStore((s) => s.setupPanel)
+  const formActive = useUIStore((s) => s.machineFormActive)
+  const clockOpen = useUIStore((s) => s.clockPanelOpen)
+  const constrain = useUIStore((s) => s.activeTool === 'constrain' || !!s.focusConstraintId)
+  const gcodeOpen = useSimStore((s) => s.gcodeViewerOpen && !!s.gcode)
   const programOpen = useUIStore((s) => s.programOpen)
   const objectsOpen = useUIStore((s) => s.objectsOpen)
-  // Stock and Job open here, in place of the panel, from their cards at its top: where they
-  // were clicked, with the way back in their header. The machine profile is a sheet.
-  if (setup) return (
-    <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0"
-      aria-label={setup === 'stock' ? 'Stock' : 'Job'} {...helpAttr(setup === 'stock' ? 'setup' : 'job')}>
-      <PanelHeader title={setup === 'stock' ? 'Stock' : 'Job'}
-        subtitle={setup === 'stock' ? 'Size, origin and material' : 'How this project is cut'}
-        onClose={() => useUIStore.getState().setSetupPanel(null)} />
-      <div className="flex-1 overflow-y-auto">{setup === 'stock' ? <StockSettings /> : <JobSettings />}</div>
-    </aside>
-  )
-  return (
-    <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0" aria-label="Stock, objects and program">
+
+  let body: React.ReactNode = null
+  let label = 'Stock, objects and program'
+  if (formActive) label = 'Form'
+  else if (clockOpen) { body = <ClockPanel />; label = 'Clock' }
+  else if (constrain) { body = <ConstrainPage />; label = 'Constrain' }
+  // Stock and Job open here from their cards at the top: where they were clicked. The
+  // machine profile is a sheet.
+  else if (setup) {
+    label = setup === 'stock' ? 'Stock' : 'Job'
+    body = (
+      <div className="flex-1 min-h-0 flex flex-col" {...helpAttr(setup === 'stock' ? 'setup' : 'job')}>
+        <PanelHeader title={setup === 'stock' ? 'Stock' : 'Job'}
+          subtitle={setup === 'stock' ? 'Size, origin and material' : 'How this project is cut'}
+          onClose={() => useUIStore.getState().setSetupPanel(null)} />
+        <div className="flex-1 overflow-y-auto">{setup === 'stock' ? <StockSettings /> : <JobSettings />}</div>
+      </div>
+    )
+  }
+  else if (gcodeOpen) { body = <GcodeViewer fill />; label = 'G-code' }
+  else body = (
+    <>
       <StockCard />
       <JobCard />
+      <Selection />
       <Objects programOpen={programOpen} />
       <Program />
       {/* Both folded: the headers stay together at the top and the preflight at the foot. */}
       {!programOpen && !objectsOpen && <span className="flex-1" />}
       <PreflightLine />
+    </>
+  )
+
+  return (
+    <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0 overflow-hidden" aria-label={label}>
+      <div className={formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
+        <MachinePanel fill menu={false} />
+      </div>
+      {body}
     </aside>
   )
 }

@@ -29,7 +29,7 @@ export function useOpsByPath(): Map<string, AnyOperation[]> {
   }, [operations])
 }
 
-/** Open an operation in the inspector, with what it cuts selected (as a program row does). */
+/** Open an operation in the panel on the right, with what it cuts selected (as a program row does). */
 export function openOperation(op: AnyOperation) {
   const ui = useUIStore.getState()
   if (ui.step !== 'design') ui.setStep('design')

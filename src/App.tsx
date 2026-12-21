@@ -4,7 +4,6 @@ import TopBar from './components/TopBar'
 import { Sheet } from './ui'
 import LeftPanel from './design/LeftPanel'
 import ToolRail from './design/ToolRail'
-import Inspector from './design/Inspector'
 import SimulatePanel, { SimViewBar } from './design/SimulatePanel'
 import GcodeViewer from './panels/GcodeViewer'
 import SdCardPanel from './panels/SdCardPanel'
@@ -81,32 +80,25 @@ function MainWorkspace() {
   )
 }
 
-// What sits LEFT of the main view in each step: in Design the tool rail and the inspector
-// beside it, so a tool is picked and filled in on the same side, and an operation is edited
-// there too; in Simulate the G-code; on the Machine the card's files.
+// What sits LEFT of the main view in each step: in Design the tool rail alone (what it picks
+// from opens in a flyout beside it, and is filled in in the panel on the right); in Simulate
+// the G-code; on the Machine the card's files.
 function LeftColumn() {
   const step = useUIStore((s) => s.step)
   const hasGcode = useSimStore((s) => !!s.gcode)
   const column = 'flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
   if (step === 'machine') return <aside className={`w-[280px] xl:w-[320px] ${column}`} aria-label="Machine and job"><SdCardPanel /></aside>
   if (step === 'simulate') return hasGcode ? <aside className={`w-[320px] ${column}`} aria-label="G-code"><GcodeViewer fill /></aside> : null
-  return (
-    <>
-      <ToolRail />
-      <Inspector />
-    </>
-  )
+  return <ToolRail />
 }
 
-// What sits RIGHT of the main view: in Design the stock, the job, the objects and the program
-// (a G-code file opened in Design shows its listing in their place); in Simulate the run's panel.
+// What sits RIGHT of the main view: in Design the one panel (design/LeftPanel) — the project,
+// and in its place whatever is being edited; in Simulate the run's panel.
 function RightColumn() {
   const step = useUIStore((s) => s.step)
-  const gcodeOpen = useSimStore((s) => s.gcodeViewerOpen && !!s.gcode)
-  const column = 'flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0 overflow-hidden'
   if (step === 'simulate') return <SimulatePanel />
   if (step !== 'design') return null
-  return gcodeOpen ? <aside className={`w-[304px] ${column}`} aria-label="G-code"><GcodeViewer fill /></aside> : <LeftPanel />
+  return <LeftPanel />
 }
 
 // The Tool library, the post-processor and the machine profile open as sheets over whatever step is on show.

@@ -463,7 +463,7 @@ export default function ToolpathsPanel({ open = true, onToggle }: { open?: boole
         if (ids.length > 0) usePathsStore.getState().setSelectedIds(ids)
         if (pointerKindRef.current === 'touch' && !wasSelected && ids.length > 0) return
       }
-      // The form opens in the inspector beside this list, which stays put.
+      // The form opens in this panel's place; its × comes back to the list.
       const ui = useUIStore.getState()
       ui.closeDrawPanels()
       ui.setRequestEditOpId(d.ids[0])

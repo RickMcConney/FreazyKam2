@@ -102,7 +102,7 @@ const ICONS: Record<PickerPanel, Record<string, IconComponent>> = {
   toolpaths: OP_ICONS, pathtools: PATH_TOOL_ICONS, holddown: HOLD_DOWN_ICONS,
 }
 
-/** A picker in the inspector. */
+/** A picker, in the rail's flyout (RailFlyout). */
 export function Picker({ kind }: { kind: PickerPanel }) {
   const paths = usePathsStore((s) => s.paths)
   const selectedIds = usePathsStore((s) => s.selectedIds)

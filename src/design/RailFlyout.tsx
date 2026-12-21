@@ -1,12 +1,12 @@
 // THE RAIL FLYOUT: what a tool rail button picks from — Shapes, Parts, Path tools, Add toolpath
-// and Hold-down — opens in a window beside that button, over the canvas, rather than in the
-// inspector. The inspector is then only there for what is being edited (a form, Properties,
-// a tool's options), and the canvas keeps the room the rest of the time.
+// and Hold-down — opens in a window beside that button, over the canvas. What is picked is
+// filled in in the panel on the right (design/LeftPanel), so there is no column beside the
+// rail and the canvas keeps the room.
 //
 // It is the same state as before (uiStore `pickerPanel`, `shapesPanelOpen`), so everything
 // that opened a picker — the rail, the selection bar's Add toolpath, the shortcuts, a form's
 // way back — opens it here, beside the button of its kind. Picking a tile opens the form in
-// the inspector (or arms the shape tool) and the flyout goes. A press anywhere but the
+// the panel on the right (or arms the shape tool) and the flyout goes. A press anywhere but the
 // flyout or the rail puts it away; a shape picker leaves its shape tool armed, so the press
 // that closed it on the canvas starts drawing. Escape puts it away too.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
