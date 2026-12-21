@@ -2,7 +2,8 @@
 
 1. In **Design**, find the **Program** on the right, under **Objects**. If it is folded,
    click its header.
-2. Drag a row up or down. Drag a tool's header to move all its rows.
+2. Drag a row up or down. Drag a tool's header to move all its rows. The chevron on the
+   header folds a tool's rows to one line, to make room for a long program.
 
 The list top-to-bottom is the order the machine cuts.
 
