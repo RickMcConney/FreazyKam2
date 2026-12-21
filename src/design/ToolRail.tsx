@@ -1,19 +1,19 @@
 // THE TOOL LIST (01 Design, left): every tool under each other, in groups, an icon and its
 // name on each row, so nothing has to be remembered behind a button. Under the list's title
-// (and the fold of the whole list) Select stands above the groups, always in reach:
+// (and the fold of the whole list) Select, Measure and Constrain stand above the groups,
+// always in reach:
 //   Draw        — the pen, a row per curve type (no card of its own), and Text
 //   Shapes      — each shape tool
 //   Parts       — each parametric part, and the clock
 //   Path tools  — the edits that make or change paths (Boolean, Offset, Corners…)
 //   Toolpaths   — each CAM operation
 //   Hold-down   — tabs, holding strips, double-sided, tiling
-//   Canvas      — Measure, Constrain
 // COLOUR, by the app's one rule (colors.ts): an icon wears the colour of what it leaves on the
 // canvas. Drawing, shapes, parts and path tools make paths, so they are the path blue; each
 // toolpath its type's colour; tabs, strips, the double-sided flip and the tiling seams theirs;
 // Select and Measure leave nothing, so grey, and Constrain the green of a held point. A group's
 // icon in its header is its colour, so the groups tell apart
-// even folded to icons; Toolpaths (many colours) and Canvas (none) have the text's colour.
+// even folded to icons; Toolpaths (many colours) has the text's colour.
 //
 // One group is open at a time: opening one from its header folds the other. The whole list
 // folds to its icons, with the name on hover, to give the canvas the room. Both are
@@ -84,7 +84,7 @@ function closeFlyouts() {
   if (ui.pickerPanel) ui.setPickerPanel(null)
 }
 
-function useGroups(): { select: Row; groups: Group[] } {
+function useGroups(): { top: Row[]; groups: Group[] } {
   const activeTool = useUIStore((s) => s.activeTool)
   const clockOpen = useUIStore((s) => s.clockPanelOpen)
   const penCurve = useUIStore((s) => s.penCurveType)
@@ -171,16 +171,19 @@ function useGroups(): { select: Row; groups: Group[] } {
         // Holding strips are the Tabs form on its strips kind: lit with Tabs, not on their own.
         return e.id === 'bridges' ? { ...r, active: false } : r
       }) },
-    { key: 'canvas', label: 'Canvas', Icon: RAIL_ICONS.measure, rows: [
-      tool('measure', 'Measure', 'Measure — click two points', 'measure'),
-      tool('constrain', 'Constrain', 'Constrain — hold one part relative to another', undefined, HELD),
-    ] },
   ]
-  return { select, groups }
+  // Select, Measure and Constrain stand above the groups: always in reach, as they act on
+  // what is there rather than make something.
+  const top: Row[] = [
+    select,
+    tool('measure', 'Measure', 'Measure — click two points', 'measure'),
+    tool('constrain', 'Constrain', 'Constrain — hold one part relative to another', undefined, HELD),
+  ]
+  return { top, groups }
 }
 
 export default function ToolRail() {
-  const { select, groups } = useGroups()
+  const { top, groups } = useGroups()
   const collapsed = useUIStore((s) => s.railCollapsed)
   const openGroup = useUIStore((s) => s.railOpen)
   const picker = useUIStore((s) => s.pickerPanel)
@@ -231,7 +234,7 @@ export default function ToolRail() {
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </button>
         </div>
-        <div className={cx('flex flex-col flex-shrink-0 mb-1.5', collapsed && 'items-center')}>{row(select)}</div>
+        <div className={cx('flex flex-col flex-shrink-0 mb-1.5', collapsed && 'items-center')}>{top.map(row)}</div>
         {groups.map((g) => {
           const open = openGroup === g.key
           const lit = !!g.flyout && flyout === g.flyout
