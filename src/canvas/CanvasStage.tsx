@@ -3,7 +3,7 @@ import { Stage, Layer, Group, Circle } from 'react-konva'
 import type Konva from 'konva'
 import { useCanvasStore } from '../store/canvasStore'
 import { usePathsStore, expandUserGroups } from '../store/pathsStore'
-import { useUIStore } from '../store/uiStore'
+import { formMayClose, useUIStore } from '../store/uiStore'
 import { importFile } from '../io/importFile'
 import SimulationPlayer from '../sim/SimulationPlayer'
 import { CanvasHints } from './CanvasHints'
@@ -75,6 +75,21 @@ export type { Viewport } from './viewport'
  * at once: which mode a press starts, the order a mouse move visits them, how a release ends
  * them, and the layer stack.
  */
+/**
+ * A click on empty canvas, off every line: done with what was open. The selection goes, and
+ * so does an open form (toolpath, Modify, Hold-down), as clicking away from a part closes its
+ * Properties. A changed form asks first; kept, the click changes nothing, so the paths it
+ * works on stay selected.
+ */
+function clickOffEverything() {
+  const ui = useUIStore.getState()
+  if (ui.machineFormActive) {
+    if (!formMayClose()) return
+    ui.setMachineFormActive(false)
+  }
+  usePathsStore.getState().selectPath(null)
+}
+
 export default function CanvasStage() {
   const selection = useSelectionInfo()
   const { selectionBBox, selectionScaleLocked } = selection
@@ -522,13 +537,13 @@ export default function CanvasStage() {
           // A click on a part with dragging locked: the press already selected it.
           if (m.onPath.narrowTo) usePathsStore.getState().setSelectedIds([m.onPath.narrowTo])
         } else if (box.op === 'add') {
-          // A plain click on empty canvas: deselect.
-          usePathsStore.getState().selectPath(null)
+          // A plain click on empty canvas: deselect, and put an open form away.
+          clickOffEverything()
         } else if (useUIStore.getState().activeTool === 'region') {
-          // A click off every line: pick the enclosed area there, or deselect
-          // when nothing encloses it, as a click on empty canvas always does.
+          // A click off every line: pick the enclosed area there, or, when nothing
+          // encloses it, what a click on empty canvas always does.
           const cnc = screenToCNC(sx, sy, vp)
-          if (!pickRegionAt(cnc, _e.evt.shiftKey)) usePathsStore.getState().selectPath(null)
+          if (!pickRegionAt(cnc, _e.evt.shiftKey)) clickOffEverything()
         }
       }
       endGesture()
