@@ -1,9 +1,9 @@
 # Draw with the pen
 
-1. In the **Draw** tab, click **Pen**.
-2. Pick a curve mode (start with **C-Rom**).
-3. Click to place points.
-4. To finish:
+1. In the tool list, under **Draw**, click the kind of line you want (start with
+   **Smooth curve**). Each is the pen drawing that kind of line.
+2. Click to place points.
+3. To finish:
    - **Closed:** click the first point.
    - **Open:** press **Esc**.
 
@@ -15,14 +15,16 @@
 | **Ctrl+Z** | Removes the last point |
 | Drag (Bezier mode) | Pulls out curve handles |
 
-## Curve modes
+## Kinds of line
 
-| Mode | Gives |
+| Row | Gives |
 |---|---|
-| Linear | Straight lines |
-| Bezier | Curves you shape with handles |
-| C-Rom | Smooth curve through every point |
+| Lines | Straight lines |
+| Bézier | Curves you shape with handles |
+| Smooth curve | Smooth curve through every point (Catmull-Rom) |
 | Spline | Smoother curve through every point |
-| Arc | Circular arcs |
+| Arcs | Circular arcs |
+
+**P** picks up the pen with the kind of line you used last.
 
 **Related:** [Edit points on a path](edit-points.md)

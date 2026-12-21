@@ -120,8 +120,8 @@ interface UIState {
   lastShapeType: ShapeType
   /** The tool list on the left (design/ToolRail) folded to its icons. Remembered. */
   railCollapsed: boolean
-  /** The tool list's groups folded shut, by key. Remembered. */
-  railFolded: string[]
+  /** The tool list's one open group, by key (opening one folds the other). Remembered. */
+  railOpen: string | null
   pendingDrillPoints: { x: number; y: number }[]
   penNodes: PenNode[]
   penCurveType: PenCurveType
@@ -409,8 +409,7 @@ export const useUIStore = create<UIState>()(
   shapeToolConfig: DEFAULT_SHAPE_CONFIG,
   lastShapeType: 'rectangle',
   railCollapsed: false,
-  // Parts is the specialist half of drawing: folded until opened, so the list starts shorter.
-  railFolded: ['parts'],
+  railOpen: 'draw',
   pendingDrillPoints: [],
   penNodes: [],
   penCurveType: 'catmull-rom',
@@ -581,7 +580,7 @@ export const useUIStore = create<UIState>()(
   setShapeFromCenter: (v) => set({ shapeFromCenter: v }),
   setLastShapeType: (type) => set({ lastShapeType: type }),
   setRailCollapsed: (railCollapsed) => set({ railCollapsed }),
-  toggleRailGroup: (key) => set((s) => ({ railFolded: s.railFolded.includes(key) ? s.railFolded.filter((k) => k !== key) : [...s.railFolded, key] })),
+  toggleRailGroup: (key) => set((s) => ({ railOpen: s.railOpen === key ? null : key })),
   addDrillPoint: (pt) => set((s) => ({ pendingDrillPoints: [...s.pendingDrillPoints, pt] })),
   setDrillPoints: (pts) => set({ pendingDrillPoints: pts }),
   clearDrillPoints: () => set({ pendingDrillPoints: [] }),
@@ -610,7 +609,7 @@ export const useUIStore = create<UIState>()(
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railFolded: s.railFolded, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railOpen: s.railOpen, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
     }
   )
 )

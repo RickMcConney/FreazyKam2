@@ -24,7 +24,8 @@ import { PATH_COLOR } from '../colors'
 import { helpAttr } from '../help/helpTopics'
 import { cx } from '../ui'
 
-const NOT_DRAWING = new Set(['select', 'constrain', 'measure', 'stamp', 'region', 'drill'])
+// The pen has no card: its curve types are rows of their own in the tool list (design/ToolRail).
+const NOT_DRAWING = new Set(['select', 'pen', 'constrain', 'measure', 'stamp', 'region', 'drill'])
 
 /** The card's width and where it sits, for what has to keep clear of it (the hint pills). */
 export const CARD_W = 320

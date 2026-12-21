@@ -1,14 +1,16 @@
 // THE TOOL LIST (01 Design, left): every tool under each other, in groups, an icon and its
-// name on each row, so nothing has to be remembered behind a button:
-//   Draw        — Select, Pen, Text
+// name on each row, so nothing has to be remembered behind a button. Select stands above the
+// groups, always in reach:
+//   Draw        — the pen, a row per curve type (no card of its own), and Text
 //   Shapes      — each shape tool
 //   Parts       — each parametric part, and the clock
 //   Path tools  — the edits that make or change paths (Boolean, Offset, Corners…)
 //   Toolpaths   — each CAM operation
 //   Hold-down   — tabs, holding strips, double-sided, tiling
 //   Canvas      — Measure, Constrain
-// A group folds shut from its header. The whole list folds to its icons, with the name on
-// hover, to give the canvas the room. Both are remembered (uiStore railCollapsed, railFolded).
+// One group is open at a time: opening one from its header folds the other. The whole list
+// folds to its icons, with the name on hover, to give the canvas the room. Both are
+// remembered (uiStore railCollapsed, railOpen).
 //
 // A row arms its tool or opens its form in the panel on the right. What else opens a picker —
 // the shortcuts, the canvas menu, the selection bar's Add toolpath — still opens it in a
@@ -21,6 +23,8 @@ import { useUIStore, openForm } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, RAIL_ICONS, type IconComponent } from '../icons/registry'
 import { SHAPES, PART_TYPES } from '../panels/draw/ShapePanel'
+import { LinearIcon, BezierIcon, CatmullRomIcon, SplineIcon, ArcIcon } from '../panels/draw/penCurveIcons'
+import type { PenCurveType } from '../cam/penCurves'
 import { opColor } from '../colors'
 import { withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
@@ -32,6 +36,15 @@ const SHAPE_NAME: Record<string, string> = {
   rectangle: 'Rectangle', roundrect: 'Rounded rectangle', inroundrect: 'Sign', spirograph: 'Spirograph',
   escapement: 'Escapement', pendulum: 'Pendulum', fingerjoint: 'Finger joint',
 }
+
+// The pen, a row per curve type: each arms the pen drawing that kind of line.
+const PEN_CURVES: [PenCurveType, string, () => ReactNode, string][] = [
+  ['linear', 'Lines', LinearIcon, 'Straight lines from point to point'],
+  ['bezier', 'Bézier', BezierIcon, 'Curves with handles: drag as you click to shape them'],
+  ['catmull-rom', 'Smooth curve', CatmullRomIcon, 'Catmull-Rom: a smooth curve through every point'],
+  ['cubic-spline', 'Spline', SplineIcon, 'Cubic spline: the roundest curve through every point'],
+  ['arc-fit', 'Arcs', ArcIcon, 'Circular arcs fitted through the points'],
+]
 
 type Row = {
   key: string
@@ -56,9 +69,10 @@ function closeFlyouts() {
   if (ui.pickerPanel) ui.setPickerPanel(null)
 }
 
-function useGroups(): Group[] {
+function useGroups(): { select: Row; groups: Group[] } {
   const activeTool = useUIStore((s) => s.activeTool)
   const clockOpen = useUIStore((s) => s.clockPanelOpen)
+  const penCurve = useUIStore((s) => s.penCurveType)
   const form = useUIStore((s) => s.openFormId)
   const formActive = useUIStore((s) => s.machineFormActive)
   const nodeEdit = useUIStore((s) => s.nodeEditPathId)
@@ -100,13 +114,25 @@ function useGroups(): Group[] {
     }
   }
 
+  const pen = ([type, name, Icon, desc]: (typeof PEN_CURVES)[number]): Row => ({
+    key: `pen-${type}`, name, title: withShortcut(`Pen · ${name}: ${desc}. Shift-click: a straight segment`, 'pen'),
+    icon: <Icon />, active: activeTool === 'pen' && penCurve === type, help: 'pen',
+    onClick: () => {
+      closeFlyouts()
+      const s = ui()
+      if (s.activeTool === 'pen' && s.penCurveType === type) { s.pickTool('select'); return }
+      s.setPenCurveType(type)
+      if (s.activeTool !== 'pen') s.pickTool('pen')
+    },
+  })
+
   const SelectIcon = RAIL_ICONS.select
-  return [
+  const select: Row = { key: 'select', name: 'Select', title: withShortcut('Select', 'select'), icon: <SelectIcon size={16} />,
+    active: activeTool === 'select' && !nodeEdit && !openForm_ && !shapesOpen && !clockOpen && !picker,
+    onClick: () => { closeFlyouts(); ui().pickTool('select') } }
+  const groups: Group[] = [
     { key: 'draw', label: 'Draw', Icon: RAIL_ICONS.pen, rows: [
-      { key: 'select', name: 'Select', title: withShortcut('Select', 'select'), icon: <SelectIcon size={16} />,
-        active: activeTool === 'select' && !nodeEdit && !openForm_ && !shapesOpen && !clockOpen && !picker,
-        onClick: () => { closeFlyouts(); ui().pickTool('select') } },
-      tool('pen', 'Pen', 'Pen — click to add points, drag for curves', 'pen'),
+      ...PEN_CURVES.map(pen),
       tool('text', 'Text', 'Text', 'text'),
     ] },
     { key: 'shapes', label: 'Shapes', Icon: RAIL_ICONS.shapes, flyout: 'shapes',
@@ -132,12 +158,13 @@ function useGroups(): Group[] {
       tool('constrain', 'Constrain', 'Constrain — hold one part relative to another'),
     ] },
   ]
+  return { select, groups }
 }
 
 export default function ToolRail() {
-  const groups = useGroups()
+  const { select, groups } = useGroups()
   const collapsed = useUIStore((s) => s.railCollapsed)
-  const folded = useUIStore((s) => s.railFolded)
+  const openGroup = useUIStore((s) => s.railOpen)
   const picker = useUIStore((s) => s.pickerPanel)
   const shapesOpen = useUIStore((s) => s.shapesPanelOpen)
   const shapesPicker = useUIStore((s) => s.shapesPicker)
@@ -152,6 +179,22 @@ export default function ToolRail() {
   }
   const hideTip = () => setTip(null)
   const ui = () => useUIStore.getState()
+  const row = (r: Row) => (
+    <button key={r.key} type="button" onClick={() => { hideTip(); r.onClick() }}
+      aria-label={r.name} aria-pressed={r.active} title={collapsed ? undefined : r.title}
+      onMouseEnter={showTip(r.name)} onMouseLeave={hideTip}
+      {...(r.help ? helpAttr(r.help) : {})}
+      className={cx('flex items-center flex-shrink-0 rounded-md h-7 transition-colors',
+        collapsed ? 'w-9 justify-center' : 'w-full min-w-0 gap-2.5 px-2 text-left',
+        r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover',
+        r.dimmed && !r.active && 'opacity-50')}>
+      <span className={cx('w-4 h-4 flex items-center justify-center flex-shrink-0 [&>svg]:w-4 [&>svg]:h-4', !r.color && (r.active ? 'text-primary' : 'text-icon'))}
+        style={r.color ? { color: r.color } : undefined}>
+        {r.icon}
+      </span>
+      {!collapsed && <span className="truncate text-body">{r.name}</span>}
+    </button>
+  )
 
   return (
     <>
@@ -159,52 +202,41 @@ export default function ToolRail() {
       <nav aria-label="Tools" onScroll={hideTip}
         className={cx('flex-shrink-0 flex flex-col bg-panel border-r border-subtle overflow-y-auto overflow-x-hidden py-1.5',
           collapsed ? 'w-[48px] items-center' : 'w-[184px] px-1.5')}>
-        <button type="button" onClick={() => { hideTip(); ui().setRailCollapsed(!collapsed) }}
-          title={collapsed ? 'Show the tools\' names' : 'Fold the list to its icons'}
-          aria-label={collapsed ? 'Expand the tool list' : 'Collapse the tool list'}
-          className={cx('flex items-center h-7 rounded-md text-icon hover:text-primary hover:bg-hover flex-shrink-0 mb-1',
-            collapsed ? 'w-9 justify-center' : 'self-end w-7 justify-center')}>
-          {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-        </button>
-        {groups.map((g, gi) => {
-          const open = !folded.includes(g.key)
+        {/* Select, above the groups and always in reach; beside it, the fold of the whole list. */}
+        <div className={cx('flex flex-shrink-0 mb-1.5', collapsed ? 'flex-col items-center gap-1' : 'items-center gap-1')}>
+          {!collapsed && <div className="flex-1 min-w-0">{row(select)}</div>}
+          <button type="button" onClick={() => { hideTip(); ui().setRailCollapsed(!collapsed) }}
+            title={collapsed ? 'Show the tools\' names' : 'Fold the list to its icons'}
+            aria-label={collapsed ? 'Expand the tool list' : 'Collapse the tool list'}
+            className="flex items-center justify-center w-7 h-7 rounded-md text-icon hover:text-primary hover:bg-hover flex-shrink-0">
+            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
+          {collapsed && row(select)}
+        </div>
+        {groups.map((g) => {
+          const open = openGroup === g.key
           const lit = !!g.flyout && flyout === g.flyout
           return (
-            <div key={g.key} className={cx('flex flex-col flex-shrink-0', collapsed ? 'items-center w-full' : '', gi > 0 && 'mt-1')}>
+            <div key={g.key} className={cx('flex flex-col flex-shrink-0', collapsed && 'items-center w-full', open && 'mb-1')}>
               {collapsed ? (
-                // Folded to icons: a line between groups; a group folded shut is its own icon,
-                // which opens it.
-                open
-                  ? <span data-rail={g.flyout} className="w-6 h-px bg-default my-1.5" />
-                  : <button type="button" data-rail={g.flyout} aria-label={`Show ${g.label}`} onClick={() => ui().toggleRailGroup(g.key)}
-                      onMouseEnter={showTip(g.label)} onMouseLeave={hideTip}
-                      className={cx('w-9 h-8 flex items-center justify-center rounded-md text-icon hover:text-primary hover:bg-hover', lit && 'bg-hover text-primary')}>
-                      <g.Icon size={16} />
-                    </button>
+                // Folded to icons: each group is its icon, which opens it (and folds the
+                // open one); the open group's rows follow it.
+                <button type="button" data-rail={g.flyout} aria-label={open ? `Fold ${g.label}` : `Show ${g.label}`} aria-expanded={open}
+                  onClick={() => { hideTip(); ui().toggleRailGroup(g.key) }}
+                  onMouseEnter={showTip(g.label)} onMouseLeave={hideTip}
+                  className={cx('w-9 h-8 flex items-center justify-center rounded-md hover:text-primary hover:bg-hover',
+                    open || lit ? 'text-primary bg-hover' : 'text-icon')}>
+                  <g.Icon size={16} />
+                </button>
               ) : (
                 <button type="button" data-rail={g.flyout} onClick={() => ui().toggleRailGroup(g.key)}
                   aria-expanded={open} title={open ? `Fold ${g.label}` : `Show ${g.label}`}
-                  className={cx('flex items-center gap-1 h-6 px-1 rounded text-section uppercase text-tertiary hover:text-primary', lit && 'text-primary')}>
+                  className={cx('flex items-center gap-1 h-7 px-1 rounded text-section uppercase hover:text-primary', open || lit ? 'text-primary' : 'text-tertiary')}>
                   {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                   <span className="truncate">{g.label}</span>
                 </button>
               )}
-              {open && g.rows.map((r) => (
-                <button key={r.key} type="button" onClick={() => { hideTip(); r.onClick() }}
-                  aria-label={r.name} aria-pressed={r.active} title={collapsed ? undefined : r.title}
-                  onMouseEnter={showTip(r.name)} onMouseLeave={hideTip}
-                  {...(r.help ? helpAttr(r.help) : {})}
-                  className={cx('flex items-center flex-shrink-0 rounded-md h-7 transition-colors',
-                    collapsed ? 'w-9 justify-center' : 'w-full gap-2.5 px-2 text-left',
-                    r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover',
-                    r.dimmed && !r.active && 'opacity-50')}>
-                  <span className={cx('w-4 h-4 flex items-center justify-center flex-shrink-0 [&>svg]:w-4 [&>svg]:h-4', !r.color && (r.active ? 'text-primary' : 'text-icon'))}
-                    style={r.color ? { color: r.color } : undefined}>
-                    {r.icon}
-                  </span>
-                  {!collapsed && <span className="truncate text-body">{r.name}</span>}
-                </button>
-              ))}
+              {open && g.rows.map(row)}
             </div>
           )
         })}
