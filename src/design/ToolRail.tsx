@@ -74,6 +74,17 @@ type Group = {
   color?: string
 }
 
+/** A group's icon on a tile tinted with its colour: a category, where a tool is a bare icon. */
+function GroupTile({ g, size }: { g: Group; size: 'sm' | 'md' }) {
+  const c = g.color ?? 'rgb(var(--text-primary))'
+  return (
+    <span className={cx('flex items-center justify-center flex-shrink-0', size === 'md' ? 'w-7 h-7 rounded-md' : 'w-5 h-5 rounded')}
+      style={{ color: c, background: `color-mix(in srgb, ${c} 18%, transparent)` }}>
+      <g.Icon size={size === 'md' ? 14 : 12} />
+    </span>
+  )
+}
+
 // Theme-following colours, from the tokens (tokens.css).
 const PATH = 'rgb(var(--op-path))'
 const HELD = 'rgb(var(--status-ok))'
@@ -247,21 +258,23 @@ export default function ToolRail() {
             <div key={g.key} className={cx('flex flex-col flex-shrink-0', open && 'mb-1',
               collapsed && 'items-center', collapsed && open && 'w-10 my-0.5 py-0.5 rounded-lg bg-raised border border-subtle')}>
               {collapsed ? (
-                // Folded to icons: each group is its icon, which opens it (and folds the
-                // open one); the open group's rows follow it.
-                <button type="button" data-rail={g.flyout} aria-label={open ? `Fold ${g.label}` : `Show ${g.label}`} aria-expanded={open}
-                  onClick={() => { hideTip(); ui().toggleRailGroup(g.key) }}
-                  onMouseEnter={showTip(g.label)} onMouseLeave={hideTip}
-                  className={cx('w-9 h-8 flex items-center justify-center rounded-md text-primary hover:bg-hover', lit && 'bg-hover')}
-                  style={g.color ? { color: g.color } : undefined}>
-                  <g.Icon size={16} />
-                </button>
+                // Folded to icons: each group is its tile, which opens it (and folds the open
+                // one); the open group's rows follow it, under a rule.
+                <>
+                  <button type="button" data-rail={g.flyout} aria-label={open ? `Fold ${g.label}` : `Show ${g.label}`} aria-expanded={open}
+                    onClick={() => { hideTip(); ui().toggleRailGroup(g.key) }}
+                    onMouseEnter={showTip(g.label)} onMouseLeave={hideTip}
+                    className={cx('w-9 h-9 flex items-center justify-center rounded-md hover:bg-hover', lit && 'bg-hover')}>
+                    <GroupTile g={g} size="md" />
+                  </button>
+                  {open && <span className="w-6 h-px bg-default my-0.5" />}
+                </>
               ) : (
                 <button type="button" data-rail={g.flyout} onClick={() => ui().toggleRailGroup(g.key)}
                   aria-expanded={open} title={open ? `Fold ${g.label}` : `Show ${g.label}`}
                   className={cx('flex items-center gap-1.5 h-7 px-1 rounded text-section uppercase hover:text-primary', open || lit ? 'text-primary' : 'text-secondary')}>
                   {open ? <ChevronDown size={12} className="text-icon flex-shrink-0" /> : <ChevronRight size={12} className="text-icon flex-shrink-0" />}
-                  <span className="flex-shrink-0 text-primary" style={g.color ? { color: g.color } : undefined}><g.Icon size={14} /></span>
+                  <GroupTile g={g} size="sm" />
                   <span className="truncate">{g.label}</span>
                 </button>
               )}
