@@ -46,6 +46,7 @@ import { installAutosave, armAutosave, readSnapshot, clearSnapshot, applySnapsho
 import { token } from './tokens'
 import { matchShortcut } from './shortcuts'
 import { onCanvas } from './canvas/pathHit'
+import { stepProgram } from './design/stepProgram'
 import { isRegistrationPath } from './canvas/selectionUtils'
 import { setActiveTheme } from './colors'
 
@@ -198,6 +199,16 @@ function useKeyboardShortcuts() {
         case 'play': {
           const sim = useSimStore.getState()
           if (sim.gcode) { e.preventDefault(); sim.playing ? sim.pause() : sim.play() }
+          return
+        }
+        case 'prev-op': case 'next-op': if (stepProgram(sc.id === 'next-op' ? 1 : -1)) e.preventDefault(); return
+        case 'hide-op': {
+          const id = ui.machineFormActive ? ui.editOpId : null
+          const op = id ? useToolpathStore.getState().operations.find((o) => o.id === id) : undefined
+          if (!op) return
+          e.preventDefault()
+          useToolpathStore.getState().toggleVisibility(op.id)
+          ui.showStatus(`${op.name} ${op.visible ? 'hidden — left out of the exported G-code' : 'shown again'}.`)
           return
         }
         case 'select': ui.pickTool('select'); return
