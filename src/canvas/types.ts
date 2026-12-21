@@ -11,3 +11,7 @@ export type LiveTransform =
 // rulers come back.
 export const RULER_W = 40   // left ruler width (px)
 export const RULER_H = 20   // top ruler height (px)
+/** How far the bars floating on the canvas keep from its edges (px): the same on every side. */
+export const FLOAT_INSET = 8
+/** Where a hint pill sits: under the top bars, as far from them as they are from the edge. */
+export const HINT_TOP = FLOAT_INSET + 34 + FLOAT_INSET

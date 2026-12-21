@@ -15,7 +15,7 @@ import { pathVisual } from '../panels/TimelinePanel'
 import { shortcutLabel, withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { Menu, cx } from '../ui'
-import { RULER_H, RULER_W } from '../canvas/types'
+import { FLOAT_INSET } from '../canvas/types'
 import { groupMenuItems } from './toolMenus'
 import { CutOrderBar, ToolpathViewButton } from './ToolpathsBars'
 import { useProgramShown } from './useProgramShown'
@@ -66,7 +66,7 @@ export function CanvasControls() {
   const bar = useRef<HTMLDivElement>(null)
   const compact = useNarrowCanvas(bar, 860)
   return (
-    <div ref={bar} className={cx('absolute z-10', floatCls)} style={{ left: RULER_W + 12, top: RULER_H + 12 }}>
+    <div ref={bar} className={cx('absolute z-10', floatCls)} style={{ left: FLOAT_INSET, top: FLOAT_INSET }}>
       {several
         ? <span className="contents" {...helpAttr('sheets')}><SheetPicker /></span>
         : <span className="h-6 flex items-center gap-1.5 pl-1.5 pr-2 text-label text-secondary" {...helpAttr('sheets')}
@@ -155,7 +155,7 @@ export function SelectionBar() {
  *  the Program is open. One column, so the two never sit on top of each other. */
 export function CanvasBottomBars({ cutOrder = false }: { cutOrder?: boolean }) {
   return (
-    <div className="absolute inset-x-2 bottom-4 z-10 flex flex-col items-center gap-2.5 pointer-events-none">
+    <div className="absolute z-10 flex flex-col items-center gap-2 pointer-events-none" style={{ left: FLOAT_INSET, right: FLOAT_INSET, bottom: FLOAT_INSET }}>
       <SelectionBar />
       {cutOrder && <CutOrderBar />}
     </div>

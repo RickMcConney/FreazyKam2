@@ -1,6 +1,7 @@
 // THE SIMULATE PANEL (03 Simulate › right): what the simulation is doing and what it found.
 // The operation at the playhead (its feeds as the machine runs them, and the chip load),
 // the program as a list to jump through, the checks, and on to the machine.
+import { FLOAT_INSET } from '../canvas/types'
 import { memo, useCallback, useMemo } from 'react'
 import { Wrench, ArrowLeft, CircleCheck, Circle, Loader2, TriangleAlert, X, Play, SlidersHorizontal } from 'lucide-react'
 import { useSimStore } from '../store/simStore'
@@ -328,7 +329,7 @@ export function SimViewBar() {
   const tog = (on: boolean) => cx('h-[26px] px-2.5 rounded-md text-label transition-colors',
     on ? 'bg-tint-select-bg text-tint-select-fg font-medium' : 'text-secondary hover:text-primary hover:bg-hover')
   return (
-    <div className="absolute top-3 inset-x-0 z-20 flex justify-center pointer-events-none">
+    <div className="absolute inset-x-0 z-20 flex justify-center pointer-events-none" style={{ top: FLOAT_INSET }}>
       <div className={cx(floatCls, 'pointer-events-auto')} role="toolbar" aria-label="Simulation view">
         <span className="contents" {...helpAttr('view-2d')}>
           <button type="button" className={seg(simView === '2d')} aria-pressed={simView === '2d'} onClick={() => setSimView('2d')} title="The cut drawn on the canvas">2D</button>

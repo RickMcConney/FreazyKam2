@@ -2,7 +2,7 @@ import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react'
 import { usePathsStore } from '../store/pathsStore'
 import { useCanvasStore } from '../store/canvasStore'
 import { helpAttr } from '../help/helpTopics'
-import { RULER_H } from './types'
+import { FLOAT_INSET } from './types'
 
 // One click of the zoom buttons. Coarser than a wheel notch (1.12) on purpose: a button
 // is pressed a few times, not spun, so a notch-sized step would feel like nothing moved.
@@ -27,8 +27,8 @@ export function ZoomControls({ zoomBy, fitToWorkpiece, zoomToActualSize, realPx 
   const scale = useCanvasStore((s) => s.zoomPct)
   const pct = Math.round((scale / (realPx ?? CSS_PX_PER_MM)) * 100)
   return (
-    <div className="absolute right-4 z-10 flex items-center p-0.5 rounded-lg bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.35)]"
-      style={{ top: RULER_H + 12 }} {...helpAttr('zoom')}>
+    <div className="absolute z-10 flex items-center p-0.5 rounded-lg bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.35)]"
+      style={{ top: FLOAT_INSET, right: FLOAT_INSET }} {...helpAttr('zoom')}>
       <button type="button" onClick={() => zoomBy(1 / ZOOM_BUTTON_STEP)} title={hasSelection ? 'Zoom out from the selection' : 'Zoom out'} className={BTN}>
         <ZoomOut size={16} />
       </button>

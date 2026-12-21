@@ -1,3 +1,4 @@
+import { HINT_TOP } from './types'
 import { useStartPanel } from '../design/StartPanel'
 import { shapeDisplayName, SCALE_LOCKED_SHAPES, type ShapeType } from '../shapes/shapeGenerators'
 import { useUIStore, type RegionPickOp } from '../store/uiStore'
@@ -22,7 +23,7 @@ const TONE = {
  *  apart, in the canvas's own small type. Centred in the room right of the card. */
 function Hint({ mode, steps, tone = 'neutral' }: { mode: string; steps: string[]; tone?: keyof typeof TONE }) {
   return (
-    <div role="status" className="absolute top-[var(--hint-top,76px)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] w-max -translate-x-1/2 flex items-start gap-2 py-1 pl-1 pr-3 rounded-2xl bg-raised/95 border border-default shadow-[0_4px_12px_rgb(0_0_0/0.25)] text-label text-secondary pointer-events-none">
+    <div role="status" className="absolute top-[var(--hint-top)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] w-max -translate-x-1/2 flex items-start gap-2 py-1 pl-1 pr-3 rounded-2xl bg-raised/95 border border-default shadow-[0_4px_12px_rgb(0_0_0/0.25)] text-label text-secondary pointer-events-none">
       <span className={`flex-shrink-0 h-5 px-2 rounded-full flex items-center font-semibold ${TONE[tone]}`}>{mode}</span>
       <span className="min-w-0 leading-5">
         {steps.map((t, i) => <span key={i}>{i > 0 && <span className="text-tertiary mx-1.5">·</span>}{t}</span>)}
@@ -48,7 +49,7 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
   const penNodes = useUIStore((s) => s.penNodes)
   const penCurveType = useUIStore((s) => s.penCurveType)
   const shapeFromCenterPref = useUIStore((s) => s.shapeFromCenter)
-  const top = '76px'
+  const top = `${HINT_TOP}px`
   // A shape tool's settings, beside the tool list (design/StartPanel), say how to draw it, so
   // its pill stands down while they show.
   const cardShown = useStartPanel() === 'tool'
