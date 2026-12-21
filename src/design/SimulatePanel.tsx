@@ -7,7 +7,12 @@ import { useSimStore } from '../store/simStore'
 import { useUIStore } from '../store/uiStore'
 import { useToolStore } from '../store/toolStore'
 import { useTabStore } from '../store/tabStore'
-import { useWorkpieceStore, feedValue, feedUnit } from '../store/workpieceStore'
+import { useWorkpieceStore, feedValue, feedUnit, lenValue } from '../store/workpieceStore'
+import { usePathsStore } from '../store/pathsStore'
+import { useToolpathStore } from '../store/toolpathStore'
+import { holdStatus, stripHeldIds } from '../tools/holdStatus'
+import { findOffStock } from '../sim/offStock'
+import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
 import { spindleDialLabel } from '../store/spindle'
 import { useMachineStore } from '../machine/machineStore'
 import { closeSimulation } from '../sim/closeSimulation'
@@ -164,6 +169,11 @@ function Checks() {
   const changeText = `${changes} tool change${changes === 1 ? '' : 's'}`
   // The next tool change ahead of the playhead: what the operator will have to do, and when.
   const next = toolStarts.slice(1).map((t) => ({ ...t, at: segments[t.segIdx]?.startTimeS ?? 0 })).find((t) => t.at > elapsed + 1e-6)
+  const offStock = useOffStock()
+  const loose = useLooseParts()
+  const units = useWorkpieceStore((s) => s.units)
+  const len = (mm: number) => `${lenValue(mm, units)} ${units}`
+  const problems = offStock.length + loose.length + (checked ? gouges.length : 0)
   return (
     <section className="px-4 py-3.5">
       <div className="text-section uppercase text-tertiary mb-2">Checks</div>
@@ -178,6 +188,41 @@ function Checks() {
             </div>
           </div>
         </button>
+      )}
+      {offStock.length > 0 && (
+        <div className="mb-2 flex items-start gap-2.5 rounded-lg border border-warn/40 bg-warn/10 p-3">
+          <TriangleAlert size={15} className="text-warn flex-shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <div className="text-body font-semibold text-primary">
+              Cuts past the stock edge {offStock.length === 1 ? 'in 1 place' : `in ${offStock.length} places`}
+            </div>
+            <div className="text-label text-secondary">The whole bit leaves the stock, so that part of the cut is in air: a part off the stock, or stock set too small.</div>
+            <div className="mt-1.5 flex flex-col gap-0.5">
+              {[...offStock].sort((a, b) => b.overMM - a.overMM).slice(0, 3).map((r) => (
+                <button key={r.segIdx} type="button" title="Go to this cut"
+                  onClick={() => useSimStore.getState().seekToTime(segments[r.segIdx]?.startTimeS ?? 0)}
+                  className="text-left text-label text-primary hover:underline tabular-nums">
+                  Line {r.lineIdx + 1} · {len(r.overMM)} past the edge
+                </button>
+              ))}
+              {offStock.length > 3 && <span className="text-label text-tertiary">+{offStock.length - 3} more</span>}
+            </div>
+          </div>
+        </div>
+      )}
+      {loose.length > 0 && (
+        <div className="mb-2 flex items-start gap-2.5 rounded-lg border border-warn/40 bg-warn/10 p-3">
+          <TriangleAlert size={15} className="text-warn flex-shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <div className="text-body font-semibold text-primary">
+              {loose.length} part{loose.length === 1 ? '' : 's'} cut free with no tabs or strips
+            </div>
+            <div className="text-label text-secondary">
+              {loose.slice(0, 3).map((h) => h.path.name || 'Unnamed').join(', ')}{loose.length > 3 ? ` and ${loose.length - 3} more` : ''}
+               will come loose. Add tabs or holding strips in Hold-down.
+            </div>
+          </div>
+        </div>
       )}
       {!checked ? (
         <div className="flex items-start gap-2.5 rounded-lg border border-subtle bg-raised p-3">
@@ -195,17 +240,50 @@ function Checks() {
             <div className="text-label text-secondary">Listed above the player; click one to go to it. {changeText}.</div>
           </div>
         </div>
+      ) : problems > 0 ? (
+        <div className="flex items-start gap-2.5 rounded-lg border border-subtle bg-raised p-3">
+          <CircleCheck size={15} className="text-ok flex-shrink-0 mt-0.5" />
+          <div className="text-label text-secondary">No rapids through the stock, {changeText}.</div>
+        </div>
       ) : (
         <div className="flex items-start gap-2.5 rounded-lg border border-ok/40 bg-tint-ok-bg p-3">
           <CircleCheck size={15} className="text-ok flex-shrink-0 mt-0.5" />
           <div>
             <div className="text-body font-semibold text-tint-ok-text">No problems found</div>
-            <div className="text-label text-secondary">No rapids through the stock, {changeText}.</div>
+            <div className="text-label text-secondary">No rapids through the stock, no cuts past its edge, no loose parts, {changeText}.</div>
           </div>
         </div>
       )}
     </section>
   )
+}
+
+/** Stretches of the loaded program cutting with the whole bit past the stock (sim/offStock). */
+function useOffStock() {
+  const segments = useSimStore((s) => s.segments)
+  const toolStates = useSimStore((s) => s.toolStates)
+  const widthMM = useWorkpieceStore((s) => s.widthMM)
+  const heightMM = useWorkpieceStore((s) => s.heightMM)
+  const origin = useWorkpieceStore((s) => s.origin)
+  return useMemo(() => {
+    const org = originWorldXY(origin, widthMM, heightMM)
+    return findOffStock(segments, toolStates, { widthMM, heightMM, orgX: org.x, orgY: org.y })
+  }, [segments, toolStates, widthMM, heightMM, origin])
+}
+
+/** The parts a generated program cuts free with nothing holding them — the rule Hold-down
+ *  and the export check use (tools/holdStatus). None for an imported program, which the
+ *  drawing's tabs and strips know nothing about. */
+function useLooseParts() {
+  const generated = useSimStore((s) => s.opStarts.length > 0)
+  const paths = usePathsStore((s) => s.paths)
+  const operations = useToolpathStore((s) => s.operations)
+  const tabs = useTabStore((s) => s.tabs)
+  const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
+  const bridges = useWorkpieceStore((s) => s.bridges)
+  return useMemo(() => generated
+    ? holdStatus(paths, operations, thicknessMM, tabs, stripHeldIds(bridges)).filter((h) => h.heldBy === 'none')
+    : [], [generated, paths, operations, thicknessMM, tabs, bridges])
 }
 
 function Footer() {

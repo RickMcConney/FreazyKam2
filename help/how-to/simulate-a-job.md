@@ -34,6 +34,14 @@ player. Each spot shows the pass that last took material off it. **Chip load** i
 over the view turns the colours off, to see the bare wood. A rapid (G0) move that runs into
 the stock leaves a magenta mark.
 
+The panel's **Checks** also warn about two things that look fine in the toolpaths:
+
+- **Cuts past the stock edge**: a cut where the whole bit has left the stock, from a part
+  drawn partly off it, stock set smaller than the board, or an imported program laid out
+  for other stock. A part cut flush with the edge is fine, since the bit's near side stays
+  on the stock. Click a line to go to that cut.
+- **Parts cut free with no tabs or strips**: the same parts the Hold-down panel lists.
+
 ## Controls
 
 | Control | Does |
