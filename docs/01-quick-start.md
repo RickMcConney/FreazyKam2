@@ -37,7 +37,7 @@ Five regions, and everything in this guide happens in one of them:
 | **Top bar** | across the top | **File** and **Libraries** menus, the project name, the three steps (**Design · Simulate · Machine**), undo / redo, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
 | **Tool rail** | down the far left | Select, Pen, Text, **Shapes**, **Parts**, **Paths** (path tools), **Toolpath**, **Hold** (tabs and other hold-down), Measure, Constrain, and **Import** at the foot |
 | **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked; a card top left with a drawing tool's settings, or the **Properties** of what you selected |
-| **Right panel** | down the right | The **Stock** card and the **Job** line, **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times). A form you open takes its place until you close it |
+| **Right panel** | down the right | The **Stock** and **Job** cards, **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times). A form you open takes its place until you close it |
 | **Status bar** | along the bottom | The current mode and what a click will do, the cursor position, the grid, and your machine |
 
 ### The tool rail is the menu for everything

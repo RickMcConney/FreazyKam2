@@ -46,48 +46,44 @@ const swatchOf = (m: Material) => {
 /** A length without its unit and without trailing zeros: 100, 3.5, 0.25. */
 const num = (mm: number, u: 'mm' | 'in') => String(Number(lenValue(mm, u, 2)))
 
-function StockCard() {
-  const wp = useWorkpieceStore()
-  useMaterialLibrary()
-  const u = wp.units
-  const size = `${num(wp.widthMM, u)} × ${num(wp.heightMM, u)} × ${num(wp.thicknessMM, u)} ${u === 'in' ? 'in' : 'mm'}`
+function SetupCard({ tile, title, lines, onClick, hint, help }: {
+  tile: React.ReactNode; title: string; lines: React.ReactNode[]; onClick: () => void; hint: string
+  help: Parameters<typeof helpAttr>[0]
+}) {
   return (
-    <div className="px-3 pt-3 pb-2" {...helpAttr('setup')}>
-      <button type="button" onClick={() => useUIStore.getState().setSetupPanel('stock')}
-        title="The stock: size, origin and material"
-        className="w-full flex items-center gap-2.5 p-2.5 rounded-lg bg-raised border border-subtle hover:border-default text-left">
-        <span className="w-7 h-7 rounded-[5px] flex-shrink-0" style={{ background: swatchOf(wp.material) }} />
-        <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-          <span className="text-body font-semibold text-primary truncate">{materialInfo(wp.material).label} · {size}</span>
-          <span className="text-section font-normal tracking-normal text-tertiary truncate">
-            Origin {ORIGIN_LABEL[wp.origin]} · Z0 {wp.zOrigin === 'top' ? 'top' : 'bottom'}
-          </span>
-        </span>
-        <SlidersHorizontal size={16} className="text-icon flex-shrink-0" />
-      </button>
-    </div>
+    <button type="button" onClick={onClick} title={hint} {...helpAttr(help)}
+      className="w-full flex items-start gap-3 p-3 rounded-lg bg-raised border border-subtle hover:border-default text-left">
+      {tile}
+      <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+        <span className="text-body font-semibold text-primary">{title}</span>
+        {lines.map((l, i) => <span key={i} className={cx('text-label truncate', i === 0 ? 'text-secondary' : 'text-tertiary')}>{l}</span>)}
+      </span>
+      <SlidersHorizontal size={16} className="text-icon flex-shrink-0 mt-0.5" />
+    </button>
   )
 }
 
-// THE JOB under the stock: how this project is cut (issue #7) — safe height, Auto Feeds and
-// how the parts are held. One line, as the stock card above it is the bigger thing.
-function JobCard() {
+// THE STOCK and THE JOB, the two cards at the top of the panel, alike: what each is, named,
+// and the two or three things about it that decide the cut. Each opens its settings in the
+// panel's place (issue #7). The machine profile is a sheet, not a card here.
+function SetupCards() {
   const wp = useWorkpieceStore()
+  useMaterialLibrary()
   const tabbed = useTabStore((s) => s.tabs.length > 0)
-  const held = [tabbed && 'tabs', wp.bridges && 'strips', wp.doubleSided && 'two-sided', wp.tiling && 'tiled'].filter(Boolean).join(', ')
+  const u = wp.units
+  const unit = u === 'in' ? 'in' : 'mm'
+  const size = `${num(wp.widthMM, u)} × ${num(wp.heightMM, u)} × ${num(wp.thicknessMM, u)} ${unit}`
+  const held = [tabbed && 'tabs', wp.bridges && 'holding strips', wp.doubleSided && 'two-sided', wp.tiling && 'tiled'].filter(Boolean).join(', ')
   return (
-    <div className="px-3 pb-3" {...helpAttr('job')}>
-      <button type="button" onClick={openJob} title="The job: safe height, Auto Feeds and hold-down"
-        className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg bg-raised border border-subtle hover:border-default text-left">
-        <ClipboardList size={16} className="text-icon flex-shrink-0" />
-        <span className="flex-1 min-w-0 text-label text-secondary truncate">
-          <span className="text-primary font-semibold">Job</span>
-          {' · '}Safe Z {num(wp.safeHeightMM, wp.units)} {wp.units === 'in' ? 'in' : 'mm'}
-          {' · '}Auto Feeds {wp.autoFeedEnabled ? 'on' : 'off'}
-          {held && <>{' · '}{held}</>}
-        </span>
-        <SlidersHorizontal size={14} className="text-icon flex-shrink-0" />
-      </button>
+    <div className="px-3 pt-3 pb-3 flex flex-col gap-2">
+      <SetupCard help="setup" title="Stock" hint="The stock: size, origin and material"
+        onClick={() => useUIStore.getState().setSetupPanel('stock')}
+        tile={<span className="w-8 h-8 rounded-md flex-shrink-0" style={{ background: swatchOf(wp.material) }} />}
+        lines={[`${materialInfo(wp.material).label} · ${size}`, `Origin ${ORIGIN_LABEL[wp.origin]} · Z0 ${wp.zOrigin === 'top' ? 'top' : 'bottom'}`]} />
+      <SetupCard help="job" title="Job" hint="The job: safe height, Auto Feeds and hold-down" onClick={openJob}
+        tile={<span className="w-8 h-8 rounded-md bg-hover flex items-center justify-center flex-shrink-0 text-icon"><ClipboardList size={18} /></span>}
+        lines={[`Safe Z ${num(wp.safeHeightMM, u)} ${unit} · Auto Feeds ${wp.autoFeedEnabled ? 'on' : 'off'}`,
+          held ? `Held by ${held}` : 'No hold-down set']} />
     </div>
   )
 }
@@ -246,8 +242,7 @@ export default function LeftPanel() {
   else if (gcodeOpen) { body = <GcodeViewer fill />; label = 'G-code' }
   else body = (
     <>
-      <StockCard />
-      <JobCard />
+      <SetupCards />
       <Objects programOpen={programOpen} />
       <Program />
       {/* Both folded: the headers stay together at the top and the preflight at the foot. */}
