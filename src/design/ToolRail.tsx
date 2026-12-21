@@ -8,6 +8,13 @@
 //   Toolpaths   — each CAM operation
 //   Hold-down   — tabs, holding strips, double-sided, tiling
 //   Canvas      — Measure, Constrain
+// COLOUR, by the app's one rule (colors.ts): an icon wears the colour of what it leaves on the
+// canvas. Drawing, shapes, parts and path tools make paths, so they are the path blue; each
+// toolpath its type's colour; tabs, strips, the double-sided flip and the tiling seams theirs;
+// Select and Measure leave nothing, so grey, and Constrain the green of a held point. A group's
+// icon in its header, and the line beside its rows, are its colour, so the groups tell apart
+// even folded to icons; Toolpaths, many colours, has none of its own.
+//
 // One group is open at a time: opening one from its header folds the other. The whole list
 // folds to its icons, with the name on hover, to give the canvas the room. Both are
 // remembered (uiStore railCollapsed, railOpen).
@@ -60,7 +67,15 @@ type Row = {
   onClick: () => void
 }
 
-type Group = { key: string; label: string; Icon: IconComponent; flyout?: FlyoutKind; rows: Row[] }
+type Group = {
+  key: string; label: string; Icon: IconComponent; flyout?: FlyoutKind; rows: Row[]
+  /** Its colour (header icon, the line beside its rows); none for a group of many colours. */
+  color?: string
+}
+
+// Theme-following colours, from the tokens (tokens.css).
+const PATH = 'rgb(var(--op-path))'
+const HELD = 'rgb(var(--status-ok))'
 
 /** Put the pickers' flyout away: a row does what the flyout's tile would. */
 function closeFlyouts() {
@@ -73,6 +88,8 @@ function useGroups(): { select: Row; groups: Group[] } {
   const activeTool = useUIStore((s) => s.activeTool)
   const clockOpen = useUIStore((s) => s.clockPanelOpen)
   const penCurve = useUIStore((s) => s.penCurveType)
+  // opColor reads the active theme: re-render on a switch.
+  useUIStore((s) => s.darkMode)
   const form = useUIStore((s) => s.openFormId)
   const formActive = useUIStore((s) => s.machineFormActive)
   const nodeEdit = useUIStore((s) => s.nodeEditPathId)
@@ -89,13 +106,13 @@ function useGroups(): { select: Row; groups: Group[] } {
     const s = ui()
     s.pickTool(s.activeTool === tool ? 'select' : tool)
   }
-  const tool = (key: 'pen' | 'text' | 'measure' | 'constrain', name: string, title: string, help?: HelpTopic): Row => {
+  const tool = (key: 'pen' | 'text' | 'measure' | 'constrain', name: string, title: string, help?: HelpTopic, color?: string): Row => {
     const Icon = RAIL_ICONS[key]
-    return { key, name, title: withShortcut(title, key), icon: <Icon size={16} />, active: activeTool === key, help, onClick: () => toggle(key) }
+    return { key, name, title: withShortcut(title, key), icon: <Icon size={16} />, color, active: activeTool === key, help, onClick: () => toggle(key) }
   }
   const shape = ({ type, label, icon }: (typeof SHAPES)[number]): Row => ({
     key: type, name: SHAPE_NAME[type] ?? label, title: `${SHAPE_NAME[type] ?? label} — click, then draw it on the canvas`,
-    icon, active: activeTool === type, help: 'shape',
+    icon, color: PATH, active: activeTool === type, help: 'shape',
     onClick: () => {
       closeFlyouts()
       const s = ui()
@@ -116,7 +133,7 @@ function useGroups(): { select: Row; groups: Group[] } {
 
   const pen = ([type, name, Icon, desc]: (typeof PEN_CURVES)[number]): Row => ({
     key: `pen-${type}`, name, title: withShortcut(`Pen · ${name}: ${desc}. Shift-click: a straight segment`, 'pen'),
-    icon: <Icon />, active: activeTool === 'pen' && penCurve === type, help: 'pen',
+    icon: <Icon />, color: PATH, active: activeTool === 'pen' && penCurve === type, help: 'pen',
     onClick: () => {
       closeFlyouts()
       const s = ui()
@@ -131,31 +148,32 @@ function useGroups(): { select: Row; groups: Group[] } {
     active: activeTool === 'select' && !nodeEdit && !openForm_ && !shapesOpen && !clockOpen && !picker,
     onClick: () => { closeFlyouts(); ui().pickTool('select') } }
   const groups: Group[] = [
-    { key: 'draw', label: 'Draw', Icon: RAIL_ICONS.pen, rows: [
+    { key: 'draw', label: 'Draw', Icon: RAIL_ICONS.pen, color: PATH, rows: [
       ...PEN_CURVES.map(pen),
-      tool('text', 'Text', 'Text', 'text'),
+      tool('text', 'Text', 'Text', 'text', PATH),
     ] },
-    { key: 'shapes', label: 'Shapes', Icon: RAIL_ICONS.shapes, flyout: 'shapes',
+    { key: 'shapes', label: 'Shapes', Icon: RAIL_ICONS.shapes, flyout: 'shapes', color: PATH,
       rows: SHAPES.filter((s) => !PART_TYPES.has(s.type)).map(shape) },
-    { key: 'parts', label: 'Parts', Icon: RAIL_ICONS.parts, flyout: 'parts', rows: [
+    { key: 'parts', label: 'Parts', Icon: RAIL_ICONS.parts, flyout: 'parts', color: PATH, rows: [
       ...SHAPES.filter((s) => PART_TYPES.has(s.type)).map(shape),
       // Not a shape tool: a clock is a whole going train, worked out in its own panel.
-      { key: 'clock', name: 'Clock', title: 'Clock — a whole going train from the beat', icon: <Clock size={16} />,
+      { key: 'clock', name: 'Clock', title: 'Clock — a whole going train from the beat', icon: <Clock size={16} />, color: PATH,
         active: clockOpen, onClick: () => { closeFlyouts(); ui().setActiveTool('select'); ui().setClockPanelOpen(true) } },
     ] },
-    { key: 'pathtools', label: 'Path tools', Icon: RAIL_ICONS.pathtools, flyout: 'pathtools',
-      rows: PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], () => openForm(e.id))) },
+    { key: 'pathtools', label: 'Path tools', Icon: RAIL_ICONS.pathtools, flyout: 'pathtools', color: PATH,
+      rows: PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], () => openForm(e.id), PATH)) },
     { key: 'toolpaths', label: 'Toolpaths', Icon: RAIL_ICONS.toolpath, flyout: 'toolpaths',
       rows: TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], () => openForm(e.id), opColor({ type: e.id }))) },
-    { key: 'holddown', label: 'Hold-down', Icon: RAIL_ICONS.holddown, flyout: 'holddown',
+    { key: 'holddown', label: 'Hold-down', Icon: RAIL_ICONS.holddown, flyout: 'holddown', color: opColor({ type: 'tabs' }),
       rows: HOLD_DOWN_LIST.map((e) => {
-        const r = entry(e, HOLD_DOWN_ICONS[e.id], () => openHoldDown(e.id as HoldDownForm))
+        // Holding strips are tabs between parts: the tabs' colour.
+        const r = entry(e, HOLD_DOWN_ICONS[e.id], () => openHoldDown(e.id as HoldDownForm), opColor({ type: e.id === 'bridges' ? 'tabs' : e.id }))
         // Holding strips are the Tabs form on its strips kind: lit with Tabs, not on their own.
         return e.id === 'bridges' ? { ...r, active: false } : r
       }) },
     { key: 'canvas', label: 'Canvas', Icon: RAIL_ICONS.measure, rows: [
       tool('measure', 'Measure', 'Measure — click two points', 'measure'),
-      tool('constrain', 'Constrain', 'Constrain — hold one part relative to another'),
+      tool('constrain', 'Constrain', 'Constrain — hold one part relative to another', undefined, HELD),
     ] },
   ]
   return { select, groups }
@@ -224,19 +242,27 @@ export default function ToolRail() {
                 <button type="button" data-rail={g.flyout} aria-label={open ? `Fold ${g.label}` : `Show ${g.label}`} aria-expanded={open}
                   onClick={() => { hideTip(); ui().toggleRailGroup(g.key) }}
                   onMouseEnter={showTip(g.label)} onMouseLeave={hideTip}
-                  className={cx('w-9 h-8 flex items-center justify-center rounded-md hover:text-primary hover:bg-hover',
-                    open || lit ? 'text-primary bg-hover' : 'text-icon')}>
+                  className={cx('w-9 h-8 flex items-center justify-center rounded-md hover:bg-hover',
+                    open || lit ? 'bg-hover text-primary' : 'text-icon')}
+                  style={g.color ? { color: g.color } : undefined}>
                   <g.Icon size={16} />
                 </button>
               ) : (
                 <button type="button" data-rail={g.flyout} onClick={() => ui().toggleRailGroup(g.key)}
                   aria-expanded={open} title={open ? `Fold ${g.label}` : `Show ${g.label}`}
-                  className={cx('flex items-center gap-1 h-7 px-1 rounded text-section uppercase hover:text-primary', open || lit ? 'text-primary' : 'text-tertiary')}>
-                  {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                  className={cx('flex items-center gap-1.5 h-7 px-1 rounded text-section uppercase hover:text-primary', open || lit ? 'text-primary' : 'text-secondary')}>
+                  {open ? <ChevronDown size={12} className="text-icon flex-shrink-0" /> : <ChevronRight size={12} className="text-icon flex-shrink-0" />}
+                  <span className={cx('flex-shrink-0', !g.color && 'text-icon')} style={g.color ? { color: g.color } : undefined}><g.Icon size={14} /></span>
                   <span className="truncate">{g.label}</span>
                 </button>
               )}
-              {open && g.rows.map(row)}
+              {/* The open group's rows, a line in its colour beside them (as a tool's block in the Program). */}
+              {open && (
+                <div className={cx('flex flex-col border-l-2', collapsed ? 'self-stretch ml-1 items-center' : 'ml-2.5 pl-1')}
+                  style={{ borderColor: g.color ?? 'rgb(var(--border-default))' }}>
+                  {g.rows.map(row)}
+                </div>
+              )}
             </div>
           )
         })}

@@ -40,6 +40,10 @@ and its name on each row. One group is open at a time: click a group's name to o
 the open one folds. The button beside **Select** folds the whole list to its icons, with the
 name on hover; the app remembers both. **Import** is in the **File** menu.
 
+Each icon has the colour of what it leaves on the canvas: blue for the drawing, shape, part
+and path tools (they make paths), the operation's own colour for a toolpath, amber for tabs
+and strips. Select and Measure leave nothing and are grey.
+
 | Group | Tools |
 |---|---|
 | **Draw** | [The pen](../how-to/draw-with-the-pen.md), a row per kind of line: Lines · Bézier · Smooth curve · Spline · Arcs; and [Text](../how-to/add-text.md) |
