@@ -124,7 +124,7 @@ export function Picker({ kind }: { kind: PickerPanel }) {
         )}
         {kind === 'toolpaths' && (
           <p className="text-label text-tertiary mt-2">
-            Or click an operation in the Program, on the right, to edit it here. To hold the parts down, open{' '}
+            Or click an operation in the Program, on the right, to edit it. To hold the parts down, open{' '}
             <button type="button" className="underline hover:text-primary" onClick={() => openHoldDown()}>Hold-down</button>.
           </p>
         )}

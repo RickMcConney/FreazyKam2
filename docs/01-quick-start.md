@@ -36,7 +36,7 @@ Six regions, and everything in this guide happens in one of them:
 |---|---|---|
 | **Top bar** | across the top | **File** and **Libraries** menus, the project name, the three steps (**Design · Simulate · Machine**), undo / redo, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
 | **Tool rail** | down the far left | Select, Pen, Text, **Shapes**, **Parts**, **Paths** (path tools), **Toolpath**, **Hold** (tabs and other hold-down), Measure, Constrain, and **Import** at the foot |
-| **Left panel** | beside the rail | Whatever you are working on: the **Properties** of the selection, or the form of the tool you picked |
+| **Left panel** | beside the rail | Whatever you are working on: the **Properties** of the selection, or the form of the tool you picked. With nothing to edit it is not there, and the canvas gets the room |
 | **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked |
 | **Right panel** | down the right | The **Stock** card and the **Job** line, **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times) |
 | **Status bar** | along the bottom | The current mode and what a click will do, the cursor position, the grid, and your machine |
@@ -54,7 +54,8 @@ Every job is a matter of picking something from the rail:
   Weld, Offset, Pattern, Nest, Corners, Along, Trace, Duplicate.
 - **Hold** opens hold-down: Tabs, Strips, Two-Sided and Tiling.
 
-**Clicking any of these fills the left panel with that tool's form.** Fill it in, press the
+Each opens its choices in a window beside the button, over the canvas; a click anywhere
+else puts it away. **Clicking a choice fills the left panel with that tool's form.** Fill it in, press the
 button at its foot, and close it with the **×** in its header. That one gesture —
 *select something, pick a tool, fill in the form, close it* — is the whole app. The rest
 of this chapter does it four times.
@@ -65,7 +66,7 @@ of this chapter does it four times.
 
 ### The Shapes and Parts panels
 
-**Shapes** in the rail opens a grid of everyday outlines:
+**Shapes** in the rail opens a grid of everyday outlines, in a window beside the button:
 
 ![The Shapes panel open from the tool rail: Rect, Round, Sign, Circle, Ellipse, Polygon, Star, Heart, Slot, Shield, Spiro and Maze](images/01-shapes.png)
 

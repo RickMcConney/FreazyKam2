@@ -59,9 +59,22 @@ export function useCanvasView(selectionBBoxRef: MutableRefObject<BBox | null>) {
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
+    // The drawing stays where it is on SCREEN when the canvas's left edge moves: the
+    // inspector beside the rail comes and goes with what there is to edit, and without this
+    // every selection would throw the drawing 300 px sideways. Not before the first fit, nor
+    // while the canvas is hidden (a step without it), where the edge means nothing.
+    let left: number | null = null
     const ro = new ResizeObserver((entries) => {
       const { width, height } = entries[0].contentRect
-      if (width > 0 && height > 0) setSize({ width, height })
+      if (width > 0 && height > 0) {
+        const now = el.getBoundingClientRect().left
+        if (left !== null && now !== left && didFitRef.current) {
+          const dx = now - left
+          setViewport((v) => ({ ...v, x: v.x - dx }))
+        }
+        left = now
+        setSize({ width, height })
+      } else left = null
     })
     ro.observe(el)
     return () => ro.disconnect()
