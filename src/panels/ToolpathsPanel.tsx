@@ -778,7 +778,7 @@ function AddOperation() {
     <Menu className="w-full" buttonClassName="w-full h-9 justify-center rounded-lg border border-dashed border-default text-label text-secondary hover:text-primary"
       trigger={<><Plus size={14} className="text-icon" />Add operation</>}
       items={ADD_TOOLPATHS.map(([t, l]) => ({
-        label: l, icon: <OpGlyph type={t} color={opColor({ type: t })} size={12} />, onSelect: () => openForm(t),
+        label: l, icon: <OpGlyph type={t} color={opColor({ type: t })} size={12} />, onSelect: () => openForm(t, undefined, 'left'),
       }))} />
   )
 }

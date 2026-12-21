@@ -136,7 +136,7 @@ export function SelectionBar() {
           <span className="truncate max-w-[110px]">{text.fontFamily}</span><ChevronDown size={14} className="text-icon" />
         </BarButton>
       </>}
-      <BarButton onClick={() => openForm('duplicate')} help="duplicate">Duplicate</BarButton>
+      <BarButton onClick={() => openForm('duplicate', undefined, 'left')} help="duplicate">Duplicate</BarButton>
       <Menu title="More" align="right"
         buttonClassName="w-7 h-[26px] flex items-center justify-center rounded-[5px] text-icon hover:bg-hover"
         trigger={<Ellipsis size={16} />}

@@ -8,6 +8,7 @@ import { useWorkpieceStore } from '../../store/workpieceStore'
 import type { ImportedPath } from '../../store/pathsStore'
 import { stripHeldIds } from '../../tools/holdStatus'
 import { openHoldDown } from '../../design/openHoldDown'
+import { useUIStore } from '../../store/uiStore'
 
 export function ProfileTabs({ paths }: {
   /** The paths the profile cuts. */
@@ -36,7 +37,8 @@ export function ProfileTabs({ paths }: {
         {' · '}
         <button type="button" className="underline hover:text-primary"
           title="Open Hold-down's Tabs form on the parts this profile cuts"
-          onClick={() => openHoldDown(onPaths.length === 0 && stripped > 0 ? 'bridges' : 'tabs', ids)}>
+          // On the side the Profile form is on: going on to its tabs does not jump across the screen.
+          onClick={() => openHoldDown(onPaths.length === 0 && stripped > 0 ? 'bridges' : 'tabs', ids, useUIStore.getState().formSide)}>
           {onPaths.length > 0 || stripped > 0 ? 'Edit' : 'Add tabs'}
         </button>
       </p>
