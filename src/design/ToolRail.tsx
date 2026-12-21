@@ -248,14 +248,15 @@ export default function ToolRail() {
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </button>
         </div>
-        <div className={cx('flex flex-col flex-shrink-0 mb-1.5', collapsed && 'items-center')}>{top.map(row)}</div>
+        <div className={cx('flex flex-col flex-shrink-0 mb-4', collapsed && 'items-center')}>{top.map(row)}</div>
         {groups.map((g) => {
           const open = openGroup === g.key
           const lit = !!g.flyout && flyout === g.flyout
           return (
             // Folded to icons, the open group is a tray: its icon and its rows on one raised block,
             // so where it starts and ends shows without a line.
-            <div key={g.key} className={cx('flex flex-col flex-shrink-0', open && 'mb-1',
+            // Toolpaths starts the second half of the list, the cutting: Toolpaths, Hold-down, Job.
+            <div key={g.key} className={cx('flex flex-col flex-shrink-0', open && 'mb-1', g.key === 'toolpaths' && 'mt-4',
               collapsed && 'items-center', collapsed && open && 'w-10 my-0.5 py-0.5 rounded-lg bg-raised border border-subtle')}>
               {collapsed ? (
                 // Folded to icons: each group is its tile, which opens it (and folds the open
