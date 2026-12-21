@@ -363,7 +363,7 @@ export function StockSettings() {
             <optgroup key={g.kind} label={KIND_LABELS[g.kind]}>
               {g.materials.map((m) => (
                 <option key={m} value={m}>
-                  {materialInfo(m).label} (hardness {materialInfo(m).hardness.toFixed(1)})
+                  {materialInfo(m).label} (resistance {materialInfo(m).hardness.toFixed(1)})
                 </option>
               ))}
             </optgroup>

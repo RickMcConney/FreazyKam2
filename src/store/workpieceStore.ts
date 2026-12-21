@@ -49,6 +49,7 @@ export type MaterialKind = 'wood' | 'plastic' | 'metal'
 export interface MaterialInfo {
   label: string
   kind: MaterialKind
+  /** Cutting resistance, relative to MDF at 0.8 (named `hardness` for old files). */
   hardness: number
   chipLoadMM: number
   maxSurfaceSpeedMMin?: number
@@ -74,12 +75,17 @@ export interface MaterialInfo {
 // O-flute, acrylic 0.004–0.006", aluminium dry on a hobby machine 0.001–0.003",
 // leaded brass a little less.
 //
-// hardness: relative machining hardness (mdf ≈ 0.8 baseline). It no longer sets the
-// chip — only the step-down (harder = shallower passes) and the dropdown order.
-// Wood values track Janka hardness ratings (lbf) from The Wood Database
-// (https://www.wood-database.com), scaled so MDF ≈ 0.8: cedar (W. red) ~350, pine
-// (E. white) ~380, basswood (American) ~410, cherry ~950, walnut ~1010, maple (hard) ~1450, oak (red) ~1290.
-// Metals are scaled by relative cutting resistance, not Janka. Delrin machines
+// hardness: the CUTTING RESISTANCE, as the library labels it — how hard the material is
+// to cut, relative to MDF at 0.8. The field keeps its old name so files and settings stay
+// readable. It is not a hardness scale (Janka, Shore and Brinell each measure something
+// else, and none covers wood, plastic and metal together). It no longer sets the chip —
+// only the step-down (higher = shallower passes), the feed ceiling above 1 (see
+// materialFeedFactor in feeds.ts) and the dropdown order.
+// The values are set from cutting experience, as a progression in steps of about 0.1 from
+// easiest to hardest to cut, so a user with trouble can move a material a step up or down.
+// Janka (The Wood Database) is a rough guide for the woods only, and they do not follow
+// it: walnut sits below cherry on purpose, as it machines easily while cherry tends to
+// split when pushed. Delrin machines
 // cleanly and dry, level with plywood; acrylic is brittle and chips or crazes
 // under a deep pass, so it sits a step above.
 //
