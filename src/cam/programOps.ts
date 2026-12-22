@@ -14,3 +14,20 @@ import type { AnyOperation } from '../store/toolpathStore'
  */
 export const reachesProgram = (op: AnyOperation): boolean =>
   op.visible && op.status === 'done' && op.type !== 'gcode' && op.segments.length > 0
+
+// Within this of the stock's thickness, a cut is a cut THROUGH it.
+const THROUGH_TOL_MM = 0.01
+
+/** How deep an operation goes: its depth, or its maximum depth for the kinds that vary. */
+export const opDepthMM = (op: AnyOperation): number | undefined =>
+  'depthMM' in op && typeof op.depthMM === 'number' ? op.depthMM
+    : 'maxDepthMM' in op && typeof op.maxDepthMM === 'number' ? op.maxDepthMM : undefined
+
+/** A profile (or trochoidal) cut outside or on its line, deep enough to free what it goes
+ *  round: what is cut after it is cut in a part that may have moved. */
+export function isThroughCut(op: AnyOperation, thicknessMM: number): boolean {
+  if (op.type !== 'profile' && op.type !== 'trochoidal') return false
+  if ('side' in op && op.side === 'inside') return false
+  const d = opDepthMM(op)
+  return d !== undefined && d >= thicknessMM - THROUGH_TOL_MM
+}

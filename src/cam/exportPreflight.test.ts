@@ -243,6 +243,21 @@ describe('where the tool goes', () => {
     expect(texts()).toContain('info: Deepest cut 18.5 mm goes through the 18.0 mm stock — use a spoilboard or tabs to hold the part.')
   })
 
+  it('warns when anything but another through-cut runs after a through-cut, and names it', () => {
+    const through = (name: string) => op({ name, type: 'profile', side: 'outside', depthMM: 18 })
+    setOps(op({ name: 'Pocket A' }), through('Cut out'))
+    expect(has(/after a through-cut/)).toBe(false)
+    setOps(through('Cut out'), op({ name: 'Pocket A' }), through('Cut out 2'))
+    expect(texts()).toContain('warn: 1 operation runs after a through-cut — Pocket A. The part may have moved by then: put the through-cuts last.')
+  })
+
+  it('does not count an inside profile through the stock, or a hidden operation, as cut after it', () => {
+    setOps(op({ name: 'Hole', type: 'profile', side: 'inside', depthMM: 18 }), op({ name: 'Pocket A' }))
+    expect(has(/after a through-cut/)).toBe(false)
+    setOps(op({ name: 'Cut out', type: 'profile', side: 'outside', depthMM: 18 }), op({ name: 'Pocket A', visible: false }))
+    expect(has(/after a through-cut/)).toBe(false)
+  })
+
   it('speaks inches when the display is in inches', () => {
     useWorkpieceStore.setState({ units: 'in', widthMM: 254, heightMM: 127 })
     setOps(op({ segments: square(-4, 10, 20, 20) }))

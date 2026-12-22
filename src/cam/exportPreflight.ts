@@ -2,7 +2,7 @@ import { opCell, opsAtSheetOrigins, opsOnCell, programSheetCount, sameCell, STOC
 import { holdStatusNow } from '../tools/holdStatus'
 import { dowelDepthMM } from './doubleSided'
 import { tileCount, tileOps, tilingProblem } from './tiling'
-import { reachesProgram } from './programOps'
+import { reachesProgram, isThroughCut } from './programOps'
 import { sheetLayoutNow } from '../canvas/useSheets'
 import { useToolpathStore, nothingToCut, type AnyOperation } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
@@ -18,7 +18,7 @@ import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
 import { findRapidGouges } from '../sim/rapidGouge'
 import { materialInfo } from '../store/materialStore'
 
-interface PreflightWarning {
+export interface PreflightWarning {
   level: 'warn' | 'info'
   text: string
 }
@@ -326,6 +326,22 @@ export function buildExportPreflight(): ExportPreflight {
       level: 'warn',
       text: `${loose.length} part${nS(loose.length)} ${nIsAre(loose.length)} cut free with nothing holding ${loose.length === 1 ? 'it' : 'them'} (${names}) — ` +
         `the cutter can throw a loose part or break the bit. Add tabs or holding strips in Hold-down.`,
+    })
+  }
+
+  // A CUT AFTER A THROUGH-CUT, on the same sheet: the through-cut frees its part, so what
+  // comes after it is cut in a part that may have shifted (held or not, tabs give a little).
+  // Another through-cut is fine there: that is the order the parts come free in.
+  const cutAfterFree = sheetOps.flatMap((ops) => {
+    const live = ops.filter((o) => o.visible && o.type !== 'gcode')
+    const first = live.findIndex((o) => isThroughCut(o, thicknessMM))
+    return first < 0 ? [] : live.slice(first + 1).filter((o) => !isThroughCut(o, thicknessMM))
+  })
+  if (cutAfterFree.length > 0) {
+    warnings.push({
+      level: 'warn',
+      text: `${cutAfterFree.length} operation${nS(cutAfterFree.length)} ${cutAfterFree.length === 1 ? 'runs' : 'run'} after a through-cut — ${named(cutAfterFree)}. ` +
+        `The part may have moved by then: put the through-cuts last.`,
     })
   }
 

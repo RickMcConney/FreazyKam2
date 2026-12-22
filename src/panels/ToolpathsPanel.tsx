@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Wrench, Loader2, AlertCircle, Eye, EyeOff, Combine, GripVertical, Trash2, CircleSlash, Timer,
-  ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, Plus, RefreshCw, CircleCheck, TriangleAlert,
+  ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, Plus, RefreshCw, CircleCheck,
   SlidersHorizontal, ArrowUp, ArrowDown, Circle, CirclePlay,
 } from 'lucide-react'
 import { useTabStore } from '../store/tabStore'
@@ -12,7 +12,7 @@ import { openContextMenu } from '../ui/contextMenu'
 import { openForm } from '../store/uiStore'
 import { toolHues } from '../design/toolHue'
 import { compactOpName, fmtMinSec } from '../design/format'
-import { opSummary, orderChecks, toolChangeHow, type ProgramCtx } from '../design/programChecks'
+import { opSummary, toolChangeHow, type ProgramCtx } from '../design/programChecks'
 import { OpGlyph } from '../icons/registry'
 import { Menu, cx, type MenuItem } from '../ui'
 import { helpAttr } from '../help/helpTopics'
@@ -24,7 +24,6 @@ import { useToolStore, type Tool } from '../store/toolStore'
 import { useUIStore } from '../store/uiStore'
 import { opColor } from '../colors'
 import { toolRuns, startToolOf, groupedByTool, sameOrder, reorderedFor, groupBySheet, type Run, type RunRow } from './operationsOrder'
-import { holdStatus, stripHeldIds } from '../tools/holdStatus'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { fmtDuration } from '../cam/opTime'
 import { useOpRunTimes } from '../design/useOpRunTimes'
@@ -336,14 +335,9 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
   const doubleSided = useWorkpieceStore((s) => s.doubleSided)
   const { cells, cell: activeCell } = useActiveSheet()
 
-  const bridges = useWorkpieceStore((s) => s.bridges)
-  // What comes loose, by holdStatus — the rule Hold-down and the export preflight use.
-  const loose = useMemo(() => new Set(holdStatus(paths, operations, thicknessMM, tabs, stripHeldIds(bridges))
-    .filter((h) => h.heldBy === 'none').map((h) => h.path.id)), [paths, operations, thicknessMM, tabs, bridges])
   const ctx: ProgramCtx = {
     thicknessMM, units,
     tabsOn: (id) => tabs.reduce((n, t) => n + (t.pathId === id ? 1 : 0), 0),
-    loose: (id) => loose.has(id),
   }
   const hueOf = toolHues(operations)
   const listRef = useRef<HTMLDivElement>(null)
@@ -673,7 +667,6 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
 
   const changeHow = toolChangeHow(toolChangeGcode)
   const toolCount = new Set(operations.filter((o) => o.toolId !== GCODE_IMPORT_TOOL_ID).map((o) => o.toolId)).size
-  const checks = orderChecks(operations, ctx, toolChanges, staleCount)
   const header = headless ? null : <ProgramHeader ops={operations.length} tools={toolCount} stale={staleCount}
     totalS={totalTimeS} open={open} onToggle={onToggle} />
   if (!open) return header
@@ -746,7 +739,6 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
             )
           })}
         {!play && <div className="pt-1"><AddOperation /></div>}
-        <OrderChecks checks={checks} />
       </div>
       <ProgramSummary cutS={runTimes.cutS} rapidS={runTimes.rapidS} totalS={totalTimeS}
         toolChanges={toolChanges} manual={changeHow.manual} />
@@ -786,23 +778,6 @@ function AddOperation() {
       items={ADD_TOOLPATHS.map(([t, l]) => ({
         label: l, icon: <OpGlyph type={t} color={opColor({ type: t })} size={12} />, onSelect: () => openForm(t, undefined, 'left'),
       }))} />
-  )
-}
-
-function OrderChecks({ checks }: { checks: { level: 'ok' | 'warn'; text: string }[] }) {
-  if (checks.length === 0) return null
-  return (
-    <div className="mt-2 rounded-lg border border-subtle bg-raised px-3 py-2.5 space-y-1.5">
-      <div className="text-section uppercase text-tertiary">Order checks</div>
-      {checks.map((c, i) => (
-        <div key={i} className="flex items-start gap-2 text-label text-secondary">
-          {c.level === 'ok'
-            ? <CircleCheck size={14} className="flex-shrink-0 mt-px text-ok" />
-            : <TriangleAlert size={14} className="flex-shrink-0 mt-px text-warn" />}
-          <span>{c.text}</span>
-        </div>
-      ))}
-    </div>
   )
 }
 

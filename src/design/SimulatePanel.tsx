@@ -22,6 +22,8 @@ import { openOperation } from './OpTags'
 import type { AnyOperation } from '../store/toolpathStore'
 import { compactOpName } from './format'
 import { opSummary, toolChangeHow, type ProgramCtx } from './programChecks'
+import { usePreflight } from './usePreflight'
+import { PreflightList } from './PreflightList'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { helpAttr } from '../help/helpTopics'
 import { Button, IconButton, Menu, cx } from '../ui'
@@ -182,6 +184,7 @@ function Checks() {
   const checked = useSimStore((s) => s.rapidChecked)
   const gouges = useSimStore((s) => s.rapidGouges)
   const toolStarts = useSimStore((s) => s.toolStarts)
+  const pre = usePreflight()
   const changes = Math.max(0, toolStarts.length - 1)
   const changeText = `${changes} tool change${changes === 1 ? '' : 's'}`
   // The next tool change ahead of the playhead: what the operator will have to do, and when.
@@ -221,11 +224,13 @@ function Checks() {
         <div className="flex items-start gap-2.5 rounded-lg border border-ok/40 bg-tint-ok-bg p-3">
           <CircleCheck size={15} className="text-ok flex-shrink-0 mt-0.5" />
           <div>
-            <div className="text-body font-semibold text-tint-ok-text">No problems found</div>
-            <div className="text-label text-secondary">No rapids through the stock, {changeText}.</div>
+            <div className="text-body font-semibold text-tint-ok-text">No rapids into the stock</div>
+            <div className="text-label text-secondary">Carved the whole program: every G0 stays clear. {changeText[0].toUpperCase() + changeText.slice(1)}.</div>
           </div>
         </div>
       )}
+      {/* The rest of the checks: the same list Design's panel and the export check show. */}
+      <div className="mt-3"><PreflightList pre={pre} /></div>
     </section>
   )
 }
