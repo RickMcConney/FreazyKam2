@@ -245,16 +245,22 @@ interface UIState {
   // when it closes. `groupId` is the trace being re-done, hidden on the canvas meanwhile.
   tracePreview: { ds: string[]; colors: string[]; groupId?: string } | null
   timelineOpen: boolean
-  // The two lists of Design's project panel, each folded by its header. Kept between visits.
-  // An open Program also brings its canvas bars (the toolpath filters and the cut order).
-  objectsOpen: boolean
+  // The two lists of Design's project panel, each on its tab. The Program tab, open, also
+  // brings its canvas bars (the toolpath filters and the cut order: design/useProgramShown).
+  /** Which list the right panel shows under Stock and Job, each on its own tab. Remembered. */
+  projectTab: 'objects' | 'program'
+  /** That list open, or folded to its tabs. Remembered. */
+  projectListOpen: boolean
+  /** Simulate's Program section open (design/SimulatePanel). */
   programOpen: boolean
   // The right panel's Properties section (design/LeftPanel): open, or folded to its header.
   propertiesOpen: boolean
   setPropertiesOpen: (open: boolean) => void
-  setObjectsOpen: (open: boolean) => void
+  /** Show a tab of the right panel, its list unfolded. */
+  setProjectTab: (tab: 'objects' | 'program') => void
+  setProjectListOpen: (open: boolean) => void
   setProgramOpen: (open: boolean) => void
-  /** Fold or unfold Objects, Program and Properties together. */
+  /** Fold or unfold the right panel's list and its Properties together. */
   setProjectSectionsOpen: (open: boolean) => void
   /** The whole right panel folded to a strip at the window's edge. Remembered. */
   projectCollapsed: boolean
@@ -481,7 +487,8 @@ export const useUIStore = create<UIState>()(
   clockDraft: null,
   tracePreview: null,
   timelineOpen: true,
-  objectsOpen: true,
+  projectTab: 'program',
+  projectListOpen: true,
   programOpen: true,
   propertiesOpen: true,
   projectCollapsed: false,
@@ -562,10 +569,11 @@ export const useUIStore = create<UIState>()(
   setClockDraft: (spec) => set({ clockDraft: spec }),
   setTracePreview: (preview) => set({ tracePreview: preview }),
   setTimelineOpen: (open) => set({ timelineOpen: open }),
-  setObjectsOpen: (open) => set({ objectsOpen: open }),
+  setProjectTab: (projectTab) => set({ projectTab, projectListOpen: true }),
+  setProjectListOpen: (projectListOpen) => set({ projectListOpen }),
   setPropertiesOpen: (open) => set({ propertiesOpen: open }),
   setProgramOpen: (open) => set({ programOpen: open }),
-  setProjectSectionsOpen: (open) => set({ objectsOpen: open, programOpen: open, propertiesOpen: open }),
+  setProjectSectionsOpen: (open) => set({ projectListOpen: open, propertiesOpen: open }),
   setProjectCollapsed: (projectCollapsed) => set({ projectCollapsed }),
   setPathsView: (v) => set({ pathsView: v }),
   setRequestEditOpId: (id) => set(id ? { requestEditOpId: id, formSide: 'right' } : { requestEditOpId: id }),
@@ -652,7 +660,8 @@ export const useUIStore = create<UIState>()(
       name: 'freazykam-ui',
       // 1: the tool list opens as tiles, now its first and default view (it was the list),
       // and its open groups are a list (railOpenGroups) where one group was (railOpen).
-      version: 1,
+      // 2: the right panel opens on its Program tab, now the default (it was Objects).
+      version: 2,
       migrate: (persisted, version) => {
         const s = { ...(persisted as Record<string, unknown>) }
         if (version < 1) {
@@ -660,13 +669,14 @@ export const useUIStore = create<UIState>()(
           if (typeof s.railOpen === 'string') s.railOpenGroups = [s.railOpen]
           delete s.railOpen
         }
+        if (version < 2) s.projectTab = 'program'
         return s as unknown as UIState
       },
       // Deliberate whitelist — most of this store is session state, and some of it is
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railOpenGroups: s.railOpenGroups, railMode: s.railMode, moveLockedBeforeCam: s.moveLockedBeforeCam, railView: s.railView, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, projectCollapsed: s.projectCollapsed, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railOpenGroups: s.railOpenGroups, railMode: s.railMode, moveLockedBeforeCam: s.moveLockedBeforeCam, railView: s.railView, timelineOpen: s.timelineOpen, projectTab: s.projectTab, projectListOpen: s.projectListOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, projectCollapsed: s.projectCollapsed, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
     }
   )
 )

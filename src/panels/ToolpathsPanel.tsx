@@ -317,7 +317,13 @@ function opSheet(op: AnyOperation, pathById: Map<string, ImportedPath>, stock: S
   return STOCK_CELL
 }
 
-export default function ToolpathsPanel({ open = true, onToggle, play }: { open?: boolean; onToggle?: () => void; play?: ProgramPlay }) {
+export default function ToolpathsPanel({ open: openProp = true, onToggle, play, headless = false }: {
+  open?: boolean; onToggle?: () => void; play?: ProgramPlay
+  /** Without its own header: Design's project panel shows it under its Program tab, whose
+   *  tab bar names it and holds Regenerate all. Always open, filling what it is given. */
+  headless?: boolean
+}) {
+  const open = headless || openProp
   const operations = useToolpathStore((s) => s.operations)
   const tools = useToolStore((s) => s.tools)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
@@ -546,8 +552,8 @@ export default function ToolpathsPanel({ open = true, onToggle, play }: { open?:
   if (operations.length === 0) {
     return (
       <div className={cx('flex flex-col min-h-0', open && 'flex-1')}>
-        <ProgramHeader ops={0} tools={0} open={open} onToggle={onToggle} />
-        {open && <div className="px-3 pb-3">
+        {!headless && <ProgramHeader ops={0} tools={0} open={open} onToggle={onToggle} />}
+        {open && <div className={cx('px-3 pb-3', headless && 'pt-2 overflow-y-auto')}>
           <p className="text-label text-tertiary px-1 pb-2">
             No toolpaths yet. Select an object and choose Add toolpath, in the tool rail or the bar under it.
           </p>
@@ -668,13 +674,13 @@ export default function ToolpathsPanel({ open = true, onToggle, play }: { open?:
   const changeHow = toolChangeHow(toolChangeGcode)
   const toolCount = new Set(operations.filter((o) => o.toolId !== GCODE_IMPORT_TOOL_ID).map((o) => o.toolId)).size
   const checks = orderChecks(operations, ctx, toolChanges, staleCount)
-  const header = <ProgramHeader ops={operations.length} tools={toolCount} stale={staleCount}
+  const header = headless ? null : <ProgramHeader ops={operations.length} tools={toolCount} stale={staleCount}
     totalS={totalTimeS} open={open} onToggle={onToggle} />
   if (!open) return header
 
   // Open, it keeps at least its header and a few rows: what is above it gives way first.
   return (
-    <div className="flex-1 flex flex-col min-h-[160px] select-none">
+    <div className={cx('flex-1 flex flex-col select-none', headless ? 'min-h-0 pt-2' : 'min-h-[160px]')}>
       {header}
       {/* What grouping would save: explicit and undoable, one op.reorder event. */}
       {savedChanges > 0 && (

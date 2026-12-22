@@ -3,9 +3,9 @@
 // The stock and job cards open their panels, an object selects it, a program row opens its
 // operation in the inspector. The program is the whole of it (panels/ToolpathsPanel): drag to
 // reorder, hide, delete, group by tool, the order checks and the times; there is no separate
-// Toolpaths step any more. Objects and Program each fold by their header.
+// Toolpaths step any more. Objects and Program are two tabs, one list at a time.
 import { useMemo, useRef, useState } from 'react'
-import { Plus, SlidersHorizontal, X, Type, PenTool, Shapes, Settings2, Upload, ClipboardList, ChevronsDownUp, ChevronsUpDown, ListOrdered, PanelRightClose, PanelRightOpen } from 'lucide-react'
+import { Plus, SlidersHorizontal, X, Type, PenTool, Shapes, Settings2, Upload, ClipboardList, ChevronDown, ChevronsDownUp, ChevronsUpDown, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { useWorkpieceStore, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -27,6 +27,7 @@ import { PanelHeader } from './PanelHeader'
 import { FormHost, FormSlot } from './FormHost'
 import PropertiesPanel from '../panels/PropertiesPanel'
 import { SelectionCuts, openOperation } from './OpTags'
+import { regenerateAll } from '../cam/regenerate'
 import { useToolStore } from '../store/toolStore'
 import { useOpRunTimes } from './useOpRunTimes'
 import { toolRuns } from '../panels/operationsOrder'
@@ -166,7 +167,7 @@ function FoldedStrip() {
         <>
           <span className="w-6 h-px bg-default my-1" />
           <button type="button" aria-label="Program" className={btn + ' text-icon'}
-            onClick={() => { hide(); ui().setProgramOpen(true); ui().setProjectCollapsed(false) }}
+            onClick={() => { hide(); ui().setProjectTab('program'); ui().setProjectCollapsed(false) }}
             onMouseEnter={show('Program', [
               `${operations.length} operation${operations.length === 1 ? '' : 's'} · ${runs.length} tool${runs.length === 1 ? '' : 's'}`,
               totalS > 0 ? `${fmtDuration(totalS)} to run` : null,
@@ -270,26 +271,60 @@ function AddMenu() {
   )
 }
 
-function Objects({ programOpen }: { programOpen: boolean }) {
-  const count = usePathsStore((s) => s.paths.length)
+// THE OBJECTS AND THE PROGRAM, each on a tab under the Stock and Job cards: one list at a
+// time, with all the height there is, rather than two lists sharing it with the Properties
+// under them. The tab bar holds the open tab's actions (an object's +, Regenerate all) and
+// the fold of the list. The Program tab, open, brings its canvas bars (useProgramShown).
+function ProjectLists() {
+  const tab = useUIStore((s) => s.projectTab)
+  const open = useUIStore((s) => s.projectListOpen)
+  const objectCount = usePathsStore((s) => s.paths.length)
+  const opCount = useToolpathStore((s) => s.operations.length)
+  const stale = useToolpathStore((s) => s.operations.filter((o) => o.status === 'needs-update').length)
   const extras = useExtraChips()
-  const open = useUIStore((s) => s.objectsOpen)
+  const ui = () => useUIStore.getState()
+  // Tabs as tabs: the open one in the selection colour with a bar under it, both the same
+  // width across the bar, each with its count in a badge. Program first, the default.
+  const tabBtn = (key: 'objects' | 'program', label: string, count: number, warn: boolean, title: string) => {
+    const on = tab === key
+    return (
+      <button type="button" role="tab" aria-selected={on} title={title}
+        onClick={() => (on ? ui().setProjectListOpen(!open) : ui().setProjectTab(key))}
+        className={cx('flex-1 h-10 -mb-px flex items-center justify-center gap-1.5 border-b-2 text-label font-semibold transition-colors',
+          on ? 'border-tint-select-fg text-primary' : 'border-transparent text-tertiary hover:text-secondary')}>
+        {label}
+        <span className={cx('min-w-[20px] h-[18px] px-1.5 rounded-full text-[11px] leading-[18px] font-mono tabular-nums',
+          warn ? 'bg-tint-warn-bg text-tint-warn-fg' : on ? 'bg-tint-select-bg text-tint-select-fg' : 'bg-hover text-tertiary')}>{count}</span>
+      </button>
+    )
+  }
   return (
     <>
-      <SectionHeader label="Objects" meta={count} open={open}
-        onToggle={() => useUIStore.getState().setObjectsOpen(!open)} actions={<AddMenu />} />
-      {/* With the program open below, the objects take up to 40% and scroll; alone, all of it. */}
-      {open && <div className={cx('overflow-y-auto px-3 pb-3', programOpen ? 'flex-initial min-h-[64px] max-h-[40%]' : 'flex-1 min-h-0')}>
-        {extras.map((c) => <ExtraRow key={c.key} chip={c} />)}
-        <PathsPanel embedded />
-      </div>}
+      <div className="flex items-center gap-1 pr-2 flex-shrink-0 border-t border-b border-subtle" {...helpAttr('toolpaths-list')}>
+        <div role="tablist" aria-label="Objects and program" className="flex-1 flex">
+          {tabBtn('program', 'Program', opCount, stale > 0,
+            stale > 0 ? `The operations, in the order they run. ${stale} need regenerating` : 'The operations, in the order they run')}
+          {tabBtn('objects', 'Objects', objectCount, false, 'The objects on the stock')}
+        </div>
+        {tab === 'objects' ? <AddMenu /> : opCount > 0 && (
+          <IconButton label="Regenerate every toolpath from its current settings" size={28} onClick={() => regenerateAll()}>
+            <RefreshCw size={14} />
+          </IconButton>
+        )}
+        <IconButton label={open ? 'Fold the list' : 'Unfold the list'} size={28} onClick={() => ui().setProjectListOpen(!open)}>
+          <ChevronDown size={14} className={cx('transition-transform', !open && '-rotate-90')} />
+        </IconButton>
+      </div>
+      {open && (tab === 'objects'
+        ? <div role="tabpanel" className="flex-1 min-h-0 overflow-y-auto px-3 pt-2 pb-3">
+            {extras.map((c) => <ExtraRow key={c.key} chip={c} />)}
+            <PathsPanel embedded />
+          </div>
+        : <div role="tabpanel" className="flex-1 min-h-0 flex flex-col"><ToolpathsPanel headless /></div>)}
+      {/* Folded: the tabs stay under the cards, the selection and the preflight at the foot. */}
+      {!open && <span className="flex-1" />}
     </>
   )
-}
-
-function Program() {
-  const open = useUIStore((s) => s.programOpen)
-  return <ToolpathsPanel open={open} onToggle={() => useUIStore.getState().setProgramOpen(!open)} />
 }
 
 function PreflightLine() {
@@ -353,7 +388,7 @@ function Selection() {
 // itself. The fold sits in the top right corner, where the folded strip keeps its way back,
 // so folding and unfolding is one click with the pointer left where it is.
 function ProjectHead() {
-  const anyOpen = useUIStore((s) => s.objectsOpen || s.programOpen || s.propertiesOpen)
+  const anyOpen = useUIStore((s) => s.projectListOpen || s.propertiesOpen)
   const ui = () => useUIStore.getState()
   return (
     <div className="h-8 flex items-center gap-1 pl-3 pr-2 flex-shrink-0">
@@ -396,8 +431,6 @@ export default function LeftPanel() {
   const clockOpen = useUIStore((s) => s.clockPanelOpen && s.formSide === 'right')
   const constrain = useUIStore((s) => s.activeTool === 'constrain' || !!s.focusConstraintId)
   const gcodeOpen = useSimStore((s) => s.gcodeViewerOpen && !!s.gcode)
-  const programOpen = useUIStore((s) => s.programOpen)
-  const objectsOpen = useUIStore((s) => s.objectsOpen)
 
   let body: React.ReactNode = null
   let label = 'Stock, objects and program'
@@ -422,11 +455,7 @@ export default function LeftPanel() {
     <>
       <ProjectHead />
       <SetupCards />
-      <Objects programOpen={programOpen} />
-      <Program />
-      {/* Both folded: the headers stay together at the top, the selection and the preflight
-          at the foot. */}
-      {!programOpen && !objectsOpen && <span className="flex-1" />}
+      <ProjectLists />
       <Selection />
       <PreflightLine />
     </>
