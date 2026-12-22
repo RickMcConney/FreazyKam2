@@ -45,7 +45,7 @@ export function useSetupFacts() {
   const tabbed = useTabStore((s) => s.tabs.length > 0)
   const u = wp.units
   const unit = u === 'in' ? 'in' : 'mm'
-  const size = `${num(wp.widthMM, u)}×${num(wp.heightMM, u)}×${num(wp.thicknessMM, u)}${unit}`
+  const size = `${num(wp.widthMM, u)} × ${num(wp.heightMM, u)} × ${num(wp.thicknessMM, u)} ${unit}`
   const z0 = `Z0 ${wp.zOrigin === 'top' ? 'top' : 'bottom'}`
   const held = [tabbed && 'tabs', wp.bridges && 'holding strips', wp.doubleSided && 'two-sided', wp.tiling && 'tiled'].filter(Boolean).join(', ')
   return {
