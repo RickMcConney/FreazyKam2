@@ -113,6 +113,38 @@ function rowMenu(e: React.MouseEvent, ids: string[], rename?: () => void) {
   openContextMenu(e, selectionItems(rename ? [{ label: 'Rename', icon: <Pencil size={14} />, onSelect: rename }] : []), 'Object')
 }
 
+// The row last clicked without Shift: where a Shift-click's range starts.
+let anchorRow: string | null = null
+
+/** A click on a row of the list. Plain: `plain` (the row's own selection). Shift: every row
+ *  shown from the anchor to this one, folders with all they hold, becomes the selection.
+ *  ⌘/Ctrl: the row's paths join the selection, or leave it when all are in it already.
+ *  Rows carry data-row (their key) and data-ids; the list's root carries data-objects. */
+function clickRow(e: React.MouseEvent<HTMLElement>, ids: string[], plain: () => void) {
+  const ps = usePathsStore.getState()
+  const row = e.currentTarget
+  if (e.shiftKey && anchorRow) {
+    const rows = [...(row.closest('[data-objects]')?.querySelectorAll<HTMLElement>('[data-row]') ?? [])]
+    const a = rows.findIndex((r) => r.dataset.row === anchorRow), b = rows.indexOf(row)
+    if (a >= 0 && b >= 0) {
+      const [lo, hi] = a < b ? [a, b] : [b, a]
+      ps.setSelectedIds([...new Set(rows.slice(lo, hi + 1).flatMap((r) => (r.dataset.ids ?? '').split(' ').filter(Boolean)))])
+      return
+    }
+  }
+  anchorRow = row.dataset.row ?? null
+  if (e.shiftKey || e.metaKey || e.ctrlKey) {
+    const sel = selectedSet(ps.selectedIds)
+    ps.setSelectedIds(ids.every((id) => sel.has(id))
+      ? ps.selectedIds.filter((id) => !ids.includes(id))
+      : [...ps.selectedIds, ...ids.filter((id) => !sel.has(id))])
+    return
+  }
+  plain()
+}
+
+const RANGE_HINT = 'shift-click selects the rows between; ⌘/Ctrl-click adds or removes'
+
 function PathRow({ p }: { p: ImportedPath }) {
   const byPath = useContext(OpsCtx)
   const selected = usePathsStore((s) => selectedSet(s.selectedIds).has(p.id))
@@ -120,7 +152,7 @@ function PathRow({ p }: { p: ImportedPath }) {
   const { selectPath, toggleVisibility, deletePath, showPath } = usePathsStore.getState()
   const [renaming, setRenaming] = useState(false)
   return (
-    <li
+    <li data-row={`p:${p.id}`} data-ids={p.id}
       className={[
         'flex items-center gap-2 h-8 pl-2.5 pr-2 rounded-md cursor-pointer group border',
         p.hidden || !p.visible ? 'opacity-50' : '',
@@ -129,7 +161,7 @@ function PathRow({ p }: { p: ImportedPath }) {
         selected ? 'bg-tint-select-bg border-transparent shadow-[inset_3px_0_0_rgb(var(--tint-select-fg))]' : 'border-transparent hover:bg-hover/60',
       ].join(' ')}
       onMouseEnter={() => hover([p.id])} onMouseLeave={() => hover([])}
-      onClick={(e) => selectPath(selected && onlySelected ? null : p.id, e.shiftKey)}
+      onClick={(e) => clickRow(e, [p.id], () => selectPath(selected && onlySelected ? null : p.id))}
       onContextMenu={(e) => rowMenu(e, [p.id], () => setRenaming(true))}
     >
       <PathIcon p={p} selected={selected} />
@@ -183,16 +215,14 @@ function SourceItems({ items, open, onToggle }: {
         const anySelected = ids.some((id) => sel.has(id))
         return (
           <li key={it.id}>
-            <div
+            <div data-row={`s:${it.id}`} data-ids={ids.join(' ')}
               className={[
                 'flex items-center gap-1 px-1 py-1 rounded cursor-pointer group select-none',
                 anySelected ? 'bg-tint-select-bg/60' : 'hover:bg-hover/50',
               ].join(' ')}
-              title="Click to select this group's paths; shift-click to add them"
+              title={`Click to select this group's paths; ${RANGE_HINT}`}
               onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
-              onClick={(e) => setSelectedIds(e.shiftKey
-                ? [...usePathsStore.getState().selectedIds, ...ids.filter((id) => !sel.has(id))]
-                : ids)}
+              onClick={(e) => clickRow(e, ids, () => setSelectedIds(ids))}
               onContextMenu={(e) => rowMenu(e, ids)}
             >
               <button title={isOpen ? 'Collapse' : 'Expand'}
@@ -247,21 +277,17 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
   const tree = useMemo(() => (collapsed ? [] : sourceTree(members)), [collapsed, members])
   return (
     <li>
-      <div
+      <div data-row={`g:${groupId}`} data-ids={ids.join(' ')}
         className={[
           'flex items-center gap-1.5 h-8 px-1 rounded-md cursor-pointer group select-none',
           // A member selected: the selection tint, lighter than a selected row's.
           anySelected ? 'bg-tint-select-bg/60' : 'hover:bg-hover/60',
         ].join(' ')}
-        title="Click to select this group's paths; shift-click to add them"
+        title={`Click to select this group's paths; ${RANGE_HINT}`}
         onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
         // The row selects, as a file's own groups inside it do (SourceItems): selecting the
         // whole import is the everyday reason to click it. Only the chevron opens it.
-        onClick={(e) => {
-          if (!e.shiftKey) { setSelectedIds(ids); return }
-          const sel = selectedSet(usePathsStore.getState().selectedIds)
-          setSelectedIds([...usePathsStore.getState().selectedIds, ...ids.filter((id) => !sel.has(id))])
-        }}
+        onClick={(e) => clickRow(e, ids, () => setSelectedIds(ids))}
         onContextMenu={(e) => rowMenu(e, ids, () => setRenaming(true))}
       >
         <button title={collapsed ? 'Expand' : 'Collapse'}
@@ -335,17 +361,13 @@ function OperationFolder({ folder, openSource, toggleSource }: {
   const del = folder.chip ? chipDeleter(folder.chip) : null
   return (
     <li>
-      <div
+      <div data-row={openKey} data-ids={ids.join(' ')}
         className={['flex items-center gap-1.5 h-8 px-1 rounded-md cursor-pointer group select-none',
           // A member selected: the selection tint, lighter than a selected row's.
           anySelected ? 'bg-tint-select-bg/60' : 'hover:bg-hover/60'].join(' ')}
-        title="Click to select everything this made; shift-click to add it"
+        title={`Click to select everything this made; ${RANGE_HINT}`}
         onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
-        onClick={(e) => {
-          if (!e.shiftKey) { setSelectedIds(ids); return }
-          const sel = selectedSet(usePathsStore.getState().selectedIds)
-          setSelectedIds([...usePathsStore.getState().selectedIds, ...ids.filter((id) => !sel.has(id))])
-        }}
+        onClick={(e) => clickRow(e, ids, () => setSelectedIds(ids))}
         onContextMenu={(e) => rowMenu(e, ids)}>
         <button title={open ? 'Collapse' : 'Expand'} onClick={(e) => { e.stopPropagation(); toggleSource(openKey) }} className="text-secondary flex-shrink-0">
           {open ? <ChevronDown size={ICON.sm} /> : <ChevronRight size={ICON.sm} />}
@@ -473,11 +495,11 @@ export default function PathsPanel({ embedded = false }: { embedded?: boolean })
           Nothing drawn yet. Draw with the tools on the left, or import a file.
         </div>
       ) : sheets.length <= 1 ? (
-        <ul className={embedded ? 'space-y-0.5' : 'px-2 pb-2 space-y-0.5'} onMouseLeave={() => hover([])}>
+        <ul data-objects className={embedded ? 'space-y-0.5' : 'px-2 pb-2 space-y-0.5'} onMouseLeave={() => hover([])}>
           <PathTree paths={paths} openSource={openSource} toggleSource={toggleSource} />
         </ul>
       ) : (
-        <ul className={embedded ? 'space-y-1' : 'px-2 pb-2 space-y-1'} onMouseLeave={() => hover([])}>
+        <ul data-objects className={embedded ? 'space-y-1' : 'px-2 pb-2 space-y-1'} onMouseLeave={() => hover([])}>
           {sheets.map((g) => {
             const name = g.k >= 0 ? sheetName(g.cell, g.k, doubleSided) : 'Hidden, off the sheets'
             const open = !folded.has(g.key)
