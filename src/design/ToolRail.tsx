@@ -247,7 +247,7 @@ export default function ToolRail() {
   return (
     <>
       <nav aria-label="Tools"
-        className={cx('flex-shrink-0 flex flex-col min-h-0 bg-panel border-r border-subtle overflow-hidden pt-1.5',
+        className={cx('flex-shrink-0 flex flex-col min-h-0 bg-panel border-r border-default overflow-hidden pt-1.5',
           collapsed ? 'w-[48px] items-center' : tiles ? 'w-[248px] px-1.5' : 'w-[184px] px-1.5')}>
         {/* The list's title, Tiles / List, fold all and the fold of the whole list; under it
             the Draw / CAM switch, then Select, Measure and Constrain: always in reach, as only
@@ -296,7 +296,7 @@ export default function ToolRail() {
         )}
         {rows(top, 'flex-shrink-0 mb-2')}
         {/* The groups, the one part that scrolls, under a hairline that shows where. */}
-        <div onScroll={hideTip} className={cx('flex-1 min-h-0 flex flex-col overflow-y-auto overflow-x-hidden pt-2 pb-1.5 border-t border-subtle',
+        <div onScroll={hideTip} className={cx('flex-1 min-h-0 flex flex-col overflow-y-auto overflow-x-hidden pt-2 pb-1.5 border-t border-default',
           collapsed ? 'items-center w-full' : '-mx-1.5 px-1.5')}>
         {groups.map((g, i) => {
           const open = openGroups.includes(g.key)

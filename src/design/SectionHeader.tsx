@@ -1,6 +1,6 @@
 // The head of a section of Design's panel (Properties, Objects, Program): one look for all,
-// so the panel reads as a stack of like parts. A hairline above it parts it from the section
-// before; its label starts on the panel's one left edge (12 px, where the cards, the fields
+// so the panel reads as a stack of like parts. A raised band with a clear line above it parts
+// it from the section before; its label starts on the panel's one left edge (12 px, where the cards, the fields
 // and the rows start too); the fold chevron sits at the right, before the section's own
 // actions, so it does not push the label off that edge.
 import type { ReactNode } from 'react'
@@ -21,7 +21,7 @@ export function SectionHeader({ label, meta, trailing, open, onToggle, actions, 
   first?: boolean
 } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cx('h-10 flex items-center gap-1 pl-3 pr-2 flex-shrink-0', !first && 'border-t border-subtle')} {...rest}>
+    <div className={cx('h-10 flex items-center gap-1 pl-3 pr-2 flex-shrink-0', 'bg-raised', !first && 'border-t border-default')} {...rest}>
       <button type="button" onClick={onToggle} aria-expanded={open}
         title={open ? `Fold ${label.toLowerCase()}` : `Unfold ${label.toLowerCase()}`}
         className="group/sh flex-1 min-w-0 h-7 -ml-1.5 pl-1.5 pr-1 flex items-center gap-2 rounded-md hover:bg-hover text-left">

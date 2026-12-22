@@ -156,7 +156,7 @@ function FoldedStrip() {
   const totalS = [...runTimes.total.values()].reduce((a, b) => a + b, 0)
   const toolText = (id: string) => { const t = tools.find((x) => x.id === id); return t ? `${t.name} Ø${t.diameterMM}` : 'Unknown tool' }
   return (
-    <aside className="w-[48px] flex-shrink-0 flex flex-col items-center py-0.5 gap-0.5 bg-panel border-l border-subtle min-h-0" aria-label="Project (folded)">
+    <aside className="w-[48px] flex-shrink-0 flex flex-col items-center py-0.5 gap-0.5 bg-panel border-l border-default min-h-0" aria-label="Project (folded)">
       <IconButton label="Show the panel" size={28} onClick={() => { hide(); ui().setProjectCollapsed(false) }}>
         <PanelRightOpen size={16} />
       </IconButton>
@@ -310,7 +310,7 @@ function ProjectLists() {
   }
   return (
     <>
-      <div className="flex items-center gap-1 pr-2 flex-shrink-0 border-t border-b border-subtle" {...helpAttr('toolpaths-list')}>
+      <div className="flex items-center gap-1 pr-2 flex-shrink-0 bg-raised border-t border-b border-default" {...helpAttr('toolpaths-list')}>
         <div role="tablist" aria-label="Objects and program" className="flex-1 flex">
           {tabBtn('program', 'Program', opCount, stale > 0,
             stale > 0 ? `The operations, in the order they run. ${stale} need regenerating` : 'The operations, in the order they run')}
@@ -361,7 +361,7 @@ function usePreflightLine() {
 function PreflightLine() {
   const { empty, dot, text, post, units } = usePreflightLine()
   return (
-    <div className="h-10 flex items-center gap-2 px-3 border-t border-subtle flex-shrink-0">
+    <div className="h-10 flex items-center gap-2 px-3 bg-raised border-t border-default flex-shrink-0">
       <button type="button" disabled={empty} onClick={() => useUIStore.getState().setExportOpen(true)}
         title="Open the export check" className="flex items-center gap-2 min-w-0 disabled:cursor-default">
         <span className={cx('w-2 h-2 rounded-full flex-shrink-0', dot)} />
@@ -493,7 +493,7 @@ export default function LeftPanel() {
     <>
       <FormHost />
       {collapsed ? <FoldedStrip /> : (
-        <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0 overflow-hidden" aria-label={label}>
+        <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-default min-h-0 overflow-hidden" aria-label={label}>
           {formHere ? <FormSlot /> : body}
         </aside>
       )}

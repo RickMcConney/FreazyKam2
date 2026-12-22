@@ -810,7 +810,7 @@ function ProgramSummary({ cutS, rapidS, totalS, toolChanges, manual }: {
   cutS: number; rapidS: number; totalS: number; toolChanges: number; manual: boolean
 }) {
   return (
-    <div className="flex-shrink-0 border-t border-subtle px-3 py-2 flex items-center gap-3 text-[11px] text-tertiary"
+    <div className="flex-shrink-0 border-t border-default px-3 py-2 flex items-center gap-3 text-[11px] text-tertiary"
       title="Timed by the machine's planner (Machine Motion settings); no time for tool changes">
       <span className="flex-1 min-w-0 truncate">
         Cutting <span className="font-mono tabular text-secondary">{fmtMinSec(cutS)}</span>
