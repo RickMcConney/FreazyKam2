@@ -66,8 +66,9 @@ type Row = {
   icon: ReactNode
   color?: string
   active: boolean
-  /** Cannot work on the selection now: dimmed, but still opens (its form says the rest). */
-  dimmed?: boolean
+  /** Why it cannot work on the selection now, shown at once on hover. The row is not faded:
+   *  it still opens, and its form says the rest. */
+  reason?: string
   help?: HelpTopic
   onClick: () => void
 }
@@ -125,7 +126,7 @@ function useGroups(): { top: Row[]; groups: Group[] } {
     const reason = unfitReason(e.id, sel, paths)
     return {
       key: e.id, name: e.label, title: reason ? `${e.label}: ${reason}` : `${e.label}: ${e.desc}`,
-      icon: <Icon size={16} />, color, active: openForm_ === e.id, dimmed: !!reason, help: e.help,
+      icon: <Icon size={16} />, color, active: openForm_ === e.id, reason: reason ?? undefined, help: e.help,
       onClick: open,
     }
   }
@@ -204,13 +205,16 @@ export default function ToolRail() {
     const s = useUIStore.getState()
     if (g && (!s.railOpenGroups.includes(g) || railModeOf(g) !== s.railMode)) s.showRailGroup(g)
   }, [activeKey])
-  // The name beside a row while the list is folded to its icons. Fixed, so the list's
+  // The name beside a row while the list is folded to its icons, and why a tool does not fit
+  // the selection, at once, in every view: under a tile, beside a row. Fixed, so the list's
   // scrolling does not clip it.
-  const [tip, setTip] = useState<{ text: string; left: number; top: number } | null>(null)
-  const showTip = (text: string) => (e: React.MouseEvent<HTMLElement>) => {
-    if (!collapsed) return
+  const [tip, setTip] = useState<{ text: string; left: number; top: number; below: boolean } | null>(null)
+  const showTip = (text: string, reason?: string) => (e: React.MouseEvent<HTMLElement>) => {
+    if (!collapsed && !reason) return
     const r = e.currentTarget.getBoundingClientRect()
-    setTip({ text, left: r.right + 8, top: r.top + r.height / 2 })
+    const shown = collapsed ? (reason ? `${text}: ${reason}` : text) : reason!
+    setTip(tiles ? { text: shown, left: Math.max(4, r.left), top: r.bottom + 4, below: true }
+      : { text: shown, left: r.right + 8, top: r.top + r.height / 2, below: false })
   }
   const hideTip = () => setTip(null)
   const ui = () => useUIStore.getState()
@@ -223,15 +227,14 @@ export default function ToolRail() {
   )
   const row = (r: Row) => (
     <button key={r.key} type="button" data-row onClick={() => { hideTip(); r.onClick() }}
-      aria-label={r.name} aria-pressed={r.active} title={collapsed ? undefined : r.title}
-      onMouseEnter={showTip(r.name)} onMouseLeave={hideTip}
+      aria-label={r.name} aria-pressed={r.active} title={collapsed || r.reason ? undefined : r.title}
+      onMouseEnter={showTip(r.name, r.reason)} onMouseLeave={hideTip}
       {...(r.help ? helpAttr(r.help) : {})}
       className={cx('flex items-center flex-shrink-0 rounded-md transition-colors',
         collapsed ? 'h-7 w-9 justify-center'
           : tiles ? 'h-[64px] min-w-0 flex-col justify-start gap-1 px-0.5 pt-2.5'
           : 'h-7 w-full min-w-0 gap-2.5 px-2 text-left',
-        r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover',
-        r.dimmed && !r.active && 'opacity-50')}>
+        r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover')}>
       {icon(r)}
       {/* A tile's name may take two lines (Smooth curve, Photo V-Carve), set close, and every
           tile is tall enough for two, so all tiles are one size whatever their names. The icon
@@ -342,7 +345,8 @@ export default function ToolRail() {
         </div>
       </nav>
       {tip && (
-        <div role="tooltip" className="fixed z-50 -translate-y-1/2 px-2 py-1 rounded-md bg-inverse text-on-inverse text-label whitespace-nowrap pointer-events-none shadow-md"
+        <div role="tooltip" className={cx('fixed z-50 px-2 py-1', !tip.below && '-translate-y-1/2',
+          'rounded-md bg-inverse text-on-inverse text-label whitespace-nowrap pointer-events-none shadow-md')}
           style={{ left: tip.left, top: tip.top }}>
           {tip.text}
         </div>

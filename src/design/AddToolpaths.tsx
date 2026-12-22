@@ -5,9 +5,9 @@
 //                  the parts a cut sets free and what holds each in the Job settings (HoldDown.tsx)
 // and, for the tool list only, the JOB: the double-sided and tiled jobs, which are job setup
 // rather than operations or holding (design/ToolRail).
-// An entry that cannot work on the current selection is dimmed and says why (unfitReason),
-// but still opens: the form explains the rest, and a click on the canvas may be what it
-// needs next.
+// An entry that cannot work on the current selection says why at once (unfitReason): under
+// its tile on hover, beside its name in a menu. It is not faded, as it still opens: the form
+// explains the rest, and a click on the canvas may be what it needs next.
 import { type ImportedPath } from '../store/pathsStore'
 import { type HelpTopic } from '../help/helpTopics'
 import { isOpenPath } from '../panels/machine/containment'
@@ -61,7 +61,7 @@ export const JOB_LIST: readonly Entry[] = JOB
 
 /**
  * Why an entry cannot work on this selection, or null when it can. Only what is sure: an area
- * cut that could pick an area by a click once open is never dimmed for an empty selection.
+ * cut that could pick an area by a click once open never asks for a selection.
  */
 export function unfitReason(id: string, sel: ImportedPath[], all: ImportedPath[]): string | null {
   const n = sel.length

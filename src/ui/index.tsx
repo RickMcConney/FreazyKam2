@@ -258,8 +258,8 @@ export type MenuItem =
   | { kind?: 'item'; label: ReactNode; icon?: ReactNode; shortcut?: string; onSelect: () => void; disabled?: boolean; danger?: boolean; title?: string
       /** An on/off setting: a tick where the icon goes while it is on. */
       checked?: boolean
-      /** Does not fit now (its title says why), but can still be picked: shown faded. */
-      dimmed?: boolean }
+      /** Why it does not fit now, beside its name. It can still be picked, so it is not faded. */
+      note?: string }
   | { kind: 'separator' }
   | { kind: 'label'; label: ReactNode }
   /** A row of icon buttons for actions that go together (cut, copy, paste; flip, rotate):
@@ -345,9 +345,10 @@ const MenuList = forwardRef<HTMLDivElement, { items: MenuItem[]; style: CSSPrope
               disabled={it.disabled} title={it.title}
               onClick={() => { onDone(); it.onSelect() }}
               className={cx('w-full flex items-center gap-2.5 h-8 px-3 text-body text-left disabled:opacity-40',
-                it.danger ? 'text-danger hover:bg-hover' : 'text-primary hover:bg-hover', it.dimmed && 'opacity-50')}>
+                it.danger ? 'text-danger hover:bg-hover' : 'text-primary hover:bg-hover')}>
               <span className="w-4 flex justify-center text-icon">{toggle ? (it.checked && <Check size={14} />) : it.icon}</span>
               <span className="flex-1 truncate">{it.label}</span>
+              {it.note && <span className="text-label text-tertiary whitespace-nowrap">{it.note}</span>}
               {it.shortcut && <span className="text-label text-tertiary font-mono">{it.shortcut}</span>}
             </button>
           )
@@ -392,20 +393,18 @@ export function ContextMenu({ x, y, items, onClose, label }: { x: number; y: num
 const PICKER_TILE_CLS = 'aspect-square min-w-0 flex flex-col items-center justify-center gap-1.5 px-1 rounded-md border bg-app hover:bg-hover transition-colors'
 
 /** A square tile: an icon over its name. `color` tints the icon (an
- *  operation's colour); `active` marks the one in use; `dimmed`, one that does not fit the
- *  selection now but can still be picked. */
-export function PickerTile({ icon, label, color, active = false, dimmed = false, className, ...rest }: {
+ *  operation's colour); `active` marks the one in use. */
+export function PickerTile({ icon, label, color, active = false, className, ...rest }: {
   icon: ReactNode
   label: ReactNode
   color?: string
   active?: boolean
-  dimmed?: boolean
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button type="button" {...rest}
       className={cx(PICKER_TILE_CLS,
         active ? 'border-tint-select-fg' : 'border-default hover:border-strong',
-        dimmed ? 'text-tertiary opacity-50 hover:opacity-80' : 'text-secondary hover:text-primary',
+        'text-secondary hover:text-primary',
         className)}>
       <span className={cx('flex [&_svg]:size-6', !color && 'text-icon')} style={color ? { color } : undefined}>{icon}</span>
       <span className="text-label truncate max-w-full">{label}</span>

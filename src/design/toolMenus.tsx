@@ -44,13 +44,13 @@ export function armShape(type: ShapeType) {
 const tinted = (icon: ReactNode, color: string) =>
   <span className="flex [&>svg]:w-3.5 [&>svg]:h-3.5" style={{ color }}>{icon}</span>
 
-/** A group's rows as menu items: what the tool list shows, faded where it does not fit the selection. */
+/** A group's rows as menu items: what the tool list shows, each saying why where it does not fit the selection. */
 export function groupMenuItems(g: MenuGroup): MenuItem[] {
   const { paths, selectedIds } = usePathsStore.getState()
   const sel = paths.filter((p) => selectedIds.includes(p.id))
   const entry = (e: Entry, Icon: IconComponent, color: string, open: () => void): MenuItem => {
     const reason = unfitReason(e.id, sel, paths)
-    return { label: e.label, icon: tinted(<Icon size={14} />, color), title: reason ?? e.desc, dimmed: !!reason, onSelect: open }
+    return { label: e.label, icon: tinted(<Icon size={14} />, color), title: reason ? `${e.label}: ${reason}` : e.desc, note: reason ?? undefined, onSelect: open }
   }
   const items: MenuItem[] = g === 'toolpaths' ? TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], opColor({ type: e.id }), () => openForm(e.id, undefined, 'left')))
     : g === 'pathtools' ? PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], PATH, () => openForm(e.id, undefined, 'left')))
