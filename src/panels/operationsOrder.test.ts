@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { toolRuns, toolChangeCount, groupedByTool, sameOrder, reorderedFor, groupBySheet, clearingFirst } from './operationsOrder'
+import { toolRuns, toolChangeCount, groupedByTool, sameOrder, reorderedFor, groupBySheet, clearingFirst, batchGroups } from './operationsOrder'
 import type { AnyOperation } from '../store/toolpathStore'
 
 // Only id + toolId matter to the ordering maths; the rest satisfies PocketOperation.
@@ -188,5 +188,22 @@ describe('clearingFirst — a V-carve batch clears every region before the V-bit
   it('hands back the same array when the order is already right', () => {
     const ops = [c(1), c(2), v(1), v(2)]
     expect(clearingFirst(ops)).toBe(ops)
+  })
+})
+
+describe('batchGroups — one Generate over several objects is one folder in the Program', () => {
+  const b = (id: string, batchId?: string, type = 'pocket') => ({ ...op(id, 'A'), batchId, type }) as AnyOperation
+  const keys = (rows: { op: AnyOperation; stage?: 'rough' | 'finish' }[]) => batchGroups(rows).map((g) => g.rows.map((r) => r.op.id).join('+'))
+  it('gathers side-by-side operations of one batch, and leaves a lone operation its own row', () => {
+    expect(keys([b('a', 'x'), b('b', 'x'), b('c', 'x'), b('d')].map((o) => ({ op: o })))).toEqual(['a+b+c', 'd'])
+  })
+  it('a batch split by another operation in the cut order is two groups, as the machine cuts it', () => {
+    expect(keys([b('a', 'x'), b('d'), b('b', 'x')].map((o) => ({ op: o })))).toEqual(['a', 'd', 'b'])
+  })
+  it('one batchId over two kinds of operation is two batches, as batchOf has it', () => {
+    expect(keys([b('a', 'x', 'pocket'), b('b', 'x', 'profile')].map((o) => ({ op: o })))).toEqual(['a', 'b'])
+  })
+  it('the rough and finish rows of a two-tool operation stay rows', () => {
+    expect(keys([{ op: b('a', 'x'), stage: 'finish' as const }, { op: b('b', 'x'), stage: 'finish' as const }])).toEqual(['a', 'b'])
   })
 })

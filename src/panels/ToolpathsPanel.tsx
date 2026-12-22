@@ -7,7 +7,7 @@ import {
 import { useTabStore } from '../store/tabStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { regenerateAll, regenerateOperation } from '../cam/regenerate'
-import { openOperation } from '../design/OpTags'
+import { openOperation, OP_TYPE_LABEL } from '../design/OpTags'
 import { openContextMenu } from '../ui/contextMenu'
 import { openForm } from '../store/uiStore'
 import { toolHues } from '../design/toolHue'
@@ -23,7 +23,7 @@ import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { useUIStore } from '../store/uiStore'
 import { opColor } from '../colors'
-import { toolRuns, startToolOf, groupedByTool, sameOrder, reorderedFor, groupBySheet, type Run, type RunRow } from './operationsOrder'
+import { toolRuns, startToolOf, groupedByTool, sameOrder, reorderedFor, groupBySheet, batchGroups, type Run, type RunRow } from './operationsOrder'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { fmtDuration } from '../cam/opTime'
 import { useOpRunTimes } from '../design/useOpRunTimes'
@@ -648,18 +648,80 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
               <span className="truncate">{rowCount} operation{rowCount === 1 ? '' : 's'}</span>
             </div>
           )}
-          {runOpen && run.rows.map((row) => (
-            <OpRow key={row.op.id} op={row.op} stage={row.stage} sheet={sheet}
-              dragging={draggingIds.includes(row.op.id)}
-              noCut={nothingToCut(row.op, operations)}
-              timeS={rowTimeOf(row)}
-              share={shareOf(row)}
-              onGrab={beginDrag([row.op.id], sheet)}
-              onHover={hover}
-              summary={opSummary(row.op, ctx)}
-              tool={tools.find((t) => t.id === row.op.toolId)}
-              play={play && { state: play.stateOf(row.op.id) }} />
-          ))}
+          {runOpen && batchGroups(run.rows).map((g) => {
+            const opRow = (row: RunRow, indent = false) => (
+              <div key={row.op.id} className={indent ? 'pl-4' : undefined}>
+                <OpRow op={row.op} stage={row.stage} sheet={sheet}
+                  dragging={draggingIds.includes(row.op.id)}
+                  noCut={nothingToCut(row.op, operations)}
+                  timeS={rowTimeOf(row)}
+                  share={shareOf(row)}
+                  onGrab={beginDrag([row.op.id], sheet)}
+                  onHover={hover}
+                  summary={opSummary(row.op, ctx)}
+                  tool={tools.find((t) => t.id === row.op.toolId)}
+                  play={play && { state: play.stateOf(row.op.id) }} />
+              </div>
+            )
+            if (g.rows.length === 1) return opRow(g.rows[0])
+            // A BATCH: the operations one Generate made over several objects, as one folder.
+            // Its row opens the form that edits them all (a click on any member does too:
+            // batchOf), drags them as one, hides and deletes them as one; unfolded, it lists
+            // its members. Folded by default.
+            const members = g.rows.map((r) => r.op)
+            const ids = members.map((o) => o.id)
+            const first = members[0], last = members[members.length - 1]
+            const openKey = `batch:${sheet}|${g.key}`
+            const bOpen = folded.has(openKey)
+            const visible = members.every((o) => o.visible)
+            const timeS = g.rows.reduce((t, r) => t + (rowTimeOf(r) ?? 0), 0)
+            const n = members.length
+            const confirmKey2 = `${sheet}:${g.key}`
+            const label = OP_TYPE_LABEL[first.type] ?? first.type
+            // A pocket with a finish pass is two operations on one object: count the objects.
+            const objects = new Set(members.flatMap(pathIdsOf)).size || n
+            const what = objects === n ? `${n} objects` : `${objects} objects · ${n} operations`
+            return (
+              <div key={`batch-${g.key}-${first.id}`}>
+                <div data-op-id={bOpen ? undefined : first.id} data-last-op-id={bOpen ? undefined : last.id} data-sheet={sheet}
+                  onMouseDown={beginDrag(ids, sheet)}
+                  onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
+                  title={`${label} on ${what} — one Generate, edited together. Click to edit all ${n}, drag to move them`}
+                  className={cx('group/batch flex items-center gap-1.5 h-[42px] pl-1 pr-2 rounded-md border border-transparent cursor-grab active:cursor-grabbing hover:bg-hover/60',
+                    draggingIds.includes(first.id) && 'opacity-50', !visible && 'opacity-60')}>
+                  <RowButton title={bOpen ? 'Fold the batch' : `Unfold — list the ${n} operations`}
+                    onClick={() => toggleFold(openKey)} className="!w-5 hover:text-primary">
+                    {bOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  </RowButton>
+                  {bOpen ? <FolderOpen size={15} className="flex-shrink-0" style={{ color: opColor(first) }} />
+                    : <Folder size={15} className="flex-shrink-0" style={{ color: opColor(first) }} />}
+                  <span className="flex-1 min-w-0 flex flex-col">
+                    <span className="truncate text-body text-primary">{label} · {what}</span>
+                    <span className="truncate text-[11px] text-tertiary">{opSummary(first, ctx)}</span>
+                  </span>
+                  <span className="hidden group-hover/batch:flex items-center gap-1">
+                    <RowButton title={visible ? `Hide all ${n} — excluded from exported G-code` : `Show all ${n}`}
+                      onClick={() => useToolpathStore.getState().setOperationsVisible(ids, !visible)}
+                      className="hover:text-tint-select-fg">
+                      {visible ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </RowButton>
+                  </span>
+                  <RowButton
+                    title={confirmRun === confirmKey2 ? `Click again to delete all ${n}` : `Delete all ${n} operations in this batch`}
+                    onClick={() => {
+                      if (confirmRun !== confirmKey2) { setConfirmRun(confirmKey2); return }
+                      setConfirmRun(null)
+                      useToolpathStore.getState().deleteOperations(ids)
+                    }}
+                    className={confirmRun === confirmKey2 ? '!flex text-on-inverse bg-danger' : 'hidden group-hover/batch:flex hover:text-danger'}>
+                    <Trash2 size={15} />
+                  </RowButton>
+                  {timeS > 0 && <span className="flex-shrink-0 font-mono text-[12px] tabular text-secondary group-hover/batch:hidden">{fmtMinSec(timeS)}</span>}
+                </div>
+                {bOpen && g.rows.map((r) => opRow(r, true))}
+              </div>
+            )
+          })}
         </div>
       </div>
     )

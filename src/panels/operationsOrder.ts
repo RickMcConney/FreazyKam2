@@ -183,3 +183,17 @@ function finishBesideClearing(operations: AnyOperation[]): AnyOperation[] {
   }
   return out.every((o, i) => o === operations[i]) ? operations : out
 }
+
+/** A run's rows with each BATCH (the operations one Generate made: same batchId and type, side
+ *  by side in the cut order) gathered into one group. A two-tool operation's rough and finish
+ *  rows stay rows. Pure. */
+export function batchGroups(rows: RunRow[]): { key: string; rows: RunRow[] }[] {
+  const out: { key: string; rows: RunRow[] }[] = []
+  for (const r of rows) {
+    const key = !r.stage && r.op.batchId ? `${r.op.batchId}:${r.op.type}` : `op:${r.op.id}`
+    const last = out[out.length - 1]
+    if (last && last.key === key && !key.startsWith('op:')) last.rows.push(r)
+    else out.push({ key, rows: [r] })
+  }
+  return out
+}
