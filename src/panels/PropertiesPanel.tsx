@@ -1,9 +1,9 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Dices, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Group, Link2, Lock, LockOpen, MousePointer2, PencilSparkles, RotateCw, Scaling, Split, SquareDot, Trash2, Ungroup, Unlink } from 'lucide-react'
+import { Copy, Dices, Eye, EyeOff, SlidersHorizontal, FlipHorizontal2, FlipVertical2, Group, Link2, Lock, LockOpen, MousePointer2, PencilSparkles, RotateCw, Scaling, Split, SquareDot, Trash2, Ungroup, Unlink } from 'lucide-react'
 import { linkedOriginalOf, linkHighlights, unlinked } from '../tools/duplicateFollow'
 import { ICON } from '../theme'
-import { usePathsStore, bakePathsStep, bakePathsSteps, useSelectedPaths, outerGroupOf, transformObjects, type ImportedPath } from '../store/pathsStore'
-import { useUIStore } from '../store/uiStore'
+import { usePathsStore, bakePathsStep, bakePathsSteps, useSelectedPaths, outerGroupOf, transformObjects, clearCorners, type ImportedPath } from '../store/pathsStore'
+import { useUIStore, openForm } from '../store/uiStore'
 import { splitCompoundPath } from '../canvas/nodeUtils'
 import { regenerateAffectedMany } from '../cam/regenerate'
 import { useCanvasStore } from '../store/canvasStore'
@@ -123,6 +123,15 @@ function RawField({ label, value, onChange, suffix, step = 0.01, min, max }: {
 // groups rather than one long column of fields. Only drawn when there IS a
 // shape section — a pen path has one group and needs no label to separate it
 // from nothing.
+/** The path tools whose settings a made path keeps, and so can be reopened on (MachinePanel's
+ *  requestEditPathId). A duplicate keeps a definition too, but has no form to reopen. From
+ *  Rick's icon-panel. */
+const DEF_LABEL: Record<string, string> = {
+  boolean: 'Boolean', offset: 'Offset', pattern: 'Pattern', fill: 'Nest', trace: 'Trace', along: 'Along Path',
+}
+
+const lineBtnCls = 'flex items-center gap-1 h-6 px-2 rounded border border-default text-label text-secondary hover:text-primary hover:bg-hover'
+
 function SectionLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between mt-3 mb-1.5 first:mt-1">
@@ -1406,6 +1415,44 @@ export default function PropertiesPanel() {
             {btn(allVisible ? 'Hide' : 'Show', allVisible ? 'Hide on the canvas (the path is kept)' : 'Show on the canvas again',
               allVisible ? <EyeOff size={ICON.md} /> : <Eye size={ICON.md} />, () => st().setPathsVisible(ids, !allVisible))}
             {btn('Delete', ids.length > 1 ? `Delete the ${ids.length} selected paths` : 'Delete this path', <Trash2 size={ICON.md} />, () => st().deleteSelected(), true)}
+          </div>
+        )
+      })()}
+
+      {/* WHAT MADE IT, when a path tool did and kept its settings (ImportedPath.definition):
+          Edit reopens that form on them, here on the right where existing things are edited.
+          From Rick's icon-panel; the Objects chip was the only way back to them. */}
+      {selectedPaths.length === 1 && (() => {
+        const p = selectedPaths[0]
+        const label = p.definition ? DEF_LABEL[p.definition.kind] : undefined
+        if (!label) return null
+        return (
+          <div className="mt-2 flex items-center gap-2">
+            <span className="flex-1 text-label text-secondary">Made by <span className="text-primary font-medium">{label}</span></span>
+            <button type="button" title={`Change the ${label} settings this was made with`}
+              onClick={() => useUIStore.getState().setRequestEditPathId(p.id)} className={lineBtnCls}>
+              <SlidersHorizontal size={12} /> Edit
+            </button>
+          </div>
+        )
+      })()}
+
+      {/* ITS CORNER TREATMENTS, on the path they belong to: edit them in the Corners form, or
+          undo them back to the sharp outline. A linked copy's corners are its original's.
+          From Rick's icon-panel. */}
+      {selectedPaths.length === 1 && (() => {
+        const p = selectedPaths[0]
+        const n = p.corners?.treatments.length ?? 0
+        if (n === 0) return null
+        const orig = linkedOriginalOf(usePathsStore.getState().paths, p)
+        return (
+          <div className="mt-2 flex items-center gap-2">
+            <span className="flex-1 text-label text-secondary">{n === 1 ? '1 corner treated' : `${n} corners treated`}{orig ? ' (on the original)' : ''}</span>
+            <button type="button" title="Change the corner treatments in the Corners form"
+              onClick={() => { if (orig) usePathsStore.getState().setSelectedIds([orig.id]); openForm('nodeedit') }}
+              className={lineBtnCls}>Edit</button>
+            {!orig && <button type="button" title="Undo every corner treatment, back to the sharp outline"
+              onClick={() => clearCorners(p.id)} className={lineBtnCls + ' hover:!text-danger'}>Remove</button>}
           </div>
         )
       })()}
