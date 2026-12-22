@@ -1,5 +1,5 @@
 // ─── Photo V-Carve form ───────────────────────────────────────────────────────
-import { FormShell, ToolSection, defaultsFor, noteCls, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, useSingleGenerate } from './shared'
+import { FormShell, ToolSection, defaultsFor, noteCls, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, useSingleGenerate, OpSummary } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { ToolPicker } from './ToolPicker'
 import { useState, useEffect } from 'react'
@@ -204,6 +204,7 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
       </ToolSection>
 
       <FormError msg={errorMsg} />
+      <OpSummary />
       <GenerateBtn
         disabled={!canGenerate}
         generating={generating}

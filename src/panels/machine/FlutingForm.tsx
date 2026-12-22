@@ -1,5 +1,5 @@
 // ─── Fluting form ─────────────────────────────────────────────────────────────
-import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, noteCls, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList } from './shared'
+import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, noteCls, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList, OpSummary } from './shared'
 import { reviseBatch } from './reviseBatch'
 import { ToolPicker } from './ToolPicker'
 import { useState } from 'react'
@@ -116,6 +116,7 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
           autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
       </ToolSection>
       <FormError msg={errorMsg} />
+      <OpSummary />
       <BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))}
         addedIds={addedIds} removed={rev.drop.map((e) => e.path)} editing={!!editOp} />
       <GenerateBtn

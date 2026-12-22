@@ -5,7 +5,8 @@ import { LengthField } from '../../components/LengthField'
 import { NumericInput } from '../../components/NumericInput'
 import { NUMERIC_HINT } from '../../components/parseNumeric'
 import { ICON } from '../../theme'
-import { AlertCircle, AlertTriangle, Loader2, Pencil, RotateCcw, Square } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Loader2, Pencil, Play, RotateCcw, Square } from 'lucide-react'
+import { goSimulate } from '../../sim/startSimulation'
 import { OP_ICONS, PATH_TOOL_ICONS } from '../../icons/registry'
 import { opColor } from '../../colors'
 import OpReadouts from '../../design/OpReadouts'
@@ -144,16 +145,23 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
 
 export function FormShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useExcludedPathsScope()
-  const editOpId = useUIStore((s) => s.editOpId)
   return (
     <div className="flex flex-col">
       {/* The head stays at the top while the form scrolls, so what is open and its × are
           always in view; the Generate button stays at the foot the same way (GenerateBtn). */}
       <div className="sticky top-0 z-10 bg-panel"><FormHeader title={title} onClose={onClose} /></div>
       <div className="px-4 py-3.5 space-y-3">{children}</div>
-      {editOpId && <OpReadouts opId={editOpId} />}
     </div>
   )
+}
+
+/** What the operation being edited will do (design/OpReadouts): its feeds and speeds and the
+ *  estimate. In an operation's form above its path list, so the Generate button stays the
+ *  last thing in the form; nothing while a new one is set up. */
+export function OpSummary() {
+  const editOpId = useUIStore((s) => s.editOpId)
+  if (!editOpId) return null
+  return <div className="-mx-4"><OpReadouts opId={editOpId} /></div>
 }
 
 // `label` is only for a distinction the list can't otherwise show — "island" against a
@@ -843,6 +851,11 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
   const pct = useGenProgressStore((s) => s.overall)
   const stage = useGenProgressStore((s) => s.label)
   const showBar = generating && pct !== null
+  // Editing an operation that is already in the program: Simulate beside the button, a small
+  // second action, so both stay in view at the foot of the form.
+  const editOpId = useUIStore((s) => s.editOpId)
+  const form = useUIStore((s) => s.openFormId) ?? ''
+  const simulate = !!editOpId && form in OP_ICONS && !(form in PATH_TOOL_ICONS)
 
   const main = (
     <button onClick={(e) => { onClick(e); useUIStore.getState().setFormDirty(false) }} disabled={disabled || generating} title={title}
@@ -867,9 +880,20 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
   )
   // Fixed at the foot of the form while the rest scrolls under it, on the form's own ground
   // and across its full width (the FormShell body's 16 px padding), so it is always in reach.
-  // At the end of the scroll it sits where it is written, above the path list.
+  // At the end of the scroll it sits where it is written, the last thing in the form.
   const foot = 'sticky bottom-0 z-10 -mx-4 px-4 py-2 bg-panel border-t border-subtle'
-  if (!generating) return <div className={`${foot} flex`}>{main}</div>
+  if (!generating) return (
+    <div className={`${foot} flex gap-1.5`}>
+      {main}
+      {simulate && (
+        <button type="button" onClick={goSimulate} title="Simulate the whole program" aria-label="Simulate"
+          className="shrink-0 w-[34px] h-[34px] rounded-md flex items-center justify-center border border-default text-icon hover:bg-hover hover:text-icon-strong transition-colors">
+          <Play size={ICON.sm} />
+        </button>
+        // TODO(redesign): "Simulate op" — simulate this operation alone — see TODO-redesign.md.
+      )}
+    </div>
+  )
   return (
     <div className={`${foot} flex gap-1.5`}>
       {/* Generating is not disabled-looking: it is the progress, so it stays at full colour. */}

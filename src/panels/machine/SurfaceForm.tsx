@@ -1,5 +1,5 @@
 // ─── Surface form ─────────────────────────────────────────────────────────────
-import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useSingleGenerate, StepoverField, ToggleRow, noteCls } from './shared'
+import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useSingleGenerate, StepoverField, ToggleRow, noteCls, OpSummary } from './shared'
 import { ToolPicker } from './ToolPicker'
 import { useState } from 'react'
 import { useToolStore, type PassDirection } from '../../store/toolStore'
@@ -109,6 +109,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
         )}
       </ToolSection>
       <FormError msg={errorMsg} />
+      <OpSummary />
       <GenerateBtn
         disabled={!selectedTool || generating || form.depthMM <= 0}
         generating={generating}

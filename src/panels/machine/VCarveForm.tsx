@@ -1,5 +1,5 @@
 // ─── V-Carve form ────────────────────────────────────────────────────────────
-import { FormShell, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList, StepDownField, CheckRow, ToggleRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls, StepoverField } from './shared'
+import { FormShell, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList, StepDownField, CheckRow, ToggleRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls, StepoverField, OpSummary } from './shared'
 import { DEFAULT_V_FLOOR_STEP_MM, type FloorStrategy } from '../../cam/inlay'
 import { ToolPicker } from './ToolPicker'
 import { effectiveStepDownMM } from '../../cam/feeds'
@@ -401,6 +401,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
       </ToolSection>
       <FormNotice msg={skippedOpenMsg(skippedOpen, 'a v-carve')} />
       <FormError msg={errorMsg} />
+      <OpSummary />
       <BatchPathList groups={groups} addedIds={rev.addedIds} removed={rev.removed} editing={!!editOp} />
       <GenerateBtn
         disabled={groups.length === 0 || !selectedTool || generating || form.maxDepthMM <= 0 || !isVCutter(selectedTool)}

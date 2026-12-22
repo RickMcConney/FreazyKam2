@@ -1,5 +1,5 @@
 // ─── Inlay form ───────────────────────────────────────────────────────────────
-import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError, ToggleRow, CheckRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls, StepoverField } from './shared'
+import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError, ToggleRow, CheckRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls, StepoverField, OpSummary } from './shared'
 import { FLOOR_STRATEGIES, FLOOR_STRATEGY_LABEL, FLOOR_STRATEGY_NOTES } from './opDefaults'
 import InfoPopover from '../../components/InfoPopover'
 import { ToolPicker } from './ToolPicker'
@@ -280,6 +280,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       {finishing}
       {!editOp && <FormNotice msg={skippedOpenMsg(skippedOpen, 'an inlay')} />}
       <FormError msg={errorMsg} />
+      <OpSummary />
       {/* Above the button — see PathListSection. Islands keep their label because that
           is a real distinction; nothing else needs one. */}
       <PathListSection count={groups.reduce((n, g) => n + 1 + g.islands.length + (isMale && g.field ? 1 : 0), 0)}

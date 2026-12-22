@@ -1,5 +1,5 @@
 // ─── Drill form ───────────────────────────────────────────────────────────────
-import { FormShell, PathChip, PathListSection, PathRevisionHint, usePathToggle, ExcludedAfter, useExcludedPathIds, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, pathIndex } from './shared'
+import { FormShell, PathChip, PathListSection, PathRevisionHint, usePathToggle, ExcludedAfter, useExcludedPathIds, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, pathIndex, OpSummary } from './shared'
 import { ToolPicker } from './ToolPicker'
 import type { BatchItem } from './batchGenerate'
 import { reviseBatch } from './reviseBatch'
@@ -371,6 +371,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
           autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
       </ToolSection>
       <FormError msg={errorMsg} />
+      <OpSummary />
       {/* Helical, new: the selected circles, in cut order. */}
       {!editOp && form.drillMode === 'helical' && (
         <PathListSection count={selectedHoles.length} toggle>

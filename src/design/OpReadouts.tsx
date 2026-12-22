@@ -1,4 +1,4 @@
-// What an operation will DO, under its form in the inspector (01 Design › Inspector): the
+// What an operation will DO, in its form above the path list (panels/machine OpSummary): the
 // tool, the feeds and speeds it will run at, the chip that makes, and how long and how deep
 // the cut is. All read-only: the numbers come from the tool and the stock (cam/feeds), and
 // change there — the Tool library, the machine profile — never here.
@@ -11,10 +11,9 @@ import { useWorkpieceStore, feedValue, feedUnit, lenValue } from '../store/workp
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useUIStore } from '../store/uiStore'
 import { feedsForTool, aimChipLoad, toolChipCeilingMM, minChipLoad, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from '../cam/feeds'
-import { goSimulate } from '../sim/startSimulation'
 import { useOpRunTimes } from './useOpRunTimes'
 import { fmtMinSec } from './format'
-import { Button, cx } from '../ui'
+import { cx } from '../ui'
 import { materialInfo, useMaterialLibrary } from '../store/materialStore'
 
 const Section = ({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) => (
@@ -154,11 +153,6 @@ export default function OpReadouts({ opId }: { opId: string }) {
           </div>
         ))}
       </Section>
-      <div className="px-4 py-3 border-t border-subtle">
-        <Button variant="secondary" className="w-full" onClick={goSimulate}
-          title="Simulate the whole program">Simulate</Button>
-        {/* TODO(redesign): "Simulate op" — simulate this operation alone — see TODO-redesign.md. */}
-      </div>
     </>
   )
 }

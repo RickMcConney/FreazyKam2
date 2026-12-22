@@ -1,7 +1,7 @@
 // ─── Pocket form ──────────────────────────────────────────────────────────────
 import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
 import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
-import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField } from './shared'
+import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField, OpSummary } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { useState } from 'react'
 import { useToolStore, type CuttingDirection, type Tool } from '../../store/toolStore'
@@ -484,6 +484,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
       <FormNotice msg={skippedOpenMsg(skippedOpen, 'a pocket')} />
       <FormNotice msg={noticeMsg} />
       <FormError msg={errorMsg} />
+      <OpSummary />
       <BatchPathList groups={groups} addedIds={rev.addedIds} removed={rev.removed} editing={!!editOp} />
       <GenerateBtn
         disabled={groups.length === 0 || !selectedTool || generating || form.depthMM <= 0}

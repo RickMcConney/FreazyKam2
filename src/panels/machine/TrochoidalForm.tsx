@@ -1,5 +1,5 @@
 // ─── Trochoidal form ──────────────────────────────────────────────────────────
-import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, type SectionValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList } from './shared'
+import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, type SectionValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList, OpSummary } from './shared'
 import { reviseBatch } from './reviseBatch'
 import { useRegionPicking } from './useRegionPicking'
 import { skipOpenPaths, skippedOpenMsg } from './containment'
@@ -157,6 +157,7 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
       </ToolSection>
       <FormNotice msg={skippedOpenMsg(skippedOpen, `an ${form.side} trochoidal cut`)} />
       <FormError msg={errorMsg} />
+      <OpSummary />
       <BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))}
         addedIds={addedIds} removed={rev.drop.map((e) => e.path)} editing={!!editOp} />
       <GenerateBtn
