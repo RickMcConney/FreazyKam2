@@ -8,8 +8,7 @@
 //   Modify      — the edits that make or change paths (Boolean, Offset, Corners…)
 //   Toolpaths   — each CAM operation
 //   Hold-down   — tabs, holding strips
-//   Job         — the project settings (stock and job), and how the job is laid out on the
-//                 machine: double-sided, tiling
+//   Job         — how the job is laid out on the machine: double-sided, tiling
 // COLOUR, by the app's one rule (colors.ts): an icon wears the colour of what it leaves on the
 // canvas. Drawing, shapes, parts and Modify make paths, so they are the path blue; each
 // toolpath its type's colour; tabs and strips amber, the double-sided flip and the tiling seams theirs;
@@ -35,6 +34,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, Clock, LayoutGrid, List, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react'
 import { openProjectSettings } from './openProjectSettings'
+import { useSetupFacts, type CardLine } from './setupFacts'
 import { HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { useUIStore, openForm, CAM_GROUPS, railModeOf, type RailMode } from '../store/uiStore'
@@ -96,7 +96,6 @@ const HELD = 'rgb(var(--status-ok))'
 function useGroups(): { top: Row[]; groups: Group[] } {
   const activeTool = useUIStore((s) => s.activeTool)
   const clockOpen = useUIStore((s) => s.clockPanelOpen)
-  const projectSheet = useUIStore((s) => s.sheet === 'project')
   const penCurve = useUIStore((s) => s.penCurveType)
   // opColor reads the active theme: re-render on a switch.
   useUIStore((s) => s.darkMode)
@@ -170,13 +169,8 @@ function useGroups(): { top: Row[]; groups: Group[] } {
         // Holding strips are the Tabs form on its strips kind: lit with Tabs, not on their own.
         return e.id === 'bridges' ? { ...r, active: false } : r
       }) },
-    { key: 'job', label: 'Job', Icon: ClipboardList, rows: [
-      // The stock and the job's own settings (safe height, Auto Feeds), next to the forms
-      // that lay the job out: the same sheet File › Project settings… opens.
-      { key: 'project-settings', name: 'Stock & Job', title: 'Stock & Job — the project settings: size, origin, material, safe height, Auto Feeds',
-        icon: <SlidersHorizontal size={16} />, active: projectSheet, onClick: openProjectSettings },
-      ...JOB_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))),
-    ] },
+    { key: 'job', label: 'Job', Icon: ClipboardList,
+      rows: JOB_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
   ]
   // Select, Measure and Constrain stand above the groups: always in reach, as they act on
   // what is there rather than make something.
@@ -258,9 +252,9 @@ export default function ToolRail() {
         className={cx('flex-shrink-0 flex flex-col min-h-0 bg-panel border-r border-default overflow-hidden pt-1.5',
           collapsed ? 'w-[48px] items-center' : tiles ? 'w-[248px] px-1.5' : 'w-[184px] px-1.5')}>
         {/* The list's title, Tiles / List, fold all and the fold of the whole list; under it
-            the Draw / CAM switch, then Select, Measure and Constrain: always in reach, as only
-            the groups below scroll. The switch has as much room above it as under it: 11 px
-            here and the 1 px round the head's Tiles / List switch make the 12 px it has below. */}
+            the stock, then the Draw / CAM switch, then Select, Measure and Constrain: always in
+            reach, as only the groups below scroll. 12 px between each: 11 px here and the 1 px
+            round the head's Tiles / List switch make the 12 px the others have below them. */}
         <div className={cx('flex items-center gap-1 flex-shrink-0 h-8 mb-[11px]', collapsed ? 'justify-center' : 'pl-2 pr-0.5')}>
           {!collapsed && <span className="flex-1 min-w-0 truncate text-section uppercase text-tertiary">Tools</span>}
           {!collapsed && (
@@ -285,6 +279,7 @@ export default function ToolRail() {
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </button>
         </div>
+        <StockRow collapsed={collapsed} narrow={!tiles} />
         {collapsed ? (
           // Folded to icons: Draw and CAM as two icons on one raised block.
           <div role="group" aria-label="Tool set" className="flex flex-col items-center gap-0.5 p-0.5 mb-3 rounded-md bg-raised border border-subtle">
@@ -353,5 +348,36 @@ export default function ToolRail() {
         </div>
       )}
     </>
+  )
+}
+
+// THE STOCK, at the head of the tool list in both halves: what is drawn on and cut from,
+// in short (its swatch, material and size), opening the project settings where it and the
+// job are set. Above the Draw / CAM switch, as it belongs to neither: drawing needs its size
+// as much as cutting does. Folded, its swatch alone; in the narrow list, without the
+// settings icon, which leaves the size room for its digits.
+function StockRow({ collapsed, narrow }: { collapsed: boolean; narrow: boolean }) {
+  const { stock, job } = useSetupFacts()
+  const open = useUIStore((s) => s.sheet === 'project')
+  const text = (l: CardLine) => (typeof l === 'string' ? l : l.text)
+  const tip = ['Stock & Job: the project settings', ...stock.lines.map(text), ...job.lines.map(text)].join('\n')
+  if (collapsed) return (
+    <button type="button" onClick={openProjectSettings} title={tip} aria-label="Stock & Job"
+      className={cx('w-9 h-9 mb-3 flex items-center justify-center rounded-md hover:bg-hover flex-shrink-0', open && 'bg-hover')}>
+      {stock.tile}
+    </button>
+  )
+  return (
+    <button type="button" onClick={openProjectSettings} title={tip} aria-label="Stock & Job"
+      className={cx('mx-0.5 mb-3 py-1.5 flex items-center gap-2 px-2 rounded-md bg-raised border hover:border-default text-left flex-shrink-0',
+        open ? 'border-default' : 'border-subtle')}>
+      {stock.tile}
+      {/* Material over size, each on its line: side by side they do not fit the list's width. */}
+      <span className="flex-1 min-w-0 flex flex-col">
+        <span className="truncate text-label text-secondary">{text(stock.lines[0])}</span>
+        <span className="truncate text-label text-tertiary">{text(stock.lines[1])}</span>
+      </span>
+      {!narrow && <SlidersHorizontal size={14} className="text-icon flex-shrink-0" />}
+    </button>
   )
 }

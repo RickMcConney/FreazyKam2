@@ -1,7 +1,7 @@
 // THE PROJECT SETTINGS: a sheet over whatever step is on show, as the machine profile is —
 // the name, then the Stock and the Job side by side, all in reach at once. Opened from
 // File › Project settings…, from the stock's label on the canvas (canvas/StockLabel), from the
-// CAM half of the tool list and from the command palette (design/openProjectSettings).
+// stock at the head of the tool list and from the command palette (design/openProjectSettings).
 import { useState } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { useUIStore } from '../store/uiStore'
