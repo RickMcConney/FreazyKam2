@@ -39,7 +39,7 @@ const sectionCls = 'rounded-xl border border-subtle bg-raised'
 // THE MACHINE PROFILE's way in on the Machine step (issue #7): the router these numbers
 // describe is the one this screen drives. One line of what is set, the sheet on a click.
 function MachineProfileCard() {
-  const wp = useWorkpieceStore(useShallow((s) => ({ rigidity: s.machineRigidity, spindle: s.spindleType, w: s.tableLimitWidthMM, h: s.tableLimitHeightMM, units: s.units })))
+  const wp = useWorkpieceStore(useShallow((s) => ({ name: s.machineName, rigidity: s.machineRigidity, spindle: s.spindleType, w: s.tableLimitWidthMM, h: s.tableLimitHeightMM, units: s.units })))
   useSpindleStore((s) => s.spindles)
   const rig = rigidityInfo(wp.rigidity)
   const table = `${fmtLen(wp.w, wp.units)} × ${fmtLen(wp.h, wp.units)}`
@@ -49,7 +49,7 @@ function MachineProfileCard() {
       className={cx(sectionCls, 'flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:border-default')}>
       <rig.Icon size={20} className={cx(rig.color, 'flex-shrink-0')} />
       <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-        <span className="text-body font-semibold text-primary">Machine profile</span>
+        <span className="text-body font-semibold text-primary truncate">{wp.name || 'Machine profile'}</span>
         <span className="text-label text-tertiary truncate">{rig.label} · {spindleInfo(wp.spindle).label} · {table}</span>
       </span>
       <SlidersHorizontal size={16} className="text-icon flex-shrink-0" />

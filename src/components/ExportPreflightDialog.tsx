@@ -54,6 +54,7 @@ export default function ExportPreflightDialog({
 }) {
   const { machine, job, warnings, units, stock } = report
   const ft = useWorkpieceStore((s) => s.feedTime)
+  const machineName = useWorkpieceStore((s) => s.machineName)
   const ext = job.extents
   const rig = rigidityInfo(machine.rigidity)
   const RigIcon = rig.Icon
@@ -90,7 +91,7 @@ export default function ExportPreflightDialog({
         <div className="flex items-center justify-between px-5 py-3 border-b border-subtle flex-shrink-0">
           <h2 className="text-base font-semibold text-primary flex items-center gap-2.5">
             <RigIcon size={30} className={rig.color} />
-            <span><span className={rig.color}>{rig.label}</span> · G-code review</span>
+            <span><span className={rig.color}>{machineName || rig.label}</span> · G-code review</span>
           </h2>
           <button onClick={onCancel} className="text-secondary hover:text-primary transition-colors">
             <X size={18} />
@@ -133,7 +134,16 @@ export default function ExportPreflightDialog({
               {/* Machine settings */}
               <section>
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-secondary mb-1">Machine</h3>
-                {/* The post decides what the file says, so it is one click away from here. */}
+                {/* Which machine this is for, and the post that decides what the file says:
+                    each one click away from here. */}
+                <div className="flex justify-between gap-4 py-0.5">
+                  <span className="text-tertiary">Machine</span>
+                  <button type="button" className="text-primary text-right font-mono underline decoration-dotted underline-offset-2 hover:text-tint-select-fg"
+                    title="Open the machine profile"
+                    onClick={() => { onCancel(); useUIStore.getState().setSheet('machine') }}>
+                    {machineName ? `${machineName} · ${rig.label}` : rig.label}
+                  </button>
+                </div>
                 <div className="flex justify-between gap-4 py-0.5">
                   <span className="text-tertiary">Post-processor</span>
                   <button type="button" className="text-primary text-right font-mono underline decoration-dotted underline-offset-2 hover:text-tint-select-fg"
