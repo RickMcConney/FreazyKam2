@@ -301,7 +301,9 @@ export default function ToolRail() {
             // Folded to icons, the open group is a tray: its icon and its rows on one raised block,
             // so where it starts and ends shows without a line.
             // In CAM, Toolpaths, Hold-down and Job are each a step of their own, set apart.
-            <div key={g.key} data-group={g.key} className={cx('flex flex-col flex-shrink-0', open && 'mb-1', i > 0 && CAM_GROUPS.has(g.key) && 'mt-4',
+            // An open group keeps 12 px under its rows, so the next group's title reads as
+            // the start of a new group rather than one more row.
+            <div key={g.key} data-group={g.key} className={cx('flex flex-col flex-shrink-0', open && (collapsed ? 'mb-1' : 'mb-3'), i > 0 && CAM_GROUPS.has(g.key) && 'mt-4',
               collapsed && 'items-center', collapsed && open && 'w-10 my-0.5 py-0.5 rounded-lg bg-raised border border-subtle')}>
               {collapsed ? (
                 // Folded to icons: each group is its tile, which opens or folds it; an open
