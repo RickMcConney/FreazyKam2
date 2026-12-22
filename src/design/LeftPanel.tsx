@@ -44,9 +44,18 @@ import { useSimStore } from '../store/simStore'
 // between tools, and the preflight's dot at the foot. Hovering one shows what its row would
 // say, in a card beside the strip; clicking it opens it, which opens the panel (the
 // preflight's with its checks shown).
+//
+// `beside`: the same strip beside a form open in the panel, so the program stays in view
+// while one operation is edited and the next is one click away (the form takes the lists'
+// place). Only the operations and the preflight then; the one being edited is marked.
 type StripTip = { title: string; lines: React.ReactNode[]; top: number }
-function FoldedStrip() {
+function FoldedStrip({ beside = false }: { beside?: boolean }) {
   const operations = useToolpathStore((s) => s.operations)
+  const editOpId = useUIStore((s) => s.editOpId)
+  const editBatch = useToolpathStore((s) => {
+    const op = editOpId ? s.operations.find((o) => o.id === editOpId) : undefined
+    return op?.batchId ?? editOpId
+  })
   const objectCount = usePathsStore((s) => s.paths.length)
   const tools = useToolStore((s) => s.tools)
   const runTimes = useOpRunTimes(operations, tools)
@@ -62,28 +71,34 @@ function FoldedStrip() {
   const runs = toolRuns(operations)
   const totalS = [...runTimes.total.values()].reduce((a, b) => a + b, 0)
   const toolText = (id: string) => { const t = tools.find((x) => x.id === id); return t ? `${t.name} Ø${t.diameterMM}` : 'Unknown tool' }
+  if (beside && operations.length === 0) return null
   return (
-    <aside className="w-[48px] flex-shrink-0 flex flex-col items-center pt-1.5 pb-0.5 gap-0.5 bg-panel border-l border-default min-h-0" aria-label="Project (folded)">
-      <IconButton label="Show the panel" size={28} onClick={() => { hide(); ui().setProjectCollapsed(false) }}>
-        <PanelRightOpen size={16} />
-      </IconButton>
-      <span className="w-6 h-px bg-default my-1" />
-      {/* Straight to either tab, in the tabs' order: Objects, then Program. */}
-      <button type="button" aria-label="Objects" className={btn + ' text-icon'}
-        onClick={() => { hide(); ui().setProjectTab('objects'); ui().setProjectCollapsed(false) }}
-        onMouseEnter={show('Objects', [`${objectCount} object${objectCount === 1 ? '' : 's'} on the stock`])} onMouseLeave={hide}>
-        <Layers size={18} />
-      </button>
+    <aside className="w-[48px] flex-shrink-0 flex flex-col items-center pt-1.5 pb-0.5 gap-0.5 bg-panel border-l border-default min-h-0"
+      aria-label={beside ? 'Program, beside the form' : 'Project (folded)'}>
+      {!beside && (
+        <>
+          <IconButton label="Show the panel" size={28} onClick={() => { hide(); ui().setProjectCollapsed(false) }}>
+            <PanelRightOpen size={16} />
+          </IconButton>
+          <span className="w-6 h-px bg-default my-1" />
+          {/* Straight to either tab, in the tabs' order: Objects, then Program. */}
+          <button type="button" aria-label="Objects" className={btn + ' text-icon'}
+            onClick={() => { hide(); ui().setProjectTab('objects'); ui().setProjectCollapsed(false) }}
+            onMouseEnter={show('Objects', [`${objectCount} object${objectCount === 1 ? '' : 's'} on the stock`])} onMouseLeave={hide}>
+            <Layers size={18} />
+          </button>
+        </>
+      )}
       {operations.length > 0 && (
         <>
-          <button type="button" aria-label="Program" className={btn + ' text-icon'}
+          {!beside && <button type="button" aria-label="Program" className={btn + ' text-icon'}
             onClick={() => { hide(); ui().setProjectTab('program'); ui().setProjectCollapsed(false) }}
             onMouseEnter={show('Program', [
               `${operations.length} operation${operations.length === 1 ? '' : 's'} · ${runs.length} tool${runs.length === 1 ? '' : 's'}`,
               totalS > 0 ? `${fmtDuration(totalS)} to run` : null,
             ].filter(Boolean))} onMouseLeave={hide}>
             <ListOrdered size={18} />
-          </button>
+          </button>}
           {/* The operations, the one part that scrolls when there are many. */}
           <div className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden flex flex-col items-center gap-0.5 pb-1" onScroll={hide}>
             {runs.map((run, i) => (
@@ -92,9 +107,11 @@ function FoldedStrip() {
                   const t = op.status === 'done' && op.visible ? runTimes.total.get(op.id) : undefined
                   // The operation's icon from the tool list, in its colour; the mark for a type without one.
                   const Icon = OP_ICONS[op.type]
+                  // The one open in the form beside, with the rest of its batch: the form edits them all.
+                  const open = !!editBatch && (op.batchId ?? op.id) === editBatch
                   return (
-                    <button key={op.id + (stage ?? '')} type="button" aria-label={op.name}
-                      className={cx(btn, 'w-8 h-8', !op.visible && 'opacity-40')}
+                    <button key={op.id + (stage ?? '')} type="button" aria-label={op.name} aria-current={open || undefined}
+                      className={cx(btn, 'w-8 h-8', !op.visible && 'opacity-40', open && 'bg-hover ring-1 ring-tint-select-fg')}
                       onClick={() => { hide(); openOperation(op) }}
                       // Named as the Program list names it: its kind, then its own name.
                       onMouseEnter={show(compactOpName(op, tools.find((x) => x.id === run.toolId)), [
@@ -375,6 +392,7 @@ export default function LeftPanel() {
           {formHere ? <FormSlot /> : body}
         </aside>
       )}
+      {formHere && <FoldedStrip beside />}
     </>
   )
 }
