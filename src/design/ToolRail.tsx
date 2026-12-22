@@ -251,8 +251,9 @@ export default function ToolRail() {
           collapsed ? 'w-[48px] items-center' : tiles ? 'w-[248px] px-1.5' : 'w-[184px] px-1.5')}>
         {/* The list's title, Tiles / List, fold all and the fold of the whole list; under it
             the Draw / CAM switch, then Select, Measure and Constrain: always in reach, as only
-            the groups below scroll. */}
-        <div className={cx('flex items-center gap-1 flex-shrink-0 h-8 mb-0.5', collapsed ? 'justify-center' : 'pl-2 pr-0.5')}>
+            the groups below scroll. The switch has as much room above it as under it: 11 px
+            here and the 1 px round the head's Tiles / List switch make the 12 px it has below. */}
+        <div className={cx('flex items-center gap-1 flex-shrink-0 h-8 mb-[11px]', collapsed ? 'justify-center' : 'pl-2 pr-0.5')}>
           {!collapsed && <span className="flex-1 min-w-0 truncate text-section uppercase text-tertiary">Tools</span>}
           {!collapsed && (
             <Segmented size="sm" value={tiles ? 'tiles' : 'list'} onChange={(v) => ui().setRailView(v)} title="Show the tools as"
