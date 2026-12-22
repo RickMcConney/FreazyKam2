@@ -4,8 +4,8 @@
 // operation in the inspector. The program is the whole of it (panels/ToolpathsPanel): drag to
 // reorder, hide, delete, group by tool, the order checks and the times; there is no separate
 // Toolpaths step any more. Objects and Program are two tabs, one list at a time.
-import { useMemo, useRef, useState } from 'react'
-import { Plus, SlidersHorizontal, X, Type, PenTool, Shapes, Settings2, Upload, ClipboardList, ChevronDown, ChevronsDownUp, ChevronsUpDown, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Plus, SlidersHorizontal, X, Type, PenTool, Shapes, Settings2, Upload, ClipboardList, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { useWorkpieceStore, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -18,6 +18,7 @@ import PathsPanel from '../panels/PathsPanel'
 import ToolpathsPanel from '../panels/ToolpathsPanel'
 import { buildChips, activateChip, chipDeleter, pathVisual, type ObjectChip } from '../panels/TimelinePanel'
 import { usePreflight } from './usePreflight'
+import { PreflightList } from './PreflightList'
 import { IconButton, Menu, cx } from '../ui'
 import { SectionHeader } from './SectionHeader'
 import { helpAttr } from '../help/helpTopics'
@@ -207,9 +208,10 @@ function FoldedStrip() {
       {/* The preflight at the foot, where the panel has it: its dot, the rest on hover. */}
       {operations.length === 0 && <span className="flex-1" />}
       <span className="w-6 h-px bg-default my-1 flex-shrink-0" />
-      <button type="button" aria-label={`Export check: ${pre.text}`} disabled={pre.empty} className={btn + ' disabled:cursor-default'}
-        onClick={() => { hide(); useUIStore.getState().setExportOpen(true) }}
-        onMouseEnter={show(pre.text, [`${pre.post} · ${pre.units}`, pre.empty ? null : 'Click to open the export check'].filter(Boolean))} onMouseLeave={hide}>
+      {/* A click unfolds the panel with its checks open: the list the dot sums up. */}
+      <button type="button" aria-label={`Checks: ${pre.text}`} disabled={pre.empty} className={btn + ' disabled:cursor-default'}
+        onClick={() => { hide(); const ui = useUIStore.getState(); ui.setChecksOpen(true); ui.setProjectCollapsed(false) }}
+        onMouseEnter={show(pre.text, [`${pre.post} · ${pre.units}`, pre.empty ? null : 'Click to show the checks'].filter(Boolean))} onMouseLeave={hide}>
         <span className={cx('w-2.5 h-2.5 rounded-full', pre.dot)} />
       </button>
       {tip && (
@@ -283,11 +285,11 @@ function AddMenu() {
 
 // THE OBJECTS AND THE PROGRAM, each on a tab under the Stock and Job cards: one list at a
 // time, with all the height there is, rather than two lists sharing it with the Properties
-// under them. The tab bar holds the open tab's actions (an object's +, Regenerate all) and
-// the fold of the list. The Program tab, open, brings its canvas bars (useProgramShown).
+// under them. The tab bar holds the open tab's actions (an object's +, Regenerate all). The
+// list does not fold: it is what the panel is for. The Program tab brings its canvas bars
+// (useProgramShown).
 function ProjectLists() {
   const tab = useUIStore((s) => s.projectTab)
-  const open = useUIStore((s) => s.projectListOpen)
   const objectCount = usePathsStore((s) => s.paths.length)
   const opCount = useToolpathStore((s) => s.operations.length)
   const stale = useToolpathStore((s) => s.operations.filter((o) => o.status === 'needs-update').length)
@@ -299,7 +301,7 @@ function ProjectLists() {
     const on = tab === key
     return (
       <button type="button" role="tab" aria-selected={on} title={title}
-        onClick={() => (on ? ui().setProjectListOpen(!open) : ui().setProjectTab(key))}
+        onClick={() => ui().setProjectTab(key)}
         className={cx('flex-1 h-10 -mb-px flex items-center justify-center gap-1.5 border-b-2 text-label font-semibold transition-colors',
           on ? 'border-tint-select-fg text-primary' : 'border-transparent text-tertiary hover:text-secondary')}>
         {label}
@@ -324,18 +326,13 @@ function ProjectLists() {
             </IconButton>
           )}
         </span>
-        <IconButton label={open ? 'Fold the list' : 'Unfold the list'} size={28} onClick={() => ui().setProjectListOpen(!open)}>
-          <ChevronDown size={14} className={cx('transition-transform', !open && '-rotate-90')} />
-        </IconButton>
       </div>
-      {open && (tab === 'objects'
+      {tab === 'objects'
         ? <div role="tabpanel" className="flex-1 min-h-0 overflow-y-auto px-3 pt-2 pb-3">
             {extras.map((c) => <ExtraRow key={c.key} chip={c} />)}
             <PathsPanel embedded />
           </div>
-        : <div role="tabpanel" className="flex-1 min-h-0 flex flex-col"><ToolpathsPanel headless /></div>)}
-      {/* Folded: the tabs stay under the cards, the selection and the preflight at the foot. */}
-      {!open && <span className="flex-1" />}
+        : <div role="tabpanel" className="flex-1 min-h-0 flex flex-col"><ToolpathsPanel headless /></div>}
     </>
   )
 }
@@ -355,23 +352,47 @@ function usePreflightLine() {
       : pre.state === 'checking' ? ['bg-tertiary animate-pulse', 'Checking…']
         : pre.warnings === 0 ? ['bg-ok', 'Preflight passed']
           : ['bg-warn', `${pre.warnings} warning${pre.warnings === 1 ? '' : 's'}`]
-  return { empty: pre.state === 'empty', dot, text, post, units }
+  return { pre, empty: pre.state === 'empty', dot, text, post, units }
 }
 
+// The foot of the panel: the preflight's verdict on one line. A click shows the checks
+// themselves (design/PreflightList — the list Simulate and the export check show too) in a
+// card above the line, so they take no room until asked for; a click anywhere else or Esc
+// puts it away.
 function PreflightLine() {
-  const { empty, dot, text, post, units } = usePreflightLine()
+  const { pre, dot, text, post, units } = usePreflightLine()
+  const open = useUIStore((s) => s.checksOpen)
+  const setOpen = (o: boolean) => useUIStore.getState().setChecksOpen(o)
+  useEffect(() => {
+    if (!open) return
+    // Caught first and kept there, as ContextMenu does: Esc puts the card away, and only that
+    // (the canvas would drop the selection on it too).
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [open])
   return (
-    <div className="h-10 flex items-center gap-2 px-3 bg-raised border-t border-default flex-shrink-0">
-      <button type="button" disabled={empty} onClick={() => useUIStore.getState().setExportOpen(true)}
-        title="Open the export check" className="flex items-center gap-2 min-w-0 disabled:cursor-default">
-        <span className={cx('w-2 h-2 rounded-full flex-shrink-0', dot)} />
-        <span className="text-label text-secondary whitespace-nowrap hover:text-primary">{text}</span>
-      </button>
-      <span className="flex-1" />
-      <button type="button" onClick={() => useUIStore.getState().setSheet('post')} title="Post-processor"
-        className="font-mono text-[11px] text-tertiary hover:text-primary truncate max-w-[120px]">
-        {post} · {units}
-      </button>
+    <div className="relative flex-shrink-0">
+      {open && <>
+        <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+        <div role="dialog" aria-label="Checks"
+          className="absolute z-50 bottom-full left-2 right-2 mb-1.5 max-h-[60vh] overflow-y-auto rounded-lg bg-raised border border-default shadow-xl px-3 py-2.5">
+          <div className="text-section uppercase text-tertiary mb-2">Checks</div>
+          <PreflightList pre={pre} />
+        </div>
+      </>}
+      <div className="h-10 flex items-center gap-2 px-3 bg-raised border-t border-default">
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+          title={open ? 'Hide the checks' : 'Show the checks'} className="flex items-center gap-2 min-w-0">
+          <span className={cx('w-2 h-2 rounded-full flex-shrink-0', dot)} />
+          <span className="text-label text-secondary whitespace-nowrap hover:text-primary">{text}</span>
+        </button>
+        <span className="flex-1" />
+        <button type="button" onClick={() => useUIStore.getState().setSheet('post')} title="Post-processor"
+          className="font-mono text-[11px] text-tertiary hover:text-primary truncate max-w-[120px]">
+          {post} · {units}
+        </button>
+      </div>
     </div>
   )
 }
@@ -386,7 +407,6 @@ function PreflightLine() {
 function Selection() {
   const selCount = usePathsStore((s) => s.selectedIds.length)
   const first = usePathsStore((s) => (s.selectedIds.length ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
-  const open = useUIStore((s) => s.propertiesOpen)
   // Not while a form or the clock designer is open: it has the selection in hand.
   const formOpen = useUIStore((s) => s.machineFormActive || s.clockPanelOpen)
   if (selCount === 0 || formOpen) return null
@@ -396,28 +416,23 @@ function Selection() {
   return (
     // At most 55% of the panel, and less on a low screen: the list above gives way first,
     // then these (they scroll inside), so the preflight under them always stays in view.
-    <div className={cx('flex flex-col min-h-10', open && 'max-h-[55%]')} aria-label="Properties">
-      <SectionHeader label="Properties" open={open} onToggle={() => useUIStore.getState().setPropertiesOpen(!open)}
+    <div className="flex flex-col min-h-10 max-h-[55%]" aria-label="Properties">
+      <SectionHeader label="Properties"
         meta={<><span className="text-primary">{name}</span>{kind && kind !== name && <span> · {kind}</span>}</>}
         actions={<IconButton label="Deselect (Esc)" size={28} onClick={() => usePathsStore.getState().selectPath(null)}><X size={16} /></IconButton>} />
-      {open && <div className="min-h-0 overflow-y-auto flex flex-col" {...helpAttr('properties')}><SelectionCuts /><PropertiesPanel /></div>}
+      <div className="min-h-0 overflow-y-auto flex flex-col" {...helpAttr('properties')}><SelectionCuts /><PropertiesPanel /></div>
     </div>
   )
 }
 
-// THE PANEL'S HEAD: its name, then folding all its sections at once and folding the panel
-// itself. The fold sits in the top right corner, where the folded strip keeps its way back,
-// so folding and unfolding is one click with the pointer left where it is.
+// THE PANEL'S HEAD: its name, and folding the panel itself. The fold sits in the top right
+// corner, where the folded strip keeps its way back, so folding and unfolding is one click
+// with the pointer left where it is. Its sections do not fold.
 function ProjectHead() {
-  const anyOpen = useUIStore((s) => s.projectListOpen || s.propertiesOpen)
   const ui = () => useUIStore.getState()
   return (
     <div className="h-8 flex items-center gap-1 pl-3 pr-2 flex-shrink-0">
       <span className="flex-1 min-w-0 truncate text-section uppercase text-tertiary">Project</span>
-      <IconButton label={anyOpen ? 'Fold all sections' : 'Unfold all sections'} size={28}
-        onClick={() => ui().setProjectSectionsOpen(!anyOpen)}>
-        {anyOpen ? <ChevronsDownUp size={16} /> : <ChevronsUpDown size={16} />}
-      </IconButton>
       <IconButton label="Fold the panel" size={28} onClick={() => ui().setProjectCollapsed(true)}>
         <PanelRightClose size={16} />
       </IconButton>
