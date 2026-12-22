@@ -32,3 +32,13 @@ export function PanelHeader({ title, subtitle, onClose, onBack, backLabel, lead 
     </header>
   )
 }
+
+/** The mark in front of a head's title: what is open, on a tile tinted with its colour. */
+export function HeadTile({ color, children }: { color: string; children: ReactNode }) {
+  return (
+    <span className="w-8 h-8 rounded-[7px] flex items-center justify-center flex-shrink-0 [&>svg]:w-4 [&>svg]:h-4"
+      style={{ color, background: `color-mix(in srgb, ${color} 18%, transparent)` }}>
+      {children}
+    </span>
+  )
+}

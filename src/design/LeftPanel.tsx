@@ -6,7 +6,7 @@
 // time. The stock and the job are the project's settings, a sheet opened from the project's
 // name in the top bar (components/ProjectSettings).
 import { useMemo, useRef, useState } from 'react'
-import { Plus, X, Type, PenTool, Shapes, Settings2, Import, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen, Layers } from 'lucide-react'
+import { Plus, X, Type, PenTool, Shapes, Settings2, Import, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen, Layers, Link2 } from 'lucide-react'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -24,7 +24,7 @@ import { usePreflight } from './usePreflight'
 import { IconButton, Menu, cx } from '../ui'
 import { SectionHeader } from './SectionHeader'
 import { helpAttr } from '../help/helpTopics'
-import { PanelHeader } from './PanelHeader'
+import { PanelHeader, HeadTile } from './PanelHeader'
 import { FormHost, FormSlot } from './FormHost'
 import PropertiesPanel from '../panels/PropertiesPanel'
 import { SelectionCuts, openOperation } from './OpTags'
@@ -332,7 +332,7 @@ function Selection() {
     // then these (they scroll inside), so the preflight under them always stays in view.
     <div className="flex flex-col min-h-10 max-h-[55%]" aria-label="Properties">
       <SectionHeader label="Properties"
-        meta={<><span className="text-primary">{name}</span>{kind && kind !== name && <span> · {kind}</span>}</>}
+        meta={<><span className="text-primary">{name}</span>{kind && !name.startsWith(kind) && <span> · {kind}</span>}</>}
         actions={<IconButton label="Deselect (Esc)" size={28} onClick={() => usePathsStore.getState().selectPath(null)}><X size={16} /></IconButton>} />
       <div className="min-h-0 overflow-y-auto flex flex-col" {...helpAttr('properties')}><SelectionCuts /><PropertiesPanel /></div>
     </div>
@@ -343,6 +343,7 @@ function ConstrainPage() {
   return (
     <div className="flex-1 min-h-0 flex flex-col">
       <PanelHeader title="Constrain" subtitle="Hold one part relative to another"
+        lead={<HeadTile color="rgb(var(--status-ok))"><Link2 size={16} /></HeadTile>}
         onClose={() => { const ui = useUIStore.getState(); ui.setFocusConstraint(null); if (ui.activeTool === 'constrain') ui.setActiveTool('select') }} />
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3"><ConstraintsSection /></div>
     </div>

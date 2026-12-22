@@ -27,10 +27,22 @@ function regenWhenFontLoads(family: string, pathId: string, groupId: string | un
   })
 }
 
+/** The name for a new object: its kind, numbered from the second on (Circle, Circle 2, …), one
+ *  past the highest in use, so no number is given twice while others are deleted. Pure. */
+export function numberedName(kind: string, taken: Iterable<string>): string {
+  let max = 0
+  for (const name of taken) {
+    if (name === kind) max = Math.max(max, 1)
+    else if (name.startsWith(`${kind} `) && /^\d+$/.test(name.slice(kind.length + 1))) max = Math.max(max, Number(name.slice(kind.length + 1)))
+  }
+  return max === 0 ? kind : `${kind} ${max + 1}`
+}
+
 /** Add a shape drawn from `params` and select it. Returns the ids of the paths it became. */
 export function placeShape(params: ShapeParams, opts: { fromCenter?: boolean } = {}): string[] {
   const id = uid('shape')
-  const { addPaths: add, selectPath: sel, setSelectedIds } = usePathsStore.getState()
+  const { paths, addPaths: add, selectPath: sel, setSelectedIds } = usePathsStore.getState()
+  const name = numberedName(shapeDisplayName(params.type), paths.map((p) => p.groupName ?? p.name))
   // A multi-part shape lands as one path per part (a gear's teeth, bore and
   // spokes each want their own operation — see generateShapeParts). They
   // share a groupId so the paths list keeps them together, and each carries
@@ -48,7 +60,6 @@ export function placeShape(params: ShapeParams, opts: { fromCenter?: boolean } =
   // regenerated as one compound path that has to be split by hand.
   if (parts && parts.length >= 1) {
     const groupId = uid('shape-group')
-    const name = shapeDisplayName(params.type)
     const color = nextPathColor()
     const made: ImportedPath[] = parts.map((pt) => ({
       id: uid('shape'), name: `${name} ${pt.label}`, d: pt.d,
@@ -68,7 +79,7 @@ export function placeShape(params: ShapeParams, opts: { fromCenter?: boolean } =
     // is the parts joined, so computing it up front generated the shape twice.
     const d = generateShapeD(params)
     add([{
-      id, name: shapeDisplayName(params.type), d, visible: true, color: nextPathColor(), shapeParams: params,
+      id, name, d, visible: true, color: nextPathColor(), shapeParams: params,
       ...(opts.fromCenter ? { fromCenter: true } : {}),
     }], { source: params.type === 'text' ? 'text' : 'shape' })
     sel(id)

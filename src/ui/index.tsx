@@ -390,7 +390,15 @@ export function ContextMenu({ x, y, items, onClose, label }: { x: number; y: num
 // ─── Picker tiles ───────────────────────────────────────────────────────────
 // A choice among a few, as square tiles: the pen's curve types.
 
-const PICKER_TILE_CLS = 'aspect-square min-w-0 flex flex-col items-center justify-center gap-1.5 px-1 rounded-md border bg-app hover:bg-hover transition-colors'
+const PICKER_TILE_CLS = 'aspect-square min-w-0 flex flex-col items-center justify-center gap-1.5 px-0.5 rounded-md border bg-app hover:bg-hover transition-colors'
+
+/** A tile's name, over two lines if need be: broken between words, and at a hyphen only in a
+ *  word too long for a tile (Double-Sided), so V-Carve stays whole. */
+export function TileName({ name }: { name: string }) {
+  return <>{name.split(' ').map((w, i) => (
+    <span key={i}>{i > 0 && ' '}<span className={w.includes('-') && w.length > 10 ? undefined : 'whitespace-nowrap'}>{w}</span></span>
+  ))}</>
+}
 
 /** A square tile: an icon over its name. `color` tints the icon (an
  *  operation's colour); `active` marks the one in use. */
@@ -407,7 +415,7 @@ export function PickerTile({ icon, label, color, active = false, className, ...r
         'text-secondary hover:text-primary',
         className)}>
       <span className={cx('flex [&_svg]:size-6', !color && 'text-icon')} style={color ? { color } : undefined}>{icon}</span>
-      <span className="text-label truncate max-w-full">{label}</span>
+      <span className="text-center text-label leading-[14px] line-clamp-2 max-w-full">{typeof label === 'string' ? <TileName name={label} /> : label}</span>
     </button>
   )
 }

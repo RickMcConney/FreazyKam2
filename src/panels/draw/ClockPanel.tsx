@@ -15,7 +15,7 @@
 // is no clock left in the document, only ordinary shapes that happen to mesh,
 // each editable through its own chip in the usual way.
 
-import { PanelHeader } from '../../design/PanelHeader'
+import { PanelHeader, HeadTile } from '../../design/PanelHeader'
 import { PATH_COLOR } from '../../colors'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -406,7 +406,7 @@ export default function ClockPanel() {
     <div className="flex flex-col flex-1 overflow-hidden">
       <PanelHeader title={clockEditId ? 'Edit clock' : 'New clock'}
         subtitle={clockEditId ? 'Change, then Update clock' : 'Going train from the beat'}
-        lead={<span className="w-8 h-8 rounded-[7px] flex items-center justify-center flex-shrink-0 bg-raised" style={{ color: PATH_COLOR }}><Clock size={16} /></span>}
+        lead={<HeadTile color={PATH_COLOR}><Clock size={16} /></HeadTile>}
         onClose={() => setClockPanelOpen(false)} />
 
       {/* Inputs only. Everything derived went to the floating readout — see

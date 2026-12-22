@@ -52,21 +52,13 @@ function UpdateButton() {
   )
 }
 
-// One line on what the pointer does in this mode (01 Design › StatusBar).
-function modeHint(activeTool: string, nodeEditPathId: string | null, selected: boolean, locked: boolean): string {
-  if (nodeEditPathId) return 'Drag a point to move it · Click a segment to add one · Esc to finish'
-  switch (activeTool) {
-    case 'select':
-      if (selected && locked) return 'Dragging locked (L) · Shift-drag to move · arrow keys nudge'
-      if (selected) return 'Drag to move · corner handles scale (Shift keeps proportions) · rotate handle turns · Shift+middle handle skews'
-      return 'Click a part to select it · drag across the canvas to select several'
-    case 'pen': return 'Click to add points · Drag for a curve · Double-click to finish'
-    case 'text': return 'Click where the text goes'
-    case 'constrain': return 'Click a point on one part, then a point on another'
-    case 'measure': return 'Click two points to measure between them (a corner, a point on an outline, a centre) · click inside a part to measure from it, then hover another for the gaps'
-    case 'stamp': return 'Click to place a copy · Esc to finish'
-    default: return 'Drag to draw · Shift keeps proportions'
-  }
+// What the pointer does with no tool on. A tool's hint is on the canvas alone
+// (canvas/CanvasHints), so it is said once, where the work is.
+function selectHint(activeTool: string, nodeEditPathId: string | null, selected: boolean, locked: boolean): string {
+  if (nodeEditPathId || activeTool !== 'select') return ''
+  if (selected && locked) return 'Dragging locked (L) · Shift-drag to move · arrow keys nudge'
+  if (selected) return 'Drag to move · corner handles scale (Shift keeps proportions) · rotate handle turns · Shift+middle handle skews'
+  return 'Click a part to select it · drag across the canvas to select several'
 }
 
 export default function StatusBar() {
@@ -132,7 +124,7 @@ export default function StatusBar() {
             ? 'Arrows jog X Y · Page Up/Down jog Z · Esc is feed hold · click the bed to move there'
             : inSimulate
             ? 'Space play/pause · ← / → previous/next operation · drag the timeline to scrub · click a G-code line to go there'
-            : modeHint(activeTool, nodeEditPathId, hasSelection, moveLocked)}</span>
+            : selectHint(activeTool, nodeEditPathId, hasSelection, moveLocked)}</span>
         )}
       </div>
 

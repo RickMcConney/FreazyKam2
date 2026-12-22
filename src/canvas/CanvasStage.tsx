@@ -89,6 +89,14 @@ function clickOffEverything() {
   usePathsStore.getState().selectPath(null)
 }
 
+// A crosshair with a plus: a click here places something new, on an existing object too.
+// Dark with a light edge, so it shows on either theme and on any material.
+const PLACE_CURSOR = (() => {
+  const d = 'M12 3v18M3 12h18M21 18v8M17 22h8'
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none"><path d="${d}" stroke="white" stroke-width="4"/><path d="${d}" stroke="black" stroke-width="1.5"/></svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 12 12, crosshair`
+})()
+
 export default function CanvasStage() {
   const selection = useSelectionInfo()
   const { selectionBBox, selectionScaleLocked } = selection
@@ -628,6 +636,7 @@ useNudge(gesture)
     if (nodeEditPathId) return 'default'
     if (activeTool === 'drill') return 'crosshair'
     if (activeTool === 'pen') return 'crosshair'
+    if (shapeToolOn) return PLACE_CURSOR
     if (activeTool !== 'select' && activeTool !== 'region') return 'crosshair'
     switch (modeRef.current.type) {
       case 'pan': return 'grabbing'

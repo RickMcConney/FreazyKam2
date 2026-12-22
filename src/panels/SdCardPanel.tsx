@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, DraftingCompass, Send, CircleCheck, Circle, TriangleAlert, SlidersHorizontal } from 'lucide-react'
 import { ICON } from '../theme'
+import { thousands } from '../thousands'
 import { useMachineStore } from '../machine/machineStore'
 import { sdJoin, sdParent } from '../machine/fluidnc/sdFiles'
 import { holdComplete } from '../machine/fluidnc/status'
@@ -348,7 +349,7 @@ function JobBox() {
               {sd?.file || (job ? job.name : <span className="font-sans text-tertiary">No job loaded</span>)}
             </div>
             <div className="truncate text-label text-tertiary">
-              {job ? `${job.preview.segments.toLocaleString()} moves${job.dir !== '/' ? ` · ${job.dir}` : ''}` : 'Click a file on the card, or send the design'}
+              {job ? `${thousands(job.preview.segments)} moves${job.dir !== '/' ? ` · ${job.dir}` : ''}` : 'Click a file on the card, or send the design'}
             </div>
           </div>
           {job && !running && (

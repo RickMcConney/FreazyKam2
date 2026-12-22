@@ -1,6 +1,7 @@
 // THE SIMULATE PANEL (03 Simulate › right): what the simulation is doing and what it found.
 // The operation at the playhead (its feeds as the machine runs them, and the chip load),
 // the program as a list to jump through, the checks, and on to the machine.
+import { thousands } from '../thousands'
 import { FLOAT_INSET } from '../canvas/types'
 import { memo, useCallback, useMemo } from 'react'
 import { ChevronLeft, ChevronRight, Wrench, ArrowLeft, CircleCheck, Loader2, TriangleAlert, X, Play, SlidersHorizontal } from 'lucide-react'
@@ -42,7 +43,6 @@ function clockOf(s: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`
 }
 
-const thousands = (n: number) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
 
 /** Open an operation's form in this panel's place, as in Design: change it with the carve in
  *  view; regenerating reloads the simulation. Imported G-code has no form. */

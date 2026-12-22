@@ -15,7 +15,7 @@
 //
 // What already exists is changed on the right (design/LeftPanel), and both can be open.
 import { useEffect } from 'react'
-import { Clock } from 'lucide-react'
+import { Clock, Shapes } from 'lucide-react'
 import { useUIStore } from '../store/uiStore'
 import { armShape, showToolGroup } from './toolMenus'
 import { PickerTile } from '../ui'
@@ -23,7 +23,7 @@ import { helpAttr } from '../help/helpTopics'
 import ShapePanel, { PART_TYPES, SHAPES, SHAPE_NAME, toolCardMeta } from '../panels/draw/ShapePanel'
 import { FormSlot } from './FormHost'
 import ClockPanel from '../panels/draw/ClockPanel'
-import { PanelHeader } from './PanelHeader'
+import { PanelHeader, HeadTile } from './PanelHeader'
 import { PATH_COLOR } from '../colors'
 
 export type StartPanelKind = 'shapes' | 'tool' | 'form' | 'clock'
@@ -57,17 +57,16 @@ export default function StartPanel() {
   return <aside className={column} aria-label="Tool settings"><ToolSettings /></aside>
 }
 
-/** The drawing tool's settings: the tool and what a click does in its head, its × puts the
- *  tool down. */
+/** The drawing tool's settings: the tool in its head (what a click does is said at the top of
+ *  the canvas), its × puts it down. */
 function ToolSettings() {
   const activeTool = useUIStore((s) => s.activeTool)
-  const fromCentre = useUIStore((s) => s.shapeFromCenter)
-  const meta = toolCardMeta(activeTool, fromCentre)
+  const meta = toolCardMeta(activeTool)
   const isShape = SHAPES.some((s) => s.type === activeTool)
   return (
     <>
-      <PanelHeader title={meta.label} subtitle={meta.hint}
-        lead={meta.icon && <span className="flex-shrink-0 [&>svg]:w-5 [&>svg]:h-5" style={{ color: PATH_COLOR }}>{meta.icon}</span>}
+      <PanelHeader title={meta.label}
+        lead={<HeadTile color={PATH_COLOR}>{meta.icon}</HeadTile>}
         onBack={isShape ? () => showToolGroup(PART_TYPES.has(activeTool) ? 'parts' : 'shapes') : undefined} backLabel="Pick another shape or part"
         onClose={() => useUIStore.getState().setActiveTool('select')} />
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col pt-2"><ShapePanel card /></div>
@@ -88,18 +87,18 @@ function ShapePicker() {
   }, [])
   const tile = (s: (typeof SHAPES)[number]) => {
     const name = SHAPE_NAME[s.type] ?? s.label
-    return <PickerTile key={s.type} data-row icon={s.icon} label={s.label} color={PATH_COLOR} active={s.type === last}
-      title={name} aria-label={name} onClick={() => armShape(s.type)} />
+    return <PickerTile key={s.type} data-row icon={s.icon} label={name} color={PATH_COLOR} active={s.type === last}
+      title={name} onClick={() => armShape(s.type)} />
   }
-  const head = 'text-section uppercase text-secondary mb-1.5'
+  const head = 'text-section uppercase text-secondary mb-1.5 px-1'
   return (
     <>
-      <PanelHeader title="Shapes and parts" subtitle="Pick one to draw" onClose={close} />
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3" {...helpAttr('shape')}>
+      <PanelHeader title="Shapes and parts" subtitle="Pick one to draw" lead={<HeadTile color={PATH_COLOR}><Shapes /></HeadTile>} onClose={close} />
+      <div className="flex-1 min-h-0 overflow-y-auto px-1.5 py-3" {...helpAttr('shape')}>
         <h3 className={head}>Shapes</h3>
-        <div data-group="shapes" className="grid grid-cols-3 gap-1.5 mb-4">{SHAPES.filter((s) => !PART_TYPES.has(s.type)).map(tile)}</div>
+        <div data-group="shapes" className="grid grid-cols-3 gap-1 mb-4">{SHAPES.filter((s) => !PART_TYPES.has(s.type)).map(tile)}</div>
         <h3 className={head}>Parts</h3>
-        <div data-group="parts" className="grid grid-cols-3 gap-1.5">
+        <div data-group="parts" className="grid grid-cols-3 gap-1">
           {SHAPES.filter((s) => PART_TYPES.has(s.type)).map(tile)}
           {/* Not a shape tool: a clock is a whole going train, worked out in its own panel. */}
           <PickerTile data-row icon={<Clock />} label="Clock" color={PATH_COLOR} title="Clock — a whole going train from the beat"

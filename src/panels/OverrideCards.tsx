@@ -8,6 +8,7 @@ import { useMachineStore } from '../machine/machineStore'
 import { useWorkpieceStore, fmtFeed, feedValue } from '../store/workpieceStore'
 import { spindleInfo, spindleDialLabel, spindleHasDial, spindleSetByHand } from '../store/spindle'
 import { cx } from '../ui'
+import { thousands } from '../thousands'
 
 const cardCls = 'flex-1 min-w-[220px] rounded-xl border border-subtle bg-raised px-4 py-3 flex flex-col gap-2'
 const stepBtn = 'flex-1 h-7 rounded-md border border-default bg-app font-mono text-[11px] tabular-nums text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-app disabled:hover:text-secondary'
@@ -81,14 +82,14 @@ export default function OverrideCards() {
         {head(spindleHasDial(spindleType) ? 'Router' : 'Spindle', null, upcoming ? 'set before Start' : 'set by hand')}
         <div className="flex-1 flex items-baseline gap-2">
           <span className="font-mono text-[20px] leading-6 font-semibold tabular-nums text-primary">
-            {asked > 0 ? (dial ? `${dial[0].toUpperCase()}${dial.slice(1)}` : `${Math.round(asked)} rpm`) : '—'}
+            {asked > 0 ? (dial ? `${dial[0].toUpperCase()}${dial.slice(1)}` : `${thousands(asked)} rpm`) : '—'}
           </span>
-          {asked > 0 && dial && <span className="font-mono text-label tabular-nums text-tertiary">{Math.round(asked).toLocaleString()} rpm</span>}
+          {asked > 0 && dial && <span className="font-mono text-label tabular-nums text-tertiary">{thousands(asked)} rpm</span>}
           {asked <= 0 && <span className="text-label text-tertiary">{running ? 'No speed asked for yet' : m.job ? 'The job names no speed' : 'Load a job to see its speed'}</span>}
         </div>
       </div>
     )
-    : card('spindle', 'Spindle', ov.spindle, upcoming && !spindle ? `job starts at ${Math.round(upcoming).toLocaleString()} rpm` : `${Math.round(spindle).toLocaleString()} rpm`)
+    : card('spindle', 'Spindle', ov.spindle, upcoming && !spindle ? `job starts at ${thousands(upcoming)} rpm` : `${thousands(spindle)} rpm`)
 
   return (
     <div className="flex flex-wrap gap-3 flex-shrink-0">

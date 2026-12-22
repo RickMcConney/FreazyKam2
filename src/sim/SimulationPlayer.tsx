@@ -4,6 +4,7 @@
 // stock, a spindle too fast, chip-load advice, the program's own messages) stack above
 // that. The chip load itself, and the operation it belongs to, are in the Simulate step's
 // right-hand panel (design/SimulatePanel). The playback clock is App's (sim/useSimClock).
+import { thousands } from '../thousands'
 import { useMemo, useRef, type ReactNode } from 'react'
 import { SIM_HEAT_COLORS, AXIS_COLORS, opColor } from '../colors'
 import { Play, Pause, SkipBack, SkipForward } from 'lucide-react'
@@ -47,7 +48,6 @@ function Slot({ ch, children, align = 'right', color }: { ch: number; children: 
   return <span className="inline-block tabular-nums" style={{ width: `${ch}ch`, textAlign: align, color }}>{children}</span>
 }
 
-const thousands = (n: number) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
 
 export default function SimulationPlayer() {
   const playing = useSimStore((s) => s.playing)

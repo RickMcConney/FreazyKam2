@@ -3,6 +3,7 @@
 // overrides down the middle; jogging, STOP and the console down the right. Which
 // controller, the job and the SD card are in the left column (SdCardPanel).
 
+import { thousands } from '../thousands'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RotateCw, ChevronDown, ChevronRight,
@@ -112,7 +113,6 @@ export default function MachineControlPanel() {
   // Homing is how a machine with switches leaves the startup Alarm, so Alarm allows it.
   const canHome = connected && (p.state === 'Idle' || p.state === 'Alarm')
   const canProbe = idle && !p.sd && !m.probing && m.macroRunning === null && !p.probe
-  const thousands = (n: number) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
 
   const submit = () => {
     const c = cmd.trim()

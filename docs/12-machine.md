@@ -427,7 +427,7 @@ stopping it.
 | **Feed** | ‹ and › step 10 % at a time (to the next multiple of 10), and ↺ goes back to 100 %. Under the label: the actual feed, and while overridden what the program asked for first — *1200 → 960 mm/min* |
 | **Rapid** | 25, 50 or 100 % |
 | **Spindle** | As Feed, for a VFD spindle the controller drives |
-| **Router** | A router set by its own dial (DeWalt, Makita, or a manual spindle — the spindle type in the machine profile) ignores the controller's speed, so instead of an override this shows **what to set the dial to** for the speed the program asks for: *Dial 2.5 (18,600 rpm)*. With a job loaded it shows the speed the job starts at **before** you press Start, as does **Router speed** in the job box |
+| **Router** | A router set by its own dial (DeWalt, Makita, or a manual spindle — the spindle type in the machine profile) ignores the controller's speed, so instead of an override this shows **what to set the dial to** for the speed the program asks for: *Dial 2.5 · 18 600 rpm*. With a job loaded it shows the speed the job starts at **before** you press Start, as does **Router speed** in the job box |
 
 The percentages shown are what the controller reports, so its limits (10–200 %) read
 true. Anything other than 100 % shows in blue.

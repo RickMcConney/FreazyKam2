@@ -298,11 +298,11 @@ Five curve modes sit under the tool, and they change what the *same set of point
 
 | Mode | Gives you |
 |---|---|
-| **Linear** | Straight segments — a polyline |
-| **Bezier** | Handles you pull out yourself; total control, most work |
-| **C-Rom** | A smooth curve through every point, computed for you (the default) |
+| **Lines** | Straight segments — a polyline |
+| **Bézier** | Handles you pull out yourself; total control, most work |
+| **Smooth curve** | A smooth curve through every point, computed for you (the default) |
 | **Spline** | A smoother cubic spline through every point |
-| **Arc** | Fitted circular arcs — the one to use when the shape genuinely is arcs |
+| **Arcs** | Fitted circular arcs — the one to use when the shape genuinely is arcs |
 
 Except in Bezier mode you don't drag handles at all; you place points and the curve
 follows. Change mode after the fact and the same points give a different path.

@@ -42,7 +42,7 @@ import { SHAPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
 import { opColor } from '../colors'
 import { withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
-import { cx, Segmented } from '../ui'
+import { cx, Segmented, TileName } from '../ui'
 import { armShape, showToolGroup } from './toolMenus'
 import { useStartPanel } from './StartPanel'
 
@@ -61,8 +61,6 @@ type Row = {
   onClick: () => void
   /** A second button on the row, an arrow: what else it can be (the shape tile's picker). */
   more?: { label: string; onClick: () => void }
-  /** A shorter name for the tile, where the arrow takes room from it. */
-  short?: string
 }
 
 type Group = {
@@ -112,7 +110,7 @@ function useGroups(): { top: Row[]; groups: Group[] } {
   const lastName = SHAPE_NAME[last.type] ?? last.label
   const shape: Row = {
     key: 'shape', name: lastName, title: `${lastName} — click, then draw it on the canvas. The arrow picks another shape or part`,
-    short: last.label, icon: last.icon, color: PATH, active: SHAPES.some((s) => s.type === activeTool), help: 'shape',
+    icon: last.icon, color: PATH, active: SHAPES.some((s) => s.type === activeTool), help: 'shape',
     onClick: () => armShape(last.type),
     more: { label: withShortcut('Pick another shape or part', 'shapes'), onClick: () => showToolGroup('shapes') },
   }
@@ -218,27 +216,27 @@ export default function ToolRail() {
           tile is tall enough for two, so all tiles are one size whatever their names. The icon
           sits at a fixed height from the top, so the icons of a row line up; under it the name
           is centred in a two-line box, so a one-line name sits level with the middle of a
-          two-line one beside it. A name breaks only between words, never at a hyphen, so
-          V-Carve stays whole. The tile keeps 2 px at its sides, so the longest one-word name
+          two-line one beside it (where it breaks: ui TileName). The tile keeps 2 px at its sides, so the longest one-word name
           (Escapement) fits on its line. */}
       {!collapsed && (tiles
         ? <span className="w-full h-[28px] flex items-center justify-center">
             <span className="text-center text-label leading-[14px] line-clamp-2">
-              {(r.short ?? r.name).split(' ').map((w, i) => <span key={i}>{i > 0 && ' '}<span className="whitespace-nowrap">{w}</span></span>)}
+              <TileName name={r.name} />
             </span>
           </span>
         : <span className="truncate text-body">{r.name}</span>)}
     </button>
   )
-  // A row with a second button: the arrow stands at its side, or under it in the icon strip.
+  // A row with a second button: the arrow stands beside the icon in a tile (the name under both
+  // has the tile's full width), at the end of a list row, or under it in the icon strip.
   const row = (r: Row) => !r.more ? main(r) : (
-    <div key={r.key} className={cx('flex min-w-0 flex-shrink-0', collapsed ? 'flex-col items-center' : 'items-stretch', !collapsed && !tiles && 'w-full')}>
+    <div key={r.key} className={cx('flex min-w-0 flex-shrink-0', collapsed ? 'flex-col items-center' : tiles ? 'relative' : 'items-stretch', !collapsed && !tiles && 'w-full')}>
       {main(r)}
       <button type="button" aria-label="Pick another shape or part" title={collapsed ? undefined : r.more.label}
         onClick={() => { hideTip(); r.more!.onClick() }}
         onMouseEnter={collapsed ? showTip(r.more.label) : undefined} onMouseLeave={hideTip}
         className={cx('flex items-center justify-center flex-shrink-0 rounded-md text-icon hover:text-primary hover:bg-hover',
-          collapsed ? 'w-9 h-6' : tiles ? 'w-5' : 'w-7')}>
+          collapsed ? 'w-9 h-6' : tiles ? 'absolute top-1 right-0.5 w-6 h-[30px] bg-raised' : 'w-7')}>
         <ChevronDown size={14} />
       </button>
     </div>
@@ -259,6 +257,14 @@ export default function ToolRail() {
             reach, as only the groups below scroll. 12 px between each: 11 px here and the 1 px
             round the head's Tiles / List switch make the 12 px the others have below them. */}
         <div className={cx('flex items-center gap-1 flex-shrink-0 h-8 mb-[11px]', collapsed ? 'justify-center' : 'pr-0.5')}>
+          {/* First, in the same spot folded or not, so folding and unfolding is one click with
+              the pointer left where it is. */}
+          <button type="button" onClick={() => { hideTip(); ui().setRailCollapsed(!collapsed) }}
+            title={collapsed ? 'Show the tools\' names' : 'Fold the list to its icons'}
+            aria-label={collapsed ? 'Expand the tool list' : 'Collapse the tool list'}
+            className={cx('flex items-center justify-center w-7 h-7 rounded-md text-icon hover:text-primary hover:bg-hover flex-shrink-0', !collapsed && 'ml-1')}>
+            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
           {!collapsed && (
             <Segmented size="sm" value={tiles ? 'tiles' : 'list'} onChange={(v) => ui().setRailView(v)} title="Show the tools as"
               className="[&>button]:px-1.5 mr-auto"
@@ -274,12 +280,6 @@ export default function ToolRail() {
               {anyOpen ? <ChevronsDownUp size={16} /> : <ChevronsUpDown size={16} />}
             </button>
           )}
-          <button type="button" onClick={() => { hideTip(); ui().setRailCollapsed(!collapsed) }}
-            title={collapsed ? 'Show the tools\' names' : 'Fold the list to its icons'}
-            aria-label={collapsed ? 'Expand the tool list' : 'Collapse the tool list'}
-            className="flex items-center justify-center w-7 h-7 rounded-md text-icon hover:text-primary hover:bg-hover flex-shrink-0">
-            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-          </button>
         </div>
         <StockRow collapsed={collapsed} narrow={!tiles} />
         {collapsed ? (

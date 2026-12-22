@@ -2,6 +2,7 @@
 // left (with the Program open, its View button too), zoom top right, and at the bottom the
 // selection bar, with the Program's cut order under it.
 // They float on the canvas rather than sit in a toolbar so the drawing keeps the room.
+import { makesNew } from '../canvas/toolSelection'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { FileStack, Magnet, LayoutGrid, Lock, LockOpen, ChevronDown, Ellipsis, Route, Spline } from 'lucide-react'
 import { useUIStore, openForm } from '../store/uiStore'
@@ -65,15 +66,6 @@ export function CanvasControls() {
   // Short of room beside the zoom controls, the words go and the icons (with their tooltips) stay.
   const bar = useRef<HTMLDivElement>(null)
   const compact = useNarrowCanvas(bar, 860)
-  // The mode hints sit top right, beside this bar (canvas/CanvasHints): its right edge, on the
-  // canvas, is how far they may reach to the left.
-  useLayoutEffect(() => {
-    const el = bar.current, host = el?.parentElement
-    if (!el || !host) return
-    const ro = new ResizeObserver(() => host.style.setProperty('--hint-clear-left', `${el.offsetLeft + el.offsetWidth}px`))
-    ro.observe(el)
-    return () => { ro.disconnect(); host.style.removeProperty('--hint-clear-left') }
-  }, [])
   return (
     <div ref={bar} className={cx('absolute z-10', floatCls)} style={{ left: FLOAT_INSET, top: FLOAT_INSET }}>
       {several
@@ -116,7 +108,11 @@ export function SelectionBar() {
   const first = usePathsStore((s) => (s.selectedIds.length ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
   const form = useUIStore((s) => s.openFormId)
   const nodeEdit = useUIStore((s) => s.nodeEditPathId)
-  if (!first || form || nodeEdit) return null
+  // Not while a tool that places things is on: the shape just placed is selected, but the next
+  // click makes another, so a bar about the selection would say the wrong thing (and cover
+  // canvas). It comes back with the selection when the tool is put down.
+  const placing = useUIStore((s) => makesNew(s.activeTool) || s.activeTool === 'stamp')
+  if (!first || form || nodeEdit || placing) return null
   const n = selectedIds.length
   const vis = pathVisual(first)
   const Icon = vis.Icon
@@ -126,7 +122,7 @@ export function SelectionBar() {
     <div className={cx(floatCls, 'pointer-events-auto')} role="toolbar" aria-label="Selection">
       <span className="h-6 flex items-center gap-1.5 pl-2 pr-2.5 max-w-[180px]">
         <span className="text-icon flex"><Icon size={16} /></span>
-        <span className="text-label font-semibold text-primary truncate">{n === 1 ? vis.label : `${n} objects`}</span>
+        <span className="text-label font-semibold text-primary truncate">{n === 1 ? first.name || vis.label : `${n} objects`}</span>
       </span>
       <BarSep />
       {/* What to do with the selection: cut it, change it, copy it. The rest of the edits

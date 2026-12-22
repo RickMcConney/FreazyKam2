@@ -756,16 +756,12 @@ export const SHAPE_NAME: Record<string, string> = {
 
 export const PART_TYPES = new Set(['board', 'gear', 'cam', 'ratchet', 'escapement', 'pendulum', 'track', 'box', 'fingerjoint', 'dovetail', 'bowtie'])
 
-/** The drawing tool's name, icon and what a click does: the start panel's header. */
-export function toolCardMeta(activeTool: string, fromCentre: boolean): { label: string; icon: React.ReactNode; hint: string } {
+/** The drawing tool's name and icon: the start panel's header. */
+export function toolCardMeta(activeTool: string): { label: string; icon: React.ReactNode } {
   const meta = activeTool === 'pen' ? { label: 'Pen', icon: <PenTool size={ICON.md} /> }
     : activeTool === 'text' ? { label: 'Text', icon: <Type size={ICON.md} /> }
       : SHAPE_META[activeTool] ? { ...SHAPE_META[activeTool], label: SHAPE_NAME[activeTool] ?? SHAPE_META[activeTool].label } : { label: 'Shape', icon: null }
-  const hint = activeTool === 'pen' ? 'Click to add points'
-    : activeTool === 'text' ? 'Click where the text goes'
-      : SCALE_LOCKED_SHAPES.has(activeTool as ShapeType) ? 'Click to place at its size'
-        : fromCentre ? 'Click, or drag from centre' : 'Click, or drag to size'
-  return { ...meta, hint }
+  return meta
 }
 
 /** The drawing tool's options — the next shape, the next text, the pen's curve. `card`: as the
@@ -853,11 +849,11 @@ export default function ShapePanel({ card = false }: { card?: boolean }) {
           <p className="text-label text-secondary font-medium">Curve type</p>
           <div className="grid grid-cols-3 gap-1.5">
             {([
-              ['linear',       'Linear', LinearIcon,     'Straight lines from point to point'],
-              ['bezier',       'Bezier', BezierIcon,     'Curves with handles: drag as you click to shape them'],
-              ['catmull-rom',  'C-Rom',  CatmullRomIcon, 'Catmull-Rom: a smooth curve through every point'],
+              ['linear',       'Lines', LinearIcon,     'Straight lines from point to point'],
+              ['bezier',       'Bézier', BezierIcon,     'Curves with handles: drag as you click to shape them'],
+              ['catmull-rom',  'Smooth curve', CatmullRomIcon, 'Catmull-Rom: a smooth curve through every point'],
               ['cubic-spline', 'Spline', SplineIcon,     'Cubic spline: the roundest curve through every point'],
-              ['arc-fit',      'Arc',    ArcIcon,        'Circular arcs fitted through the points'],
+              ['arc-fit',      'Arcs',   ArcIcon,        'Circular arcs fitted through the points'],
             ] as const).map(([type, label, Icon, desc]) => (
               <PickerTile key={type} onClick={() => setPenCurveType(type)} title={`${label}: ${desc}`}
                 aria-pressed={penCurveType === type}

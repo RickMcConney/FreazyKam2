@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { useMaterialColors } from '../store/materialStore'
 import type { Material } from '../store/workpieceStore'
 
-export const thousands = (n: number) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
+export { thousands } from '../thousands'
 export const th = 'px-2 h-9 text-left text-section uppercase text-tertiary font-semibold select-none whitespace-nowrap'
 export const fieldCls = 'h-8 w-full rounded-md bg-app border border-default px-2.5 text-body text-primary font-mono tabular-nums focus:outline-none focus:border-strong'
 export const sideBtn = 'w-full flex items-center gap-2 h-8 px-2.5 rounded-md text-body text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:pointer-events-none'

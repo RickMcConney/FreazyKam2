@@ -4,6 +4,7 @@
 // change there — the Tool library, the machine profile — never here.
 // TODO(redesign): feeds per operation (an override on one toolpath) is in the design but
 // not in the app; see TODO-redesign.md.
+import { thousands } from '../thousands'
 import { useMemo } from 'react'
 import { useToolpathStore, type AnyOperation, type MotionSegment } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
@@ -129,7 +130,7 @@ export default function OpReadouts({ opId }: { opId: string }) {
           <ReadField label="Plunge" value={feedValue(feeds.plungeMmMin, u, ft)} unit={fu} />
         </div>
         <div className="flex gap-2">
-          <ReadField label="Spindle" value={feeds.rpm.toLocaleString('en-US').replace(/,/g, ' ')} unit="rpm" />
+          <ReadField label="Spindle" value={thousands(feeds.rpm)} unit="rpm" />
           {stepDown !== undefined && !isDrill
             ? <ReadField label="Step down" value={lenValue(stepDown, u)} unit={u} />
             : <span className="flex-1" />}

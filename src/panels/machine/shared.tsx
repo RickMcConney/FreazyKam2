@@ -8,13 +8,13 @@ import { ICON } from '../../theme'
 import { AlertCircle, AlertTriangle, Loader2, Pencil, Play, RotateCcw, Square } from 'lucide-react'
 import { goSimulate } from '../../sim/startSimulation'
 import { OP_ICONS, PATH_TOOL_ICONS } from '../../icons/registry'
-import { opColor } from '../../colors'
+import { opColor, PATH_COLOR } from '../../colors'
 import OpReadouts from '../../design/OpReadouts'
 import { openGroupMenuAtSelection, showToolGroup } from '../../design/toolMenus'
 import { pathVisual } from '../TimelinePanel'
 import { abortGeneration } from '../../workers/abortGeneration'
 import { useUIStore, formMayClose } from '../../store/uiStore'
-import { PanelHeader } from '../../design/PanelHeader'
+import { PanelHeader, HeadTile } from '../../design/PanelHeader'
 import type { Tool } from '../../store/toolStore'
 import { ToolPicker } from './ToolPicker'
 import { SectionTitle, useOpenSection, ValueList, type SectionValue } from '../sections'
@@ -107,12 +107,13 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
   const selected = usePathsStore((s) => s.selectedIds.length)
   const first = usePathsStore((s) => (s.selectedIds.length === 1 ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
   const isOp = form in OP_ICONS && !(form in PATH_TOOL_ICONS)
-  const color = isOp ? opColor({ type: form }) : undefined
+  // Its colour in the tool list: the operation's own, the tabs', else the path colour.
+  const color = isOp || form === 'tabs' ? opColor({ type: form }) : PATH_COLOR
   const ToolIcon = PATH_TOOL_ICONS[form]
   const name = title.replace(/^Edit\s+/, '')
   // What it works on: "Text · FreazyKam" for one path, "4 paths" for several.
   const kind = first ? pathVisual(first).label : ''
-  const what = first ? (kind && kind !== first.name ? `${kind} · ${first.name}` : first.name)
+  const what = first ? (kind && !first.name.startsWith(kind) ? `${kind} · ${first.name}` : first.name)
     : selected ? `${selected} paths` : ''
   const subtitle = what || (isOp ? (editing ? 'No paths' : 'Select what to cut') : 'Modify')
   const OpIcon = isOp ? OP_ICONS[form] : undefined
@@ -131,10 +132,7 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
     <PanelHeader title={editOpId && isOp ? <OpName opId={editOpId} kind={name} /> : name} subtitle={subtitle} onBack={back}
       backLabel={origin === 'pathtools' ? 'Back to Modify' : origin === 'holddown' ? 'Back to Hold-down' : 'Back to Add toolpath'}
       lead={
-        <span className="w-8 h-8 rounded-[7px] flex items-center justify-center flex-shrink-0 bg-raised"
-          style={color ? { background: `color-mix(in srgb, ${color} 18%, transparent)` } : undefined}>
-          {OpIcon ? <OpIcon size={16} style={{ color }} /> : ToolIcon ? <ToolIcon size={16} className="text-icon-strong" /> : null}
-        </span>
+        <HeadTile color={color}>{OpIcon ? <OpIcon size={16} /> : ToolIcon ? <ToolIcon size={16} /> : null}</HeadTile>
       }
       // Closing by hand puts down what the form was given to cut, too (Escape does the
       // same). Only here: a form that closes itself after applying (Boolean, Weld…) leaves
