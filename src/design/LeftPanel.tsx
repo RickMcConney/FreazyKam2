@@ -221,10 +221,12 @@ function PreflightLine() {
   )
 }
 
-// THE SELECTION, at the top of the project, over the objects and the program it belongs to:
-// its Properties and the toolpaths that cut it, with a × that drops it. A section rather
-// than a page, as a selection is the commonest thing there is — another object stays one
-// click away in the list below. Beside the program rather than on the canvas, so what a
+// THE SELECTION, fixed at the foot of the project, under the objects and the program it
+// belongs to: its Properties and the toolpaths that cut it, with a × that drops it. A section
+// rather than a page, as a selection is the commonest thing there is — another object stays
+// one click away in the list above. At the foot, so picking one does not push the objects
+// down under the pointer: the list keeps its place, the program above gives up the room, and
+// the Properties grow up from the bottom. Beside the program rather than on the canvas, so what a
 // part is and what cuts it are read in one place, and the canvas stays clear.
 function Selection() {
   const selCount = usePathsStore((s) => s.selectedIds.length)
@@ -237,7 +239,7 @@ function Selection() {
   const name = selCount === 1 ? first?.name ?? '' : `${selCount} objects`
   const kind = selCount === 1 && first ? pathVisual(first).label : ''
   return (
-    <div className={cx('flex flex-col', open && 'flex-initial min-h-[120px] max-h-[55%]')} aria-label="Properties">
+    <div className={cx('flex flex-col flex-shrink-0 border-t border-subtle', open && 'min-h-[120px] max-h-[55%]')} aria-label="Properties">
       <SectionHeader label="Properties" open={open} onToggle={() => useUIStore.getState().setPropertiesOpen(!open)}
         meta={<><span className="text-primary">{name}</span>{kind && kind !== name && <span> · {kind}</span>}</>}
         actions={<IconButton label="Deselect (Esc)" size={28} onClick={() => usePathsStore.getState().selectPath(null)}><X size={16} /></IconButton>} />
@@ -298,11 +300,12 @@ export default function LeftPanel() {
   else body = (
     <>
       <SetupCards />
-      <Selection />
       <Objects programOpen={programOpen} />
       <Program />
-      {/* Both folded: the headers stay together at the top and the preflight at the foot. */}
+      {/* Both folded: the headers stay together at the top, the selection and the preflight
+          at the foot. */}
       {!programOpen && !objectsOpen && <span className="flex-1" />}
+      <Selection />
       <PreflightLine />
     </>
   )
