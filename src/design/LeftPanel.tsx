@@ -5,7 +5,7 @@
 // reorder, hide, delete, group by tool, the order checks and the times; there is no separate
 // Toolpaths step any more. Objects and Program each fold by their header.
 import { useMemo, useRef } from 'react'
-import { Plus, SlidersHorizontal, X, Type, PenTool, Shapes, Settings2, Upload, ClipboardList } from 'lucide-react'
+import { Plus, SlidersHorizontal, X, Type, PenTool, Shapes, Settings2, Upload, ClipboardList, ChevronsDownUp, ChevronsUpDown, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { useWorkpieceStore, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -239,11 +239,31 @@ function Selection() {
   const name = selCount === 1 ? first?.name ?? '' : `${selCount} objects`
   const kind = selCount === 1 && first ? pathVisual(first).label : ''
   return (
-    <div className={cx('flex flex-col flex-shrink-0 border-t border-subtle', open && 'min-h-[120px] max-h-[55%]')} aria-label="Properties">
+    <div className={cx('flex flex-col flex-shrink-0', open && 'min-h-[120px] max-h-[55%]')} aria-label="Properties">
       <SectionHeader label="Properties" open={open} onToggle={() => useUIStore.getState().setPropertiesOpen(!open)}
         meta={<><span className="text-primary">{name}</span>{kind && kind !== name && <span> · {kind}</span>}</>}
         actions={<IconButton label="Deselect (Esc)" size={28} onClick={() => usePathsStore.getState().selectPath(null)}><X size={16} /></IconButton>} />
       {open && <div className="min-h-0 overflow-y-auto flex flex-col" {...helpAttr('properties')}><SelectionCuts /><PropertiesPanel /></div>}
+    </div>
+  )
+}
+
+// THE PANEL'S HEAD: its name, then folding all its sections at once and folding the panel
+// itself. The fold sits in the top right corner, where the folded strip keeps its way back,
+// so folding and unfolding is one click with the pointer left where it is.
+function ProjectHead() {
+  const anyOpen = useUIStore((s) => s.objectsOpen || s.programOpen || s.propertiesOpen)
+  const ui = () => useUIStore.getState()
+  return (
+    <div className="h-8 flex items-center gap-1 pl-3 pr-2 flex-shrink-0">
+      <span className="flex-1 min-w-0 truncate text-section uppercase text-tertiary">Project</span>
+      <IconButton label={anyOpen ? 'Fold all sections' : 'Unfold all sections'} size={28}
+        onClick={() => ui().setProjectSectionsOpen(!anyOpen)}>
+        {anyOpen ? <ChevronsDownUp size={16} /> : <ChevronsUpDown size={16} />}
+      </IconButton>
+      <IconButton label="Fold the panel" size={28} onClick={() => ui().setProjectCollapsed(true)}>
+        <PanelRightClose size={16} />
+      </IconButton>
     </div>
   )
 }
@@ -299,6 +319,7 @@ export default function LeftPanel() {
   else if (gcodeOpen) { body = <GcodeViewer fill />; label = 'G-code' }
   else body = (
     <>
+      <ProjectHead />
       <SetupCards />
       <Objects programOpen={programOpen} />
       <Program />
@@ -308,6 +329,20 @@ export default function LeftPanel() {
       <Selection />
       <PreflightLine />
     </>
+  )
+
+  // Folded to a strip at the window's edge, with its way back in the corner where the fold
+  // was. It opens by itself while something is open in it (a form, Stock or Job, the clock,
+  // Constrain, G-code), as that was asked for and has nowhere else to show.
+  const busy = formHere || clockOpen || constrain || !!setup || gcodeOpen
+  const collapsed = useUIStore((s) => s.projectCollapsed) && !busy
+  if (collapsed) return (
+    <aside className="w-[48px] flex-shrink-0 flex flex-col items-center py-0.5 bg-panel border-l border-subtle" aria-label="Project (folded)">
+      <FormHost />
+      <IconButton label="Show the panel" size={28} onClick={() => useUIStore.getState().setProjectCollapsed(false)}>
+        <PanelRightOpen size={16} />
+      </IconButton>
+    </aside>
   )
 
   return (

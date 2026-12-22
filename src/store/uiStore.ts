@@ -252,6 +252,11 @@ interface UIState {
   setPropertiesOpen: (open: boolean) => void
   setObjectsOpen: (open: boolean) => void
   setProgramOpen: (open: boolean) => void
+  /** Fold or unfold Objects, Program and Properties together. */
+  setProjectSectionsOpen: (open: boolean) => void
+  /** The whole right panel folded to a strip at the window's edge. Remembered. */
+  projectCollapsed: boolean
+  setProjectCollapsed: (collapsed: boolean) => void
   // Which list the sidebar's Paths tab shows: the document's paths, or the program —
   // every toolpath in the order the machine runs it (ToolpathsPanel). Different
   // orderings of different things, so two views rather than one mixed list.
@@ -475,6 +480,7 @@ export const useUIStore = create<UIState>()(
   objectsOpen: true,
   programOpen: true,
   propertiesOpen: true,
+  projectCollapsed: false,
   pathsView: 'paths' as const,
   requestEditOpId: null,
   hoverOpIds: [],
@@ -555,6 +561,8 @@ export const useUIStore = create<UIState>()(
   setObjectsOpen: (open) => set({ objectsOpen: open }),
   setPropertiesOpen: (open) => set({ propertiesOpen: open }),
   setProgramOpen: (open) => set({ programOpen: open }),
+  setProjectSectionsOpen: (open) => set({ objectsOpen: open, programOpen: open, propertiesOpen: open }),
+  setProjectCollapsed: (projectCollapsed) => set({ projectCollapsed }),
   setPathsView: (v) => set({ pathsView: v }),
   setRequestEditOpId: (id) => set(id ? { requestEditOpId: id, formSide: 'right' } : { requestEditOpId: id }),
   setHoverOpIds: (ids) => set((s) => (ids.length === 0 && s.hoverOpIds.length === 0 ? s : { hoverOpIds: ids })),
@@ -634,7 +642,7 @@ export const useUIStore = create<UIState>()(
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railOpen: s.railOpen, railMode: s.railMode, moveLockedBeforeCam: s.moveLockedBeforeCam, railView: s.railView, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railOpen: s.railOpen, railMode: s.railMode, moveLockedBeforeCam: s.moveLockedBeforeCam, railView: s.railView, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, projectCollapsed: s.projectCollapsed, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
     }
   )
 )
