@@ -1,6 +1,5 @@
 // Is the PROGRAM on show? The Program section of Design's project panel, open, with something
-// in it. Its canvas bars follow it: the toolpath filters along the top, the cut order along
-// the bottom, and the filters' faint and focus drawing of the toolpaths (ToolpathLayer).
+// in it. Its canvas bars follow it: the toolpath filters along the top, and the filters' faint and focus drawing of the toolpaths (ToolpathLayer).
 // The panel gives way to the Stock or Job settings and to an opened G-code file; then the
 // program is not on show and the bars go with it.
 import { useUIStore } from '../store/uiStore'

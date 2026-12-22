@@ -22,7 +22,7 @@ import { cellKey, sameCell, type Cell } from '../cam/sheets'
 import { pathCell, sheetName, useActiveSheet } from '../canvas/useSheets'
 import { renamePath, renameGroup } from '../tools/renamePaths'
 import { OpTags, useOpsByPath } from '../design/OpTags'
-import { pathVisual } from './TimelinePanel'
+import { pathVisual, buildChips, activateChip, chipDeleter, type ObjectChip } from './TimelinePanel'
 import type { AnyOperation } from '../store/toolpathStore'
 import { sourceTree, type SourceItem } from './sourceTree'
 import { selectionItems } from '../design/CanvasContextMenu'
@@ -289,10 +289,102 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
   )
 }
 
-/** `paths` as the list draws them: group folders first, then the loose ones, by name. */
-function PathTree({ paths, openSource, toggleSource }: {
-  paths: ImportedPath[]; openSource: ReadonlySet<string>; toggleSource: (id: string) => void
+/**
+ * ONE FOLDER PER USER OPERATION that made several objects, as the old timeline had one chip
+ * per click (TimelinePanel buildChips): a Duplicate of a selection, a Pattern, an Offset of
+ * several paths, a Weld, a clock's parts. Without it every copy was a row of its own, and
+ * clearing them away was a delete per row. Pure.
+ */
+export function operationFolders(paths: ImportedPath[]): { key: string; label: string; paths: ImportedPath[]; chip?: ObjectChip; clockChip?: ObjectChip }[] {
+  const byId = new Map(paths.map((p) => [p.id, p]))
+  const out: { key: string; label: string; paths: ImportedPath[]; chip?: ObjectChip; clockChip?: ObjectChip }[] = []
+  const taken = new Set<string>()
+  const chips = buildChips(paths, [])
+  // A clock is many shapes from one designer: all its parts in one folder.
+  const clocks = new Map<string, ImportedPath[]>()
+  for (const p of paths) if (p.clockId) { const l = clocks.get(p.clockId); if (l) l.push(p); else clocks.set(p.clockId, [p]) }
+  for (const [id, members] of clocks) {
+    if (members.length < 2) continue
+    out.push({ key: `clock:${id}`, label: 'Clock', paths: members, clockChip: chips.find((c) => c.key === `clock:${id}`) })
+    for (const m of members) taken.add(m.id)
+  }
+  for (const c of chips) {
+    if (c.family !== 'path' || !/^(copy:|weld:|def:|tile-pins)/.test(c.key)) continue
+    const members = c.pathIds.filter((id) => !taken.has(id)).map((id) => byId.get(id)).filter((p): p is ImportedPath => !!p)
+    if (members.length < 2) continue
+    out.push({ key: c.key, label: c.label, paths: members, chip: c })
+    for (const m of members) taken.add(m.id)
+  }
+  return out
+}
+
+/** A folder for one user operation (operationFolders): closed unless opened, one × for all. */
+function OperationFolder({ folder, openSource, toggleSource }: {
+  folder: ReturnType<typeof operationFolders>[number]; openSource: ReadonlySet<string>; toggleSource: (id: string) => void
 }) {
+  const byPath = useContext(OpsCtx)
+  const openKey = `op:${folder.key}`
+  const open = openSource.has(openKey)
+  const ids = folder.paths.map((p) => p.id)
+  const anySelected = usePathsStore((s) => { const sel = selectedSet(s.selectedIds); return ids.some((id) => sel.has(id)) })
+  const { setPathsVisible, setSelectedIds } = usePathsStore.getState()
+  const allVisible = folder.paths.every((p) => p.visible)
+  const del = folder.chip ? chipDeleter(folder.chip) : null
+  return (
+    <li>
+      <div
+        className={['flex items-center gap-1.5 h-8 px-1 rounded-md cursor-pointer group select-none', anySelected ? 'bg-hover/60' : 'hover:bg-hover/60'].join(' ')}
+        title="Click to select everything this made; shift-click to add it"
+        onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
+        onClick={(e) => {
+          if (!e.shiftKey) { setSelectedIds(ids); return }
+          const sel = selectedSet(usePathsStore.getState().selectedIds)
+          setSelectedIds([...usePathsStore.getState().selectedIds, ...ids.filter((id) => !sel.has(id))])
+        }}
+        onContextMenu={(e) => rowMenu(e, ids)}>
+        <button title={open ? 'Collapse' : 'Expand'} onClick={(e) => { e.stopPropagation(); toggleSource(openKey) }} className="text-secondary flex-shrink-0">
+          {open ? <ChevronDown size={ICON.sm} /> : <ChevronRight size={ICON.sm} />}
+        </button>
+        <span className="text-secondary flex-shrink-0">{open ? <FolderOpen size={ICON.sm} /> : <Folder size={ICON.sm} />}</span>
+        <span className="text-body text-secondary font-medium truncate">{folder.label}</span>
+        {folder.clockChip && <span className="text-label text-tertiary flex-shrink-0">×{folder.paths.length}</span>}
+        <span className="flex-1" />
+        <span className="group-hover:hidden flex"><OpTags ids={ids} byPath={byPath} /></span>
+        {folder.clockChip && (
+          <button title="Edit the clock" onClick={(e) => { e.stopPropagation(); activateChip(folder.clockChip!) }} className={iconBtn(anySelected)}>
+            <Pencil size={ICON.sm} />
+          </button>
+        )}
+        <button title={allVisible ? 'Hide all' : 'Show all'}
+          onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(anySelected)}>
+          {allVisible ? <Eye size={ICON.sm} /> : <EyeOff size={ICON.sm} />}
+        </button>
+        <button title={`Delete all ${folder.paths.length}`}
+          onClick={(e) => { e.stopPropagation(); if (del) del(); else usePathsStore.getState().applyPathEdit({ deleteIds: ids }) }} className={deleteBtn(anySelected)}>
+          <Trash2 size={ICON.sm} />
+        </button>
+      </div>
+      {open && <ul className="ml-5 space-y-0.5 mt-0.5"><PathTree paths={folder.paths} openSource={openSource} toggleSource={toggleSource} nested /></ul>}
+    </li>
+  )
+}
+
+/** `paths` as the list draws them: a folder per user operation that made several objects,
+ *  then group folders, then the loose ones, by name. */
+function PathTree({ paths, openSource, toggleSource, nested = false }: {
+  paths: ImportedPath[]; openSource: ReadonlySet<string>; toggleSource: (id: string) => void; nested?: boolean
+}) {
+  const folders = useMemo(() => (nested ? [] : operationFolders(paths)), [paths, nested])
+  if (folders.length > 0) {
+    const inFolder = new Set(folders.flatMap((f) => f.paths.map((p) => p.id)))
+    const rest = paths.filter((p) => !inFolder.has(p.id))
+    return (
+      <>
+        {folders.map((f) => <OperationFolder key={f.key} folder={f} openSource={openSource} toggleSource={toggleSource} />)}
+        <PathTree paths={rest} openSource={openSource} toggleSource={toggleSource} nested />
+      </>
+    )
+  }
   // Either axis makes a folder: an import/shape group, or a group the user tied
   // together — and a path in both is listed under the user's, which is the outer
   // one (groupKeyOf).

@@ -33,9 +33,9 @@ function Tile({ label, title, Icon, color, active = false, onClick, help }: {
   return (
     <button type="button" title={title} aria-label={title} aria-pressed={active} onClick={onClick}
       {...(help ? helpAttr(help) : {})}
-      className={cx('min-w-0 h-[46px] flex flex-col items-center justify-center gap-1 px-0.5 rounded-md border transition-colors',
+      className={cx('min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 rounded-md border transition-colors',
         active ? 'border-tint-select-fg bg-hover' : 'border-default bg-app hover:bg-hover hover:border-strong')}>
-      <span className={cx('flex', !color && 'text-icon')} style={color ? { color } : undefined}><Icon size={18} /></span>
+      <span className={cx('flex', !color && 'text-icon')} style={color ? { color } : undefined}><Icon size={32} /></span>
       <span className={cx('text-label leading-none truncate max-w-full', active ? 'text-primary font-semibold' : 'text-secondary')}>{label}</span>
     </button>
   )
@@ -48,13 +48,13 @@ function ShapeTile({ active }: { active: boolean }) {
   const meta = SHAPE_META[last] ?? SHAPE_META.rectangle
   const ui = () => useUIStore.getState()
   return (
-    <div {...helpAttr('shape')} className={cx('min-w-0 h-[46px] flex rounded-md border overflow-hidden transition-colors',
+    <div {...helpAttr('shape')} className={cx('min-w-0 flex rounded-md border overflow-hidden transition-colors',
       active ? 'border-tint-select-fg bg-hover' : 'border-default bg-app hover:border-strong')}>
       <button type="button" aria-pressed={active}
         title={withShortcut(`${meta.label} — draw another; the strip beside it picks a different shape or part`, 'shapes')}
         onClick={() => ui().pickTool(ui().activeTool === last ? 'select' : last)}
-        className="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 px-0.5 hover:bg-hover">
-        <span className="flex [&_svg]:size-[18px]" style={{ color: PATH_COLOR }}>{meta.icon}</span>
+        className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 hover:bg-hover">
+        <span className="flex [&_svg]:size-8" style={{ color: PATH_COLOR }}>{meta.icon}</span>
         <span className={cx('text-label leading-none truncate max-w-full', active ? 'text-primary font-semibold' : 'text-secondary')}>{meta.label}</span>
       </button>
       <button type="button" title="Pick a different shape or part" aria-label="Pick a different shape or part"
@@ -70,7 +70,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="px-3 pt-2 pb-0.5">
       <h3 className="text-section uppercase text-tertiary mb-1">{title}</h3>
-      <div className="grid grid-cols-4 gap-1">{children}</div>
+      <div className="grid grid-cols-3 gap-1">{children}</div>
     </section>
   )
 }
@@ -93,7 +93,7 @@ export default function ToolPanel() {
   const shapeTool = !DRAWING.has(activeTool)
   const entryTile = (e: Entry, Icon: IconComponent, color: string | undefined, open: (id: string) => void) => {
     const reason = unfitReason(e.id, sel, paths)
-    return <Tile key={e.id} label={e.id === 'doublesided' ? '2-Sided' : e.tile ?? e.label} Icon={Icon} color={color}
+    return <Tile key={e.id} label={e.tile ?? e.label} Icon={Icon} color={color}
       title={reason ? `${e.label}: ${reason}` : `${e.label}: ${e.desc}`} help={e.help} onClick={() => open(e.id)} />
   }
 

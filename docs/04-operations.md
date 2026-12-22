@@ -166,8 +166,7 @@ decision, so it edits as one.
 ### The program
 
 The **Program** sits in Design's right-hand panel, under **Objects**; each folds by its
-header. While it is open, the canvas shows the toolpath filters along the top and the cut
-order along the bottom. One row per operation, **in the order the machine runs them**, which is the order they are
+header. While it is open, the canvas shows the toolpath filters along the top. One row per operation, **in the order the machine runs them**, which is the order they are
 written to G-code — with how long each one takes and its share of the whole job, and a
 faint bar under the row the width of that share, so the long ones stand out down the list.
 This is the list to check before exporting.

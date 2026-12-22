@@ -26,7 +26,8 @@ import { helpAttr } from '../help/helpTopics'
 
 // Objects that are not one path of their own — a job, a nest, a clock, a chain of
 // constraints — keep a row: their chip's click and × as on the strip they replace.
-const EXTRA = /^(job:|nest:|clock:|chain:)/
+// (A clock's parts are one folder in the list itself, with the designer behind its pencil.)
+const EXTRA = /^(job:|nest:|chain:)/
 
 function ExtraRow({ chip }: { chip: ObjectChip }) {
   const del = chipDeleter(chip)

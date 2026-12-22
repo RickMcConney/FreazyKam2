@@ -246,7 +246,8 @@ export default function TopBar() {
         <Units />
         <McpButton onClick={() => setMcpOpen(true)} />
         <IconButton label={darkMode ? 'Light theme' : 'Dark theme'} {...helpAttr('theme')} size={28} onClick={toggleDarkMode}>
-          {darkMode ? <Moon size={16} /> : <Sun size={16} />}
+          {/* What a click switches TO, as the label says: the sun in the dark theme, the moon in the light. */}
+          {darkMode ? <Sun size={16} /> : <Moon size={16} />}
         </IconButton>
         {/* Help mode: the next click on any control opens its help page (help/HelpMode.tsx).
             The mode's own control, so it gets through while the mode is on — and turns it off. */}

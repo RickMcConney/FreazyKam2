@@ -861,7 +861,7 @@ useNudge(gesture)
       {inSimulate && <SimulationPlayer />}
 
       {inDesign && <CanvasControls />}
-      {inDesign && <CanvasBottomBars cutOrder={programShown} />}
+      {inDesign && <CanvasBottomBars />}
       {programShown && <ToolpathFilters />}
       <ZoomControls zoomBy={zoomBy} fitToWorkpiece={fitToWorkpiece} zoomToActualSize={zoomToActualSize} realPx={realPx} />
     </div>

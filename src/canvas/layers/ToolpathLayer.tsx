@@ -3,11 +3,10 @@ import { opColor } from '../../colors'
 import { Group, Shape } from 'react-konva'
 import type Konva from 'konva'
 import type { Viewport } from '../viewport'
-import { useToolpathStore, pathIdsOf, type MotionSegment, type AnyOperation } from '../../store/toolpathStore'
+import { useToolpathStore, type MotionSegment, type AnyOperation } from '../../store/toolpathStore'
 import { usePostProcessorStore, linksAsRapids } from '../../store/postProcessorStore'
 import { useToolStore, type Tool } from '../../store/toolStore'
-import { useUIStore, type ToolpathView } from '../../store/uiStore'
-import { usePathsStore } from '../../store/pathsStore'
+import { useUIStore } from '../../store/uiStore'
 import { useProgramShown } from '../../design/useProgramShown'
 import { arcAngles, maxCutRadiusMM } from '../../cam/geom'
 import { makeBatch, groupInto, runBox, strokeBatches, drawFrame, nativeCtx, type Box, type BatchItem, type StrokeBatch } from '../batchDraw'
@@ -306,15 +305,6 @@ function drawStartLabel(c: CanvasRenderingContext2D, [x, y]: [number, number], p
   c.restore()
 }
 
-/** The operations outside the Toolpaths filter's scope, drawn faint. */
-function faintOps(operations: AnyOperation[], view: ToolpathView, focusId: string | null): Set<string> | null {
-  if (view.scope === 'all') return null
-  const focus = operations.find((o) => o.id === focusId)
-  if (!focus) return null
-  const keep = (o: AnyOperation) => view.scope === 'tool' ? o.toolId === focus.toolId : o.id === focus.id
-  return new Set(operations.filter((o) => !keep(o)).map((o) => o.id))
-}
-
 const MARKER_PX = 3.5
 // A start marker is 3.5 px up close but never more than this across the stock, so zoomed
 // out it shrinks with the parts: a fixed screen size on a nest of thousands of toolpaths
@@ -366,19 +356,11 @@ export const ToolpathLayer = memo(function ToolpathLayer(_props: Props) {
   // converted inside the draw, so a pan or zoom only repaints.
   // The scene function is the same object until the toolpaths change — a new one would
   // make Konva redraw the layer on every stage re-render (the cursor readout is enough).
-  // The toolpath filter bar, there while Design's Program is open. Its focus is the operation
-  // being edited, else the first one whose paths are all selected (a click on its Program row
-  // selects them).
+  // The toolpath filter bar's layers (rapids, tool width, direction), there while Design's
+  // Program is open.
   const inToolpaths = useProgramShown()
   const view = useUIStore((s) => s.tpView)
   const editOpId = useUIStore((s) => s.editOpId)
-  const selectedIds = usePathsStore((s) => s.selectedIds)
-  const focusId = useMemo(() => {
-    if (!inToolpaths || view.scope === 'all') return null
-    if (editOpId) return editOpId
-    const sel = new Set(selectedIds)
-    return operations.find((o) => { const ids = pathIdsOf(o); return ids.length > 0 && ids.every((id) => sel.has(id)) })?.id ?? null
-  }, [inToolpaths, view.scope, editOpId, selectedIds, operations])
 
   // Where the operation being edited starts cutting, labelled while the Program is open.
   const start = useMemo(() => {
@@ -389,7 +371,7 @@ export const ToolpathLayer = memo(function ToolpathLayer(_props: Props) {
 
   const sceneFunc = useMemo(() => {
     const opts: BuildOpts = inToolpaths
-      ? { faint: faintOps(operations, view, focusId), rapids: view.rapids, width: view.width, direction: view.direction }
+      ? { faint: null, rapids: view.rapids, width: view.width, direction: view.direction }
       : PLAIN
     const drawn = build(operations, tools, rapidLinks, opts)
     return (ctx: Konva.Context, shape: Konva.Shape) => {
@@ -402,7 +384,7 @@ export const ToolpathLayer = memo(function ToolpathLayer(_props: Props) {
       drawDots(c, drawn.starts, ppu, view, true)
       if (start) drawStartLabel(c, start, ppu)
     }
-  }, [operations, tools, rapidLinks, inToolpaths, view, focusId, start])
+  }, [operations, tools, rapidLinks, inToolpaths, view, start])
 
   return (
     <Group name="toolpaths" listening={false}>

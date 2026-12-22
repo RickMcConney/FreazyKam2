@@ -17,7 +17,6 @@ import { Menu, cx } from '../ui'
 import { RULER_H, RULER_W } from '../canvas/types'
 import { PATH_TOOL_LIST, unfitReason } from './AddToolpaths'
 import { PATH_TOOL_ICONS } from '../icons/registry'
-import { CutOrderBar } from './ToolpathsBars'
 
 /** A floating bar: raised, bordered, a soft shadow so it reads above the drawing. */
 export const floatCls = 'flex items-center gap-0.5 p-[3px] rounded-lg bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.35)]'
@@ -141,13 +140,11 @@ export function SelectionBar() {
   )
 }
 
-/** The bottom of the canvas: the selection bar, centred, and under it the cut order while
- *  the Program is open. One column, so the two never sit on top of each other. */
-export function CanvasBottomBars({ cutOrder = false }: { cutOrder?: boolean }) {
+/** The bottom of the canvas: the selection bar, centred. (The cut order is the Program's.) */
+export function CanvasBottomBars() {
   return (
     <div className="absolute inset-x-2 bottom-4 z-10 flex flex-col items-center gap-2.5 pointer-events-none">
       <SelectionBar />
-      {cutOrder && <CutOrderBar />}
     </div>
   )
 }

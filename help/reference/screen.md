@@ -6,7 +6,7 @@
 |---|---|---|
 | **Top bar** | Top | File and Workshop menus, the project name, the three steps, Undo, Redo, **Search** (Ctrl+K), mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
 | **Tool panel** | Left | Every tool as a tile: **Setup** (Stock, Job, Machine), drawing, toolpaths, hold-down and path tools. A tool with settings opens them in the panel's place, with the way back in its header; the selection's **Properties** sit under the tiles |
-| **Canvas** | Middle | Your drawing and toolpaths; a right click opens a menu for the part under the pointer or for the canvas (rows in Objects and Program have one too); with the **Program** open, the toolpath filters along the top and the cut order along the bottom |
+| **Canvas** | Middle | Your drawing and toolpaths; a right click opens a menu for the part under the pointer or for the canvas (rows in Objects and Program have one too); with the **Program** open, the toolpath filters along the top |
 | **Right panel** | Right | **Objects** and the **Program**, each folding by its header |
 | **Status bar** | Very bottom | Mode, cursor position, grid, machine |
 
