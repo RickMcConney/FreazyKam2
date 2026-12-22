@@ -4,7 +4,7 @@
 // block with its axes, the origin on it, the zero on its side) beside the numbers. Opened from
 // File › Project settings…, from the stock's label on the canvas (canvas/StockLabel), from the
 // stock at the head of the tool list and from the command palette (design/openProjectSettings).
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useProjectStore } from '../store/projectStore'
 import { useUIStore, openForm } from '../store/uiStore'
@@ -290,14 +290,20 @@ function ZeroPicture() {
 const KIND_LABELS = { wood: 'Wood', plastic: 'Plastic', metal: 'Metal' } as const
 
 /** Every material in the library as a tile, by kind, softest first: its colour, its name
- *  and the hardness Auto Feeds works from. */
+ *  and the hardness Auto Feeds works from. The list does not set the card's height: the Job
+ *  card beside it does, and a long library scrolls inside, the chosen one brought into view. */
 function MaterialPicker() {
   const lib = useMaterialLibrary()
   const material = useWorkpieceStore((s) => s.material)
   const setMaterial = useWorkpieceStore((s) => s.setMaterial)
   const groups = useMemo(() => materialGroups(lib).filter((g) => g.materials.length > 0), [lib])
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    list.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [])
   return (
-    <div role="radiogroup" aria-label="Material" className="flex flex-col gap-3">
+    <div className="relative flex-1 min-h-[220px]">
+    <div ref={list} role="radiogroup" aria-label="Material" className="absolute inset-0 overflow-y-auto pr-1 flex flex-col gap-3">
       {groups.map((g) => (
         <div key={g.kind} className="flex flex-col gap-1.5">
           <span className="text-section uppercase text-tertiary">{KIND_LABELS[g.kind]}</span>
@@ -306,6 +312,7 @@ function MaterialPicker() {
           </div>
         </div>
       ))}
+    </div>
     </div>
   )
 }
