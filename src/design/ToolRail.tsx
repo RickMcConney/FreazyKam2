@@ -126,7 +126,7 @@ function useGroups(): { top: Row[]; groups: Group[] } {
   }
 
   const groups: Group[] = [
-    { key: 'draw', label: 'Draw', Icon: RAIL_ICONS.draw, color: PATH, rows: [
+    { key: 'draw', label: 'Draw', Icon: RAIL_ICONS.drawgroup, color: PATH, rows: [
       tool('pen', 'Pen', 'Pen — click to add points, drag for curves', 'pen', PATH),
       tool('text', 'Text', 'Text', 'text', PATH),
       shape,
@@ -158,7 +158,7 @@ function useGroups(): { top: Row[]; groups: Group[] } {
 
 const MODES: { value: RailMode; label: string; title: string; Icon: IconComponent }[] = [
   { value: 'draw', label: 'Draw', title: 'Drawing tools: pen, text, shapes and parts, modify', Icon: RAIL_ICONS.draw },
-  { value: 'cam', label: 'CAM', title: 'Cutting tools: toolpaths, hold-down, job. Locks dragging, so parts stay put', Icon: RAIL_ICONS.toolpath },
+  { value: 'cam', label: 'CAM', title: 'Cutting tools: toolpaths, hold-down, job. Locks dragging, so parts stay put', Icon: RAIL_ICONS.cam },
 ]
 
 export default function ToolRail() {

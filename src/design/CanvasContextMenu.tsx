@@ -17,7 +17,7 @@ import { pastePathsFromText } from '../io/pathClipboard'
 import { pathVisual } from '../panels/TimelinePanel'
 import { shortcutLabel } from '../shortcuts'
 import { holdMenuItems } from './selectionHold'
-import { HOLD_DOWN_ICONS } from '../icons/registry'
+import { RAIL_ICONS } from '../icons/registry'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 const mod = (k: string) => (isMac ? `⌘${k}` : `Ctrl+${k}`)
@@ -97,7 +97,7 @@ export function selectionItems(extra: MenuItem[] = []): MenuItem[] {
   ]
 }
 
-const HoldIcon = HOLD_DOWN_ICONS.tabs
+const HoldIcon = RAIL_ICONS.holddown
 
 export function canvasItems(): MenuItem[] {
   const ui = useUIStore.getState()

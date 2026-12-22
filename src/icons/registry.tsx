@@ -8,8 +8,8 @@
 //   OP_ICONS  — the full Lucide icon, for menus where a glyph alone would not say enough.
 import type { ComponentType, CSSProperties } from 'react'
 import {
-  Box, Circle, CircleDot, Columns3, CopyPlus, DraftingCompass, Fence, FileCode, FlipHorizontal2, Image as ImageIcon,
-  Layers, LayoutGrid, Link2, PenTool, RefreshCw, Route, Ruler, Spline,
+  Anchor, Box, Circle, CircleDot, Columns3, CopyPlus, DraftingCompass, Drill, Fence, FileCode, FlipHorizontal2, Image as ImageIcon,
+  Layers, LayoutGrid, Link2, PenTool, RefreshCw, Route, Ruler, Shapes, Spline,
   SquaresUnite, Star, Target, Type, Import, SquareSquare, Blocks, VectorSquare, PencilSparkles,
 } from 'lucide-react'
 import { TabsIcon, AlongPathIcon, FlutingIcon, WeldIcon } from '../panels/pathToolIcons'
@@ -48,9 +48,10 @@ export const HOLD_DOWN_ICONS: Record<string, IconComponent> = {
 
 /** The drawing tools on the tool rail. */
 export const RAIL_ICONS = {
-  // `draw`: the drawing half and its group, as the Design step has it; the pen is the Pen tool's alone.
-  draw: DraftingCompass, pen: PenTool, text: Type,
-  measure: Ruler, constrain: Link2, import: Import, toolpath: Route, pathtools: Spline, holddown: TabsIcon,
+  // The two halves (draw, cam), the groups (drawgroup, pathtools, toolpath, holddown) and the
+  // tools each have an icon of their own: folded, they stand in one column.
+  draw: DraftingCompass, cam: Drill, drawgroup: Shapes, pen: PenTool, text: Type,
+  measure: Ruler, constrain: Link2, import: Import, toolpath: Route, pathtools: Spline, holddown: Anchor,
 } satisfies Record<string, IconComponent>
 
 type Glyph = 'ring' | 'ring-dashed' | 'block' | 'dot' | 'triangle' | 'triangle-outline' | 'square' | 'star' | 'hexagon' | 'diamond' | 'diamond-outline' | 'bar' | 'half' | 'columns'
