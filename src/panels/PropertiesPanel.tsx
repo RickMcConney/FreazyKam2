@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Dices, Eye, EyeOff, Link2, Lock, LockOpen, MousePointer2, PencilSparkles, Trash2, Unlink } from 'lucide-react'
+import { Copy, Dices, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Group, Link2, Lock, LockOpen, MousePointer2, PencilSparkles, RotateCw, Scaling, Split, SquareDot, Trash2, Ungroup, Unlink } from 'lucide-react'
 import { linkedOriginalOf, linkHighlights, unlinked } from '../tools/duplicateFollow'
 import { ICON } from '../theme'
 import { usePathsStore, bakePathsStep, bakePathsSteps, useSelectedPaths, outerGroupOf, transformObjects, type ImportedPath } from '../store/pathsStore'
@@ -26,7 +26,7 @@ import { trackDims, BRIO } from '../shapes/trackGenerator'
 import { BOARD_EDGE_LABEL, BOARD_HANDLE_LABELS, BOARD_HANDLE_HAS_INSET, BOARD_HANDLE_DEFAULTS } from '../shapes/cuttingBoardGenerator'
 import { NumericInput } from '../components/NumericInput'
 import { LengthField } from '../components/LengthField'
-import { UnitLabel, SliderValue } from '../components/UnitColumn'
+import { SliderValue } from '../components/UnitColumn'
 import FontSelect from '../components/FontSelect'
 import ConstraintsSectionBase from './ConstraintsSection'
 
@@ -36,15 +36,25 @@ const ConstraintsSection = memo(ConstraintsSectionBase)
 
 const fieldCls = 'flex-1 bg-raised border border-strong rounded px-1.5 py-0.5 text-body text-primary font-mono w-0 focus:outline-none focus:border-tint-select-fg'
 const labelCls = 'text-secondary text-label w-5 flex-shrink-0'
-// For a label spelled out in full (Rotate, Scale) rather than a letter or two.
-const wideLabelCls = 'text-secondary text-label flex-shrink-0'
 
-function ReadField({ label, value, units, wide }: { label: string; value: string; units?: string; wide?: boolean }) {
+// A FIELD IS ONE BOX: its label at the left inside it, then the value, then the unit, and no
+// stepper arrows (the arrow keys still step it). Two fit side by side with room to read the
+// number, where a label, a box, two arrows and a unit column outside it did not. The rows a
+// shape's own editor builds by hand (selects, sliders) keep fieldCls and labelCls above.
+const boxCls = 'flex items-center gap-1 h-7 min-w-0 px-1.5 rounded bg-raised border border-strong focus-within:border-tint-select-fg'
+const boxLabelCls = 'flex items-center flex-shrink-0 min-w-[1.125rem] text-label text-tertiary select-none'
+const boxValueCls = 'flex-1 min-w-0 w-0 text-body text-primary font-mono tabular-nums bg-transparent outline-none'
+const boxUnitCls = 'flex-shrink-0 text-label text-tertiary select-none'
+
+/** An icon as a field's label, its name kept for a screen reader and in the tooltip. */
+const iconLabel = (Icon: typeof RotateCw, name: string) => <><Icon size={ICON.xs} aria-hidden /><span className="sr-only">{name}</span></>
+
+function ReadField({ label, value, units, title }: { label: React.ReactNode; value: string; units?: string; title?: string }) {
   return (
-    <div className="flex items-center gap-1.5">
-      <span className={wide ? wideLabelCls : labelCls}>{label}</span>
-      <span className={fieldCls + ' tabular-nums'}>{value}</span>
-      <UnitLabel>{units}</UnitLabel>
+    <div className={boxCls} title={title}>
+      <span className={boxLabelCls}>{label}</span>
+      <span className={boxValueCls}>{value}</span>
+      {units && <span className={boxUnitCls}>{units}</span>}
     </div>
   )
 }
@@ -57,7 +67,7 @@ function EditField({
   min = 0.001,
   integer,
 }: {
-  label: string
+  label: React.ReactNode
   valueMM: number
   units: string
   onChange: (mm: number) => void
@@ -65,18 +75,18 @@ function EditField({
   integer?: boolean
 }) {
   return (
-    <div className="flex items-center gap-1.5">
-      <span className={labelCls}>{label}</span>
+    <label className={boxCls}>
+      <span className={boxLabelCls}>{label}</span>
       <LengthField valueMM={valueMM} units={units as Units} onChangeMM={onChange} minMM={min} integer={integer}
-        unitCol className={fieldCls} />
-    </div>
+        steppers={false} className={boxValueCls} />
+    </label>
   )
 }
 
 // Unitless numeric field (scale/skew ratios, angles) — bypasses EditField's
 // mm/inch conversion since these values aren't lengths.
 function RawField({ label, value, onChange, suffix, step = 0.01, min, max }: {
-  label: string
+  label: React.ReactNode
   value: number
   onChange: (v: number) => void
   suffix?: string
@@ -85,10 +95,10 @@ function RawField({ label, value, onChange, suffix, step = 0.01, min, max }: {
   max?: number
 }) {
   return (
-    <div className="flex items-center gap-1.5">
-      <span className={labelCls}>{label}</span>
-      <NumericInput value={value} min={min} max={max} step={step} unit={suffix} unitCol onChange={onChange} className={fieldCls} />
-    </div>
+    <label className={boxCls}>
+      <span className={boxLabelCls}>{label}</span>
+      <NumericInput value={value} min={min} max={max} step={step} unit={suffix} steppers={false} onChange={onChange} className={boxValueCls} />
+    </label>
   )
 }
 
@@ -115,12 +125,17 @@ function RawField({ label, value, onChange, suffix, step = 0.01, min, max }: {
 // from nothing.
 function SectionLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between mt-4 mb-2 first:mt-1">
+    <div className="flex items-center justify-between mt-3 mb-1.5 first:mt-1">
       <p className="text-[11px] font-medium text-tertiary uppercase tracking-wider">{children}</p>
       {action}
     </div>
   )
 }
+
+/** A small icon button, as in the row under the fields; lit when it is a toggle that is on. */
+const iconBtnCls = 'flex items-center justify-center w-7 h-7 rounded text-icon hover:text-primary hover:bg-hover transition-colors'
+const toggleCls = (on: boolean) => ['flex items-center justify-center w-6 h-6 rounded transition-colors',
+  on ? 'bg-tint-select-bg text-tint-select-fg' : 'text-tertiary hover:text-primary hover:bg-hover'].join(' ')
 
 /** Keep W and H in proportion (uiStore aspectLocked): a typed width sets the height to match,
  *  and a handle drag scales both — what Shift does on a corner, held down. */
@@ -129,9 +144,8 @@ function RatioLock() {
   return (
     <button type="button" onClick={() => useUIStore.getState().toggleAspectLock()} aria-pressed={on}
       title={on ? 'Width and height keep their ratio — click to size them apart' : 'Keep the ratio of width and height (Shift on a corner handle does it for one drag)'}
-      className={['inline-flex items-center gap-1 h-6 px-1.5 rounded text-[11px]',
-        on ? 'bg-tint-select-bg text-tint-select-fg' : 'text-tertiary hover:text-primary hover:bg-hover'].join(' ')}>
-      {on ? <Lock size={12} /> : <LockOpen size={12} />} Ratio
+      aria-label="Keep ratio" className={toggleCls(on)}>
+      {on ? <Lock size={ICON.sm} /> : <LockOpen size={ICON.sm} />}
     </button>
   )
 }
@@ -152,9 +166,9 @@ const keepRatio = (typed: number, was: number, other: number) =>
 // 0 for it and the field behaves exactly as it always did.
 function RotationField({ liveAngle, baseAngle, onApply }: { liveAngle: number | null; baseAngle: number; onApply: (deg: number) => void }) {
   if (liveAngle !== null) {
-    return <ReadField label="Rotate" wide value={(baseAngle + liveAngle).toFixed(1)} units="°" />
+    return <ReadField label={iconLabel(RotateCw, 'Rotate')} title="Rotate" value={(baseAngle + liveAngle).toFixed(1)} units="°" />
   }
-  return <CommitField label="Rotate" unit="°" value={baseAngle} step={1} onCommit={(v) => onApply(v - baseAngle)} />
+  return <CommitField label={iconLabel(RotateCw, 'Rotate')} unit="°" value={baseAngle} step={1} title="Rotate" onCommit={(v) => onApply(v - baseAngle)} />
 }
 
 // A field that acts only on Enter or blur, never per keystroke — for a value
@@ -163,7 +177,7 @@ function RotationField({ liveAngle, baseAngle, onApply }: { liveAngle: number | 
 // first, and a shape clamped at 1% does not come back). `onCommit` gets the
 // typed value only when it differs from `value`.
 function CommitField({ label, unit, value, step, min, title, onCommit }: {
-  label: string
+  label: React.ReactNode
   unit: string
   value: number
   step: number
@@ -205,8 +219,8 @@ function CommitField({ label, unit, value, step, min, title, onCommit }: {
   }
 
   return (
-    <div className="flex items-center gap-1.5" title={title}>
-      <span className={wideLabelCls}>{label}</span>
+    <label className={boxCls} title={title}>
+      <span className={boxLabelCls}>{label}</span>
       <input
         type="text"
         inputMode="decimal"
@@ -222,11 +236,11 @@ function CommitField({ label, unit, value, step, min, title, onCommit }: {
           if (e.key === 'ArrowUp') { e.preventDefault(); setText(String((parseNumeric(e.currentTarget.value) ?? 0) + step)) }
           if (e.key === 'ArrowDown') { e.preventDefault(); setText(String((parseNumeric(e.currentTarget.value) ?? 0) - step)) }
         }}
-        className={fieldCls}
+        className={boxValueCls}
         title={NUMERIC_HINT}
       />
-      <UnitLabel>{unit}</UnitLabel>
-    </div>
+      <span className={boxUnitCls}>{unit}</span>
+    </label>
   )
 }
 
@@ -1212,28 +1226,29 @@ export default function PropertiesPanel() {
   // Reads the PATH, not its shapeParams: it has to survive a gesture that leaves
   // the parameters describing an untransformed definition, and it also lets an
   // imported outline with no parameters at all carry the setting. It is rendered
-  // ONCE now, at the end of the one panel body — there used to be a second copy
+  // ONCE, as a toggle beside the ratio lock — there used to be a second copy
   // in the transform-recipe editor, because that editor replaced this whole body
   // and a setting whose subject is what the NEXT resize does is useless if it
   // vanishes the moment you resize. With that editor gone, so is the second copy.
   //
-  // Over the whole selection: ticked when they ALL are, and toggling sets them
+  // Over the whole selection: on when they ALL are, and toggling sets them
   // all, which matches how the resize itself treats a group.
-  const fromCentreRow = selectedPaths.length > 0 ? (
-    <label
-      className="col-span-2 flex items-center gap-1.5 cursor-pointer pt-1"
-      title="Resize about the middle instead of holding the opposite corner still"
-    >
-      <input
-        type="checkbox"
-        className="accent-tint-select-fg w-3.5 h-3.5"
-        checked={selectedPaths.every((p) => p.fromCenter)}
-        onChange={(e) => usePathsStore.getState().batchUpdatePaths(
-          selectedPaths.map((p) => ({ id: p.id, d: p.d, fromCenter: e.target.checked })))}
-      />
-      <span className="text-label text-tertiary">Resize from centre</span>
-    </label>
-  ) : null
+  const fromCentre = selectedPaths.length > 0 && selectedPaths.every((p) => p.fromCenter)
+  // Beside the ratio lock, by the W and H whose resize both of them shape.
+  const resizeToggles = (
+    <div className="flex items-center gap-0.5">
+      {selectedPaths.length > 0 && (
+        <button type="button" aria-pressed={fromCentre} aria-label="Resize from centre"
+          title={fromCentre ? 'Resizes about the middle — click to hold the opposite corner still' : 'Resize about the middle instead of holding the opposite corner still'}
+          onClick={() => usePathsStore.getState().batchUpdatePaths(
+            selectedPaths.map((p) => ({ id: p.id, d: p.d, fromCenter: !fromCentre })))}
+          className={toggleCls(fromCentre)}>
+          <SquareDot size={ICON.sm} />
+        </button>
+      )}
+      <RatioLock />
+    </div>
+  )
 
   return (
     // GROWS DOWNWARD, and that is the whole of these three classes.
@@ -1278,7 +1293,7 @@ export default function PropertiesPanel() {
         <>
           {/* The ratio lock sits by the W and H it keeps: here when the shape states its size,
               under Transform otherwise. */}
-          <SectionLabel action={'w' in liveShapeParams && 'h' in liveShapeParams ? <RatioLock /> : undefined}>Shape</SectionLabel>
+          <SectionLabel action={'w' in liveShapeParams && 'h' in liveShapeParams ? resizeToggles : undefined}>Shape</SectionLabel>
           <div className="grid grid-cols-2 gap-1.5">
             <ShapeParamsEditor id={singleShape.id} params={liveShapeParams} units={units} fromCenter={singleShape.fromCenter} />
           </div>
@@ -1311,7 +1326,7 @@ export default function PropertiesPanel() {
         })()
         return (
           <>
-            {(params || !statesSize) && <SectionLabel action={!statesSize ? <RatioLock /> : undefined}>Transform</SectionLabel>}
+            {(params || !statesSize) && <SectionLabel action={!statesSize ? resizeToggles : undefined}>Transform</SectionLabel>}
             <div className="grid grid-cols-2 gap-1.5 space-y-0">
               {live ? (<>
                 <ReadField label="CX" value={fmt(posX - orgWorld.x)} units="mm" />
@@ -1336,8 +1351,8 @@ export default function PropertiesPanel() {
               {/* Hidden for a mechanism whose size its parameters set — the
                   canvas gives those no resize handles either (SCALE_LOCKED_SHAPES). */}
               {!selectedPaths.some((p) => isScaleLocked(p.shapeParams)) && (live
-                ? <ReadField label="Scale" wide value={liveScalePct === null ? '—' : String(+liveScalePct.toFixed(2))} units="%" />
-                : <CommitField label="Scale" unit="%" value={scalePct ?? 100} step={5} min={0.01}
+                ? <ReadField label={iconLabel(Scaling, 'Scale')} title="Scale" value={liveScalePct === null ? '—' : String(+liveScalePct.toFixed(2))} units="%" />
+                : <CommitField label={iconLabel(Scaling, 'Scale')} unit="%" value={scalePct ?? 100} step={5} min={0.01}
                     title="Scale X and Y together, as a percent of the original size — type 100 to put it back"
                     onCommit={applyScalePct} />)}
               {objects.length > 1 && !selectedPaths.some((p) => isScaleLocked(p.shapeParams)) && (
@@ -1355,106 +1370,45 @@ export default function PropertiesPanel() {
         )
       })()}
 
-      <div className="mt-1.5 flex gap-1.5">
-        <button
-          onClick={() => applyMirror('x')}
-          title="Mirror horizontally (flip left/right)"
-          className="flex-1 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
-        >
-          <span className="inline-block">↔</span> Mirror X
-        </button>
-        <button
-          onClick={() => applyMirror('y')}
-          title="Mirror vertically (flip up/down)"
-          className="flex-1 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
-        >
-          <span className="inline-block rotate-90">↔</span> Mirror Y
-        </button>
-      </div>
-
-      {/* Hide and Delete for what is selected — the same as the eye and the bin on its row
-          in the Paths list, which a tablet cannot hover to reveal and the Objects strip's
-          chips are too small to carry. Delete is the Delete key's (`deleteSelected`). */}
+      {/* ONE ROW OF SMALL BUTTONS for what is done TO the selection: mirror it, group or
+          split it, trace a picture, then hide and delete at the end. The names are in the
+          tooltips; a row of labelled buttons two by two took more height than the fields.
+          Hide and Delete are the same as the eye and the bin on its row in the Objects list,
+          which a tablet cannot hover to reveal. Delete is the Delete key's (`deleteSelected`).
+          Group ties the selection so it clicks, drags and deletes as one thing; Ungroup
+          dissolves the groups it touches (click a member of a selected group again on the
+          canvas, or use the Objects list, to reach a single member). */}
       {(() => {
+        const st = () => usePathsStore.getState()
         const ids = selectedPaths.map((p) => p.id)
         const allVisible = selectedPaths.every((p) => p.visible)
-        return (
-          <div className="mt-1.5 flex gap-1.5">
-            <button
-              onClick={() => usePathsStore.getState().setPathsVisible(ids, !allVisible)}
-              title={allVisible ? 'Hide on the canvas (the path is kept)' : 'Show on the canvas again'}
-              className="flex-1 flex items-center justify-center gap-1.5 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
-            >
-              {allVisible ? <><EyeOff size={ICON.sm} /> Hide</> : <><Eye size={ICON.sm} /> Show</>}
-            </button>
-            <button
-              onClick={() => usePathsStore.getState().deleteSelected()}
-              title={ids.length > 1 ? `Delete the ${ids.length} selected paths` : 'Delete this path'}
-              className="flex-1 flex items-center justify-center gap-1.5 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-danger hover:border-red-500"
-            >
-              <Trash2 size={ICON.sm} /> Delete
-            </button>
-          </div>
-        )
-      })()}
-
-      {/* Group / Ungroup — tie the selection together so it clicks, drags and
-          deletes as one thing, or dissolve the groups it touches. Click a member of
-          the selected group again on the canvas (or use the paths list) to reach a single member. */}
-      {(() => {
         const gid0 = outerGroupOf(selectedPaths[0])
         const isWholeGroup = !!gid0 && selectedPaths.every((p) => outerGroupOf(p) === gid0)
-          && usePathsStore.getState().paths.filter((p) => outerGroupOf(p) === gid0).length === selectedPaths.length
+          && st().paths.filter((p) => outerGroupOf(p) === gid0).length === selectedPaths.length
         const canGroup = selectedPaths.length > 1 && !isWholeGroup
         const canUngroup = selectedPaths.some((p) => outerGroupOf(p))
-        if (!canGroup && !canUngroup) return null
+        const one = selectedPaths.length === 1 ? selectedPaths[0] : null
+        const parts = one ? splitCompoundPath(one.d) : []
+        const btn = (label: string, title: string, icon: React.ReactNode, onClick: () => void, danger?: boolean) => (
+          <button type="button" aria-label={label} title={title} onClick={onClick}
+            className={iconBtnCls + (danger ? ' hover:!text-danger' : '')}>{icon}</button>
+        )
+        // lucide names its flips by their axis line: FlipVertical2 is the left/right one.
         return (
-          <div className="mt-1.5 flex gap-1.5">
-            {canGroup && (
-              <button
-                onClick={() => usePathsStore.getState().groupSelected()}
-                title="Group the selected paths so they select and move as one"
-                className="flex-1 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
-              >
-                Group
-              </button>
-            )}
-            {canUngroup && (
-              <button
-                onClick={() => usePathsStore.getState().ungroupSelected()}
-                title="Break the group up into its separate paths"
-                className="flex-1 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
-              >
-                Ungroup
-              </button>
-            )}
+          <div className="mt-2 flex items-center gap-0.5 -mx-1">
+            {btn('Mirror X', 'Mirror horizontally (flip left/right)', <FlipVertical2 size={ICON.md} />, () => applyMirror('x'))}
+            {btn('Mirror Y', 'Mirror vertically (flip up/down)', <FlipHorizontal2 size={ICON.md} />, () => applyMirror('y'))}
+            {canGroup && btn('Group', 'Group the selected paths so they select and move as one', <Group size={ICON.md} />, () => st().groupSelected())}
+            {canUngroup && btn('Ungroup', 'Break the group up into its separate paths', <Ungroup size={ICON.md} />, () => st().ungroupSelected())}
+            {one && parts.length > 1 && btn('Split paths', `Split into its ${parts.length} separate outlines`, <Split size={ICON.md} />, () => st().splitPath(one.id, parts))}
+            {one?.imageSrc && btn('Trace image', 'Turn this picture into vector outlines you can cut', <PencilSparkles size={ICON.md} />, () => useUIStore.getState().setRequestMachineForm('trace'))}
+            <span className="flex-1" />
+            {btn(allVisible ? 'Hide' : 'Show', allVisible ? 'Hide on the canvas (the path is kept)' : 'Show on the canvas again',
+              allVisible ? <EyeOff size={ICON.md} /> : <Eye size={ICON.md} />, () => st().setPathsVisible(ids, !allVisible))}
+            {btn('Delete', ids.length > 1 ? `Delete the ${ids.length} selected paths` : 'Delete this path', <Trash2 size={ICON.md} />, () => st().deleteSelected(), true)}
           </div>
         )
       })()}
-
-      {selectedPaths.length === 1 && (() => {
-        const p = selectedPaths[0]
-        const isCompound = splitCompoundPath(p.d).length > 1
-        if (!isCompound) return null
-        return (
-          <button
-            onClick={() => usePathsStore.getState().splitPath(p.id, splitCompoundPath(p.d))}
-            className="mt-2 w-full text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
-          >
-            Split Paths
-          </button>
-        )
-      })()}
-
-      {selectedPaths.length === 1 && selectedPaths[0].imageSrc && (
-        <button
-          onClick={() => useUIStore.getState().setRequestMachineForm('trace')}
-          title="Turn this picture into vector outlines you can cut"
-          className="mt-2 w-full flex items-center justify-center gap-1.5 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary"
-        >
-          <PencilSparkles size={ICON.sm} /> Trace Image
-        </button>
-      )}
 
       {/* WHERE IT SITS RELATIVE TO SOMETHING ELSE, after where it sits outright.
           A constraint is the one thing on this panel whose subject is a PAIR of
@@ -1462,10 +1416,6 @@ export default function PropertiesPanel() {
           and this answers "and what is holding it there". */}
       <ConstraintsSection />
 
-      {/* Last, matching where the transform-recipe body puts it — a control that
-          jumped position when the panel swapped bodies read as a different
-          control. */}
-      {fromCentreRow && <div className="grid grid-cols-2">{fromCentreRow}</div>}
     </div>
   )
 }

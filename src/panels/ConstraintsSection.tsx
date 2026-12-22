@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { RotateCw, Trash2 } from 'lucide-react'
+import { Link2, RotateCw, Trash2 } from 'lucide-react'
 import { usePathsStore, useSelectedPathsInOrder, type ImportedPath } from '../store/pathsStore'
 import { useConstraintsStore } from '../store/constraintsStore'
 import {
@@ -38,7 +38,7 @@ import { NumericInput } from '../components/NumericInput'
 // it are all settled by the two clicks that made it — see `ConstraintRow`.
 
 const fieldCls = 'flex-1 bg-raised border border-strong rounded px-1.5 py-0.5 text-body text-primary font-mono w-0 focus:outline-none focus:border-tint-select-fg'
-const btnCls = 'flex-1 text-label py-1 rounded border transition-colors border-strong text-tertiary hover:text-secondary'
+const btnCls = 'inline-flex items-center gap-1 h-6 px-2 text-label rounded border transition-colors border-strong text-tertiary hover:text-secondary'
 
 /** The distinct bodies the selection covers, in the order they were clicked. */
 function selectedBodies(selected: ImportedPath[], paths: ImportedPath[]): { key: string; path: ImportedPath }[] {
@@ -297,18 +297,39 @@ export default function ConstraintsSection() {
   const mineBad = mine.filter((c) => badIds.has(c.id)).length
 
   return (
-    <div className="mt-4">
-      {/* The same small heading as Properties' Shape and Transform, whose section this is. */}
-      <p className="text-[11px] font-medium text-tertiary uppercase tracking-wider mb-2">Constraints</p>
+    <div className="mt-3">
+      {/* The same small heading as Properties' Shape and Transform, whose section this is,
+          with the way into the tool at its end, as the ratio lock sits by W and H.
 
-      {/* THE TOOL IS THE WAY IN. Building a constraint here meant picking two
+          THE TOOL IS THE WAY IN. Building a constraint here meant picking two
           shapes, then a mode, then two anchors from dropdowns, then typing —
           five steps, with the anchor chosen away from the geometry it described.
           The Constrain tool collapses that: click a point on one part, click a
-          point on another, type. This button and the C key are the way into it,
-          and the mode it will use is the one thing worth setting first. */}
-      <div className="flex gap-1.5 mb-1">
-        {constraining && <div className="flex flex-1 rounded border border-strong overflow-hidden">
+          point on another, type. This button and the C key are the way into it.
+          While the tool is on it says FINISHED rather than naming the state it is
+          in — a button labelled with what is currently happening reads as a status
+          line and gets clicked last, which is the opposite of what it is for. It
+          stays where it is in both states, as a control that moves reads as a
+          different control. */}
+      <div className="flex items-center justify-between mb-1.5">
+        <p className="text-[11px] font-medium text-tertiary uppercase tracking-wider">Constraints</p>
+        <button
+          className={btnCls + (constraining
+            ? ' !border-blue-500 !text-blue-600 dark:!text-blue-400 bg-inverse/10'
+            : '')}
+          title={constraining
+            ? 'Finish constraining and go back to the select tool — Escape does the same, or drops a half-made constraint first'
+            : 'Constrain (C): click a point on one part, then a point on another. Escape to stop.'}
+          onClick={() => setActiveTool(constraining ? 'select' : 'constrain')}
+        >
+          {constraining ? 'Finished' : <><Link2 size={12} /> Constrain</>}
+        </button>
+      </div>
+
+      {/* The mode new constraints use, the one thing worth setting first: only while
+          the tool is on. */}
+      {constraining && (
+        <div className="flex rounded border border-strong overflow-hidden mb-1">
           {(['xy', 'polar'] as const).map((m) => (
             <button
               key={m}
@@ -325,28 +346,8 @@ export default function ConstraintsSection() {
               {m === 'xy' ? 'X / Y' : 'Dist / ∠'}
             </button>
           ))}
-        </div>}
-        {/* RIGHTMOST IN BOTH STATES, because in one of them it is the way OUT:
-            while the tool is on this button ends the session, and the action
-            that finishes a job belongs at the end of the row (the same place
-            Generate sits on every machine form). It says FINISHED rather than
-            naming the state it is in — a button labelled with what is currently
-            happening reads as a status line and gets clicked last, which is the
-            opposite of what it is for. Left where it was it would also swap
-            sides as the tool turned on, and a control that moves reads as a
-            different control. */}
-        <button
-          className={btnCls + (constraining
-            ? ' !border-blue-500 !text-blue-600 dark:!text-blue-400 bg-inverse/10'
-            : '')}
-          title={constraining
-            ? 'Finish constraining and go back to the select tool — Escape does the same, or drops a half-made constraint first'
-            : 'Click a point on one part, then a point on another. Escape to stop.'}
-          onClick={() => setActiveTool(constraining ? 'select' : 'constrain')}
-        >
-          {constraining ? 'Finished' : 'Constrain (C)'}
-        </button>
-      </div>
+        </div>
+      )}
 
       {constraining && mine.length === 0 && (
         <p className="text-label text-tint-select-fg mb-1">

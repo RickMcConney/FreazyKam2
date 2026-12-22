@@ -39,12 +39,15 @@ interface NumericInputProps {
    *  regenerates every toolpath that depends on it, and typing '15' asked for a 3D Profile
    *  at 1 mm first. Then the value lands only on Enter, blur or a step. */
   live?: boolean
+  /** The up/down arrows beside the value (default on). Off for a compact field, where the
+   *  arrow keys still step it. */
+  steppers?: boolean
 }
 
 
 // Numeric input that holds local text state while focused so intermediate
 // states like "-", "3.", or "" don't reset to the last valid value on every keystroke.
-export function NumericInput({ id, value, min, max, step, integer, onChange, className, title, unit, unitCol, placeholder, isEmpty, onEmpty, live = true }: NumericInputProps) {
+export function NumericInput({ id, value, min, max, step, integer, onChange, className, title, unit, unitCol, placeholder, isEmpty, onEmpty, live = true, steppers = true }: NumericInputProps) {
   const [draft, setDraft] = useState<string | null>(null)
   const editing = draft !== null
   // What the box opened with, and whether this edit has published anything live: leaving
@@ -178,7 +181,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
         style={{ font: 'inherit', color: 'inherit', textAlign: 'inherit' }}
         className="w-full min-w-0 flex-1 bg-transparent border-0 p-0 m-0 outline-none"
       />
-      {step !== undefined && (
+      {step !== undefined && steppers && (
         // Not tab stops: tabbing through a form should visit each field once, not three
         // times. mousedown is swallowed so clicking a chevron never pulls focus out of the
         // input the user is editing.
