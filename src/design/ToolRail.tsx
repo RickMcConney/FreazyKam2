@@ -251,15 +251,15 @@ export default function ToolRail() {
       <nav aria-label="Tools"
         className={cx('flex-shrink-0 flex flex-col min-h-0 bg-panel border-r border-default overflow-hidden pt-1.5',
           collapsed ? 'w-[48px] items-center' : tiles ? 'w-[248px] px-1.5' : 'w-[184px] px-1.5')}>
-        {/* The list's title, Tiles / List, fold all and the fold of the whole list; under it
+        {/* Tiles / List, fold all and the fold of the whole list, without a title: the list
+            speaks for itself, and a title did not fit beside them in the narrow list. Under it
             the stock, then the Draw / CAM switch, then Select, Measure and Constrain: always in
             reach, as only the groups below scroll. 12 px between each: 11 px here and the 1 px
             round the head's Tiles / List switch make the 12 px the others have below them. */}
-        <div className={cx('flex items-center gap-1 flex-shrink-0 h-8 mb-[11px]', collapsed ? 'justify-center' : 'pl-2 pr-0.5')}>
-          {!collapsed && <span className="flex-1 min-w-0 truncate text-section uppercase text-tertiary">Tools</span>}
+        <div className={cx('flex items-center gap-1 flex-shrink-0 h-8 mb-[11px]', collapsed ? 'justify-center' : 'pr-0.5')}>
           {!collapsed && (
             <Segmented size="sm" value={tiles ? 'tiles' : 'list'} onChange={(v) => ui().setRailView(v)} title="Show the tools as"
-              className="[&>button]:px-1.5"
+              className="[&>button]:px-1.5 mr-auto"
               options={[
                 { value: 'tiles', label: '', icon: <LayoutGrid size={14} aria-label="Tiles" />, title: 'Tiles: three across' },
                 { value: 'list', label: '', icon: <List size={14} aria-label="List" />, title: 'List: a tool on each line' },
