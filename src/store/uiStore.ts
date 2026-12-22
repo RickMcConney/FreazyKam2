@@ -49,12 +49,14 @@ export const railModeOf = (group: string): RailMode => CAM_GROUPS.has(group) ? '
 const RAIL_GROUPS = ['draw', 'shapes', 'parts', 'pathtools', 'toolpaths', 'holddown', 'job']
 
 /** Switching the tool list's half. CAM turns the move lock on, so setting up the cuts does
- *  not shift a part by accident; back in Draw the lock is as it was before CAM. */
+ *  not shift a part by accident; back in Draw the lock is as it was before CAM. The right
+ *  panel follows to the list that half works on: the Program in CAM, the Objects in Draw.
+ *  Only on a switch: within a half, its tabs stay where they were put. */
 function railModeChange(s: Pick<UIState, 'railMode' | 'moveLocked' | 'moveLockedBeforeCam'>, railMode: RailMode): Partial<UIState> {
   if (railMode === s.railMode) return {}
   return railMode === 'cam'
-    ? { railMode, moveLockedBeforeCam: s.moveLocked, moveLocked: true }
-    : { railMode, moveLocked: s.moveLockedBeforeCam ?? s.moveLocked, moveLockedBeforeCam: null }
+    ? { railMode, moveLockedBeforeCam: s.moveLocked, moveLocked: true, projectTab: 'program' }
+    : { railMode, moveLocked: s.moveLockedBeforeCam ?? s.moveLocked, moveLockedBeforeCam: null, projectTab: 'objects' }
 }
 
 type ActiveTool = 'select' | 'drill' | 'pen' | 'constrain' | 'region' | 'measure' | 'stamp' | ShapeType

@@ -1,0 +1,36 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { useUIStore } from './uiStore'
+
+const ui = () => useUIStore.getState()
+
+describe('switching the tool list between Draw and CAM', () => {
+  beforeEach(() => useUIStore.setState({ railMode: 'draw', moveLocked: false, moveLockedBeforeCam: null, projectTab: 'objects' }))
+
+  it('locks dragging in CAM and puts the lock back as it was in Draw', () => {
+    ui().setRailMode('cam')
+    expect(ui().moveLocked).toBe(true)
+    ui().setRailMode('draw')
+    expect(ui().moveLocked).toBe(false)
+  })
+
+  it('shows the Program in CAM and the Objects in Draw', () => {
+    ui().setRailMode('cam')
+    expect(ui().projectTab).toBe('program')
+    ui().setRailMode('draw')
+    expect(ui().projectTab).toBe('objects')
+  })
+
+  it('leaves the tab alone when the half does not change', () => {
+    ui().setRailMode('cam')
+    ui().setProjectTab('objects')
+    ui().setRailMode('cam')
+    ui().showRailGroup('holddown')
+    expect(ui().projectTab).toBe('objects')
+  })
+
+  it('follows a group opened in the other half, as a shortcut does', () => {
+    ui().showRailGroup('toolpaths')
+    expect(ui().railMode).toBe('cam')
+    expect(ui().projectTab).toBe('program')
+  })
+})
