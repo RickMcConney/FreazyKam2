@@ -20,7 +20,7 @@ import { TOOLPATH_LIST, PATH_TOOL_LIST, HOLD_DOWN_LIST, JOB_LIST } from '../desi
 import { OP_ICONS, PATH_TOOL_ICONS, HOLD_DOWN_ICONS } from '../icons/registry'
 import { openHoldDown, type HoldDownForm } from '../design/openHoldDown'
 import { openOperation } from '../design/OpTags'
-import { openJob } from '../design/openJob'
+import { openJob, openStock } from '../design/openJob'
 import { goSimulate } from '../sim/startSimulation'
 import { triggerProjectSave } from '../io/fileSystem'
 import { openProjectFile, requestNewProject } from '../io/projectLoad'
@@ -51,7 +51,7 @@ function commands(): Item[] {
     { id: 'save', label: 'Save project', group: 'File', icon: I(Save), hint: shortcutLabel('save'), run: () => void triggerProjectSave() },
     { id: 'open', label: 'Open project…', group: 'File', icon: I(FolderOpen), hint: shortcutLabel('open'), run: () => void openProjectFile() },
     { id: 'new', label: 'New project', group: 'File', icon: I(FilePlus), hint: shortcutLabel('new'), run: () => requestNewProject() },
-    { id: 'stock', label: 'Stock', group: 'Setup', icon: I(Box), keywords: 'size material origin thickness', run: inDesign(() => useUIStore.getState().setSetupPanel('stock')) },
+    { id: 'stock', label: 'Stock', group: 'Setup', icon: I(Box), keywords: 'size material origin thickness', run: openStock },
     { id: 'job', label: 'Job', group: 'Setup', icon: I(ClipboardList), keywords: 'safe height auto feeds hold-down', run: inDesign(openJob) },
     { id: 'select', label: 'Select', group: 'Draw', icon: I(MousePointer2), hint: shortcutLabel('select'), run: tool('select') },
     { id: 'pen', label: 'Pen', group: 'Draw', icon: I(PenTool), hint: shortcutLabel('pen'), run: tool('pen') },

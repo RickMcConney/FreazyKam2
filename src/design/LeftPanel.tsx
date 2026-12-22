@@ -1,12 +1,13 @@
-// THE PROJECT PANEL of the Design step, right of the canvas (01 Design › LeftPanel, moved): the stock, the job,
-// the objects on it, the program those objects make, and whether it would pass preflight.
-// The stock and job cards open their panels, an object selects it, a program row opens its
-// operation in the inspector. The program is the whole of it (panels/ToolpathsPanel): drag to
-// reorder, hide, delete, group by tool, the order checks and the times; there is no separate
-// Toolpaths step any more. Objects and Program are two tabs, one list at a time.
+// THE PROJECT PANEL of the Design step, right of the canvas (01 Design › LeftPanel, moved):
+// the objects, the program those objects make, and whether it would pass preflight. An object
+// selects it, a program row opens its operation in the inspector. The program is the whole of
+// it (panels/ToolpathsPanel): drag to reorder, hide, delete, group by tool, the times; there
+// is no separate Toolpaths step any more. Objects and Program are two tabs, one list at a
+// time. The stock and the job are the project's settings, in the top bar's project menu
+// (components/ProjectMenu); their panels still open here, in the panel's place.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plus, SlidersHorizontal, X, Type, PenTool, Shapes, Settings2, Upload, ClipboardList, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen } from 'lucide-react'
-import { useWorkpieceStore, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
+import { Plus, X, Type, PenTool, Shapes, Settings2, Upload, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen } from 'lucide-react'
+import { useWorkpieceStore } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { useTabStore } from '../store/tabStore'
@@ -23,7 +24,6 @@ import { IconButton, Menu, cx } from '../ui'
 import { SectionHeader } from './SectionHeader'
 import { helpAttr } from '../help/helpTopics'
 import { StockSettings, JobSettings } from '../panels/WorkpiecePanel'
-import { openJob } from './openJob'
 import { PanelHeader } from './PanelHeader'
 import { FormHost, FormSlot } from './FormHost'
 import PropertiesPanel from '../panels/PropertiesPanel'
@@ -39,107 +39,14 @@ import ConstraintsSection from '../panels/ConstraintsSection'
 import ClockPanel from '../panels/draw/ClockPanel'
 import GcodeViewer from '../panels/GcodeViewer'
 import { useSimStore } from '../store/simStore'
-import { materialInfo, materialColors, useMaterialLibrary } from '../store/materialStore'
-
-const ORIGIN_LABEL: Record<OriginPosition, string> = {
-  'top-left': 'top left', 'top-center': 'top centre', 'top-right': 'top right',
-  'mid-left': 'left middle', center: 'centre', 'mid-right': 'right middle',
-  'bottom-left': 'bottom left', 'bottom-center': 'bottom centre', 'bottom-right': 'bottom right',
-}
-
-// The material swatch: the colour the stock has elsewhere in the app (materialColors), as a
-// two-stop gradient — a light face over a darker edge.
-const swatchOf = (m: Material) => {
-  const c = materialColors(m).light
-  return `linear-gradient(${c}, color-mix(in srgb, ${c} 78%, black))`
-}
-
-// The origin as a picture: the stock as a small outline, a dot where its origin is.
-function OriginGlyph({ origin }: { origin: OriginPosition }) {
-  const [v, h] = origin === 'center' ? ['mid', 'center'] : origin.split('-')
-  const left = h === 'left' ? '0%' : h === 'right' ? '100%' : '50%'
-  const top = v === 'top' ? '0%' : v === 'bottom' ? '100%' : '50%'
-  return (
-    <span className="relative inline-block w-[14px] h-[10px] rounded-[2px] border border-strong" aria-label={`origin ${ORIGIN_LABEL[origin]}`}>
-      <span className="absolute w-[5px] h-[5px] rounded-full bg-primary -translate-x-1/2 -translate-y-1/2" style={{ left, top }} />
-    </span>
-  )
-}
-
-/** A length without its unit and without trailing zeros: 100, 3.5, 0.25. */
-const num = (mm: number, u: 'mm' | 'in') => String(Number(lenValue(mm, u, 2)))
-
-// Half the panel wide, the two side by side: the tile, the name and the settings icon on one
-// line, the facts under it, one short one per line. A fact too long for the card is cut off
-// with an ellipsis; the tooltip has every line whole.
-type CardLine = string | { text: string; node: React.ReactNode }
-function SetupCard({ tile, title, lines, onClick, hint, help }: {
-  tile: React.ReactNode; title: string; lines: CardLine[]; onClick: () => void; hint: string
-  help: Parameters<typeof helpAttr>[0]
-}) {
-  return (
-    <button type="button" onClick={onClick} title={[hint, ...lines.map((l) => typeof l === 'string' ? l : l.text)].join('\n')} {...helpAttr(help)}
-      className="min-w-0 flex flex-col gap-0.5 p-2.5 rounded-lg bg-raised border border-subtle hover:border-default text-left">
-      <span className="flex items-center gap-2 mb-0.5">
-        {tile}
-        <span className="flex-1 min-w-0 truncate text-body font-semibold text-primary">{title}</span>
-        <SlidersHorizontal size={14} className="text-icon flex-shrink-0" />
-      </span>
-      {lines.map((l, i) => <span key={i} className={cx('text-label truncate', i === 0 ? 'text-secondary' : 'text-tertiary')}>{typeof l === 'string' ? l : l.node}</span>)}
-    </button>
-  )
-}
-
-// What the Stock and Job cards say, and the folded panel's hover cards with them: the name,
-// a tile, and the two or three things about each that decide the cut.
-function useSetupFacts() {
-  const wp = useWorkpieceStore()
-  useMaterialLibrary()
-  const tabbed = useTabStore((s) => s.tabs.length > 0)
-  const u = wp.units
-  const unit = u === 'in' ? 'in' : 'mm'
-  const size = `${num(wp.widthMM, u)}×${num(wp.heightMM, u)}×${num(wp.thicknessMM, u)}${unit}`
-  const z0 = `Z0 ${wp.zOrigin === 'top' ? 'top' : 'bottom'}`
-  const held = [tabbed && 'tabs', wp.bridges && 'holding strips', wp.doubleSided && 'two-sided', wp.tiling && 'tiled'].filter(Boolean).join(', ')
-  return {
-    stock: {
-      tile: <span className="w-5 h-5 rounded flex-shrink-0" style={{ background: swatchOf(wp.material) }} />,
-      lines: [materialInfo(wp.material).label, size, {
-        text: `Origin ${ORIGIN_LABEL[wp.origin]} · ${z0}`,
-        node: <span className="inline-flex items-center gap-1.5">Origin <OriginGlyph origin={wp.origin} /> <span>· {z0}</span></span>,
-      }] as CardLine[],
-    },
-    job: {
-      tile: <span className="w-5 h-5 flex items-center justify-center flex-shrink-0 text-icon"><ClipboardList size={18} /></span>,
-      lines: [`Safe Z ${num(wp.safeHeightMM, u)} ${unit}`, `Auto Feeds ${wp.autoFeedEnabled ? 'on' : 'off'}`,
-        held ? `Held by ${held}` : 'No hold-down set'] as CardLine[],
-    },
-  }
-}
-
-// THE STOCK and THE JOB, the two cards at the top of the panel, alike: what each is, named,
-// and the two or three things about it that decide the cut. Each opens its settings in the
-// panel's place (issue #7). The machine profile is a sheet, not a card here.
-function SetupCards() {
-  const { stock, job } = useSetupFacts()
-  return (
-    <div className="px-3 pt-3 pb-3 grid grid-cols-2 gap-2">
-      <SetupCard help="setup" title="Stock" hint="The stock: size, origin and material"
-        onClick={() => useUIStore.getState().setSetupPanel('stock')} tile={stock.tile} lines={stock.lines} />
-      <SetupCard help="job" title="Job" hint="The job: safe height, Auto Feeds and hold-down" onClick={openJob}
-        tile={job.tile} lines={job.lines} />
-    </div>
-  )
-}
 
 // THE PANEL FOLDED to a strip at the window's edge: its way back in the corner, then the
-// stock and the job, then the program when there is one, an icon per operation in the
-// order they run, a hairline between tools, and the preflight's dot at the foot. Hovering
-// one shows what its card or its row would say, in a card beside the strip; clicking it
-// opens it, which opens the panel (the preflight's opens the export check).
+// program when there is one, an icon per operation in the order they run, a hairline
+// between tools, and the preflight's dot at the foot. Hovering one shows what its row would
+// say, in a card beside the strip; clicking it opens it, which opens the panel (the
+// preflight's with its checks shown).
 type StripTip = { title: string; lines: React.ReactNode[]; top: number }
 function FoldedStrip() {
-  const facts = useSetupFacts()
   const operations = useToolpathStore((s) => s.operations)
   const tools = useToolStore((s) => s.tools)
   const runTimes = useOpRunTimes(operations, tools)
@@ -151,7 +58,6 @@ function FoldedStrip() {
   }
   const hide = () => setTip(null)
   const ui = () => useUIStore.getState()
-  const line = (l: CardLine) => typeof l === 'string' ? l : l.node
   const btn = 'w-9 h-9 flex items-center justify-center rounded-md hover:bg-hover flex-shrink-0'
   const runs = toolRuns(operations)
   const totalS = [...runTimes.total.values()].reduce((a, b) => a + b, 0)
@@ -161,11 +67,6 @@ function FoldedStrip() {
       <IconButton label="Show the panel" size={28} onClick={() => { hide(); ui().setProjectCollapsed(false) }}>
         <PanelRightOpen size={16} />
       </IconButton>
-      <span className="w-6 h-px bg-default my-1" />
-      <button type="button" aria-label="Stock" className={btn} onClick={() => { hide(); ui().setSetupPanel('stock') }}
-        onMouseEnter={show('Stock', facts.stock.lines.map(line))} onMouseLeave={hide}>{facts.stock.tile}</button>
-      <button type="button" aria-label="Job" className={btn} onClick={() => { hide(); openJob() }}
-        onMouseEnter={show('Job', facts.job.lines.map(line))} onMouseLeave={hide}>{facts.job.tile}</button>
       {operations.length > 0 && (
         <>
           <span className="w-6 h-px bg-default my-1" />
@@ -491,7 +392,6 @@ export default function LeftPanel() {
   else body = (
     <>
       <ProjectHead />
-      <SetupCards />
       <ProjectLists />
       <Selection />
       <PreflightLine />

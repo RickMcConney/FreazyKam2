@@ -5,10 +5,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown, PenTool, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download, Search,
-  FilePlus, FolderOpen, Save, Upload, Share, Pencil, Plug, Wrench, FileCode2, Check, Gauge,
+  FilePlus, FolderOpen, Save, Upload, Share, Plug, Wrench, FileCode2, Check, Gauge,
   Layers,
 } from 'lucide-react'
-import { useProjectStore } from '../store/projectStore'
 import { useUIStore, type Step, type LibraryTab } from '../store/uiStore'
 import { useTimelineStore } from '../timeline/timelineStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -30,6 +29,7 @@ import HelpPanel from '../panels/HelpPanel'
 import { McpDialog, DOT } from '../panels/McpPanel'
 import { helpAttr } from '../help/helpTopics'
 import Logo from './Logo'
+import ProjectMenu from './ProjectMenu'
 import { shortcutLabel } from '../shortcuts'
 import { IconButton, Menu, Segmented, Divider, cx, type MenuItem } from '../ui'
 
@@ -81,9 +81,10 @@ function SavedState() {
   )
 }
 
-// The FILE and LIBRARIES menus sit apart from the project's name, which is only the name:
-// click it to rename. (One menu under the name read as the name's own options, and testers
-// looked for Open and Import elsewhere.)
+// The FILE and WORKSHOP menus sit apart from the project's name, which opens only the
+// project's own settings: its name, stock and job (ProjectMenu). (One menu under the name
+// with the file's commands in it read as the name's own options, and testers looked for
+// Open and Import elsewhere.)
 const menuBtnCls = 'h-7 px-2 gap-1 text-body text-secondary hover:text-primary'
 
 function FileMenu() {
@@ -123,17 +124,6 @@ function WorkshopMenu() {
   )
 }
 
-function ProjectName({ onRename }: { onRename: () => void }) {
-  const name = useProjectStore((s) => s.name)
-  return (
-    <button type="button" onClick={onRename} title="Rename the project"
-      className="group h-7 flex items-center gap-1.5 px-2 rounded-md text-body text-primary hover:bg-hover min-w-0">
-      <span className="max-w-[220px] truncate">{name}</span>
-      <Pencil size={12} className="text-icon opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
-    </button>
-  )
-}
-
 function McpButton({ onClick }: { onClick: () => void }) {
   const mcp = useMcpBridgeStore((s) => s.state)
   return (
@@ -141,18 +131,6 @@ function McpButton({ onClick }: { onClick: () => void }) {
       <Plug size={16} />
       <span className={cx('absolute top-1 right-1 w-1.5 h-1.5 rounded-full', DOT[mcp])} />
     </IconButton>
-  )
-}
-
-function RenameField({ onDone }: { onDone: () => void }) {
-  const name = useProjectStore((s) => s.name)
-  const setName = useProjectStore((s) => s.setName)
-  const [draft, setDraft] = useState(name)
-  const commit = () => { setName(draft.trim() || 'Untitled Project'); onDone() }
-  return (
-    <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onFocus={(e) => e.target.select()}
-      onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') onDone() }}
-      className="h-7 w-56 px-2 rounded-md bg-raised border border-strong text-body text-primary focus:outline-none" />
   )
 }
 
@@ -213,7 +191,6 @@ export default function TopBar() {
     return () => { live = false; cancelAnimationFrame(raf) }
   }, [exportOpen])
   const setPreflight = (_: null) => setExportOpen(false)
-  const [renaming, setRenaming] = useState(false)
   const [mcpOpen, setMcpOpen] = useState(false)
 
   const localUndo = nodeEditUndo !== null && nodeEditCanUndo
@@ -230,7 +207,7 @@ export default function TopBar() {
         <FileMenu />
         <WorkshopMenu />
         <Divider vertical />
-        {renaming ? <RenameField onDone={() => setRenaming(false)} /> : <ProjectName onRename={() => setRenaming(true)} />}
+        <ProjectMenu />
         <SavedState />
       </div>
 
