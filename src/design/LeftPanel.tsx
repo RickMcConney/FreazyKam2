@@ -4,8 +4,8 @@
 // operation in the inspector. The program is the whole of it (panels/ToolpathsPanel): drag to
 // reorder, hide, delete, group by tool, the order checks and the times; there is no separate
 // Toolpaths step any more. Objects and Program each fold by their header.
-import { useMemo, useRef } from 'react'
-import { Plus, SlidersHorizontal, X, Type, PenTool, Shapes, Settings2, Upload, ClipboardList, ChevronsDownUp, ChevronsUpDown, PanelRightClose, PanelRightOpen } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { Plus, SlidersHorizontal, X, Type, PenTool, Shapes, Settings2, Upload, ClipboardList, ChevronsDownUp, ChevronsUpDown, ListOrdered, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { useWorkpieceStore, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -26,7 +26,13 @@ import { openJob } from './openJob'
 import { PanelHeader } from './PanelHeader'
 import { FormHost, FormSlot } from './FormHost'
 import PropertiesPanel from '../panels/PropertiesPanel'
-import { SelectionCuts } from './OpTags'
+import { SelectionCuts, openOperation } from './OpTags'
+import { useToolStore } from '../store/toolStore'
+import { useOpRunTimes } from './useOpRunTimes'
+import { toolRuns } from '../panels/operationsOrder'
+import { fmtDuration } from '../cam/opTime'
+import { OP_ICONS, OpGlyph } from '../icons/registry'
+import { opColor } from '../colors'
 import ConstraintsSection from '../panels/ConstraintsSection'
 import ClockPanel from '../panels/draw/ClockPanel'
 import GcodeViewer from '../panels/GcodeViewer'
@@ -82,10 +88,9 @@ function SetupCard({ tile, title, lines, onClick, hint, help }: {
   )
 }
 
-// THE STOCK and THE JOB, the two cards at the top of the panel, alike: what each is, named,
-// and the two or three things about it that decide the cut. Each opens its settings in the
-// panel's place (issue #7). The machine profile is a sheet, not a card here.
-function SetupCards() {
+// What the Stock and Job cards say, and the folded panel's hover cards with them: the name,
+// a tile, and the two or three things about each that decide the cut.
+function useSetupFacts() {
   const wp = useWorkpieceStore()
   useMaterialLibrary()
   const tabbed = useTabStore((s) => s.tabs.length > 0)
@@ -94,20 +99,116 @@ function SetupCards() {
   const size = `${num(wp.widthMM, u)}×${num(wp.heightMM, u)}×${num(wp.thicknessMM, u)}${unit}`
   const z0 = `Z0 ${wp.zOrigin === 'top' ? 'top' : 'bottom'}`
   const held = [tabbed && 'tabs', wp.bridges && 'holding strips', wp.doubleSided && 'two-sided', wp.tiling && 'tiled'].filter(Boolean).join(', ')
+  return {
+    stock: {
+      tile: <span className="w-5 h-5 rounded flex-shrink-0" style={{ background: swatchOf(wp.material) }} />,
+      lines: [materialInfo(wp.material).label, size, {
+        text: `Origin ${ORIGIN_LABEL[wp.origin]} · ${z0}`,
+        node: <span className="inline-flex items-center gap-1.5">Origin <OriginGlyph origin={wp.origin} /> <span>· {z0}</span></span>,
+      }] as CardLine[],
+    },
+    job: {
+      tile: <span className="w-5 h-5 flex items-center justify-center flex-shrink-0 text-icon"><ClipboardList size={18} /></span>,
+      lines: [`Safe Z ${num(wp.safeHeightMM, u)} ${unit}`, `Auto Feeds ${wp.autoFeedEnabled ? 'on' : 'off'}`,
+        held ? `Held by ${held}` : 'No hold-down set'] as CardLine[],
+    },
+  }
+}
+
+// THE STOCK and THE JOB, the two cards at the top of the panel, alike: what each is, named,
+// and the two or three things about it that decide the cut. Each opens its settings in the
+// panel's place (issue #7). The machine profile is a sheet, not a card here.
+function SetupCards() {
+  const { stock, job } = useSetupFacts()
   return (
     <div className="px-3 pt-3 pb-3 grid grid-cols-2 gap-2">
       <SetupCard help="setup" title="Stock" hint="The stock: size, origin and material"
-        onClick={() => useUIStore.getState().setSetupPanel('stock')}
-        tile={<span className="w-5 h-5 rounded flex-shrink-0" style={{ background: swatchOf(wp.material) }} />}
-        lines={[materialInfo(wp.material).label, size, {
-          text: `Origin ${ORIGIN_LABEL[wp.origin]} · ${z0}`,
-          node: <span className="inline-flex items-center gap-1.5">Origin <OriginGlyph origin={wp.origin} /> <span>· {z0}</span></span>,
-        }]} />
+        onClick={() => useUIStore.getState().setSetupPanel('stock')} tile={stock.tile} lines={stock.lines} />
       <SetupCard help="job" title="Job" hint="The job: safe height, Auto Feeds and hold-down" onClick={openJob}
-        tile={<span className="w-5 h-5 flex items-center justify-center flex-shrink-0 text-icon"><ClipboardList size={18} /></span>}
-        lines={[`Safe Z ${num(wp.safeHeightMM, u)} ${unit}`, `Auto Feeds ${wp.autoFeedEnabled ? 'on' : 'off'}`,
-          held ? `Held by ${held}` : 'No hold-down set']} />
+        tile={job.tile} lines={job.lines} />
     </div>
+  )
+}
+
+// THE PANEL FOLDED to a strip at the window's edge: its way back in the corner, then the
+// stock and the job, then the program when there is one, an icon per operation in the
+// order they run, a hairline between tools. Hovering one shows what its card or its row
+// would say, in a card beside the strip; clicking it opens it, which opens the panel.
+type StripTip = { title: string; lines: React.ReactNode[]; top: number }
+function FoldedStrip() {
+  const facts = useSetupFacts()
+  const operations = useToolpathStore((s) => s.operations)
+  const tools = useToolStore((s) => s.tools)
+  const runTimes = useOpRunTimes(operations, tools)
+  const [tip, setTip] = useState<StripTip | null>(null)
+  const show = (title: string, lines: React.ReactNode[]) => (e: React.MouseEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    setTip({ title, lines, top: r.top + r.height / 2 })
+  }
+  const hide = () => setTip(null)
+  const ui = () => useUIStore.getState()
+  const line = (l: CardLine) => typeof l === 'string' ? l : l.node
+  const btn = 'w-9 h-9 flex items-center justify-center rounded-md hover:bg-hover flex-shrink-0'
+  const runs = toolRuns(operations)
+  const totalS = [...runTimes.total.values()].reduce((a, b) => a + b, 0)
+  const toolText = (id: string) => { const t = tools.find((x) => x.id === id); return t ? `${t.name} Ø${t.diameterMM}` : 'Unknown tool' }
+  return (
+    <aside className="w-[48px] flex-shrink-0 flex flex-col items-center py-0.5 gap-0.5 bg-panel border-l border-subtle min-h-0" aria-label="Project (folded)">
+      <IconButton label="Show the panel" size={28} onClick={() => { hide(); ui().setProjectCollapsed(false) }}>
+        <PanelRightOpen size={16} />
+      </IconButton>
+      <span className="w-6 h-px bg-default my-1" />
+      <button type="button" aria-label="Stock" className={btn} onClick={() => { hide(); ui().setSetupPanel('stock') }}
+        onMouseEnter={show('Stock', facts.stock.lines.map(line))} onMouseLeave={hide}>{facts.stock.tile}</button>
+      <button type="button" aria-label="Job" className={btn} onClick={() => { hide(); openJob() }}
+        onMouseEnter={show('Job', facts.job.lines.map(line))} onMouseLeave={hide}>{facts.job.tile}</button>
+      {operations.length > 0 && (
+        <>
+          <span className="w-6 h-px bg-default my-1" />
+          <button type="button" aria-label="Program" className={btn + ' text-icon'}
+            onClick={() => { hide(); ui().setProgramOpen(true); ui().setProjectCollapsed(false) }}
+            onMouseEnter={show('Program', [
+              `${operations.length} operation${operations.length === 1 ? '' : 's'} · ${runs.length} tool${runs.length === 1 ? '' : 's'}`,
+              totalS > 0 ? `${fmtDuration(totalS)} to run` : null,
+            ].filter(Boolean))} onMouseLeave={hide}>
+            <ListOrdered size={18} />
+          </button>
+          {/* The operations, the one part that scrolls when there are many. */}
+          <div className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden flex flex-col items-center gap-0.5 pb-1" onScroll={hide}>
+            {runs.map((run, i) => (
+              <div key={`${run.toolId}-${i}`} className={cx('flex flex-col items-center gap-0.5', i > 0 && 'pt-1 mt-0.5 border-t border-subtle w-6')}>
+                {run.rows.map(({ op, stage }) => {
+                  const t = op.status === 'done' && op.visible ? runTimes.total.get(op.id) : undefined
+                  // The operation's icon from the tool list, in its colour; the mark for a type without one.
+                  const Icon = OP_ICONS[op.type]
+                  return (
+                    <button key={op.id + (stage ?? '')} type="button" aria-label={op.name}
+                      className={cx(btn, 'w-8 h-8', !op.visible && 'opacity-40')}
+                      onClick={() => { hide(); openOperation(op) }}
+                      onMouseEnter={show(op.name, [
+                        toolText(run.toolId) + (stage ? ` · ${stage === 'rough' ? 'roughing' : 'finishing'}` : ''),
+                        t ? `${fmtDuration(t)} to run` : null,
+                        op.status === 'error' ? `Failed to generate: ${op.errorMessage ?? 'unknown error'}` : null,
+                        op.status === 'needs-update' ? 'Needs regenerating' : null,
+                        !op.visible ? 'Hidden: not in the G-code' : null,
+                      ].filter(Boolean))} onMouseLeave={hide}>
+                      {Icon ? <Icon size={16} style={{ color: opColor(op) }} /> : <OpGlyph type={op.type} color={opColor(op)} size={12} />}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {tip && (
+        <div role="tooltip" className="fixed z-50 -translate-y-1/2 right-[56px] min-w-[160px] max-w-[260px] px-3 py-2 rounded-lg bg-raised border border-default shadow-md pointer-events-none"
+          style={{ top: tip.top }}>
+          <div className="text-body font-semibold text-primary mb-0.5">{tip.title}</div>
+          {tip.lines.map((l, k) => <div key={k} className={cx('text-label', k === 0 ? 'text-secondary' : 'text-tertiary')}>{l}</div>)}
+        </div>
+      )}
+    </aside>
   )
 }
 
@@ -336,19 +437,16 @@ export default function LeftPanel() {
   // Constrain, G-code), as that was asked for and has nowhere else to show.
   const busy = formHere || clockOpen || constrain || !!setup || gcodeOpen
   const collapsed = useUIStore((s) => s.projectCollapsed) && !busy
-  if (collapsed) return (
-    <aside className="w-[48px] flex-shrink-0 flex flex-col items-center py-0.5 bg-panel border-l border-subtle" aria-label="Project (folded)">
-      <FormHost />
-      <IconButton label="Show the panel" size={28} onClick={() => useUIStore.getState().setProjectCollapsed(false)}>
-        <PanelRightOpen size={16} />
-      </IconButton>
-    </aside>
-  )
-
+  // The form host stays in one place whichever way the panel shows: unmounting it closes
+  // the form, so one mounted in the strip would close the very form whose opening unfolds it.
   return (
-    <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0 overflow-hidden" aria-label={label}>
+    <>
       <FormHost />
-      {formHere ? <FormSlot /> : body}
-    </aside>
+      {collapsed ? <FoldedStrip /> : (
+        <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0 overflow-hidden" aria-label={label}>
+          {formHere ? <FormSlot /> : body}
+        </aside>
+      )}
+    </>
   )
 }
