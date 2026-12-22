@@ -49,12 +49,15 @@ const hover = (ids: string[]) => useUIStore.getState().setHoverPathIds(ids)
  * Enter or leaving the field commits, Escape gives up. The row it sits in selects on click,
  * so the field keeps its clicks and keys to itself.
  */
-function NameField({ name, editing, onDone, className }: {
-  name: string; editing: boolean; onDone: (name: string | null) => void; className: string
+function NameField({ name, editing, onDone, onRename, className }: {
+  name: string; editing: boolean; onDone: (name: string | null) => void; onRename: () => void; className: string
 }) {
   const [draft, setDraft] = useState(name)
   useEffect(() => { if (editing) setDraft(name) }, [editing, name])
-  if (!editing) return <span className={`min-w-0 truncate ${className}`} title={name}>{name}</span>
+  if (!editing) return (
+    <span className={`min-w-0 truncate ${className}`} title={`${name} — double-click to rename`}
+      onDoubleClick={(e) => { e.stopPropagation(); onRename() }}>{name}</span>
+  )
   return (
     <input autoFocus value={draft} aria-label="Name"
       onChange={(e) => setDraft(e.target.value)}
@@ -121,6 +124,9 @@ let anchorRow: string | null = null
  *  ⌘/Ctrl: the row's paths join the selection, or leave it when all are in it already.
  *  Rows carry data-row (their key) and data-ids; the list's root carries data-objects. */
 function clickRow(e: React.MouseEvent<HTMLElement>, ids: string[], plain: () => void) {
+  // A double-click's second click: the first one has chosen already (a double-click on
+  // a name renames it, and should not toggle its row out of the selection first).
+  if (e.detail > 1) return
   const ps = usePathsStore.getState()
   const row = e.currentTarget
   if (e.shiftKey && anchorRow) {
@@ -165,7 +171,8 @@ function PathRow({ p }: { p: ImportedPath }) {
       onContextMenu={(e) => rowMenu(e, [p.id], () => setRenaming(true))}
     >
       <PathIcon p={p} selected={selected} />
-      <NameField name={p.name} editing={renaming} className={selected ? 'text-body text-primary font-semibold' : 'text-body text-primary'}
+      <NameField name={p.name} editing={renaming}
+        onRename={() => { selectPath(p.id); setRenaming(true) }} className={selected ? 'text-body text-primary font-semibold' : 'text-body text-primary'}
         onDone={(name) => { setRenaming(false); if (name !== null) renamePath(p.id, name) }} />
       {!renaming && metaOf(p) && <span className="text-label text-tertiary truncate flex-shrink min-w-0">{metaOf(p)}</span>}
       <span className="flex-1" />
@@ -298,7 +305,8 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
         <span className="text-secondary flex-shrink-0">
           {collapsed ? <Folder size={ICON.sm} /> : <FolderOpen size={ICON.sm} />}
         </span>
-        <NameField name={name} editing={renaming} className="text-body text-secondary font-medium"
+        <NameField name={name} editing={renaming}
+        onRename={() => { setSelectedIds(ids); setRenaming(true) }} className="text-body text-secondary font-medium"
           onDone={(n) => { setRenaming(false); if (n !== null) renameGroup(groupId, n) }} />
         <span className="text-label text-tertiary flex-shrink-0 mr-1">×{members.length}</span>
         <span className="flex-1" />
