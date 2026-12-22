@@ -3,7 +3,7 @@
 // the program as a list to jump through, the checks, and on to the machine.
 import { FLOAT_INSET } from '../canvas/types'
 import { memo, useCallback, useMemo } from 'react'
-import { Wrench, ArrowLeft, CircleCheck, Circle, Loader2, TriangleAlert, X, Play, SlidersHorizontal } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Wrench, ArrowLeft, CircleCheck, Circle, Loader2, TriangleAlert, X, Play, SlidersHorizontal } from 'lucide-react'
 import { useSimStore } from '../store/simStore'
 import { useUIStore } from '../store/uiStore'
 import { useToolStore } from '../store/toolStore'
@@ -27,9 +27,11 @@ import { PreflightList } from './PreflightList'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { helpAttr } from '../help/helpTopics'
 import { Button, IconButton, Menu, Segmented, cx } from '../ui'
-import { SheetPicker } from '../components/SheetPicker'
 import { sheetName, useActiveSheet } from '../canvas/useSheets'
 import { tileCount } from '../cam/tiling'
+import { opCell, sameCell, type Cell } from '../cam/sheets'
+import { useToolpathStore } from '../store/toolpathStore'
+import { reachesProgram } from '../cam/programOps'
 import { floatCls } from './CanvasBars'
 import type { Sim3dView } from '../store/uiStore'
 import { Ellipsis } from 'lucide-react'
@@ -180,28 +182,94 @@ const SimProgram = memo(function SimProgram({ ops }: { ops: SimOp[] }) {
   )
 })
 
+/** The sheets that have a program: the indices (into the layout) of those with an operation
+ *  that reaches the G-code. A sheet of parts with no toolpath yet has nothing to play. */
+function useProgramSheets(cells: Cell[]): number[] {
+  const ops = useToolpathStore((s) => s.operations)
+  const widthMM = useWorkpieceStore((s) => s.widthMM)
+  const heightMM = useWorkpieceStore((s) => s.heightMM)
+  return useMemo(() => {
+    const stock = { widthMM, heightMM }
+    const on = ops.filter(reachesProgram).map((op) => opCell(op, stock))
+    return cells.flatMap((c, k) => (on.some((o) => sameCell(o, c)) ? [k] : []))
+  }, [ops, cells, widthMM, heightMM])
+}
+
 /** Which sheet (or tile) is simulated, when a nest spread the parts over several: one button
- *  each, the same choice as the canvas bar's (components/SheetPicker). The 3D view shows the
- *  others beside it, faded. Past a handful, the picker's arrows. */
+ *  each, the same choice as the canvas bar's (components/SheetPicker). A sheet whose parts
+ *  have no toolpath yet is faded, and the panel says so when it is the one picked (NoProgram).
+ *  The 3D view shows every other sheet beside it, faded. Past a handful, arrows. */
 function SheetSwitch() {
   const { cells, index } = useActiveSheet()
   const ds = useWorkpieceStore((s) => s.doubleSided)
   const tiling = useWorkpieceStore((s) => s.tiling)
   const activeTile = useUIStore((s) => s.activeTile)
+  const programSheets = useProgramSheets(cells)
   const tiles = tiling ? tileCount(tiling) : 0
   const count = tiling ? tiles : cells.length
   if (count < 2) return null
   const active = tiling ? Math.max(0, Math.min(tiles - 1, activeTile)) : index
-  const label = (k: number) => tiling ? `Tile ${k + 1}` : sheetName(cells[k], k, ds)
+  const name = (k: number) => tiling ? `Tile ${k + 1}` : sheetName(cells[k], k, ds)
+  const empty = (k: number) => !tiling && !programSheets.includes(k)
   const what = tiling ? 'tile' : 'sheet'
+  const pick = (k: number) => tiling ? useUIStore.getState().setActiveTile(k) : useUIStore.getState().setActiveSheet(cells[k])
+  const btn = 'w-8 self-stretch flex items-center justify-center rounded text-secondary hover:bg-hover hover:text-primary disabled:opacity-30 disabled:hover:bg-transparent'
   return (
-    <div className="flex items-center gap-2 px-4 py-2 border-b border-subtle flex-shrink-0" {...helpAttr('sheets')}>
+    <div className="flex items-center gap-2 px-4 py-2 border-b border-subtle flex-shrink-0" {...helpAttr('sheets')}
+      title={`The ${what} Simulate plays and the machine runs. Export writes every ${what} with toolpaths.`}>
       {count <= 4 ? (
         <Segmented size="sm" className="flex-1 [&>button]:flex-1" value={String(active)}
-          title={`The ${what} Simulate plays and the machine runs. Export writes every ${what}.`}
-          options={Array.from({ length: count }, (_, k) => ({ value: String(k), label: label(k) }))}
-          onChange={(v) => tiling ? useUIStore.getState().setActiveTile(+v) : useUIStore.getState().setActiveSheet(cells[+v])} />
-      ) : <SheetPicker />}
+          options={Array.from({ length: count }, (_, k) => ({
+            value: String(k),
+            label: <span className={empty(k) ? 'opacity-50' : undefined}>{name(k)}</span>,
+            title: empty(k) ? `${name(k)} — no toolpaths yet, nothing to play` : name(k),
+          }))}
+          onChange={(v) => pick(+v)} />
+      ) : (
+        // Past four: arrows at the ends, the sheet in the middle, and a dot per sheet under it
+        // (filled: it has toolpaths; ringed: none yet) that goes to it on a click.
+        <div className="flex-1 flex items-center gap-1 p-0.5 rounded-md bg-raised border border-subtle">
+          <button className={btn} disabled={active <= 0} onClick={() => pick(active - 1)} aria-label={`Previous ${what}`}><ChevronLeft size={16} /></button>
+          <div className="flex-1 min-w-0 flex flex-col items-center gap-1 py-0.5">
+            <span className="text-body font-semibold text-primary tabular-nums whitespace-nowrap">
+              {name(active)} <span className="font-normal text-tertiary">of {count}</span>
+              {empty(active) && <span className="font-normal text-warn"> · no toolpaths</span>}
+            </span>
+            <span className="flex items-center gap-1">
+              {Array.from({ length: count }, (_, k) => (
+                <button key={k} type="button" onClick={() => pick(k)}
+                  title={empty(k) ? `${name(k)} — no toolpaths yet` : name(k)} aria-label={name(k)} aria-current={k === active || undefined}
+                  className={cx('w-2 h-2 rounded-full border',
+                    k === active ? 'bg-tint-select-fg border-tint-select-fg'
+                      : empty(k) ? 'border-icon bg-transparent hover:border-primary' : 'bg-icon border-icon hover:bg-primary hover:border-primary')} />
+              ))}
+            </span>
+          </div>
+          <button className={btn} disabled={active >= count - 1} onClick={() => pick(active + 1)} aria-label={`Next ${what}`}><ChevronRight size={16} /></button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** On a sheet whose parts have no toolpath yet: what there is not, and the way to it. */
+function NoProgram() {
+  const { cells, index } = useActiveSheet()
+  const ds = useWorkpieceStore((s) => s.doubleSided)
+  const tiling = useWorkpieceStore((s) => s.tiling)
+  const programSheets = useProgramSheets(cells)
+  if (tiling || cells.length < 2 || programSheets.includes(index)) return null
+  const name = sheetName(cells[index], index, ds)
+  return (
+    <div className="mx-4 mt-3 flex items-start gap-2.5 rounded-md px-3 py-2.5 bg-tint-warn-bg border border-warn/30 text-warn" role="status">
+      <TriangleAlert size={16} className="mt-0.5 flex-shrink-0" />
+      <div className="text-body leading-relaxed">
+        <p className="font-semibold">No toolpaths on {name}</p>
+        <p className="text-secondary">Its parts have no toolpath yet, so there is nothing to play.
+          {programSheets.length > 0 && <> Pick a sheet with toolpaths above, or </>}
+          {programSheets.length === 0 && <> </>}
+          <button type="button" className="underline hover:text-primary" onClick={() => useUIStore.getState().setStep('design')}>add them in Design</button>.</p>
+      </div>
     </div>
   )
 }
@@ -322,6 +390,7 @@ export default function SimulatePanel() {
         </header>
         <SheetSwitch />
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+          <NoProgram />
           {gcode ? (
             <>
               {cur >= 0 && <OperationCard sim={ops[cur]} finished={finished} />}
