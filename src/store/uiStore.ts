@@ -97,6 +97,9 @@ interface UIState {
   step: Step
   simView: SimView
   sheet: SheetId | null
+  /** The sheet this one was opened from (Manage materials… in the project settings): closing
+   *  this one goes back to it, rather than all the way out. One step back, not a history. */
+  sheetBack: SheetId | null
   libraryTab: LibraryTab
   snapEnabled: boolean
   /** Parts cannot be dragged by their outline — only by the selection handles, the arrow
@@ -359,7 +362,11 @@ interface UIState {
   flashProperties: () => void
   setStep: (step: Step) => void
   setSimView: (view: SimView) => void
+  /** Opens a sheet; opened from another, closing it goes back there (closeSheet). Null puts
+   *  every sheet away, as opening a form does. */
   setSheet: (sheet: SheetId | null) => void
+  /** Closes the sheet on show: back to the one it was opened from, if any. */
+  closeSheet: () => void
   /** The Tool library sheet, open on one of its tabs. */
   openLibrary: (tab: LibraryTab) => void
   setLibraryTab: (tab: LibraryTab) => void
@@ -420,6 +427,7 @@ export const useUIStore = create<UIState>()(
   step: 'design',
   simView: '3d',  // the carved stock first: what the job makes; 2D is one click away
   sheet: null,
+  sheetBack: null,
   libraryTab: 'tools',
   snapEnabled: true,
   moveLocked: false,
@@ -581,8 +589,9 @@ export const useUIStore = create<UIState>()(
       ...(step === 'design' ? {} : { clockPanelOpen: false, clockEditId: null, activeTool: 'select', nodeEditPathId: null }) })
   },
   setSimView: (simView) => set({ simView }),
-  setSheet: (sheet) => set({ sheet }),
-  openLibrary: (tab) => set({ sheet: 'tools', libraryTab: tab }),
+  setSheet: (sheet) => set((s) => ({ sheet, sheetBack: sheet && s.sheet && s.sheet !== sheet ? s.sheet : null })),
+  closeSheet: () => set((s) => ({ sheet: s.sheetBack, sheetBack: null })),
+  openLibrary: (tab) => set((s) => ({ sheet: 'tools', libraryTab: tab, sheetBack: s.sheet && s.sheet !== 'tools' ? s.sheet : null })),
   setLibraryTab: (tab) => set({ libraryTab: tab }),
   toggleSnap: () => set((s) => ({ snapEnabled: !s.snapEnabled })),
   setSnap: (enabled) => set({ snapEnabled: enabled }),
@@ -685,7 +694,7 @@ export function openForm(form: string, from?: PickerPanel, side: 'left' | 'right
   if (ui.step !== 'design') ui.setStep('design')
   if (ui.machineFormActive && ui.openFormId !== form && !formMayClose()) return
   // Over a sheet (the project settings' Tabs… or Tiling…), the sheet goes: the form is under it.
-  useUIStore.setState({ clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null, formSide: side, sheet: null })
+  useUIStore.setState({ clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null, formSide: side, sheet: null, sheetBack: null })
   ui.setRequestMachineForm(form)
 }
 

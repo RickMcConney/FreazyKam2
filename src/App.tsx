@@ -112,7 +112,7 @@ function RightColumn() {
 function Sheets() {
   const sheet = useUIStore((s) => s.sheet)
   const setSheet = useUIStore((s) => s.setSheet)
-  const close = () => setSheet(null)
+  const close = useUIStore((s) => s.closeSheet)
   return (
     <>
       <ToolLibrarySheet open={sheet === 'tools'} onClose={close} />

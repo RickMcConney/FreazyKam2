@@ -405,7 +405,7 @@ export function reloadWouldLoseWork(): boolean {
 export function newProject() {
   useUIStore.getState().setConfirmNewProject(false)
   leaveDocument()
-  useUIStore.setState({ step: 'design', sheet: null })
+  useUIStore.setState({ step: 'design', sheet: null, sheetBack: null })
   useUIStore.setState({ activeTool: 'select' })
   useUIStore.getState().setHelpOpen(false)
   usePathsStore.getState().replacePaths([])

@@ -11,7 +11,7 @@ import { Sheet } from '../ui'
 
 export function ProjectSheet() {
   const open = useUIStore((s) => s.sheet === 'project')
-  const close = () => useUIStore.getState().setSheet(null)
+  const close = () => useUIStore.getState().closeSheet()
   return (
     <Sheet open={open} onClose={close} title="Project" width={880}
       subtitle="Saved with the project: its name, the stock it is cut from and how it is cut.">
