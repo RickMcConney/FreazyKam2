@@ -21,7 +21,8 @@
 //
 // Above the groups a Draw / CAM switch shows one half of the list: Draw, Shapes, Parts and
 // Modify, or Toolpaths, Hold-down and Job. Arming a tool or opening a form of the other half
-// (from ⌘K, a menu or a key) switches to it. Beside the list's title, List / Tiles sets the
+// (from ⌘K, a menu or a key) switches to it. CAM turns the move lock on (Lock dragging);
+// Draw puts it back as it was. Beside the list's title, List / Tiles sets the
 // rows as a list (icon and name on a line) or as tiles (icon over name, three across, in a
 // wider panel). All of it is remembered (uiStore railCollapsed, railOpen, railMode, railView).
 //
@@ -179,7 +180,7 @@ function useGroups(): { top: Row[]; groups: Group[] } {
 
 const MODES: { value: RailMode; label: string; title: string; Icon: IconComponent }[] = [
   { value: 'draw', label: 'Draw', title: 'Drawing tools: draw, shapes, parts, modify', Icon: RAIL_ICONS.pen },
-  { value: 'cam', label: 'CAM', title: 'Cutting tools: toolpaths, hold-down, job', Icon: RAIL_ICONS.toolpath },
+  { value: 'cam', label: 'CAM', title: 'Cutting tools: toolpaths, hold-down, job. Locks dragging, so parts stay put', Icon: RAIL_ICONS.toolpath },
 ]
 
 export default function ToolRail() {

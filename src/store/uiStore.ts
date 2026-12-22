@@ -46,6 +46,15 @@ export type RailMode = 'draw' | 'cam'
 export const CAM_GROUPS: ReadonlySet<string> = new Set(['toolpaths', 'holddown', 'job'])
 export const railModeOf = (group: string): RailMode => CAM_GROUPS.has(group) ? 'cam' : 'draw'
 
+/** Switching the tool list's half. CAM turns the move lock on, so setting up the cuts does
+ *  not shift a part by accident; back in Draw the lock is as it was before CAM. */
+function railModeChange(s: Pick<UIState, 'railMode' | 'moveLocked' | 'moveLockedBeforeCam'>, railMode: RailMode): Partial<UIState> {
+  if (railMode === s.railMode) return {}
+  return railMode === 'cam'
+    ? { railMode, moveLockedBeforeCam: s.moveLocked, moveLocked: true }
+    : { railMode, moveLocked: s.moveLockedBeforeCam ?? s.moveLocked, moveLockedBeforeCam: null }
+}
+
 type ActiveTool = 'select' | 'drill' | 'pen' | 'constrain' | 'region' | 'measure' | 'stamp' | ShapeType
 
 export type PenNode = {
@@ -130,6 +139,8 @@ interface UIState {
   railOpen: string | null
   /** Which half of the tool list shows: the drawing tools, or the cutting ones (CAM_GROUPS). Remembered. */
   railMode: RailMode
+  /** The move lock before CAM turned it on, to put back in Draw; null outside CAM. Remembered. */
+  moveLockedBeforeCam: boolean | null
   /** The tool list's rows as a list (icon and name on a line) or as tiles (icon over name, three across). Remembered. */
   railView: 'list' | 'tiles'
   pendingDrillPoints: { x: number; y: number }[]
@@ -421,6 +432,7 @@ export const useUIStore = create<UIState>()(
   railCollapsed: false,
   railOpen: 'draw',
   railMode: 'draw',
+  moveLockedBeforeCam: null,
   railView: 'list',
   pendingDrillPoints: [],
   penNodes: [],
@@ -589,9 +601,9 @@ export const useUIStore = create<UIState>()(
   setLastShapeType: (type) => set({ lastShapeType: type }),
   setRailCollapsed: (railCollapsed) => set({ railCollapsed }),
   toggleRailGroup: (key) => set((s) => ({ railOpen: s.railOpen === key ? null : key })),
-  showRailGroup: (key) => set({ railOpen: key, railMode: railModeOf(key) }),
+  showRailGroup: (key) => set((s) => ({ railOpen: key, ...railModeChange(s, railModeOf(key)) })),
   // The open group stays open when it is in the half switched to; else that half's first opens.
-  setRailMode: (railMode) => set((s) => ({ railMode,
+  setRailMode: (railMode) => set((s) => ({ ...railModeChange(s, railMode),
     railOpen: s.railOpen && railModeOf(s.railOpen) === railMode ? s.railOpen : railMode === 'cam' ? 'toolpaths' : 'draw' })),
   setRailView: (railView) => set({ railView }),
   addDrillPoint: (pt) => set((s) => ({ pendingDrillPoints: [...s.pendingDrillPoints, pt] })),
@@ -622,7 +634,7 @@ export const useUIStore = create<UIState>()(
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railOpen: s.railOpen, railMode: s.railMode, railView: s.railView, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railOpen: s.railOpen, railMode: s.railMode, moveLockedBeforeCam: s.moveLockedBeforeCam, railView: s.railView, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
     }
   )
 )
