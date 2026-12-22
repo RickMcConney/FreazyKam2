@@ -29,7 +29,8 @@ export function ProjectSheet() {
     <Sheet open={open} onClose={close} width={980}
       title={<span className="flex items-center gap-3 mb-1.5">Project:<NameField /></span>}
       subtitle="Saved with the project: its name, the stock it is cut from and how it is cut.">
-      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4">
+      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
         <div className="grid grid-cols-2 gap-4">
           <Card title="Stock" help="setup"><StockCard /></Card>
           <Card title="Origin"><OriginCard /></Card>
@@ -39,7 +40,8 @@ export function ProjectSheet() {
           }><MaterialPicker /></Card>
           <Card title="Job" help="job"><JobCard /></Card>
         </div>
-        <ElsewhereNote here="project" />
+      </div>
+      <ElsewhereNote here="project" bar />
       </div>
     </Sheet>
   )

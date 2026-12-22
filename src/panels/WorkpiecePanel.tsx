@@ -212,11 +212,14 @@ const X_DIR_HELP =
 const linkCls = 'inline text-body text-tint-select-fg hover:underline'
 
 /** The other home, at the foot of each sheet: where a setting that is not here went. The
- *  project's settings (stock and job, side by side) and the machine's. */
-export function ElsewhereNote({ here }: { here: 'project' | 'machine' }) {
+ *  project's settings (stock and job, side by side) and the machine's. `bar`: a narrow strip
+ *  fixed under the sheet's scrolling body, always in view. */
+export function ElsewhereNote({ here, bar = false }: { here: 'project' | 'machine'; bar?: boolean }) {
   const ui = () => useUIStore.getState()
   return (
-    <p className="px-3 py-3 text-body text-secondary">
+    <p className={bar
+      ? 'flex-shrink-0 px-5 py-2 border-t border-subtle text-label text-tertiary [&>button]:text-label'
+      : 'px-3 py-3 text-body text-secondary'}>
       {here === 'project' && <>Limits, spindle and motion are in the <button type="button" className={linkCls} onClick={() => ui().setSheet('machine')}>Machine profile</button>, which stays with this browser, not the project.</>}
       {here === 'machine' && <>These belong to your machine and stay in this browser: opening a project never changes them, and they are not saved in one. Stock size, material, safe height and Auto Feeds are in the <button type="button" className={linkCls} onClick={openProjectSettings}>project settings</button>.</>}
     </p>
