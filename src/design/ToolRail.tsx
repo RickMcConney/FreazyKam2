@@ -238,10 +238,15 @@ export default function ToolRail() {
       {icon(r)}
       {/* A tile's name may take two lines (Smooth curve, Photo V-Carve), set close, and every
           tile is tall enough for two, so all tiles are one size whatever their names. The icon
-          sits at a fixed height from the top, the name hanging under it, so the icons of a row
-          line up. The tile keeps 2 px at its sides, so the longest one-word name (Escapement)
-          fits on its line. */}
-      {!collapsed && <span className={tiles ? 'w-full text-center text-label leading-[14px] line-clamp-2' : 'truncate text-body'}>{r.name}</span>}
+          sits at a fixed height from the top, so the icons of a row line up; under it the name
+          is centred in a two-line box, so a one-line name sits level with the middle of a
+          two-line one beside it. The tile keeps 2 px at its sides, so the longest one-word name
+          (Escapement) fits on its line. */}
+      {!collapsed && (tiles
+        ? <span className="w-full h-[28px] flex items-center justify-center">
+            <span className="text-center text-label leading-[14px] line-clamp-2">{r.name}</span>
+          </span>
+        : <span className="truncate text-body">{r.name}</span>)}
     </button>
   )
   // The rows of a block: a column, or tiles three across.
