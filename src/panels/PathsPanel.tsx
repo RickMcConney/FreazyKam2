@@ -12,7 +12,7 @@
 // Hovering a row or any folder lights its paths up on the canvas (`uiStore.hoverPathIds`,
 // HoverHighlightLayer). The pencil renames a path or a top-level folder in place
 // (tools/renamePaths — a path's toolpaths are renamed with it).
-import { useEffect, useState, useMemo, createContext, useContext } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useMemo, createContext, useContext } from 'react'
 import { ICON } from '../theme'
 import { Eye, EyeOff, Trash2, Layers, ChevronRight, ChevronDown, FolderOpen, Folder, Image, Box, Pencil, SlidersHorizontal } from 'lucide-react'
 import { usePathsStore, groupKeyOf, outerGroupOf, type ImportedPath } from '../store/pathsStore'
@@ -467,6 +467,23 @@ export default function PathsPanel({ embedded = false }: { embedded?: boolean })
   const heightMM = useWorkpieceStore((s) => s.heightMM)
   const doubleSided = useWorkpieceStore((s) => s.doubleSided)
   const { cells, cell: activeCell } = useActiveSheet()
+  // The selection stays in view: picked on the canvas it may be far down the list, and
+  // picked here near the foot the Properties opening under the list can cover it. The first
+  // selected row the list shows (or the folded folder holding it) is scrolled into view,
+  // once the panel has laid out again; a row already in view does not move.
+  const selectedIds = usePathsStore((s) => s.selectedIds)
+  const rootRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (selectedIds.length === 0) return
+    const frame = requestAnimationFrame(() => {
+      const rows = [...(rootRef.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])]
+      const sel = new Set(selectedIds)
+      const own = rows.find((r) => r.dataset.row?.startsWith('p:') && sel.has(r.dataset.ids ?? ''))
+      const row = own ?? rows.find((r) => (r.dataset.ids ?? '').split(' ').some((id) => sel.has(id)))
+      row?.scrollIntoView({ block: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [selectedIds])
   // Which of the file's own groups are open — closed unless opened, and per session.
   const [openSource, setOpenSource] = useState<ReadonlySet<string>>(new Set())
   const toggleSource = (id: string) => setOpenSource((s) => {
@@ -500,7 +517,7 @@ export default function PathsPanel({ embedded = false }: { embedded?: boolean })
 
   return (
     <OpsCtx.Provider value={byPath}>
-    <div className={embedded ? 'flex flex-col' : 'flex flex-col h-full overflow-y-auto'}>
+    <div ref={rootRef} className={embedded ? 'flex flex-col' : 'flex flex-col h-full overflow-y-auto'}>
       {!embedded && <p className="px-3 pt-2 pb-1 text-label font-semibold text-secondary uppercase tracking-wider">Paths</p>}
 
       {paths.length === 0 ? (
