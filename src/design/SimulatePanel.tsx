@@ -169,9 +169,9 @@ const SimProgram = memo(function SimProgram({ ops }: { ops: SimOp[] }) {
     }
   }, [ops, cur, finished])
   return (
-    // At least room for a handful of rows: the card and the checks around it are tall, and
-    // the panel scrolls rather than squeezing the list to two rows.
-    <div className={cx('flex flex-col border-b border-subtle flex-shrink-0', open && 'flex-1 min-h-[400px]')}>
+    // As tall as its rows: the panel around it is what scrolls. A list scrolling inside a
+    // scrolling panel was two scrollbars for one column.
+    <div className="flex flex-col border-b border-subtle flex-shrink-0">
       <ToolpathsPanel open={open} onToggle={onToggle} play={play} />
     </div>
   )
