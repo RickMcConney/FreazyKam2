@@ -133,14 +133,16 @@ function SetupCards() {
 
 // THE PANEL FOLDED to a strip at the window's edge: its way back in the corner, then the
 // stock and the job, then the program when there is one, an icon per operation in the
-// order they run, a hairline between tools. Hovering one shows what its card or its row
-// would say, in a card beside the strip; clicking it opens it, which opens the panel.
+// order they run, a hairline between tools, and the preflight's dot at the foot. Hovering
+// one shows what its card or its row would say, in a card beside the strip; clicking it
+// opens it, which opens the panel (the preflight's opens the export check).
 type StripTip = { title: string; lines: React.ReactNode[]; top: number }
 function FoldedStrip() {
   const facts = useSetupFacts()
   const operations = useToolpathStore((s) => s.operations)
   const tools = useToolStore((s) => s.tools)
   const runTimes = useOpRunTimes(operations, tools)
+  const pre = usePreflightLine()
   const [tip, setTip] = useState<StripTip | null>(null)
   const show = (title: string, lines: React.ReactNode[]) => (e: React.MouseEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -202,6 +204,14 @@ function FoldedStrip() {
           </div>
         </>
       )}
+      {/* The preflight at the foot, where the panel has it: its dot, the rest on hover. */}
+      {operations.length === 0 && <span className="flex-1" />}
+      <span className="w-6 h-px bg-default my-1 flex-shrink-0" />
+      <button type="button" aria-label={`Export check: ${pre.text}`} disabled={pre.empty} className={btn + ' disabled:cursor-default'}
+        onClick={() => { hide(); useUIStore.getState().setExportOpen(true) }}
+        onMouseEnter={show(pre.text, [`${pre.post} · ${pre.units}`, pre.empty ? null : 'Click to open the export check'].filter(Boolean))} onMouseLeave={hide}>
+        <span className={cx('w-2.5 h-2.5 rounded-full', pre.dot)} />
+      </button>
       {tip && (
         <div role="tooltip" className="fixed z-50 -translate-y-1/2 right-[56px] min-w-[160px] max-w-[260px] px-3 py-2 rounded-lg bg-raised border border-default shadow-md pointer-events-none"
           style={{ top: tip.top }}>
@@ -327,7 +337,8 @@ function ProjectLists() {
   )
 }
 
-function PreflightLine() {
+// What the preflight line says, in the panel and at the foot of the folded strip alike.
+function usePreflightLine() {
   const pre = usePreflight()
   // The controller, not the profile's full name: "FluidNC (mm)" reads as "FluidNC · mm".
   // The units are the post's own (`unitMode`, the one thing that decides G20/G21), not the
@@ -341,9 +352,14 @@ function PreflightLine() {
       : pre.state === 'checking' ? ['bg-tertiary animate-pulse', 'Checking…']
         : pre.warnings === 0 ? ['bg-ok', 'Preflight passed']
           : ['bg-warn', `${pre.warnings} warning${pre.warnings === 1 ? '' : 's'}`]
+  return { empty: pre.state === 'empty', dot, text, post, units }
+}
+
+function PreflightLine() {
+  const { empty, dot, text, post, units } = usePreflightLine()
   return (
     <div className="h-10 flex items-center gap-2 px-3 border-t border-subtle flex-shrink-0">
-      <button type="button" disabled={pre.state === 'empty'} onClick={() => useUIStore.getState().setExportOpen(true)}
+      <button type="button" disabled={empty} onClick={() => useUIStore.getState().setExportOpen(true)}
         title="Open the export check" className="flex items-center gap-2 min-w-0 disabled:cursor-default">
         <span className={cx('w-2 h-2 rounded-full flex-shrink-0', dot)} />
         <span className="text-label text-secondary whitespace-nowrap hover:text-primary">{text}</span>
@@ -375,7 +391,9 @@ function Selection() {
   const name = selCount === 1 ? first?.name ?? '' : `${selCount} objects`
   const kind = selCount === 1 && first ? pathVisual(first).label : ''
   return (
-    <div className={cx('flex flex-col flex-shrink-0', open && 'min-h-[120px] max-h-[55%]')} aria-label="Properties">
+    // At most 55% of the panel, and less on a low screen: the list above gives way first,
+    // then these (they scroll inside), so the preflight under them always stays in view.
+    <div className={cx('flex flex-col min-h-10', open && 'max-h-[55%]')} aria-label="Properties">
       <SectionHeader label="Properties" open={open} onToggle={() => useUIStore.getState().setPropertiesOpen(!open)}
         meta={<><span className="text-primary">{name}</span>{kind && kind !== name && <span> · {kind}</span>}</>}
         actions={<IconButton label="Deselect (Esc)" size={28} onClick={() => usePathsStore.getState().selectPath(null)}><X size={16} /></IconButton>} />
