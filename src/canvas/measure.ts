@@ -1,11 +1,11 @@
 // ─── Measuring ────────────────────────────────────────────────────────────────
 //
 // Two read-only ways to measure, neither of which changes the drawing:
-//   - SHIFT-HOVER (issue #19): with something selected, hold Shift and hover another part —
+//   - HOVER WITH THE MEASURE TOOL (issue #19): with something selected, hover another part —
 //     the gaps between the two boxes are drawn and labelled (`measureGaps`). Hovering empty
 //     canvas measures against the stock sheet instead, which says where the part sits on it.
-//     It was Alt once; some Linux window managers take Alt, and Shift is the one modifier
-//     every platform leaves to the page.
+//     It was Alt, then Shift: some Linux window managers take Alt, and Shift is the
+//     add-to-selection key. The tool needs no key at all.
 //   - THE MEASURE TOOL: two clicks, each snapping to a part's corners, edge middles and
 //     centre (the Constrain tool's points); the line is labelled with its length, ΔX, ΔY
 //     and angle (`measureReadout`). Shift holds the line to 15° steps.

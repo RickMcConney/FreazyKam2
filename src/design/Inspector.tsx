@@ -5,8 +5,8 @@
 //   3. a picker (Add toolpath from a shortcut, the selection bar or a right click)
 //   4. the shape picker or the clock designer
 //   5. a drawing tool's settings (Pen, Text, a shape), with the Properties of what it drew
-//   6. otherwise the TOOL PANEL (every tool as a tile), with under it Constrain or the
-//      selection's Properties
+//   6. otherwise the TOOL PANEL (every tool as a tile), with Constrain under it while that
+//      tool is on — a selection's Properties are the right-hand panel's, from Objects
 import { useEffect, useRef } from 'react'
 import { useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -21,6 +21,8 @@ import { PanelHeader } from './PanelHeader'
 import { pathVisual } from '../panels/TimelinePanel'
 import { StockSettings, JobSettings } from '../panels/WorkpiecePanel'
 import ToolPanel from './ToolPanel'
+import { cx } from '../ui'
+import { PanelLeftOpen } from 'lucide-react'
 import { SHAPE_META } from '../panels/draw/ShapePanel'
 
 export default function Inspector() {
@@ -45,6 +47,7 @@ export default function Inspector() {
     if (shapesOpen && activeTool === 'select' && was !== 'select') useUIStore.getState().setShapesPanelOpen(false)
   }, [activeTool, shapesOpen])
 
+  const collapsed = useUIStore((s) => s.toolPanelCollapsed)
   const drawingTool = activeTool !== 'select' && activeTool !== 'constrain' && activeTool !== 'measure'
     && activeTool !== 'stamp' && activeTool !== 'region' && activeTool !== 'drill'
 
@@ -74,22 +77,15 @@ export default function Inspector() {
     </div>
   )
 
-  // What goes UNDER the tool tiles: the selection's Properties, or Constrain. It takes the
-  // room it needs (up to 60%) and the tiles scroll above it.
+  // What goes UNDER the tool tiles: Constrain, while that tool is on. (A selection made on the
+  // canvas shows nothing here: its Properties open on the right, from the Objects list.) It
+  // takes the room it needs (up to 60%) and the tiles scroll above it.
   let below: React.ReactNode = null
   if (activeTool === 'constrain' || focusConstraintId) below = (
     <div className="flex flex-col">
       <PanelHeader title="Constrain" subtitle="Hold one part relative to another"
         onClose={() => { const ui = useUIStore.getState(); ui.setFocusConstraint(null); if (ui.activeTool === 'constrain') ui.setActiveTool('select') }} />
       <div className="px-4 py-3"><ConstraintsSection /></div>
-    </div>
-  )
-  else if (hasSelection && editSide === 'left') below = (
-    <div className="flex flex-col">
-      <PanelHeader title={selCount === 1 ? first?.name ?? '' : `${selCount} objects`}
-        subtitle={selCount === 1 && first ? `${pathVisual(first).label} · Properties` : 'Properties'}
-        onClose={() => usePathsStore.getState().selectPath(null)} />
-      <div className="contents" {...helpAttr('properties')}><PropertiesPanel /></div>
     </div>
   )
 
@@ -118,14 +114,32 @@ export default function Inspector() {
     </>
   )
 
+  // Folded only while it would show the tiles: anything that opens in the panel's place (a
+  // form, Stock or Job, a picker, a drawing tool's settings, Constrain) opens it, and it folds
+  // again when that is closed.
+  const showingTiles = !(formActive && editSide === 'left') && !setup && !picker && !clockOpen && !shapesOpen
+    && !drawingTool && !(activeTool === 'constrain' || focusConstraintId)
+  const folded = collapsed && showingTiles
   return (
-    <aside className="w-[304px] flex-shrink-0 flex flex-col bg-panel border-r border-subtle overflow-hidden" aria-label="Tools and settings">
+    <aside className={cx('flex-shrink-0 flex bg-panel border-r border-subtle overflow-hidden transition-[width] duration-200 ease-out',
+      folded ? 'w-7' : 'w-[304px]')} aria-label="Tools and settings">
+      {/* FOLDED: a thin strip that slides the panel back open. The panel's contents keep their
+          width while it slides, so nothing reflows mid-way. */}
+      {folded && (
+        <button type="button" onClick={() => useUIStore.getState().setToolPanelCollapsed(false)}
+          title="Show the tool panel" aria-label="Show the tool panel"
+          className="w-7 flex-shrink-0 flex flex-col items-center pt-1 text-icon hover:text-primary hover:bg-hover">
+          <span className="w-6 h-6 flex items-center justify-center"><PanelLeftOpen size={16} /></span>
+        </button>
+      )}
+      <div className={cx('w-[304px] flex-shrink-0 flex flex-col min-h-0 overflow-hidden', folded && 'hidden')}>
       {/* Mounted on the side edits open on (uiStore editSide): it takes the requests that
           open a form, and shows the form. On the right, the project panel holds it instead. */}
       {editSide === 'left' && <div className={formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
         <MachinePanel fill menu={false} />
       </div>}
       {body}
+      </div>
     </aside>
   )
 }

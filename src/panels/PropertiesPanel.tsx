@@ -1,9 +1,9 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Dices, Eye, EyeOff, Link2, Lock, LockOpen, MousePointer2, PencilSparkles, Trash2, Unlink } from 'lucide-react'
+import { Copy, Dices, Eye, EyeOff, Link2, Lock, LockOpen, MousePointer2, PencilSparkles, SlidersHorizontal, Trash2, Unlink } from 'lucide-react'
 import { linkedOriginalOf, linkHighlights, unlinked } from '../tools/duplicateFollow'
 import { ICON } from '../theme'
-import { usePathsStore, bakePathsStep, bakePathsSteps, useSelectedPaths, outerGroupOf, transformObjects, type ImportedPath } from '../store/pathsStore'
-import { useUIStore } from '../store/uiStore'
+import { usePathsStore, bakePathsStep, bakePathsSteps, useSelectedPaths, outerGroupOf, transformObjects, clearCorners, type ImportedPath } from '../store/pathsStore'
+import { useUIStore, openForm } from '../store/uiStore'
 import { splitCompoundPath } from '../canvas/nodeUtils'
 import { regenerateAffectedMany } from '../cam/regenerate'
 import { useCanvasStore } from '../store/canvasStore'
@@ -113,6 +113,12 @@ function RawField({ label, value, onChange, suffix, step = 0.01, min, max }: {
 // groups rather than one long column of fields. Only drawn when there IS a
 // shape section — a pen path has one group and needs no label to separate it
 // from nothing.
+/** The path tools whose settings a made path keeps, and so can be reopened on (MachinePanel's
+ *  requestEditPathId). A duplicate keeps a definition too, but has no form to reopen. */
+const DEF_LABEL: Record<string, string> = {
+  boolean: 'Boolean', offset: 'Offset', pattern: 'Pattern', fill: 'Nest', trace: 'Trace', along: 'Along Path',
+}
+
 function SectionLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between mt-2 mb-1">
@@ -1455,6 +1461,54 @@ export default function PropertiesPanel() {
           <PencilSparkles size={ICON.sm} /> Trace Image
         </button>
       )}
+
+      {/* WHAT MADE IT, when a path tool did and kept its settings (ImportedPath.definition):
+          Edit reopens that form on them, on the side these Properties are on. The old object
+          timeline's chip did this; nothing else in the new layout does. */}
+      {selectedPaths.length === 1 && (() => {
+        const p = selectedPaths[0]
+        const label = p.definition ? DEF_LABEL[p.definition.kind] : undefined
+        if (!label) return null
+        return (
+          <div className="mt-3 flex items-center gap-2">
+            <span className="flex-1 text-label text-secondary">Made by <span className="text-primary font-medium">{label}</span></span>
+            <button type="button" title={`Change the ${label} settings this was made with`}
+              onClick={() => useUIStore.getState().setRequestEditPathId(p.id)}
+              className="flex items-center gap-1 text-label px-2 py-0.5 rounded border border-strong text-secondary hover:text-primary">
+              <SlidersHorizontal size={12} /> Edit
+            </button>
+          </div>
+        )
+      })()}
+
+      {/* CORNER TREATMENTS: no row of their own in Objects (that was clutter), so they are
+          reached here, on the path they belong to — edit them in the Corners form, or undo
+          them back to the sharp outline. A linked copy's corners are its original's. */}
+      {selectedPaths.length === 1 && (() => {
+        const p = selectedPaths[0]
+        const n = p.corners?.treatments.length ?? 0
+        if (n === 0) return null
+        const orig = linkedOriginalOf(usePathsStore.getState().paths, p)
+        return (
+          <div className="mt-3">
+            <p className="text-label font-semibold text-secondary uppercase tracking-wider mb-1">Corners</p>
+            <div className="flex items-center gap-2">
+              <span className="flex-1 text-label text-secondary">{n === 1 ? '1 corner treated' : `${n} corners treated`}{orig ? ' (on the original)' : ''}</span>
+              <button type="button" title="Change the corner treatments in the Corners form"
+                onClick={() => {
+                  if (orig) usePathsStore.getState().setSelectedIds([orig.id])
+                  // Opened from here, so on this side (uiStore editSide), not over the tiles.
+                  const ui = useUIStore.getState()
+                  if (ui.editSide === 'right') ui.setRequestMachineForm('nodeedit'); else openForm('nodeedit')
+                }}
+                className="text-label px-2 py-0.5 rounded border border-strong text-secondary hover:text-primary">Edit</button>
+              {!orig && <button type="button" title="Undo every corner treatment, back to the sharp outline"
+                onClick={() => clearCorners(p.id)}
+                className="text-label px-2 py-0.5 rounded border border-strong text-secondary hover:text-danger">Remove</button>}
+            </div>
+          </div>
+        )
+      })()}
 
       {/* WHERE IT SITS RELATIVE TO SOMETHING ELSE, after where it sits outright.
           A constraint is the one thing on this panel whose subject is a PAIR of

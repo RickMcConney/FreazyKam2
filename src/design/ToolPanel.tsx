@@ -17,7 +17,7 @@ import { openForm, openShapes, useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { opColor, PATH_COLOR } from '../colors'
 import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, RAIL_ICONS, type IconComponent } from '../icons/registry'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, PanelLeftClose } from 'lucide-react'
 import { StockIcon, JobIcon, MachineIcon } from '../panels/pathToolIcons'
 import { SHAPE_META } from '../panels/draw/ShapePanel'
 import { withShortcut } from '../shortcuts'
@@ -66,10 +66,13 @@ function ShapeTile({ active }: { active: boolean }) {
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, lead }: { title: string; children: ReactNode; lead?: ReactNode }) {
   return (
-    <section className="px-3 pt-2 pb-0.5">
-      <h3 className="text-section uppercase text-tertiary mb-1">{title}</h3>
+    <section className={cx('pr-3 pt-2 pb-0.5', lead ? 'pl-0.5' : 'pl-3')}>
+      <div className="flex items-center gap-0.5 mb-1">
+        {lead}
+        <h3 className="flex-1 text-section uppercase text-tertiary">{title}</h3>
+      </div>
       <div className="grid grid-cols-3 gap-1">{children}</div>
     </section>
   )
@@ -99,7 +102,14 @@ export default function ToolPanel() {
 
   return (
     <div aria-label="Tools">
-      <Section title="Setup">
+      {/* The fold button sits where the strip's open button sits when folded (top left), so
+          folding and unfolding is the same click without moving the mouse. */}
+      <Section title="Setup" lead={
+        <button type="button" onClick={() => ui().setToolPanelCollapsed(true)}
+          title="Hide the tool panel, for more canvas" aria-label="Hide the tool panel"
+          className="w-6 h-6 -my-1 flex-shrink-0 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong">
+          <PanelLeftClose size={16} />
+        </button>}>
         <Tile label="Stock" title="Stock: size, origin and material" Icon={StockIcon} help="setup"
           onClick={() => ui().setSetupPanel('stock')} />
         <Tile label="Job" title="Job: safe height, Auto Feeds and hold-down" Icon={JobIcon} help="job" onClick={openJob} />

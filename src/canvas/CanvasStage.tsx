@@ -425,7 +425,7 @@ export default function CanvasStage() {
     if (!pointer) return
     const cncMouse = screenToCNC(pointer.x, pointer.y, vp)
 
-    // A Shift-hover measurement belongs to hovering; any gesture ends it.
+    // A hover measurement (Measure tool) belongs to hovering; any gesture ends it.
     if (m.type !== 'idle' && gapMeasure) setGapMeasure(null)
 
     // Modes that fully consume the move.
@@ -437,7 +437,7 @@ export default function CanvasStage() {
     if (m.type === 'dragbox')   onMoveDragbox(pointer)
     if (m.type === 'drawshape') onMoveDrawShape(m, cncMouse, pointer, vp)
     if (m.type === 'idle') { onMoveShapeHover(cncMouse); onMoveStampHover(cncMouse) }
-    if (m.type === 'idle' && (e.evt.shiftKey || gapMeasure)) updateGapMeasure(cncMouse, vp)
+    if (m.type === 'idle' && (useUIStore.getState().activeTool === 'measure' || gapMeasure)) updateGapMeasure(cncMouse, vp)
 
     if (m.type !== 'pendraw') onMovePenHover(cncMouse, pointer, vp)
 
@@ -800,7 +800,7 @@ useNudge(gesture)
           {snapGuides && (
             <SnapGuideLayer viewport={viewport} guides={snapGuides} width={size.width} height={size.height} />
           )}
-          {gapMeasure && shiftDown && !snapGuides && (
+          {gapMeasure && !snapGuides && (
             <SnapGuideLayer viewport={viewport} guides={gapMeasure} width={size.width} height={size.height} color="#F97316" />
           )}
         </Layer>

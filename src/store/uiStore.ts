@@ -182,6 +182,12 @@ interface UIState {
    *  creating from the tool panel, and a selection made on the canvas. */
   editSide: 'left' | 'right'
   setEditSide: (side: 'left' | 'right') => void
+  /** The tool panel on the left folded to a thin strip, for more canvas. Remembered. */
+  toolPanelCollapsed: boolean
+  setToolPanelCollapsed: (collapsed: boolean) => void
+  /** The project panel on the right (Objects, Program) folded to a thin strip. Remembered. */
+  projectPanelCollapsed: boolean
+  setProjectPanelCollapsed: (collapsed: boolean) => void
   /** The form open in the inspector (MachinePanel's form type), for the rail and the dock to light up. */
   openFormId: string | null
   /** The operation the open form edits (MachinePanel publishes it), for the inspector's read-outs. */
@@ -423,6 +429,10 @@ export const useUIStore = create<UIState>()(
   shapesPicker: 'shapes',
   editSide: 'left',
   setEditSide: (editSide) => set({ editSide }),
+  toolPanelCollapsed: false,
+  setToolPanelCollapsed: (toolPanelCollapsed) => set({ toolPanelCollapsed }),
+  projectPanelCollapsed: false,
+  setProjectPanelCollapsed: (projectPanelCollapsed) => set({ projectPanelCollapsed }),
   openFormId: null,
   editOpId: null,
   tpView: { rapids: true, width: false, direction: false },
@@ -586,7 +596,7 @@ export const useUIStore = create<UIState>()(
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked, toolPanelCollapsed: s.toolPanelCollapsed, projectPanelCollapsed: s.projectPanelCollapsed }),
     }
   )
 )

@@ -5,7 +5,7 @@
 // and the times; there is no separate Toolpaths step any more. Objects and Program each fold
 // by their header. (Stock and Job are tiles in the tool panel.)
 import { useEffect, useMemo, useRef } from 'react'
-import { Plus, ChevronDown, ChevronRight, Type, PenTool, Shapes, Settings2, Upload } from 'lucide-react'
+import { Plus, ChevronDown, ChevronRight, Type, PenTool, Shapes, Settings2, Upload, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -17,6 +17,7 @@ import PathsPanel from '../panels/PathsPanel'
 import ToolpathsPanel from '../panels/ToolpathsPanel'
 import { buildChips, activateChip, chipDeleter, type ObjectChip } from '../panels/TimelinePanel'
 import { usePreflight } from './usePreflight'
+import { importFile } from '../io/importFile'
 import { Menu, cx } from '../ui'
 import MachinePanel from '../panels/MachinePanel'
 import PropertiesPanel from '../panels/PropertiesPanel'
@@ -62,7 +63,12 @@ function useExtraChips(): ObjectChip[] {
 
 function AddMenu() {
   const ui = () => useUIStore.getState()
+  const importRef = useRef<HTMLInputElement>(null)
   return (
+    <>
+    <input ref={importRef} type="file" aria-hidden="true" tabIndex={-1} className="hidden"
+      accept=".svg,.dxf,.stl,.png,.jpg,.jpeg,.webp,.gcode,.nc,.ngc,.tap"
+      onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importFile(f) }} />
     <Menu title="Add an object" align="right"
       buttonClassName="w-6 h-6 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong"
       trigger={<Plus size={16} />}
@@ -72,8 +78,9 @@ function AddMenu() {
         { kind: 'item', label: 'Text', icon: <Type size={16} />, onSelect: () => ui().pickTool('text') },
         { kind: 'item', label: 'Draw with the pen', icon: <PenTool size={16} />, onSelect: () => ui().pickTool('pen') },
         { kind: 'separator' },
-        { kind: 'item', label: 'Import…', icon: <Upload size={16} />, onSelect: () => document.querySelector<HTMLInputElement>('nav[aria-label="Tools"] input[type=file]')?.click() },
+        { kind: 'item', label: 'Import…', icon: <Upload size={16} />, onSelect: () => importRef.current?.click() },
       ]} />
+    </>
   )
 }
 
@@ -94,6 +101,13 @@ function Objects({ programOpen }: { programOpen: boolean }) {
         <span className="font-mono text-[11px] text-tertiary">{count}</span>
         <span className="flex-1" />
         <AddMenu />
+        {/* Where the folded strip's open button sits (top right), so folding and unfolding is
+            the same click without moving the mouse. */}
+        <button type="button" onClick={() => useUIStore.getState().setProjectPanelCollapsed(true)}
+          title="Hide this panel, for more canvas" aria-label="Hide the objects and program panel"
+          className="w-6 h-6 -mr-1.5 flex-shrink-0 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong">
+          <PanelRightClose size={16} />
+        </button>
       </div>
       {/* With the program open below, the objects take up to 40% and scroll; alone, all of it. */}
       {open && <div className={cx('overflow-y-auto px-1.5 pb-2', programOpen ? 'flex-initial min-h-[64px] max-h-[40%]' : 'flex-1 min-h-0')}
@@ -171,14 +185,25 @@ export default function LeftPanel() {
     hadSelection.current = selCount > 0
     if (right && !formActive && had && selCount === 0) useUIStore.getState().setEditSide('left')
   }, [right, formActive, selCount])
-  const width = 'w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle min-h-0'
   // EDITING FROM THE LISTS: a click on an object or an operation here opens its Properties or
   // its form in this panel, in place of the lists, with the way back in the header. The form
   // host (MachinePanel) lives on whichever side edits open on (see the inspector), and keeps
   // ONE place in this tree, as moving it would remount it and close the form it just opened.
   const props = right && !formActive && selCount > 0 && selecting
+  // Folded only while it shows the lists: an edit opened here opens it, and it folds again after.
+  const collapsed = useUIStore((s) => s.projectPanelCollapsed)
+  const folded = collapsed && !(right && formActive) && !props
   return (
-    <aside className={width} aria-label={right && formActive ? 'Operation' : props ? 'Properties' : 'Objects and program'}>
+    <aside className={cx('flex-shrink-0 flex bg-panel border-l border-subtle min-h-0 overflow-hidden transition-[width] duration-200 ease-out',
+      folded ? 'w-7' : 'w-[384px]')} aria-label={right && formActive ? 'Operation' : props ? 'Properties' : 'Objects and program'}>
+      {folded && (
+        <button type="button" onClick={() => useUIStore.getState().setProjectPanelCollapsed(false)}
+          title="Show the objects and program" aria-label="Show the objects and program panel"
+          className="w-7 flex-shrink-0 flex flex-col items-center pt-1 text-icon hover:text-primary hover:bg-hover">
+          <span className="w-6 h-6 flex items-center justify-center"><PanelRightOpen size={16} /></span>
+        </button>
+      )}
+      <div className={cx('w-[384px] flex-shrink-0 flex flex-col min-h-0', folded && 'hidden')}>
       {right && <div className={formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
         <MachinePanel fill menu={false} />
       </div>}
@@ -195,6 +220,7 @@ export default function LeftPanel() {
         {!programOpen && !objectsOpen && <span className="flex-1" />}
         <PreflightLine />
       </>}
+      </div>
     </aside>
   )
 }

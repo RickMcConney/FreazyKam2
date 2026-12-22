@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type Konva from 'konva'
 import { cellOffset, cellOfPoint } from '../cam/sheets'
 import { pointInPolygon } from '../cam/geom'
-import { useCanvasStore } from '../store/canvasStore'
 import { nearestCandidate, type AnchorCandidate } from '../store/constraints'
 import { groupKeyOf } from '../store/pathGroups'
 import { usePathsStore } from '../store/pathsStore'
@@ -17,6 +16,12 @@ import type { Gesture } from './useGesture'
 import type { CanvasView } from './useCanvasView'
 import { PICK_HOT_PX } from './useConstrainTool'
 import { useRefState } from './useRefState'
+import { buildVertexIndex, pathVertices } from './objectSnap'
+import { measureSnap, nearestVertex, type MeasureSnap } from './measureSnap'
+
+// How finely an outline is flattened to find the point on it nearest the cursor: well under
+// anything a CNC cuts to, and cached per path by getFlat.
+const OUTLINE_TOL_MM = 0.01
 import { screenToCNC, type Viewport } from './viewport'
 
 /** The Measure tool, and the Shift-hover gaps that measure without it. */
@@ -28,14 +33,14 @@ export function useMeasureTool(
   allCandidatesRef: MutableRefObject<AnchorCandidate[]>,
   selectionBBoxRef: MutableRefObject<BBox | null>,
 ) {
-  const { modeRef, shiftDown, shiftDownRef } = g
+  const { modeRef } = g
   // The Measure tool (canvas/measure): the first click, the second (or the cursor while it
   // is pending), whether the second is down, and the point a click would take now.
   const [measureA, measureARef, setMeasureA] = useRefState<{ x: number; y: number } | null>(null)
   const [measureB, , setMeasureB] = useRefState<{ x: number; y: number } | null>(null)
   const measureDoneRef = useRef(false)
-  const [measureHot, measureHotRef, setMeasureHot] = useRefState<{ x: number; y: number } | null>(null)
-  // Shift held over a part with something selected: the gaps between them (canvas/measure).
+  const [measureHot, measureHotRef, setMeasureHot] = useRefState<MeasureSnap | null>(null)
+  // The Measure tool over a part, with something selected: the gaps between them (canvas/measure).
   const [gapMeasure, setGapMeasure] = useState<SnapGuides | null>(null)
 
   // Leaving the Measure tool drops its line; Escape inside it drops the line first.
@@ -48,33 +53,44 @@ export function useMeasureTool(
   // Measure tool hover: the point a click would take — a part's corner, edge middle or
   // centre within reach, else the cursor itself — and, while the second point is pending,
   // the line follows it (Shift holds it to 15° steps).
+  //
+  // What a click takes (canvas/measureSnap): a part's box anchors, its REAL points (every
+  // segment end in its outline), or the nearest point on the outline itself, so a curve can
+  // be measured from anywhere along it. The shapes' points are indexed once per drawing.
+  const paths = usePathsStore((s) => s.paths)
+  const vertexIndex = useMemo(() => (activeTool === 'measure'
+    ? buildVertexIndex(paths.filter((p) => onCanvas(p) && !p.imageSrc).flatMap((p) => pathVertices(p.d)), 10)
+    : null), [activeTool, paths])
+  const vertexIndexRef = useRef(vertexIndex)
+  vertexIndexRef.current = vertexIndex
   const onMoveMeasureHover = useCallback((cnc: { x: number; y: number }, vp: Viewport, shift: boolean) => {
-    const near = nearestCandidate(allCandidatesRef.current, cnc.x, cnc.y, PICK_HOT_PX / vp.scale)
+    const tol = PICK_HOT_PX / vp.scale
+    const anchor = nearestCandidate(allCandidatesRef.current, cnc.x, cnc.y, tol)
+    const vertex = vertexIndexRef.current ? nearestVertex(vertexIndexRef.current, cnc.x, cnc.y, tol) : null
+    const onIt = closestVisiblePath(cnc.x, cnc.y, usePathsStore.getState().paths.filter((p) => onCanvas(p) && !p.imageSrc),
+      tol, (p) => getFlat(p, OUTLINE_TOL_MM))
+    const near = measureSnap(cnc.x, cnc.y, tol, anchor, vertex, onIt ? getFlat(onIt, OUTLINE_TOL_MM) : [])
     const a = measureARef.current
     let pt = near ? { x: near.x, y: near.y } : cnc
     if (a && !measureDoneRef.current && shift && !near) pt = snapAngle(a, pt, 15)
-    setMeasureHot(near ? pt : null)
+    setMeasureHot(near)
     if (a && !measureDoneRef.current) setMeasureB(pt)
-  }, [setMeasureHot, setMeasureB, measureARef])
+  }, [setMeasureHot, setMeasureB, measureARef, getFlat])
 
-  // SHIFT-HOVER MEASURES (issue #19). With something selected and Shift held, the gaps between
-  // the selection and the part under the cursor are drawn (canvas/measure measureGaps). The
+  // HOVER MEASURES WITH THE MEASURE TOOL (issue #19). With the tool on, something selected and
+  // no line being measured, the gaps between the selection and the part under the cursor are
+  // drawn (canvas/measure measureGaps). It was Alt-hover, then Shift-hover: Alt is taken by some
+  // window managers, and Shift is the add-to-selection key, so holding it to extend a selection
+  // drew gaps over it. The tool needs no key. The
   // part is found by its outline first, then as the smallest closed part around the cursor —
   // so hovering anywhere inside a plate measures to the plate — and with nothing there,
   // against the stock sheet the selection is on. A group or multi-part shape is measured as a
   // whole. Only while nothing is being dragged: a Shift-drag moves, and its own guides show.
-  const updateGapMeasure = useCallback((cnc: { x: number; y: number } | null, vp: Viewport) => {
-    const ui = useUIStore.getState()
-    const sb = selectionBBoxRef.current
-    // Not while the Tabs form is open: Shift there is the key that deletes a tab or strip.
-    if (!cnc || !shiftDownRef.current || ui.activeTool !== 'select' || ui.nodeEditPathId
-      || ui.tabsFormActive || modeRef.current.type !== 'idle' || !sb) {
-      setGapMeasure(null)
-      return
-    }
-    const { paths, selectedIds } = usePathsStore.getState()
-    const sel = new Set(selectedIds)
-    const others = paths.filter((p) => onCanvas(p) && !sel.has(p.id) && !p.imageSrc)
+  // The part under the cursor, as one thing (a group or multi-part shape whole): its outline
+  // within reach first, else the smallest closed part around the cursor. Null over nothing.
+  const partUnder = useCallback((cnc: { x: number; y: number }, vp: Viewport, exclude: Set<string>) => {
+    const { paths } = usePathsStore.getState()
+    const others = paths.filter((p) => onCanvas(p) && !exclude.has(p.id) && !p.imageSrc)
     let hit = closestVisiblePath(cnc.x, cnc.y, others, 8 / vp.scale, (p) => getFlat(p, 0.05))
     if (!hit) {
       let bestArea = Infinity
@@ -85,10 +101,23 @@ export function useMeasureTool(
         if (area < bestArea && getFlat(p, 0.05).some((poly) => pointInPolygon(cnc.x, cnc.y, poly))) { bestArea = area; hit = p }
       }
     }
+    if (!hit) return null
+    const key = groupKeyOf(hit)
+    return key ? others.filter((q) => groupKeyOf(q) === key) : [hit]
+  }, [getFlat])
+
+  const updateGapMeasure = useCallback((cnc: { x: number; y: number } | null, vp: Viewport) => {
+    const ui = useUIStore.getState()
+    const sb = selectionBBoxRef.current
+    if (!cnc || ui.activeTool !== 'measure' || measureARef.current || ui.nodeEditPathId
+      || modeRef.current.type !== 'idle' || !sb) {
+      setGapMeasure(null)
+      return
+    }
+    const { selectedIds } = usePathsStore.getState()
+    const members = partUnder(cnc, vp, new Set(selectedIds))
     let target: Box
-    if (hit) {
-      const key = groupKeyOf(hit)
-      const members = key ? others.filter((q) => groupKeyOf(q) === key) : [hit]
+    if (members) {
       const b = getMultiBBox(members.map((q) => q.d))
       if (!b) { setGapMeasure(null); return }
       target = { minX: b.minX, minY: b.minY, maxX: b.maxX, maxY: b.maxY }
@@ -100,11 +129,11 @@ export function useMeasureTool(
     }
     const gaps = measureGaps({ minX: sb.minX, minY: sb.minY, maxX: sb.maxX, maxY: sb.maxY }, target)
     setGapMeasure({ gaps, boxes: [target] })
-  }, [getFlat, shiftDownRef, modeRef, selectionBBoxRef])
-  // Pressing or letting go of Shift answers at once, without waiting for the mouse to move.
+  }, [partUnder, modeRef, selectionBBoxRef, measureARef])
+  // Leaving the tool, or starting a line, puts the gaps away at once.
   useEffect(() => {
-    updateGapMeasure(shiftDown ? useCanvasStore.getState().cursorMM : null, viewportRef.current)
-  }, [shiftDown, updateGapMeasure, viewportRef])
+    if (activeTool !== 'measure' || measureA) setGapMeasure(null)
+  }, [activeTool, measureA])
 
   // The first click starts a measurement, the second ends it, and a click after that starts
   // the next. The tool owns the click — no selection, no drag.
@@ -113,7 +142,19 @@ export function useMeasureTool(
     if (!stagePointer) return
     const cnc = screenToCNC(stagePointer.x, stagePointer.y, viewportRef.current)
     const a = measureARef.current
-    let pt = measureHotRef.current ?? cnc
+    // PICKING WHAT TO MEASURE FROM, inside the tool: a click on a part's body — not on one of
+    // its snap points (corner, edge middle, centre), which start a line — selects it, so the
+    // gaps are measured from it. Only between lines: a pending line's second click always ends it.
+    if ((!a || measureDoneRef.current) && !measureHotRef.current) {
+      const part = partUnder(cnc, viewportRef.current, new Set())
+      if (part) {
+        usePathsStore.getState().setSelectedIds(part.map((p) => p.id))
+        setMeasureA(null); setMeasureB(null); measureDoneRef.current = false
+        return
+      }
+    }
+    const hot = measureHotRef.current
+    let pt = hot ? { x: hot.x, y: hot.y } : cnc
     if (a && !measureDoneRef.current) {
       if (!measureHotRef.current && e.evt.shiftKey) pt = snapAngle(a, pt, 15)
       setMeasureB(pt)
@@ -123,7 +164,7 @@ export function useMeasureTool(
       setMeasureB(pt)
       measureDoneRef.current = false
     }
-  }, [stageRef, viewportRef, measureARef, measureHotRef, setMeasureA, setMeasureB])
+  }, [stageRef, viewportRef, measureARef, measureHotRef, setMeasureA, setMeasureB, partUnder])
 
   /** Drop the line in progress. False when there was none, so Escape can leave the tool. */
   const clearMeasure = useCallback((): boolean => {

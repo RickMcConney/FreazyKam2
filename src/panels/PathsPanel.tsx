@@ -14,7 +14,7 @@
 // (tools/renamePaths — a path's toolpaths are renamed with it).
 import { useEffect, useState, useMemo, createContext, useContext } from 'react'
 import { ICON } from '../theme'
-import { Eye, EyeOff, Trash2, Layers, ChevronRight, ChevronDown, FolderOpen, Folder, Image, Box, Pencil } from 'lucide-react'
+import { Eye, EyeOff, Trash2, Layers, ChevronRight, ChevronDown, FolderOpen, Folder, Image, Box, Pencil, SlidersHorizontal } from 'lucide-react'
 import { usePathsStore, groupKeyOf, outerGroupOf, type ImportedPath } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
@@ -147,7 +147,7 @@ function PathRow({ p }: { p: ImportedPath }) {
       ) : (
         <button title={p.visible ? 'Hide path' : 'Show path'}
           onClick={(e) => { e.stopPropagation(); toggleVisibility(p.id) }} className={iconBtn(true)}>
-          {p.visible ? <Eye size={ICON.sm} /> : <EyeOff size={ICON.sm} />}
+          {p.visible ? <EyeOff size={ICON.sm} /> : <Eye size={ICON.sm} />}
         </button>
       )}
       <button title="Delete path" onClick={(e) => { e.stopPropagation(); deletePath(p.id) }} className={deleteBtn(true)}>
@@ -205,7 +205,7 @@ function SourceItems({ items, open, onToggle }: {
               <span className="text-xs text-secondary flex-shrink-0 mr-1">{it.paths.length}</span>
               <button title={allVisible ? 'Hide group' : 'Show group'}
                 onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(anySelected)}>
-                {allVisible ? <Eye size={ICON.sm} /> : <EyeOff size={ICON.sm} />}
+                {allVisible ? <EyeOff size={ICON.sm} /> : <Eye size={ICON.sm} />}
               </button>
               <button title="Delete group" onClick={(e) => { e.stopPropagation(); applyPathEdit({ deleteIds: ids }) }} className={deleteBtn(anySelected)}>
                 <Trash2 size={ICON.sm} />
@@ -277,7 +277,7 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
         {!renaming && <RenameButton shown={anySelected} onClick={() => setRenaming(true)} />}
         <button title={allVisible ? 'Hide group' : 'Show group'}
           onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(anySelected)}>
-          {allVisible ? <Eye size={ICON.sm} /> : <EyeOff size={ICON.sm} />}
+          {allVisible ? <EyeOff size={ICON.sm} /> : <Eye size={ICON.sm} />}
         </button>
         <button title="Delete group" onClick={(e) => { e.stopPropagation(); applyPathEdit({ deleteIds: ids }) }} className={deleteBtn(anySelected)}>
           <Trash2 size={ICON.sm} />
@@ -350,14 +350,21 @@ function OperationFolder({ folder, openSource, toggleSource }: {
         {folder.clockChip && <span className="text-label text-tertiary flex-shrink-0">×{folder.paths.length}</span>}
         <span className="flex-1" />
         <span className="group-hover:hidden flex"><OpTags ids={ids} byPath={byPath} /></span>
+        {/* Settings, not a rename (the pencil renames): reopen what made the set. */}
         {folder.clockChip && (
-          <button title="Edit the clock" onClick={(e) => { e.stopPropagation(); activateChip(folder.clockChip!) }} className={iconBtn(anySelected)}>
-            <Pencil size={ICON.sm} />
+          <button title="Edit the clock in its designer" onClick={(e) => { e.stopPropagation(); activateChip(folder.clockChip!) }} className={iconBtn(anySelected)}>
+            <SlidersHorizontal size={ICON.sm} />
+          </button>
+        )}
+        {folder.chip?.editPathId && (
+          <button title={`Edit the settings this ${folder.label} was made with`}
+            onClick={(e) => { e.stopPropagation(); useUIStore.getState().setEditSide('right'); activateChip(folder.chip!) }} className={iconBtn(anySelected)}>
+            <SlidersHorizontal size={ICON.sm} />
           </button>
         )}
         <button title={allVisible ? 'Hide all' : 'Show all'}
           onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(anySelected)}>
-          {allVisible ? <Eye size={ICON.sm} /> : <EyeOff size={ICON.sm} />}
+          {allVisible ? <EyeOff size={ICON.sm} /> : <Eye size={ICON.sm} />}
         </button>
         <button title={`Delete all ${folder.paths.length}`}
           onClick={(e) => { e.stopPropagation(); if (del) del(); else usePathsStore.getState().applyPathEdit({ deleteIds: ids }) }} className={deleteBtn(anySelected)}>
@@ -369,28 +376,24 @@ function OperationFolder({ folder, openSource, toggleSource }: {
   )
 }
 
-/** `paths` as the list draws them: a folder per user operation that made several objects,
- *  then group folders, then the loose ones, by name. */
+/** `paths` as the list draws them, in CREATION ORDER — oldest at the top, newest at the
+ *  bottom, as the old object timeline ran: a folder per user operation that made several
+ *  objects, a group folder, or a single path, each where its first member was made. */
 function PathTree({ paths, openSource, toggleSource, nested = false }: {
   paths: ImportedPath[]; openSource: ReadonlySet<string>; toggleSource: (id: string) => void; nested?: boolean
 }) {
   const folders = useMemo(() => (nested ? [] : operationFolders(paths)), [paths, nested])
-  if (folders.length > 0) {
-    const inFolder = new Set(folders.flatMap((f) => f.paths.map((p) => p.id)))
-    const rest = paths.filter((p) => !inFolder.has(p.id))
-    return (
-      <>
-        {folders.map((f) => <OperationFolder key={f.key} folder={f} openSource={openSource} toggleSource={toggleSource} />)}
-        <PathTree paths={rest} openSource={openSource} toggleSource={toggleSource} nested />
-      </>
-    )
-  }
-  // Either axis makes a folder: an import/shape group, or a group the user tied
-  // together — and a path in both is listed under the user's, which is the outer
-  // one (groupKeyOf).
+  // Where each path was made: the document keeps paths in the order they were added.
+  const order = new Map(usePathsStore.getState().paths.map((p, i) => [p.id, i]))
+  const at = (ps: ImportedPath[]) => Math.min(...ps.map((p) => order.get(p.id) ?? Infinity))
+  const inFolder = new Set(folders.flatMap((f) => f.paths.map((p) => p.id)))
+  // Either axis makes a group folder: an import/shape group, or a group the user tied
+  // together — and a path in both is listed under the user's, which is the outer one
+  // (groupKeyOf).
   const groupMap = new Map<string, ImportedPath[]>()
   const ungrouped: ImportedPath[] = []
   for (const p of paths) {
+    if (inFolder.has(p.id)) continue
     const key = groupKeyOf(p)
     if (!key) { ungrouped.push(p); continue }
     const g = groupMap.get(key)
@@ -402,18 +405,16 @@ function PathTree({ paths, openSource, toggleSource, nested = false }: {
     const first = groupMap.get(groupId)![0]
     return outerGroupOf(first) === groupId ? first.groupLabels?.[groupId] ?? 'Group' : first.groupName ?? groupId
   }
-  const groupOrder = [...groupMap.keys()].sort((a, b) => byName(groupNameOf(a), groupNameOf(b)))
-  ungrouped.sort((a, b) => byName(a.name, b.name))
-  return (
-    <>
-      {groupOrder.map((groupId) => (
-        <GroupFolder key={groupId} groupId={groupId} name={groupNameOf(groupId)} members={groupMap.get(groupId)!}
-          openSource={openSource} toggleSource={toggleSource} />
-      ))}
-      {/* Ungrouped paths (shapes, pen tool, etc.) */}
-      {ungrouped.map((p) => <PathRow key={p.id} p={p} />)}
-    </>
-  )
+  const items: { at: number; node: React.ReactNode }[] = [
+    ...folders.map((f) => ({ at: at(f.paths), node: <OperationFolder key={f.key} folder={f} openSource={openSource} toggleSource={toggleSource} /> })),
+    ...[...groupMap.entries()].map(([groupId, members]) => ({ at: at(members), node: (
+      <GroupFolder key={groupId} groupId={groupId} name={groupNameOf(groupId)} members={members}
+        openSource={openSource} toggleSource={toggleSource} />
+    ) })),
+    ...ungrouped.map((p) => ({ at: order.get(p.id) ?? Infinity, node: <PathRow key={p.id} p={p} /> })),
+  ]
+  items.sort((a, b) => a.at - b.at)
+  return <>{items.map((it) => it.node)}</>
 }
 
 /** The document's paths as a tree. `embedded`: the Objects section of the left panel, which
@@ -491,7 +492,7 @@ export default function PathsPanel({ embedded = false }: { embedded?: boolean })
                   <span className="text-xs text-secondary flex-shrink-0 mr-1">{n}</span>
                   <button title={allVisible ? `Hide all ${n} on ${name}` : `Show all ${n} on ${name}`}
                     onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(false)}>
-                    {allVisible ? <Eye size={ICON.sm} /> : <EyeOff size={ICON.sm} />}
+                    {allVisible ? <EyeOff size={ICON.sm} /> : <Eye size={ICON.sm} />}
                   </button>
                 </div>
                 {open && (

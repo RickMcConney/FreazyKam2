@@ -56,13 +56,13 @@ function modeHint(activeTool: string, nodeEditPathId: string | null, selected: b
   if (nodeEditPathId) return 'Drag a point to move it · Click a segment to add one · Esc to finish'
   switch (activeTool) {
     case 'select':
-      if (selected && locked) return 'Dragging locked (L) · Shift-drag to move · arrow keys nudge · Shift shows gaps'
-      if (selected) return 'Drag to move · corner handles scale (Shift keeps proportions) · rotate handle turns · Shift+middle handle skews · Shift shows gaps'
+      if (selected && locked) return 'Dragging locked (L) · Shift-drag to move · arrow keys nudge'
+      if (selected) return 'Drag to move · corner handles scale (Shift keeps proportions) · rotate handle turns · Shift+middle handle skews'
       return 'Click a part to select it · drag across the canvas to select several'
     case 'pen': return 'Click to add points · Drag for a curve · Double-click to finish'
     case 'text': return 'Click where the text goes'
     case 'constrain': return 'Click a point on one part, then a point on another'
-    case 'measure': return 'Click two points to measure between them'
+    case 'measure': return 'Click two points to measure between them (a corner, a point on an outline, a centre) · click inside a part to measure from it, then hover another for the gaps'
     case 'stamp': return 'Click to place a copy · Esc to finish'
     default: return 'Drag to draw · Shift keeps proportions'
   }

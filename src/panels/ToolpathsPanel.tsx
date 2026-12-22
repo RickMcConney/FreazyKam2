@@ -226,7 +226,7 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
       {stage !== 'rough' ? (
         <RowButton title={hidden ? 'Show — include in exported G-code' : 'Hide — exclude from exported G-code'}
           onClick={() => useToolpathStore.getState().toggleVisibility(op.id)} className="hover:text-primary">
-          {hidden ? <EyeOff size={15} /> : <Eye size={15} />}
+          {hidden ? <Eye size={15} /> : <EyeOff size={15} />}
         </RowButton>
       ) : <span className="w-6 flex-shrink-0" />}
       <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
@@ -515,9 +515,8 @@ export default function ToolpathsPanel({ open = true, onToggle }: { open?: boole
         <ProgramHeader ops={0} tools={0} open={open} onToggle={onToggle} />
         {open && <div className="px-3 pb-3">
           <p className="text-label text-tertiary px-1 pb-2">
-            No toolpaths yet. Select an object and pick a toolpath in the tool panel, or Add toolpath in the bar under it.
+            No toolpaths yet. Select an object and pick a toolpath in the tool panel, or + above.
           </p>
-          <AddOperation />
         </div>}
       </div>
     )
@@ -762,7 +761,6 @@ export default function ToolpathsPanel({ open = true, onToggle }: { open?: boole
               </div>
             )
           })}
-        <div className="pt-1"><AddOperation /></div>
         <OrderChecks checks={checks} />
       </div>
       <ProgramSummary cutS={runTimes.cutS} rapidS={runTimes.rapidS} totalS={totalTimeS}
@@ -799,14 +797,18 @@ function ProgramHeader({ ops, tools, stale = 0, totalS = 0, open, onToggle }: {
           <span className="font-mono text-[11px] text-secondary tabular">{fmtMinSec(totalS)}</span>
         </>}
       </>}
+      <AddOperation />
     </div>
   )
 }
 
+/** Add an operation: a + in the Program's header, as Objects has, so it never scrolls away
+ *  under a long program. */
 function AddOperation() {
   return (
-    <Menu className="w-full" buttonClassName="w-full h-9 justify-center rounded-lg border border-dashed border-default text-label text-secondary hover:text-primary"
-      trigger={<><Plus size={14} className="text-icon" />Add operation</>}
+    <Menu title="Add an operation" align="right"
+      buttonClassName="w-6 h-6 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong"
+      trigger={<Plus size={16} />}
       items={ADD_TOOLPATHS.map(([t, l]) => ({
         label: l, icon: <OpGlyph type={t} color={opColor({ type: t })} size={12} />, onSelect: () => openForm(t),
       }))} />

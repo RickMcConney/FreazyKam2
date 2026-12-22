@@ -12,7 +12,7 @@ import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 // as a solid measured span with end ticks and its length, so it reads as "these are equal".
 
 // `point`: the corner a vertex snap landed on (objectSnap snapVertexDelta), drawn as a ring.
-// The Shift-hover measurement (canvas/measure) draws its gaps the same way, in its own colour,
+// The Measure tool hover (canvas/measure) draws its gaps the same way, in its own colour,
 // with `boxes` outlining what it is measuring against.
 export interface SnapGuides { x?: number; y?: number; gaps?: GapMark[]; point?: { x: number; y: number }; boxes?: Box[] }
 
