@@ -421,6 +421,21 @@ interface UIState {
   setNodeEditHistoryFlags: (canUndo: boolean, canRedo: boolean) => void
 }
 
+/** Settings stored by an older build, read the way this one expects (see `version` below). */
+export function migrateUI(persisted: unknown, version: number): UIState {
+  const s = { ...(persisted as Record<string, unknown>) }
+  if (version < 1) {
+    s.railView = 'tiles'
+    if (typeof s.railOpen === 'string') s.railOpenGroups = [s.railOpen]
+    delete s.railOpen
+  }
+  if (version < 2) s.projectTab = 'program'
+  // The tab follows the Draw / CAM switch since v3: start on the one that goes with it.
+  if (version < 3) s.projectTab = s.railMode === 'cam' ? 'program' : 'objects'
+  if (version < 4) s.railOpenGroups = [...RAIL_GROUPS]
+  return s as unknown as UIState
+}
+
 export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
@@ -444,7 +459,8 @@ export const useUIStore = create<UIState>()(
   shapeToolConfig: DEFAULT_SHAPE_CONFIG,
   lastShapeType: 'rectangle',
   railCollapsed: false,
-  railOpenGroups: ['draw', 'toolpaths'],
+  // Every group open: each tool in view at once, nothing to remember where it is.
+  railOpenGroups: [...RAIL_GROUPS],
   railMode: 'draw',
   moveLockedBeforeCam: null,
   railView: 'tiles',
@@ -652,19 +668,9 @@ export const useUIStore = create<UIState>()(
       // 1: the tool list opens as tiles, now its first and default view (it was the list),
       // and its open groups are a list (railOpenGroups) where one group was (railOpen).
       // 2: the right panel opens on its Program tab, now the default (it was Objects).
-      version: 3,
-      migrate: (persisted, version) => {
-        const s = { ...(persisted as Record<string, unknown>) }
-        if (version < 1) {
-          s.railView = 'tiles'
-          if (typeof s.railOpen === 'string') s.railOpenGroups = [s.railOpen]
-          delete s.railOpen
-        }
-        if (version < 2) s.projectTab = 'program'
-        // The tab follows the Draw / CAM switch since v3: start on the one that goes with it.
-        if (version < 3) s.projectTab = s.railMode === 'cam' ? 'program' : 'objects'
-        return s as unknown as UIState
-      },
+      // 4: every group of the tool list open, now the default (it was Draw and Toolpaths).
+      version: 4,
+      migrate: migrateUI,
       // Deliberate whitelist — most of this store is session state, and some of it is
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so

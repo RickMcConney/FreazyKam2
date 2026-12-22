@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { useUIStore } from './uiStore'
+import { useUIStore, migrateUI } from './uiStore'
 
 
 const ui = () => useUIStore.getState()
@@ -38,5 +38,18 @@ describe('switching the tool list between Draw and CAM', () => {
     ui().showRailGroup('toolpaths')
     expect(ui().railMode).toBe('cam')
     expect(ui().projectTab).toBe('program')
+  })
+})
+
+describe('the tool list on first open', () => {
+  const all = ['draw', 'shapes', 'parts', 'pathtools', 'toolpaths', 'holddown', 'job']
+
+  it('has every group open', () => {
+    expect(useUIStore.getInitialState().railOpenGroups).toEqual(all)
+  })
+
+  it('opens every group once for settings stored before that was the default', () => {
+    const s = migrateUI({ railOpenGroups: ['draw'], railMode: 'draw' }, 3)
+    expect(s.railOpenGroups).toEqual(all)
   })
 })
