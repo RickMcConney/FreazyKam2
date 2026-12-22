@@ -332,7 +332,9 @@ function Selection() {
 function ProjectHead() {
   const ui = () => useUIStore.getState()
   return (
-    <div className="h-8 flex items-center gap-1 pl-3 pr-2 flex-shrink-0">
+    // As the tool list's head, the panel on the other side: 6 px down, the label 14 px in,
+    // the fold 8 px from the edge, so the two panels' heads line up across the canvas.
+    <div className="h-8 mt-1.5 flex items-center gap-1 pl-3.5 pr-2 flex-shrink-0">
       <span className="flex-1 min-w-0 truncate text-section uppercase text-tertiary">Project</span>
       <IconButton label="Fold the panel" size={28} onClick={() => ui().setProjectCollapsed(true)}>
         <PanelRightClose size={16} />
