@@ -6,7 +6,7 @@
 // time. The stock and the job are the project's settings, a sheet opened from the project's
 // name in the top bar (components/ProjectSettings).
 import { useMemo, useRef, useState } from 'react'
-import { Plus, X, Type, PenTool, Shapes, Settings2, Upload, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen } from 'lucide-react'
+import { Plus, X, Type, PenTool, Shapes, Settings2, Upload, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen, Layers } from 'lucide-react'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -46,6 +46,7 @@ import { useSimStore } from '../store/simStore'
 type StripTip = { title: string; lines: React.ReactNode[]; top: number }
 function FoldedStrip() {
   const operations = useToolpathStore((s) => s.operations)
+  const objectCount = usePathsStore((s) => s.paths.length)
   const tools = useToolStore((s) => s.tools)
   const runTimes = useOpRunTimes(operations, tools)
   const pre = usePreflightLine()
@@ -65,9 +66,15 @@ function FoldedStrip() {
       <IconButton label="Show the panel" size={28} onClick={() => { hide(); ui().setProjectCollapsed(false) }}>
         <PanelRightOpen size={16} />
       </IconButton>
+      <span className="w-6 h-px bg-default my-1" />
+      {/* Straight to either tab, in the tabs' order: Objects, then Program. */}
+      <button type="button" aria-label="Objects" className={btn + ' text-icon'}
+        onClick={() => { hide(); ui().setProjectTab('objects'); ui().setProjectCollapsed(false) }}
+        onMouseEnter={show('Objects', [`${objectCount} object${objectCount === 1 ? '' : 's'} on the stock`])} onMouseLeave={hide}>
+        <Layers size={18} />
+      </button>
       {operations.length > 0 && (
         <>
-          <span className="w-6 h-px bg-default my-1" />
           <button type="button" aria-label="Program" className={btn + ' text-icon'}
             onClick={() => { hide(); ui().setProjectTab('program'); ui().setProjectCollapsed(false) }}
             onMouseEnter={show('Program', [
