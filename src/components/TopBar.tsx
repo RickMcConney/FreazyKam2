@@ -4,7 +4,7 @@
 // moved to the canvas, measure to the tool rail.
 import { useEffect, useRef, useState } from 'react'
 import {
-  ChevronDown, PenTool, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download, Search,
+  ChevronDown, DraftingCompass, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download, Search,
   FilePlus, FolderOpen, Save, Import, Share, Pencil, Plug, Wrench, FileCode2, Check, Gauge, SlidersHorizontal,
   Layers,
 } from 'lucide-react'
@@ -34,8 +34,8 @@ import { useProjectStore } from '../store/projectStore'
 import { shortcutLabel } from '../shortcuts'
 import { IconButton, Menu, Segmented, Divider, cx, type MenuItem } from '../ui'
 
-const STEPS: { id: Step; label: string; Icon: typeof PenTool; help: Parameters<typeof helpAttr>[0] }[] = [
-  { id: 'design', label: 'Design', Icon: PenTool, help: 'view-2d' },
+const STEPS: { id: Step; label: string; Icon: typeof DraftingCompass; help: Parameters<typeof helpAttr>[0] }[] = [
+  { id: 'design', label: 'Design', Icon: DraftingCompass, help: 'view-2d' },
   { id: 'simulate', label: 'Simulate', Icon: Box, help: 'simulate' },
   { id: 'machine', label: 'Machine', Icon: Joystick, help: 'machine-tab' },
 ]

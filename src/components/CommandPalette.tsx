@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  Search, PenTool, Type, Shapes, Settings2, Ruler, Link2, MousePointer2, Route, Spline, Wrench, Layers, Gauge,
+  Search, DraftingCompass, PenTool, Type, Shapes, Settings2, Ruler, Link2, MousePointer2, Route, Spline, Wrench, Layers, Gauge,
   Joystick, FileCode2, Download, Save, FolderOpen, FilePlus, Moon, CircleHelp, Magnet, Lock, Maximize, Box,
   ClipboardList, Play, Compass,
 } from 'lucide-react'
@@ -45,7 +45,7 @@ function commands(): Item[] {
   const ui = useUIStore.getState()
   const tool = (id: 'select' | 'pen' | 'text' | 'measure' | 'constrain') => inDesign(() => useUIStore.getState().pickTool(id))
   return [
-    { id: 'go-design', label: 'Design', group: 'Go to', icon: I(PenTool), run: () => ui.setStep('design') },
+    { id: 'go-design', label: 'Design', group: 'Go to', icon: I(DraftingCompass), run: () => ui.setStep('design') },
     { id: 'go-simulate', label: 'Simulate', group: 'Go to', icon: I(Play), run: () => goSimulate() },
     { id: 'go-machine', label: 'Machine', group: 'Go to', icon: I(Joystick), run: () => ui.setStep('machine') },
     { id: 'export', label: 'Export G-code…', group: 'File', icon: I(Download), run: () => ui.setExportOpen(true) },
