@@ -337,6 +337,10 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
         </p>
       )}
 
+      {/* Above the button, where every form keeps its path list (PathListSection). */}
+      <PathListSection count={selPaths.length} toggle={!editCtx}>
+        {selPaths.map((p) => <PathChip key={p.id} path={p} label={editCtx ? 'original' : undefined} />)}
+      </PathListSection>
       {/* A nest of a hundred-odd parts at fine rotation runs for a while, and the only way
           to stop a worker mid-solve is to terminate it — cancelWork stops this nest and
           nothing else generating alongside it. Nothing has been applied until it returns,
@@ -365,10 +369,6 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
           label={editCtx ? 'Update Nest' : filling ? 'Fill Stock' : 'Nest on Stock'}
           title={widthMM > 0 && heightMM > 0 ? `Stock ${fmtLen(widthMM, units, 1)} × ${fmtLen(heightMM, units, 1)}` : 'Set the stock size first'} />
       )}
-      {/* Below the button, where every form keeps its path list (PathListSection). */}
-      <PathListSection count={selPaths.length} toggle={!editCtx}>
-        {selPaths.map((p) => <PathChip key={p.id} path={p} label={editCtx ? 'original' : undefined} />)}
-      </PathListSection>
     </FormShell>
   )
 }

@@ -59,10 +59,10 @@ export function WeldForm({ onClose }: { onClose: () => void }) {
       )}
       <FormNotice msg={left === 0 ? null : `${left} path${left === 1 ? '' : 's'} won't close.${result.nextGapMM !== null ? ` Next gap: ${fmtLen(result.nextGapMM, units, 2)}.` : ''}`} />
       {error && <p className="text-body text-danger flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}</p>}
-      <GenerateBtn disabled={!canWeld} generating={false} onClick={handleApply} label="Weld Paths" />
       <PathListSection count={selPaths.length} toggle>
         {selPaths.map((p) => <PathChip key={p.id} path={p} />)}
       </PathListSection>
+      <GenerateBtn disabled={!canWeld} generating={false} onClick={handleApply} label="Weld Paths" />
     </FormShell>
   )
 }

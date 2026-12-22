@@ -346,9 +346,6 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
           )}
         </div>
       )}
-      <GenerateBtn disabled={targets.length === 0 || (mode === 'bridges' && joinable === 0)} generating={false} onClick={handleApply}
-        label={mode === 'bridges' ? (lineCount > 0 ? 'Re-place Strips' : 'Place Strips')
-          : `${retab ? 'Regenerate' : 'Apply'} Tabs${targets.length > 1 ? ` on ${targets.length} Paths` : ''}`} />
       {mode === 'bridges' && bridges && lineCount > 0 && (
         <div className="space-y-1">
           <p className="text-label text-secondary">
@@ -396,6 +393,9 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
           })}
         </PathListSection>
       )}
+      <GenerateBtn disabled={targets.length === 0 || (mode === 'bridges' && joinable === 0)} generating={false} onClick={handleApply}
+        label={mode === 'bridges' ? (lineCount > 0 ? 'Re-place Strips' : 'Place Strips')
+          : `${retab ? 'Regenerate' : 'Apply'} Tabs${targets.length > 1 ? ` on ${targets.length} Paths` : ''}`} />
     </FormShell>
   )
 }

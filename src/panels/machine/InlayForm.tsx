@@ -280,12 +280,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       {finishing}
       {!editOp && <FormNotice msg={skippedOpenMsg(skippedOpen, 'an inlay')} />}
       <FormError msg={errorMsg} />
-      <GenerateBtn disabled={!canGenerate} generating={generating} onClick={handleGenerate}
-        title={groups.length > 1 ? `Creates ${groups.length * (finishIsNone ? 1 : 2)} operations` : undefined}
-        label={editOp
-          ? `Regenerate ${editOp.role === 'female' ? 'Female' : 'Male'} Toolpath`
-          : `${updating ? 'Update' : 'Generate'} ${form.role === 'female' ? 'Female' : 'Male'} Toolpath`} />
-      {/* Below the button — see PathListSection. Islands keep their label because that
+      {/* Above the button — see PathListSection. Islands keep their label because that
           is a real distinction; nothing else needs one. */}
       <PathListSection count={groups.reduce((n, g) => n + 1 + g.islands.length + (isMale && g.field ? 1 : 0), 0)}
         toggle={!editOp}>
@@ -299,6 +294,11 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
           </div>
         ))}
       </PathListSection>
+      <GenerateBtn disabled={!canGenerate} generating={generating} onClick={handleGenerate}
+        title={groups.length > 1 ? `Creates ${groups.length * (finishIsNone ? 1 : 2)} operations` : undefined}
+        label={editOp
+          ? `Regenerate ${editOp.role === 'female' ? 'Female' : 'Male'} Toolpath`
+          : `${updating ? 'Update' : 'Generate'} ${form.role === 'female' ? 'Female' : 'Male'} Toolpath`} />
     </FormShell>
   )
 }

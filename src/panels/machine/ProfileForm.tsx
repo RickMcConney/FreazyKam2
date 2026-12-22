@@ -374,14 +374,14 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
         : `${skippedInner + skippedOpen} paths skipped (${skippedInner} inside other shapes${skippedOpen ? `, ${skippedOpen} open` : ''}) — `
           + 'an outside profile cuts round the outermost closed shapes. Use Select Only to cut the rest.'} />
       <FormError msg={errorMsg} />
+      <BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))}
+        addedIds={addedIds} removed={removedPaths} editing={!!editOp} />
       <GenerateBtn
         disabled={selectedPaths.length === 0 || !selectedTool || generating || form.depthMM <= 0}
         generating={generating}
         onClick={handleGenerate}
         label={generateLabel(!!editOp, updating)}
       />
-      <BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))}
-        addedIds={addedIds} removed={removedPaths} editing={!!editOp} />
     </FormShell>
   )
 }

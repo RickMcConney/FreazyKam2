@@ -281,7 +281,7 @@ export function ExcludedAfter({ id }: { id: string | null }) {
 }
 
 // The path list every operation form ends with: same header, same divider, same placement
-// under the Generate button, whatever the form. Forms differ only in the chips they put
+// just above the Generate button (which stays at the form's foot), whatever the form. Forms differ only in the chips they put
 // inside — a pocket labels its islands, a profile has nothing to add.
 //
 // The list SCROLLS IN PLACE past a capped height: a nest or a batch of a few hundred paths
@@ -956,7 +956,7 @@ export function CheckRow({ id, checked, onChange, label, hint }: {
 }
 
 /**
- * The paths a batch cuts, below the Generate button — see PathListSection. A single-path
+ * The paths a batch cuts, above the Generate button — see PathListSection. A single-path
  * form passes each path as a boundary with no islands. Islands keep their label because
  * that is a real distinction; nothing else needs one.
  */

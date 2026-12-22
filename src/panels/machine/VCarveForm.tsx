@@ -401,13 +401,13 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
       </ToolSection>
       <FormNotice msg={skippedOpenMsg(skippedOpen, 'a v-carve')} />
       <FormError msg={errorMsg} />
+      <BatchPathList groups={groups} addedIds={rev.addedIds} removed={rev.removed} editing={!!editOp} />
       <GenerateBtn
         disabled={groups.length === 0 || !selectedTool || generating || form.maxDepthMM <= 0 || !isVCutter(selectedTool)}
         generating={generating}
         onClick={handleGenerate}
         label={generateLabel(!!editOp, updating)}
       />
-      <BatchPathList groups={groups} addedIds={rev.addedIds} removed={rev.removed} editing={!!editOp} />
     </FormShell>
   )
 }

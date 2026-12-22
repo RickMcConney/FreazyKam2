@@ -484,6 +484,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
       <FormNotice msg={skippedOpenMsg(skippedOpen, 'a pocket')} />
       <FormNotice msg={noticeMsg} />
       <FormError msg={errorMsg} />
+      <BatchPathList groups={groups} addedIds={rev.addedIds} removed={rev.removed} editing={!!editOp} />
       <GenerateBtn
         disabled={groups.length === 0 || !selectedTool || generating || form.depthMM <= 0}
         generating={generating}
@@ -491,7 +492,6 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
         label={generateLabel(!!editOp, updating)}
         title="Shift-click to force the selected strategy on shapes it would otherwise decline"
       />
-      <BatchPathList groups={groups} addedIds={rev.addedIds} removed={rev.removed} editing={!!editOp} />
     </FormShell>
   )
 }

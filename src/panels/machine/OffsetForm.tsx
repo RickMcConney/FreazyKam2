@@ -182,12 +182,12 @@ export function OffsetForm({ onClose, editCtx }: { onClose: () => void; editCtx?
         <ToggleRow label="Corner Style" options={['miter', 'round', 'square'] as OffsetCornerStyle[]} value={form.cornerStyle} onChange={(v) => up('cornerStyle', v)} />
       )}
       {error && <p className="text-body text-danger flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}</p>}
-      <GenerateBtn disabled={!canApply} generating={false} onClick={handleApply} label={editCtx ? 'Update Offset' : 'Apply Offset'} />
-      {/* Below the button, where every form keeps its path list (PathListSection). */}
+      {/* Above the button, where every form keeps its path list (PathListSection). */}
       {/* Not gated on canApply: with every path clicked out, the list is how they come back. */}
       <PathListSection count={sourcePaths.length} toggle={!editCtx}>
         {sourcePaths.map((p) => <PathChip key={p.id} path={p} label={editCtx ? 'source' : 'selected'} />)}
       </PathListSection>
+      <GenerateBtn disabled={!canApply} generating={false} onClick={handleApply} label={editCtx ? 'Update Offset' : 'Apply Offset'} />
     </FormShell>
   )
 }

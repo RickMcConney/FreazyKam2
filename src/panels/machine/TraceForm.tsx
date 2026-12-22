@@ -315,7 +315,6 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
             {preview.count} {centerline ? 'line' : 'outline'}{preview.count === 1 ? '' : 's'}{preview.specks > 0 && `, ${preview.specks} speck${preview.specks === 1 ? '' : 's'} ignored`}
           </p>)}
       <FormError msg={error} />
-      <GenerateBtn disabled={!canApply} generating={busy} onClick={handleApply} label={editing ? 'Update Trace' : 'Trace'} />
       {source && (
         <button
           onClick={() => usePathsStore.getState().setPathsVisible([source.id], !source.visible)}
@@ -328,6 +327,7 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
       <PathListSection count={source ? 1 : 0} toggle={false}>
         {source && <PathChip path={source} label="image" />}
       </PathListSection>
+      <GenerateBtn disabled={!canApply} generating={busy} onClick={handleApply} label={editing ? 'Update Trace' : 'Trace'} />
     </FormShell>
   )
 }

@@ -45,17 +45,17 @@ export function DuplicateForm({ onClose }: { onClose: () => void }) {
           Placing copies of {count} path{count === 1 ? '' : 's'} — click the canvas, Esc to finish
         </p>
       )}
+      {!stamping && (
+        <PathListSection count={selPaths.length} toggle>
+          {selPaths.map((p) => <PathChip key={p.id} path={p} />)}
+        </PathListSection>
+      )}
       <GenerateBtn
         disabled={!stamping && selPaths.length === 0}
         generating={false}
         onClick={toggle}
         label={stamping ? 'Stop Duplicating' : 'Start Duplicating'}
       />
-      {!stamping && (
-        <PathListSection count={selPaths.length} toggle>
-          {selPaths.map((p) => <PathChip key={p.id} path={p} />)}
-        </PathListSection>
-      )}
     </FormShell>
   )
 }

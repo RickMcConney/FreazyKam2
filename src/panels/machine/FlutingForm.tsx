@@ -116,14 +116,14 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
           autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
       </ToolSection>
       <FormError msg={errorMsg} />
+      <BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))}
+        addedIds={addedIds} removed={rev.drop.map((e) => e.path)} editing={!!editOp} />
       <GenerateBtn
         disabled={selectedPaths.length === 0 || !selectedTool || generating || form.depthMM <= 0}
         generating={generating}
         onClick={handleGenerate}
         label={generateLabel(!!editOp, updating)}
       />
-      <BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))}
-        addedIds={addedIds} removed={rev.drop.map((e) => e.path)} editing={!!editOp} />
     </FormShell>
   )
 }

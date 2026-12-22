@@ -343,8 +343,8 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
                 : <div className="text-tertiary text-label">Re-read from the source path{editBatch.length > 1 ? 's' : ''} on every regenerate.</div>}
             </div>
           ) : selectedHoles.length > 0 ? (
-            // The circles themselves are listed under the Generate button, where every form
-            // keeps its path list, so the button is not pushed off the bottom by a long one.
+            // The circles themselves are listed just above the Generate button, where every
+            // form keeps its path list; the button stays at the foot however long it is.
             null
           ) : (
             <p className="text-body text-warn flex items-center gap-1">
@@ -371,12 +371,6 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
           autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
       </ToolSection>
       <FormError msg={errorMsg} />
-      <GenerateBtn
-        disabled={!canGenerate}
-        generating={generating}
-        onClick={handleGenerate}
-        label={generateLabel(!!editOp, updating)}
-      />
       {/* Helical, new: the selected circles, in cut order. */}
       {!editOp && form.drillMode === 'helical' && (
         <PathListSection count={selectedHoles.length} toggle>
@@ -406,7 +400,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
         </PathListSection>
       )}
       {/* Which paths this batch bores, and what the selection would change about that.
-          Below the button, where every other form puts its path list. */}
+          Above the button, where every other form puts its path list. */}
       {editOp && rev.keep.length + rev.add.length + rev.drop.length > 0 && (
         <PathListSection count={revisedCount} toggle listed={dropRows.map(({ path }) => path.id)}>
           {rev.keep.map(({ op, path }, i) => (
@@ -424,6 +418,12 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
           {pathBatch && <PathRevisionHint added={rev.add.length} removed={rev.drop.length} />}
         </PathListSection>
       )}
+      <GenerateBtn
+        disabled={!canGenerate}
+        generating={generating}
+        onClick={handleGenerate}
+        label={generateLabel(!!editOp, updating)}
+      />
     </FormShell>
   )
 }

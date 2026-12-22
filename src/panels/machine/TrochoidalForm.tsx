@@ -157,14 +157,14 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
       </ToolSection>
       <FormNotice msg={skippedOpenMsg(skippedOpen, `an ${form.side} trochoidal cut`)} />
       <FormError msg={errorMsg} />
+      <BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))}
+        addedIds={addedIds} removed={rev.drop.map((e) => e.path)} editing={!!editOp} />
       <GenerateBtn
         disabled={selectedPaths.length === 0 || !selectedTool || generating || form.depthMM <= 0}
         generating={generating}
         onClick={handleGenerate}
         label={generateLabel(!!editOp, updating)}
       />
-      <BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))}
-        addedIds={addedIds} removed={rev.drop.map((e) => e.path)} editing={!!editOp} />
     </FormShell>
   )
 }

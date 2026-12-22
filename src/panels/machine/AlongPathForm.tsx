@@ -165,7 +165,6 @@ export function AlongPathForm({ onClose, editCtx }: { onClose: () => void; editC
           <LengthInput id="along-gap" valueMM={f.gapMM} minMM={-50} maxMM={200} stepMM={0.5} onChangeMM={(v) => up('gapMM', v)} />
         </div>
       </div>
-      <GenerateBtn disabled={!result || !text || !guide} generating={false} onClick={handleApply} label={editing ? "Update" : "Apply"} />
       {def && !swapping && (
         <p className="text-label text-secondary">
           Select another path on the canvas to lay the text along it instead.
@@ -176,6 +175,7 @@ export function AlongPathForm({ onClose, editCtx }: { onClose: () => void; editC
         {swapping && oldGuide && <PathChip path={oldGuide} label="path" state="removed" />}
         {guide && <PathChip path={guide} label="path" state={swapping ? 'added' : undefined} />}
       </PathListSection>
+      <GenerateBtn disabled={!result || !text || !guide} generating={false} onClick={handleApply} label={editing ? "Update" : "Apply"} />
     </FormShell>
   )
 }
