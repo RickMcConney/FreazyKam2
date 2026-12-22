@@ -230,12 +230,12 @@ function SheetSwitch() {
         // (filled: it has toolpaths; ringed: none yet) that goes to it on a click.
         <div className="flex-1 flex items-center gap-1 p-0.5 rounded-md bg-raised border border-subtle">
           <button className={btn} disabled={active <= 0} onClick={() => pick(active - 1)} aria-label={`Previous ${what}`}><ChevronLeft size={16} /></button>
-          <div className="flex-1 min-w-0 flex flex-col items-center gap-1 py-0.5">
+          <div className="flex-1 min-w-0 flex flex-col items-center gap-2 py-1.5">
             <span className="text-body font-semibold text-primary tabular-nums whitespace-nowrap">
               {name(active)} <span className="font-normal text-tertiary">of {count}</span>
               {empty(active) && <span className="font-normal text-warn"> · no toolpaths</span>}
             </span>
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-1.5">
               {Array.from({ length: count }, (_, k) => (
                 <button key={k} type="button" onClick={() => pick(k)}
                   title={empty(k) ? `${name(k)} — no toolpaths yet` : name(k)} aria-label={name(k)} aria-current={k === active || undefined}
@@ -261,7 +261,7 @@ function NoProgram() {
   if (tiling || cells.length < 2 || programSheets.includes(index)) return null
   const name = sheetName(cells[index], index, ds)
   return (
-    <div className="mx-4 mt-3 flex items-start gap-2.5 rounded-md px-3 py-2.5 bg-tint-warn-bg border border-warn/30 text-warn" role="status">
+    <div className="mx-4 my-3 flex items-start gap-2.5 rounded-md px-3 py-2.5 bg-tint-warn-bg border border-warn/30 text-warn" role="status">
       <TriangleAlert size={16} className="mt-0.5 flex-shrink-0" />
       <div className="text-body leading-relaxed">
         <p className="font-semibold">No toolpaths on {name}</p>
