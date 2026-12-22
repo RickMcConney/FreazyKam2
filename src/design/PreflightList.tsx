@@ -1,6 +1,6 @@
-// THE CHECKS, as one list wherever they are shown: under the preflight line at the foot of
-// Design's right panel, and in Simulate. The same list the export check shows before the file
-// is written (cam/exportPreflight), so the three never disagree about what is wrong.
+// THE CHECKS, as a list in Simulate's panel: the same warnings the export check shows before
+// the file is written (cam/exportPreflight), which Design's preflight line and Export G-code
+// open, so the two never disagree about what is wrong.
 import { CircleCheck, Info, Loader2, TriangleAlert } from 'lucide-react'
 import type { PreflightState } from './usePreflight'
 

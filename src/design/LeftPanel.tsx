@@ -5,7 +5,7 @@
 // is no separate Toolpaths step any more. Objects and Program are two tabs, one list at a
 // time. The stock and the job are the project's settings, a sheet opened from the project's
 // name in the top bar (components/ProjectSettings).
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Plus, X, Type, PenTool, Shapes, Settings2, Upload, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -19,7 +19,6 @@ import PathsPanel from '../panels/PathsPanel'
 import ToolpathsPanel from '../panels/ToolpathsPanel'
 import { buildChips, activateChip, chipDeleter, pathVisual, type ObjectChip } from '../panels/TimelinePanel'
 import { usePreflight } from './usePreflight'
-import { PreflightList } from './PreflightList'
 import { IconButton, Menu, cx } from '../ui'
 import { SectionHeader } from './SectionHeader'
 import { helpAttr } from '../help/helpTopics'
@@ -108,10 +107,10 @@ function FoldedStrip() {
       {/* The preflight at the foot, where the panel has it: its dot, the rest on hover. */}
       {operations.length === 0 && <span className="flex-1" />}
       <span className="w-6 h-px bg-default my-1 flex-shrink-0" />
-      {/* A click unfolds the panel with its checks open: the list the dot sums up. */}
-      <button type="button" aria-label={`Checks: ${pre.text}`} disabled={pre.empty} className={btn + ' disabled:cursor-default'}
-        onClick={() => { hide(); const ui = useUIStore.getState(); ui.setChecksOpen(true); ui.setProjectCollapsed(false) }}
-        onMouseEnter={show(pre.text, [`${pre.post} · ${pre.units}`, pre.empty ? null : 'Click to show the checks'].filter(Boolean))} onMouseLeave={hide}>
+      {/* A click opens the export check: the checks the dot sums up, and the job in full. */}
+      <button type="button" aria-label={`Export check: ${pre.text}`} disabled={pre.empty} className={btn + ' disabled:cursor-default'}
+        onClick={() => { hide(); useUIStore.getState().setExportOpen(true) }}
+        onMouseEnter={show(pre.text, [`${pre.post} · ${pre.units}`, pre.empty ? null : 'Click to open the export check'].filter(Boolean))} onMouseLeave={hide}>
         <span className={cx('w-2.5 h-2.5 rounded-full', pre.dot)} />
       </button>
       {tip && (
@@ -253,47 +252,26 @@ function usePreflightLine() {
       : pre.state === 'checking' ? ['bg-tertiary animate-pulse', 'Checking…']
         : pre.warnings === 0 ? ['bg-ok', 'Preflight passed']
           : ['bg-warn', `${pre.warnings} warning${pre.warnings === 1 ? '' : 's'}`]
-  return { pre, empty: pre.state === 'empty', dot, text, post, units }
+  return { empty: pre.state === 'empty', dot, text, post, units }
 }
 
-// The foot of the panel: the preflight's verdict on one line. A click shows the checks
-// themselves (design/PreflightList — the list Simulate and the export check show too) in a
-// card above the line, so they take no room until asked for; a click anywhere else or Esc
-// puts it away.
+// The foot of the panel: the preflight's verdict on one line. A click opens the export
+// check, the same overlay Export G-code opens: every check (the list Simulate shows too,
+// design/PreflightList), with the machine, the job, the tools and the time beside them.
 function PreflightLine() {
-  const { pre, dot, text, post, units } = usePreflightLine()
-  const open = useUIStore((s) => s.checksOpen)
-  const setOpen = (o: boolean) => useUIStore.getState().setChecksOpen(o)
-  useEffect(() => {
-    if (!open) return
-    // Caught first and kept there, as ContextMenu does: Esc puts the card away, and only that
-    // (the canvas would drop the selection on it too).
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }
-    window.addEventListener('keydown', key, true)
-    return () => window.removeEventListener('keydown', key, true)
-  }, [open])
+  const { empty, dot, text, post, units } = usePreflightLine()
   return (
-    <div className="relative flex-shrink-0">
-      {open && <>
-        <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-        <div role="dialog" aria-label="Checks"
-          className="absolute z-50 bottom-full left-2 right-2 mb-1.5 max-h-[60vh] overflow-y-auto rounded-lg bg-raised border border-default shadow-xl px-3 py-2.5">
-          <div className="text-section uppercase text-tertiary mb-2">Checks</div>
-          <PreflightList pre={pre} />
-        </div>
-      </>}
-      <div className="h-10 flex items-center gap-2 px-3 bg-raised border-t border-default">
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-          title={open ? 'Hide the checks' : 'Show the checks'} className="flex items-center gap-2 min-w-0">
-          <span className={cx('w-2 h-2 rounded-full flex-shrink-0', dot)} />
-          <span className="text-label text-secondary whitespace-nowrap hover:text-primary">{text}</span>
-        </button>
-        <span className="flex-1" />
-        <button type="button" onClick={() => useUIStore.getState().setSheet('post')} title="Post-processor"
-          className="font-mono text-[11px] text-tertiary hover:text-primary truncate max-w-[120px]">
-          {post} · {units}
-        </button>
-      </div>
+    <div className="h-10 flex items-center gap-2 px-3 bg-raised border-t border-default flex-shrink-0">
+      <button type="button" disabled={empty} onClick={() => useUIStore.getState().setExportOpen(true)}
+        title="Open the export check" className="flex items-center gap-2 min-w-0 disabled:cursor-default">
+        <span className={cx('w-2 h-2 rounded-full flex-shrink-0', dot)} />
+        <span className="text-label text-secondary whitespace-nowrap hover:text-primary">{text}</span>
+      </button>
+      <span className="flex-1" />
+      <button type="button" onClick={() => useUIStore.getState().setSheet('post')} title="Post-processor"
+        className="font-mono text-[11px] text-tertiary hover:text-primary truncate max-w-[120px]">
+        {post} · {units}
+      </button>
     </div>
   )
 }

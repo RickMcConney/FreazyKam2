@@ -251,10 +251,6 @@ interface UIState {
   projectTab: 'objects' | 'program'
   /** Simulate's Program section open (design/SimulatePanel). */
   programOpen: boolean
-  /** The checks shown over the preflight line at the foot of the right panel. Not
-   *  remembered: a card asked for, put away by a click elsewhere. */
-  checksOpen: boolean
-  setChecksOpen: (open: boolean) => void
   /** Show a tab of the right panel. */
   setProjectTab: (tab: 'objects' | 'program') => void
   setProgramOpen: (open: boolean) => void
@@ -560,8 +556,6 @@ export const useUIStore = create<UIState>()(
   setTimelineOpen: (open) => set({ timelineOpen: open }),
   setProjectTab: (projectTab) => set({ projectTab }),
   setProgramOpen: (open) => set({ programOpen: open }),
-  checksOpen: false,
-  setChecksOpen: (checksOpen) => set({ checksOpen }),
   setProjectCollapsed: (projectCollapsed) => set({ projectCollapsed }),
   setPathsView: (v) => set({ pathsView: v }),
   setRequestEditOpId: (id) => set(id ? { requestEditOpId: id, formSide: 'right' } : { requestEditOpId: id }),
