@@ -138,23 +138,22 @@ export function useCanvasView(selectionBBoxRef: MutableRefObject<BBox | null>) {
 
   const fitRequest = useCanvasStore((s) => s.fitRequest)
   const didFitRef = useRef(!!kept)
-  useEffect(() => {
-    if (size.width > 100 && !didFitRef.current) {
-      didFitRef.current = true
-      setViewport(fitViewport(size.width, size.height, sheetBox))
-    }
-  }, [size, sheetBox, setViewport])
 
-  // A fit is owed when one is REQUESTED (every project load asks) or the stock changes size
-  // after one — never because the container did. `size` is a dependency only so a request
-  // made before the canvas has been measured is carried out once it has; keyed on it alone,
-  // a project load left every later window resize, panel change or wake re-measure throwing
-  // the user's zoom and pan away.
+  // A fit is owed on the first measure, when one is REQUESTED (every project load asks), and
+  // when the stock changes size — never because the container did. `size` is a dependency
+  // only so a fit owed before the canvas has been measured is carried out once it has; keyed
+  // on it alone, a project load left every later window resize, panel change or wake
+  // re-measure throwing the user's zoom and pan away. A canvas that comes back keeps its
+  // view unless the stock changed while it was gone.
   const fittedForRef = useRef(kept?.fittedFor ?? '')
   useEffect(() => {
-    if (fitRequest === 0 || size.width <= 100) return
+    if (size.width <= 100) return
     const owed = `${fitRequest}|${widthMM}|${heightMM}`
     if (owed === fittedForRef.current) return
+    const first = !didFitRef.current
+    didFitRef.current = true
+    // A view kept from before this was recorded has no fittedFor: keep it, start owing now.
+    if (!first && fittedForRef.current === '' && kept) { fittedForRef.current = owed; return }
     fittedForRef.current = owed
     setViewport(fitViewport(size.width, size.height, sheetBoxRef.current))
   }, [fitRequest, size, widthMM, heightMM, setViewport])
