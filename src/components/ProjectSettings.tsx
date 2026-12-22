@@ -4,7 +4,7 @@
 // block with its axes, the origin on it, the zero on its side) beside the numbers. Opened from
 // File › Project settings…, from the stock's label on the canvas (canvas/StockLabel), from the
 // stock at the head of the tool list and from the command palette (design/openProjectSettings).
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useProjectStore } from '../store/projectStore'
 import { useUIStore, openForm } from '../store/uiStore'
@@ -19,7 +19,7 @@ import InfoPopover from './InfoPopover'
 import { openHoldDown } from '../design/openHoldDown'
 import { useHeldParts } from '../design/HoldDown'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
-import { Sheet, Segmented, Switch, cx } from '../ui'
+import { Sheet, Segmented, Switch, TitleField, cx } from '../ui'
 
 export function ProjectSheet() {
   const open = useUIStore((s) => s.sheet === 'project')
@@ -62,18 +62,10 @@ function Card({ title, action, help, children }: { title: string; action?: React
   )
 }
 
-// The name, in the sheet's title: kept on Enter or on leaving the field. Esc closes the
-// sheet (Sheet catches it first) and leaves the name as it was.
+// The name in the sheet's title. A blank one is kept as "Untitled Project".
 function NameField() {
   const name = useProjectStore((s) => s.name)
-  const setName = useProjectStore((s) => s.setName)
-  const [draft, setDraft] = useState(name)
-  const commit = () => { const n = draft.trim() || 'Untitled Project'; setDraft(n); if (n !== name) setName(n) }
-  return (
-    <input value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} aria-label="Project name"
-      onKeyDown={(e) => { if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur() } }}
-      className="w-[320px] h-8 px-2 rounded-md bg-raised border border-default text-title text-primary focus:outline-none focus:border-strong" />
-  )
+  return <TitleField value={name} label="Project name" onCommit={(n) => useProjectStore.getState().setName(n || 'Untitled Project')} />
 }
 
 /** A label and a length, the stock's and the job's numbers. The stock's size regenerates the

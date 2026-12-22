@@ -83,7 +83,7 @@ export default function StatusBar() {
   const viewScale = useCanvasStore((s) => s.zoomPct)
   const setScreenCalibrationOpen = useUIStore((s) => s.setScreenCalibrationOpen)
   const { pxPerMM: realPx } = useRealScale()
-  const { units, origin, widthMM, heightMM, machineRigidity } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM, machineRigidity: s.machineRigidity })))
+  const { units, origin, widthMM, heightMM, machineRigidity, machineName } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM, machineRigidity: s.machineRigidity, machineName: s.machineName })))
   const link = useMachineStore((s) => s.link)
   const wpos = useMachineStore((s) => s.position.wpos)
   const post = usePostProcessorStore((s) => s.profiles.find((p) => p.id === s.activeId)?.name ?? '')
@@ -156,9 +156,10 @@ export default function StatusBar() {
           </button>
         )}
         <span className="w-px h-3 bg-default" />
-        <span className="flex items-center gap-1.5" title={`Machine rigidity ${machineRigidity} of 5 — sets how aggressive auto feeds & speeds are`}>
+        {/* The machine by its own name once it has one; its rigidity says it until then. */}
+        <span className="flex items-center gap-1.5" title={`${machineName ? `${machineName}: rigidity` : 'Machine rigidity'} ${machineRigidity} of 5 — sets how aggressive auto feeds & speeds are`}>
           <span className={link === 'connected' ? 'w-1.5 h-1.5 rounded-full bg-ok' : 'w-1.5 h-1.5 rounded-full bg-tertiary'} />
-          {rig.label} · {post} · {linkText}
+          {machineName || rig.label} · {post} · {linkText}
         </span>
         <span className="w-px h-3 bg-default" />
         <UpdateButton />

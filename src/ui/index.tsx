@@ -199,6 +199,21 @@ export function Divider({ vertical, className }: { vertical?: boolean; className
 // ─── Sheet ──────────────────────────────────────────────────────────────────
 
 /** A large panel over the workspace (Tool library, Post-processor). Esc and the scrim close it. */
+/** A name edited in a sheet's title ("Project: [name]"): kept on Enter or on leaving the
+ *  field. Esc closes the sheet (Sheet catches it first) and leaves the name as it was. */
+export function TitleField({ value, onCommit, label, placeholder }: {
+  value: string; onCommit: (v: string) => void; label: string; placeholder?: string
+}) {
+  const [draft, setDraft] = useState(value)
+  useEffect(() => setDraft(value), [value])
+  const commit = () => { if (draft.trim() !== value) onCommit(draft.trim()) }
+  return (
+    <input value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} aria-label={label} placeholder={placeholder}
+      onKeyDown={(e) => { if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur() } }}
+      className="w-[320px] h-8 px-2 rounded-md bg-raised border border-default text-title text-primary placeholder:text-tertiary placeholder:font-normal focus:outline-none focus:border-strong" />
+  )
+}
+
 export function Sheet({ open, onClose, title, subtitle, children, footer, actions, tabs, width = 1040 }: {
   open: boolean; onClose: () => void; title: ReactNode; subtitle?: ReactNode
   children: ReactNode; footer?: ReactNode; width?: number

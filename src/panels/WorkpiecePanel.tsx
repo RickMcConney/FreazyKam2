@@ -5,6 +5,7 @@ import { ICON } from '../theme'
 import { Import, RotateCcw, Share } from 'lucide-react'
 import { RestoreMachineButton } from '../components/RestoreButtons'
 import InfoPopover from '../components/InfoPopover'
+import { TitleField } from '../ui'
 import {
   useWorkpieceStore,
   type Units,
@@ -224,6 +225,13 @@ export function ElsewhereNote({ here, bar = false }: { here: 'project' | 'machin
       {here === 'machine' && <>These belong to your machine and stay in this browser: opening a project never changes them, and they are not saved in one. Stock size, material, safe height and Auto Feeds are in the <button type="button" className={linkCls} onClick={openProjectSettings}>project settings</button>.</>}
     </p>
   )
+}
+
+/** The machine's own name, in the Machine profile's title; blank leaves it unnamed. */
+export function MachineNameField() {
+  const name = useWorkpieceStore((s) => s.machineName)
+  return <TitleField value={name} label="Machine name" placeholder="Name your machine"
+    onCommit={(n) => useWorkpieceStore.getState().setMachineName(n)} />
 }
 
 /** THE MACHINE PROFILE — the router on the desk: how stiff it is, its spindle, how far and

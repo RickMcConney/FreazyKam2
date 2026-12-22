@@ -211,6 +211,9 @@ export interface WorkpieceState {
   tableLimitHeightMM: number
   tableLimitDepthMM: number
   safeHeightMM: number
+  /** What the user calls their machine ("Shapeoko", "the garage router"); empty: unnamed.
+   *  A machine setting, kept in this browser and in .fkset files, never in a project. */
+  machineName: string
   machineRigidity: number      // 1 (hobby) … 5 (commercial CNC)
   maxFeedMmMin: number         // hard ceiling the machine can sustain — never exceeded
   minSpindleRpm: number        // machine's lowest usable spindle speed (clamp floor)
@@ -255,6 +258,7 @@ export interface WorkpieceState {
   setTableLimitHeight: (mm: number) => void
   setTableLimitDepth: (mm: number) => void
   setSafeHeight: (mm: number) => void
+  setMachineName: (name: string) => void
   setMachineRigidity: (r: number) => void
   setMaxFeed: (mm: number) => void
   setMinSpindleRpm: (rpm: number) => void
@@ -303,6 +307,7 @@ export const useWorkpieceStore = create<WorkpieceState>()(
       tableLimitHeightMM: 600,
       tableLimitDepthMM: 70,
       safeHeightMM: 5,
+      machineName: '',
       machineRigidity: 3,
       maxFeedMmMin: 3000,
       minSpindleRpm: 8000,
@@ -337,6 +342,7 @@ export const useWorkpieceStore = create<WorkpieceState>()(
       setTableLimitHeight: (mm) => set({ tableLimitHeightMM: mm }),
       setTableLimitDepth: (mm) => set({ tableLimitDepthMM: mm }),
       setSafeHeight: (mm) => set({ safeHeightMM: mm }),
+      setMachineName: (name) => set({ machineName: name.trim() }),
       setMachineRigidity: (r) => set({ machineRigidity: Math.max(1, Math.min(5, Math.round(r))) }),
       setMaxFeed: (mm) => set({ maxFeedMmMin: mm }),
       setMinSpindleRpm: (rpm) => set({ minSpindleRpm: rpm }),

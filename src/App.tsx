@@ -13,7 +13,7 @@ import StatusBar from './components/StatusBar'
 import ToolLibrarySheet from './panels/ToolLibrary'
 import { SpindleLink } from './panels/SpindleLibrary'
 import PostProcessorPanel from './panels/PostProcessorPanel'
-import { MachineSettings } from './panels/WorkpiecePanel'
+import { MachineSettings, MachineNameField } from './panels/WorkpiecePanel'
 import { useUIStore, showsCanvas } from './store/uiStore'
 import { openGroupMenuAtSelection, showToolGroup } from './design/toolMenus'
 import { usePostProcessorStore } from './store/postProcessorStore'
@@ -123,7 +123,8 @@ function Sheets() {
       {/* The router on the desk (issue #7): this browser's, never a project's. A sheet, so the
           Machine step, the Workshop menu and the link under an operation's feeds all open it
           where they are. */}
-      <Sheet open={sheet === 'machine'} onClose={close} title="Machine profile" width={880}
+      <Sheet open={sheet === 'machine'} onClose={close} width={880}
+        title={<span className="flex items-center gap-3 mb-1.5">Machine profile:<MachineNameField /></span>}
         subtitle="Your router: limits, spindle and motion. Kept in this browser, not in projects."
         actions={<button type="button" onClick={() => setSheet('post')}
           className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-default text-body text-tint-select-fg hover:bg-hover">

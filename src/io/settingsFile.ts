@@ -34,7 +34,7 @@ import {
 export const SETTINGS_EXT = '.fkset'
 
 const MACHINE_KEYS = [
-  'tableLimitWidthMM', 'tableLimitHeightMM', 'tableLimitDepthMM',
+  'machineName', 'tableLimitWidthMM', 'tableLimitHeightMM', 'tableLimitDepthMM',
   'machineRigidity', 'maxFeedMmMin', 'minSpindleRpm', 'maxSpindleRpm', 'spindleType', 'customDialRpm', 'autoFeedEnabled',
   'accelXYMmS2', 'accelZMmS2', 'rapidRateXYMmMin', 'maxRateZMmMin', 'junctionDeviationMM', 'machineXDir',
 ] as const
@@ -315,12 +315,15 @@ export function applyRestoreBuiltins(plan: BuiltinRestorePlan) {
 // How the machine settings read in a confirm: name and unit, so "Max feed 4321 → 3000
 // mm/min" says what will change. Shown in mm, as stored.
 const MACHINE_LABELS: Record<typeof MACHINE_KEYS[number], [string, string]> = {
-  tableLimitWidthMM: ['Table width', 'mm'], tableLimitHeightMM: ['Table depth', 'mm'], tableLimitDepthMM: ['Z travel', 'mm'],
+  machineName: ['Name', ''], tableLimitWidthMM: ['Table width', 'mm'], tableLimitHeightMM: ['Table depth', 'mm'], tableLimitDepthMM: ['Z travel', 'mm'],
   machineRigidity: ['Rigidity', ''], maxFeedMmMin: ['Max feed', 'mm/min'], minSpindleRpm: ['Min spindle', 'rpm'],
   maxSpindleRpm: ['Max spindle', 'rpm'], spindleType: ['Spindle type', ''], customDialRpm: ['Custom dial', 'rpm'], autoFeedEnabled: ['Auto feeds', ''],
   accelXYMmS2: ['Accel X/Y', 'mm/s²'], accelZMmS2: ['Accel Z', 'mm/s²'], rapidRateXYMmMin: ['Rapid rate X/Y', 'mm/min'], maxRateZMmMin: ['Z max rate', 'mm/min'],
   junctionDeviationMM: ['Junction deviation', 'mm'], machineXDir: ['Machine +X points', ''],
 }
+
+// What Restore puts back: every machine setting but its name, which is not a factory value.
+const RESTORE_KEYS = MACHINE_KEYS.filter((k) => k !== 'machineName')
 
 /** Each machine setting that differs from the factory value, as "Name: now → default". */
 export function planRestoreMachine(): string[] {
@@ -330,7 +333,7 @@ export function planRestoreMachine(): string[] {
   // By value: the custom dial is an array, and one reloaded from storage is never the
   // factory's own instance.
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-  return MACHINE_KEYS.filter((k) => !same(now[k], factory[k])).map((k) => {
+  return RESTORE_KEYS.filter((k) => !same(now[k], factory[k])).map((k) => {
     const [label, unit] = MACHINE_LABELS[k]
     const val = (v: unknown) => (k === 'spindleType' && typeof v === 'string' ? spindleInfo(v).label : show(v))
     return `${label}: ${val(now[k])} → ${val(factory[k])}${unit ? ` ${unit}` : ''}`
@@ -338,7 +341,7 @@ export function planRestoreMachine(): string[] {
 }
 
 export function applyRestoreMachine() {
-  useWorkpieceStore.setState(pick(useWorkpieceStore.getInitialState(), MACHINE_KEYS))
+  useWorkpieceStore.setState(pick(useWorkpieceStore.getInitialState(), RESTORE_KEYS))
 }
 
 /** Install the chosen sections. Returns one line per section saying what happened. */
