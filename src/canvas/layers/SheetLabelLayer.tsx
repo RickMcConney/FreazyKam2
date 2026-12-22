@@ -3,6 +3,7 @@ import { Label, Tag, Text } from 'react-konva'
 import type { Viewport } from '../viewport'
 import { useWorkpieceStore, lenValue } from '../../store/workpieceStore'
 import { canvasTheme } from '../../theme'
+import { openProjectSettings } from '../../design/openProjectSettings'
 import { token } from '../../tokens'
 import { useUIStore } from '../../store/uiStore'
 import { cellKey, cellOffset } from '../../cam/sheets'
@@ -26,21 +27,8 @@ export const SheetLabelLayer = memo(function SheetLabelLayer({ viewport }: { vie
   const heightMM = useWorkpieceStore((s) => s.heightMM)
   const dark = useUIStore((s) => s.darkMode)
   const ds = useWorkpieceStore((s) => s.doubleSided)
-  const material = useWorkpieceStore((s) => s.material)
-  useMaterialLibrary()
-  const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
-  const units = useWorkpieceStore((s) => s.units)
-  // One sheet: the stock's own label over its corner, "Pine · 100 × 100 × 3 mm".
-  if (cells.length < 2) {
-    if (!cells.length) return null
-    const o = cellOffset(cells[0], { widthMM, heightMM })
-    const n = (mm: number) => String(Number(lenValue(mm, units, 2)))
-    const text = `${materialInfo(material).label} · ${n(widthMM)} × ${n(heightMM)} × ${n(thicknessMM)} ${units}`
-    return (
-      <Text x={viewport.x + o.x * viewport.scale} y={viewport.y - (o.y + heightMM) * viewport.scale - 18}
-        text={text} fontSize={11} fontFamily="Inter, system-ui, sans-serif" fill={canvasTheme(dark).workpiece.label} listening={false} />
-    )
-  }
+  // One sheet: the stock's own label, a button over the canvas (StockLabel below).
+  if (cells.length < 2) return null
   const theme = dark ? 'dark' : 'light'
   return (
     <>
@@ -59,5 +47,39 @@ export const SheetLabelLayer = memo(function SheetLabelLayer({ viewport }: { vie
         )
       })}
     </>
+  )
+})
+
+/**
+ * THE STOCK'S LABEL over its top-left corner, "Pine · 100 × 100 × 3 mm", when the job is on
+ * one sheet: a button that opens the project settings, where the stock is set. In the DOM
+ * over the canvas rather than in it, so a click on it never reaches the canvas's own pointer
+ * handling (a deselect, a pen point). Only with Select in hand: with a drawing tool the
+ * label is only a label, and a click there is the tool's.
+ */
+export const StockLabel = memo(function StockLabel({ viewport }: { viewport: Viewport }) {
+  const { cells } = useActiveSheet()
+  const widthMM = useWorkpieceStore((s) => s.widthMM)
+  const heightMM = useWorkpieceStore((s) => s.heightMM)
+  const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
+  const material = useWorkpieceStore((s) => s.material)
+  const units = useWorkpieceStore((s) => s.units)
+  const dark = useUIStore((s) => s.darkMode)
+  const live = useUIStore((s) => s.activeTool === 'select' && !s.nodeEditPathId)
+  useMaterialLibrary()
+  if (cells.length !== 1) return null
+  const o = cellOffset(cells[0], { widthMM, heightMM })
+  const n = (mm: number) => String(Number(lenValue(mm, units, 2)))
+  const text = `${materialInfo(material).label} · ${n(widthMM)} × ${n(heightMM)} × ${n(thicknessMM)} ${units}`
+  return (
+    <button type="button" onClick={openProjectSettings} tabIndex={live ? 0 : -1}
+      title={live ? 'Project settings: stock and job' : undefined}
+      className={live ? 'absolute whitespace-nowrap text-[11px] leading-none hover:underline cursor-pointer' : 'absolute whitespace-nowrap text-[11px] leading-none pointer-events-none'}
+      style={{
+        left: viewport.x + o.x * viewport.scale, top: viewport.y - (o.y + heightMM) * viewport.scale - 18,
+        fontFamily: 'Inter, system-ui, sans-serif', color: canvasTheme(dark).workpiece.label,
+      }}>
+      {text}
+    </button>
   )
 })

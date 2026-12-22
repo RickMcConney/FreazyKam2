@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown, PenTool, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download, Search,
-  FilePlus, FolderOpen, Save, Upload, Share, Plug, Wrench, FileCode2, Check, Gauge,
+  FilePlus, FolderOpen, Save, Upload, Share, Pencil, Plug, Wrench, FileCode2, Check, Gauge, SlidersHorizontal,
   Layers,
 } from 'lucide-react'
 import { useUIStore, type Step, type LibraryTab } from '../store/uiStore'
@@ -29,7 +29,8 @@ import HelpPanel from '../panels/HelpPanel'
 import { McpDialog, DOT } from '../panels/McpPanel'
 import { helpAttr } from '../help/helpTopics'
 import Logo from './Logo'
-import ProjectButton from './ProjectSettings'
+import { openProjectSettings } from '../design/openProjectSettings'
+import { useProjectStore } from '../store/projectStore'
 import { shortcutLabel } from '../shortcuts'
 import { IconButton, Menu, Segmented, Divider, cx, type MenuItem } from '../ui'
 
@@ -81,10 +82,10 @@ function SavedState() {
   )
 }
 
-// The FILE and WORKSHOP menus sit apart from the project's name, which opens only the
-// project's own settings: its name, stock and job (ProjectSettings). (One menu under the name
-// with the file's commands in it read as the name's own options, and testers looked for
-// Open and Import elsewhere.)
+// The FILE and WORKSHOP menus sit apart from the project's name, which is only the name:
+// click it to rename. (One menu under the name read as the name's own options, and testers
+// looked for Open and Import elsewhere.) The project's settings, saved with the file, are
+// under File, as Document Setup is in a drawing program (ProjectSettings).
 const menuBtnCls = 'h-7 px-2 gap-1 text-body text-secondary hover:text-primary'
 
 function FileMenu() {
@@ -96,13 +97,15 @@ function FileMenu() {
     { kind: 'separator' },
     { label: 'Import file…', icon: <Upload size={14} />, title: 'SVG, DXF, STL, image or G-code', onSelect: () => importRef.current?.click() },
     { label: 'Export SVG or DXF…', icon: <Share size={14} />, title: 'The selected paths, or all of them', onSelect: () => useSaveDialogStore.getState().openSaveDialog('drawing') },
+    { kind: 'separator' },
+    { label: 'Project settings…', icon: <SlidersHorizontal size={14} />, title: 'Name, stock and job: saved with the project', onSelect: openProjectSettings },
   ]
   return (
     <>
       <input ref={importRef} type="file" data-testid="import-file-input" aria-hidden="true" tabIndex={-1}
         accept=".svg,.dxf,.stl,.png,.jpg,.jpeg,.webp,.gcode,.nc,.ngc,.tap" className="hidden"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importFile(f) }} />
-      <Menu items={items} title="File: new, open, save, import, export" help={helpAttr('project-file')}
+      <Menu items={items} title="File: new, open, save, import, export, project settings" help={helpAttr('project-file')}
         buttonClassName={menuBtnCls} trigger={<>File<ChevronDown size={14} className="text-icon" /></>} />
     </>
   )
@@ -124,6 +127,17 @@ function WorkshopMenu() {
   )
 }
 
+function ProjectName({ onRename }: { onRename: () => void }) {
+  const name = useProjectStore((s) => s.name)
+  return (
+    <button type="button" onClick={onRename} title="Rename the project"
+      className="group h-7 flex items-center gap-1.5 px-2 rounded-md text-body text-primary hover:bg-hover min-w-0">
+      <span className="max-w-[220px] truncate">{name}</span>
+      <Pencil size={12} className="text-icon opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+    </button>
+  )
+}
+
 function McpButton({ onClick }: { onClick: () => void }) {
   const mcp = useMcpBridgeStore((s) => s.state)
   return (
@@ -131,6 +145,18 @@ function McpButton({ onClick }: { onClick: () => void }) {
       <Plug size={16} />
       <span className={cx('absolute top-1 right-1 w-1.5 h-1.5 rounded-full', DOT[mcp])} />
     </IconButton>
+  )
+}
+
+function RenameField({ onDone }: { onDone: () => void }) {
+  const name = useProjectStore((s) => s.name)
+  const setName = useProjectStore((s) => s.setName)
+  const [draft, setDraft] = useState(name)
+  const commit = () => { setName(draft.trim() || 'Untitled Project'); onDone() }
+  return (
+    <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onFocus={(e) => e.target.select()}
+      onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') onDone() }}
+      className="h-7 w-56 px-2 rounded-md bg-raised border border-strong text-body text-primary focus:outline-none" />
   )
 }
 
@@ -192,6 +218,7 @@ export default function TopBar() {
   }, [exportOpen])
   const setPreflight = (_: null) => setExportOpen(false)
   const [mcpOpen, setMcpOpen] = useState(false)
+  const [renaming, setRenaming] = useState(false)
 
   const localUndo = nodeEditUndo !== null && nodeEditCanUndo
   const localRedo = nodeEditRedo !== null && nodeEditCanRedo
@@ -207,7 +234,7 @@ export default function TopBar() {
         <FileMenu />
         <WorkshopMenu />
         <Divider vertical />
-        <ProjectButton />
+        {renaming ? <RenameField onDone={() => setRenaming(false)} /> : <ProjectName onRename={() => setRenaming(true)} />}
         <SavedState />
       </div>
 

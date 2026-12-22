@@ -34,7 +34,7 @@ import { NON_SHAPE_TOOLS, ShapeHoverPreview } from './layers/ShapeHoverPreview'
 import { StampPreview } from './layers/StampPreview'
 import { useStampTool } from './useStampTool'
 import { SCALE_LOCKED_SHAPES } from '../shapes/shapeGenerators'
-import { SheetLabelLayer } from './layers/SheetLabelLayer'
+import { SheetLabelLayer, StockLabel } from './layers/SheetLabelLayer'
 import { SimulationLayer } from './layers/SimulationLayer'
 import { SnapGuideLayer } from './layers/SnapGuideLayer'
 import { TabLayer } from './layers/TabLayer'
@@ -861,6 +861,8 @@ useNudge(gesture)
           <span className="absolute -top-6 left-1/2 -translate-x-1/2 text-[11px] font-semibold text-warn">Shift</span>
         </div>
       )}
+
+      <StockLabel viewport={viewport} />
 
       <PenLengthOverlay viewport={viewport} draggingHandle={livePen !== null} snappedCursor={penSnapCursor} />      <NodeEditDimensionOverlay viewport={viewport} nodes={editNodes} closed={editClosed} dragNodeIdx={dragNodeIdx} hoverSegIdx={hoverSegIdx} />
 

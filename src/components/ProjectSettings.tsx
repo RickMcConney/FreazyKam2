@@ -1,36 +1,13 @@
-// THE PROJECT in the top bar, and its SETTINGS. The bar shows the project's name with its
-// stock's swatch; a click opens the settings as a sheet over whatever step is on show, as the
-// machine profile is: the name, then the Stock and the Job side by side, all in reach at
-// once. The File menu is about the file, Workshop about what this browser keeps, this about
-// this project.
+// THE PROJECT SETTINGS: a sheet over whatever step is on show, as the machine profile is —
+// the name, then the Stock and the Job side by side, all in reach at once. Opened from
+// File › Project settings…, from the stock's label on the canvas (canvas/StockLabel), from the
+// CAM half of the tool list and from the command palette (design/openProjectSettings).
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
 import { useProjectStore } from '../store/projectStore'
 import { useUIStore } from '../store/uiStore'
-import { useSetupFacts } from '../design/setupFacts'
-import { openProjectSettings } from '../design/openProjectSettings'
 import { StockSettings, JobSettings, ElsewhereNote } from '../panels/WorkpiecePanel'
 import { helpAttr } from '../help/helpTopics'
-import { Sheet, cx } from '../ui'
-
-export default function ProjectButton() {
-  const name = useProjectStore((s) => s.name)
-  const open = useUIStore((s) => s.sheet === 'project')
-  const { stock } = useSetupFacts()
-  // The stock in short, for the tooltip: its material and size. In the bar only its swatch:
-  // the words would push the workflow steps off the bar's centre on a laptop (the left side
-  // has room for about 500 px at 1280 px wide), and the sheet has them all, one click away.
-  const summary = stock.lines.slice(0, 2).map((l) => (typeof l === 'string' ? l : l.text)).join(' ')
-  return (
-    <button type="button" onClick={openProjectSettings} aria-haspopup="dialog" aria-expanded={open}
-      title={`${name} · ${summary}\nThe project's name, stock and job`}
-      className={cx('h-7 flex items-center gap-2 px-2 rounded-md min-w-0 hover:bg-hover', open && 'bg-hover')}>
-      <span className="max-w-[200px] truncate text-body text-primary">{name}</span>
-      {stock.tile}
-      <ChevronDown size={14} className="text-icon flex-shrink-0" />
-    </button>
-  )
-}
+import { Sheet } from '../ui'
 
 export function ProjectSheet() {
   const open = useUIStore((s) => s.sheet === 'project')

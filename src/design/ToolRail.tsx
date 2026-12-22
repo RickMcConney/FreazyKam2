@@ -8,7 +8,8 @@
 //   Modify      — the edits that make or change paths (Boolean, Offset, Corners…)
 //   Toolpaths   — each CAM operation
 //   Hold-down   — tabs, holding strips
-//   Job         — how the job is laid out on the machine: double-sided, tiling
+//   Job         — the project settings (stock and job), and how the job is laid out on the
+//                 machine: double-sided, tiling
 // COLOUR, by the app's one rule (colors.ts): an icon wears the colour of what it leaves on the
 // canvas. Drawing, shapes, parts and Modify make paths, so they are the path blue; each
 // toolpath its type's colour; tabs and strips amber, the double-sided flip and the tiling seams theirs;
@@ -32,7 +33,8 @@
 // set up where it was started). The same rows open as a small menu by the part from a right
 // click or A and E, or show here with S (design/toolMenus). Import is in the File menu.
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, Clock, LayoutGrid, List, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, Clock, LayoutGrid, List, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react'
+import { openProjectSettings } from './openProjectSettings'
 import { HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { useUIStore, openForm, CAM_GROUPS, railModeOf, type RailMode } from '../store/uiStore'
@@ -94,6 +96,7 @@ const HELD = 'rgb(var(--status-ok))'
 function useGroups(): { top: Row[]; groups: Group[] } {
   const activeTool = useUIStore((s) => s.activeTool)
   const clockOpen = useUIStore((s) => s.clockPanelOpen)
+  const projectSheet = useUIStore((s) => s.sheet === 'project')
   const penCurve = useUIStore((s) => s.penCurveType)
   // opColor reads the active theme: re-render on a switch.
   useUIStore((s) => s.darkMode)
@@ -167,8 +170,13 @@ function useGroups(): { top: Row[]; groups: Group[] } {
         // Holding strips are the Tabs form on its strips kind: lit with Tabs, not on their own.
         return e.id === 'bridges' ? { ...r, active: false } : r
       }) },
-    { key: 'job', label: 'Job', Icon: ClipboardList,
-      rows: JOB_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
+    { key: 'job', label: 'Job', Icon: ClipboardList, rows: [
+      // The stock and the job's own settings (safe height, Auto Feeds), next to the forms
+      // that lay the job out: the same sheet File › Project settings… opens.
+      { key: 'project-settings', name: 'Stock & Job', title: 'Stock & Job — the project settings: size, origin, material, safe height, Auto Feeds',
+        icon: <SlidersHorizontal size={16} />, active: projectSheet, onClick: openProjectSettings },
+      ...JOB_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))),
+    ] },
   ]
   // Select, Measure and Constrain stand above the groups: always in reach, as they act on
   // what is there rather than make something.
