@@ -1,7 +1,7 @@
 // The Program's canvas controls, there in Design while its Program section is open
 // (useProgramShown). They stay small, as the canvas is for the drawing:
 // - VIEW, a button in the canvas bar top left (CanvasControls) that drops down what the
-//   toolpaths show: which operations at full strength, and rapids / tool width / direction.
+//   toolpaths show: rapids, tool width and direction.
 //   A dot on it says the view is not the plain one.
 // The cut order is the Program list's (and Simulate's timeline): no strip over the canvas.
 import { useEffect, useRef, useState } from 'react'
@@ -9,26 +9,21 @@ import { Check, ChevronDown, Eye } from 'lucide-react'
 import { useUIStore, type ToolpathView } from '../store/uiStore'
 import { cx } from '../ui'
 
-const SCOPES: [ToolpathView['scope'], string, string][] = [
-  ['all', 'All operations', 'Draw every operation'],
-  ['tool', 'This tool', 'Draw the operations on the same tool as the one being edited; the rest faint'],
-  ['selected', 'Selected', 'Draw only the operation being edited; the rest faint'],
-]
-const LAYERS: [keyof Omit<ToolpathView, 'scope'>, string, string][] = [
+const LAYERS: [keyof ToolpathView, string, string][] = [
   ['rapids', 'Rapids', 'Moves in the air between cuts, dashed red'],
   ['width', 'Tool width', 'The full width the tool cuts, as a faint band'],
   ['direction', 'Direction', 'Arrows the way the tool travels along each cut'],
 ]
 
-function Row({ on, onClick, title, children, round }: {
-  on: boolean; onClick: () => void; title: string; children: React.ReactNode; round?: boolean
+function Row({ on, onClick, title, children }: {
+  on: boolean; onClick: () => void; title: string; children: React.ReactNode
 }) {
   return (
-    <button type="button" onClick={onClick} title={title} role={round ? 'menuitemradio' : 'menuitemcheckbox'} aria-checked={on}
+    <button type="button" onClick={onClick} title={title} role="menuitemcheckbox" aria-checked={on}
       className="w-full h-7 flex items-center gap-2 px-2 rounded-[5px] text-label text-left text-secondary hover:bg-hover hover:text-primary">
-      <span className={cx('w-4 h-4 flex items-center justify-center flex-shrink-0', round ? 'rounded-full' : 'rounded-[4px]',
+      <span className={cx('w-4 h-4 flex items-center justify-center flex-shrink-0 rounded-[4px]',
         on ? 'bg-inverse text-panel' : 'border border-default')}>
-        {on && (round ? <span className="w-1.5 h-1.5 rounded-full bg-panel" /> : <Check size={12} strokeWidth={3} />)}
+        {on && <Check size={12} strokeWidth={3} />}
       </span>
       <span className={on ? 'text-primary' : undefined}>{children}</span>
     </button>
@@ -49,11 +44,11 @@ export function ToolpathViewButton({ compact = false }: { compact?: boolean }) {
     window.addEventListener('keydown', esc, true)
     return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', esc, true) }
   }, [open])
-  const plain = view.scope === 'all' && view.rapids && !view.width && !view.direction
+  const plain = view.rapids && !view.width && !view.direction
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu"
-        title="What the toolpaths show: which operations, rapids, tool width, direction"
+        title="What the toolpaths show: rapids, tool width, direction"
         className={cx('h-6 flex items-center gap-1.5 pl-1.5 pr-1.5 rounded-[5px] text-label',
           open ? 'bg-hover text-primary' : 'text-secondary hover:bg-hover hover:text-primary')}>
         <Eye size={16} className={plain ? 'text-icon' : 'text-icon-strong'} />{!compact && 'View'}
@@ -63,11 +58,6 @@ export function ToolpathViewButton({ compact = false }: { compact?: boolean }) {
       {open && (
         <div role="menu" aria-label="Toolpath view"
           className="absolute left-0 top-full mt-2 w-[200px] p-1 rounded-lg bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.35)] z-20">
-          <div className="px-2 pt-1.5 pb-1 text-section uppercase text-tertiary">Show</div>
-          {SCOPES.map(([k, l, t]) => (
-            <Row key={k} round on={view.scope === k} onClick={() => set({ scope: k })} title={t}>{l}</Row>
-          ))}
-          <div className="my-1 h-px bg-subtle" />
           <div className="px-2 pt-1.5 pb-1 text-section uppercase text-tertiary">Draw</div>
           {LAYERS.map(([k, l, t]) => (
             <Row key={k} on={view[k]} onClick={() => set({ [k]: !view[k] })} title={t}>{l}</Row>

@@ -71,7 +71,6 @@ export type PenNode = {
 /** The Program's canvas filters, there while Design's Program is open: which operations are
  *  drawn at full strength, and what is drawn with them. Folded, everything is drawn, with rapids. */
 export interface ToolpathView {
-  scope: 'all' | 'tool' | 'selected'
   rapids: boolean
   /** The cut's full width, at the tool's diameter. */
   width: boolean
@@ -493,7 +492,7 @@ export const useUIStore = create<UIState>()(
   formDirty: false,
   openFormId: null,
   editOpId: null,
-  tpView: { scope: 'all', rapids: true, width: false, direction: false },
+  tpView: { rapids: true, width: false, direction: false },
   setTpView: (patch) => set((st) => ({ tpView: { ...st.tpView, ...patch } })),
   sim3d: { axes: false, toolpaths: false, stock: true, tool: true, shapes: true, follow: false, heat: false },
   setSim3d: (patch) => set((st) => ({ sim3d: { ...st.sim3d, ...patch } })),
