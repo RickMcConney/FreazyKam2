@@ -1,6 +1,7 @@
 import { useEffect, lazy, Suspense } from 'react'
 import { preloadFonts, loadFont, SINGLE_LINE_FONT_FAMILY } from './shapes/textGenerator'
 import TopBar from './components/TopBar'
+import { ProjectSheet } from './components/ProjectSettings'
 import { Sheet } from './ui'
 import LeftPanel from './design/LeftPanel'
 import ToolRail from './design/ToolRail'
@@ -106,7 +107,8 @@ function RightColumn() {
   return <LeftPanel />
 }
 
-// The Tool library, the post-processor and the machine profile open as sheets over whatever step is on show.
+// The Tool library, the post-processor, the machine profile and the project settings open as
+// sheets over whatever step is on show.
 function Sheets() {
   const sheet = useUIStore((s) => s.sheet)
   const setSheet = useUIStore((s) => s.setSheet)
@@ -114,6 +116,7 @@ function Sheets() {
   return (
     <>
       <ToolLibrarySheet open={sheet === 'tools'} onClose={close} />
+      <ProjectSheet />
       <Sheet open={sheet === 'post'} onClose={close} title="Post-processor" width={1100} actions={<SpindleLink />}>
         <div className="flex-1 min-w-0 flex flex-col" {...helpAttr('post-processor')}><PostProcessorPanel /></div>
       </Sheet>

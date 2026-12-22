@@ -41,7 +41,7 @@ import { materialGroups, materialInfo, useMaterialLibrary } from '../store/mater
 import { useTabStore } from '../store/tabStore'
 import { openHoldDown } from '../design/openHoldDown'
 import { HoldStatusList } from '../design/HoldDown'
-import { openJob } from '../design/openJob'
+import { openProjectSettings } from '../design/openProjectSettings'
 
 function DimInput({
   label,
@@ -266,28 +266,23 @@ const X_DIR_HELP =
   "its right end — pick the end you stand at. With parts already drawn, only the axes turn."
 
 
-// THREE HOMES FOR WHAT SETUP HELD (issue #7). The store underneath already keeps them apart:
+// TWO HOMES FOR WHAT SETUP HELD (issue #7). The store underneath already keeps them apart:
 // the STOCK and the JOB are the project's (saved with it, undoable), the MACHINE is this
-// browser's (projectLoad: "THE MACHINE IS NOT PART OF THE DOCUMENT"). Each now has its own
-// panel, opened where it is used: Stock and Job in the Design step's project panel, the
-// machine profile as a sheet over any step (the Machine step, the Workshop menu, the link
-// under an operation's feeds).
+// browser's (projectLoad: "THE MACHINE IS NOT PART OF THE DOCUMENT"). Each is a sheet over
+// any step: the project settings, Stock and Job side by side, from the project's name in the
+// top bar (components/ProjectSettings); the machine profile from the Machine step, the
+// Workshop menu and the link under an operation's feeds.
 
 const linkCls = 'inline text-body text-tint-select-fg hover:underline'
 
-/** The other two homes, at the foot of each panel: where a setting that is not here went. */
-function ElsewhereNote({ here }: { here: 'stock' | 'job' | 'machine' }) {
+/** The other home, at the foot of each sheet: where a setting that is not here went. The
+ *  project's settings (stock and job, side by side) and the machine's. */
+export function ElsewhereNote({ here }: { here: 'project' | 'machine' }) {
   const ui = () => useUIStore.getState()
-  const links: Record<typeof here, React.ReactNode> = {
-    stock: <button type="button" className={linkCls} onClick={() => ui().setSetupPanel('stock')}>Stock</button>,
-    job: <button type="button" className={linkCls} onClick={() => openJob()}>Job</button>,
-    machine: <button type="button" className={linkCls} onClick={() => ui().setSheet('machine')}>Machine profile</button>,
-  }
   return (
     <p className="px-3 py-3 text-body text-secondary">
-      {here === 'stock' && <>Safe height and Auto Feeds are in {links.job}. Limits, spindle and motion are in the {links.machine}, which stays with this browser, not the project.</>}
-      {here === 'job' && <>Size, origin and material are in {links.stock}. Limits, spindle and motion are in the {links.machine}, which stays with this browser, not the project.</>}
-      {here === 'machine' && <>These belong to your machine and stay in this browser: opening a project never changes them, and they are not saved in one. Stock size and material are in {links.stock}; safe height and Auto Feeds in {links.job}.</>}
+      {here === 'project' && <>Limits, spindle and motion are in the <button type="button" className={linkCls} onClick={() => ui().setSheet('machine')}>Machine profile</button>, which stays with this browser, not the project.</>}
+      {here === 'machine' && <>These belong to your machine and stay in this browser: opening a project never changes them, and they are not saved in one. Stock size, material, safe height and Auto Feeds are in the <button type="button" className={linkCls} onClick={openProjectSettings}>project settings</button>.</>}
     </p>
   )
 }
@@ -377,7 +372,6 @@ export function StockSettings() {
         </button>
       </div>
 
-      <ElsewhereNote here="stock" />
     </div>
   )
 }
@@ -449,7 +443,6 @@ export function JobSettings() {
           <button type="button" onClick={() => openForm('tiling')} className={linkCls}>Tiling…</button>
         </div>
       </div>
-      <ElsewhereNote here="job" />
     </div>
   )
 }

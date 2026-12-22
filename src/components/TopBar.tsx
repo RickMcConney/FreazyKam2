@@ -29,7 +29,7 @@ import HelpPanel from '../panels/HelpPanel'
 import { McpDialog, DOT } from '../panels/McpPanel'
 import { helpAttr } from '../help/helpTopics'
 import Logo from './Logo'
-import ProjectMenu from './ProjectMenu'
+import ProjectButton from './ProjectSettings'
 import { shortcutLabel } from '../shortcuts'
 import { IconButton, Menu, Segmented, Divider, cx, type MenuItem } from '../ui'
 
@@ -82,7 +82,7 @@ function SavedState() {
 }
 
 // The FILE and WORKSHOP menus sit apart from the project's name, which opens only the
-// project's own settings: its name, stock and job (ProjectMenu). (One menu under the name
+// project's own settings: its name, stock and job (ProjectSettings). (One menu under the name
 // with the file's commands in it read as the name's own options, and testers looked for
 // Open and Import elsewhere.)
 const menuBtnCls = 'h-7 px-2 gap-1 text-body text-secondary hover:text-primary'
@@ -207,7 +207,7 @@ export default function TopBar() {
         <FileMenu />
         <WorkshopMenu />
         <Divider vertical />
-        <ProjectMenu />
+        <ProjectButton />
         <SavedState />
       </div>
 

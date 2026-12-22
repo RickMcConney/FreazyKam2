@@ -11,7 +11,7 @@ import { useTabStore } from '../store/tabStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { holdStatus, stripHeldIds, type PartHold } from '../tools/holdStatus'
 import { openHoldDown } from './openHoldDown'
-import { openJob } from './openJob'
+import { openProjectSettings } from './openProjectSettings'
 import { cx } from '../ui'
 
 function heldText(h: PartHold): string {
@@ -63,7 +63,7 @@ export function HoldStatusList() {
       )}
       <p className="text-label text-tertiary pt-2">
         Hold-down is part of the{' '}
-        <button type="button" className="text-tint-select-fg hover:underline" onClick={openJob}>Job</button>,
+        <button type="button" className="text-tint-select-fg hover:underline" onClick={openProjectSettings}>Job</button>,
         with the safe height and Auto Feeds.
       </p>
     </div>

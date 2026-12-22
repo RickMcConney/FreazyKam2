@@ -1,12 +1,10 @@
-// THE STOCK and THE JOB as the app shows them in short: a tile, a name and the two or
-// three facts about each that decide the cut. The project menu in the top bar shows them as
-// two cards (components/ProjectMenu), each opening its settings.
-import { ClipboardList, SlidersHorizontal } from 'lucide-react'
+// THE STOCK and THE JOB as the app shows them in short: a tile and the two or three facts
+// about each that decide the cut. The project's button in the top bar shows the stock's
+// swatch, its material and size in the tooltip (components/ProjectSettings).
+import { ClipboardList } from 'lucide-react'
 import { useWorkpieceStore, lenValue, type Material, type OriginPosition } from '../store/workpieceStore'
 import { useTabStore } from '../store/tabStore'
 import { materialInfo, materialColors, useMaterialLibrary } from '../store/materialStore'
-import { helpAttr } from '../help/helpTopics'
-import { cx } from '../ui'
 
 const ORIGIN_LABEL: Record<OriginPosition, string> = {
   'top-left': 'top left', 'top-center': 'top centre', 'top-right': 'top right',
@@ -36,29 +34,11 @@ function OriginGlyph({ origin }: { origin: OriginPosition }) {
 /** A length without its unit and without trailing zeros: 100, 3.5, 0.25. */
 const num = (mm: number, u: 'mm' | 'in') => String(Number(lenValue(mm, u, 2)))
 
-// Two side by side: the tile, the name and the settings icon on one
-// line, the facts under it, one short one per line. A fact too long for the card is cut off
-// with an ellipsis; the tooltip has every line whole.
+/** A fact: plain text, or a picture with the text it stands for (the tooltip's). */
 export type CardLine = string | { text: string; node: React.ReactNode }
-export function SetupCard({ tile, title, lines, onClick, hint, help }: {
-  tile: React.ReactNode; title: string; lines: CardLine[]; onClick: () => void; hint: string
-  help: Parameters<typeof helpAttr>[0]
-}) {
-  return (
-    <button type="button" onClick={onClick} title={[hint, ...lines.map((l) => typeof l === 'string' ? l : l.text)].join('\n')} {...helpAttr(help)}
-      className="min-w-0 flex flex-col gap-0.5 p-2.5 rounded-lg bg-raised border border-subtle hover:border-default text-left">
-      <span className="flex items-center gap-2 mb-0.5">
-        {tile}
-        <span className="flex-1 min-w-0 truncate text-body font-semibold text-primary">{title}</span>
-        <SlidersHorizontal size={14} className="text-icon flex-shrink-0" />
-      </span>
-      {lines.map((l, i) => <span key={i} className={cx('text-label truncate', i === 0 ? 'text-secondary' : 'text-tertiary')}>{typeof l === 'string' ? l : l.node}</span>)}
-    </button>
-  )
-}
 
-// What the Stock and Job cards say, and the folded panel's hover cards with them: the name,
-// a tile, and the two or three things about each that decide the cut.
+// What is said about the Stock and the Job: a tile, and the two or three things about each
+// that decide the cut.
 export function useSetupFacts() {
   const wp = useWorkpieceStore()
   useMaterialLibrary()

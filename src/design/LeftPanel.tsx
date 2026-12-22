@@ -3,8 +3,8 @@
 // selects it, a program row opens its operation in the inspector. The program is the whole of
 // it (panels/ToolpathsPanel): drag to reorder, hide, delete, group by tool, the times; there
 // is no separate Toolpaths step any more. Objects and Program are two tabs, one list at a
-// time. The stock and the job are the project's settings, in the top bar's project menu
-// (components/ProjectMenu); their panels still open here, in the panel's place.
+// time. The stock and the job are the project's settings, a sheet opened from the project's
+// name in the top bar (components/ProjectSettings).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, X, Type, PenTool, Shapes, Settings2, Upload, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { useWorkpieceStore } from '../store/workpieceStore'
@@ -23,7 +23,6 @@ import { PreflightList } from './PreflightList'
 import { IconButton, Menu, cx } from '../ui'
 import { SectionHeader } from './SectionHeader'
 import { helpAttr } from '../help/helpTopics'
-import { StockSettings, JobSettings } from '../panels/WorkpiecePanel'
 import { PanelHeader } from './PanelHeader'
 import { FormHost, FormSlot } from './FormHost'
 import PropertiesPanel from '../panels/PropertiesPanel'
@@ -363,7 +362,6 @@ function ConstrainPage() {
  * that open a form, and shows the form here or, for one started in the tool list, on the left.
  */
 export default function LeftPanel() {
-  const setup = useUIStore((s) => s.setupPanel)
   // A form started in the tool list shows in the start panel on the left; the project stays here.
   const formHere = useUIStore((s) => s.machineFormActive && s.formSide === 'right')
   const clockOpen = useUIStore((s) => s.clockPanelOpen && s.formSide === 'right')
@@ -371,23 +369,10 @@ export default function LeftPanel() {
   const gcodeOpen = useSimStore((s) => s.gcodeViewerOpen && !!s.gcode)
 
   let body: React.ReactNode = null
-  let label = 'Stock, objects and program'
+  let label = 'Objects and program'
   if (formHere) label = 'Form'
   else if (clockOpen) { body = <ClockPanel />; label = 'Clock' }
   else if (constrain) { body = <ConstrainPage />; label = 'Constrain' }
-  // Stock and Job open here from their cards at the top: where they were clicked. The
-  // machine profile is a sheet.
-  else if (setup) {
-    label = setup === 'stock' ? 'Stock' : 'Job'
-    body = (
-      <div className="flex-1 min-h-0 flex flex-col" {...helpAttr(setup === 'stock' ? 'setup' : 'job')}>
-        <PanelHeader title={setup === 'stock' ? 'Stock' : 'Job'}
-          subtitle={setup === 'stock' ? 'Size, origin and material' : 'How this project is cut'}
-          onClose={() => useUIStore.getState().setSetupPanel(null)} />
-        <div className="flex-1 overflow-y-auto">{setup === 'stock' ? <StockSettings /> : <JobSettings />}</div>
-      </div>
-    )
-  }
   else if (gcodeOpen) { body = <GcodeViewer fill />; label = 'G-code' }
   else body = (
     <>
@@ -399,9 +384,9 @@ export default function LeftPanel() {
   )
 
   // Folded to a strip at the window's edge, with its way back in the corner where the fold
-  // was. It opens by itself while something is open in it (a form, Stock or Job, the clock,
-  // Constrain, G-code), as that was asked for and has nowhere else to show.
-  const busy = formHere || clockOpen || constrain || !!setup || gcodeOpen
+  // was. It opens by itself while something is open in it (a form, the clock, Constrain,
+  // G-code), as that was asked for and has nowhere else to show.
+  const busy = formHere || clockOpen || constrain || gcodeOpen
   const collapsed = useUIStore((s) => s.projectCollapsed) && !busy
   // The form host stays in one place whichever way the panel shows: unmounting it closes
   // the form, so one mounted in the strip would close the very form whose opening unfolds it.
