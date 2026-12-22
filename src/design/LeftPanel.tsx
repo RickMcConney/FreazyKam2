@@ -268,7 +268,7 @@ function AddMenu() {
   }
   return (
     <span ref={at} className="flex"><Menu title="Add an object" align="right"
-      buttonClassName="w-6 h-6 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong"
+      buttonClassName="w-7 h-7 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong"
       trigger={<Plus size={16} />}
       items={[
         { kind: 'item', label: 'Shape', icon: <Shapes size={16} />, onSelect: group('shapes') },
@@ -316,11 +316,14 @@ function ProjectLists() {
             stale > 0 ? `The operations, in the order they run. ${stale} need regenerating` : 'The operations, in the order they run')}
           {tabBtn('objects', 'Objects', objectCount, false, 'The objects on the stock')}
         </div>
-        {tab === 'objects' ? <AddMenu /> : opCount > 0 && (
-          <IconButton label="Regenerate every toolpath from its current settings" size={28} onClick={() => regenerateAll()}>
-            <RefreshCw size={14} />
-          </IconButton>
-        )}
+        {/* One 28 px place for the tab's own action, filled or not, so switching tabs moves nothing. */}
+        <span className="w-7 h-7 flex flex-shrink-0">
+          {tab === 'objects' ? <AddMenu /> : opCount > 0 && (
+            <IconButton label="Regenerate every toolpath from its current settings" size={28} onClick={() => regenerateAll()}>
+              <RefreshCw size={14} />
+            </IconButton>
+          )}
+        </span>
         <IconButton label={open ? 'Fold the list' : 'Unfold the list'} size={28} onClick={() => ui().setProjectListOpen(!open)}>
           <ChevronDown size={14} className={cx('transition-transform', !open && '-rotate-90')} />
         </IconButton>
