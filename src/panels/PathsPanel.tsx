@@ -124,7 +124,9 @@ function PathRow({ p }: { p: ImportedPath }) {
       className={[
         'flex items-center gap-2 h-8 pl-2.5 pr-2 rounded-md cursor-pointer group border',
         p.hidden || !p.visible ? 'opacity-50' : '',
-        selected ? 'bg-hover border-default' : 'border-transparent hover:bg-hover/60',
+        // Selected in the app's selection tint (as on the canvas and the lit toggles), with a
+        // bar down its left edge: a grey a shade off the hover read as hovered, not chosen.
+        selected ? 'bg-tint-select-bg border-transparent shadow-[inset_3px_0_0_rgb(var(--tint-select-fg))]' : 'border-transparent hover:bg-hover/60',
       ].join(' ')}
       onMouseEnter={() => hover([p.id])} onMouseLeave={() => hover([])}
       onClick={(e) => selectPath(selected && onlySelected ? null : p.id, e.shiftKey)}
@@ -184,7 +186,7 @@ function SourceItems({ items, open, onToggle }: {
             <div
               className={[
                 'flex items-center gap-1 px-1 py-1 rounded cursor-pointer group select-none',
-                anySelected ? 'bg-inverse/10' : 'hover:bg-hover/50',
+                anySelected ? 'bg-tint-select-bg/60' : 'hover:bg-hover/50',
               ].join(' ')}
               title="Click to select this group's paths; shift-click to add them"
               onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
@@ -224,7 +226,7 @@ function PathIcon({ p, selected }: { p: ImportedPath; selected: boolean }) {
   if (p.stlSrc) return <Box size={16} className="flex-shrink-0 text-icon" />
   if (p.imageSrc) return <Image size={16} className="flex-shrink-0 text-icon" />
   const { Icon } = pathVisual(p)
-  return <span className={selected ? 'text-icon-strong flex-shrink-0' : 'text-icon flex-shrink-0'}><Icon size={16} /></span>
+  return <span className={selected ? 'text-tint-select-fg flex-shrink-0' : 'text-icon flex-shrink-0'}><Icon size={16} /></span>
 }
 
 function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
@@ -248,7 +250,8 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
       <div
         className={[
           'flex items-center gap-1.5 h-8 px-1 rounded-md cursor-pointer group select-none',
-          anySelected ? 'bg-hover/60' : 'hover:bg-hover/60',
+          // A member selected: the selection tint, lighter than a selected row's.
+          anySelected ? 'bg-tint-select-bg/60' : 'hover:bg-hover/60',
         ].join(' ')}
         title="Click to select this group's paths; shift-click to add them"
         onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
