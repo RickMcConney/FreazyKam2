@@ -226,13 +226,14 @@ export default function ToolRail() {
       {...(r.help ? helpAttr(r.help) : {})}
       className={cx('flex items-center flex-shrink-0 rounded-md transition-colors',
         collapsed ? 'h-7 w-9 justify-center'
-          : tiles ? 'min-h-[52px] min-w-0 flex-col justify-center gap-1 px-0.5 py-1.5'
+          : tiles ? 'h-[68px] min-w-0 flex-col justify-center gap-1 px-0.5 py-1.5'
           : 'h-7 w-full min-w-0 gap-2.5 px-2 text-left',
         r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover',
         r.dimmed && !r.active && 'opacity-50')}>
       {icon(r)}
-      {/* A tile's name may take two lines (Smooth curve, Photo V-Carve). The tile keeps 2 px
-          at its sides, so the longest one-word name (Escapement) fits on its line. */}
+      {/* A tile's name may take two lines (Smooth curve, Photo V-Carve), and every tile is
+          tall enough for two, so all tiles are one size whatever their names. The tile keeps
+          2 px at its sides, so the longest one-word name (Escapement) fits on its line. */}
       {!collapsed && <span className={tiles ? 'w-full text-center text-label line-clamp-2' : 'truncate text-body'}>{r.name}</span>}
     </button>
   )
