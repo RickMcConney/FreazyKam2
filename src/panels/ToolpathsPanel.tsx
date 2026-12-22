@@ -613,7 +613,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
               <RowButton title={runVisible ? `Hide all ${n} — excluded from exported G-code` : `Show all ${n}`}
                 onClick={() => useToolpathStore.getState().setOperationsVisible(runIds, !runVisible)}
                 className="hover:text-tint-select-fg">
-                {runVisible ? <EyeOff size={15} /> : <Eye size={15} />}
+                {runVisible ? <Eye size={15} /> : <EyeOff size={15} />}
               </RowButton>
             </span>}
             {n > 0 && <RowButton
@@ -703,7 +703,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
                     <RowButton title={visible ? `Hide all ${n} — excluded from exported G-code` : `Show all ${n}`}
                       onClick={() => useToolpathStore.getState().setOperationsVisible(ids, !visible)}
                       className="hover:text-tint-select-fg">
-                      {visible ? <EyeOff size={15} /> : <Eye size={15} />}
+                      {visible ? <Eye size={15} /> : <EyeOff size={15} />}
                     </RowButton>
                   </span>
                   <RowButton
@@ -787,7 +787,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
                     <RowButton title={visible ? `Hide all ${n} on ${name} — excluded from exported G-code` : `Show all ${n} on ${name}`}
                       onClick={() => useToolpathStore.getState().setOperationsVisible(ids, !visible)}
                       className="hover:text-tint-select-fg">
-                      {visible ? <EyeOff size={15} /> : <Eye size={15} />}
+                      {visible ? <Eye size={15} /> : <EyeOff size={15} />}
                     </RowButton>
                   </span>
                   {sheetTimeS > 0 && (
