@@ -839,7 +839,7 @@ export function AddOperation() {
       buttonClassName="w-7 h-7 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong"
       trigger={<Plus size={16} />}
       items={ADD_TOOLPATHS.map(([t, l]) => ({
-        label: l, icon: <OpGlyph type={t} color={opColor({ type: t })} size={12} />, onSelect: () => openForm(t, undefined, 'left'),
+        label: l, icon: <OpGlyph type={t} color={opColor({ type: t })} size={12} />, onSelect: () => openForm(t, undefined, 'right'),
       }))} />
   )
 }

@@ -320,7 +320,8 @@ export default function ConstraintsSection() {
           title={constraining
             ? 'Finish constraining and go back to the select tool — Escape does the same, or drops a half-made constraint first'
             : 'Constrain (C): click a point on one part, then a point on another. Escape to stop.'}
-          onClick={() => setActiveTool(constraining ? 'select' : 'constrain')}
+          // Off, this is the way in from Properties, so the tool's panel opens there, on the right.
+          onClick={() => setActiveTool(constraining ? 'select' : 'constrain', 'right')}
         >
           {constraining ? 'Finished' : <><Link2 size={12} /> Constrain</>}
         </button>
@@ -347,12 +348,6 @@ export default function ConstraintsSection() {
             </button>
           ))}
         </div>
-      )}
-
-      {constraining && mine.length === 0 && (
-        <p className="text-label text-tint-select-fg mb-1">
-          Click a corner, edge or centre on one part, then on another.
-        </p>
       )}
 
       {dragNote && (

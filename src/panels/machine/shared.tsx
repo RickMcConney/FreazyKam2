@@ -126,7 +126,7 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
     if (!formMayClose()) return
     onClose()
     if (side === 'left') showToolGroup(origin)
-    else openGroupMenuAtSelection(origin)
+    else openGroupMenuAtSelection(origin, 'right')
   } : undefined
   return (
     <PanelHeader title={editOpId && isOp ? <OpName opId={editOpId} kind={name} /> : name} subtitle={subtitle} onBack={back}

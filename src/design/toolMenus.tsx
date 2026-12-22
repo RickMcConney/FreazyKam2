@@ -4,8 +4,8 @@
 //     toolpath, Modify, Hold-down or Shapes opens it in the right-click menu's place, A and E
 //     and the way back of a form on the right open it beside the selection, and the objects'
 //     + menu's Shape and Parametric part open it at the +. The same rows as the tool list,
-//     with the same icons, colours and dimming; what is picked is new, so its form opens on
-//     the left (uiStore formSide);
+//     with the same icons and colours; what is picked opens in the panel on the side the
+//     menu was opened from (uiStore formSide, toolSide);
 //   - or shows the group in the tool list itself (shapes and parts: their picker, in the
 //     list's place), its first row focused (S, the command
 //     palette's Shapes and Parts, the way back of a form on the left, beside the list).
@@ -34,13 +34,21 @@ const MENU_TITLE: Record<MenuGroup, string> = { shapes: 'Shapes', parts: 'Parts'
 
 const PATH = 'rgb(var(--op-path))'
 
+/** The panel what is picked opens in: the side of the screen the menu was opened from. */
+type Side = 'left' | 'right'
+/** The side a point is on: over the project panel is right, the canvas and the tools left. */
+const sideAt = (x: number): Side => {
+  const panel = document.querySelector('[data-project-panel]')?.getBoundingClientRect()
+  return panel && x >= panel.left ? 'right' : 'left'
+}
+
 /** Arm a shape tool, as its row in the tool list does. */
-export function armShape(type: ShapeType) {
+export function armShape(type: ShapeType, side: Side = 'left') {
   const ui = useUIStore.getState()
   if (ui.activeTool === type) { ui.setActiveTool('select'); return }
   if (!closeStarted()) return
   ui.setClockPanelOpen(false)
-  ui.setActiveTool(type)
+  ui.setActiveTool(type, side)
   ui.setLastShapeType(type)
 }
 
@@ -48,37 +56,37 @@ const tinted = (icon: ReactNode, color: string) =>
   <span className="flex [&>svg]:w-3.5 [&>svg]:h-3.5" style={{ color }}>{icon}</span>
 
 /** A group's rows as menu items: what the tool list shows, each saying why where it does not fit the selection. */
-export function groupMenuItems(g: MenuGroup): MenuItem[] {
+export function groupMenuItems(g: MenuGroup, side: Side = 'left'): MenuItem[] {
   const { paths, selectedIds } = usePathsStore.getState()
   const sel = paths.filter((p) => selectedIds.includes(p.id))
   const entry = (e: Entry, Icon: IconComponent, color: string, open: () => void): MenuItem => {
     const reason = unfitReason(e.id, sel, paths)
     return { label: e.label, icon: tinted(<Icon size={14} />, color), title: reason ? `${e.label}: ${reason}` : e.desc, note: reason ?? undefined, onSelect: open }
   }
-  const items: MenuItem[] = g === 'toolpaths' ? TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], opColor({ type: e.id }), () => openForm(e.id, undefined, 'left')))
-    : g === 'pathtools' ? PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], PATH, () => openForm(e.id, undefined, 'left')))
-      : g === 'holddown' ? HOLD_DOWN_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], opColor({ type: 'tabs' }), () => openHoldDown(e.id as HoldDownForm, undefined, 'left')))
-        : SHAPES.filter((s) => (g === 'parts') === PART_TYPES.has(s.type)).map((s): MenuItem => ({ label: SHAPE_NAME[s.type] ?? s.label, icon: tinted(s.icon, PATH), onSelect: () => armShape(s.type) }))
+  const items: MenuItem[] = g === 'toolpaths' ? TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], opColor({ type: e.id }), () => openForm(e.id, undefined, side)))
+    : g === 'pathtools' ? PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], PATH, () => openForm(e.id, undefined, side)))
+      : g === 'holddown' ? HOLD_DOWN_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], opColor({ type: 'tabs' }), () => openHoldDown(e.id as HoldDownForm, undefined, side)))
+        : SHAPES.filter((s) => (g === 'parts') === PART_TYPES.has(s.type)).map((s): MenuItem => ({ label: SHAPE_NAME[s.type] ?? s.label, icon: tinted(s.icon, PATH), onSelect: () => armShape(s.type, side) }))
   // Not a shape tool: a clock is a whole going train, worked out in its own panel (ToolRail).
   if (g === 'parts') items.push({ label: 'Clock', icon: tinted(<Clock size={14} />, PATH), title: 'A whole going train from the beat',
-    onSelect: () => { useUIStore.getState().setActiveTool('select'); useUIStore.getState().setClockPanelOpen(true, 'left') } })
+    onSelect: () => { useUIStore.getState().setActiveTool('select'); useUIStore.getState().setClockPanelOpen(true, side) } })
   return [{ kind: 'label', label: MENU_TITLE[g] }, ...items]
 }
 
 /** The group as a menu at a point on screen. */
 export function openGroupMenu(g: MenuGroup, x: number, y: number) {
-  openMenuAt(x, y, groupMenuItems(g), MENU_TITLE[g])
+  openMenuAt(x, y, groupMenuItems(g, sideAt(x)), MENU_TITLE[g])
 }
 
 /** The group as a menu where the right-click menu just was: picked from it, in its place. */
 export function openGroupMenuHere(g: MenuGroup) {
   const at = lastMenuPoint()
-  if (at) openMenuAt(at.x, at.y, groupMenuItems(g), MENU_TITLE[g])
+  if (at) openMenuAt(at.x, at.y, groupMenuItems(g, sideAt(at.x)), MENU_TITLE[g])
 }
 
 /** The group as a menu from the keyboard: beside the selection (its right edge, halfway up),
  *  or in the middle of the canvas when nothing is selected. */
-export function openGroupMenuAtSelection(g: MenuGroup) {
+export function openGroupMenuAtSelection(g: MenuGroup, side: Side = 'left') {
   const ui = useUIStore.getState()
   if (ui.step !== 'design') { ui.setStep('design'); if (useUIStore.getState().step !== 'design') return }
   const { paths, selectedIds } = usePathsStore.getState()
@@ -94,7 +102,7 @@ export function openGroupMenuAtSelection(g: MenuGroup) {
     const v = visibleRectMM()
     at = v ? clientPointOf((v.minX + v.maxX) / 2, (v.minY + v.maxY) / 2) : null
   }
-  if (at) openMenuAt(at.x, at.y, groupMenuItems(g), MENU_TITLE[g])
+  if (at) openMenuAt(at.x, at.y, groupMenuItems(g, side), MENU_TITLE[g])
 }
 
 /** Show a group in the tool list: opened there, in its half, its first row focused; shapes and

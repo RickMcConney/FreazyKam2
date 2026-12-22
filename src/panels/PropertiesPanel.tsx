@@ -1051,6 +1051,7 @@ function DuplicateLink({ selected }: { selected: ImportedPath[] }) {
 }
 
 export default function PropertiesPanel() {
+  const constraining = useUIStore((s) => s.activeTool === 'constrain')
   const liveRotationAngle = useCanvasStore((s) => s.liveRotationAngle)
   const liveBBox = useCanvasStore((s) => s.liveBBox)
   // Brief highlight when a timeline path-chip is clicked — this panel is where
@@ -1461,7 +1462,8 @@ export default function PropertiesPanel() {
           A constraint is the one thing on this panel whose subject is a PAIR of
           objects, so it reads last — the fields above answer "where is this",
           and this answers "and what is holding it there". */}
-      <ConstraintsSection />
+      {/* While the Constrain tool is on they are in its own panel, on the left. */}
+      {!constraining && <ConstraintsSection />}
 
     </div>
   )

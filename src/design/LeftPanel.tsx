@@ -6,7 +6,7 @@
 // time. The stock and the job are the project's settings, a sheet opened from the project's
 // name in the top bar (components/ProjectSettings).
 import { useMemo, useRef, useState } from 'react'
-import { Plus, X, Type, PenTool, Shapes, Settings2, Import, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen, Layers, Link2 } from 'lucide-react'
+import { Plus, X, Type, PenTool, Shapes, Settings2, Import, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen, Layers } from 'lucide-react'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -24,8 +24,8 @@ import { usePreflight } from './usePreflight'
 import { IconButton, Menu, cx } from '../ui'
 import { SectionHeader } from './SectionHeader'
 import { helpAttr } from '../help/helpTopics'
-import { PanelHeader, HeadTile } from './PanelHeader'
 import { FormHost, FormSlot } from './FormHost'
+import { ConstrainPage, ToolSettings, isDrawing } from './StartPanel'
 import PropertiesPanel from '../panels/PropertiesPanel'
 import { SelectionCuts, openOperation } from './OpTags'
 import { regenerateAll } from '../cam/regenerate'
@@ -35,7 +35,6 @@ import { toolRuns } from '../panels/operationsOrder'
 import { fmtDuration } from '../cam/opTime'
 import { OP_ICONS, OpGlyph } from '../icons/registry'
 import { opColor } from '../colors'
-import ConstraintsSection from '../panels/ConstraintsSection'
 import ClockPanel from '../panels/draw/ClockPanel'
 import GcodeViewer from '../panels/GcodeViewer'
 import { useSimStore } from '../store/simStore'
@@ -201,8 +200,8 @@ function AddMenu() {
       items={[
         { kind: 'item', label: 'Shape', icon: <Shapes size={16} />, onSelect: group('shapes') },
         { kind: 'item', label: 'Parametric part', icon: <Settings2 size={16} />, onSelect: group('parts') },
-        { kind: 'item', label: 'Text', icon: <Type size={16} />, onSelect: () => ui().pickTool('text') },
-        { kind: 'item', label: 'Draw with the pen', icon: <PenTool size={16} />, onSelect: () => ui().pickTool('pen') },
+        { kind: 'item', label: 'Text', icon: <Type size={16} />, onSelect: () => ui().pickTool('text', 'right') },
+        { kind: 'item', label: 'Draw with the pen', icon: <PenTool size={16} />, onSelect: () => ui().pickTool('pen', 'right') },
         { kind: 'separator' },
         { kind: 'item', label: 'Import…', icon: <Import size={16} />, onSelect: pickImportFile },
       ]} /></span>
@@ -339,22 +338,11 @@ function Selection() {
   )
 }
 
-function ConstrainPage() {
-  return (
-    <div className="flex-1 min-h-0 flex flex-col">
-      <PanelHeader title="Constrain" subtitle="Hold one part relative to another"
-        lead={<HeadTile color="rgb(var(--status-ok))"><Link2 size={16} /></HeadTile>}
-        onClose={() => { const ui = useUIStore.getState(); ui.setFocusConstraint(null); if (ui.activeTool === 'constrain') ui.setActiveTool('select') }} />
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3"><ConstraintsSection /></div>
-    </div>
-  )
-}
-
 /**
  * The one panel of the Design step, right of the canvas. The project — stock, job, the
  * selection's Properties, objects, program, preflight — and, in its place while one is open,
  * what is being worked on: an operation's or a path tool's form, the clock designer,
- * Constrain, the Stock or Job settings, or an opened G-code file's listing. Each has its
+ * or an opened G-code file's listing. Each has its
  * way back in its header. The canvas beside it keeps one width throughout.
  *
  * The form host (design/FormHost) is mounted here for the whole step: it takes the requests
@@ -364,7 +352,9 @@ export default function LeftPanel() {
   // A form started in the tool list shows in the start panel on the left; the project stays here.
   const formHere = useUIStore((s) => s.machineFormActive && s.formSide === 'right')
   const clockOpen = useUIStore((s) => s.clockPanelOpen && s.formSide === 'right')
-  const constrain = useUIStore((s) => s.activeTool === 'constrain' || !!s.focusConstraintId)
+  // Started here (Constrain in Properties, a constraint's row, the Objects' +), so shown here.
+  const constrain = useUIStore((s) => s.activeTool === 'constrain' && s.toolSide === 'right')
+  const drawing = useUIStore((s) => isDrawing(s.activeTool) && s.toolSide === 'right')
   const gcodeOpen = useSimStore((s) => s.gcodeViewerOpen && !!s.gcode)
 
   let body: React.ReactNode = null
@@ -376,15 +366,16 @@ export default function LeftPanel() {
   else body = (
     <>
       <ProjectLists />
-      <Selection />
+      {/* A drawing tool's settings stand where the Properties do, so the objects stay in view. */}
+      {drawing ? <div className="flex flex-col min-h-10 max-h-[55%] border-t border-default" aria-label="Tool settings"><ToolSettings /></div> : <Selection />}
       <PreflightLine />
     </>
   )
 
   // Folded to a strip at the window's edge, with its way back in the corner where the fold
-  // was. It opens by itself while something is open in it (a form, the clock, Constrain,
+  // was. It opens by itself while something is open in it (a form, the clock,
   // G-code), as that was asked for and has nowhere else to show.
-  const busy = formHere || clockOpen || constrain || gcodeOpen
+  const busy = formHere || clockOpen || constrain || drawing || gcodeOpen
   const collapsed = useUIStore((s) => s.projectCollapsed) && !busy
   // The form host stays in one place whichever way the panel shows: unmounting it closes
   // the form, so one mounted in the strip would close the very form whose opening unfolds it.
@@ -392,7 +383,7 @@ export default function LeftPanel() {
     <>
       <FormHost />
       {collapsed ? <FoldedStrip /> : (
-        <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-default min-h-0 overflow-hidden" aria-label={label}>
+        <aside data-project-panel className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-default min-h-0 overflow-hidden" aria-label={label}>
           {formHere ? <FormSlot /> : body}
         </aside>
       )}

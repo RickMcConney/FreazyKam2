@@ -572,7 +572,7 @@ export function activateChip(chip: ObjectChip) {
     // Which chain, so the panel lists it — the tool leaves the selection
     // empty, so `focusConstraintId` is how the section is told what to show.
     ui.setFocusConstraint(chip.constraintIds[0])
-    ui.setActiveTool('constrain')
+    ui.setActiveTool('constrain', 'right')   // from the Objects list, so beside it
     ui.flashProperties()
     return
   }

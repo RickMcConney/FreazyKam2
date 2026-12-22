@@ -129,6 +129,9 @@ interface UIState {
    *  whole point of the tool is that a number can be typed without reaching for
    *  the sidebar. Cleared once that field has claimed focus. */
   focusConstraintId: string | null
+  /** Which panel the tool's settings show in: the one it was started from, so nothing sends
+   *  the user across the screen. Left unless said otherwise (setActiveTool, pickTool). */
+  toolSide: 'left' | 'right'
   /**
    * WHAT WAS SELECTED WHEN THE CONSTRAIN TOOL WAS ENTERED.
    *
@@ -388,10 +391,10 @@ interface UIState {
   setSnap: (enabled: boolean) => void
   toggleMoveLock: () => void
   toggleAspectLock: () => void
-  setActiveTool: (tool: ActiveTool) => void
+  setActiveTool: (tool: ActiveTool, side?: 'left' | 'right') => void
   /** A tool picked on the rail or by its key: also puts away the shapes grid, the clock
    *  designer and the pickers, which would otherwise stay in the inspector over its options. */
-  pickTool: (tool: ActiveTool) => void
+  pickTool: (tool: ActiveTool, side?: 'left' | 'right') => void
   setConstrainMode: (mode: 'polar' | 'xy') => void
   setFocusConstraint: (id: string | null) => void
   setConstrainSubject: (ids: string[]) => void
@@ -474,6 +477,7 @@ export const useUIStore = create<UIState>()(
     : ids.length > 0 ? { activeTool: 'stamp', stampIds: ids, nodeEditPathId: null } : {}),
   constrainMode: 'xy',
   focusConstraintId: null,
+  toolSide: 'left',
   constrainSubjectIds: [],
   hoverConstraintId: null,
   shapeToolConfig: DEFAULT_SHAPE_CONFIG,
@@ -637,11 +641,11 @@ export const useUIStore = create<UIState>()(
   setSnap: (enabled) => set({ snapEnabled: enabled }),
   toggleMoveLock: () => set((s) => ({ moveLocked: !s.moveLocked })),
   toggleAspectLock: () => set((s) => ({ aspectLocked: !s.aspectLocked })),
-  setActiveTool: (tool) => set({ activeTool: tool, nodeEditPathId: null, shapePickerOpen: false }),
-  pickTool: (tool) => {
+  setActiveTool: (tool, side = 'left') => set({ activeTool: tool, toolSide: side, nodeEditPathId: null, shapePickerOpen: false }),
+  pickTool: (tool, side = 'left') => {
     // Something new to draw replaces what was being set up on the left.
-    if ((tool === 'pen' || tool === 'text') && !closeStarted()) return
-    set({ activeTool: tool, nodeEditPathId: null, shapePickerOpen: false, clockPanelOpen: false, clockEditId: null })
+    if ((tool === 'pen' || tool === 'text' || tool === 'constrain') && !closeStarted()) return
+    set({ activeTool: tool, toolSide: side, nodeEditPathId: null, shapePickerOpen: false, clockPanelOpen: false, clockEditId: null })
   },
   setConstrainMode: (mode) => set({ constrainMode: mode }),
   setFocusConstraint: (id) => set({ focusConstraintId: id }),
