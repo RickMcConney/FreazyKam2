@@ -147,7 +147,9 @@ export function FormShell({ title, onClose, children }: { title: string; onClose
   const editOpId = useUIStore((s) => s.editOpId)
   return (
     <div className="flex flex-col">
-      <FormHeader title={title} onClose={onClose} />
+      {/* The head stays at the top while the form scrolls, so what is open and its × are
+          always in view; the Generate button stays at the foot the same way (GenerateBtn). */}
+      <div className="sticky top-0 z-10 bg-panel"><FormHeader title={title} onClose={onClose} /></div>
       <div className="px-4 py-3.5 space-y-3">{children}</div>
       {editOpId && <OpReadouts opId={editOpId} />}
     </div>
@@ -863,9 +865,13 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
       </span>
     </button>
   )
-  if (!generating) return <div className="flex">{main}</div>
+  // Fixed at the foot of the form while the rest scrolls under it, on the form's own ground
+  // and across its full width (the FormShell body's 16 px padding), so it is always in reach.
+  // At the end of the scroll it sits where it is written, above the path list.
+  const foot = 'sticky bottom-0 z-10 -mx-4 px-4 py-2 bg-panel border-t border-subtle'
+  if (!generating) return <div className={`${foot} flex`}>{main}</div>
   return (
-    <div className="flex gap-1.5">
+    <div className={`${foot} flex gap-1.5`}>
       {/* Generating is not disabled-looking: it is the progress, so it stays at full colour. */}
       <div className="flex-1 min-w-0 flex [&>button:disabled]:opacity-100 [&>button:disabled]:cursor-default">{main}</div>
       <button onClick={() => { if (abortGeneration() === 0) useUIStore.getState().showStatus('Generation stopped') }} title="Stop generating — finished toolpaths are kept; the rest are left to regenerate"
