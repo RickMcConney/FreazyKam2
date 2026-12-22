@@ -16,7 +16,7 @@ import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useUIStore } from '../store/uiStore'
 import { openGroupMenu } from './toolMenus'
 import PathsPanel from '../panels/PathsPanel'
-import ToolpathsPanel from '../panels/ToolpathsPanel'
+import ToolpathsPanel, { AddOperation } from '../panels/ToolpathsPanel'
 import { compactOpName } from './format'
 import { pickImportFile } from '../io/importFile'
 import { buildChips, activateChip, chipDeleter, pathVisual, type ObjectChip } from '../panels/TimelinePanel'
@@ -212,7 +212,7 @@ function AddMenu() {
 
 // THE OBJECTS AND THE PROGRAM, each on a tab under the Stock and Job cards: one list at a
 // time, with all the height there is, rather than two lists sharing it with the Properties
-// under them. The tab bar holds the open tab's actions (an object's +, Regenerate all). The
+// under them. The tab bar holds the open tab's actions (a + on each, Regenerate all). The
 // list does not fold: it is what the panel is for. The Program tab brings its canvas bars
 // (useProgramShown).
 function ProjectLists() {
@@ -249,13 +249,15 @@ function ProjectLists() {
           {tabBtn('program', 'Program', opCount, stale > 0,
             stale > 0 ? `The operations, in the order they run. ${stale} need regenerating` : 'The operations, in the order they run')}
         </div>
-        {/* One 28 px place for the tab's own action, filled or not, so switching tabs moves nothing. */}
-        <span className="w-7 h-7 flex flex-shrink-0">
-          {tab === 'objects' ? <AddMenu /> : opCount > 0 && (
+        {/* Two 28 px places for the tab's own actions, filled or not, so switching tabs moves
+            nothing: the + last in both, Regenerate all before it on the Program. */}
+        <span className="w-14 h-7 flex justify-end flex-shrink-0">
+          {tab === 'program' && opCount > 0 && (
             <IconButton label="Regenerate every toolpath from its current settings" size={28} onClick={() => regenerateAll()}>
               <RefreshCw size={14} />
             </IconButton>
           )}
+          {tab === 'objects' ? <AddMenu /> : <AddOperation />}
         </span>
         <IconButton label="Fold the panel" size={28} onClick={() => ui().setProjectCollapsed(true)}>
           <PanelRightClose size={16} />

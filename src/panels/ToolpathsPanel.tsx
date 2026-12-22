@@ -549,9 +549,8 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
         {!headless && <ProgramHeader ops={0} tools={0} open={open} onToggle={onToggle} />}
         {open && <div className={cx('px-3 pb-3', headless && 'pt-2 overflow-y-auto')}>
           <p className="text-label text-tertiary px-1 pb-2">
-            No toolpaths yet. Select an object and choose Add toolpath, in the tool rail or the bar under it.
+            No toolpaths yet. Select an object and pick a toolpath in the tool list{headless ? ', or + above' : ''}.
           </p>
-          <AddOperation />
         </div>}
       </div>
     )
@@ -800,7 +799,6 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
               </div>
             )
           })}
-        {!play && <div className="pt-1"><AddOperation /></div>}
       </div>
       <ProgramSummary cutS={runTimes.cutS} rapidS={runTimes.rapidS} totalS={totalTimeS}
         toolChanges={toolChanges} manual={changeHow.manual} />
@@ -833,10 +831,13 @@ function ProgramHeader({ ops, tools, stale = 0, totalS = 0, open, onToggle }: {
   )
 }
 
-function AddOperation() {
+/** Add an operation: a + in the Program tab's head (design/LeftPanel), as Objects has, so it
+ *  never scrolls away under a long program. */
+export function AddOperation() {
   return (
-    <Menu className="w-full" buttonClassName="w-full h-9 justify-center rounded-lg border border-dashed border-default text-label text-secondary hover:text-primary"
-      trigger={<><Plus size={14} className="text-icon" />Add operation</>}
+    <Menu title="Add an operation" align="right"
+      buttonClassName="w-7 h-7 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong"
+      trigger={<Plus size={16} />}
       items={ADD_TOOLPATHS.map(([t, l]) => ({
         label: l, icon: <OpGlyph type={t} color={opColor({ type: t })} size={12} />, onSelect: () => openForm(t, undefined, 'left'),
       }))} />
