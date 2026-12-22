@@ -18,6 +18,7 @@ import { openGroupMenu } from './toolMenus'
 import PathsPanel from '../panels/PathsPanel'
 import ToolpathsPanel from '../panels/ToolpathsPanel'
 import { compactOpName } from './format'
+import { pickImportFile } from '../io/importFile'
 import { buildChips, activateChip, chipDeleter, pathVisual, type ObjectChip } from '../panels/TimelinePanel'
 import { usePreflight } from './usePreflight'
 import { IconButton, Menu, cx } from '../ui'
@@ -203,7 +204,7 @@ function AddMenu() {
         { kind: 'item', label: 'Text', icon: <Type size={16} />, onSelect: () => ui().pickTool('text') },
         { kind: 'item', label: 'Draw with the pen', icon: <PenTool size={16} />, onSelect: () => ui().pickTool('pen') },
         { kind: 'separator' },
-        { kind: 'item', label: 'Import…', icon: <Upload size={16} />, onSelect: () => document.querySelector<HTMLInputElement>('nav[aria-label="Tools"] input[type=file]')?.click() },
+        { kind: 'item', label: 'Import…', icon: <Upload size={16} />, onSelect: pickImportFile },
       ]} /></span>
   )
 }

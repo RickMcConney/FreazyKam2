@@ -17,7 +17,7 @@ import { useMcpBridgeStore } from '../mcp/bridgeClient'
 import { useSaveDialogStore } from '../store/saveDialogStore'
 import { triggerProjectSave, triggerGcodeExport, triggerGcodeExportSplit } from '../io/fileSystem'
 import { buildExportPreflight, type ExportPreflight } from '../cam/exportPreflight'
-import { importFile } from '../io/importFile'
+import { importFile, IMPORT_ACCEPT } from '../io/importFile'
 import { openProjectFile, requestNewProject } from '../io/projectLoad'
 import { openPalette } from './CommandPalette'
 import { goSimulate } from '../sim/startSimulation'
@@ -103,7 +103,7 @@ function FileMenu() {
   return (
     <>
       <input ref={importRef} type="file" data-testid="import-file-input" aria-hidden="true" tabIndex={-1}
-        accept=".svg,.dxf,.stl,.png,.jpg,.jpeg,.webp,.gcode,.nc,.ngc,.tap" className="hidden"
+        accept={IMPORT_ACCEPT} className="hidden"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importFile(f) }} />
       <Menu items={items} title="File: new, open, save, import, export, project settings" help={helpAttr('project-file')}
         buttonClassName={menuBtnCls} trigger={<>File<ChevronDown size={14} className="text-icon" /></>} />

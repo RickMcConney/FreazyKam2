@@ -305,3 +305,15 @@ export function importFile(file: File): void {
 
   ui.showStatus(`Unsupported file type: ${file.name} — supported: SVG, DXF, STL, image, G-code`, 'warn')
 }
+
+/** The kinds of file Import takes. */
+export const IMPORT_ACCEPT = '.svg,.dxf,.stl,.png,.jpg,.jpeg,.webp,.gcode,.nc,.ngc,.tap'
+
+/** Import from anywhere: the browser's file picker, then importFile on the file chosen. */
+export function pickImportFile(): void {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = IMPORT_ACCEPT
+  input.onchange = () => { const f = input.files?.[0]; if (f) importFile(f) }
+  input.click()
+}
