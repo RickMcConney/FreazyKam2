@@ -17,7 +17,7 @@ import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { Menu, cx } from '../ui'
 import { FLOAT_INSET, ZOOM_BAR_ROOM } from '../canvas/types'
 import { groupMenuItems } from './toolMenus'
-import { CutOrderBar, ToolpathViewButton } from './ToolpathsBars'
+import { ToolpathViewButton } from './ToolpathsBars'
 import { useProgramShown } from './useProgramShown'
 
 /** A floating bar: raised, bordered, a soft shadow so it reads above the drawing. */
@@ -160,13 +160,11 @@ export function SelectionBar() {
   )
 }
 
-/** The bottom of the canvas: the selection bar, centred, and under it the cut order while
- *  the Program is open. One column, so the two never sit on top of each other. */
-export function CanvasBottomBars({ cutOrder = false }: { cutOrder?: boolean }) {
+/** The bottom of the canvas: the selection bar, centred. */
+export function CanvasBottomBars() {
   return (
     <div className="absolute z-10 flex flex-col items-center gap-2 pointer-events-none" style={{ left: ZOOM_BAR_ROOM, right: ZOOM_BAR_ROOM, bottom: FLOAT_INSET }}>
       <SelectionBar />
-      {cutOrder && <CutOrderBar />}
     </div>
   )
 }

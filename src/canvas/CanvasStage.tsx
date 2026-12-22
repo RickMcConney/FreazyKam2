@@ -63,7 +63,6 @@ import { useTouchInput } from './useTouchInput'
 import { CanvasControls, CanvasBottomBars } from '../design/CanvasBars'
 import { selectionItems, canvasItems } from '../design/CanvasContextMenu'
 import { openContextMenu } from '../ui/contextMenu'
-import { useProgramShown } from '../design/useProgramShown'
 import { useTransformGestures } from './useTransformGestures'
 import { screenToCNC } from './viewport'
 
@@ -127,7 +126,6 @@ export default function CanvasStage() {
   const showShapes = !inSimulate || sim2d.shapes
   const showToolpaths = !inSimulate || sim2d.toolpaths
   const inDesign = useUIStore((s) => s.step === 'design')
-  const programShown = useProgramShown()
   const nodeEditPathId = useUIStore((s) => s.nodeEditPathId)
   // A running mesh animation draws the whole group itself, in mesh, so the
   // group's own paths step aside for it — an escapement's wheel and anchor, or a
@@ -891,7 +889,7 @@ useNudge(gesture)
       {inSimulate && <SimulationPlayer />}
 
       {inDesign && <CanvasControls />}
-      {inDesign && <CanvasBottomBars cutOrder={programShown} />}
+      {inDesign && <CanvasBottomBars />}
       <ZoomControls zoomBy={zoomBy} fitToWorkpiece={fitToWorkpiece} zoomToActualSize={zoomToActualSize} realPx={realPx} />
     </div>
   )
