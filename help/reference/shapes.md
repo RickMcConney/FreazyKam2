@@ -4,7 +4,7 @@ Field names are as they appear in the tool list and the Properties panel.
 
 ## In the tool list
 
-Shapes are under **Shapes** and **Parts** in the tool list (or right-click the canvas › **Shapes…**).
+Shapes and parts share one tile under **Draw** in the tool list, showing the one picked last; its arrow (or **S**) opens them all (or right-click the canvas › **Shapes…**).
 
 | Family | Shapes |
 |---|---|

@@ -6,16 +6,18 @@
 //     + menu's Shape and Parametric part open it at the +. The same rows as the tool list,
 //     with the same icons, colours and dimming; what is picked is new, so its form opens on
 //     the left (uiStore formSide);
-//   - or shows the group in the tool list itself, its first row focused (S, the command
+//   - or shows the group in the tool list itself (shapes and parts: their picker, in the
+//     list's place), its first row focused (S, the command
 //     palette's Shapes and Parts, the way back of a form on the left, beside the list).
 import type { ReactNode } from 'react'
 import { Clock } from 'lucide-react'
 import { type MenuItem } from '../ui'
 import { lastMenuPoint, openMenuAt } from '../ui/contextMenu'
-import { useUIStore, openForm } from '../store/uiStore'
+import { useUIStore, openForm, closeStarted } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { clientPointOf, visibleRectMM } from '../store/canvasStore'
 import { getBBox } from '../canvas/selectionUtils'
+import { makesNew } from '../canvas/toolSelection'
 import { HOLD_DOWN_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, type IconComponent } from '../icons/registry'
@@ -36,6 +38,7 @@ const PATH = 'rgb(var(--op-path))'
 export function armShape(type: ShapeType) {
   const ui = useUIStore.getState()
   if (ui.activeTool === type) { ui.setActiveTool('select'); return }
+  if (!closeStarted()) return
   ui.setClockPanelOpen(false)
   ui.setActiveTool(type)
   ui.setLastShapeType(type)
@@ -94,10 +97,16 @@ export function openGroupMenuAtSelection(g: MenuGroup) {
   if (at) openMenuAt(at.x, at.y, groupMenuItems(g), MENU_TITLE[g])
 }
 
-/** Show a group in the tool list: opened there, in its half, its first row focused. */
+/** Show a group in the tool list: opened there, in its half, its first row focused; shapes and
+ *  parts in their picker, which takes the list's place (design/StartPanel). What was
+ *  being set up in the list's place is put away first (a changed form asks). */
 export function showToolGroup(key: ToolGroup) {
   const ui = useUIStore.getState()
   if (ui.step !== 'design') { ui.setStep('design'); if (useUIStore.getState().step !== 'design') return }
-  useUIStore.getState().showRailGroup(key)
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(`nav[aria-label="Tools"] [data-group="${key}"] [data-row]`)?.focus())
+  if (!closeStarted()) return
+  if (makesNew(useUIStore.getState().activeTool)) useUIStore.getState().setActiveTool('select')
+  const picker = key === 'shapes' || key === 'parts'
+  useUIStore.getState().showRailGroup(picker ? 'draw' : key)
+  useUIStore.getState().setShapePickerOpen(picker)
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`${picker ? 'aside' : 'nav[aria-label="Tools"]'} [data-group="${key}"] [data-row]`)?.focus())
 }

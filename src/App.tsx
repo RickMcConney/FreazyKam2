@@ -86,7 +86,7 @@ function MainWorkspace() {
   )
 }
 
-// What sits LEFT of the main view in each step: in Design the tool list, and beside it, while
+// What sits LEFT of the main view in each step: in Design the tool list, or in its place, while
 // something new is being set up, the start panel (design/StartPanel); in Simulate
 // the G-code; on the Machine the card's files.
 function LeftColumn() {

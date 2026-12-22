@@ -2,7 +2,7 @@
 
 A butterfly key across a seam or a crack.
 
-1. Under **Parts** in the tool list, click **Bowtie**.
+1. Click the arrow beside the shape tile in the tool list (or press **S**), then under **Parts** click **Bowtie**.
 2. Set **Length** (across the seam), **Width** (the ends) and **Waist** (the middle).
 3. Choose **Cut with**:
 

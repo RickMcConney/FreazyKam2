@@ -1,10 +1,9 @@
 // THE TOOL LIST (01 Design, left): every tool under each other, in groups, an icon and its
 // name on each row, so nothing has to be remembered behind a button. Under the list's title
-// (and the fold of the whole list) Select, Measure and Constrain stand above the groups,
+// (and the fold of the whole list) Measure and Constrain stand above the groups,
 // always in reach:
-//   Draw        — the pen, a row per curve type (no card of its own), and Text
-//   Shapes      — each shape tool
-//   Parts       — each parametric part, and the clock
+//   Draw        — the pen, text, and the shape or part picked last, one tile each. The shape
+//                 tile's arrow opens the picker of every shape and part (design/StartPanel)
 //   Modify      — the edits that make or change paths (Boolean, Offset, Corners…)
 //   Toolpaths   — each CAM operation
 //   Hold-down   — tabs, holding strips
@@ -12,7 +11,7 @@
 // COLOUR, by the app's one rule (colors.ts): an icon wears the colour of what it leaves on the
 // canvas. Drawing, shapes, parts and Modify make paths, so they are the path blue; each
 // toolpath its type's colour; tabs and strips amber, the double-sided flip and the tiling seams theirs;
-// Select and Measure leave nothing, so grey, and Constrain the green of a held point. A group's
+// Measure leaves nothing, so grey, and Constrain the green of a held point. A group's
 // icon in its header is its colour, so the groups tell apart
 // even folded to icons; Toolpaths and Job (many colours) have the text's colour.
 //
@@ -20,19 +19,18 @@
 // that shows. The whole list folds to its icons, with the name on hover, to give the canvas
 // the room.
 //
-// Above the groups a Draw / CAM switch shows one half of the list: Draw, Shapes, Parts and
-// Modify, or Toolpaths, Hold-down and Job. Arming a tool or opening a form of the other half
+// Above the groups a Draw / CAM switch shows one half of the list: Draw and Modify, or Toolpaths, Hold-down and Job. Arming a tool or opening a form of the other half
 // (from ⌘K, a menu or a key) switches to it. CAM turns the move lock on (Lock dragging);
 // Draw puts it back as it was. Beside the list's title, Tiles / List sets the rows as tiles
 // (icon over name, three across, in a wider panel; the first choice and the default) or as a
 // list (icon and name on a line). All of it is remembered (uiStore railCollapsed,
 // railOpenGroups, railMode, railView).
 //
-// A row arms its tool or opens its form in the start panel beside the list (something new is
-// set up where it was started). The same rows open as a small menu by the part from a right
+// A row arms its tool or opens its form in the start panel, which takes the list's place
+// until it is done or closed (design/StartPanel): something new is set up where it was started. The same rows open as a small menu by the part from a right
 // click or A and E, or show here with S (design/toolMenus). Import is in the File menu.
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, Clock, LayoutGrid, List, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, LayoutGrid, List, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react'
 import { openProjectSettings } from './openProjectSettings'
 import { useSetupFacts, type CardLine } from './setupFacts'
 import { HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
@@ -40,23 +38,13 @@ import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { useUIStore, openForm, CAM_GROUPS, railModeOf, type RailMode } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, RAIL_ICONS, type IconComponent } from '../icons/registry'
-import { SHAPES, PART_TYPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
-import { LinearIcon, BezierIcon, CatmullRomIcon, SplineIcon, ArcIcon } from '../panels/draw/penCurveIcons'
-import type { PenCurveType } from '../cam/penCurves'
+import { SHAPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
 import { opColor } from '../colors'
 import { withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { cx, Segmented } from '../ui'
-import { armShape } from './toolMenus'
-
-// The pen, a row per curve type: each arms the pen drawing that kind of line.
-const PEN_CURVES: [PenCurveType, string, () => ReactNode, string][] = [
-  ['linear', 'Lines', LinearIcon, 'Straight lines from point to point'],
-  ['bezier', 'Bézier', BezierIcon, 'Curves with handles: drag as you click to shape them'],
-  ['catmull-rom', 'Smooth curve', CatmullRomIcon, 'Catmull-Rom: a smooth curve through every point'],
-  ['cubic-spline', 'Spline', SplineIcon, 'Cubic spline: the roundest curve through every point'],
-  ['arc-fit', 'Arcs', ArcIcon, 'Circular arcs fitted through the points'],
-]
+import { armShape, showToolGroup } from './toolMenus'
+import { useStartPanel } from './StartPanel'
 
 type Row = {
   key: string
@@ -71,6 +59,10 @@ type Row = {
   reason?: string
   help?: HelpTopic
   onClick: () => void
+  /** A second button on the row, an arrow: what else it can be (the shape tile's picker). */
+  more?: { label: string; onClick: () => void }
+  /** A shorter name for the tile, where the arrow takes room from it. */
+  short?: string
 }
 
 type Group = {
@@ -96,13 +88,11 @@ const HELD = 'rgb(var(--status-ok))'
 
 function useGroups(): { top: Row[]; groups: Group[] } {
   const activeTool = useUIStore((s) => s.activeTool)
-  const clockOpen = useUIStore((s) => s.clockPanelOpen)
-  const penCurve = useUIStore((s) => s.penCurveType)
+  const lastShape = useUIStore((s) => s.lastShapeType)
   // opColor reads the active theme: re-render on a switch.
   useUIStore((s) => s.darkMode)
   const form = useUIStore((s) => s.openFormId)
   const formActive = useUIStore((s) => s.machineFormActive)
-  const nodeEdit = useUIStore((s) => s.nodeEditPathId)
   const paths = usePathsStore((s) => s.paths)
   const selectedIds = usePathsStore((s) => s.selectedIds)
   const sel = paths.filter((p) => selectedIds.includes(p.id))
@@ -117,11 +107,15 @@ function useGroups(): { top: Row[]; groups: Group[] } {
     const Icon = RAIL_ICONS[key]
     return { key, name, title: withShortcut(title, key), icon: <Icon size={16} />, color, active: activeTool === key, help, onClick: () => toggle(key) }
   }
-  const shape = ({ type, label, icon }: (typeof SHAPES)[number]): Row => ({
-    key: type, name: SHAPE_NAME[type] ?? label, title: `${SHAPE_NAME[type] ?? label} — click, then draw it on the canvas`,
-    icon, color: PATH, active: activeTool === type, help: 'shape',
-    onClick: () => armShape(type),
-  })
+  // Shapes and parts as one tile: it draws the one picked last, its arrow picks another.
+  const last = SHAPES.find((s) => s.type === lastShape) ?? SHAPES[0]
+  const lastName = SHAPE_NAME[last.type] ?? last.label
+  const shape: Row = {
+    key: 'shape', name: lastName, title: `${lastName} — click, then draw it on the canvas. The arrow picks another shape or part`,
+    short: last.label, icon: last.icon, color: PATH, active: SHAPES.some((s) => s.type === activeTool), help: 'shape',
+    onClick: () => armShape(last.type),
+    more: { label: withShortcut('Pick another shape or part', 'shapes'), onClick: () => showToolGroup('shapes') },
+  }
   const entry = (e: Entry, Icon: IconComponent, open: () => void, color?: string): Row => {
     const reason = unfitReason(e.id, sel, paths)
     return {
@@ -131,33 +125,11 @@ function useGroups(): { top: Row[]; groups: Group[] } {
     }
   }
 
-  const pen = ([type, name, Icon, desc]: (typeof PEN_CURVES)[number]): Row => ({
-    key: `pen-${type}`, name, title: withShortcut(`Pen · ${name}: ${desc}. Shift-click: a straight segment`, 'pen'),
-    icon: <Icon />, color: PATH, active: activeTool === 'pen' && penCurve === type, help: 'pen',
-    onClick: () => {
-      const s = ui()
-      if (s.activeTool === 'pen' && s.penCurveType === type) { s.pickTool('select'); return }
-      s.setPenCurveType(type)
-      if (s.activeTool !== 'pen') s.pickTool('pen')
-    },
-  })
-
-  const SelectIcon = RAIL_ICONS.select
-  const select: Row = { key: 'select', name: 'Select', title: withShortcut('Select', 'select'), icon: <SelectIcon size={16} />,
-    active: activeTool === 'select' && !nodeEdit && !openForm_ && !clockOpen,
-    onClick: () => ui().pickTool('select') }
   const groups: Group[] = [
     { key: 'draw', label: 'Draw', Icon: RAIL_ICONS.pen, color: PATH, rows: [
-      ...PEN_CURVES.map(pen),
+      tool('pen', 'Pen', 'Pen — click to add points, drag for curves', 'pen', PATH),
       tool('text', 'Text', 'Text', 'text', PATH),
-    ] },
-    { key: 'shapes', label: 'Shapes', Icon: RAIL_ICONS.shapes, color: PATH,
-      rows: SHAPES.filter((s) => !PART_TYPES.has(s.type)).map(shape) },
-    { key: 'parts', label: 'Parts', Icon: RAIL_ICONS.parts, color: PATH, rows: [
-      ...SHAPES.filter((s) => PART_TYPES.has(s.type)).map(shape),
-      // Not a shape tool: a clock is a whole going train, worked out in its own panel.
-      { key: 'clock', name: 'Clock', title: 'Clock — a whole going train from the beat', icon: <Clock size={16} />, color: PATH,
-        active: clockOpen, onClick: () => { ui().setActiveTool('select'); ui().setClockPanelOpen(true, 'left') } },
+      shape,
     ] },
     { key: 'pathtools', label: 'Modify', Icon: RAIL_ICONS.pathtools, color: PATH,
       rows: PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], () => openForm(e.id, undefined, 'left'), PATH)) },
@@ -173,10 +145,11 @@ function useGroups(): { top: Row[]; groups: Group[] } {
     { key: 'job', label: 'Job', Icon: ClipboardList,
       rows: JOB_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
   ]
-  // Select, Measure and Constrain stand above the groups: always in reach, as they act on
+  // Selecting is what a click does when no tool is on, so it has no row: a tool is put down by
+  // Esc, its own row again or the × of its settings (V does it too).
+  // Measure and Constrain stand above the groups: always in reach, as they act on
   // what is there rather than make something.
   const top: Row[] = [
-    select,
     tool('measure', 'Measure', 'Measure — click two points', 'measure'),
     tool('constrain', 'Constrain', 'Constrain — hold one part relative to another', undefined, HELD),
   ]
@@ -184,12 +157,16 @@ function useGroups(): { top: Row[]; groups: Group[] } {
 }
 
 const MODES: { value: RailMode; label: string; title: string; Icon: IconComponent }[] = [
-  { value: 'draw', label: 'Draw', title: 'Drawing tools: draw, shapes, parts, modify', Icon: RAIL_ICONS.pen },
+  { value: 'draw', label: 'Draw', title: 'Drawing tools: pen, text, shapes and parts, modify', Icon: RAIL_ICONS.pen },
   { value: 'cam', label: 'CAM', title: 'Cutting tools: toolpaths, hold-down, job. Locks dragging, so parts stay put', Icon: RAIL_ICONS.toolpath },
 ]
 
 export default function ToolRail() {
   const { top, groups: allGroups } = useGroups()
+  // While something new is set up its panel stands in the list's place. The list is hidden,
+  // not unmounted: it still switches to the half and group of what is active, and comes back
+  // scrolled where it was.
+  const replaced = useStartPanel() !== null
   const collapsed = useUIStore((s) => s.railCollapsed)
   const openGroups = useUIStore((s) => s.railOpenGroups)
   const mode = useUIStore((s) => s.railMode)
@@ -225,7 +202,7 @@ export default function ToolRail() {
       {r.icon}
     </span>
   )
-  const row = (r: Row) => (
+  const main = (r: Row) => (
     <button key={r.key} type="button" data-row onClick={() => { hideTip(); r.onClick() }}
       aria-label={r.name} aria-pressed={r.active} title={collapsed || r.reason ? undefined : r.title}
       onMouseEnter={showTip(r.name, r.reason)} onMouseLeave={hideTip}
@@ -234,6 +211,7 @@ export default function ToolRail() {
         collapsed ? 'h-7 w-9 justify-center'
           : tiles ? 'h-[64px] min-w-0 flex-col justify-start gap-1 px-0.5 pt-2.5'
           : 'h-7 w-full min-w-0 gap-2.5 px-2 text-left',
+        r.more && !collapsed && 'flex-1',
         r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover')}>
       {icon(r)}
       {/* A tile's name may take two lines (Smooth curve, Photo V-Carve), set close, and every
@@ -246,11 +224,24 @@ export default function ToolRail() {
       {!collapsed && (tiles
         ? <span className="w-full h-[28px] flex items-center justify-center">
             <span className="text-center text-label leading-[14px] line-clamp-2">
-              {r.name.split(' ').map((w, i) => <span key={i}>{i > 0 && ' '}<span className="whitespace-nowrap">{w}</span></span>)}
+              {(r.short ?? r.name).split(' ').map((w, i) => <span key={i}>{i > 0 && ' '}<span className="whitespace-nowrap">{w}</span></span>)}
             </span>
           </span>
         : <span className="truncate text-body">{r.name}</span>)}
     </button>
+  )
+  // A row with a second button: the arrow stands at its side, or under it in the icon strip.
+  const row = (r: Row) => !r.more ? main(r) : (
+    <div key={r.key} className={cx('flex min-w-0 flex-shrink-0', collapsed ? 'flex-col items-center' : 'items-stretch', !collapsed && !tiles && 'w-full')}>
+      {main(r)}
+      <button type="button" aria-label="Pick another shape or part" title={collapsed ? undefined : r.more.label}
+        onClick={() => { hideTip(); r.more!.onClick() }}
+        onMouseEnter={collapsed ? showTip(r.more.label) : undefined} onMouseLeave={hideTip}
+        className={cx('flex items-center justify-center flex-shrink-0 rounded-md text-icon hover:text-primary hover:bg-hover',
+          collapsed ? 'w-9 h-6' : tiles ? 'w-5' : 'w-7')}>
+        <ChevronDown size={14} />
+      </button>
+    </div>
   )
   // The rows of a block: a column, or tiles three across.
   const rows = (rs: Row[], extra?: string) => (
@@ -260,11 +251,11 @@ export default function ToolRail() {
   return (
     <>
       <nav aria-label="Tools"
-        className={cx('flex-shrink-0 flex flex-col min-h-0 bg-panel border-r border-default overflow-hidden pt-1.5',
-          collapsed ? 'w-[48px] items-center' : tiles ? 'w-[248px] px-1.5' : 'w-[184px] px-1.5')}>
+        className={cx('flex-shrink-0 flex-col min-h-0 bg-panel border-r border-default overflow-hidden pt-1.5', replaced ? 'hidden' : 'flex',
+          collapsed ? 'w-[48px] items-center' : tiles ? 'w-[256px] px-1.5' : 'w-[184px] px-1.5')}>
         {/* Tiles / List, fold all and the fold of the whole list, without a title: the list
             speaks for itself, and a title did not fit beside them in the narrow list. Under it
-            the stock, then the Draw / CAM switch, then Select, Measure and Constrain: always in
+            the stock, then the Draw / CAM switch, then Measure and Constrain: always in
             reach, as only the groups below scroll. 12 px between each: 11 px here and the 1 px
             round the head's Tiles / List switch make the 12 px the others have below them. */}
         <div className={cx('flex items-center gap-1 flex-shrink-0 h-8 mb-[11px]', collapsed ? 'justify-center' : 'pr-0.5')}>
@@ -352,7 +343,7 @@ export default function ToolRail() {
         })}
         </div>
       </nav>
-      {tip && (
+      {tip && !replaced && (
         <div role="tooltip" className={cx('fixed z-50 px-2 py-1', !tip.below && '-translate-y-1/2',
           'rounded-md bg-inverse text-on-inverse text-label whitespace-nowrap pointer-events-none shadow-md')}
           style={{ left: tip.left, top: tip.top }}>

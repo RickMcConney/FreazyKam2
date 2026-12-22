@@ -1,6 +1,6 @@
 # Make a cutting board
 
-1. Under **Parts** in the tool list, click **Board**.
+1. Click the arrow beside the shape tile in the tool list (or press **S**), then under **Parts** click **Board**.
 2. Set:
 
    | Field | Options |

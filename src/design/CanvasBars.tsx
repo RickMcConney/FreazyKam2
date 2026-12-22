@@ -37,8 +37,8 @@ function BarButton({ children, active, onClick, title, help, className }: {
 }
 
 /** Sheet, snap, grid, lock dragging. Top left, clear of the rulers. */
-/** Is the canvas this bar floats on narrower than `px`? A start panel beside the tool list
- *  (design/StartPanel) or a small window leaves the top bars too little room for their words. */
+/** Is the canvas this bar floats on narrower than `px`? Wide side panels
+ *  or a small window leave the top bars too little room for their words. */
 function useNarrowCanvas(bar: React.RefObject<HTMLElement | null>, px: number): boolean {
   const [narrow, setNarrow] = useState(false)
   useLayoutEffect(() => {

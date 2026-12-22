@@ -35,8 +35,8 @@ Five regions, and everything in this guide happens in one of them:
 | Region | Where | What it's for |
 |---|---|---|
 | **Top bar** | across the top | **File** and **Workshop** menus, the project name, the three steps (**Design · Simulate · Machine**), undo / redo, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
-| **Tool list** | down the far left | **Select**, **Measure** and **Constrain**, then every tool in groups: **Draw**, **Shapes**, **Parts**, **Modify**, **Toolpaths**, **Hold-down**, **Job**. It folds to its icons |
-| **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked. While you set up something new, a panel beside the tool list holds it: a drawing tool's settings, or the form of the toolpath you picked |
+| **Tool list** | down the far left | **Measure** and **Constrain**, then every tool in groups: **Draw** (pen, text, shapes and parts), **Modify**, **Toolpaths**, **Hold-down**, **Job**. It folds to its icons. While you set up something new, its settings or form take the list's place; **×** brings the tools back |
+| **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked. |
 | **Right panel** | down the right | The **Stock** and **Job** cards, the **Properties** of what you select, **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times). A toolpath you open from the Program takes its place until you close it |
 | **Status bar** | along the bottom | The current mode and what a click will do, the cursor position, the grid, and your machine |
 
@@ -44,7 +44,7 @@ Five regions, and everything in this guide happens in one of them:
 
 Every job is a matter of picking something from the rail:
 
-- **Shapes** and **Parts** open a grid of things to draw — see [below](#the-shapes-and-parts-panels).
+- The arrow on the shape tile opens a grid of **Shapes** and **Parts** to draw — see [below](#the-shapes-and-parts-panels).
 - **Toolpath** opens **Add toolpath**, the ten ways of cutting: Profile, Pocket, Drill,
   V-Carve, Surface, Inlay, Trochoidal, Photo V-Carve, 3D Profile, Fluting. **Select
   geometry first, then pick one.** The same list is one click away in the bar that appears
@@ -54,7 +54,7 @@ Every job is a matter of picking something from the rail:
 - **Hold-down** holds Tabs and Holding Strips; **Job** holds Double-Sided and Tiling.
 
 Each opens its choices in a window beside the button, over the canvas; a click anywhere
-else puts it away. **Clicking a choice opens that tool's form in the right panel.** Fill it in, press the
+else puts it away. **Clicking a choice opens that tool's form on the left, in place of the tools.** Fill it in, press the
 button at its foot, and close it with the **×** in its header. That one gesture —
 *select something, pick a tool, fill in the form, close it* — is the whole app. The rest
 of this chapter does it four times.
@@ -65,7 +65,8 @@ of this chapter does it four times.
 
 ### The Shapes and Parts panels
 
-**Shapes** in the rail opens a grid of everyday outlines, in a window beside the button:
+The shape tile under **Draw** shows the shape picked last. Its arrow (or **S**) opens the grid of
+them all, in place of the tools:
 
 ![The Shapes panel open from the tool rail: Rect, Round, Sign, Circle, Ellipse, Polygon, Star, Heart, Slot, Shield, Spiro and Maze](images/01-shapes.png)
 
@@ -76,10 +77,10 @@ of this chapter does it four times.
 | **Shapes** | Rect · Round · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield · Spiro · Maze | Everyday geometry, each with its own settings; Spiro and Maze are computed from a rule rather than drawn |
 | **Parts** | Board · Gear · Cam · Ratchet · Escape · Pend · Track · Box · Finger · Dovetail · Bowtie · Clock | Working mechanisms and joinery, not lookalikes — a gear is a true involute profile, a joint is fitted to your board's thickness and your bit, and the clock is a whole going train solved from the beat |
 
-Click one and its settings open in a panel beside the tool list, which also tells you what
-the next click will do — *"Click, or drag to size."* Esc cancels. Text has its settings there too. The status bar bottom-left shows the mode, so you always know what a click is
-about to do. Once a shape is placed the tool goes back to **Select**, with the new shape selected and its
-**Properties** in the right panel; pick the shape again for another.
+Click one and its settings open in place of the tool list, which also tells you what
+the next click will do — *"Click, or drag to size."* Text has its settings there too. The status bar bottom-left shows the mode, so you always know what a click is
+about to do. **The tool stays on**, so each click places another, and the last one
+placed has its **Properties** in the right panel. Press **Esc**, or the **×** above the settings, to stop.
 
 > **Gear, Escapement, Pendulum and Track ignore drag-sizing.** They are placed at the
 > size their own settings give them — a gear's size comes from its module and tooth
@@ -131,8 +132,8 @@ and share the file with someone working in mm.
 
 ## 2. Draw the coaster
 
-1. Click **Shapes** in the tool rail, then **Circle**.
-2. Set **Diameter** to `100` in the panel beside the tool list.
+1. Click the arrow on the shape tile in the tool list, then **Circle**.
+2. Set **Diameter** to `100` in the panel that takes the tool list's place.
 3. Click once in the middle of the stock on the canvas.
 
 The circle is placed at the size you typed, centred on where you clicked, and its
@@ -144,7 +145,7 @@ Now the recess. The Circle tool is still on:
 1. Click again on the *same point*. Because a click always centres the shape on the
    cursor, the two circles come out concentric.
 2. In **Properties**, change the new circle's **Ø** to `80`.
-3. Click **Select** at the top of the tool rail to stop drawing.
+3. Press **Esc** to stop drawing.
 
 You now have two paths. Click either one and check **CX** and **CY** both read `75`; type
 them if not.

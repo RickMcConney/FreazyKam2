@@ -1,5 +1,5 @@
 import { PickerTile } from '../../ui'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ICON } from '../../theme'
 import { Square, Circle, Ellipse, Hexagon, Star as StarIcon, PenTool, Type, Squircle, Heart, Shield, Orbit, Grid3x3, Cog, Cloud, Dices, Weight, TrainTrack, Webhook, Package } from 'lucide-react'
@@ -7,7 +7,7 @@ import { SignIcon, SlotIcon, BoardIcon, EscapementIcon, FingerJointIcon, Dovetai
 import { useUIStore } from '../../store/uiStore'
 import { useSelectedPaths } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
-import { spirographLoops, spirographRadii, spirographCentrePen, SPIRO_RATIO_RANGE, SCALE_LOCKED_SHAPES, shapeDisplayName, defaultsFromParams, type ShapeType, type ShapeToolConfig } from '../../shapes/shapeGenerators'
+import { spirographLoops, spirographRadii, spirographCentrePen, SPIRO_RATIO_RANGE, SCALE_LOCKED_SHAPES, shapeDisplayName, type ShapeType, type ShapeToolConfig } from '../../shapes/shapeGenerators'
 import { mazeGrid } from '../../shapes/mazeGenerator'
 import { gearDims, gearHubOf, gearLabel, gearMesh, gearRimW, gearRotationSense, gearSpokeW, pinionDims, pinionLabel, TOOTH_LABEL_SIZE } from '../../shapes/gearGenerator'
 import { hubGrownWhy } from '../../shapes/spokedWheel'
@@ -756,37 +756,12 @@ export const SHAPE_NAME: Record<string, string> = {
 
 export const PART_TYPES = new Set(['board', 'gear', 'cam', 'ratchet', 'escapement', 'pendulum', 'track', 'box', 'fingerjoint', 'dovetail', 'bowtie'])
 
-/**
- * Does the drawing tool's card show the NEXT shape's defaults? Not while a shape of the
- * active tool's type is selected (the one just drawn, typically — the tool stays on for
- * more): its Properties ARE the defaults in effect, as selecting, drawing or editing a shape
- * writes it back as the default for its type (startShapeDefaultsSync), and two sets of the
- * same fields with different numbers left it unclear which a click would change. The
- * right panel (design/LeftPanel) then has that shape's Properties instead. A selection of
- * some OTHER type does not count — a gear's fields beside "Next rectangle" ask nothing of
- * each other — nor does a clock wheel selected with the gear tool on, which does not sync.
- */
-export function useToolDefaultsShown(): boolean {
-  const activeTool = useUIStore((s) => s.activeTool)
-  const shapeToolConfig = useUIStore((s) => s.shapeToolConfig)
-  const selectedPaths = useSelectedPaths()
-  const selectedShape = useMemo(() => {
-    const first = selectedPaths[0]
-    if (!first?.shapeParams) return null
-    if (selectedPaths.length === 1) return first.shapeParams
-    return first.groupId && selectedPaths.every((p) => p.groupId === first.groupId && p.shapePart !== undefined)
-      ? first.shapeParams : null
-  }, [selectedPaths])
-  return !selectedShape || selectedShape.type !== activeTool
-    || JSON.stringify(defaultsFromParams(shapeToolConfig, selectedShape)[selectedShape.type]) !== JSON.stringify(shapeToolConfig[selectedShape.type])
-}
-
 /** The drawing tool's name, icon and what a click does: the start panel's header. */
 export function toolCardMeta(activeTool: string, fromCentre: boolean): { label: string; icon: React.ReactNode; hint: string } {
   const meta = activeTool === 'pen' ? { label: 'Pen', icon: <PenTool size={ICON.md} /> }
     : activeTool === 'text' ? { label: 'Text', icon: <Type size={ICON.md} /> }
       : SHAPE_META[activeTool] ? { ...SHAPE_META[activeTool], label: SHAPE_NAME[activeTool] ?? SHAPE_META[activeTool].label } : { label: 'Shape', icon: null }
-  const hint = activeTool === 'pen' ? 'Click to add points, drag for curves'
+  const hint = activeTool === 'pen' ? 'Click to add points'
     : activeTool === 'text' ? 'Click where the text goes'
       : SCALE_LOCKED_SHAPES.has(activeTool as ShapeType) ? 'Click to place at its size'
         : fromCentre ? 'Click, or drag from centre' : 'Click, or drag to size'
@@ -800,7 +775,10 @@ export default function ShapePanel({ card = false }: { card?: boolean }) {
   const { activeTool, shapeToolConfig, setShapeToolConfig, penCurveType, setPenCurveType, shapeFromCenter, setShapeFromCenter } = useUIStore(useShallow((s) => ({ activeTool: s.activeTool, shapeToolConfig: s.shapeToolConfig, setShapeToolConfig: s.setShapeToolConfig, penCurveType: s.penCurveType, setPenCurveType: s.setPenCurveType, shapeFromCenter: s.shapeFromCenter, setShapeFromCenter: s.setShapeFromCenter })))
   const { units } = useWorkpieceStore(useShallow((s) => ({ units: s.units })))
   const isShapeTool = SHAPES.some((s) => s.type === activeTool)
-  const showDefaults = useToolDefaultsShown()
+  // The tool stays on after a placement, and what it placed is selected: these are still the
+  // NEXT one's fields, so they say so while that shape's own are in Properties on the right.
+  // (Editing the placed one changes these too: shapes/shapeDefaults.)
+  const placed = useSelectedPaths()[0]?.shapeParams?.type === activeTool
 
   const [fontReady, setFontReady] = useState(() => isFontLoaded(shapeToolConfig.text.fontFamily))
 
@@ -845,14 +823,14 @@ export default function ShapePanel({ card = false }: { card?: boolean }) {
   // ── Normal draw tool row ───────────────────────────────────────────────────
   if (!isShapeTool && activeTool !== 'text' && activeTool !== 'pen') return null
 
-  // The card's header says which tool; the old "Next star" line under it would say it twice.
-  const nextLabel = (what: string) => !card && <p className="text-label text-secondary font-medium">Next {what}</p>
+  // The card's header says which tool, so "Next star" only where there is one placed beside it.
+  const nextLabel = (what: string) => (!card || placed) && <p className="text-label text-secondary font-medium">Next {what}</p>
 
   return (
     <div className={card ? '' : 'px-3 py-2 space-y-2 border-b border-default'} {...helpAttr(activeTool === 'pen' ? 'pen' : activeTool === 'text' ? 'text' : 'shape')}>
       <div className={card ? 'px-3 pt-1 pb-3 space-y-2' : 'contents'}>
 
-      {isShapeTool && showDefaults && (
+      {isShapeTool && (
         <div className="space-y-1.5 pt-0.5">
           {nextLabel(shapeDisplayName(activeTool as ShapeType).toLowerCase())}
           <ShapeConfig type={activeTool as ShapeType} config={shapeToolConfig} onChange={updateConfig} units={units} />
@@ -861,7 +839,7 @@ export default function ShapePanel({ card = false }: { card?: boolean }) {
         </div>
       )}
 
-      {activeTool === 'text' && showDefaults && (
+      {activeTool === 'text' && (
         <div className="space-y-1.5 pt-0.5">
           {nextLabel('text')}
           {!fontReady && <p className="text-label text-yellow-500">Loading font…</p>}
@@ -873,7 +851,7 @@ export default function ShapePanel({ card = false }: { card?: boolean }) {
       {activeTool === 'pen' && (
         <div className="space-y-1.5 pt-0.5">
           <p className="text-label text-secondary font-medium">Curve type</p>
-          <div className="grid grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-3 gap-1.5">
             {([
               ['linear',       'Linear', LinearIcon,     'Straight lines from point to point'],
               ['bezier',       'Bezier', BezierIcon,     'Curves with handles: drag as you click to shape them'],

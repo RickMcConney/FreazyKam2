@@ -5,8 +5,8 @@
 | Area | Where | Holds |
 |---|---|---|
 | **Top bar** | Top | File and Workshop menus, the project name, the three steps, Undo, Redo, **Search** (Ctrl+K), mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
-| **Tool list** | Far left | **Select**, **Measure** and **Constrain**, then every tool in groups: Draw, Shapes, Parts, Modify, Toolpaths, Hold-down, Job. Folds to its icons |
-| **Start panel** | Beside the tool list | What you started in the tool list: a drawing tool's settings (the next shape, the next text), the form of a toolpath, Modify tool, Hold-down or Job you picked there, or the clock designer for a new clock. It shows only while there is one; the canvas makes room and the drawing stays where it is |
+| **Tool list** | Far left | **Measure** and **Constrain**, then every tool in groups: Draw, Modify, Toolpaths, Hold-down, Job. Folds to its icons |
+| **Start panel** | In place of the tool list | What you started in the tool list: a drawing tool's settings (the next shape, the next text), the form of a toolpath, Modify tool, Hold-down or Job you picked there, or the clock designer for a new clock. Close it with **×** and the tools are back |
 | **Canvas** | Middle | Your drawing and toolpaths; a right click opens a menu for the part under the pointer or for the canvas (rows in Objects and Program have one too); with the **Program** open, a **View** button in the bar top left (which operations, rapids, tool width, direction) and the cut order as a slim strip along the bottom |
 | **Right panel** | Right | The **Stock** and **Job** cards, the selection's **Properties** when you select something already there (with the toolpaths that cut it; × or Esc drops the selection), **Objects** and the **Program** (each folding by its header). A toolpath opened from the Program or an object, Constrain, the clock, Stock or Job opens in its place, with the way back in its header |
 | **Status bar** | Very bottom | Mode, cursor position, grid, machine |
@@ -36,20 +36,22 @@
 
 ## Tool list
 
-**Select**, [Measure](../how-to/measure-a-distance.md) (M) and [Constrain](../how-to/use-constraints.md) (C) at the top, always there; then every tool, under each other in groups, an icon
+[Measure](../how-to/measure-a-distance.md) (M) and [Constrain](../how-to/use-constraints.md) (C) at the top, always there; then every tool, under each other in groups, an icon
 and its name on each row. One group is open at a time: click a group's name to open it, and
 the open one folds. The button beside **Tools**, above it, folds the whole list to its icons, with the
 name on hover; the app remembers both. **Import** is in the **File** menu.
 
 Each icon has the colour of what it leaves on the canvas: blue for the drawing, shape, part
 and Modify (they make paths), the operation's own colour for a toolpath, amber for tabs
-and strips. Select and Measure leave nothing and are grey.
+and strips. Measure leaves nothing and is grey.
+
+With no tool on, a click selects. To put a tool down, press **Esc**, click it again, or use
+the **×** above its settings.
 
 | Group | Tools |
 |---|---|
-| **Draw** | [The pen](../how-to/draw-with-the-pen.md), a row per kind of line: Lines · Bézier · Smooth curve · Spline · Arcs; and [Text](../how-to/add-text.md) |
-| **Shapes** | Rectangle · Rounded rectangle · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield · Spirograph · Maze |
-| **Parts** | Board · Gear · Cam · Ratchet · Escapement · Pendulum · Track · Box · Finger joint · Dovetail · Bowtie · Clock |
+| **Draw** | [Pen](../how-to/draw-with-the-pen.md), its curve type in its settings · [Text](../how-to/add-text.md) · the shape or part you picked last; the arrow beside it (or **S**) opens the picker with them all |
+| *Shape picker* | **Shapes:** Rectangle · Rounded rectangle · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield · Spirograph · Maze. **Parts:** Board · Gear · Cam · Ratchet · Escapement · Pendulum · Track · Box · Finger joint · Dovetail · Bowtie · Clock |
 | **Modify** | Boolean · Weld · Offset · Pattern · Nest · Corners · Along Path · Trace · Duplicate |
 | **Toolpaths** | Profile · Pocket · Drill · V-Carve · Surface · Inlay · Trochoidal · Photo V-Carve · 3D Profile · Fluting |
 | **Hold-down** | Tabs · Holding Strips |
@@ -115,7 +117,9 @@ total time, and a **Tool change** line separates the runs.
 | **X, Y** | Where the mouse is, measured from the work origin |
 | **Grid** | The size of one grid square at this zoom |
 | **Calibrate** | Set up this screen so **1:1** shows parts at real size |
-| Machine | The machine profile, the post-processor, and whether a machine is connected |
+| **Stock** | The material and size. Click to open the project settings |
+| **Rigidity** | How stiff your machine is set to be. Click to open the machine profile and change it |
+| Machine | The machine's name if you gave it one, the post-processor, and whether a machine is connected |
 
 Messages appear here too. Click one to dismiss it.
 

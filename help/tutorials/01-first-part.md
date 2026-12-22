@@ -32,13 +32,13 @@ fly loose. It takes about 10 minutes.
 
 ## 2. Draw two circles
 
-1. In the tool list on the left, click **Circle** under **Shapes**.
+1. In the tool list on the left, click the arrow beside the shape tile, then **Circle** under **Shapes**.
 2. Set **Diameter** to `100`.
 3. Click in the middle of the stock. The circle is placed centred where you click, and its
    **Properties** open on the left.
 4. Click on **the same spot** again. A second circle is placed on top of the first.
 5. In **Properties**, change its **Ø** to `80`.
-6. Click **Select** at the top of the tool list to stop drawing circles.
+6. Press **Esc** to stop drawing circles.
 
 You now have two circles, one inside the other. Check both read **CX** `75` and **CY**
 `75` in **Properties**; type them if not.

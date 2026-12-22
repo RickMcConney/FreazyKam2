@@ -26,7 +26,6 @@ import { SectionHeader } from './SectionHeader'
 import { helpAttr } from '../help/helpTopics'
 import { PanelHeader } from './PanelHeader'
 import { FormHost, FormSlot } from './FormHost'
-import { ToolSettings, useStartPanel } from './StartPanel'
 import PropertiesPanel from '../panels/PropertiesPanel'
 import { SelectionCuts, openOperation } from './OpTags'
 import { regenerateAll } from '../cam/regenerate'
@@ -366,7 +365,6 @@ export default function LeftPanel() {
   const clockOpen = useUIStore((s) => s.clockPanelOpen && s.formSide === 'right')
   const constrain = useUIStore((s) => s.activeTool === 'constrain' || !!s.focusConstraintId)
   const gcodeOpen = useSimStore((s) => s.gcodeViewerOpen && !!s.gcode)
-  const toolSettings = useStartPanel() === 'tool'
 
   let body: React.ReactNode = null
   let label = 'Objects and program'
@@ -378,7 +376,6 @@ export default function LeftPanel() {
     <>
       <ProjectLists />
       <Selection />
-      <ToolSettings />
       <PreflightLine />
     </>
   )
@@ -386,7 +383,7 @@ export default function LeftPanel() {
   // Folded to a strip at the window's edge, with its way back in the corner where the fold
   // was. It opens by itself while something is open in it (a form, the clock, Constrain,
   // G-code), as that was asked for and has nowhere else to show.
-  const busy = formHere || clockOpen || constrain || gcodeOpen || toolSettings
+  const busy = formHere || clockOpen || constrain || gcodeOpen
   const collapsed = useUIStore((s) => s.projectCollapsed) && !busy
   // The form host stays in one place whichever way the panel shows: unmounting it closes
   // the form, so one mounted in the strip would close the very form whose opening unfolds it.

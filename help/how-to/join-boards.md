@@ -3,7 +3,7 @@
 For boards you already have — a drawer side and front, or two halves of a top too big for
 the machine.
 
-1. Under **Parts** in the tool list, click **Finger joint** (a corner joint) or **Dovetail** (two panels
+1. Click the arrow beside the shape tile in the tool list (or press **S**), then under **Parts** click **Finger joint** (a corner joint) or **Dovetail** (two panels
    edge to edge, in the face of the sheet).
 2. Leave **Cut** on **Joint only**.
 3. Set the joint:

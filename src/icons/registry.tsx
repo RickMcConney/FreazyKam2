@@ -9,8 +9,8 @@
 import type { ComponentType, CSSProperties } from 'react'
 import {
   Box, Circle, CircleDot, Columns3, CopyPlus, Fence, FileCode, FlipHorizontal2, Image as ImageIcon,
-  Layers, LayoutGrid, Link2, MousePointer2, PenTool, RefreshCw, Route, Ruler, Spline, Settings2,
-  Shapes, SquaresUnite, Star, Target, Type, Import, SquareSquare, Blocks, VectorSquare, PencilSparkles,
+  Layers, LayoutGrid, Link2, PenTool, RefreshCw, Route, Ruler, Spline,
+  SquaresUnite, Star, Target, Type, Import, SquareSquare, Blocks, VectorSquare, PencilSparkles,
 } from 'lucide-react'
 import { TabsIcon, AlongPathIcon, FlutingIcon, WeldIcon } from '../panels/pathToolIcons'
 
@@ -48,7 +48,7 @@ export const HOLD_DOWN_ICONS: Record<string, IconComponent> = {
 
 /** The drawing tools on the tool rail. */
 export const RAIL_ICONS = {
-  select: MousePointer2, pen: PenTool, text: Type, shapes: Shapes, parts: Settings2,
+  pen: PenTool, text: Type,
   measure: Ruler, constrain: Link2, import: Import, toolpath: Route, pathtools: Spline, holddown: TabsIcon,
 } satisfies Record<string, IconComponent>
 

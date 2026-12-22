@@ -52,7 +52,7 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
   const penCurveType = useUIStore((s) => s.penCurveType)
   const shapeFromCenterPref = useUIStore((s) => s.shapeFromCenter)
   const top = `${FLOAT_INSET}px`
-  // A shape tool's settings, at the foot of the right panel (design/StartPanel ToolSettings), say how to draw it, so
+  // A shape tool's settings, in the tool list's place (design/StartPanel), say how to draw it, so
   // its pill stands down while they show.
   const cardShown = useStartPanel() === 'tool'
 
@@ -84,8 +84,8 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
       {activeTool === 'stamp' && <Hint mode="Duplicate" steps={['Click to place copies', 'Esc to finish']} />}
       {!cardShown && activeTool !== 'select' && activeTool !== 'drill' && activeTool !== 'pen' && activeTool !== 'constrain' && activeTool !== 'region' && activeTool !== 'measure' && activeTool !== 'stamp' &&
         <Hint mode={shapeDisplayName(activeTool as ShapeType)} steps={SCALE_LOCKED_SHAPES.has(activeTool as ShapeType)
-          ? ['Click to place at its designed size', 'Esc to cancel']
-          : [`Click to place, drag to size${shapeFromCenterPref ? ' from the centre' : ''}`, 'Esc to cancel']} />}
+          ? ['Click to place at its designed size', 'Esc to finish']
+          : [`Click to place, drag to size${shapeFromCenterPref ? ' from the centre' : ''}`, 'Esc to finish']} />}
       {cornerPickPathId && !nodeEditPathId && <Hint tone="amber" mode="Corners" steps={['Click the markers to pick corners', 'none picked means all']} />}
       {/* Select mode's hint is the status bar's (StatusBar modeHint), as the design has it:
           a pill over the drawing for the commonest mode covered the parts being moved. */}

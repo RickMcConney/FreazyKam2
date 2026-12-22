@@ -8,7 +8,7 @@ import { useWorkpieceStore, MM_PER_INCH, lenValue } from '../store/workpieceStor
 import { materialInfo, materialColors, useMaterialLibrary } from '../store/materialStore'
 import { openProjectSettings } from '../design/openProjectSettings'
 import { usePostProcessorStore } from '../store/postProcessorStore'
-import { RIGIDITY_INFO } from '../rigidity'
+import { rigidityInfo } from '../rigidity'
 import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
 import { BUILD_DATE } from '../version'
 import { shapeDisplayName, type ShapeType } from '../shapes/shapeGenerators'
@@ -94,7 +94,7 @@ export default function StatusBar() {
   const orgWorld = originWorldXY(origin, widthMM, heightMM)
   const cnc = cursorMM ? { x: cursorMM.x - orgWorld.x, y: cursorMM.y - orgWorld.y } : null
   const coord = (mm: number) => (units === 'in' ? mm / MM_PER_INCH : mm).toFixed(2)
-  const rig = RIGIDITY_INFO[machineRigidity] ?? RIGIDITY_INFO[3]
+  const rig = rigidityInfo(machineRigidity)
   // The stock as W × H × T in the active units, the unit once; the swatch is the stock's colour.
   const n = (mm: number) => String(Number(lenValue(mm, units, 2)))
   const dims = `${n(widthMM)} × ${n(heightMM)} × ${n(thicknessMM)} ${units === 'in' ? 'in' : 'mm'}`
@@ -173,10 +173,17 @@ export default function StatusBar() {
           <span className="font-mono">{dims}</span>
         </button>
         <span className="w-px h-3 bg-default" />
-        {/* The machine by its own name once it has one; its rigidity says it until then. */}
-        <span className="flex items-center gap-1.5" title={`${machineName ? `${machineName}: rigidity` : 'Machine rigidity'} ${machineRigidity} of 5 — sets how aggressive auto feeds & speeds are`}>
+        {/* The machine's rigidity, as the stock beside it: a click opens where it is set. */}
+        <button type="button" onClick={() => useUIStore.getState().setSheet('machine')} {...helpAttr('machine-profile')}
+          title={`Machine rigidity ${machineRigidity} of 5 · ${rig.label}. Sets how aggressive auto feeds & speeds are: open the machine profile`}
+          className="flex items-center gap-1.5 hover:text-primary">
+          <rig.Icon size={14} className={rig.color} />
+          <span>{rig.label}</span>
+        </button>
+        <span className="w-px h-3 bg-default" />
+        <span className="flex items-center gap-1.5" title="Machine name, when it has one, post-processor, and the machine link">
           <span className={link === 'connected' ? 'w-1.5 h-1.5 rounded-full bg-ok' : 'w-1.5 h-1.5 rounded-full bg-tertiary'} />
-          {machineName || rig.label} · {post} · {linkText}
+          {machineName && `${machineName} · `}{post} · {linkText}
         </span>
         <span className="w-px h-3 bg-default" />
         <UpdateButton />

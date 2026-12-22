@@ -12,8 +12,8 @@
 //     one step (placing adds the paths, then may edit them, then selects them) — so what is
 //     remembered is the objects there were when the tool was picked: a selection of none of
 //     those is of things made since, the tool's own;
-//     (Today a placed shape, text or closed pen path puts its tool down itself, as
-//     canvas/useShapeDraw does; this keeps a tool that stays on from undoing itself.)
+//     (A shape or text tool stays on after each placement, canvas/useShapeDraw; a finished
+//     pen path puts the pen down itself.)
 //   - a change of paths and selection together (undo, redo, paste, delete, load);
 //   - a selection emptied.
 import { useUIStore } from '../store/uiStore'

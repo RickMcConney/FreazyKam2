@@ -40,12 +40,12 @@ export type RegionPickOp = 'pocket' | 'vcarve' | 'profile' | 'trochoidal' | 'inl
 /** A group of the tool list (design/ToolRail) that a form can be opened from, for its way back. */
 export type PickerPanel = 'toolpaths' | 'pathtools' | 'holddown'
 
-/** The tool list's two halves: Draw (drawing, shapes, parts, Modify) and CAM (the groups below). */
+/** The tool list's two halves: Draw (pen, text and shapes, Modify) and CAM (the groups below). */
 export type RailMode = 'draw' | 'cam'
 export const CAM_GROUPS: ReadonlySet<string> = new Set(['toolpaths', 'holddown', 'job'])
 export const railModeOf = (group: string): RailMode => CAM_GROUPS.has(group) ? 'cam' : 'draw'
 /** Every group of the tool list (design/ToolRail), in its order. */
-const RAIL_GROUPS = ['draw', 'shapes', 'parts', 'pathtools', 'toolpaths', 'holddown', 'job']
+const RAIL_GROUPS = ['draw', 'pathtools', 'toolpaths', 'holddown', 'job']
 
 /** Switching the tool list's half. CAM turns the move lock on, so setting up the cuts does
  *  not shift a part by accident; back in Draw the lock is as it was before CAM. The right
@@ -145,7 +145,12 @@ interface UIState {
    *  names and this is how one is told from its neighbours. */
   hoverConstraintId: string | null
   shapeToolConfig: ShapeToolConfig
+  /** The shape or part picked last: what the tool list's one shape tile draws. Remembered. */
   lastShapeType: ShapeType
+  /** The picker of shapes and parts, in the tool list's place (design/StartPanel). Picking
+   *  any tool or opening a form puts it away. */
+  shapePickerOpen: boolean
+  setShapePickerOpen: (open: boolean) => void
   /** The tool list on the left (design/ToolRail) folded to its icons. Remembered. */
   railCollapsed: boolean
   /** The tool list's open groups, by key; each folds on its own. Remembered. */
@@ -205,7 +210,7 @@ interface UIState {
   /** The tool list's group the open form was chosen from, for its header's way back. */
   formOrigin: PickerPanel | null
   /** Which side the open form (or the clock designer) shows on: where it was started.
-   *  Something new chosen in the tool list opens on the left, in the start panel beside it;
+   *  Something new chosen in the tool list opens on the left, in the list's place;
    *  an existing operation, path or clock opened for editing, and anything else, on the right.
    *  A new clock stays on the left once placed, as its editor. */
   formSide: 'left' | 'right'
@@ -442,6 +447,12 @@ export function migrateUI(persisted: unknown, version: number): UIState {
   // The tab follows the Draw / CAM switch since v3: start on the one that goes with it.
   if (version < 3) s.projectTab = s.railMode === 'cam' ? 'program' : 'objects'
   if (version < 4) s.railOpenGroups = [...RAIL_GROUPS]
+  // 5: shapes and parts are one tile under Draw, not groups of their own.
+  if (version < 5 && Array.isArray(s.railOpenGroups)) {
+    const open = s.railOpenGroups as string[]
+    const drew = open.some((g) => g === 'draw' || g === 'shapes' || g === 'parts')
+    s.railOpenGroups = RAIL_GROUPS.filter((g) => (g === 'draw' ? drew : open.includes(g)))
+  }
   return s as unknown as UIState
 }
 
@@ -467,6 +478,8 @@ export const useUIStore = create<UIState>()(
   hoverConstraintId: null,
   shapeToolConfig: DEFAULT_SHAPE_CONFIG,
   lastShapeType: 'rectangle',
+  shapePickerOpen: false,
+  setShapePickerOpen: (shapePickerOpen) => set({ shapePickerOpen }),
   railCollapsed: false,
   // Every group open: each tool in view at once, nothing to remember where it is.
   railOpenGroups: [...RAIL_GROUPS],
@@ -552,7 +565,7 @@ export const useUIStore = create<UIState>()(
   // Closing the designer always drops the edit target, so the next time it is
   // opened from the shapes grid it starts a NEW clock rather than silently
   // rewriting the last one.
-  setClockPanelOpen: (open, side = 'right') => { if (open && !formMayClose()) return; set({ clockPanelOpen: open, ...(open ? { machineFormActive: false, formDirty: false, formOrigin: null, formSide: side } : { clockEditId: null }) }) },
+  setClockPanelOpen: (open, side = 'right') => { if (open && !formMayClose()) return; set({ clockPanelOpen: open, ...(open ? { shapePickerOpen: false, machineFormActive: false, formDirty: false, formOrigin: null, formSide: side } : { clockEditId: null }) }) },
   setClockEdit: (clockId) => set({ clockEditId: clockId }),
   // Stock and Job open in the project panel, where their cards are, not in the inspector:
   // they put nothing in the inspector away, and a form can stay open beside them.
@@ -566,7 +579,7 @@ export const useUIStore = create<UIState>()(
   closeDocumentUi: () => set({
     // Panels and forms (closeDrawPanels' set, plus the two it leaves alone).
     machineFormActive: false, formDirty: false, formOrigin: null,
-    clockPanelOpen: false, clockEditId: null, clockInfoOpen: false, clockDraft: null, tracePreview: null,
+    shapePickerOpen: false, clockPanelOpen: false, clockEditId: null, clockInfoOpen: false, clockDraft: null, tracePreview: null,
     tabsFormActive: false, tabPlace: null, holdPreview: null, escapementInfoOpen: false,
     // Canvas modes working on a path of the outgoing document. Node edit is ABANDONED, not
     // committed — useNodeEditSession checks projectStore.documentEpoch before writing back.
@@ -613,7 +626,7 @@ export const useUIStore = create<UIState>()(
     if (step === ui.step || !formMayClose()) return
     const carry = step !== 'machine' && ui.machineFormActive ? ui.editOpId : null
     set({ step, machineFormActive: false, formDirty: false, formOrigin: null, formSide: 'right', requestEditOpId: carry,
-      ...(step === 'design' ? {} : { clockPanelOpen: false, clockEditId: null, activeTool: 'select', nodeEditPathId: null }) })
+      ...(step === 'design' ? {} : { shapePickerOpen: false, clockPanelOpen: false, clockEditId: null, activeTool: 'select', nodeEditPathId: null }) })
   },
   setSimView: (simView) => set({ simView }),
   setSheet: (sheet) => set((s) => ({ sheet, sheetBack: sheet && s.sheet && s.sheet !== sheet ? s.sheet : null })),
@@ -624,8 +637,12 @@ export const useUIStore = create<UIState>()(
   setSnap: (enabled) => set({ snapEnabled: enabled }),
   toggleMoveLock: () => set((s) => ({ moveLocked: !s.moveLocked })),
   toggleAspectLock: () => set((s) => ({ aspectLocked: !s.aspectLocked })),
-  setActiveTool: (tool) => set({ activeTool: tool, nodeEditPathId: null }),
-  pickTool: (tool) => set({ activeTool: tool, nodeEditPathId: null, clockPanelOpen: false, clockEditId: null }),
+  setActiveTool: (tool) => set({ activeTool: tool, nodeEditPathId: null, shapePickerOpen: false }),
+  pickTool: (tool) => {
+    // Something new to draw replaces what was being set up on the left.
+    if ((tool === 'pen' || tool === 'text') && !closeStarted()) return
+    set({ activeTool: tool, nodeEditPathId: null, shapePickerOpen: false, clockPanelOpen: false, clockEditId: null })
+  },
   setConstrainMode: (mode) => set({ constrainMode: mode }),
   setFocusConstraint: (id) => set({ focusConstraintId: id }),
   setConstrainSubject: (ids) => set({ constrainSubjectIds: ids }),
@@ -680,7 +697,7 @@ export const useUIStore = create<UIState>()(
       // and its open groups are a list (railOpenGroups) where one group was (railOpen).
       // 2: the right panel opens on its Program tab, now the default (it was Objects).
       // 4: every group of the tool list open, now the default (it was Draw and Toolpaths).
-      version: 4,
+      version: 5,
       migrate: migrateUI,
       // Deliberate whitelist — most of this store is session state, and some of it is
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
@@ -711,8 +728,21 @@ export function openForm(form: string, from?: PickerPanel, side: 'left' | 'right
   if (ui.step !== 'design') ui.setStep('design')
   if (ui.machineFormActive && ui.openFormId !== form && !formMayClose()) return
   // Over a sheet (the project settings' Tabs… or Tiling…), the sheet goes: the form is under it.
-  useUIStore.setState({ clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null, formSide: side, sheet: null, sheetBack: null })
+  useUIStore.setState({ shapePickerOpen: false, clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null, formSide: side, sheet: null, sheetBack: null })
   ui.setRequestMachineForm(form)
+}
+
+/** Put away the form or clock being started on the left, which stands in the tool list's
+ *  place. False when the user keeps a changed form. What is open on the right stays. */
+export function closeStarted(): boolean {
+  const ui = useUIStore.getState()
+  if (ui.formSide !== 'left') return true
+  if (ui.machineFormActive) {
+    if (!formMayClose()) return false
+    ui.setMachineFormActive(false)
+  }
+  if (ui.clockPanelOpen) ui.setClockPanelOpen(false)
+  return true
 }
 
 /**

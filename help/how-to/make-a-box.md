@@ -1,7 +1,7 @@
 # Make a finger-jointed box
 
 1. Measure your board's thickness with calipers.
-2. Under **Parts** in the tool list, click **Box**.
+2. Click the arrow beside the shape tile in the tool list (or press **S**), then under **Parts** click **Box**.
 3. Set:
 
    | Field | Enter |
