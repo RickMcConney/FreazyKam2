@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useUIStore } from './uiStore'
 
+
 const ui = () => useUIStore.getState()
 
 describe('switching the tool list between Draw and CAM', () => {
@@ -26,6 +27,11 @@ describe('switching the tool list between Draw and CAM', () => {
     ui().setRailMode('cam')
     ui().showRailGroup('holddown')
     expect(ui().projectTab).toBe('objects')
+  })
+
+  it('starts on Objects, with the tool list on Draw', () => {
+    expect(useUIStore.getInitialState().projectTab).toBe('objects')
+    expect(useUIStore.getInitialState().railMode).toBe('draw')
   })
 
   it('follows a group opened in the other half, as a shortcut does', () => {

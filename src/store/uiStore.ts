@@ -485,7 +485,8 @@ export const useUIStore = create<UIState>()(
   clockDraft: null,
   tracePreview: null,
   timelineOpen: true,
-  projectTab: 'program',
+  // The tab that goes with the tool list's half: Draw, the default, works on the Objects.
+  projectTab: 'objects',
   programOpen: true,
   projectCollapsed: false,
   pathsView: 'paths' as const,
@@ -656,7 +657,7 @@ export const useUIStore = create<UIState>()(
       // 1: the tool list opens as tiles, now its first and default view (it was the list),
       // and its open groups are a list (railOpenGroups) where one group was (railOpen).
       // 2: the right panel opens on its Program tab, now the default (it was Objects).
-      version: 2,
+      version: 3,
       migrate: (persisted, version) => {
         const s = { ...(persisted as Record<string, unknown>) }
         if (version < 1) {
@@ -665,6 +666,8 @@ export const useUIStore = create<UIState>()(
           delete s.railOpen
         }
         if (version < 2) s.projectTab = 'program'
+        // The tab follows the Draw / CAM switch since v3: start on the one that goes with it.
+        if (version < 3) s.projectTab = s.railMode === 'cam' ? 'program' : 'objects'
         return s as unknown as UIState
       },
       // Deliberate whitelist — most of this store is session state, and some of it is
