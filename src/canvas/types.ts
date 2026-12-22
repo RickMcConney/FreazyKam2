@@ -13,5 +13,6 @@ export const RULER_W = 40   // left ruler width (px)
 export const RULER_H = 20   // top ruler height (px)
 /** How far the bars floating on the canvas keep from its edges (px): the same on every side. */
 export const FLOAT_INSET = 8
-/** Where a hint pill sits: under the top bars, as far from them as they are from the edge. */
-export const HINT_TOP = FLOAT_INSET + 34 + FLOAT_INSET
+/** What a bar along the bottom keeps clear on each side, for the zoom bar in the bottom right
+ *  corner (ZoomControls): its 38 px and an inset either side. Both sides, so it stays centred. */
+export const ZOOM_BAR_ROOM = FLOAT_INSET + 38 + FLOAT_INSET

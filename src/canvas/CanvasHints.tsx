@@ -1,4 +1,4 @@
-import { HINT_TOP } from './types'
+import { FLOAT_INSET } from './types'
 import { useStartPanel } from '../design/StartPanel'
 import { shapeDisplayName, SCALE_LOCKED_SHAPES, type ShapeType } from '../shapes/shapeGenerators'
 import { useUIStore, type RegionPickOp } from '../store/uiStore'
@@ -20,10 +20,12 @@ const TONE = {
 } as const
 
 /** One hint: the mode's name as a small coloured label, then its steps, short and dotted
- *  apart, in the canvas's own small type. Centred in the room right of the card. */
+ *  apart, in the canvas's own small type. In the top right corner, beside the canvas bar,
+ *  as wide as the room right of that bar allows (--hint-clear-left, set by CanvasControls);
+ *  a longer one wraps. */
 function Hint({ mode, steps, tone = 'neutral' }: { mode: string; steps: string[]; tone?: keyof typeof TONE }) {
   return (
-    <div role="status" className="absolute top-[var(--hint-top)] left-[var(--hint-left,50%)] max-w-[var(--hint-max,calc(100%-48px))] w-max -translate-x-1/2 flex items-start gap-2 py-1 pl-1 pr-3 rounded-2xl bg-raised/95 border border-default shadow-[0_4px_12px_rgb(0_0_0/0.25)] text-label text-secondary pointer-events-none">
+    <div role="status" className="absolute top-[var(--hint-top)] right-[var(--hint-right)] max-w-[calc(100%_-_var(--hint-clear-left,0px)_-_2*var(--hint-right))] w-max flex items-start gap-2 py-1 pl-1 pr-3 rounded-2xl bg-raised/95 border border-default shadow-[0_4px_12px_rgb(0_0_0/0.25)] text-label text-secondary pointer-events-none">
       <span className={`flex-shrink-0 h-5 px-2 rounded-full flex items-center font-semibold ${TONE[tone]}`}>{mode}</span>
       <span className="min-w-0 leading-5">
         {steps.map((t, i) => <span key={i}>{i > 0 && <span className="text-tertiary mx-1.5">·</span>}{t}</span>)}
@@ -49,7 +51,7 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
   const penNodes = useUIStore((s) => s.penNodes)
   const penCurveType = useUIStore((s) => s.penCurveType)
   const shapeFromCenterPref = useUIStore((s) => s.shapeFromCenter)
-  const top = `${HINT_TOP}px`
+  const top = `${FLOAT_INSET}px`
   // A shape tool's settings, beside the tool list (design/StartPanel), say how to draw it, so
   // its pill stands down while they show.
   const cardShown = useStartPanel() === 'tool'
@@ -58,7 +60,7 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
   // React refuses (it crashed the canvas the moment Help was switched on).
   if (helpMode) return null
   return (
-    <div className="contents" style={{ '--hint-top': top } as React.CSSProperties}>
+    <div className="contents" style={{ '--hint-top': top, '--hint-right': `${FLOAT_INSET}px` } as React.CSSProperties}>
       {clockLinkPathId && <Hint tone="amber" mode="Linkage" steps={['Drag a joint to fold the train', 'Shift snaps 15°', 'the escapement stays put', 'Esc to finish']} />}
 
       {nodeEditPathId && <Hint tone="emerald" mode="Edit points" steps={

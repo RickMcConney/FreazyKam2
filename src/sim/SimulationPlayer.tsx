@@ -113,8 +113,9 @@ export default function SimulationPlayer() {
 
   return (
     // Bottom-pinned column: the last child holds its place and the stack grows UPWARD, so
-    // the rows that come and go (the warnings) live at the TOP.
-    <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 select-none w-[min(720px,calc(100%-32px))]">
+    // the rows that come and go (the warnings) live at the TOP. Its width keeps 54 px clear
+    // on each side for the zoom bar in the bottom right corner (canvas/types ZOOM_BAR_ROOM).
+    <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 select-none w-[min(720px,calc(100%-108px))]">
       {/* Rapids that cut into the stock (sim/rapidGouge.ts) — click a line to go to it */}
       {worstGouges.length > 0 && (
         <div className="max-w-md bg-raised/95 border border-danger/60 rounded-lg px-3 py-1.5 text-label text-danger text-center whitespace-normal">

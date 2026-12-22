@@ -15,7 +15,7 @@ import { pathVisual } from '../panels/TimelinePanel'
 import { shortcutLabel, withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { Menu, cx } from '../ui'
-import { FLOAT_INSET } from '../canvas/types'
+import { FLOAT_INSET, ZOOM_BAR_ROOM } from '../canvas/types'
 import { groupMenuItems } from './toolMenus'
 import { CutOrderBar, ToolpathViewButton } from './ToolpathsBars'
 import { useProgramShown } from './useProgramShown'
@@ -65,6 +65,15 @@ export function CanvasControls() {
   // Short of room beside the zoom controls, the words go and the icons (with their tooltips) stay.
   const bar = useRef<HTMLDivElement>(null)
   const compact = useNarrowCanvas(bar, 860)
+  // The mode hints sit top right, beside this bar (canvas/CanvasHints): its right edge, on the
+  // canvas, is how far they may reach to the left.
+  useLayoutEffect(() => {
+    const el = bar.current, host = el?.parentElement
+    if (!el || !host) return
+    const ro = new ResizeObserver(() => host.style.setProperty('--hint-clear-left', `${el.offsetLeft + el.offsetWidth}px`))
+    ro.observe(el)
+    return () => { ro.disconnect(); host.style.removeProperty('--hint-clear-left') }
+  }, [])
   return (
     <div ref={bar} className={cx('absolute z-10', floatCls)} style={{ left: FLOAT_INSET, top: FLOAT_INSET }}>
       {several
@@ -155,7 +164,7 @@ export function SelectionBar() {
  *  the Program is open. One column, so the two never sit on top of each other. */
 export function CanvasBottomBars({ cutOrder = false }: { cutOrder?: boolean }) {
   return (
-    <div className="absolute z-10 flex flex-col items-center gap-2 pointer-events-none" style={{ left: FLOAT_INSET, right: FLOAT_INSET, bottom: FLOAT_INSET }}>
+    <div className="absolute z-10 flex flex-col items-center gap-2 pointer-events-none" style={{ left: ZOOM_BAR_ROOM, right: ZOOM_BAR_ROOM, bottom: FLOAT_INSET }}>
       <SelectionBar />
       {cutOrder && <CutOrderBar />}
     </div>
