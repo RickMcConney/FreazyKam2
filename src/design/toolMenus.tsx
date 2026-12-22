@@ -108,5 +108,11 @@ export function showToolGroup(key: ToolGroup) {
   const picker = key === 'shapes' || key === 'parts'
   useUIStore.getState().showRailGroup(picker ? 'draw' : key)
   useUIStore.getState().setShapePickerOpen(picker)
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(`${picker ? 'aside' : 'nav[aria-label="Tools"]'} [data-group="${key}"] [data-row]`)?.focus())
+  requestAnimationFrame(() => {
+    if (!picker) { document.querySelector<HTMLElement>(`nav[aria-label="Tools"] [data-group="${key}"] [data-row]`)?.focus(); return }
+    // The focus goes to the shape picked last, the one marked: on the first tile its ring
+    // read as a second shape selected.
+    document.querySelector<HTMLElement>('aside [data-row][aria-current]')?.focus({ preventScroll: true })
+    document.querySelector(`aside [data-group="${key}"]`)?.scrollIntoView({ block: 'nearest' })
+  })
 }

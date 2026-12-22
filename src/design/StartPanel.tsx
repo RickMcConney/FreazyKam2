@@ -88,7 +88,7 @@ function ShapePicker() {
   const tile = (s: (typeof SHAPES)[number]) => {
     const name = SHAPE_NAME[s.type] ?? s.label
     return <PickerTile key={s.type} data-row icon={s.icon} label={name} color={PATH_COLOR} active={s.type === last}
-      title={name} onClick={() => armShape(s.type)} />
+      aria-current={s.type === last || undefined} title={name} onClick={() => armShape(s.type)} />
   }
   const head = 'text-section uppercase text-secondary mb-1.5 px-1'
   return (
