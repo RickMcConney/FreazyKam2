@@ -296,7 +296,8 @@ function ProjectLists() {
   const extras = useExtraChips()
   const ui = () => useUIStore.getState()
   // Tabs as tabs: the open one in the selection colour with a bar under it, both the same
-  // width across the bar, each with its count in a badge. Program first, the default.
+  // width across the bar, each with its count in a badge. Objects then Program, in the order
+  // of the tool list's Draw / CAM switch that picks between them (uiStore railModeChange).
   const tabBtn = (key: 'objects' | 'program', label: string, count: number, warn: boolean, title: string) => {
     const on = tab === key
     return (
@@ -314,9 +315,9 @@ function ProjectLists() {
     <>
       <div className="flex items-center gap-1 pr-2 flex-shrink-0 bg-raised border-t border-b border-default" {...helpAttr('toolpaths-list')}>
         <div role="tablist" aria-label="Objects and program" className="flex-1 flex">
+          {tabBtn('objects', 'Objects', objectCount, false, 'The objects on the stock')}
           {tabBtn('program', 'Program', opCount, stale > 0,
             stale > 0 ? `The operations, in the order they run. ${stale} need regenerating` : 'The operations, in the order they run')}
-          {tabBtn('objects', 'Objects', objectCount, false, 'The objects on the stock')}
         </div>
         {/* One 28 px place for the tab's own action, filled or not, so switching tabs moves nothing. */}
         <span className="w-7 h-7 flex flex-shrink-0">
