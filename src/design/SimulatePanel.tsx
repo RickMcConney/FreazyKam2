@@ -26,7 +26,10 @@ import { usePreflight } from './usePreflight'
 import { PreflightList } from './PreflightList'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { helpAttr } from '../help/helpTopics'
-import { Button, IconButton, Menu, cx } from '../ui'
+import { Button, IconButton, Menu, Segmented, cx } from '../ui'
+import { SheetPicker } from '../components/SheetPicker'
+import { sheetName, useActiveSheet } from '../canvas/useSheets'
+import { tileCount } from '../cam/tiling'
 import { floatCls } from './CanvasBars'
 import type { Sim3dView } from '../store/uiStore'
 import { Ellipsis } from 'lucide-react'
@@ -177,6 +180,32 @@ const SimProgram = memo(function SimProgram({ ops }: { ops: SimOp[] }) {
   )
 })
 
+/** Which sheet (or tile) is simulated, when a nest spread the parts over several: one button
+ *  each, the same choice as the canvas bar's (components/SheetPicker). The 3D view shows the
+ *  others beside it, faded. Past a handful, the picker's arrows. */
+function SheetSwitch() {
+  const { cells, index } = useActiveSheet()
+  const ds = useWorkpieceStore((s) => s.doubleSided)
+  const tiling = useWorkpieceStore((s) => s.tiling)
+  const activeTile = useUIStore((s) => s.activeTile)
+  const tiles = tiling ? tileCount(tiling) : 0
+  const count = tiling ? tiles : cells.length
+  if (count < 2) return null
+  const active = tiling ? Math.max(0, Math.min(tiles - 1, activeTile)) : index
+  const label = (k: number) => tiling ? `Tile ${k + 1}` : sheetName(cells[k], k, ds)
+  const what = tiling ? 'tile' : 'sheet'
+  return (
+    <div className="flex items-center gap-2 px-4 py-2 border-b border-subtle flex-shrink-0" {...helpAttr('sheets')}>
+      {count <= 4 ? (
+        <Segmented size="sm" className="flex-1 [&>button]:flex-1" value={String(active)}
+          title={`The ${what} Simulate plays and the machine runs. Export writes every ${what}.`}
+          options={Array.from({ length: count }, (_, k) => ({ value: String(k), label: label(k) }))}
+          onChange={(v) => tiling ? useUIStore.getState().setActiveTile(+v) : useUIStore.getState().setActiveSheet(cells[+v])} />
+      ) : <SheetPicker />}
+    </div>
+  )
+}
+
 function Checks() {
   const elapsed = useSimStore((s) => s.elapsedTimeS)
   const segments = useSimStore((s) => s.segments)
@@ -291,6 +320,7 @@ export default function SimulatePanel() {
           {!gcode && autoReload && <Badge tone="idle">Updating</Badge>}
           {gcode && <IconButton label="Close the simulation" size={24} onClick={closeSimulation}><X size={14} /></IconButton>}
         </header>
+        <SheetSwitch />
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
           {gcode ? (
             <>

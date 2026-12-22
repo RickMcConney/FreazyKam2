@@ -124,6 +124,7 @@ interface SceneRefs {
   simStale: boolean
   stlGeoCache: Map<string, StlGeoCacheEntry>  // path.id → parsed raw geometry
   outlineCache: Map<string, OutlineEntry>       // path.id → its drawn outline
+  ghostCache: Map<string, OutlineEntry>         // path.id → its faded outline, on another sheet
   rafId: number
   running: boolean            // is the rAF loop currently scheduled?
   fpsSamples: number[]
@@ -243,6 +244,7 @@ export default function ThreeView() {
       simStale: simProgramIsStaleNow(),
       stlGeoCache: new Map(),
       outlineCache: new Map(),
+      ghostCache: new Map(),
       toolpathLines: new Map(),
       rafId: 0,
       running: false,
@@ -591,6 +593,8 @@ export default function ThreeView() {
       refs.stlGeoCache.clear()
       for (const entry of refs.outlineCache.values()) disposeOutline(entry.group)
       refs.outlineCache.clear()
+      for (const entry of refs.ghostCache.values()) disposeOutline(entry.group)
+      refs.ghostCache.clear()
       for (const entry of refs.toolpathLines.values()) disposeToolpathLine(entry.line)
       refs.toolpathLines.clear()
       // The scene's own pieces. The view is UNMOUNTED on every 2D/3D switch, so anything
@@ -844,6 +848,28 @@ function buildOutline(path: ImportedPath, surfaceY: number): THREE.Group {
   return group
 }
 
+// THE OTHER SHEETS, faded: where they lie beside the one being simulated (as the canvas lays
+// them out), so what is on which sheet reads at a glance. A see-through block of stock with
+// its edges, and its parts' outlines dimmed. Nothing on them is carved or played.
+const GHOST_OPACITY = 0.3
+function buildGhostOutline(path: ImportedPath, surfaceY: number): THREE.Group {
+  const group = buildOutline(path, surfaceY)
+  const mat = (group.children[0] as THREE.Line | undefined)?.material as THREE.LineBasicMaterial | undefined
+  if (mat) { mat.transparent = true; mat.opacity = GHOST_OPACITY }
+  return group
+}
+
+function addGhostSheet(group: THREE.Group, offset: { x: number; y: number }, W: number, H: number, T: number) {
+  // CNC (x, y) → three (x, −y); the box's centre, at the sheet's place beside the active one.
+  const geo = new THREE.BoxGeometry(W, T, H)
+  const box = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x9aa3ad, transparent: true, opacity: 0.12, depthWrite: false }))
+  box.position.set(offset.x + W / 2, T / 2, -(offset.y + H / 2))
+  group.add(box)
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x9aa3ad, transparent: true, opacity: 0.45 }))
+  edges.position.copy(box.position)
+  group.add(edges)
+}
+
 function rebuildShapes(refs: SceneRefs) {
   // The outline groups have no geometry or material of their own, so this only detaches
   // them; their lines are disposed when the cache drops them below.
@@ -856,6 +882,14 @@ function rebuildShapes(refs: SceneRefs) {
   // sheet's shapes moved up onto it, every other sheet's left out. Drawn where they lie,
   // sheet 1's outlines stayed on the stock whichever sheet was being simulated.
   const { stock, cell, at } = activeSheetPlacement()
+  const { cells } = currentSheet()
+  const tiled = !!useWorkpieceStore.getState().tiling
+  const ghosts = tiled ? [] : cells.filter((c) => !sameCell(c, cell))
+  for (const c of ghosts) {
+    const o = cellOffset(c, stock)
+    addGhostSheet(refs.shapesGroup, { x: o.x - at.x, y: o.y - at.y }, stock.widthMM, stock.heightMM, T)
+  }
+  const ghostLive = new Set<ImportedPath>()
 
   // Prune deleted STL paths from the geometry cache
   const stlPathIds = new Set(paths.filter(p => p.stlSrc).map(p => p.id))
@@ -868,7 +902,20 @@ function rebuildShapes(refs: SceneRefs) {
 
   for (const path of paths) {
     if (!path.visible || path.hidden) continue
-    if (!sameCell(pathCell(path, stock), cell)) continue
+    if (!sameCell(pathCell(path, stock), cell)) {
+      // On another sheet: its outline, faded, where it lies (an STL model shows by its outline).
+      if (!ghosts.some((c) => sameCell(c, pathCell(path, stock)))) continue
+      let g = refs.ghostCache.get(path.id)
+      if (!g || g.path !== path || g.surfaceY !== surfaceY) {
+        if (g) disposeOutline(g.group)
+        g = { path, surfaceY, group: buildGhostOutline(path, surfaceY) }
+        refs.ghostCache.set(path.id, g)
+      }
+      g.group.position.set(-at.x, 0, at.y)
+      refs.shapesGroup.add(g.group)
+      ghostLive.add(path)
+      continue
+    }
 
     if (path.stlSrc && path.stlModelBounds) {
       let cached = refs.stlGeoCache.get(path.id)
@@ -909,6 +956,9 @@ function rebuildShapes(refs: SceneRefs) {
     // CNC (x, y) → three (x − at.x, −(y − at.y)): the sheet offset is the group's position.
     entry.group.position.set(-at.x, 0, at.y)
     refs.shapesGroup.add(entry.group)
+  }
+  for (const [id, entry] of refs.ghostCache) {
+    if (!ghostLive.has(entry.path)) { disposeOutline(entry.group); refs.ghostCache.delete(id) }
   }
   // Outlines of paths that are gone, or replaced (built above), are dropped.
   if (refs.outlineCache.size > 0) {
