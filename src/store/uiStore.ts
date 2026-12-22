@@ -45,6 +45,8 @@ export type PickerPanel = 'toolpaths' | 'pathtools' | 'holddown'
 export type RailMode = 'draw' | 'cam'
 export const CAM_GROUPS: ReadonlySet<string> = new Set(['toolpaths', 'holddown', 'job'])
 export const railModeOf = (group: string): RailMode => CAM_GROUPS.has(group) ? 'cam' : 'draw'
+/** Every group of the tool list (design/ToolRail), in its order. */
+const RAIL_GROUPS = ['draw', 'shapes', 'parts', 'pathtools', 'toolpaths', 'holddown', 'job']
 
 /** Switching the tool list's half. CAM turns the move lock on, so setting up the cuts does
  *  not shift a part by accident; back in Draw the lock is as it was before CAM. */
@@ -135,8 +137,8 @@ interface UIState {
   lastShapeType: ShapeType
   /** The tool list on the left (design/ToolRail) folded to its icons. Remembered. */
   railCollapsed: boolean
-  /** The tool list's one open group, by key (opening one folds the other). Remembered. */
-  railOpen: string | null
+  /** The tool list's open groups, by key; each folds on its own. Remembered. */
+  railOpenGroups: string[]
   /** Which half of the tool list shows: the drawing tools, or the cutting ones (CAM_GROUPS). Remembered. */
   railMode: RailMode
   /** The move lock before CAM turned it on, to put back in Draw; null outside CAM. Remembered. */
@@ -389,6 +391,8 @@ interface UIState {
   setLastShapeType: (type: ShapeType) => void
   setRailCollapsed: (collapsed: boolean) => void
   toggleRailGroup: (key: string) => void
+  /** Fold or unfold every group of the tool list's half that shows (Draw or CAM). */
+  setRailGroupsOpen: (open: boolean) => void
   /** Open a group of the tool list, switching to its half (Draw or CAM) if need be. */
   showRailGroup: (key: string) => void
   setRailMode: (mode: RailMode) => void
@@ -435,10 +439,10 @@ export const useUIStore = create<UIState>()(
   shapeToolConfig: DEFAULT_SHAPE_CONFIG,
   lastShapeType: 'rectangle',
   railCollapsed: false,
-  railOpen: 'draw',
+  railOpenGroups: ['draw', 'toolpaths'],
   railMode: 'draw',
   moveLockedBeforeCam: null,
-  railView: 'list',
+  railView: 'tiles',
   pendingDrillPoints: [],
   penNodes: [],
   penCurveType: 'catmull-rom',
@@ -608,11 +612,19 @@ export const useUIStore = create<UIState>()(
   setShapeFromCenter: (v) => set({ shapeFromCenter: v }),
   setLastShapeType: (type) => set({ lastShapeType: type }),
   setRailCollapsed: (railCollapsed) => set({ railCollapsed }),
-  toggleRailGroup: (key) => set((s) => ({ railOpen: s.railOpen === key ? null : key })),
-  showRailGroup: (key) => set((s) => ({ railOpen: key, ...railModeChange(s, railModeOf(key)) })),
-  // The open group stays open when it is in the half switched to; else that half's first opens.
+  toggleRailGroup: (key) => set((s) => ({ railOpenGroups: s.railOpenGroups.includes(key)
+    ? s.railOpenGroups.filter((g) => g !== key) : [...s.railOpenGroups, key] })),
+  setRailGroupsOpen: (open) => set((s) => {
+    const mine = (g: string) => railModeOf(g) === s.railMode
+    return { railOpenGroups: open ? [...s.railOpenGroups.filter((g) => !mine(g)), ...RAIL_GROUPS.filter(mine)] : s.railOpenGroups.filter((g) => !mine(g)) }
+  }),
+  showRailGroup: (key) => set((s) => ({
+    railOpenGroups: s.railOpenGroups.includes(key) ? s.railOpenGroups : [...s.railOpenGroups, key],
+    ...railModeChange(s, railModeOf(key)) })),
+  // The half switched to keeps its open groups; with none open, its first opens.
   setRailMode: (railMode) => set((s) => ({ ...railModeChange(s, railMode),
-    railOpen: s.railOpen && railModeOf(s.railOpen) === railMode ? s.railOpen : railMode === 'cam' ? 'toolpaths' : 'draw' })),
+    railOpenGroups: s.railOpenGroups.some((g) => railModeOf(g) === railMode) ? s.railOpenGroups
+      : [...s.railOpenGroups, railMode === 'cam' ? 'toolpaths' : 'draw'] })),
   setRailView: (railView) => set({ railView }),
   addDrillPoint: (pt) => set((s) => ({ pendingDrillPoints: [...s.pendingDrillPoints, pt] })),
   setDrillPoints: (pts) => set({ pendingDrillPoints: pts }),
@@ -638,11 +650,23 @@ export const useUIStore = create<UIState>()(
     }),
     {
       name: 'freazykam-ui',
+      // 1: the tool list opens as tiles, now its first and default view (it was the list),
+      // and its open groups are a list (railOpenGroups) where one group was (railOpen).
+      version: 1,
+      migrate: (persisted, version) => {
+        const s = { ...(persisted as Record<string, unknown>) }
+        if (version < 1) {
+          s.railView = 'tiles'
+          if (typeof s.railOpen === 'string') s.railOpenGroups = [s.railOpen]
+          delete s.railOpen
+        }
+        return s as unknown as UIState
+      },
       // Deliberate whitelist — most of this store is session state, and some of it is
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railOpen: s.railOpen, railMode: s.railMode, moveLockedBeforeCam: s.moveLockedBeforeCam, railView: s.railView, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, projectCollapsed: s.projectCollapsed, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railOpenGroups: s.railOpenGroups, railMode: s.railMode, moveLockedBeforeCam: s.moveLockedBeforeCam, railView: s.railView, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, projectCollapsed: s.projectCollapsed, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
     }
   )
 )

@@ -94,7 +94,7 @@ export function openGroupMenuAtSelection(g: MenuGroup) {
   if (at) openMenuAt(at.x, at.y, groupMenuItems(g), MENU_TITLE[g])
 }
 
-/** Show a group in the tool list: opened there (folding the open one), its first row focused. */
+/** Show a group in the tool list: opened there, in its half, its first row focused. */
 export function showToolGroup(key: ToolGroup) {
   const ui = useUIStore.getState()
   if (ui.step !== 'design') { ui.setStep('design'); if (useUIStore.getState().step !== 'design') return }
