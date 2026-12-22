@@ -149,7 +149,6 @@ export default function ThreeView() {
   const followTool = useUIStore((s) => s.sim3d.follow)
   const showHeat = useUIStore((s) => s.sim3d.heat)
   // The simulator's readout and controls, hidden for a clean screenshot of the carve.
-  const showReadout = useUIStore((s) => s.sim3d.readout)
 
   const showAxesRef      = useRef(showAxes)
   const showToolpathsRef = useRef(showToolpaths)
@@ -621,12 +620,9 @@ export default function ThreeView() {
 
   return (
     <div ref={containerRef} className="w-full h-full relative overflow-hidden">
-      {/* Hidden, not unmounted: a carve keeps running (and Space still plays and pauses)
-          while its readout is out of the shot. */}
-      <div className={showReadout ? undefined : 'hidden'}>
-        <SimulationPlayer />
-        <span ref={fpsRef} className="absolute top-2 left-2 text-xs text-tertiary pointer-events-none select-none" />
-      </div>
+      {/* Always shown: the player is how a carve is played and scrubbed. */}
+      <SimulationPlayer />
+      <span ref={fpsRef} className="absolute top-2 left-2 text-xs text-tertiary pointer-events-none select-none" />
 
     </div>
   )

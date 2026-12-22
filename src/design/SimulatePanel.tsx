@@ -420,7 +420,8 @@ const SHOW: [keyof Sim3dView, string, string][] = [
   ['stock', 'Stock', 'The stock being carved'],
   ['heat', 'Chip load', 'Colour the cut by its chip load against the aim, as the 2D trail is'],
 ]
-const MORE: [keyof Sim3dView, string][] = [['axes', 'Axes'], ['shapes', 'Drawn shapes'], ['readout', 'Player and read-out']]
+// Not the player: it is how a carve is played and scrubbed, and where in the program it is.
+const MORE: [keyof Sim3dView, string][] = [['axes', 'Axes'], ['shapes', 'Drawn shapes']]
 
 /** 2D / 3D, and in 3D what to show and whether the camera follows the tool. */
 export function SimViewBar() {
