@@ -15,7 +15,8 @@ interface Props {
   viewport: Viewport
   a: { x: number; y: number } | null
   b: { x: number; y: number } | null
-  hot: { x: number; y: number } | null
+  /** The point a click would take; an 'edge' one (on the outline, not a node) is a diamond. */
+  hot: { x: number; y: number; kind?: 'anchor' | 'vertex' | 'edge' } | null
 }
 
 export const MeasureLayer = memo(function MeasureLayer({ viewport, a, b, hot }: Props) {
@@ -42,7 +43,9 @@ export const MeasureLayer = memo(function MeasureLayer({ viewport, a, b, hot }: 
       )}
       {a && <Circle x={sx(a.x)} y={sy(a.y)} radius={3.5} fill={COLOR} />}
       {b && <Circle x={sx(b.x)} y={sy(b.y)} radius={3.5} fill={COLOR} />}
-      {hot && <Circle x={sx(hot.x)} y={sy(hot.y)} radius={6} stroke={COLOR} strokeWidth={1.5} />}
+      {hot && hot.kind === 'edge'
+        ? <Line points={[sx(hot.x), sy(hot.y) - 6, sx(hot.x) + 6, sy(hot.y), sx(hot.x), sy(hot.y) + 6, sx(hot.x) - 6, sy(hot.y)]} closed stroke={COLOR} strokeWidth={1.5} />
+        : hot && <Circle x={sx(hot.x)} y={sy(hot.y)} radius={6} stroke={COLOR} strokeWidth={1.5} />}
     </Group>
   )
 })
