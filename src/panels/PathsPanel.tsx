@@ -70,7 +70,7 @@ function NameField({ name, editing, onDone, onRename, className }: {
         else if (e.key === 'Escape') onDone(null)
       }}
       onBlur={() => onDone(draft)}
-      className="flex-1 min-w-0 px-1 h-5 rounded border border-tint-select-fg bg-panel text-body text-primary focus:outline-none" />
+      className="flex-1 min-w-0 px-1 h-5 rounded border border-tint-select-fg bg-panel text-body text-primary focus:outline-none select-text" />
   )
 }
 
@@ -160,7 +160,7 @@ function PathRow({ p }: { p: ImportedPath }) {
   return (
     <li data-row={`p:${p.id}`} data-ids={p.id}
       className={[
-        'flex items-center gap-2 h-8 pl-2.5 pr-2 rounded-md cursor-pointer group border',
+        'flex items-center gap-2 h-8 pl-2.5 pr-2 rounded-md cursor-pointer group border select-none',
         p.hidden || !p.visible ? 'opacity-50' : '',
         // Selected in the app's selection tint (as on the canvas and the lit toggles), with a
         // bar down its left edge: a grey a shade off the hover read as hovered, not chosen.
