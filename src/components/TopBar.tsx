@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown, PenTool, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download, Search,
-  FilePlus, FolderOpen, Save, Upload, Share, Pencil, Plug, Wrench, FileCode2, Check, Gauge, SlidersHorizontal,
+  FilePlus, FolderOpen, Save, Import, Share, Pencil, Plug, Wrench, FileCode2, Check, Gauge, SlidersHorizontal,
   Layers,
 } from 'lucide-react'
 import { useUIStore, type Step, type LibraryTab } from '../store/uiStore'
@@ -95,7 +95,7 @@ function FileMenu() {
     { label: 'Open…', icon: <FolderOpen size={14} />, shortcut: shortcutLabel('open'), onSelect: () => void openProjectFile() },
     { label: 'Save as…', icon: <Save size={14} />, shortcut: shortcutLabel('save'), onSelect: () => void triggerProjectSave() },
     { kind: 'separator' },
-    { label: 'Import file…', icon: <Upload size={14} />, title: 'SVG, DXF, STL, image or G-code', onSelect: () => importRef.current?.click() },
+    { label: 'Import file…', icon: <Import size={14} />, title: 'SVG, DXF, STL, image or G-code', onSelect: () => importRef.current?.click() },
     { label: 'Export SVG or DXF…', icon: <Share size={14} />, title: 'The selected paths, or all of them', onSelect: () => useSaveDialogStore.getState().openSaveDialog('drawing') },
     { kind: 'separator' },
     { label: 'Project settings…', icon: <SlidersHorizontal size={14} />, title: 'Name, stock and job: saved with the project', onSelect: openProjectSettings },

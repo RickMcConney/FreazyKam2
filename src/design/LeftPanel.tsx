@@ -6,7 +6,7 @@
 // time. The stock and the job are the project's settings, a sheet opened from the project's
 // name in the top bar (components/ProjectSettings).
 import { useMemo, useRef, useState } from 'react'
-import { Plus, X, Type, PenTool, Shapes, Settings2, Upload, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen, Layers } from 'lucide-react'
+import { Plus, X, Type, PenTool, Shapes, Settings2, Import, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen, Layers } from 'lucide-react'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -205,7 +205,7 @@ function AddMenu() {
         { kind: 'item', label: 'Text', icon: <Type size={16} />, onSelect: () => ui().pickTool('text') },
         { kind: 'item', label: 'Draw with the pen', icon: <PenTool size={16} />, onSelect: () => ui().pickTool('pen') },
         { kind: 'separator' },
-        { kind: 'item', label: 'Import…', icon: <Upload size={16} />, onSelect: pickImportFile },
+        { kind: 'item', label: 'Import…', icon: <Import size={16} />, onSelect: pickImportFile },
       ]} /></span>
   )
 }
