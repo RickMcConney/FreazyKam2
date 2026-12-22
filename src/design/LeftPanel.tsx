@@ -17,6 +17,7 @@ import { useUIStore } from '../store/uiStore'
 import { openGroupMenu } from './toolMenus'
 import PathsPanel from '../panels/PathsPanel'
 import ToolpathsPanel from '../panels/ToolpathsPanel'
+import { compactOpName } from './format'
 import { buildChips, activateChip, chipDeleter, pathVisual, type ObjectChip } from '../panels/TimelinePanel'
 import { usePreflight } from './usePreflight'
 import { IconButton, Menu, cx } from '../ui'
@@ -95,7 +96,8 @@ function FoldedStrip() {
                     <button key={op.id + (stage ?? '')} type="button" aria-label={op.name}
                       className={cx(btn, 'w-8 h-8', !op.visible && 'opacity-40')}
                       onClick={() => { hide(); openOperation(op) }}
-                      onMouseEnter={show(op.name, [
+                      // Named as the Program list names it: its kind, then its own name.
+                      onMouseEnter={show(compactOpName(op, tools.find((x) => x.id === run.toolId)), [
                         toolText(run.toolId) + (stage ? ` · ${stage === 'rough' ? 'roughing' : 'finishing'}` : ''),
                         t ? `${fmtDuration(t)} to run` : null,
                         op.status === 'error' ? `Failed to generate: ${op.errorMessage ?? 'unknown error'}` : null,
