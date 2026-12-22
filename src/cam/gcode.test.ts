@@ -421,6 +421,15 @@ describe('generateGcode — stock-simulation header for the CNC GCode Tools view
     expect(twoTools()).toContain('M0 ; T2 Small End Mill - change tool')
   })
 
+  it('names the machine in the header when it has a name, and says nothing when it has none', () => {
+    const header = () => generateGcode([makeOp([rapid(0, 0, 5), cut(0, 0, -1)])], { t1: TOOL }, 'p', POST)
+      .split('\n').filter((l) => l.includes('Machine:'))
+    expect(header()).toEqual([])
+    useWorkpieceStore.getState().setMachineName('Shapeoko')
+    try { expect(header()).toEqual(['; Machine: Shapeoko']) }
+    finally { useWorkpieceStore.getState().setMachineName('') }
+  })
+
   it('maps each tool shape to the format\'s, with V angles INCLUDED and a taper\'s widest diameter as D', () => {
     const defsFor = (tool: Tool) => generateGcode([makeOp([rapid(0, 0, 5), cut(0, 0, -1)])], { t1: tool }, 'p', POST)
       .split('\n').find((l) => l.startsWith('; ToolDef'))

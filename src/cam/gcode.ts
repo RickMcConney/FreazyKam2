@@ -499,7 +499,7 @@ export function generateGcodeWithOps(
 
   // Segments are stored in workpiece-local coords (0→W, 0→H).
   // G-code must be relative to the machine zero (the origin point the user set on the workpiece).
-  const { widthMM, heightMM, thicknessMM, origin, zOrigin, spindleType, customDialRpm, machineXDir } = useWorkpieceStore.getState()
+  const { widthMM, heightMM, thicknessMM, origin, zOrigin, spindleType, customDialRpm, machineXDir, machineName } = useWorkpieceStore.getState()
   const xDir: MachineXDir = machineXDir ?? 'right'
   const org = originWorldXY(origin, widthMM, heightMM)
   // A drawing point → machine X/Y in mm: relative to the work origin, then turned to the
@@ -533,6 +533,8 @@ export function generateGcodeWithOps(
     const dc = profile.spindleOnTemplate.trim() ? dialComment(feedsForTool(startTool).rpm) : ''
     if (dc) c(dc)
   }
+  // The machine the file was made for, when it has a name: a shop with two routers can tell.
+  if (machineName) c(`Machine: ${machineName}`)
   c(`Post-processor: ${profile.name}`)
   c(`Origin: ${origin}  offset X${f(org.x)} Y${f(org.y)}`)
   if (xDir !== 'right') c(`Machine axes: +X points ${xDir} on the drawing`)
