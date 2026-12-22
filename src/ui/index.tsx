@@ -219,7 +219,7 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, action
       <div className="absolute inset-0 bg-black/55" onClick={onClose} />
       <div className="relative flex flex-col max-h-full w-full rounded-lg bg-panel border border-default shadow-2xl overflow-hidden"
         style={{ maxWidth: width, height: 'min(100%, 780px)' }}>
-        <header className="flex items-center gap-3 h-[60px] px-5 border-b border-subtle flex-shrink-0">
+        <header className="flex items-center gap-3 min-h-[60px] px-5 py-3 border-b border-subtle flex-shrink-0">
           <div className="min-w-0">
             <h2 className="text-title text-primary truncate">{title}</h2>
             {subtitle && <p className="text-label text-tertiary truncate">{subtitle}</p>}
