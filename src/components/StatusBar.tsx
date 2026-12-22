@@ -4,7 +4,9 @@ import { RefreshCw } from 'lucide-react'
 import { useUIStore, showsCanvas } from '../store/uiStore'
 import { useCanvasStore } from '../store/canvasStore'
 import { usePathsStore } from '../store/pathsStore'
-import { useWorkpieceStore, MM_PER_INCH } from '../store/workpieceStore'
+import { useWorkpieceStore, MM_PER_INCH, lenValue } from '../store/workpieceStore'
+import { materialInfo, materialColors, useMaterialLibrary } from '../store/materialStore'
+import { openProjectSettings } from '../design/openProjectSettings'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { RIGIDITY_INFO } from '../rigidity'
 import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
@@ -83,7 +85,8 @@ export default function StatusBar() {
   const viewScale = useCanvasStore((s) => s.zoomPct)
   const setScreenCalibrationOpen = useUIStore((s) => s.setScreenCalibrationOpen)
   const { pxPerMM: realPx } = useRealScale()
-  const { units, origin, widthMM, heightMM, machineRigidity, machineName } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM, machineRigidity: s.machineRigidity, machineName: s.machineName })))
+  const { units, origin, widthMM, heightMM, thicknessMM, material, machineRigidity, machineName } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, material: s.material, machineRigidity: s.machineRigidity, machineName: s.machineName })))
+  useMaterialLibrary()
   const link = useMachineStore((s) => s.link)
   const wpos = useMachineStore((s) => s.position.wpos)
   const post = usePostProcessorStore((s) => s.profiles.find((p) => p.id === s.activeId)?.name ?? '')
@@ -92,6 +95,10 @@ export default function StatusBar() {
   const cnc = cursorMM ? { x: cursorMM.x - orgWorld.x, y: cursorMM.y - orgWorld.y } : null
   const coord = (mm: number) => (units === 'in' ? mm / MM_PER_INCH : mm).toFixed(2)
   const rig = RIGIDITY_INFO[machineRigidity] ?? RIGIDITY_INFO[3]
+  // The stock as W × H × T in the active units, the unit once; the swatch is the stock's colour.
+  const n = (mm: number) => String(Number(lenValue(mm, units, 2)))
+  const dims = `${n(widthMM)} × ${n(heightMM)} × ${n(thicknessMM)} ${units === 'in' ? 'in' : 'mm'}`
+  const swatch = materialColors(material).light
 
   const gridStepMM = minorStepMM(majorStepMM(viewScale, units), units)
   const gridLabel = formatRulerLabel(gridStepMM, units, false) + (units === 'in' ? '"' : ' mm')
@@ -155,6 +162,16 @@ export default function StatusBar() {
             {realPx === null ? 'Calibrate' : <>Scale <span className="inline-block min-w-[5ch] text-right">{scaleLabel(viewScale, realPx)}</span></>}
           </button>
         )}
+        <span className="w-px h-3 bg-default" />
+        {/* The stock, in view in every step (the tool list's stock row is Design's only): a
+            click opens the project settings. From Rick's icon-panel. */}
+        <button type="button" onClick={openProjectSettings} title="Stock material and size: open the project settings"
+          className="flex items-center gap-1.5 hover:text-primary">
+          <span className="inline-block w-3 h-3 rounded-sm border border-strong"
+            style={{ background: `linear-gradient(${swatch}, color-mix(in srgb, ${swatch} 78%, black))` }} />
+          <span>{materialInfo(material).label}</span>
+          <span className="font-mono">{dims}</span>
+        </button>
         <span className="w-px h-3 bg-default" />
         {/* The machine by its own name once it has one; its rigidity says it until then. */}
         <span className="flex items-center gap-1.5" title={`${machineName ? `${machineName}: rigidity` : 'Machine rigidity'} ${machineRigidity} of 5 — sets how aggressive auto feeds & speeds are`}>
