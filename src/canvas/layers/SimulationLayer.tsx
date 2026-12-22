@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { SIM_HEAT_COLORS, SIM_TOOL_CUTTING_COLOR, SIM_TOOL_RAPID_COLOR } from '../../colors'
 import { Group, Shape, Image as KonvaImage } from 'react-konva'
@@ -16,6 +16,8 @@ import { useUIStore } from '../../store/uiStore'
 
 interface Props {
   viewport: Viewport
+  /** Told where the tool is (CNC mm) after each frame that moved it — for following it. */
+  onToolAt?: (x: number, y: number) => void
 }
 
 // Top-down cross-section of an N-flute cutter: body circle with one gullet
@@ -91,7 +93,7 @@ interface CompletedTrailProps {
   ox: number
   oy: number
   toolStates: ToolState[]
-  heat: HeatSpec
+  heat: HeatSpec | null
   bbox: TrailBBox | null
   scale: number
 }
@@ -141,7 +143,7 @@ const CompletedTrail = memo(function CompletedTrail({ segments, upToIdx, ox, oy,
   )
 })
 
-export const SimulationLayer = memo(function SimulationLayer({ viewport }: Props) {
+export const SimulationLayer = memo(function SimulationLayer({ viewport, onToolAt }: Props) {
   // Already top-referenced — simStore.loadGcode takes the datum offset off once.
   const segments = useSimStore((s) => s.segments)
   const toolStates = useSimStore((s) => s.toolStates)
@@ -155,7 +157,9 @@ export const SimulationLayer = memo(function SimulationLayer({ viewport }: Props
   // the trail sees the same object until one of them actually changes.
   const material = useWorkpieceStore((s) => s.material)
   const rigidity = useWorkpieceStore((s) => s.machineRigidity)
-  const heat = useMemo<HeatSpec>(() => ({ material, rigidity }), [material, rigidity])
+  // Off (the 2D view's Chip load toggle): no spec, and the trail is one neutral colour.
+  const heatOn = useUIStore((s) => s.sim2d.heat)
+  const heat = useMemo<HeatSpec | null>(() => (heatOn ? { material, rigidity } : null), [heatOn, material, rigidity])
   const org = originWorldXY(origin, widthMM, heightMM)
   // ON THE SHEET BEING SIMULATED (cam/sheets): a generated program is ONE sheet moved to
   // the machine origin, so on the canvas — which shows every sheet where it lies — its trail
@@ -186,7 +190,14 @@ export const SimulationLayer = memo(function SimulationLayer({ viewport }: Props
     return cutBBox(segments, ox, oy, widest / 2 + 1)
   }, [segments, toolStates, ox, oy])
 
-  if (!gcode || segments.length === 0 || stale) return null
+  // Where the tool is, for following it: read after the frame is drawn, never during it.
+  const toolAtRef = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    const at = toolAtRef.current
+    if (at && onToolAt) onToolAt(at.x, at.y)
+  }, [elapsedTimeS, onToolAt])
+
+  if (!gcode || segments.length === 0 || stale) { toolAtRef.current = null; return null }
 
   const curSegIdx = getCurrentSegIdx(segments, elapsedTimeS)
   const pos = interpolatePos(segments, elapsedTimeS)
@@ -204,6 +215,7 @@ export const SimulationLayer = memo(function SimulationLayer({ viewport }: Props
     (pos.z < -0.001 || (atSurface && (curSeg.prevZ < -0.001 || curSeg.z < -0.001)))
   const tx = pos.x + ox
   const ty = pos.y + oy
+  toolAtRef.current = { x: tx, y: ty }
 
   // Active partial segment: frustum when widths differ, plain line otherwise.
   // Always a Shape so the element type stays stable across frames (no React remounting).

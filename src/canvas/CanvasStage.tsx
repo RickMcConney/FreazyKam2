@@ -95,9 +95,19 @@ export default function CanvasStage() {
   const { selectionBBox, selectionScaleLocked } = selection
   const view = useCanvasView(selection.selectionBBoxRef)
   const {
-    containerRef, stageRef, size, viewport, viewportRef, setViewport,
+    containerRef, stageRef, size, sizeRef, viewport, viewportRef, setViewport,
     zoomBy, clampScale, zoomToActualSize, realPx, fitToWorkpiece, handleWheel,
   } = view
+  // FOLLOW THE TOOL (Simulate 2D): once it nears an edge — out of the middle 60% of the
+  // view — the view pans to put it back in the middle. A jump rather than a glide, so the
+  // trail reads in steady frames; the zoom stays the user's.
+  const followTool = useCallback((x: number, y: number) => {
+    const vp = viewportRef.current
+    const w = sizeRef.current.width, h = sizeRef.current.height
+    const sx = vp.x + x * vp.scale, sy = vp.y - y * vp.scale
+    if (sx > w * 0.2 && sx < w * 0.8 && sy > h * 0.2 && sy < h * 0.8) return
+    setViewport((v) => ({ ...v, x: w / 2 - x * v.scale, y: h / 2 + y * v.scale }))
+  }, [viewportRef, setViewport])
   const gesture = useGesture(viewportRef)
   const {
     modeRef, didDragRef, spaceHeldRef, altDown, shiftDown, setMode, beginGesture, endGesture,
@@ -112,6 +122,10 @@ export default function CanvasStage() {
   const setCursorMM = useCanvasStore((s) => s.setCursorMM)
   const selectPath = usePathsStore((s) => s.selectPath)
   const inSimulate = useUIStore((s) => s.step === 'simulate')
+  // Simulate's 2D view: what it shows of the drawing and the toolpaths (SimViewBar).
+  const sim2d = useUIStore((s) => s.sim2d)
+  const showShapes = !inSimulate || sim2d.shapes
+  const showToolpaths = !inSimulate || sim2d.toolpaths
   const inDesign = useUIStore((s) => s.step === 'design')
   const programShown = useProgramShown()
   const nodeEditPathId = useUIStore((s) => s.nodeEditPathId)
@@ -671,14 +685,14 @@ useNudge(gesture)
           <WorkpieceLayer viewport={viewport} />
           <GridLayer viewport={viewport} stageWidth={size.width} stageHeight={size.height} />
           <DoubleSidedGuideLayer viewport={viewport} />
-          <DesignLayer
+          {showShapes && <DesignLayer
             viewport={viewport}
             liveTransform={liveTransform}
             followTransforms={followTransforms}
             excludePathId={nodeEditPathId}
             excludeGroupId={meshAnimGroupId ?? tracePreviewGroupId}
             excludeClockId={clockAnimId}
-          />
+          />}
           {nodeEditPathId && (
             <NodeEditLayer
               viewport={viewport}
@@ -698,9 +712,9 @@ useNudge(gesture)
               connectSnapTargetIdx={connectSnapTargetIdx}
             />
           )}
-          <ToolpathLayer viewport={viewport} />
-          <BridgeLayer viewport={viewport} />
-          <TabLayer viewport={viewport} />
+          {showToolpaths && <ToolpathLayer viewport={viewport} />}
+          {showShapes && <BridgeLayer viewport={viewport} />}
+          {showShapes && <TabLayer viewport={viewport} />}
           <ShapePreviewLayer viewport={viewport} d={liveShape?.d ?? null} />
           <TracePreviewLayer viewport={viewport} />
           {activeTool === 'region' && <ShapePreviewLayer viewport={viewport} d={regionPreviewD} />}
@@ -762,7 +776,7 @@ useNudge(gesture)
             that sat after it there (shape, trace, pen, drill points) now sit under it. */}
         <Layer x={viewport.x} y={viewport.y} scaleX={viewport.scale} scaleY={-viewport.scale} listening={false}>
           {/* The cut is shown in the Simulate step only; Design and Toolpaths show the drawing. */}
-          {inSimulate && <SimulationLayer viewport={viewport} />}
+          {inSimulate && <SimulationLayer viewport={viewport} onToolAt={sim2d.follow ? followTool : undefined} />}
           {/* Over the sim, for the same reason it has this layer: it changes as fast as
               the pointer runs down the Toolpaths list, and on layer 1 every change would
               repaint the whole drawing. */}

@@ -33,7 +33,7 @@ import { opCell, sameCell, type Cell } from '../cam/sheets'
 import { useToolpathStore } from '../store/toolpathStore'
 import { reachesProgram } from '../cam/programOps'
 import { floatCls } from './CanvasBars'
-import type { Sim3dView } from '../store/uiStore'
+import type { Sim2dView, Sim3dView } from '../store/uiStore'
 
 /** m:ss, or h:mm:ss past the hour. */
 function clockOf(s: number): string {
@@ -423,12 +423,20 @@ const SHOW: [keyof Sim3dView, string, string][] = [
 ]
 // Not the player: it always shows, as it is how a carve is played and scrubbed.
 
+const SHOW_2D: [Exclude<keyof Sim2dView, 'follow'>, string, string][] = [
+  ['toolpaths', 'Toolpaths', 'The toolpaths as planned, under the trail'],
+  ['shapes', 'Shapes', 'The drawing, its tabs and holding strips'],
+  ['heat', 'Chip load', 'Colour the trail by its chip load against the aim; off, one colour'],
+]
+
 /** 2D / 3D, and in 3D what to show and whether the camera follows the tool. */
 export function SimViewBar() {
   const simView = useUIStore((s) => s.simView)
   const setSimView = useUIStore((s) => s.setSimView)
   const v = useUIStore((s) => s.sim3d)
   const set = useUIStore((s) => s.setSim3d)
+  const v2 = useUIStore((s) => s.sim2d)
+  const set2 = useUIStore((s) => s.setSim2d)
   const seg = (on: boolean) => cx('h-[26px] px-2.5 rounded-md text-label transition-colors',
     on ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover')
   const tog = (on: boolean) => cx('h-[26px] px-2.5 rounded-md text-label transition-colors',
@@ -442,6 +450,16 @@ export function SimViewBar() {
         <span className="contents" {...helpAttr('view-3d')}>
           <button type="button" className={seg(simView === '3d')} aria-pressed={simView === '3d'} onClick={() => setSimView('3d')} title="The carved stock in 3D">3D</button>
         </span>
+        {simView === '2d' && (
+          <>
+            <span className="w-px h-4 bg-default mx-1" />
+            {SHOW_2D.map(([k, l, t]) => (
+              <button key={k} type="button" className={tog(v2[k])} aria-pressed={v2[k]} title={t} onClick={() => set2({ [k]: !v2[k] })}>{l}</button>
+            ))}
+            <span className="w-px h-4 bg-default mx-1" />
+            <button type="button" className={tog(v2.follow)} aria-pressed={v2.follow} title="The view pans to keep the tool in sight" onClick={() => set2({ follow: !v2.follow })}>Follow tool</button>
+          </>
+        )}
         {simView === '3d' && (
           <>
             <span className="w-px h-4 bg-default mx-1" />

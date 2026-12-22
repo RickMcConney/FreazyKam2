@@ -91,6 +91,16 @@ export interface Sim3dView {
   heat: boolean
 }
 
+/** What Simulate's 2D view shows over the canvas: the toolpaths planned, the drawing, the
+ *  trail coloured by chip load (else one neutral colour), and whether the view follows the
+ *  tool. Apart from the 3D view's: the two are looked at for different things. */
+export interface Sim2dView {
+  toolpaths: boolean
+  shapes: boolean
+  heat: boolean
+  follow: boolean
+}
+
 interface UIState {
   step: Step
   simView: SimView
@@ -214,6 +224,8 @@ interface UIState {
   /** What the Simulate step's 3D view shows (its top bar and More menu). View state only. */
   sim3d: Sim3dView
   setSim3d: (patch: Partial<Sim3dView>) => void
+  sim2d: Sim2dView
+  setSim2d: (patch: Partial<Sim2dView>) => void
   /** The export review (preflight) dialog: the top bar's Export and the preflight line open it. */
   exportOpen: boolean
   setExportOpen: (open: boolean) => void
@@ -485,6 +497,8 @@ export const useUIStore = create<UIState>()(
   setTpView: (patch) => set((st) => ({ tpView: { ...st.tpView, ...patch } })),
   sim3d: { axes: false, toolpaths: false, stock: true, tool: true, shapes: true, follow: false, heat: false },
   setSim3d: (patch) => set((st) => ({ sim3d: { ...st.sim3d, ...patch } })),
+  sim2d: { toolpaths: true, shapes: true, heat: true, follow: false },
+  setSim2d: (patch) => set((st) => ({ sim2d: { ...st.sim2d, ...patch } })),
   exportOpen: false,
   setExportOpen: (open) => set({ exportOpen: open }),
   clockPanelOpen: false,

@@ -62,6 +62,7 @@ export default function SimulationPlayer() {
   const gcode = useSimStore((s) => s.gcode)
   const simView = useUIStore((s) => s.simView)
   const heat3d = useUIStore((s) => s.sim3d.heat)
+  const heat2d = useUIStore((s) => s.sim2d.heat)
   const tools = useToolStore((s) => s.tools)
   const { play, pause, stop, seekToTime, setSpeed } = useSimStore()
   const now = useSimInstant()
@@ -165,7 +166,7 @@ export default function SimulationPlayer() {
       )}
 
       {/* Key to the heat map (sim/cutTrail.ts heatBand): the 2D trail, or the carve in 3D. */}
-      {(simView === '2d' || heat3d) && (
+      {(simView === '2d' ? heat2d : heat3d) && (
         <div className="bg-raised/95 border border-default rounded-lg px-3 py-1 text-label text-secondary flex items-center gap-2.5 whitespace-nowrap pointer-events-none">
           <span className="text-tertiary">{simView === '2d' ? 'Trail' : 'Cut'} · chip vs aim</span>
           {HEAT_KEY.map(([band, label]) => (
