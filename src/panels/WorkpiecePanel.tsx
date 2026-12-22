@@ -7,10 +7,7 @@ import { RestoreMachineButton } from '../components/RestoreButtons'
 import InfoPopover from '../components/InfoPopover'
 import {
   useWorkpieceStore,
-  type OriginPosition,
   type Units,
-  type Material,
-  type MaterialKind,
   fromMM,
   toMM,
   feedFromMM,
@@ -32,15 +29,11 @@ import { exportSettings, pickSettingsFile } from '../io/settingsFile'
 import type { SettingsFile } from '../io/settingsMerge'
 import { fromMachine, nextMachineXDir, drawingAxes, type MachineXDir } from '../cam/machineFrame'
 import { usePathsStore } from '../store/pathsStore'
-import { useUIStore, openForm } from '../store/uiStore'
+import { useUIStore } from '../store/uiStore'
 import { useMachineStore } from '../machine/machineStore'
 import { AXIS_COLORS } from '../colors'
 import { mapRotationFor } from '../machine/mapRotation'
 import ImportSettingsDialog from '../components/ImportSettingsDialog'
-import { materialGroups, materialInfo, useMaterialLibrary } from '../store/materialStore'
-import { useTabStore } from '../store/tabStore'
-import { openHoldDown } from '../design/openHoldDown'
-import { HoldStatusList } from '../design/HoldDown'
 import { openProjectSettings } from '../design/openProjectSettings'
 
 function DimInput({
@@ -123,55 +116,6 @@ const MOTION_HELP =
   "gauge and every run-time estimate match the real job. Set an acceleration to 0 to ignore " +
   "acceleration and time every move at its programmed feed."
 
-const ORIGIN_GRID: OriginPosition[][] = [
-  ['top-left', 'top-center', 'top-right'],
-  ['mid-left', 'center', 'mid-right'],
-  ['bottom-left', 'bottom-center', 'bottom-right'],
-]
-
-function OriginSelector({
-  value,
-  onChange,
-}: {
-  value: OriginPosition
-  onChange: (o: OriginPosition) => void
-}) {
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <div className="inline-grid grid-cols-3 gap-1 p-1.5 bg-raised rounded border border-strong w-fit">
-        {ORIGIN_GRID.map((row) =>
-          row.map((pos) => {
-            const active = value === pos
-            return (
-              <button
-                key={pos}
-                title={pos.replace(/-/g, ' ')}
-                onClick={() => onChange(pos)}
-                className={[
-                  'w-8 h-8 rounded flex items-center justify-center transition-colors border',
-                  active
-                    ? 'bg-inverse border-tint-select-fg'
-                    : 'bg-raised border-strong hover:bg-hover',
-                ].join(' ')}
-              >
-                <div
-                  className={[
-                    'w-2 h-2 rounded-full',
-                    active ? 'bg-panel' : 'bg-hover',
-                  ].join(' ')}
-                />
-              </button>
-            )
-          })
-        )}
-      </div>
-      <p className="text-body text-secondary capitalize">
-        {value.replace(/-/g, ' ')}
-      </p>
-    </div>
-  )
-}
-
 // Closed, a section lists its values (panels/sections), so the panel reads at a glance and
 // every explanation waits inside. `alert` is for what must be seen either way.
 function Section({ id, title, values = [], alert, defaultOpen = false, children }: {
@@ -197,8 +141,6 @@ function Section({ id, title, values = [], alert, defaultOpen = false, children 
   )
 }
 
-const KIND_LABELS: Record<MaterialKind, string> = { wood: 'Wood', plastic: 'Plastic', metal: 'Metal' }
-
 const settingsBtnCls = 'flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded text-body border border-strong text-secondary hover:bg-hover'
 
 const RIGIDITY_LABELS: Record<number, string> = {
@@ -208,12 +150,6 @@ const RIGIDITY_LABELS: Record<number, string> = {
   4: 'Heavy / industrial',
   5: 'Commercial CNC',
 }
-
-const AUTO_FEED_HELP =
-  "When on, cutting feed and step-down are computed from material, tool and rigidity. " +
-  "If the machine can't feed fast enough for the target chip load, the spindle speed is " +
-  "lowered instead (a warning is added to the G-code — set it by hand if your machine has " +
-  "no spindle control). When off, the tool's own feeds and your step-down are used."
 
 const RIGIDITY_HELP =
   "How stiff your machine is. Higher rigidity allows faster feeds and deeper step-downs; " +
@@ -284,166 +220,6 @@ export function ElsewhereNote({ here }: { here: 'project' | 'machine' }) {
       {here === 'project' && <>Limits, spindle and motion are in the <button type="button" className={linkCls} onClick={() => ui().setSheet('machine')}>Machine profile</button>, which stays with this browser, not the project.</>}
       {here === 'machine' && <>These belong to your machine and stay in this browser: opening a project never changes them, and they are not saved in one. Stock size, material, safe height and Auto Feeds are in the <button type="button" className={linkCls} onClick={openProjectSettings}>project settings</button>.</>}
     </p>
-  )
-}
-
-/** THE STOCK — the document: its size, where its origin is, what it is made of. */
-export function StockSettings() {
-  useMaterialLibrary()
-  const {
-    widthMM, heightMM, thicknessMM, units, origin, zOrigin, material, machineXDir,
-    setWidth, setHeight, setThickness, setOrigin, setZOrigin, setMaterial,
-  } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, units: s.units, origin: s.origin, zOrigin: s.zOrigin, material: s.material, machineXDir: s.machineXDir, setWidth: s.setWidth, setHeight: s.setHeight, setThickness: s.setThickness, setOrigin: s.setOrigin, setZOrigin: s.setZOrigin, setMaterial: s.setMaterial })))
-  const len = (mm: number) => fmtLen(mm, units)
-  const corner = origin.replace(/-/g, ' ')
-  return (
-    <div className="flex flex-col">
-      <Section id="stock" title="Stock Dimensions" defaultOpen values={[
-        { label: 'Width', value: len(widthMM) },
-        { label: 'Height', value: len(heightMM) },
-        { label: 'Thickness', value: len(thicknessMM) },
-      ]}>
-        {/* The axis letters are the MACHINE's, as the canvas origin draws them: with +X up
-            the drawing, the stock's width runs along Y. */}
-        <DimInput label={`Width (${drawingAxes(machineXDir).across})`} valueMM={widthMM} units={units} onChange={setWidth} />
-        <DimInput label={`Height (${drawingAxes(machineXDir).up})`} valueMM={heightMM} units={units} onChange={setHeight} />
-        <DimInput label="Thickness (Z)" valueMM={thicknessMM} units={units} onChange={setThickness} />
-      </Section>
-
-      <Section id="origin" title="Work Origin" values={[
-        { label: 'X0 Y0', value: corner.charAt(0).toUpperCase() + corner.slice(1) },
-        { label: 'Z0', value: zOrigin === 'top' ? 'Top' : 'Bottom' },
-      ]}>
-        <p className="text-body text-secondary mb-2">
-          Select the X=0, Y=0 reference point on the stock.
-          {zOrigin === 'bottom'
-            ? ' Z=0 is the bottom of the stock (top surface is at +thickness).'
-            : ' Z=0 is the top surface of the stock (cuts go negative).'}
-        </p>
-        <OriginSelector value={origin} onChange={setOrigin} />
-        <div className="mt-3">
-          <div className="block text-label text-secondary uppercase tracking-wider mb-1">Z Origin</div>
-          <div className="inline-grid grid-cols-2 gap-1 w-full">
-            {([['top', 'Top of stock'], ['bottom', 'Bottom of stock']] as const).map(([val, label]) => {
-              const active = zOrigin === val
-              return (
-                <button
-                  key={val}
-                  onClick={() => setZOrigin(val)}
-                  className={[
-                    'px-2 py-1.5 rounded text-body transition-colors border',
-                    active
-                      ? 'bg-inverse border-tint-select-fg text-on-inverse'
-                      : 'bg-raised border-strong text-secondary hover:bg-hover',
-                  ].join(' ')}
-                >
-                  {label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      </Section>
-
-      {/* One setting, and its dropdown already says everything, so there is nothing to fold. */}
-      <div className="border-b border-default px-3 pt-2 pb-3">
-        <label htmlFor="stock-material" className="block mb-1.5"><SectionTitle title="Material" /></label>
-        <select
-          id="stock-material"
-          title="Used for auto feeds & speeds"
-          value={material}
-          onChange={(e) => setMaterial(e.target.value as Material)}
-          className="w-full bg-raised border border-strong rounded px-2 py-1.5 text-body text-primary focus:border-tint-select-fg focus:outline-none"
-        >
-          {materialGroups().map((g) => (
-            <optgroup key={g.kind} label={KIND_LABELS[g.kind]}>
-              {g.materials.map((m) => (
-                <option key={m} value={m}>
-                  {materialInfo(m).label} (hardness {materialInfo(m).hardness.toFixed(1)})
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        <button type="button" onClick={() => useUIStore.getState().openLibrary('materials')}
-          className="mt-1.5 text-body text-tint-select-fg hover:underline"
-          title="The material library: edit a material's numbers, or add your own">
-          Manage materials…
-        </button>
-      </div>
-
-    </div>
-  )
-}
-
-/** THE JOB — how this project is cut: the height it travels at, whether the feeds are worked
- *  out for it, and how its parts are held (the Hold-down panel, #6). Saved with the project. */
-export function JobSettings() {
-  const {
-    units, safeHeightMM, autoFeedEnabled, doubleSided, tiling, bridges, setSafeHeight, setAutoFeedEnabled,
-  } = useWorkpieceStore(useShallow((s) => ({ units: s.units, safeHeightMM: s.safeHeightMM, autoFeedEnabled: s.autoFeedEnabled, doubleSided: s.doubleSided, tiling: s.tiling, bridges: s.bridges, setSafeHeight: s.setSafeHeight, setAutoFeedEnabled: s.setAutoFeedEnabled })))
-  const tabs = useTabStore((s) => s.tabs)
-  const tabbed = new Set(tabs.map((t) => t.pathId)).size
-  const strips = bridges?.lines.length ?? 0
-  return (
-    <div className="flex flex-col">
-      <div className="border-b border-default px-3 pt-2 pb-3">
-        <DimInput label="Safe Height" valueMM={safeHeightMM} units={units} onChange={setSafeHeight} min={0.1} />
-        <p className="text-body text-secondary mt-1">
-          How high above the stock the cutter travels between cuts.
-        </p>
-      </div>
-
-      <div className="border-b border-default px-3 pt-3 pb-3">
-        <div className="flex items-center gap-2">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={autoFeedEnabled}
-              onChange={(e) => setAutoFeedEnabled(e.target.checked)}
-              className="accent-tint-select-fg"
-            />
-            <span className="text-body text-secondary">
-              Auto Feeds &amp; Speeds
-            </span>
-          </label>
-          <InfoPopover text={AUTO_FEED_HELP} />
-        </div>
-
-        <p className="text-body text-secondary mt-1">
-          {autoFeedEnabled
-            ? 'Feeds, speeds and step-downs are worked out from the material, the tool and your machine profile.'
-            : "Every operation cuts with its tool's own feeds and the step-down you type."}
-        </p>
-      </div>
-
-      <div className="border-b border-default px-3 pt-2 pb-3">
-        <div className="mb-1.5"><SectionTitle title="Hold-down" /></div>
-        <ValueList values={[
-          { label: 'Tabs', value: tabbed > 0 ? `${tabs.length} on ${tabbed} part${tabbed !== 1 ? 's' : ''}` : 'None' },
-          { label: 'Holding strips', value: strips > 0 ? `${strips}` : 'None' },
-        ]} />
-        <div className="mt-2 flex gap-3">
-          <button type="button" onClick={() => openHoldDown('tabs')} className={linkCls}>Tabs…</button>
-          <button type="button" onClick={() => openHoldDown('bridges')} className={linkCls}>Holding strips…</button>
-        </div>
-        {/* Every part a cut sets free, and what holds it: the one that comes loose is the line that matters. */}
-        <HoldStatusList />
-      </div>
-
-      {/* How the job is laid out on the machine (the tool list's Job group). */}
-      <div className="border-b border-default px-3 pt-2 pb-3">
-        <div className="mb-1.5"><SectionTitle title="Double-sided and tiling" /></div>
-        <ValueList values={[
-          { label: 'Double-sided', value: doubleSided ? 'On' : 'Off' },
-          { label: 'Tiling', value: tiling ? 'On' : 'Off' },
-        ]} />
-        <div className="mt-2 flex gap-3">
-          <button type="button" onClick={() => openForm('doublesided')} className={linkCls}>Double-sided…</button>
-          <button type="button" onClick={() => openForm('tiling')} className={linkCls}>Tiling…</button>
-        </div>
-      </div>
-    </div>
   )
 }
 
