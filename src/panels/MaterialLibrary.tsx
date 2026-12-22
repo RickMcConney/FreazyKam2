@@ -1,15 +1,18 @@
 // THE MATERIAL LIBRARY: the Tool library sheet's Materials tab.
 //
 // Every material stock can be cut from, with the numbers Auto Feeds works from: how hard
-// it is (the step-down), the chip a 6 mm end mill should take in it, and how fast its
+// it is to cut (the cutting resistance: the step-down), the chip a 6 mm end mill should take in it, and how fast its
 // edge may run before it melts or burns. The built-ins can be edited — Restore default
 // puts one back — and the user can add their own, blank or as a copy of another.
 
 import { useMemo, useState } from 'react'
-import { Check, CopyPlus, Layers, ListRestart, Plus, RotateCcw, Search, Trash2, User } from 'lucide-react'
+import { Check, CopyPlus, Import, Layers, ListRestart, Plus, RotateCcw, Search, Share, Trash2, User } from 'lucide-react'
 import { NumericInput } from '../components/NumericInput'
 import { NUMERIC_HINT } from '../components/parseNumeric'
 import ConfirmSettingsDialog from '../components/ConfirmSettingsDialog'
+import ImportPreviewDialog from '../components/ImportPreviewDialog'
+import { exportMaterials, pickSectionFile } from '../io/settingsFile'
+import type { SettingsFile } from '../io/settingsMerge'
 import { useUIStore } from '../store/uiStore'
 import { useToolStore } from '../store/toolStore'
 import { useWorkpieceStore, BUILTIN_MATERIALS, MATERIAL_INFO, isBuiltinMaterial, feedFromMM, feedUnit as feedUnitOf, type BuiltinMaterial, type Material, type MaterialKind } from '../store/workpieceStore'
@@ -33,6 +36,7 @@ export default function MaterialLibrarySheet({ onClose }: { onClose: () => void 
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<Material | null>(stock)
   const [restoring, setRestoring] = useState(false)
+  const [importing, setImporting] = useState<SettingsFile | null>(null)
   const q = query.trim().toLowerCase()
 
   const rows = useMemo(() => {
@@ -65,6 +69,10 @@ export default function MaterialLibrarySheet({ onClose }: { onClose: () => void 
           onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery('') } }}
           className="min-w-0 flex-1 bg-transparent text-body text-primary placeholder:text-tertiary focus:outline-none" />
       </label>
+      <Button icon={<Import size={15} />} onClick={async () => { const f = await pickSectionFile('materials'); if (f) setImporting(f) }}
+        title="Import materials from a .fkset file — added beside yours, never over them">
+        Import
+      </Button>
       <Button icon={<Plus size={15} />} onClick={add}
         title={selected ? `Add a material of your own, starting as a copy of ${materialInfo(selected, lib).label}` : 'Add a material of your own'}>
         New material
@@ -75,6 +83,7 @@ export default function MaterialLibrarySheet({ onClose }: { onClose: () => void 
   return (
     <Sheet open onClose={onClose} title="Library" tabs={<LibraryTabs />} width={1200} actions={actions}
       subtitle="Materials · kept in this browser; a project carries the one it cuts">
+      {importing && <ImportPreviewDialog file={importing} sectionKey="materials" onClose={() => setImporting(null)} />}
       {restoring && (
         <ConfirmSettingsDialog title="Restore the built-in materials?" confirmLabel="Restore"
           intro="The built-in materials go back to the numbers FreazyKam ships with. Your own materials are not touched."
@@ -99,7 +108,13 @@ export default function MaterialLibrarySheet({ onClose }: { onClose: () => void 
             onClick={() => { setFilter('mine'); setQuery('') }} title="The materials you added" />
         </div>
         <div className="flex-1" />
-        <div className="p-3">
+        <div className="p-3 space-y-1">
+          <button className={sideBtn} disabled={!lib.custom.length && !edited.length} onClick={exportMaterials}
+            title={lib.custom.length || edited.length
+              ? 'Export your own materials and your edits to the built-ins to a .fkset file, to share or keep'
+              : 'Nothing to export: add a material, or edit a built-in, first'}>
+            <Share size={15} className="text-icon" /> Export materials
+          </button>
           <button className={sideBtn} disabled={!edited.length} onClick={() => setRestoring(true)}
             title={edited.length ? `Put the ${edited.length} edited built-in material${edited.length === 1 ? '' : 's'} back as they ship — shows which first` : 'No built-in material has been edited'}>
             <ListRestart size={15} className="text-icon" /> Restore defaults
@@ -121,7 +136,7 @@ export default function MaterialLibrarySheet({ onClose }: { onClose: () => void 
                   <th className={th} style={{ width: 36 }} />
                   <th className={th}>Name</th>
                   <th className={th} style={{ width: 84 }}>Kind</th>
-                  <th className={th} style={{ width: 84 }} title="Relative machining hardness: MDF 0.8, oak 1.4, aluminium 2.5">Hardness</th>
+                  <th className={th} style={{ width: 104 }} title="Cutting resistance: how hard the material is to cut, relative to MDF at 0.8 (oak 1.4, aluminium 2.5). Set from cutting experience, not from a hardness test.">Resistance</th>
                   <th className={th} style={{ width: 96 }} title={`Chip load for a 6 mm end mill, ${units} per tooth`}>Chip load</th>
                   <th className={th} style={{ width: 96 }} title="Cutting-speed ceiling">{units === 'in' ? 'Max SFM' : 'Max m/min'}</th>
                 </tr>
@@ -209,7 +224,7 @@ function MaterialDetail({ id, onCopied, onDeleted }: { id: Material; onCopied: (
       </Labeled>
 
       <div className="grid grid-cols-2 gap-3">
-        <Labeled label="Hardness" title="Relative machining hardness: MDF 0.8, oak 1.4, aluminium 2.5. Sets the step-down — harder, shallower passes.">
+        <Labeled label="Cutting resistance" title="Cutting resistance: how hard the material is to cut, relative to MDF at 0.8 (oak 1.4, aluminium 2.5). Set from cutting experience, not from a hardness test. Sets the step-down — higher, shallower passes — and above 1 it lowers the feed too.">
           <NumericInput value={info.hardness} min={0.1} max={10} step={0.05} onChange={(hardness) => up({ hardness })} className={fieldCls} title={NUMERIC_HINT} />
         </Labeled>
         <Labeled label="Chip load (6 mm)" title="The chip per tooth a maker's chart gives for a 6 mm carbide end mill. Auto Feeds scales it for other sizes and tool types.">

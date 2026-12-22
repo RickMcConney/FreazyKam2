@@ -1,10 +1,13 @@
 # Materials and machine rigidity
 
-## Material hardness
+## Cutting resistance
 
-Higher = harder = gentler feeds.
+How hard a material is to cut, relative to MDF at 0.8. Higher means shallower passes and
+gentler feeds. It is not a hardness test such as Janka: the numbers come from cutting
+experience — the woods and plastics in steps of about 0.1 — so if a material cuts badly you can move it a step up
+or down in **Workshop → Materials**.
 
-| Material | Hardness |
+| Material | Cutting resistance |
 |---|---|
 | Cedar | 0.5 |
 | Pine | 0.6 |
@@ -34,6 +37,18 @@ the Machine screen, and in the 3D view, where the texture's grain is tinted to i
 A project opened in a browser that does not have its material brings the texture and
 colour along. Where the browser has the same material, cut with the same numbers, it shows
 it the way its own library does.
+
+## Sharing materials
+
+In **Workshop → Materials**, **Export materials** saves your own materials and your edits
+to the built-ins as a `.fkset` file. A built-in as it ships is in every FreazyKam, so it is
+left out. **Import** reads the materials from a `.fkset` and shows what it would change
+first:
+
+- a material you don't have is added;
+- a built-in you have not edited takes the file's numbers (**Restore default** puts it back);
+- a material that differs from one of yours comes in beside it as a copy, so yours is never overwritten;
+- a material you already have, with the same numbers, is skipped.
 
 ## Machine Rigidity
 

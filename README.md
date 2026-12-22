@@ -147,7 +147,7 @@ Depths are always measured *from* the start surface, and the tool-reach and past
 
 ### Feeds, Speeds & Step-Down
 - **Auto feed & speeds** — cutting feed, plunge feed, spindle RPM, and step-down computed automatically from material, tool geometry, and machine rigidity
-- **Material library** — each material carries a hardness factor that drives the chip-load target
+- **Material library** — each material carries a cutting resistance (relative to MDF at 0.8) that sets the step-down, and a chip load
 - **Machine rigidity** (1–5) — scales the feed and depth of cut for your machine, from light hobby gantry to rigid industrial
 - **Smart spindle RPM** — when the machine can't feed fast enough to hold the target chip load, the spindle is slowed instead of overloading the tool (with a warning emitted in the G-code if you have no spindle control)
 - **Whole-division step-down** — depth of cut is snapped to an even division of the total cut depth, capped by tool diameter

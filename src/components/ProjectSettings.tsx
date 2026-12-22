@@ -282,7 +282,7 @@ function ZeroPicture() {
 const KIND_LABELS = { wood: 'Wood', plastic: 'Plastic', metal: 'Metal' } as const
 
 /** Every material in the library as a tile, by kind, softest first: its colour, its name
- *  and the hardness Auto Feeds works from. The list does not set the card's height: the Job
+ *  and the cutting resistance Auto Feeds works from. The list does not set the card's height: the Job
  *  card beside it does, and a long library scrolls inside, the chosen one brought into view. */
 function MaterialPicker() {
   const lib = useMaterialLibrary()
@@ -314,14 +314,14 @@ function MaterialTile({ m, on, onPick }: { m: Material; on: boolean; onPick: () 
   const c = materialColors(m).light
   return (
     <button type="button" role="radio" aria-checked={on} onClick={onPick}
-      title={`${info.label}: hardness ${info.hardness.toFixed(1)}, used for Auto Feeds & Speeds`}
+      title={`${info.label}: cutting resistance ${info.hardness.toFixed(1)}, used for Auto Feeds & Speeds`}
       className={cx('flex items-center gap-2 h-11 px-2 rounded-md border text-left min-w-0 transition-colors',
         on ? 'border-tint-select-fg bg-tint-select-bg' : 'border-subtle bg-panel hover:bg-hover')}>
       <span className="w-6 h-6 rounded flex-shrink-0 border border-black/20"
         style={{ background: `linear-gradient(${c}, color-mix(in srgb, ${c} 78%, black))` }} />
       <span className="flex flex-col min-w-0">
         <span className={cx('text-label truncate', on ? 'text-primary font-semibold' : 'text-primary')}>{info.label}</span>
-        <span className="text-[11px] leading-tight text-tertiary">hardness {info.hardness.toFixed(1)}</span>
+        <span className="text-[11px] leading-tight text-tertiary">resistance {info.hardness.toFixed(1)}</span>
       </span>
     </button>
   )

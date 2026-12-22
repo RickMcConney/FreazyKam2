@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MATERIAL_INFO } from './workpieceStore'
-import { adoptProjectMaterial, materialColors, materialExists, materialGroups, materialInfo, materialLook, normalizeMaterialInfo, planMaterialMerge, useMaterialStore } from './materialStore'
+import { adoptProjectMaterial, materialColors, materialExists, materialGroups, materialInfo, materialLook, materialLibrarySection, normalizeMaterialInfo, planMaterialMerge, useMaterialStore } from './materialStore'
 import { MATERIAL_COLORS } from '../colors'
 
 beforeEach(() => useMaterialStore.setState({ overrides: {}, custom: [] }))
@@ -118,7 +118,25 @@ describe('planMaterialMerge', () => {
     expect(plan.overrides.mdf!.hardness).toBe(1)
     expect(plan.overrides.pine!.chipLoadMM).toBe(0.2)
     expect(plan.added).toEqual(['Pine', 'Cork'])
+    // Pine is a built-in the user has as shipped: it is edited, not new to them.
+    expect(plan.edited).toEqual(['Pine'])
     expect(plan.copied).toEqual(['MDF'])
     expect(plan.same).toBe(1)
+  })
+
+  it('takes back what the library exported: a re-import adds nothing', () => {
+    const s = useMaterialStore.getState()
+    s.updateMaterial('oak', { hardness: 1.6 })
+    const id = s.addMaterial('pine')
+    const exported = JSON.parse(JSON.stringify(materialLibrarySection()))
+    const again = planMaterialMerge(exported)
+    expect(again.added.length + again.copied.length).toBe(0)
+    expect(again.same).toBe(2)
+    // In an empty library the same file brings both back, under the same id.
+    useMaterialStore.setState({ overrides: {}, custom: [] })
+    const fresh = planMaterialMerge(exported)
+    expect(fresh.overrides.oak!.hardness).toBe(1.6)
+    expect(fresh.custom.map((m) => m.id)).toEqual([id])
+    expect(fresh.edited).toEqual(['Oak'])
   })
 })

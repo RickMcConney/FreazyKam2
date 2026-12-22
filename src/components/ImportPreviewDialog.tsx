@@ -1,21 +1,27 @@
 import { useEffect, useMemo } from 'react'
 import { useUIStore } from '../store/uiStore'
-import { applySettings, planMerge, planSummary } from '../io/settingsFile'
+import { applySettings, libraryPlan, planSummary, type LibrarySection } from '../io/settingsFile'
 import type { SettingsFile } from '../io/settingsMerge'
 
-// The check before a tool set or post-processors come in from their own tab: what the
+// The check before a tool set, post-processors or materials come in from their own tab: what the
 // import WOULD add, worked out by the same merge it then runs, with OK and Cancel. A
 // re-import that would add nothing says so and offers only Close — the "two of each
 // tool" surprise is exactly what this is here to catch before it lands.
+const NOUN: Record<LibrarySection, string> = { tools: 'tool', postProcessors: 'post-processor', materials: 'material' }
+
 export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
   file: SettingsFile
-  sectionKey: 'tools' | 'postProcessors'
+  sectionKey: LibrarySection
   onClose: () => void
 }) {
-  const plan = useMemo(() => planMerge(file, sectionKey), [file, sectionKey])
-  const noun = sectionKey === 'tools' ? 'tool' : 'post-processor'
+  const plan = useMemo(() => libraryPlan(file, sectionKey), [file, sectionKey])
+  const noun = NOUN[sectionKey]
   const plural = (n: number) => `${n} ${noun}${n === 1 ? '' : 's'}`
   const adds = plan.added.length + plan.copied.length
+  // Materials only: built-ins the file edits are not new to the user, so they are listed apart.
+  const edited = 'edited' in plan ? plan.edited : []
+  const left = [...edited]
+  const fresh = plan.added.filter((n) => { const i = left.indexOf(n); if (i < 0) return true; left.splice(i, 1); return false })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -48,9 +54,13 @@ export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
         </div>
 
         <div className="px-5 py-4 text-body text-secondary">
-          {plan.added.length > 0 && (<>
-            <p>About to add <span className="font-medium text-primary">{plural(plan.added.length)}</span> you don't have:</p>
-            {list(plan.added)}
+          {fresh.length > 0 && (<>
+            <p>About to add <span className="font-medium text-primary">{plural(fresh.length)}</span> you don't have:</p>
+            {list(fresh)}
+          </>)}
+          {edited.length > 0 && (<>
+            <p>New numbers for <span className="font-medium text-primary">{plural(edited.length)}</span> FreazyKam comes with, which you have not edited — Restore default puts {edited.length === 1 ? 'it' : 'them'} back:</p>
+            {list(edited)}
           </>)}
           {plan.copied.length > 0 && (<>
             <p><span className="font-medium text-primary">{plural(plan.copied.length)}</span> share a name with one of yours but differ, so {plan.copied.length === 1 ? 'it comes' : 'they come'} in beside {plan.copied.length === 1 ? 'it' : 'them'} as a copy — yours {plan.copied.length === 1 ? 'is' : 'are'} not changed:</p>

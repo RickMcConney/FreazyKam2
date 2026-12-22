@@ -95,16 +95,23 @@ sends you comes out right on your machine.
 
 ### Material
 
-The material is not decoration. Each has a **hardness factor** that drives the automatic
-feeds and speeds:
+The material is not decoration. Each has a **cutting resistance** — how hard it is to cut,
+relative to MDF at 0.8 — that drives the automatic feeds and speeds. It is set from cutting
+experience, not from a hardness test such as Janka:
 
-| Softer ← | | | | → Harder |
+| Easier to cut ← | | | | → Harder to cut |
 |---|---|---|---|---|
 | Cedar 0.5 · Pine 0.6 | HDPE 0.7 · MDF 0.8 · Plywood 0.9 | Walnut 1.1 · Cherry 1.2 | Maple 1.3 · Oak 1.4 | Aluminum 2.5 · Brass 2.8 |
 
 Aluminium and brass additionally carry a **maximum surface speed**, because the failure
 mode in metal is not a broken cutter but a bit that overheats and welds swarf to its own
 edge. If your spindle cannot run slow enough to respect it, the export review says so.
+
+Add your own materials, or change the numbers of a built-in one, in **Workshop →
+Materials**. **Export materials** there saves your own and your edited ones as a `.fkset`
+file, to share or keep; **Import** brings them in from one. An import is always *added*
+beside yours — a material that differs from one of yours comes in as a copy — and the
+dialog lists what changes before anything does.
 
 ---
 

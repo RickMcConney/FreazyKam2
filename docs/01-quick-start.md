@@ -112,7 +112,7 @@ the default and is what most hobby machines are jogged to. Leave **Z Origin** on
 you zero the bit on the workpiece with a touch plate or a piece of paper.
 
 Under **Material**, choose the wood you are actually cutting. It is not cosmetic: the
-material's hardness feeds the automatic feeds and speeds, and it drives the chip-load
+material's cutting resistance feeds the automatic feeds and speeds, and it drives the chip-load
 warnings later.
 
 Close the panel with the **×**.

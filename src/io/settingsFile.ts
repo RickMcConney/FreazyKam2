@@ -73,22 +73,36 @@ export function exportSettings() {
   useUIStore.getState().showStatus('Settings exported — the file is in your downloads.', 'info')
 }
 
+/** The material library as a file to share or keep: the user's own materials and their
+ *  edits to the built-ins. A built-in as it ships is in every FreazyKam, so it is left out. */
+export function exportMaterials() {
+  const lib = materialLibrarySection()
+  const n = lib.custom.length + Object.keys(lib.overrides).length
+  if (!n) { useUIStore.getState().showStatus('No materials to export — add one, or edit a built-in, first.', 'warn'); return }
+  const day = new Date().toISOString().slice(0, 10)
+  downloadText(fileOf({ materials: lib }), `freazykam-materials-${day}${SETTINGS_EXT}`, 'application/json')
+  useUIStore.getState().showStatus(`Exported ${n} material${n === 1 ? '' : 's'} — the file is in your downloads.`, 'info')
+}
+
 /** One post-processor alone, for sharing: a settings file with just that section. */
 export function exportPostProcessor(profile: PostProcessorProfile) {
   downloadText(fileOf({ postProcessors: { profiles: [profile] } }), `${sanitizeFileName(profile.name, 'post-processor')}${SETTINGS_EXT}`, 'application/json')
   useUIStore.getState().showStatus(`Exported "${profile.name}" — the file is in your downloads.`, 'info')
 }
 
+const SECTION_NOUN = { tools: 'tools', postProcessors: 'post-processors', materials: 'materials' } as const
+export type LibrarySection = keyof typeof SECTION_NOUN
+
 /**
- * Pick a file for ONE section's own tab — the tool library's or the post-processors'.
+ * Pick a file for ONE section's own tab — the tool library's, the post-processors' or the materials'.
  * Null (after saying why) when it has none of that section; a file with other sections
  * in it gives only this one up from there, the rest being the machine profile's business.
  */
-export async function pickSectionFile(key: 'tools' | 'postProcessors'): Promise<SettingsFile | null> {
+export async function pickSectionFile(key: LibrarySection): Promise<SettingsFile | null> {
   const file = await pickSettingsFile()
   if (!file) return null
   if (!file.sections[key]) {
-    useUIStore.getState().showStatus(`That settings file has no ${key === 'tools' ? 'tools' : 'post-processors'} in it — import it from Machine profile → Settings File to bring in the rest.`, 'warn')
+    useUIStore.getState().showStatus(`That settings file has no ${SECTION_NOUN[key]} in it — import it from Machine profile → Settings File to bring in the rest.`, 'warn')
     return null
   }
   return file
@@ -174,7 +188,8 @@ export function planSummary(r: { added: string[]; copied: string[]; same: number
   ].filter(Boolean).join(', ') || 'nothing in it'
 }
 
-function libraryPlan(file: SettingsFile, key: 'tools' | 'postProcessors' | 'materials' | 'spindles') {
+/** What importing one library section WOULD do, changing nothing. */
+export function libraryPlan(file: SettingsFile, key: 'tools' | 'postProcessors' | 'materials' | 'spindles') {
   return key === 'materials' ? planMaterialMerge(file.sections.materials)
     : key === 'spindles' ? planSpindleMerge(file.sections.spindles)
       : planMerge(file, key)
