@@ -367,7 +367,6 @@ export function MachineSettings({ columns = false }: { columns?: boolean }) {
         { label: 'Width', value: len(tableLimitWidthMM) },
         { label: 'Height', value: len(tableLimitHeightMM) },
         { label: 'Z Travel', value: len(tableLimitDepthMM) },
-        { label: 'Machine Axes', value: X_DIR_LABELS[machineXDir], wide: true },
       ]}>
         <p className="text-body text-secondary mb-2">
           Maximum travel, checked before export.
@@ -390,7 +389,23 @@ export function MachineSettings({ columns = false }: { columns?: boolean }) {
           units={units}
           onChange={setTableLimitDepth}
         />
-        <div className="flex items-center gap-2 mt-2">
+      </Section>
+
+    </>
+  )
+  const moves = (
+    <>
+      <Section id="motion" defaultOpen={columns} title="Machine Motion" values={[
+        { label: 'Machine Axes', value: X_DIR_LABELS[machineXDir], wide: true },
+        { label: 'Max Feed', value: feed(maxFeedMmMin) },
+        { label: 'Accel XY', value: accel(accelXYMmS2) },
+        { label: 'Rapid', value: feed(rapidRateMmMin({ rapidRateXYMmMin, maxFeedMmMin })) },
+        { label: 'Accel Z', value: accel(accelZMmS2) },
+        { label: 'Z Max', value: feed(maxRateZMmMin) },
+        { label: 'Junction', value: units === 'in' ? `${fromMM(junctionDeviationMM, 'in').toFixed(4)}"` : `${junctionDeviationMM.toFixed(3)} mm` },
+      ]}>
+        {/* First on this side: under the limits, a router's dial table pushed it off the sheet. */}
+        <div className="flex items-center gap-2 mb-3">
           <span className="text-tertiary text-body w-24 shrink-0">Machine Axes</span>
           <MachineAxes dir={machineXDir} />
           <div className="flex flex-col gap-1 min-w-0">
@@ -425,20 +440,6 @@ export function MachineSettings({ columns = false }: { columns?: boolean }) {
           </div>
           <InfoPopover text={X_DIR_HELP} />
         </div>
-      </Section>
-
-    </>
-  )
-  const moves = (
-    <>
-      <Section id="motion" defaultOpen={columns} title="Machine Motion" values={[
-        { label: 'Max Feed', value: feed(maxFeedMmMin) },
-        { label: 'Accel XY', value: accel(accelXYMmS2) },
-        { label: 'Rapid', value: feed(rapidRateMmMin({ rapidRateXYMmMin, maxFeedMmMin })) },
-        { label: 'Accel Z', value: accel(accelZMmS2) },
-        { label: 'Z Max', value: feed(maxRateZMmMin) },
-        { label: 'Junction', value: units === 'in' ? `${fromMM(junctionDeviationMM, 'in').toFixed(4)}"` : `${junctionDeviationMM.toFixed(3)} mm` },
-      ]}>
         <div className="flex items-center gap-2 mb-2">
           <p className="text-body text-secondary">
             From your controller's config — how fast it really moves.
