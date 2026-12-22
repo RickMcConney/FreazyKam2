@@ -226,15 +226,17 @@ export default function ToolRail() {
       {...(r.help ? helpAttr(r.help) : {})}
       className={cx('flex items-center flex-shrink-0 rounded-md transition-colors',
         collapsed ? 'h-7 w-9 justify-center'
-          : tiles ? 'h-[68px] min-w-0 flex-col justify-center gap-1 px-0.5 py-1.5'
+          : tiles ? 'h-[64px] min-w-0 flex-col justify-start gap-1 px-0.5 pt-2.5'
           : 'h-7 w-full min-w-0 gap-2.5 px-2 text-left',
         r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover',
         r.dimmed && !r.active && 'opacity-50')}>
       {icon(r)}
-      {/* A tile's name may take two lines (Smooth curve, Photo V-Carve), and every tile is
-          tall enough for two, so all tiles are one size whatever their names. The tile keeps
-          2 px at its sides, so the longest one-word name (Escapement) fits on its line. */}
-      {!collapsed && <span className={tiles ? 'w-full text-center text-label line-clamp-2' : 'truncate text-body'}>{r.name}</span>}
+      {/* A tile's name may take two lines (Smooth curve, Photo V-Carve), set close, and every
+          tile is tall enough for two, so all tiles are one size whatever their names. The icon
+          sits at a fixed height from the top, the name hanging under it, so the icons of a row
+          line up. The tile keeps 2 px at its sides, so the longest one-word name (Escapement)
+          fits on its line. */}
+      {!collapsed && <span className={tiles ? 'w-full text-center text-label leading-[14px] line-clamp-2' : 'truncate text-body'}>{r.name}</span>}
     </button>
   )
   // The rows of a block: a column, or tiles three across.
