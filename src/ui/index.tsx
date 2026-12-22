@@ -247,6 +247,11 @@ export type MenuItem =
       dimmed?: boolean }
   | { kind: 'separator' }
   | { kind: 'label'; label: ReactNode }
+  /** A row of icon buttons for actions that go together (cut, copy, paste; flip, rotate):
+   *  one line in place of several. Each says what it does on hover. */
+  | { kind: 'icons'; items: MenuIconAction[] }
+
+export type MenuIconAction = { label: string; icon: ReactNode; shortcut?: string; onSelect: () => void; disabled?: boolean }
 
 /** A button that opens a list of actions under it — or above it, when there is not room
  *  below (the selection bar sits on the canvas's bottom edge). */
@@ -307,6 +312,18 @@ const MenuList = forwardRef<HTMLDivElement, { items: MenuItem[]; style: CSSPrope
         {items.map((it, i) => {
           if (it.kind === 'separator') return <div key={i} className="my-1 h-px bg-subtle" />
           if (it.kind === 'label') return <div key={i} className="px-3 pt-2 pb-1 text-section uppercase text-tertiary truncate max-w-[280px]">{it.label}</div>
+          if (it.kind === 'icons') return (
+            <div key={i} role="group" className="flex items-center gap-0.5 px-1.5 py-0.5">
+              {it.items.map((a) => (
+                <button key={a.label} type="button" role="menuitem" aria-label={a.label} disabled={a.disabled}
+                  title={a.shortcut ? `${a.label} (${a.shortcut})` : a.label}
+                  onClick={() => { onDone(); a.onSelect() }}
+                  className="flex-1 h-8 flex items-center justify-center rounded-md text-icon hover:bg-hover hover:text-icon-strong disabled:opacity-40">
+                  {a.icon}
+                </button>
+              ))}
+            </div>
+          )
           const toggle = it.checked !== undefined
           return (
             <button key={i} type="button" role={toggle ? 'menuitemcheckbox' : 'menuitem'} aria-checked={toggle ? it.checked : undefined}

@@ -71,19 +71,26 @@ export function selectionItems(extra: MenuItem[] = []): MenuItem[] {
     ...(one && !one.imageSrc ? [compound
       ? { label: 'Split into parts', icon: <PencilLine size={14} />, title: 'This path is several outlines: make each its own path', onSelect: () => ps.splitPath(one.id, splitCompoundPath(one.d)) }
       : { label: 'Edit points', icon: <PencilLine size={14} />, title: 'Move, add and remove its points (double-click does it too)', onSelect: () => { ui.setActiveTool('select'); ui.setNodeEditPathId(one.id) } }] : []),
+    // The clipboard and the turns as one row of icons each, so the menu stays short; each
+    // names itself (and its key) on hover.
     { kind: 'separator' },
-    { label: 'Cut', icon: <Scissors size={14} />, shortcut: mod('X'), onSelect: () => clip('cut') },
-    { label: 'Copy', icon: <Copy size={14} />, shortcut: mod('C'), onSelect: () => clip('copy') },
-    { label: 'Paste', icon: <ClipboardPaste size={14} />, shortcut: mod('V'), onSelect: () => void paste() },
-    { label: 'Duplicate', icon: <CopyPlus size={14} />, shortcut: shortcutLabel('duplicate'), title: 'Copies follow the mouse: click to place each, Esc to finish', onSelect: () => ui.toggleStamp(ps.selectedIds) },
+    { kind: 'icons', items: [
+      { label: 'Cut', icon: <Scissors size={16} />, shortcut: mod('X'), onSelect: () => clip('cut') },
+      { label: 'Copy', icon: <Copy size={16} />, shortcut: mod('C'), onSelect: () => clip('copy') },
+      { label: 'Paste', icon: <ClipboardPaste size={16} />, shortcut: mod('V'), onSelect: () => void paste() },
+      // Copies follow the mouse: click to place each, Esc to finish.
+      { label: 'Duplicate', icon: <CopyPlus size={16} />, shortcut: shortcutLabel('duplicate'), onSelect: () => ui.toggleStamp(ps.selectedIds) },
+    ] },
+    { kind: 'icons', items: [
+      { label: 'Flip horizontally', icon: <FlipHorizontal2 size={16} />, onSelect: () => transformSelection({ kind: 'mirror', axis: 'x' }) },
+      { label: 'Flip vertically', icon: <FlipVertical2 size={16} />, onSelect: () => transformSelection({ kind: 'mirror', axis: 'y' }) },
+      { label: 'Rotate 90° left', icon: <RotateCcw size={16} />, onSelect: () => transformSelection({ kind: 'rotate', angle: 90 }) },
+      { label: 'Rotate 90° right', icon: <RotateCw size={16} />, onSelect: () => transformSelection({ kind: 'rotate', angle: -90 }) },
+    ] },
     { kind: 'separator' },
-    { label: 'Flip horizontally', icon: <FlipHorizontal2 size={14} />, onSelect: () => transformSelection({ kind: 'mirror', axis: 'x' }) },
-    { label: 'Flip vertically', icon: <FlipVertical2 size={14} />, onSelect: () => transformSelection({ kind: 'mirror', axis: 'y' }) },
-    { label: 'Rotate 90° left', icon: <RotateCcw size={14} />, onSelect: () => transformSelection({ kind: 'rotate', angle: 90 }) },
-    { label: 'Rotate 90° right', icon: <RotateCw size={14} />, onSelect: () => transformSelection({ kind: 'rotate', angle: -90 }) },
-    { kind: 'separator' },
-    { label: 'Group', icon: <Group size={14} />, shortcut: shortcutLabel('group'), disabled: n < 2, onSelect: () => ps.groupSelected() },
-    { label: 'Ungroup', icon: <Ungroup size={14} />, shortcut: shortcutLabel('ungroup'), disabled: !grouped, onSelect: () => ps.ungroupSelected() },
+    // Group and Ungroup only where they apply, rather than two faded lines.
+    ...(n >= 2 ? [{ label: 'Group', icon: <Group size={14} />, shortcut: shortcutLabel('group'), onSelect: () => ps.groupSelected() }] : []),
+    ...(grouped ? [{ label: 'Ungroup', icon: <Ungroup size={14} />, shortcut: shortcutLabel('ungroup'), onSelect: () => ps.ungroupSelected() }] : []),
     { label: allVisible ? 'Hide' : 'Show', icon: allVisible ? <EyeOff size={14} /> : <Eye size={14} />, title: allVisible ? 'Hide on the canvas (the path is kept)' : 'Show on the canvas again', onSelect: () => ps.setPathsVisible(sel.map((p) => p.id), !allVisible) },
     { kind: 'separator' },
     { label: 'Delete', icon: <Trash2 size={14} />, shortcut: '⌫', danger: true, onSelect: () => ps.deleteSelected() },
