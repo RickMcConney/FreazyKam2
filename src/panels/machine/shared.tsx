@@ -5,7 +5,7 @@ import { LengthField } from '../../components/LengthField'
 import { NumericInput } from '../../components/NumericInput'
 import { NUMERIC_HINT } from '../../components/parseNumeric'
 import { ICON } from '../../theme'
-import { AlertCircle, AlertTriangle, Loader2, RotateCcw, Square } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Loader2, Pencil, RotateCcw, Square } from 'lucide-react'
 import { OP_ICONS, PATH_TOOL_ICONS } from '../../icons/registry'
 import { opColor } from '../../colors'
 import OpReadouts from '../../design/OpReadouts'
@@ -20,7 +20,7 @@ import { SectionTitle, useOpenSection, ValueList, type SectionValue } from '../s
 export type { SectionValue }
 import { useWorkpieceStore, fmtLen, lenValue } from '../../store/workpieceStore'
 import { useGenProgressStore } from '../../store/genProgressStore'
-import { useToolpathStore } from '../../store/toolpathStore'
+import { useToolpathStore, batchOf } from '../../store/toolpathStore'
 import { effectiveStepDownMM } from '../../cam/feeds'
 import { resolveStartZ, listFlatFloorOps, type StartFrom, type StartZ } from '../../cam/startHeight'
 import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
@@ -66,10 +66,43 @@ export function useSessionOps() {
   }
 }
 
+/** An operation's name in its form's head, renamed in place, as in the Program list (the name
+ *  is what the G-code and the controller's display call it). Until it is given a name of its
+ *  own the head shows the kind, as the automatic name repeats what the subtitle says. One
+ *  recorded step, nothing regenerated; a blank or unchanged name changes nothing. A form
+ *  over a batch (one Generate over several paths) edits several ops, each named for its own
+ *  path: no one name fits them, and they are renamed one by one in the Program list. */
+function OpName({ opId, kind }: { opId: string; kind: string }) {
+  const op = useToolpathStore((s) => s.operations.find((o) => o.id === opId))
+  const alone = useToolpathStore((s) => (op ? batchOf(op, s.operations).length === 1 : false))
+  const [draft, setDraft] = useState<string | null>(null)
+  if (!op || !alone) return <>{kind}</>
+  const commit = () => {
+    const name = draft?.trim()
+    setDraft(null)
+    if (name && name !== op.name) useToolpathStore.getState().updateOperation(op.id, { name, nameIsCustom: true })
+  }
+  if (draft !== null) return (
+    <input autoFocus value={draft} aria-label="Toolpath name"
+      onChange={(e) => setDraft(e.target.value)} onFocus={(e) => e.target.select()} onBlur={commit}
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') commit(); else if (e.key === 'Escape') setDraft(null) }}
+      className="w-full h-7 -ml-1.5 px-1.5 rounded-md bg-raised border border-strong text-title text-primary focus:outline-none" />
+  )
+  return (
+    <button type="button" onClick={() => setDraft(op.name)}
+      title={`Rename "${op.name}": the name the G-code and the machine's display show for this toolpath`}
+      className="group max-w-full flex items-center gap-1.5 -ml-1.5 px-1.5 rounded-md hover:bg-hover text-left">
+      <span className="truncate">{op.nameIsCustom ? op.name : kind}</span>
+      <Pencil size={12} className="text-icon opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+    </button>
+  )
+}
+
 /** The head of a form in the inspector: its kind as a tile, its name, what it works on. */
 function FormHeader({ title, onClose }: { title: string; onClose: () => void }) {
   const form = useUIStore((s) => s.openFormId) ?? ''
-  const editing = useUIStore((s) => s.editOpId !== null)
+  const editOpId = useUIStore((s) => s.editOpId)
+  const editing = editOpId !== null
   const selected = usePathsStore((s) => s.selectedIds.length)
   const first = usePathsStore((s) => (s.selectedIds.length === 1 ? s.paths.find((p) => p.id === s.selectedIds[0]) : undefined))
   const isOp = form in OP_ICONS && !(form in PATH_TOOL_ICONS)
@@ -94,7 +127,7 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
     else openGroupMenuAtSelection(origin)
   } : undefined
   return (
-    <PanelHeader title={name} subtitle={subtitle} onBack={back}
+    <PanelHeader title={editOpId && isOp ? <OpName opId={editOpId} kind={name} /> : name} subtitle={subtitle} onBack={back}
       backLabel={origin === 'pathtools' ? 'Back to Modify' : origin === 'holddown' ? 'Back to Hold-down' : 'Back to Add toolpath'}
       lead={
         <span className="w-8 h-8 rounded-[7px] flex items-center justify-center flex-shrink-0 bg-raised"

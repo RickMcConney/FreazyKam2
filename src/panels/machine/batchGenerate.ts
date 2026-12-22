@@ -191,7 +191,11 @@ export interface SingleGenerate {
  * through `runBatchGenerate` like the path forms, and `useSingleGenerate` is the hook.
  */
 export function singleGenerateArgs(a: SingleGenerate, session: BatchSession): Omit<BatchGenerateArgs, 'type' | 'onError'> {
-  const rename = a.editOp && !a.editOp.nameIsCustom ? { name: a.name } : {}
+  // The automatic name follows the settings, never over one the user typed. Asked of the live
+  // op, not the copy the form opened with: it may have been renamed since, in the form's head
+  // or in the Program list.
+  const live = a.editOp && useToolpathStore.getState().operations.find((o) => o.id === a.editOp!.id)
+  const rename = a.editOp && !(live ?? a.editOp).nameIsCustom ? { name: a.name } : {}
   return {
     settings: a.settings,
     items: [{ key: a.key, name: a.name, fields: rename, op: a.editOp }],
