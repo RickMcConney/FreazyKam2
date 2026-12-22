@@ -52,7 +52,7 @@ export function CanvasHints({ connecting, hoveredEditNode, hoverSegIdx, penClosi
   const penCurveType = useUIStore((s) => s.penCurveType)
   const shapeFromCenterPref = useUIStore((s) => s.shapeFromCenter)
   const top = `${FLOAT_INSET}px`
-  // A shape tool's settings, beside the tool list (design/StartPanel), say how to draw it, so
+  // A shape tool's settings, at the foot of the right panel (design/StartPanel ToolSettings), say how to draw it, so
   // its pill stands down while they show.
   const cardShown = useStartPanel() === 'tool'
 
