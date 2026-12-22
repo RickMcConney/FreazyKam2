@@ -3,7 +3,7 @@
 // the program as a list to jump through, the checks, and on to the machine.
 import { FLOAT_INSET } from '../canvas/types'
 import { memo, useCallback, useMemo } from 'react'
-import { ChevronLeft, ChevronRight, Wrench, ArrowLeft, CircleCheck, Circle, Loader2, TriangleAlert, X, Play, SlidersHorizontal } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Wrench, ArrowLeft, CircleCheck, Loader2, TriangleAlert, X, Play, SlidersHorizontal } from 'lucide-react'
 import { useSimStore } from '../store/simStore'
 import { useUIStore } from '../store/uiStore'
 import { useToolStore } from '../store/toolStore'
@@ -26,7 +26,7 @@ import { usePreflight } from './usePreflight'
 import { PreflightList } from './PreflightList'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { helpAttr } from '../help/helpTopics'
-import { Button, IconButton, Menu, Segmented, cx } from '../ui'
+import { Button, IconButton, Segmented, cx } from '../ui'
 import { sheetName, useActiveSheet } from '../canvas/useSheets'
 import { tileCount } from '../cam/tiling'
 import { opCell, sameCell, type Cell } from '../cam/sheets'
@@ -34,7 +34,6 @@ import { useToolpathStore } from '../store/toolpathStore'
 import { reachesProgram } from '../cam/programOps'
 import { floatCls } from './CanvasBars'
 import type { Sim3dView } from '../store/uiStore'
-import { Ellipsis } from 'lucide-react'
 
 /** m:ss, or h:mm:ss past the hour. */
 function clockOf(s: number): string {
@@ -419,9 +418,10 @@ const SHOW: [keyof Sim3dView, string, string][] = [
   ['tool', 'Tool', 'The tool and its holder'],
   ['stock', 'Stock', 'The stock being carved'],
   ['heat', 'Chip load', 'Colour the cut by its chip load against the aim, as the 2D trail is'],
+  ['shapes', 'Shapes', 'The drawn outlines on the stock, and the other sheets faded beside it'],
+  ['axes', 'Axes', 'The machine axes at the work origin'],
 ]
-// Not the player: it is how a carve is played and scrubbed, and where in the program it is.
-const MORE: [keyof Sim3dView, string][] = [['axes', 'Axes'], ['shapes', 'Drawn shapes']]
+// Not the player: it always shows, as it is how a carve is played and scrubbed.
 
 /** 2D / 3D, and in 3D what to show and whether the camera follows the tool. */
 export function SimViewBar() {
@@ -448,12 +448,8 @@ export function SimViewBar() {
             {SHOW.map(([k, l, t]) => (
               <button key={k} type="button" className={tog(v[k])} aria-pressed={v[k]} title={t} onClick={() => set({ [k]: !v[k] })}>{l}</button>
             ))}
+            <span className="w-px h-4 bg-default mx-1" />
             <button type="button" className={tog(v.follow)} aria-pressed={v.follow} title="The camera follows the tool" onClick={() => set({ follow: !v.follow })}>Follow tool</button>
-            <Menu title="More to show" align="right" buttonClassName="h-[26px] w-[26px] justify-center text-icon"
-              trigger={<Ellipsis size={16} />}
-              items={MORE.map(([k, l]) => ({
-                label: l, icon: v[k] ? <CircleCheck size={14} /> : <Circle size={14} />, onSelect: () => set({ [k]: !v[k] }),
-              }))} />
           </>
         )}
       </div>
