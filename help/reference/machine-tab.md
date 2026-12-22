@@ -116,6 +116,10 @@ Lines over 80 characters warn. FluidNC stops at over 127.
 | Cancel job | After pause. No alarm, lifts Z |
 | ■ Stop | Soft reset. Alarm |
 
+With a router or spindle set by hand, the box also shows **Router speed**: the dial setting and rpm the
+loaded job starts at. Set it, then click the line to tick it. Like the tool reminder, it does not hold
+Start back. A job that changes speed lists every speed in order, and keeps the list in view while it runs.
+
 While a job runs the box shows how far it is, large, with how long it has run and about how long is left. The G-code holds no times, so "left" carries on the pace so far; it appears after about 20 seconds and starts over if the page is reloaded.
 
 ## Overrides
@@ -125,7 +129,7 @@ While a job runs the box shows how far it is, large, with how long it has run an
 | Feed | 10 % steps, 10–200 % |
 | Rapid | 25, 50, 100 % |
 | Spindle | 10 % steps (VFD) |
-| Router | Shows dial setting |
+| Router | Shows the dial setting: before Start, the speed the loaded job starts at |
 
 ## Console commands
 

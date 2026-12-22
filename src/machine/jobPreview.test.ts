@@ -38,6 +38,24 @@ describe('jobPreview', () => {
   })
 })
 
+describe('the speeds a job asks for', () => {
+  const prog = (...l: string[]) => jobPreview(['G21 G90', ...l].join('\n')).speeds
+
+  it('gives each tool its speed, in the order they run', () => {
+    expect(prog('(Tool: End mill dia 6.350mm flutes:2)', 'M3 S18000', 'G0 X0 Y0', 'G1 Z-1 F300', 'G1 X10',
+      'M5', 'M0', '(Tool: V-bit dia 12.000mm flutes:2)', 'M3 S24000', 'G0 X20', 'G1 Z-1', 'G1 X30'))
+      .toEqual([{ tool: 'End mill', rpm: 18000 }, { tool: 'V-bit', rpm: 24000 }])
+  })
+
+  it('lists a speed once however many cuts use it, and only one that is cut at', () => {
+    expect(prog('M3 S10000', 'S16200', 'G0 X0 Y0', 'G1 X10 F300', 'G0 X20', 'G1 X30').map((s) => s.rpm)).toEqual([16200])
+  })
+
+  it('is empty for a program that names none', () => {
+    expect(prog('G0 X0 Y0', 'G1 X10 F300')).toEqual([])
+  })
+})
+
 describe('segmentCuts', () => {
   const seg = (x: number, y: number, z: number, extra: Partial<MotionSegment> = {}): MotionSegment => ({ x, y, z, rapid: false, ...extra })
 

@@ -29,8 +29,13 @@ export interface JobPreview {
   // so the commonest, not the highest). Null when the program has none.
   deepestZ: number | null
   safeZ: number | null
+  // The spindle speed each tool cuts at, in the order they run: what a router's dial is set
+  // to before Start, and again at each tool change. Empty when the program names no speed.
+  speeds: JobSpeed[]
   warnings: string[]
 }
+
+export interface JobSpeed { tool: string | null; rpm: number }
 
 /**
  * A point closer than `minStepMM` to the last one kept is dropped: a big 3D
@@ -44,6 +49,8 @@ export function jobPreview(text: string, minStepMM = 0.2): JobPreview {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
   let deepestZ = Infinity
   const rapidZ = new Map<number, number>()   // hundredths of a mm → count
+  const speeds: JobSpeed[] = []
+  let toolAt = -1   // the tool in the spindle at this move, in parsed.toolStarts
   const flush = () => {
     if (cur && cur.length > 1) cuts.push(cur)
     cur = null
@@ -59,6 +66,11 @@ export function jobPreview(text: string, minStepMM = 0.2): JobPreview {
       continue
     }
     deepestZ = Math.min(deepestZ, s.prevZ, s.z)
+    while (toolAt + 1 < parsed.toolStarts.length && parsed.toolStarts[toolAt + 1].segIdx <= i) toolAt++
+    const rpm = parsed.toolStates[s.toolStateIdx]?.spindleRpm ?? 0
+    const tool = parsed.toolStarts[toolAt]?.name ?? null
+    const prev = speeds[speeds.length - 1]
+    if (rpm > 0 && (!prev || prev.rpm !== rpm || prev.tool !== tool)) speeds.push({ tool, rpm })
     // A plunge or retract adds no XY line, but it does not break the cut either.
     if (!cur) cur = [[s.prevX, s.prevY]]
     const last = cur[cur.length - 1]
@@ -78,6 +90,7 @@ export function jobPreview(text: string, minStepMM = 0.2): JobPreview {
     segments: parsed.segments.length,
     deepestZ: Number.isFinite(deepestZ) ? deepestZ : null,
     safeZ,
+    speeds,
     warnings: [...longLineWarning(text), ...parsed.warnings],
   }
 }

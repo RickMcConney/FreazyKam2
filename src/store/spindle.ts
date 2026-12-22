@@ -184,3 +184,10 @@ export function spindleDialSetting(type: SpindleType, rpm: number, customDialRpm
   const dial = spindleDial(type, rpm, customDialRpm)
   return dial == null ? null : Math.round(dial * 2) / 2
 }
+
+/** A speed as the operator sets it: "Dial 2.5 · 18,600 rpm", or the rpm alone without a dial. */
+export function spindleSpeedText(type: SpindleType, rpm: number, customDialRpm?: readonly number[]): string {
+  const dial = spindleDialSetting(type, rpm, customDialRpm)
+  const text = `${Math.round(rpm).toLocaleString()} rpm`
+  return dial == null ? text : `Dial ${dial} · ${text}`
+}

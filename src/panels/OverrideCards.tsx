@@ -16,7 +16,7 @@ const stepBtn = 'flex-1 h-7 rounded-md border border-default bg-app font-mono te
 const barShare = (pct: number) => Math.max(0, Math.min(1, (pct - 10) / 190))
 
 export default function OverrideCards() {
-  const m = useMachineStore(useShallow((s) => ({ link: s.link, position: s.position, overrideStep: s.overrideStep, override: s.override, rapidOverride: s.rapidOverride })))
+  const m = useMachineStore(useShallow((s) => ({ link: s.link, position: s.position, job: s.job, overrideStep: s.overrideStep, override: s.override, rapidOverride: s.rapidOverride })))
   const units = useWorkpieceStore((s) => s.units)
   const ft = useWorkpieceStore((s) => s.feedTime)
   const spindleType = useWorkpieceStore((s) => s.spindleType)
@@ -67,23 +67,28 @@ export default function OverrideCards() {
   // for — the thing an operator can act on mid-job.
   const byHand = spindleSetByHand(spindleType)
   // The reported speed includes any spindle override left over; the dial wants the program's S.
-  const asked = ov.spindle > 0 ? spindle / (ov.spindle / 100) : spindle
+  const live = ov.spindle > 0 ? spindle / (ov.spindle / 100) : spindle
+  // Before Start nothing has been asked for yet, but the loaded job says what it will ask:
+  // its first speed shows, as the dial has to be set before the bit reaches the stock.
+  const running = connected && (m.position.sd !== null || m.position.state === 'Hold')
+  const upcoming = !running ? m.job?.preview.speeds[0]?.rpm ?? 0 : 0
+  const asked = upcoming || live
   const dial = asked > 0 ? spindleDialLabel(spindleType, asked, customDialRpm) : null
   const spindleCard = byHand
     ? (
       <div className={cx(cardCls, !connected && 'opacity-50')}
         title={`${spindleInfo(spindleType).label}: its speed is set by hand, so a spindle override would do nothing. Change the spindle type in the machine profile if the controller drives it.`}>
-        {head(spindleHasDial(spindleType) ? 'Router' : 'Spindle', null, 'set by hand')}
+        {head(spindleHasDial(spindleType) ? 'Router' : 'Spindle', null, upcoming ? 'set before Start' : 'set by hand')}
         <div className="flex-1 flex items-baseline gap-2">
           <span className="font-mono text-[20px] leading-6 font-semibold tabular-nums text-primary">
             {asked > 0 ? (dial ? `${dial[0].toUpperCase()}${dial.slice(1)}` : `${Math.round(asked)} rpm`) : '—'}
           </span>
           {asked > 0 && dial && <span className="font-mono text-label tabular-nums text-tertiary">{Math.round(asked).toLocaleString()} rpm</span>}
-          {asked <= 0 && <span className="text-label text-tertiary">No speed asked for yet</span>}
+          {asked <= 0 && <span className="text-label text-tertiary">{running ? 'No speed asked for yet' : m.job ? 'The job names no speed' : 'Load a job to see its speed'}</span>}
         </div>
       </div>
     )
-    : card('spindle', 'Spindle', ov.spindle, `${Math.round(spindle).toLocaleString()} rpm`)
+    : card('spindle', 'Spindle', ov.spindle, upcoming && !spindle ? `job starts at ${Math.round(upcoming).toLocaleString()} rpm` : `${Math.round(spindle).toLocaleString()} rpm`)
 
   return (
     <div className="flex flex-wrap gap-3 flex-shrink-0">

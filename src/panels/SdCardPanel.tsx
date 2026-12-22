@@ -25,7 +25,7 @@ import MachineConnectionCard from './MachineConnectionCard'
 import { useWorkpieceStore, fmtLen } from '../store/workpieceStore'
 import { useUIStore } from '../store/uiStore'
 import { useSpindleStore } from '../store/spindleStore'
-import { spindleInfo } from '../store/spindle'
+import { spindleInfo, spindleSetByHand, spindleHasDial, spindleSpeedText } from '../store/spindle'
 import { rigidityInfo } from '../rigidity'
 import { useToolStore } from '../store/toolStore'
 import { asciiFileName } from '../io/filename'
@@ -296,6 +296,9 @@ function JobBox() {
   const m = useMachineStore(useShallow((s) => ({ link: s.link, position: s.position, job: s.job, zeroed: s.zeroed, unloadJob: s.unloadJob, sdBusy: s.sdBusy, runJob: s.runJob, resume: s.resume, feedHold: s.feedHold, cancelJob: s.cancelJob, softReset: s.softReset })))
   const origin = useWorkpieceStore((s) => s.origin)
   const zOrigin = useWorkpieceStore((s) => s.zOrigin)
+  const spindleType = useWorkpieceStore((s) => s.spindleType)
+  const customDialRpm = useWorkpieceStore((s) => s.customDialRpm)
+  useSpindleStore((s) => s.spindles)
   const projectName = useProjectStore((s) => s.name)
   // The design's first tool: what a job sent from this project starts with.
   const firstTool = useToolpathStore((s) => s.operations.find((o) => o.visible && o.status === 'done' && o.segments.length > 0)?.toolId)
@@ -322,6 +325,15 @@ function JobBox() {
   const jobKey = job ? `${job.dir}/${job.name}` : ''
   const [toolOk, setToolOk] = useState<string | null>(null)
   const toolConfirmed = toolOk === jobKey && jobKey !== ''
+  // A router's speed is set on the router, so it has to be known before Start: the speed the
+  // job itself asks for, as a dial setting. A reminder like the tool's; a spindle the
+  // controller drives needs none. Reloading a job at another speed asks again.
+  const speeds = job?.preview.speeds ?? []
+  const speedText = (rpm: number) => spindleSpeedText(spindleType, rpm, customDialRpm)
+  const byHand = spindleSetByHand(spindleType)
+  const speedKey = speeds.length ? `${jobKey}@${speeds[0].rpm}` : ''
+  const [speedOk, setSpeedOk] = useState<string | null>(null)
+  const speedConfirmed = speedOk === speedKey && speedKey !== ''
   return (
     <section className={sectionCls}>
       <div className="flex items-center pl-3.5 pr-2.5 pt-3 pb-1.5">
@@ -362,6 +374,25 @@ function JobBox() {
               sub={toolConfirmed ? 'confirmed' : `confirm ${fromProject && firstToolName ? firstToolName : 'the job\'s first tool'}`}
               onClick={job ? () => setToolOk(toolConfirmed ? null : jobKey) : undefined}
               title="A reminder only: check the bit in the spindle, then tick it. It does not hold Start back." />
+            {byHand && job && (
+              <CheckLine ok={speedConfirmed} warn={!speedConfirmed} label={spindleHasDial(spindleType) ? 'Router speed' : 'Spindle speed'}
+                sub={speeds.length ? speedText(speeds[0].rpm) : 'the job names no speed'}
+                onClick={speeds.length ? () => setSpeedOk(speedConfirmed ? null : speedKey) : undefined}
+                title="The speed the job starts at. Set it by hand, then tick it. A reminder only: it does not hold Start back." />
+            )}
+          </div>
+        )}
+        {/* Set by hand and the job changes speed: every speed in order, kept in view while it
+            runs, as the next one is wanted while it waits at the tool change. */}
+        {byHand && speeds.length > 1 && (
+          <div className="space-y-0.5 text-label" title="Set the speed by hand at each change">
+            <div className="text-tertiary">Speeds in this job</div>
+            {speeds.map((s, i) => (
+              <div key={i} className="flex gap-2">
+                <span className="flex-1 min-w-0 truncate text-secondary" title={s.tool ?? undefined}>{i + 1}. {s.tool ?? 'Tool'}</span>
+                <span className="font-mono tabular-nums text-primary whitespace-nowrap">{speedText(s.rpm)}</span>
+              </div>
+            ))}
           </div>
         )}
 
