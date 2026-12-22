@@ -286,7 +286,7 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
     <li>
       <div data-row={`g:${groupId}`} data-ids={ids.join(' ')}
         className={[
-          'flex items-center gap-1.5 h-8 px-1 rounded-md cursor-pointer group select-none',
+          'flex items-center gap-1.5 h-8 pl-1 pr-2 rounded-md border border-transparent cursor-pointer group select-none',
           // A member selected: the selection tint, lighter than a selected row's.
           anySelected ? 'bg-tint-select-bg/60' : 'hover:bg-hover/60',
         ].join(' ')}
@@ -306,19 +306,23 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
           {collapsed ? <Folder size={ICON.sm} /> : <FolderOpen size={ICON.sm} />}
         </span>
         <NameField name={name} editing={renaming}
-        onRename={() => { setSelectedIds(ids); setRenaming(true) }} className="text-body text-secondary font-medium"
+          onRename={() => { setSelectedIds(ids); setRenaming(true) }} className="text-body text-secondary font-medium"
           onDone={(n) => { setRenaming(false); if (n !== null) renameGroup(groupId, n) }} />
         <span className="text-label text-tertiary flex-shrink-0 mr-1">×{members.length}</span>
         <span className="flex-1" />
+        {/* The tags, or on hover the buttons in their place: as a path's row has them, so
+            the tags of a folder and of its members end at the same edge. */}
         {!renaming && <span className="group-hover:hidden flex"><OpTags ids={ids} byPath={byPath} /></span>}
-        {!renaming && <RenameButton shown={anySelected} onClick={() => setRenaming(true)} />}
+        {!renaming && <span className="hidden group-hover:flex items-center gap-0.5 flex-shrink-0">
+        <RenameButton shown onClick={() => setRenaming(true)} />
         <button title={allVisible ? 'Hide group' : 'Show group'}
-          onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(anySelected)}>
+          onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(true)}>
           {allVisible ? <Eye size={ICON.sm} /> : <EyeOff size={ICON.sm} />}
         </button>
-        <button title="Delete group" onClick={(e) => { e.stopPropagation(); applyPathEdit({ deleteIds: ids }) }} className={deleteBtn(anySelected)}>
+        <button title="Delete group" onClick={(e) => { e.stopPropagation(); applyPathEdit({ deleteIds: ids }) }} className={deleteBtn(true)}>
           <Trash2 size={ICON.sm} />
         </button>
+        </span>}
       </div>
       {/* Member paths, in the file's own groups where it had any */}
       {!collapsed && <SourceItems items={tree} open={openSource} onToggle={toggleSource} />}
@@ -370,7 +374,7 @@ function OperationFolder({ folder, openSource, toggleSource }: {
   return (
     <li>
       <div data-row={openKey} data-ids={ids.join(' ')}
-        className={['flex items-center gap-1.5 h-8 px-1 rounded-md cursor-pointer group select-none',
+        className={['flex items-center gap-1.5 h-8 pl-1 pr-2 rounded-md border border-transparent cursor-pointer group select-none',
           // A member selected: the selection tint, lighter than a selected row's.
           anySelected ? 'bg-tint-select-bg/60' : 'hover:bg-hover/60'].join(' ')}
         title={`Click to select everything this made; ${RANGE_HINT}`}
@@ -385,26 +389,28 @@ function OperationFolder({ folder, openSource, toggleSource }: {
         {folder.clockChip && <span className="text-label text-tertiary flex-shrink-0">×{folder.paths.length}</span>}
         <span className="flex-1" />
         <span className="group-hover:hidden flex"><OpTags ids={ids} byPath={byPath} /></span>
+        <span className="hidden group-hover:flex items-center gap-0.5 flex-shrink-0">
         {/* Settings, not a rename (the pencil renames): reopen what made the set. */}
         {folder.clockChip && (
-          <button title="Edit the clock in its designer" onClick={(e) => { e.stopPropagation(); activateChip(folder.clockChip!) }} className={iconBtn(anySelected)}>
+          <button title="Edit the clock in its designer" onClick={(e) => { e.stopPropagation(); activateChip(folder.clockChip!) }} className={iconBtn(true)}>
             <SlidersHorizontal size={ICON.sm} />
           </button>
         )}
         {folder.chip?.editPathId && (
           <button title={`Edit the settings this ${folder.label} was made with`}
-            onClick={(e) => { e.stopPropagation(); activateChip(folder.chip!) }} className={iconBtn(anySelected)}>
+            onClick={(e) => { e.stopPropagation(); activateChip(folder.chip!) }} className={iconBtn(true)}>
             <SlidersHorizontal size={ICON.sm} />
           </button>
         )}
         <button title={allVisible ? 'Hide all' : 'Show all'}
-          onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(anySelected)}>
+          onClick={(e) => { e.stopPropagation(); setPathsVisible(ids, !allVisible) }} className={iconBtn(true)}>
           {allVisible ? <Eye size={ICON.sm} /> : <EyeOff size={ICON.sm} />}
         </button>
         <button title={`Delete all ${folder.paths.length}`}
-          onClick={(e) => { e.stopPropagation(); if (del) del(); else usePathsStore.getState().applyPathEdit({ deleteIds: ids }) }} className={deleteBtn(anySelected)}>
+          onClick={(e) => { e.stopPropagation(); if (del) del(); else usePathsStore.getState().applyPathEdit({ deleteIds: ids }) }} className={deleteBtn(true)}>
           <Trash2 size={ICON.sm} />
         </button>
+        </span>
       </div>
       {open && <ul className="ml-5 space-y-0.5 mt-0.5"><PathTree paths={folder.paths} openSource={openSource} toggleSource={toggleSource} nested /></ul>}
     </li>
