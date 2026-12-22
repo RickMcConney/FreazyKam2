@@ -25,10 +25,11 @@ export function ProjectSheet() {
   const open = useUIStore((s) => s.sheet === 'project')
   const close = () => useUIStore.getState().closeSheet()
   return (
-    <Sheet open={open} onClose={close} title="Project" width={980}
+    // The name in the title: "Project: [its name]", edited where it stands.
+    <Sheet open={open} onClose={close} width={980}
+      title={<span className="flex items-center gap-2">Project:<NameField /></span>}
       subtitle="Saved with the project: its name, the stock it is cut from and how it is cut.">
       <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4">
-        <NameField />
         <div className="grid grid-cols-2 gap-4">
           <Card title="Stock" help="setup"><StockCard /></Card>
           <Card title="Origin"><OriginCard /></Card>
@@ -59,7 +60,7 @@ function Card({ title, action, help, children }: { title: string; action?: React
   )
 }
 
-// The name, edited where it stands: kept on Enter or on leaving the field. Esc closes the
+// The name, in the sheet's title: kept on Enter or on leaving the field. Esc closes the
 // sheet (Sheet catches it first) and leaves the name as it was.
 function NameField() {
   const name = useProjectStore((s) => s.name)
@@ -67,12 +68,9 @@ function NameField() {
   const [draft, setDraft] = useState(name)
   const commit = () => { const n = draft.trim() || 'Untitled Project'; setDraft(n); if (n !== name) setName(n) }
   return (
-    <label className="flex items-center gap-3 max-w-[460px]">
-      <span className="text-body text-secondary flex-shrink-0">Name</span>
-      <input value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} aria-label="Project name"
-        onKeyDown={(e) => { if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur() } }}
-        className="flex-1 h-8 px-2 rounded-md bg-raised border border-default text-body text-primary focus:outline-none focus:border-strong" />
-    </label>
+    <input value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} aria-label="Project name"
+      onKeyDown={(e) => { if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur() } }}
+      className="w-[320px] h-8 px-2 rounded-md bg-raised border border-default text-title text-primary focus:outline-none focus:border-strong" />
   )
 }
 
