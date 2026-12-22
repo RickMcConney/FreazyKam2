@@ -61,7 +61,7 @@ function FoldedStrip() {
   const totalS = [...runTimes.total.values()].reduce((a, b) => a + b, 0)
   const toolText = (id: string) => { const t = tools.find((x) => x.id === id); return t ? `${t.name} Ø${t.diameterMM}` : 'Unknown tool' }
   return (
-    <aside className="w-[48px] flex-shrink-0 flex flex-col items-center py-0.5 gap-0.5 bg-panel border-l border-default min-h-0" aria-label="Project (folded)">
+    <aside className="w-[48px] flex-shrink-0 flex flex-col items-center pt-1.5 pb-0.5 gap-0.5 bg-panel border-l border-default min-h-0" aria-label="Project (folded)">
       <IconButton label="Show the panel" size={28} onClick={() => { hide(); ui().setProjectCollapsed(false) }}>
         <PanelRightOpen size={16} />
       </IconButton>
@@ -212,7 +212,10 @@ function ProjectLists() {
   }
   return (
     <>
-      <div className="flex items-center gap-1 pr-2 flex-shrink-0 bg-raised border-t border-b border-default" {...helpAttr('toolpaths-list')}>
+      {/* The panel's head: the tabs, the open tab's action and the fold of the panel itself, in
+          the top right corner where the folded strip keeps its way back, so folding and
+          unfolding is one click with the pointer left where it is. No title: the tabs say it. */}
+      <div className="flex items-center gap-1 pr-2 flex-shrink-0 bg-raised border-b border-default" {...helpAttr('toolpaths-list')}>
         <div role="tablist" aria-label="Objects and program" className="flex-1 flex">
           {tabBtn('objects', 'Objects', objectCount, false, 'The objects on the stock')}
           {tabBtn('program', 'Program', opCount, stale > 0,
@@ -226,6 +229,9 @@ function ProjectLists() {
             </IconButton>
           )}
         </span>
+        <IconButton label="Fold the panel" size={28} onClick={() => ui().setProjectCollapsed(true)}>
+          <PanelRightClose size={16} />
+        </IconButton>
       </div>
       {tab === 'objects'
         ? <div role="tabpanel" className="flex-1 min-h-0 overflow-y-auto px-3 pt-2 pb-3">
@@ -304,23 +310,6 @@ function Selection() {
   )
 }
 
-// THE PANEL'S HEAD: its name, and folding the panel itself. The fold sits in the top right
-// corner, where the folded strip keeps its way back, so folding and unfolding is one click
-// with the pointer left where it is. Its sections do not fold.
-function ProjectHead() {
-  const ui = () => useUIStore.getState()
-  return (
-    // As the tool list's head, the panel on the other side: 6 px down, the label 14 px in,
-    // the fold 8 px from the edge, so the two panels' heads line up across the canvas.
-    <div className="h-8 mt-1.5 flex items-center gap-1 pl-3.5 pr-2 flex-shrink-0">
-      <span className="flex-1 min-w-0 truncate text-section uppercase text-tertiary">Project</span>
-      <IconButton label="Fold the panel" size={28} onClick={() => ui().setProjectCollapsed(true)}>
-        <PanelRightClose size={16} />
-      </IconButton>
-    </div>
-  )
-}
-
 function ConstrainPage() {
   return (
     <div className="flex-1 min-h-0 flex flex-col">
@@ -356,7 +345,6 @@ export default function LeftPanel() {
   else if (gcodeOpen) { body = <GcodeViewer fill />; label = 'G-code' }
   else body = (
     <>
-      <ProjectHead />
       <ProjectLists />
       <Selection />
       <PreflightLine />
