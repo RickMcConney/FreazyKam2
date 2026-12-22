@@ -15,7 +15,7 @@ import { MOVE_THRESHOLD_PX, type CanvasMode, type Gesture } from './useGesture'
 import { guideSetter, placeByAnchor } from './placementSnap'
 import type { SnapGuides } from './layers/SnapGuideLayer'
 import { NON_SHAPE_TOOLS, originShape } from './layers/ShapeHoverPreview'
-import { usePathsStore } from '../store/pathsStore'
+import { startToolSelectionLink } from './toolSelection'
 import { isSlippedClick } from './gestureMath'
 import { screenToCNC, type Viewport } from './viewport'
 
@@ -60,16 +60,9 @@ export function useShapeDraw(g: Gesture, viewportRef: { current: Viewport }) {
   // The selected shape is the default for the next of its type (shapes/shapeDefaults).
   useEffect(() => startShapeDefaultsSync(), [])
 
-  // A tool that makes a NEW item (a shape, a part, text, the pen) starts with nothing
-  // selected: what was selected before is not what is being made, and its Properties stood
-  // above the new item's settings as if they belonged together. After the defaults sync
-  // above, which reads the selection on the same change (subscribers run in order). Tools
-  // that work on the selection (Duplicate, Measure, Constrain, region, drill) keep it.
-  useEffect(() => useUIStore.subscribe((s, prev) => {
-    if (s.activeTool === prev.activeTool) return
-    const makesNew = !NON_SHAPE_TOOLS.has(s.activeTool) || s.activeTool === 'pen'
-    if (makesNew && usePathsStore.getState().selectedIds.length > 0) usePathsStore.getState().setSelectedIds([])
-  }), [])
+  // A tool that makes something new and a selection of existing objects exclude each other
+  // (canvas/toolSelection). After the defaults sync above, which reads the selection first.
+  useEffect(() => startToolSelectionLink(), [])
 
   // Start drawing a shape from the given CNC point (used by both stage and path mousedown when shape tool active)
   // When the press went down, for telling a slipped click from a drag (isSlippedClick).
