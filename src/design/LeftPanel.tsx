@@ -153,7 +153,7 @@ function FoldedStrip({ beside = false }: { beside?: boolean }) {
 
 // Objects that are not one path of their own — a job, a nest, a clock, a chain of
 // constraints — keep a row: their chip's click and × as on the strip they replace.
-const EXTRA = /^(job:|nest:|clock:|chain:)/
+const EXTRA = /^(job:|nest:|chain:)/   // a clock is a folder in Objects now (operationFolders)
 
 function ExtraRow({ chip }: { chip: ObjectChip }) {
   const del = chipDeleter(chip)
