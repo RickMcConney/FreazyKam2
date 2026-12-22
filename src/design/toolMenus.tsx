@@ -98,6 +98,6 @@ export function openGroupMenuAtSelection(g: MenuGroup) {
 export function showToolGroup(key: ToolGroup) {
   const ui = useUIStore.getState()
   if (ui.step !== 'design') { ui.setStep('design'); if (useUIStore.getState().step !== 'design') return }
-  if (useUIStore.getState().railOpen !== key) useUIStore.getState().toggleRailGroup(key)
+  useUIStore.getState().showRailGroup(key)
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`nav[aria-label="Tools"] [data-group="${key}"] [data-row]`)?.focus())
 }

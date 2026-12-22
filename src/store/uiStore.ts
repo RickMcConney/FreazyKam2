@@ -41,6 +41,11 @@ export type RegionPickOp = 'pocket' | 'vcarve' | 'profile' | 'trochoidal' | 'inl
 /** A group of the tool list (design/ToolRail) that a form can be opened from, for its way back. */
 export type PickerPanel = 'toolpaths' | 'pathtools' | 'holddown'
 
+/** The tool list's two halves: Draw (drawing, shapes, parts, Modify) and CAM (the groups below). */
+export type RailMode = 'draw' | 'cam'
+export const CAM_GROUPS: ReadonlySet<string> = new Set(['toolpaths', 'holddown', 'job'])
+export const railModeOf = (group: string): RailMode => CAM_GROUPS.has(group) ? 'cam' : 'draw'
+
 type ActiveTool = 'select' | 'drill' | 'pen' | 'constrain' | 'region' | 'measure' | 'stamp' | ShapeType
 
 export type PenNode = {
@@ -123,6 +128,10 @@ interface UIState {
   railCollapsed: boolean
   /** The tool list's one open group, by key (opening one folds the other). Remembered. */
   railOpen: string | null
+  /** Which half of the tool list shows: the drawing tools, or the cutting ones (CAM_GROUPS). Remembered. */
+  railMode: RailMode
+  /** The tool list's rows as a list (icon and name on a line) or as tiles (icon over name, three across). Remembered. */
+  railView: 'list' | 'tiles'
   pendingDrillPoints: { x: number; y: number }[]
   penNodes: PenNode[]
   penCurveType: PenCurveType
@@ -364,6 +373,10 @@ interface UIState {
   setLastShapeType: (type: ShapeType) => void
   setRailCollapsed: (collapsed: boolean) => void
   toggleRailGroup: (key: string) => void
+  /** Open a group of the tool list, switching to its half (Draw or CAM) if need be. */
+  showRailGroup: (key: string) => void
+  setRailMode: (mode: RailMode) => void
+  setRailView: (view: 'list' | 'tiles') => void
   addDrillPoint: (pt: { x: number; y: number }) => void
   setDrillPoints: (pts: { x: number; y: number }[]) => void
   clearDrillPoints: () => void
@@ -407,6 +420,8 @@ export const useUIStore = create<UIState>()(
   lastShapeType: 'rectangle',
   railCollapsed: false,
   railOpen: 'draw',
+  railMode: 'draw',
+  railView: 'list',
   pendingDrillPoints: [],
   penNodes: [],
   penCurveType: 'catmull-rom',
@@ -574,6 +589,11 @@ export const useUIStore = create<UIState>()(
   setLastShapeType: (type) => set({ lastShapeType: type }),
   setRailCollapsed: (railCollapsed) => set({ railCollapsed }),
   toggleRailGroup: (key) => set((s) => ({ railOpen: s.railOpen === key ? null : key })),
+  showRailGroup: (key) => set({ railOpen: key, railMode: railModeOf(key) }),
+  // The open group stays open when it is in the half switched to; else that half's first opens.
+  setRailMode: (railMode) => set((s) => ({ railMode,
+    railOpen: s.railOpen && railModeOf(s.railOpen) === railMode ? s.railOpen : railMode === 'cam' ? 'toolpaths' : 'draw' })),
+  setRailView: (railView) => set({ railView }),
   addDrillPoint: (pt) => set((s) => ({ pendingDrillPoints: [...s.pendingDrillPoints, pt] })),
   setDrillPoints: (pts) => set({ pendingDrillPoints: pts }),
   clearDrillPoints: () => set({ pendingDrillPoints: [] }),
@@ -602,7 +622,7 @@ export const useUIStore = create<UIState>()(
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railOpen: s.railOpen, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railOpen: s.railOpen, railMode: s.railMode, railView: s.railView, timelineOpen: s.timelineOpen, objectsOpen: s.objectsOpen, programOpen: s.programOpen, propertiesOpen: s.propertiesOpen, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
     }
   )
 )

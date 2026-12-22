@@ -17,17 +17,22 @@
 // even folded to icons; Toolpaths and Job (many colours) have the text's colour.
 //
 // One group is open at a time: opening one from its header folds the other. The whole list
-// folds to its icons, with the name on hover, to give the canvas the room. Both are
-// remembered (uiStore railCollapsed, railOpen).
+// folds to its icons, with the name on hover, to give the canvas the room.
+//
+// Above the groups a Draw / CAM switch shows one half of the list: Draw, Shapes, Parts and
+// Modify, or Toolpaths, Hold-down and Job. Arming a tool or opening a form of the other half
+// (from ⌘K, a menu or a key) switches to it. Beside the list's title, List / Tiles sets the
+// rows as a list (icon and name on a line) or as tiles (icon over name, three across, in a
+// wider panel). All of it is remembered (uiStore railCollapsed, railOpen, railMode, railView).
 //
 // A row arms its tool or opens its form in the start panel beside the list (something new is
 // set up where it was started). The same rows open as a small menu by the part from a right
 // click or A and E, or show here with S (design/toolMenus). Import is in the File menu.
-import { useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, ClipboardList, Clock, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight, ClipboardList, Clock, LayoutGrid, List, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
-import { useUIStore, openForm } from '../store/uiStore'
+import { useUIStore, openForm, CAM_GROUPS, railModeOf, type RailMode } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, RAIL_ICONS, type IconComponent } from '../icons/registry'
 import { SHAPES, PART_TYPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
@@ -36,7 +41,7 @@ import type { PenCurveType } from '../cam/penCurves'
 import { opColor } from '../colors'
 import { withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
-import { cx } from '../ui'
+import { cx, Segmented } from '../ui'
 import { armShape } from './toolMenus'
 
 // The pen, a row per curve type: each arms the pen drawing that kind of line.
@@ -172,13 +177,26 @@ function useGroups(): { top: Row[]; groups: Group[] } {
   return { top, groups }
 }
 
-/** The groups of the list's second half, each set apart. */
-const CUTTING = new Set(['toolpaths', 'holddown', 'job'])
+const MODES: { value: RailMode; label: string; title: string; Icon: IconComponent }[] = [
+  { value: 'draw', label: 'Draw', title: 'Drawing tools: draw, shapes, parts, modify', Icon: RAIL_ICONS.pen },
+  { value: 'cam', label: 'CAM', title: 'Cutting tools: toolpaths, hold-down, job', Icon: RAIL_ICONS.toolpath },
+]
 
 export default function ToolRail() {
-  const { top, groups } = useGroups()
+  const { top, groups: allGroups } = useGroups()
   const collapsed = useUIStore((s) => s.railCollapsed)
   const openGroup = useUIStore((s) => s.railOpen)
+  const mode = useUIStore((s) => s.railMode)
+  const tiles = useUIStore((s) => s.railView) === 'tiles' && !collapsed
+  const groups = allGroups.filter((g) => railModeOf(g.key) === mode)
+  // A tool armed or a form opened from elsewhere (⌘K, a menu, a key) shows in the list: its
+  // group opens, in its half. Only when what is active changes, so folding it stays folded.
+  const activeGroup = allGroups.find((g) => g.rows.some((r) => r.active))
+  const activeKey = activeGroup && `${activeGroup.key}/${activeGroup.rows.find((r) => r.active)?.key}`
+  useEffect(() => {
+    const g = activeKey?.split('/')[0]
+    if (g && useUIStore.getState().railOpen !== g) useUIStore.getState().showRailGroup(g)
+  }, [activeKey])
   // The name beside a row while the list is folded to its icons. Fixed, so the list's
   // scrolling does not clip it.
   const [tip, setTip] = useState<{ text: string; left: number; top: number } | null>(null)
@@ -189,32 +207,51 @@ export default function ToolRail() {
   }
   const hideTip = () => setTip(null)
   const ui = () => useUIStore.getState()
+  const icon = (r: Row) => (
+    <span className={cx('flex items-center justify-center flex-shrink-0', tiles ? 'w-5 h-5 [&>svg]:w-5 [&>svg]:h-5' : 'w-4 h-4 [&>svg]:w-4 [&>svg]:h-4',
+      !r.color && (r.active ? 'text-primary' : 'text-icon'))}
+      style={r.color ? { color: r.color } : undefined}>
+      {r.icon}
+    </span>
+  )
   const row = (r: Row) => (
     <button key={r.key} type="button" data-row onClick={() => { hideTip(); r.onClick() }}
       aria-label={r.name} aria-pressed={r.active} title={collapsed ? undefined : r.title}
       onMouseEnter={showTip(r.name)} onMouseLeave={hideTip}
       {...(r.help ? helpAttr(r.help) : {})}
-      className={cx('flex items-center flex-shrink-0 rounded-md h-7 transition-colors',
-        collapsed ? 'w-9 justify-center' : 'w-full min-w-0 gap-2.5 px-2 text-left',
+      className={cx('flex items-center flex-shrink-0 rounded-md transition-colors',
+        collapsed ? 'h-7 w-9 justify-center'
+          : tiles ? 'min-h-[52px] min-w-0 flex-col justify-center gap-1 px-1 py-1.5'
+          : 'h-7 w-full min-w-0 gap-2.5 px-2 text-left',
         r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover',
         r.dimmed && !r.active && 'opacity-50')}>
-      <span className={cx('w-4 h-4 flex items-center justify-center flex-shrink-0 [&>svg]:w-4 [&>svg]:h-4', !r.color && (r.active ? 'text-primary' : 'text-icon'))}
-        style={r.color ? { color: r.color } : undefined}>
-        {r.icon}
-      </span>
-      {!collapsed && <span className="truncate text-body">{r.name}</span>}
+      {icon(r)}
+      {/* A tile's name may take two lines (Smooth curve, Photo V-Carve). */}
+      {!collapsed && <span className={tiles ? 'w-full text-center text-label line-clamp-2' : 'truncate text-body'}>{r.name}</span>}
     </button>
+  )
+  // The rows of a block: a column, or tiles three across.
+  const rows = (rs: Row[], extra?: string) => (
+    <div className={cx(tiles ? 'grid grid-cols-3 gap-1' : 'flex flex-col', collapsed && 'items-center', extra)}>{rs.map(row)}</div>
   )
 
   return (
     <>
       <nav aria-label="Tools" onScroll={hideTip}
         className={cx('flex-shrink-0 flex flex-col bg-panel border-r border-subtle overflow-y-auto overflow-x-hidden py-1.5',
-          collapsed ? 'w-[48px] items-center' : 'w-[184px] px-1.5')}>
-        {/* The list's title and the fold of the whole list; under it Select, above the
-            groups and always in reach. */}
-        <div className={cx('flex items-center flex-shrink-0 h-8 mb-0.5', collapsed ? 'justify-center' : 'pl-2 pr-0.5')}>
+          collapsed ? 'w-[48px] items-center' : tiles ? 'w-[248px] px-1.5' : 'w-[184px] px-1.5')}>
+        {/* The list's title, List / Tiles and the fold of the whole list; under it the
+            Draw / CAM switch, then Select, Measure and Constrain, always in reach. */}
+        <div className={cx('flex items-center gap-1 flex-shrink-0 h-8 mb-0.5', collapsed ? 'justify-center' : 'pl-2 pr-0.5')}>
           {!collapsed && <span className="flex-1 min-w-0 truncate text-section uppercase text-tertiary">Tools</span>}
+          {!collapsed && (
+            <Segmented size="sm" value={tiles ? 'tiles' : 'list'} onChange={(v) => ui().setRailView(v)} title="Show the tools as"
+              className="[&>button]:px-1.5"
+              options={[
+                { value: 'list', label: '', icon: <List size={14} aria-label="List" />, title: 'List: a tool on each line' },
+                { value: 'tiles', label: '', icon: <LayoutGrid size={14} aria-label="Tiles" />, title: 'Tiles: three across' },
+              ]} />
+          )}
           <button type="button" onClick={() => { hideTip(); ui().setRailCollapsed(!collapsed) }}
             title={collapsed ? 'Show the tools\' names' : 'Fold the list to its icons'}
             aria-label={collapsed ? 'Expand the tool list' : 'Collapse the tool list'}
@@ -222,15 +259,32 @@ export default function ToolRail() {
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </button>
         </div>
-        <div className={cx('flex flex-col flex-shrink-0 mb-4', collapsed && 'items-center')}>{top.map(row)}</div>
-        {groups.map((g) => {
+        {collapsed ? (
+          // Folded to icons: Draw and CAM as two icons on one raised block.
+          <div role="group" aria-label="Tool set" className="flex flex-col items-center gap-0.5 p-0.5 mb-3 rounded-md bg-raised border border-subtle">
+            {MODES.map((m) => (
+              <button key={m.value} type="button" aria-label={m.label} aria-pressed={mode === m.value}
+                onClick={() => { hideTip(); ui().setRailMode(m.value) }}
+                onMouseEnter={showTip(m.title)} onMouseLeave={hideTip}
+                className={cx('w-8 h-7 flex items-center justify-center rounded-[5px]',
+                  mode === m.value ? 'bg-hover text-primary' : 'text-icon hover:text-primary')}>
+                <m.Icon size={16} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <Segmented value={mode} onChange={(v) => ui().setRailMode(v)} title="Which tools show"
+            className="flex mb-3 mx-0.5 [&>button]:flex-1"
+            options={MODES.map((m) => ({ value: m.value, label: m.label, title: m.title }))} />
+        )}
+        {rows(top, 'flex-shrink-0 mb-4')}
+        {groups.map((g, i) => {
           const open = openGroup === g.key
           return (
             // Folded to icons, the open group is a tray: its icon and its rows on one raised block,
             // so where it starts and ends shows without a line.
-            // Toolpaths starts the second half of the list, the cutting: Toolpaths, Hold-down, Job,
-            // each a step of its own, with the space that sets the half apart between them too.
-            <div key={g.key} data-group={g.key} className={cx('flex flex-col flex-shrink-0', open && 'mb-1', CUTTING.has(g.key) && 'mt-4',
+            // In CAM, Toolpaths, Hold-down and Job are each a step of their own, set apart.
+            <div key={g.key} data-group={g.key} className={cx('flex flex-col flex-shrink-0', open && 'mb-1', i > 0 && CAM_GROUPS.has(g.key) && 'mt-4',
               collapsed && 'items-center', collapsed && open && 'w-10 my-0.5 py-0.5 rounded-lg bg-raised border border-subtle')}>
               {collapsed ? (
                 // Folded to icons: each group is its tile, which opens it (and folds the open
@@ -253,12 +307,9 @@ export default function ToolRail() {
                   <span className="truncate">{g.label}</span>
                 </button>
               )}
-              {/* The open group's rows: set in under the header (folded to icons, in the tray). */}
-              {open && (
-                <div className={cx('flex flex-col', collapsed ? 'items-center' : 'pl-3')}>
-                  {g.rows.map(row)}
-                </div>
-              )}
+              {/* The open group's rows: set in under the header as a list, full width as
+                  tiles (folded to icons, in the tray). */}
+              {open && rows(g.rows, !collapsed && !tiles ? 'pl-3' : undefined)}
             </div>
           )
         })}
