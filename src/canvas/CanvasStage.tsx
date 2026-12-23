@@ -34,7 +34,7 @@ import { NON_SHAPE_TOOLS, ShapeHoverPreview } from './layers/ShapeHoverPreview'
 import { StampPreview } from './layers/StampPreview'
 import { useStampTool } from './useStampTool'
 import { SCALE_LOCKED_SHAPES } from '../shapes/shapeGenerators'
-import { SheetLabelLayer, StockLabel } from './layers/SheetLabelLayer'
+import { SheetLabels, StockLabel } from './layers/SheetLabelLayer'
 import { SimulationLayer } from './layers/SimulationLayer'
 import { SnapGuideLayer } from './layers/SnapGuideLayer'
 import { TabLayer } from './layers/TabLayer'
@@ -796,7 +796,6 @@ useNudge(gesture)
         {/* Layer 3: Screen-space overlay — origin indicator, selection outline, rulers. */}
         <Layer listening={false}>
           <OriginLayer viewport={viewport} />
-          <SheetLabelLayer viewport={viewport} />
           {/* COMMITTED DIMENSIONS ARE HIDDEN WHILE ANYTHING IS BEING DRAGGED. One
               is drawn from the baked `d`, which does not change until mouse-up,
               so mid-drag it would hang behind at the old positions while the
@@ -884,6 +883,7 @@ useNudge(gesture)
       )}
 
       <StockLabel viewport={viewport} />
+      <SheetLabels viewport={viewport} />
 
       <PenLengthOverlay viewport={viewport} draggingHandle={livePen !== null} snappedCursor={penSnapCursor} />      <NodeEditDimensionOverlay viewport={viewport} nodes={editNodes} closed={editClosed} dragNodeIdx={dragNodeIdx} hoverSegIdx={hoverSegIdx} />
 
