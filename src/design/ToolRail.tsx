@@ -147,11 +147,11 @@ function useGroups(): { top: Row[]; groups: Group[] } {
   // Selecting is what a click does when no tool is on, so there is no Select tool row: a tool
   // is put down by Esc, its own row again or the × of its settings (V does it too). The row
   // here selects everything on the current sheet, or, with something selected, nothing (⌘A, ⇧⌘A), and puts a tool
-  // down first.
+  // down first. A no-break space keeps "on sheet" together, so a tile puts it on the second line.
   const selectRow: Row = sel.length
     ? { key: 'deselect', name: 'Deselect', title: withShortcut('Deselect all', 'deselect'), icon: <MousePointer2Off size={16} />, active: false,
         onClick: () => usePathsStore.getState().selectPath(null) }
-    : { key: 'select-all', name: 'Select all on sheet', title: withShortcut('Select everything on this sheet', 'select-all'), icon: <MousePointerSquareDashed size={16} />, active: false,
+    : { key: 'select-all', name: 'Select all on\u00a0sheet', title: withShortcut('Select everything on this sheet', 'select-all'), icon: <MousePointerSquareDashed size={16} />, active: false,
         onClick: () => { if (ui().activeTool !== 'select') ui().pickTool('select'); selectAllOnSheet() } }
   // Select all on sheet, Measure and Constrain stand above the groups: always in reach, as they act on
   // what is there rather than make something.
