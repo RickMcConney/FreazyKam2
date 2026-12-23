@@ -267,7 +267,11 @@ export default function ToolRail() {
     const toggle = () => { hideTip(); ui().setShapePicker(open ? null : p.key) }
     const r = p.last
     return (
-      <div key={p.key} data-group={p.key} className={cx('flex flex-col flex-shrink-0', collapsed && 'items-center', tiles && 'mt-1')}>
+      // Unfolded as tiles, the button and its tiles are one tray, tinted with the path blue and
+      // framed, so the tiles read as the button's, not as more of the group's.
+      <div key={p.key} data-group={p.key} className={cx('flex flex-col flex-shrink-0', collapsed && 'items-center', tiles && 'mt-1',
+        tiles && open && '-mx-1 p-1 rounded-lg border border-default')}
+        style={tiles && open ? { background: `color-mix(in srgb, ${PATH} 8%, transparent)` } : undefined}>
         {collapsed ? (<>
           {main(r)}
           <button type="button" aria-label={label} aria-expanded={open} onClick={toggle}
