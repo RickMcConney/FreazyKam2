@@ -134,7 +134,7 @@ const lineBtnCls = 'flex items-center gap-1 h-6 px-2 rounded border border-defau
 
 function SectionLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between mt-3 mb-1.5 first:mt-1">
+    <div className="flex items-center justify-between mt-4 pt-3 mb-2 border-t border-subtle first:mt-1 first:pt-0 first:border-t-0">
       <p className="text-[11px] font-medium text-tertiary uppercase tracking-wider">{children}</p>
       {action}
     </div>
@@ -1405,7 +1405,7 @@ export default function PropertiesPanel() {
         )
         // lucide names its flips by their axis line: FlipVertical2 is the left/right one.
         return (
-          <div className="mt-2 flex items-center gap-0.5 -mx-1">
+          <div className="mt-2.5 flex items-center gap-0.5 -mx-1">
             {btn('Mirror X', 'Mirror horizontally (flip left/right)', <FlipVertical2 size={ICON.md} />, () => applyMirror('x'))}
             {btn('Mirror Y', 'Mirror vertically (flip up/down)', <FlipHorizontal2 size={ICON.md} />, () => applyMirror('y'))}
             {canGroup && btn('Group', 'Group the selected paths so they select and move as one', <Group size={ICON.md} />, () => st().groupSelected())}
