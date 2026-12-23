@@ -231,16 +231,18 @@ export default function ToolRail() {
       {...(r.help ? helpAttr(r.help) : {})}
       className={cx('flex items-center flex-shrink-0 rounded-md transition-colors',
         collapsed ? 'h-7 w-9 justify-center'
-          : tiles ? 'h-[64px] min-w-0 flex-col justify-start gap-1 px-0.5 pt-2.5'
+          : tiles ? 'h-[64px] min-w-0 flex-col justify-start gap-1 px-px pt-2.5 border'
           : 'h-7 w-full min-w-0 gap-2.5 px-2 text-left',
-        r.active || current ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover')}>
+        // A tile is a raised block, as the Shapes and Parts buttons are; a list row is bare.
+        r.active || current ? cx('bg-hover text-primary font-semibold', tiles && 'border-default')
+          : cx('text-secondary hover:text-primary hover:bg-hover', tiles && 'bg-raised border-subtle'))}>
       {icon(r)}
       {/* A tile's name may take two lines (Smooth curve, Photo V-Carve), set close, and every
           tile is tall enough for two, so all tiles are one size whatever their names. The icon
           sits at a fixed height from the top, so the icons of a row line up; under it the name
           is centred in a two-line box, so a one-line name sits level with the middle of a
           two-line one beside it (where it breaks: ui TileName). The tile keeps 2 px at its sides, so the longest one-word name
-          (Escapement) fits on its line. */}
+          (Escapement) fits on its line: 1 px of padding and the 1 px border. */}
       {!collapsed && (tiles
         ? <span className="w-full h-[28px] flex items-center justify-center">
             <span className="text-center text-label leading-[14px] line-clamp-2">
@@ -254,16 +256,18 @@ export default function ToolRail() {
   const rows = (rs: Row[], extra?: string, current?: string) => (
     <div className={cx(tiles ? 'grid grid-cols-3 gap-1' : 'flex flex-col', collapsed && 'items-center', extra)}>{rs.map((r) => main(r, r.key === current))}</div>
   )
-  // A Shapes or Parts button, the list's full width: the one picked from it last, and its
-  // name with an arrow that unfolds it to all of them, in a raised block under it, in the list
-  // itself. Folded to icons: the last one's icon, the arrow under it.
+  // A Shapes or Parts button, the list's full width: the one picked from it last, and an
+  // arrow that unfolds it to all of them under it, in the list itself. As tiles it is a raised
+  // block, as the tiles are, and the arrow carries its name; as a list it is a bare row, as
+  // the rows are, and the arrow alone, which leaves the name its room. Folded to icons: the
+  // last one's icon, the arrow under it.
   const pickerBlock = (p: Picker) => {
     const open = pickerOpen === p.key
     const label = open ? `Fold ${p.label}` : p.key === 'shapes' ? withShortcut('All shapes', 'shapes') : 'All parts'
     const toggle = () => { hideTip(); ui().setShapePicker(open ? null : p.key) }
     const r = p.last
     return (
-      <div key={p.key} data-group={p.key} className={cx('flex flex-col flex-shrink-0', collapsed ? 'items-center' : 'mt-1')}>
+      <div key={p.key} data-group={p.key} className={cx('flex flex-col flex-shrink-0', collapsed && 'items-center', tiles && 'mt-1')}>
         {collapsed ? (<>
           {main(r)}
           <button type="button" aria-label={label} aria-expanded={open} onClick={toggle}
@@ -272,23 +276,25 @@ export default function ToolRail() {
             <ChevronDown size={14} className={cx('transition-transform', open && 'rotate-180')} />
           </button>
         </>) : (
-          <div className="flex items-stretch h-9 rounded-md bg-raised border border-subtle">
+          <div className={cx('flex items-stretch rounded-md', tiles ? 'h-9 bg-raised border border-subtle' : 'h-7')}>
             <button type="button" onClick={() => { hideTip(); r.onClick() }} aria-pressed={r.active} title={r.title}
               {...(r.help ? helpAttr(r.help) : {})}
-              className={cx('flex-1 min-w-0 flex items-center gap-2.5 px-2 rounded-l-md text-left transition-colors',
+              className={cx('flex-1 min-w-0 flex items-center gap-2.5 px-2 rounded-md text-left transition-colors', tiles && 'rounded-r-none',
                 r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover')}>
               {icon(r)}
               <span className="truncate text-body">{r.name}</span>
             </button>
-            <button type="button" onClick={toggle} aria-expanded={open} title={label}
-              className={cx('flex items-center gap-1 pl-2 pr-1.5 border-l border-subtle rounded-r-md text-label flex-shrink-0 transition-colors',
+            <button type="button" onClick={toggle} aria-expanded={open} aria-label={label} title={label}
+              className={cx('flex items-center justify-center gap-1 rounded-md flex-shrink-0 transition-colors',
+                tiles ? 'pl-2 pr-1.5 border-l border-subtle rounded-l-none text-label' : 'w-7',
                 open ? 'text-primary bg-hover' : 'text-secondary hover:text-primary hover:bg-hover')}>
-              {p.label}
+              {tiles && p.label}
               <ChevronDown size={14} className={cx('text-icon transition-transform', open && 'rotate-180')} />
             </button>
           </div>
         )}
-        {open && <div data-pick className={cx('mt-1', !collapsed && 'p-1 rounded-md bg-raised border border-subtle')}>{rows(p.rows, undefined, r.key)}</div>}
+        {/* Unfolded: the tiles under it, or the rows set in under a line. */}
+        {open && <div data-pick className={cx('mt-1', !collapsed && !tiles && 'ml-3.5 pl-1 border-l border-subtle')}>{rows(p.rows, undefined, r.key)}</div>}
       </div>
     )
   }
