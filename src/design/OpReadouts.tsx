@@ -32,14 +32,13 @@ const Section = ({ title, aside, children }: { title: string; aside?: React.Reac
 // so it opens over Design and Toolpaths alike, and the operation's form stays open under it.
 const openMachineProfile = () => useUIStore.getState().setSheet('machine')
 
+// The unit sits by the label, not in the box: three of these share one line of the sidebar.
 function ReadField({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
     <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-      <span className="text-[11px] text-secondary">{label}</span>
-      <div className="h-[30px] flex items-center gap-1.5 px-2.5 rounded-md bg-app border border-default">
+      <span className="text-[11px] text-secondary whitespace-nowrap">{label} <span className="text-[10px] text-tertiary">{unit}</span></span>
+      <div className="h-[30px] flex items-center px-2 rounded-md bg-app border border-default">
         <span className="font-mono text-[12px] text-primary tabular truncate">{value}</span>
-        <span className="flex-1" />
-        <span className="text-[11px] text-tertiary">{unit}</span>
       </div>
     </div>
   )
@@ -185,8 +184,6 @@ function FeedsSection({ op, tool, named }: { op: AnyOperation; tool: Tool; named
       <div className="flex gap-2">
         <ReadField label="Feed" value={feedValue(feeds.xyFeedMmMin, u, ft)} unit={fu} />
         <ReadField label="Plunge" value={feedValue(feeds.plungeMmMin, u, ft)} unit={fu} />
-      </div>
-      <div className="flex">
         <ReadField label="Spindle" value={thousands(feeds.rpm)} unit="rpm" />
       </div>
       <div className="flex flex-col">
