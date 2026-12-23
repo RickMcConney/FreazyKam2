@@ -151,9 +151,9 @@ function useGroups(): { top: Row[]; groups: Group[] } {
   const selectRow: Row = sel.length
     ? { key: 'deselect', name: 'Deselect', title: withShortcut('Deselect all', 'deselect'), icon: <MousePointer2Off size={16} />, active: false,
         onClick: () => usePathsStore.getState().selectPath(null) }
-    : { key: 'select-all', name: 'Select all', title: withShortcut('Select everything on this sheet', 'select-all'), icon: <MousePointerSquareDashed size={16} />, active: false,
+    : { key: 'select-all', name: 'Select all on sheet', title: withShortcut('Select everything on this sheet', 'select-all'), icon: <MousePointerSquareDashed size={16} />, active: false,
         onClick: () => { if (ui().activeTool !== 'select') ui().pickTool('select'); selectAllOnSheet() } }
-  // Select all, Measure and Constrain stand above the groups: always in reach, as they act on
+  // Select all on sheet, Measure and Constrain stand above the groups: always in reach, as they act on
   // what is there rather than make something.
   const top: Row[] = [
     selectRow,
