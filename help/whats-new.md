@@ -20,6 +20,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - The Machine step shows the job's router speed before you press Start.
 - Keyboard jogging in the Machine step.
 - Your machine can have a name.
+- The checks warn when parts overlap or are too close together, or the same cut is made twice.
 - Fixed: AI assistants reporting that the port is in use.
 - Help and guide updated for the new screens.
 

@@ -196,6 +196,8 @@ anyway. They cover:
   the toolpath was generated
 - Toolpath that runs **outside the stock**, or past your machine's **table travel** or
   **Z travel**
+- **Parts that overlap or are too close together**, where the cut round one runs into the
+  next, and **the same cut made twice**
 - **Tool changes and spindle commands** your controller may not act on
 - **Chip load** outside a safe band, and spindles that can't run slow enough for the
   material's surface speed

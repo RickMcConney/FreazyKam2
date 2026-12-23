@@ -11,6 +11,7 @@ import { useToolpathStore, type AnyOperation, type MotionSegment } from '../stor
 import { useToolStore, type Tool } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
+import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 
 const endmill = (over: Partial<Tool> = {}): Tool => ({
   id: 'em', name: 'Endmill 6', type: 'endmill', diameterMM: 6, fluteCount: 2,
@@ -256,6 +257,23 @@ describe('where the tool goes', () => {
     expect(has(/after a through-cut/)).toBe(false)
     setOps(op({ name: 'Cut out', type: 'profile', side: 'outside', depthMM: 18 }), op({ name: 'Pocket A', visible: false }))
     expect(has(/after a through-cut/)).toBe(false)
+  })
+
+  it('warns when the cut round one part runs into another, naming both, and when one cut is made twice', () => {
+    const box = (id: string, x: number) => ({ id, name: id, d: `M${x},20 L${x + 30},20 L${x + 30},50 L${x},50 Z`, visible: true }) as unknown as ImportedPath
+    const cut = (pathId: string, x: number) => op({ name: `Cut ${pathId}`, type: 'profile', side: 'outside', pathId, segments: square(x - 3, 17, x + 33, 53) })
+    const before = usePathsStore.getState().paths
+    try {
+      usePathsStore.setState({ paths: [box('Lid', 20), box('Base', 54)] })
+      setOps(cut('Lid', 20), cut('Base', 54))
+      expect(texts()).toContain('warn: Parts overlap or are too close together: the cut round Lid goes 2.00 mm into Base. Move them apart, or use a smaller tool.')
+      expect(has(/more than once/)).toBe(false)
+      usePathsStore.setState({ paths: [box('Lid', 20), box('Base', 100)] })
+      setOps(cut('Lid', 20), cut('Base', 100))
+      expect(has(/too close/)).toBe(false)
+      setOps(cut('Lid', 20), cut('Lid', 20))
+      expect(has(/^warn: The same cut is made more than once: Cut Lid, Cut Lid\./)).toBe(true)
+    } finally { usePathsStore.setState({ paths: before }) }
   })
 
   it('speaks inches when the display is in inches', () => {

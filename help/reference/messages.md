@@ -66,6 +66,8 @@ label to free that direction.
 |---|---|
 | Failed or stale operation | Regenerate it |
 | Outside the stock / past table travel / Z travel | Position and depth |
+| Parts overlap or are too close together | The cut round one part runs into another. Move them apart, or use a smaller tool. The cut reaches further past a sharp point, so pointed parts need more room |
+| The same cut is made more than once | A copy may lie on top of its original. Delete or hide the extra |
 | Tool change or spindle command | Your controller may ignore it |
 | Chip load out of range | Feeds and speeds |
 | Spindle can't go slow enough | Metal surface speed |

@@ -16,6 +16,8 @@ import { parseGcode, segTool, toolTypeOf, feedDiameterOf, type ParsedGcode } fro
 import { lengthBelowSpeed } from '../sim/motionPlanner'
 import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
 import { findRapidGouges } from '../sim/rapidGouge'
+import { cutsIntoParts, repeatedCuts } from './overlapCheck'
+import { usePathsStore } from '../store/pathsStore'
 import { materialInfo } from '../store/materialStore'
 
 export interface PreflightWarning {
@@ -352,6 +354,28 @@ export function buildExportPreflight(): ExportPreflight {
       level: 'warn',
       text: `${cutAfterFree.length} operation${nS(cutAfterFree.length)} ${cutAfterFree.length === 1 ? 'runs' : 'run'} after a through-cut — ${named(cutAfterFree)}. ` +
         `The part may have moved by then: put the through-cuts last.`,
+    })
+  }
+
+  // CUTS THAT OVERLAP BY MISTAKE (cam/overlapCheck): one part's cut running into another part,
+  // and the same cut made twice. Read where they lie on the canvas, as the paths are.
+  const intoParts = cutsIntoParts(stored, usePathsStore.getState().paths, toolsById)
+  if (intoParts.length > 0) {
+    const n = intoParts.length
+    warnings.push({
+      level: 'warn',
+      text: `Parts overlap or are too close together: ${intoParts.slice(0, 3).map((h) =>
+        `the cut round ${h.byName} goes ${fmtLen(h.depthMM, units, 2)} into ${h.intoName}`).join('; ')}` +
+        `${n > 3 ? `; +${n - 3} more` : ''}. Move them apart, or use a smaller tool.`,
+    })
+  }
+  const repeated = repeatedCuts(stored)
+  if (repeated.length > 0) {
+    const n = repeated.length
+    warnings.push({
+      level: 'warn',
+      text: `The same cut is made more than once: ${repeated.slice(0, 3).map((g) => named(g)).join('; ')}` +
+        `${n > 3 ? `; +${n - 3} more` : ''}. A copy may be lying on top of its original: delete or hide the extra.`,
     })
   }
 
