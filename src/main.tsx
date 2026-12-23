@@ -14,9 +14,11 @@ import './debugHooks' // dev-only window.__fkam
 import { startMcpBridgeIfEnabled } from './mcp/bridgeClient'
 import { startAppUpdates } from './pwa/updateStore'
 import { installCrashLog } from './util/crashLog'
+import { installPageZoomGuard } from './pageZoom'
 import { CrashBoundary } from './components/CrashBoundary'
 
 installCrashLog()
+installPageZoomGuard()
 startMcpBridgeIfEnabled()
 startAppUpdates()
 

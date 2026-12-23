@@ -18,6 +18,7 @@ drawing half of the app. Cutting is chapter 4 onward.
 | Pan | Two-finger swipe on a trackpad, middle-mouse drag, or hold **Space** and drag |
 | Snap to grid | **G** toggles it — **Snap** in the bar over the canvas shows when it's on |
 | Units | The **mm / in** toggle in the top bar |
+| Bigger interface | **Ctrl +** and **Ctrl −** (**⌘ +** / **⌘ −** on a Mac) make everything bigger or smaller together, and the browser remembers it. A pinch zooms only the canvas and the 3D view, never the panels. |
 
 The zoom buttons are at the bottom right of the canvas, and the grid spacing is in the bar at
 its top left. The status bar along the bottom always reports the current mode, the stock, and
