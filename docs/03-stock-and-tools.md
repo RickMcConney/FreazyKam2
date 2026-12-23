@@ -330,9 +330,12 @@ at all times so an over-ambitious setting reads "hot" at a glance.
 Set **Min Spindle** and **Max Spindle** to what your spindle can actually do — routers bottom out
 around 10 000. Auto mode picks a speed inside that range.
 
-Then pick your spindle type under **Spindle / Router**. If you run a trim router rather than a VFD spindle, this
-is worth setting: the app knows the published speed charts for the **DeWalt DW6xx /
-DWP611** and the **Makita RT07 / RT0701C**, and translates every RPM into **the dial
+Then pick your spindle type under **Spindle / Router**. A spindle whose speed the controller sets
+(a VFD, or a 3018's PWM motor) is **Controller-set spindle (VFD / PWM)**. If you run a trim router, this
+is worth setting: the app knows the published speed charts for the **DeWalt DW6xx
+(DWP611 / D26200)**, the **Makita RT07 (RT0700C / RT0701C)** and **RT0702C**, the **Kobalt
+K7TR-03**, the **Kress / AMB 1050 FME-1**, the **Kress 800 / 1050 FME** and the **Bosch Colt**,
+and translates every RPM into **the dial
 number you actually turn** — `dial 2`, `dial 2.5` — shown in the tool table, the
 simulation and the G-code comments. G-code `S18000` is no use if your router has no idea
 what an S-word is. Any other router or spindle: click

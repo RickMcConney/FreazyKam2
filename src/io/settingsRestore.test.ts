@@ -93,7 +93,7 @@ describe('restoring the machine settings', () => {
     useWorkpieceStore.setState({ maxFeedMmMin: 4321, spindleType: 'dewalt-compact', widthMM: 555 })
     const lines = planRestoreMachine()
     expect(lines).toContain(`Max feed: 4321 → ${factory.maxFeedMmMin} mm/min`)
-    expect(lines).toContain(`Spindle type: DeWalt DW6xx (DWP611) → ${spindleInfo(factory.spindleType).label}`)
+    expect(lines).toContain(`Spindle type: DeWalt DW6xx (DWP611 / D26200) → ${spindleInfo(factory.spindleType).label}`)
     applyRestoreMachine()
     expect(useWorkpieceStore.getState()).toMatchObject({ maxFeedMmMin: factory.maxFeedMmMin, spindleType: factory.spindleType, widthMM: 555 })
   })
