@@ -13,6 +13,7 @@ import { FormShell, PathChip, PathListSection, GenerateBtn, LengthInput } from '
 import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { ICON } from '../../theme'
+import { PickerTile } from '../../ui'
 import { useFormDefaultsStore } from '../../store/formDefaultsStore'
 import { usePathsStore, useSelectedPathsInOrder, type ImportedPath } from '../../store/pathsStore'
 import { regenerateAffectedMany } from '../../cam/regenerate'
@@ -180,16 +181,9 @@ export function AlongPathForm({ onClose, editCtx }: { onClose: () => void; editC
   )
 }
 
+/** One of the three places for the letters: a tile, as every choice of a few is (ui PickerTile). */
 function Choice({ on, label, onClick, children }: { on: boolean; label: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" role="radio" aria-checked={on} onClick={onClick}
-      className={`flex flex-col items-center gap-0.5 py-1 rounded border text-label ${on
-        ? 'border-blue-500 bg-blue-500/10 text-tint-select-fg'
-        : 'border-default text-secondary hover:bg-hover'}`}>
-      {children}
-      {label}
-    </button>
-  )
+  return <PickerTile role="radio" aria-checked={on} active={on} onClick={onClick} icon={children} label={label} />
 }
 
 // Lucide-spec icons (24 grid, 2 px round strokes, ≥ 2 px between elements). Every stroke is

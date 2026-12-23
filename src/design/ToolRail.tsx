@@ -43,7 +43,7 @@ import { PICKER_PARTS, PICKER_SHAPES, RECT_TILE, SHAPES, SHAPE_NAME } from '../p
 import { opColor } from '../colors'
 import { withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
-import { cx, Segmented, TileName } from '../ui'
+import { cx, Segmented, TILE_CLS, TileLabel, tileLook } from '../ui'
 import { armShape, openClock } from './toolMenus'
 import { useStartPanel } from './StartPanel'
 
@@ -229,26 +229,16 @@ export default function ToolRail() {
       aria-label={r.name} aria-pressed={r.active} aria-current={current || undefined} title={collapsed || r.reason ? undefined : r.title}
       onMouseEnter={showTip(r.name, r.reason)} onMouseLeave={hideTip}
       {...(r.help ? helpAttr(r.help) : {})}
-      className={cx('flex items-center flex-shrink-0 rounded-md transition-colors',
-        collapsed ? 'h-7 w-9 justify-center'
-          : tiles ? 'h-[64px] min-w-0 flex-col justify-start gap-1 px-px pt-2.5 border'
-          : 'h-7 w-full min-w-0 gap-2.5 px-2 text-left',
-        // A tile is a raised block, as the Shapes and Parts buttons are; a list row is bare.
-        r.active || current ? cx('bg-hover text-primary font-semibold', tiles && 'border-default')
-          : cx('text-secondary hover:text-primary hover:bg-hover', tiles && 'bg-raised border-subtle'))}>
+      className={cx('flex-shrink-0',
+        // A tile is a raised block (ui TILE_CLS), as the Shapes and Parts buttons are; a list row is bare.
+        tiles ? cx(TILE_CLS, tileLook(r.active || current))
+          : cx('flex items-center rounded-md transition-colors', collapsed ? 'h-7 w-9 justify-center' : 'h-7 w-full min-w-0 gap-2.5 px-2 text-left',
+            r.active || current ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover'))}>
       {icon(r)}
-      {/* A tile's name may take two lines (Smooth curve, Photo V-Carve), set close, and every
-          tile is tall enough for two, so all tiles are one size whatever their names. The icon
-          sits at a fixed height from the top, so the icons of a row line up; under it the name
-          is centred in a two-line box, so a one-line name sits level with the middle of a
-          two-line one beside it (where it breaks: ui TileName). The tile keeps 2 px at its sides, so the longest one-word name
-          (Escapement) fits on its line: 1 px of padding and the 1 px border. */}
+      {/* A tile's name may take two lines (Smooth curve, Photo V-Carve): every tile is tall
+          enough for two, so all are one size whatever their names (ui TILE_CLS, TileLabel). */}
       {!collapsed && (tiles
-        ? <span className="w-full h-[28px] flex items-center justify-center">
-            <span className="text-center text-label leading-[14px] line-clamp-2">
-              <TileName name={r.name} />
-            </span>
-          </span>
+        ? <TileLabel name={r.name} />
         : <span className="truncate text-body">{r.name}</span>)}
     </button>
   )
@@ -367,9 +357,9 @@ export default function ToolRail() {
             // Folded to icons, the open group is a tray: its icon and its rows on one raised block,
             // so where it starts and ends shows without a line.
             // In CAM, Toolpaths, Hold-down and Job are each a step of their own, set apart.
-            // An open group keeps 12 px under its rows, so the next group's title reads as
-            // the start of a new group rather than one more row.
-            <div key={g.key} data-group={g.key} className={cx('flex flex-col flex-shrink-0', open && (collapsed ? 'mb-1' : 'mb-3'), i > 0 && CAM_GROUPS.has(g.key) && 'mt-4',
+            // An open group keeps 20 px under its rows, and its title 6 px over them, so the
+            // next group's title reads as the start of a new group rather than one more row.
+            <div key={g.key} data-group={g.key} className={cx('flex flex-col flex-shrink-0', open && (collapsed ? 'mb-1' : 'mb-5'), i > 0 && CAM_GROUPS.has(g.key) && 'mt-4',
               collapsed && 'items-center', collapsed && open && 'w-10 my-0.5 py-0.5 rounded-lg bg-raised border border-subtle')}>
               {collapsed ? (
                 // Folded to icons: each group is its tile, which opens or folds it; an open
@@ -386,7 +376,7 @@ export default function ToolRail() {
               ) : (
                 <button type="button" onClick={() => ui().toggleRailGroup(g.key)}
                   aria-expanded={open} title={open ? `Fold ${g.label}` : `Show ${g.label}`}
-                  className={cx('flex items-center gap-1.5 h-7 px-1 rounded text-section uppercase hover:text-primary', open ? 'text-primary' : 'text-secondary')}>
+                  className={cx('flex items-center gap-1.5 h-7 px-1 rounded text-section uppercase hover:text-primary', open ? 'text-primary mb-1.5' : 'text-secondary')}>
                   {open ? <ChevronDown size={12} className="text-icon flex-shrink-0" /> : <ChevronRight size={12} className="text-icon flex-shrink-0" />}
                   <GroupTile g={g} size="sm" />
                   <span className="truncate">{g.label}</span>
