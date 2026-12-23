@@ -35,7 +35,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'group', keys: ['g'], mod: true, where: 'edit', label: 'Group selected paths', group: 'Edit' },
   { id: 'ungroup', keys: ['g'], mod: true, shift: true, where: 'edit', label: 'Ungroup', group: 'Edit' },
   { id: 'delete', keys: ['Delete', 'Backspace'], where: 'edit', label: 'Delete selected', group: 'Edit' },
-  { id: 'select-all', keys: ['a'], mod: true, where: 'edit', label: 'Select all', group: 'Edit' },
+  { id: 'select-all', keys: ['a'], mod: true, where: 'edit', label: 'Select all on sheet', group: 'Edit' },
   { id: 'deselect', keys: ['a'], mod: true, shift: true, where: 'edit', label: 'Deselect all (Esc too)', group: 'Edit' },
 
   { id: 'select', keys: ['v'], where: 'design', label: 'Select', group: 'Tools' },

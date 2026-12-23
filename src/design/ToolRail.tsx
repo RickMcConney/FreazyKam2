@@ -28,7 +28,7 @@
 // until it is done or closed (design/StartPanel): something new is set up where it was started. The same rows open as a small menu by the part from a right
 // click or A and E, or show here with S (design/toolMenus). Import is in the File menu.
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronDown, LayoutGrid, List, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, LayoutGrid, List, MousePointer2Off, MousePointerSquareDashed, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react'
 import { openProjectSettings } from './openProjectSettings'
 import { useSetupFacts, type CardLine } from './setupFacts'
 import { HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
@@ -41,6 +41,7 @@ import { opColor } from '../colors'
 import { withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { cx, Segmented, TileName } from '../ui'
+import { selectAllOnSheet } from '../canvas/useSheets'
 import { armShape, showToolGroup } from './toolMenus'
 import { useStartPanel } from './StartPanel'
 
@@ -126,11 +127,19 @@ function useGroups(): { top: Row[]; groups: Group[] } {
     { key: 'job', label: 'Job',
       rows: JOB_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
   ]
-  // Selecting is what a click does when no tool is on, so it has no row: a tool is put down by
-  // Esc, its own row again or the × of its settings (V does it too).
-  // Measure and Constrain stand above the groups: always in reach, as they act on
+  // Selecting is what a click does when no tool is on, so there is no Select tool row: a tool
+  // is put down by Esc, its own row again or the × of its settings (V does it too). The row
+  // here selects everything on the current sheet, or, with something selected, nothing (⌘A, ⇧⌘A), and puts a tool
+  // down first. A no-break space keeps "on sheet" together, so a tile puts it on the second line.
+  const selectRow: Row = sel.length
+    ? { key: 'deselect', name: 'Deselect', title: withShortcut('Deselect all', 'deselect'), icon: <MousePointer2Off size={16} />, active: false,
+        onClick: () => usePathsStore.getState().selectPath(null) }
+    : { key: 'select-all', name: 'Select all on\u00a0sheet', title: withShortcut('Select everything on this sheet', 'select-all'), icon: <MousePointerSquareDashed size={16} />, active: false,
+        onClick: () => { if (ui().activeTool !== 'select') ui().pickTool('select'); selectAllOnSheet() } }
+  // Select all on sheet, Measure and Constrain stand above the groups: always in reach, as they act on
   // what is there rather than make something.
   const top: Row[] = [
+    selectRow,
     tool('measure', 'Measure', 'Measure — click two points', 'measure'),
     tool('constrain', 'Constrain', 'Constrain — hold one part relative to another', undefined, HELD),
   ]

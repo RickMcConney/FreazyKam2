@@ -10,8 +10,8 @@ import { useUIStore } from '../store/uiStore'
 import { openGroupMenuHere } from './toolMenus'
 import { usePathsStore, bakePathsStep } from '../store/pathsStore'
 import { useCanvasStore } from '../store/canvasStore'
-import { getBBox, isRegistrationPath } from '../canvas/selectionUtils'
-import { onCanvas } from '../canvas/pathHit'
+import { getBBox } from '../canvas/selectionUtils'
+import { selectAllOnSheet } from '../canvas/useSheets'
 import { splitCompoundPath } from '../canvas/nodeUtils'
 import { pastePathsFromText } from '../io/pathClipboard'
 import { pathVisual } from '../panels/TimelinePanel'
@@ -104,7 +104,7 @@ export function canvasItems(): MenuItem[] {
   const ps = usePathsStore.getState()
   return [
     { label: 'Paste', icon: <ClipboardPaste size={14} />, shortcut: mod('V'), onSelect: () => void paste() },
-    { label: 'Select all', icon: <SquareDashedMousePointer size={14} />, shortcut: shortcutLabel('select-all'), disabled: ps.paths.length === 0, onSelect: () => ps.setSelectedIds(ps.paths.filter((p) => onCanvas(p) && !isRegistrationPath(p)).map((p) => p.id)) },
+    { label: 'Select all on sheet', icon: <SquareDashedMousePointer size={14} />, shortcut: shortcutLabel('select-all'), disabled: ps.paths.length === 0, onSelect: selectAllOnSheet },
     { kind: 'separator' },
     { label: 'Pen', icon: <PenTool size={14} />, shortcut: shortcutLabel('pen'), onSelect: () => ui.setActiveTool('pen') },
     { label: 'Text', icon: <Type size={14} />, shortcut: shortcutLabel('text'), onSelect: () => ui.setActiveTool('text') },
