@@ -46,11 +46,10 @@ import { helpAttr } from './help/helpTopics'
 import { installAutosave, armAutosave, readSnapshot, clearSnapshot, applySnapshot, pruneSnapshots, tabWasDiscarded } from './io/autosave'
 import { token } from './tokens'
 import { matchShortcut } from './shortcuts'
-import { onCanvas } from './canvas/pathHit'
+import { selectAllOnCanvas } from './canvas/pathHit'
 import { ContextMenuHost } from './ui/contextMenu'
 import { stepProgram } from './design/stepProgram'
 import { CommandPalette, togglePalette } from './components/CommandPalette'
-import { isRegistrationPath } from './canvas/selectionUtils'
 import { setActiveTheme } from './colors'
 
 const CanvasStage = lazy(() => import('./canvas/CanvasStage'))
@@ -182,14 +181,7 @@ function useKeyboardShortcuts() {
         // Cmd+D again, Esc or another tool ends it.
         case 'duplicate': e.preventDefault(); ui.toggleStamp(usePathsStore.getState().selectedIds); return
         case 'group': e.preventDefault(); usePathsStore.getState().groupSelected(); return
-        // Everything on the canvas, as a drag box over all of it would catch: shown paths,
-        // and not the dowel and pin holes, which are clicked, never boxed.
-        case 'select-all': {
-          e.preventDefault()
-          const ps = usePathsStore.getState()
-          ps.setSelectedIds(ps.paths.filter((p) => onCanvas(p) && !isRegistrationPath(p)).map((p) => p.id))
-          return
-        }
+        case 'select-all': e.preventDefault(); selectAllOnCanvas(); return
         case 'deselect': e.preventDefault(); usePathsStore.getState().selectPath(null); return
         case 'ungroup': e.preventDefault(); usePathsStore.getState().ungroupSelected(); return
         case 'play': {
