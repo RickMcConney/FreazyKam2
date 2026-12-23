@@ -50,11 +50,18 @@ function handlePositions(viewport: Viewport, bbox: BBox, liveTransform: LiveTran
   return { corners, rotHandle, rotBase }
 }
 
-// Decorative layer: bounding box outline + rotation handle line (non-interactive)
-// `noRotate`: the stem goes with the handle it leads to — the Tabs form draws no handles
-// (it edits tabs, not shapes), and a stem left standing with nothing on the end of it reads
-// as a rotate handle that will not grab.
-export function SelectionLayer({ viewport, bbox, liveTransform, noRotate = false }: SharedProps & { noRotate?: boolean }) {
+// How far outside the box the corner brackets stand, and how long their legs are (screen px).
+const BRACKET_GAP_PX = 8
+const BRACKET_LEG_PX = 18
+
+// Decorative layer: bounding box outline + rotation handle line (non-interactive).
+// `noHandles`: no handles are drawn (dragging is locked, as it always is in CAM mode; the
+// Tabs form; a shape tool). The stem goes with the handle it leads to — a stem with
+// nothing on the end of it reads as a rotate handle that will not grab. In its place,
+// solid brackets just OUTSIDE the corners: without handles, the dashed box alone lies on
+// the part's own outline (a rectangle's exactly) and under the toolpath drawn along it,
+// so nothing showed which part was the selected one.
+export function SelectionLayer({ viewport, bbox, liveTransform, noHandles = false }: SharedProps & { noHandles?: boolean }) {
   const { corners: c, rotHandle, rotBase } = handlePositions(viewport, bbox, liveTransform)
 
   const outline = [c.tl.x, c.tl.y, c.tr.x, c.tr.y, c.br.x, c.br.y, c.bl.x, c.bl.y, c.tl.x, c.tl.y]
@@ -62,12 +69,44 @@ export function SelectionLayer({ viewport, bbox, liveTransform, noRotate = false
   return (
     <Group listening={false}>
       <Line points={outline} stroke="#60a5fa" strokeWidth={1} dash={[4, 3]} />
-      {!noRotate && <Line points={[rotBase.x, rotBase.y, rotHandle.x, rotHandle.y]} stroke="#60a5fa" strokeWidth={1} />}
+      {noHandles
+        ? bracketLines(c).map((pts, i) => (
+          <Group key={i}>
+            {/* A dark edge under each bracket, so it shows over an orange toolpath and on any material. */}
+            <Line points={pts} stroke="#000" opacity={0.5} strokeWidth={4} lineCap="round" lineJoin="round" />
+            <Line points={pts} stroke="#60a5fa" strokeWidth={2} lineCap="round" lineJoin="round" />
+          </Group>
+        ))
+        : <Line points={[rotBase.x, rotBase.y, rotHandle.x, rotHandle.y]} stroke="#60a5fa" strokeWidth={1} />}
     </Group>
   )
 }
 
-// Interactive handle layer: resize circles + rotation circle
+// One L per corner, BRACKET_GAP_PX outside the box, each leg at most a third of its side so
+// the four never meet on a small part. Off the screen corners, which a live rotation turns
+// with the box: each leg runs along the box's own edge, toward its neighbouring corner.
+function bracketLines(c: ReturnType<typeof handlePositions>['corners']): number[][] {
+  const ring = [c.tl, c.tr, c.br, c.bl]
+  const cx = (c.tl.x + c.br.x) / 2, cy = (c.tl.y + c.br.y) / 2
+  return ring.map((p, i) => {
+    const prev = ring[(i + 3) % 4], next = ring[(i + 1) % 4]
+    const unit = (q: { x: number; y: number }) => {
+      const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy)
+      return len > 0 ? { x: dx / len, y: dy / len, len } : { x: 0, y: 0, len: 0 }
+    }
+    const a = unit(prev), b = unit(next)
+    // Out from the box along both edges' outward directions (away from the other leg).
+    const o = { x: p.x - (a.x + b.x) * BRACKET_GAP_PX, y: p.y - (a.y + b.y) * BRACKET_GAP_PX }
+    // A box with no width or height (a straight line) has no outward side: centre-based.
+    if (a.len === 0 || b.len === 0) {
+      const dx = p.x - cx, dy = p.y - cy, len = Math.hypot(dx, dy) || 1
+      o.x = p.x + (dx / len) * BRACKET_GAP_PX; o.y = p.y + (dy / len) * BRACKET_GAP_PX
+    }
+    const la = Math.min(BRACKET_LEG_PX, a.len / 3), lb = Math.min(BRACKET_LEG_PX, b.len / 3)
+    return [o.x + a.x * la, o.y + a.y * la, o.x, o.y, o.x + b.x * lb, o.y + b.y * lb]
+  })
+}
+
 interface HandleLayerProps extends SharedProps {
   onResizeHandleDown: (handle: HandleType, e: Konva.KonvaEventObject<MouseEvent>) => void
   onRotateHandleDown: (e: Konva.KonvaEventObject<MouseEvent>) => void

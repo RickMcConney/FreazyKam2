@@ -816,7 +816,7 @@ useNudge(gesture)
               viewport={viewport}
               bbox={selectionBBox}
               liveTransform={liveTransform}
-              noRotate={tabsFormActive || moveLocked || shapeToolOn}
+              noHandles={tabsFormActive || moveLocked || shapeToolOn}
             />
           )}
           {/* A scale-locked shape previews at its designed size — the drag sizes nothing, so there is nothing to dimension. */}
