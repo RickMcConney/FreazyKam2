@@ -20,6 +20,10 @@ Newest first. The date at the bottom right of the app is the version you have.
 - The Machine step shows the job's router speed before you press Start.
 - Keyboard jogging in the Machine step.
 - Your machine can have a name.
+- **Align & distribute** in Properties: line parts up with each other or the sheet, and space them evenly or by an exact gap.
+- More routers with their speed charts: Makita RT0702C, Kobalt, Kress and Bosch Colt.
+- The DeWalt's dial speeds now follow its manual.
+- The shape tile says how many more shapes there are to pick from.
 - Depth can be a percentage of the stock thickness, such as 50%, and follows when the thickness changes.
 - The checks warn when parts overlap or are too close together, or the same cut is made twice.
 - Fixed: AI assistants reporting that the port is in use.

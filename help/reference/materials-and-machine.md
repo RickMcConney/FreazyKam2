@@ -66,10 +66,15 @@ Rigidity scales both chip size and depth per pass.
 
 | Option | Shows dial numbers |
 |---|---|
-| VFD spindle (variable) | No (uses the S-word) |
+| Controller-set spindle (VFD / PWM) | No (uses the S-word) |
 | Manual / fixed speed | No |
-| DeWalt DW6xx (DWP611) | Yes |
-| Makita RT07 (RT0701C) | Yes |
+| DeWalt DW6xx (DWP611 / D26200) | Yes |
+| Makita RT07 (RT0700C / RT0701C) | Yes |
+| Makita RT0702C | Yes |
+| Kobalt K7TR-03 | Yes |
+| Kress / AMB 1050 FME-1 (FME-P) | Yes |
+| Kress 800 / 1050 FME | Yes |
+| Bosch Colt (PR20EVS / PRC320) | Yes |
 | One of your own, from **Workshop → Spindles** | Yes, if it has a dial. Type the RPM at each setting from the router's manual |
 
 Choosing a router with a dial sets **Min Spindle** and **Max Spindle** to its slowest and fastest

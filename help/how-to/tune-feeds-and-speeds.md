@@ -14,8 +14,8 @@ The app works out feeds and speeds for you. Tell it about your machine once.
    | Heavy / industrial | Steel frame, ballscrews |
    | Commercial CNC | Industrial |
 
-4. Pick your **Spindle / Router**: VFD spindle (variable), Manual / fixed speed,
-   DeWalt DW6xx (DWP611) or Makita RT07 (RT0701C). For any other router or spindle, click
+4. Pick your **Spindle / Router**: Controller-set spindle (VFD / PWM), Manual / fixed
+   speed, or your router: DeWalt, Makita, Kobalt, Kress and Bosch Colt are listed. For any other router or spindle, click
    **Manage spindles…** and add it to your spindle library, with the speed at each dial
    setting from the manual's chart; then pick it here. For a dial router, the app shows the **dial number** to set.
 5. Set **Min Spindle** and **Max Spindle** to your spindle's real range. A dial router fills

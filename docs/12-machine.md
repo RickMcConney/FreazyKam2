@@ -429,7 +429,7 @@ The three cards under the bed change the feed and speed of a running job without
 | **Feed** | **−10** and **+10** step to the next multiple of 10 %, **−1** and **+1** by 1 %, and **Reset** goes back to 100 %. Beside the label: the actual feed |
 | **Rapid** | 25, 50 or 100 % |
 | **Spindle** | As Feed, for a VFD spindle the controller drives |
-| **Router** | A router set by its own dial (DeWalt, Makita, or a manual spindle — the spindle type in the machine profile) ignores the controller's speed, so instead of an override this shows **what to set the dial to** for the speed the program asks for: *Dial 2.5 · 18 600 rpm*. With a job loaded it shows the speed the job starts at **before** you press Start, as does **Router speed** on the Job card |
+| **Router** | A router set by its own dial (DeWalt, Makita, or a manual spindle — the spindle type in the machine profile) ignores the controller's speed, so instead of an override this shows **what to set the dial to** for the speed the program asks for: *Dial 2.5 · 19 300 rpm*. With a job loaded it shows the speed the job starts at **before** you press Start, as does **Router speed** on the Job card |
 
 The percentages shown are what the controller reports, so its limits (10–200 %) read
 true.
