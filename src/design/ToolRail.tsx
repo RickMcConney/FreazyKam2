@@ -40,7 +40,7 @@ import { SHAPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
 import { opColor } from '../colors'
 import { withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
-import { cx, Segmented, TileName } from '../ui'
+import { cx, Segmented, TILE_CLS, TileLabel, tileLook } from '../ui'
 import { selectAllOnSheet } from '../canvas/useSheets'
 import { armShape, showToolGroup } from './toolMenus'
 import { useStartPanel } from './StartPanel'
@@ -195,25 +195,16 @@ export default function ToolRail() {
       aria-label={r.name} aria-pressed={r.active} title={collapsed || r.reason ? undefined : r.title}
       onMouseEnter={showTip(r.name, r.reason)} onMouseLeave={hideTip}
       {...(r.help ? helpAttr(r.help) : {})}
-      className={cx('flex items-center flex-shrink-0 rounded-md transition-colors',
-        collapsed ? 'h-7 w-9 justify-center'
-          : tiles ? 'h-[64px] min-w-0 flex-col justify-start gap-1 px-0.5 pt-2.5'
-          : 'h-7 w-full min-w-0 gap-2.5 px-2 text-left',
-        r.more && !collapsed && 'flex-1',
-        r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover')}>
+      className={cx('flex-shrink-0', r.more && !collapsed && 'flex-1',
+        // A tile is a raised block (ui TILE_CLS), as a choice of a few in a form is; a list row is bare.
+        tiles ? cx(TILE_CLS, tileLook(r.active))
+          : cx('flex items-center rounded-md transition-colors', collapsed ? 'h-7 w-9 justify-center' : 'h-7 w-full min-w-0 gap-2.5 px-2 text-left',
+            r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover'))}>
       {icon(r)}
-      {/* A tile's name may take two lines (Smooth curve, Photo V-Carve), set close, and every
-          tile is tall enough for two, so all tiles are one size whatever their names. The icon
-          sits at a fixed height from the top, so the icons of a row line up; under it the name
-          is centred in a two-line box, so a one-line name sits level with the middle of a
-          two-line one beside it (where it breaks: ui TileName). The tile keeps 2 px at its sides, so the longest one-word name
-          (Escapement) fits on its line. */}
+      {/* A tile's name may take two lines (Smooth curve, Photo V-Carve): every tile is tall
+          enough for two, so all are one size whatever their names (ui TILE_CLS, TileLabel). */}
       {!collapsed && (tiles
-        ? <span className="w-full h-[28px] flex items-center justify-center">
-            <span className="text-center text-label leading-[14px] line-clamp-2">
-              <TileName name={r.name} />
-            </span>
-          </span>
+        ? <TileLabel name={r.name} />
         : <span className="truncate text-body">{r.name}</span>)}
     </button>
   )
@@ -288,14 +279,14 @@ export default function ToolRail() {
         <div onScroll={hideTip} className={cx('flex-1 min-h-0 flex flex-col overflow-y-auto overflow-x-hidden pt-2 pb-1.5 border-t border-default',
           collapsed ? 'items-center w-full' : '-mx-1.5 px-1.5')}>
         {groups.map((g, i) => (
-          // 12 px under a group's rows, so the next title reads as the start of a new group
-          // rather than one more row. In CAM, Toolpaths, Hold-down and Job are each a step of
+          // 20 px under a group's rows, and 6 px between its title and them, so the next title
+          // reads as the start of a new group rather than one more row. In CAM, Toolpaths, Hold-down and Job are each a step of
           // their own, set further apart. Folded to icons, a rule stands for the title.
           <div key={g.key} data-group={g.key} role="group" aria-label={g.label}
-            className={cx('flex flex-col flex-shrink-0', collapsed ? 'items-center' : 'mb-3', !collapsed && i > 0 && CAM_GROUPS.has(g.key) && 'mt-4')}>
+            className={cx('flex flex-col flex-shrink-0', collapsed ? 'items-center' : 'mb-5', !collapsed && i > 0 && CAM_GROUPS.has(g.key) && 'mt-4')}>
             {collapsed
               ? i > 0 && <span className="w-6 h-px bg-default my-1.5" />
-              : <div className="flex items-center h-7 px-2 text-section uppercase text-primary"><span className="truncate">{g.label}</span></div>}
+              : <div className="flex items-center h-7 mb-1.5 px-2 text-section uppercase text-primary"><span className="truncate">{g.label}</span></div>}
             {rows(g.rows)}
           </div>
         ))}
