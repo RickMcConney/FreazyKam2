@@ -29,6 +29,7 @@ import { LengthField } from '../components/LengthField'
 import { SliderValue } from '../components/UnitColumn'
 import FontSelect from '../components/FontSelect'
 import ConstraintsSectionBase from './ConstraintsSection'
+import AlignSection from './AlignSection'
 
 // Memoised here rather than in its own file: it takes no props, so the only renders it
 // needs are its own store subscriptions' — not one per frame of a drag in this panel.
@@ -1419,6 +1420,9 @@ export default function PropertiesPanel() {
           </div>
         )
       })()}
+
+      <SectionLabel>Align &amp; distribute</SectionLabel>
+      <AlignSection selectedPaths={selectedPaths} />
 
       {/* WHAT MADE IT, when a path tool did and kept its settings (ImportedPath.definition):
           Edit reopens that form on them, here on the right where existing things are edited.
