@@ -11,26 +11,24 @@
 // COLOUR, by the app's one rule (colors.ts): an icon wears the colour of what it leaves on the
 // canvas. Drawing, shapes, parts and Modify make paths, so they are the path blue; each
 // toolpath its type's colour; tabs and strips amber, the double-sided flip and the tiling seams theirs;
-// Measure leaves nothing, so grey, and Constrain the green of a held point. A group's
-// icon in its header is its colour, so the groups tell apart
-// even folded to icons; Toolpaths and Job (many colours) have the text's colour.
+// Measure leaves nothing, so grey, and Constrain the green of a held point.
 //
-// Each group folds by its header, and one button by the title folds or unfolds every group
-// that shows. The whole list folds to its icons, with the name on hover, to give the canvas
-// the room.
+// The groups are always open, each under its plain title: nothing to fold, nothing hidden.
+// The whole list folds to its icons, with the name on hover and a rule between the groups, to
+// give the canvas the room.
 //
 // Above the groups a Draw / CAM switch shows one half of the list: Draw and Modify, or Toolpaths, Hold-down and Job. Arming a tool or opening a form of the other half
 // (from ⌘K, a menu or a key) switches to it. CAM turns the move lock on (Lock dragging);
 // Draw puts it back as it was. Beside the list's title, Tiles / List sets the rows as tiles
 // (icon over name, three across, in a wider panel; the first choice and the default) or as a
 // list (icon and name on a line). All of it is remembered (uiStore railCollapsed,
-// railOpenGroups, railMode, railView).
+// railMode, railView).
 //
 // A row arms its tool or opens its form in the start panel, which takes the list's place
 // until it is done or closed (design/StartPanel): something new is set up where it was started. The same rows open as a small menu by the part from a right
 // click or A and E, or show here with S (design/toolMenus). Import is in the File menu.
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, LayoutGrid, List, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, LayoutGrid, List, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react'
 import { openProjectSettings } from './openProjectSettings'
 import { useSetupFacts, type CardLine } from './setupFacts'
 import { HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
@@ -63,22 +61,7 @@ type Row = {
   more?: { label: string; onClick: () => void }
 }
 
-type Group = {
-  key: string; label: string; Icon: IconComponent; rows: Row[]
-  /** Its header icon's colour; none for a group of many colours, or of none. */
-  color?: string
-}
-
-/** A group's icon on a tile tinted with its colour: a category, where a tool is a bare icon. */
-function GroupTile({ g, size }: { g: Group; size: 'sm' | 'md' }) {
-  const c = g.color ?? 'rgb(var(--text-primary))'
-  return (
-    <span className={cx('flex items-center justify-center flex-shrink-0', size === 'md' ? 'w-7 h-7 rounded-md' : 'w-5 h-5 rounded')}
-      style={{ color: c, background: `color-mix(in srgb, ${c} 18%, transparent)` }}>
-      <g.Icon size={size === 'md' ? 14 : 12} />
-    </span>
-  )
-}
+type Group = { key: string; label: string; rows: Row[] }
 
 // Theme-following colours, from the tokens (tokens.css).
 const PATH = 'rgb(var(--op-path))'
@@ -124,23 +107,23 @@ function useGroups(): { top: Row[]; groups: Group[] } {
   }
 
   const groups: Group[] = [
-    { key: 'draw', label: 'Draw', Icon: RAIL_ICONS.drawgroup, color: PATH, rows: [
+    { key: 'draw', label: 'Draw', rows: [
       tool('pen', 'Pen', 'Pen — click to add points, drag for curves', 'pen', PATH),
       tool('text', 'Text', 'Text', 'text', PATH),
       shape,
     ] },
-    { key: 'pathtools', label: 'Modify', Icon: RAIL_ICONS.pathtools, color: PATH,
+    { key: 'pathtools', label: 'Modify',
       rows: PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], () => openForm(e.id, undefined, 'left'), PATH)) },
-    { key: 'toolpaths', label: 'Toolpaths', Icon: RAIL_ICONS.toolpath,
+    { key: 'toolpaths', label: 'Toolpaths',
       rows: TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
-    { key: 'holddown', label: 'Hold-down', Icon: RAIL_ICONS.holddown, color: opColor({ type: 'tabs' }),
+    { key: 'holddown', label: 'Hold-down',
       rows: HOLD_DOWN_LIST.map((e) => {
         // Holding strips are tabs between parts: the tabs' colour.
         const r = entry(e, HOLD_DOWN_ICONS[e.id], () => openHoldDown(e.id as HoldDownForm, undefined, 'left'), opColor({ type: 'tabs' }))
         // Holding strips are the Tabs form on its strips kind: lit with Tabs, not on their own.
         return e.id === 'bridges' ? { ...r, active: false } : r
       }) },
-    { key: 'job', label: 'Job', Icon: ClipboardList,
+    { key: 'job', label: 'Job',
       rows: JOB_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
   ]
   // Selecting is what a click does when no tool is on, so it has no row: a tool is put down by
@@ -162,23 +145,21 @@ const MODES: { value: RailMode; label: string; title: string; Icon: IconComponen
 export default function ToolRail() {
   const { top, groups: allGroups } = useGroups()
   // While something new is set up its panel stands in the list's place. The list is hidden,
-  // not unmounted: it still switches to the half and group of what is active, and comes back
+  // not unmounted: it still switches to the half of what is active, and comes back
   // scrolled where it was.
   const replaced = useStartPanel() !== null
   const collapsed = useUIStore((s) => s.railCollapsed)
-  const openGroups = useUIStore((s) => s.railOpenGroups)
   const mode = useUIStore((s) => s.railMode)
   const tiles = useUIStore((s) => s.railView) === 'tiles' && !collapsed
   const groups = allGroups.filter((g) => railModeOf(g.key) === mode)
-  const anyOpen = groups.some((g) => openGroups.includes(g.key))
-  // A tool armed or a form opened from elsewhere (⌘K, a menu, a key) shows in the list: its
-  // group opens, in its half. Only when what is active changes, so folding it stays folded.
+  // A tool armed or a form opened from elsewhere (⌘K, a menu, a key) shows in the list, in
+  // its half. Only when what is active changes, so switching half by hand stays switched.
   const activeGroup = allGroups.find((g) => g.rows.some((r) => r.active))
   const activeKey = activeGroup && `${activeGroup.key}/${activeGroup.rows.find((r) => r.active)?.key}`
   useEffect(() => {
     const g = activeKey?.split('/')[0]
     const s = useUIStore.getState()
-    if (g && (!s.railOpenGroups.includes(g) || railModeOf(g) !== s.railMode)) s.showRailGroup(g)
+    if (g && railModeOf(g) !== s.railMode) s.showRailGroup(g)
   }, [activeKey])
   // The name beside a row while the list is folded to its icons, and why a tool does not fit
   // the selection, at once, in every view: under a tile, beside a row. Fixed, so the list's
@@ -251,7 +232,7 @@ export default function ToolRail() {
       <nav aria-label="Tools"
         className={cx('flex-shrink-0 flex-col min-h-0 bg-panel border-r border-default overflow-hidden pt-1.5', replaced ? 'hidden' : 'flex',
           collapsed ? 'w-[48px] items-center' : tiles ? 'w-[256px] px-1.5' : 'w-[184px] px-1.5')}>
-        {/* Tiles / List, fold all and the fold of the whole list, without a title: the list
+        {/* Tiles / List and the fold of the whole list, without a title: the list
             speaks for itself, and a title did not fit beside them in the narrow list. Under it
             the stock, then the Draw / CAM switch, then Measure and Constrain: always in
             reach, as only the groups below scroll. 12 px between each: 11 px here and the 1 px
@@ -272,13 +253,6 @@ export default function ToolRail() {
                 { value: 'tiles', label: '', icon: <LayoutGrid size={14} aria-label="Tiles" />, title: 'Tiles: three across' },
                 { value: 'list', label: '', icon: <List size={14} aria-label="List" />, title: 'List: a tool on each line' },
               ]} />
-          )}
-          {!collapsed && (
-            <button type="button" onClick={() => ui().setRailGroupsOpen(!anyOpen)}
-              title={anyOpen ? 'Fold all groups' : 'Unfold all groups'} aria-label={anyOpen ? 'Fold all groups' : 'Unfold all groups'}
-              className="flex items-center justify-center w-7 h-7 rounded-md text-icon hover:text-primary hover:bg-hover flex-shrink-0">
-              {anyOpen ? <ChevronsDownUp size={16} /> : <ChevronsUpDown size={16} />}
-            </button>
           )}
         </div>
         <StockRow collapsed={collapsed} narrow={!tiles} />
@@ -304,43 +278,18 @@ export default function ToolRail() {
         {/* The groups, the one part that scrolls, under a hairline that shows where. */}
         <div onScroll={hideTip} className={cx('flex-1 min-h-0 flex flex-col overflow-y-auto overflow-x-hidden pt-2 pb-1.5 border-t border-default',
           collapsed ? 'items-center w-full' : '-mx-1.5 px-1.5')}>
-        {groups.map((g, i) => {
-          const open = openGroups.includes(g.key)
-          return (
-            // Folded to icons, the open group is a tray: its icon and its rows on one raised block,
-            // so where it starts and ends shows without a line.
-            // In CAM, Toolpaths, Hold-down and Job are each a step of their own, set apart.
-            // An open group keeps 12 px under its rows, so the next group's title reads as
-            // the start of a new group rather than one more row.
-            <div key={g.key} data-group={g.key} className={cx('flex flex-col flex-shrink-0', open && (collapsed ? 'mb-1' : 'mb-3'), i > 0 && CAM_GROUPS.has(g.key) && 'mt-4',
-              collapsed && 'items-center', collapsed && open && 'w-10 my-0.5 py-0.5 rounded-lg bg-raised border border-subtle')}>
-              {collapsed ? (
-                // Folded to icons: each group is its tile, which opens or folds it; an open
-                // group's rows follow it, under a rule.
-                <>
-                  <button type="button" aria-label={open ? `Fold ${g.label}` : `Show ${g.label}`} aria-expanded={open}
-                    onClick={() => { hideTip(); ui().toggleRailGroup(g.key) }}
-                    onMouseEnter={showTip(g.label)} onMouseLeave={hideTip}
-                    className="w-9 h-9 flex items-center justify-center rounded-md hover:bg-hover">
-                    <GroupTile g={g} size="md" />
-                  </button>
-                  {open && <span className="w-6 h-px bg-default my-0.5" />}
-                </>
-              ) : (
-                <button type="button" onClick={() => ui().toggleRailGroup(g.key)}
-                  aria-expanded={open} title={open ? `Fold ${g.label}` : `Show ${g.label}`}
-                  className={cx('flex items-center gap-1.5 h-7 px-1 rounded text-section uppercase hover:text-primary', open ? 'text-primary' : 'text-secondary')}>
-                  {open ? <ChevronDown size={12} className="text-icon flex-shrink-0" /> : <ChevronRight size={12} className="text-icon flex-shrink-0" />}
-                  <GroupTile g={g} size="sm" />
-                  <span className="truncate">{g.label}</span>
-                </button>
-              )}
-              {/* The open group's rows: set in under the header as a list, full width as
-                  tiles (folded to icons, in the tray). */}
-              {open && rows(g.rows, !collapsed && !tiles ? 'pl-3' : undefined)}
-            </div>
-          )
-        })}
+        {groups.map((g, i) => (
+          // 12 px under a group's rows, so the next title reads as the start of a new group
+          // rather than one more row. In CAM, Toolpaths, Hold-down and Job are each a step of
+          // their own, set further apart. Folded to icons, a rule stands for the title.
+          <div key={g.key} data-group={g.key} role="group" aria-label={g.label}
+            className={cx('flex flex-col flex-shrink-0', collapsed ? 'items-center' : 'mb-3', !collapsed && i > 0 && CAM_GROUPS.has(g.key) && 'mt-4')}>
+            {collapsed
+              ? i > 0 && <span className="w-6 h-px bg-default my-1.5" />
+              : <div className="flex items-center h-7 px-2 text-section uppercase text-primary"><span className="truncate">{g.label}</span></div>}
+            {rows(g.rows)}
+          </div>
+        ))}
         </div>
       </nav>
       {tip && !replaced && (

@@ -105,7 +105,7 @@ export function openGroupMenuAtSelection(g: MenuGroup, side: Side = 'left') {
   if (at) openMenuAt(at.x, at.y, groupMenuItems(g, side), MENU_TITLE[g])
 }
 
-/** Show a group in the tool list: opened there, in its half, its first row focused; shapes and
+/** Show a group in the tool list: in its half, its first row focused; shapes and
  *  parts in their picker, which takes the list's place (design/StartPanel). What was
  *  being set up in the list's place is put away first (a changed form asks). */
 export function showToolGroup(key: ToolGroup) {

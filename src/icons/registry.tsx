@@ -9,7 +9,7 @@
 import type { ComponentType, CSSProperties } from 'react'
 import {
   Anchor, Box, Circle, CircleDot, Columns3, CopyPlus, DraftingCompass, Drill, Fence, FileCode, FlipHorizontal2, Image as ImageIcon,
-  Layers, LayoutGrid, Link2, PenTool, RefreshCw, Route, Ruler, Shapes, Spline,
+  Layers, LayoutGrid, Link2, PenTool, RefreshCw, Ruler,
   SquaresUnite, Star, Target, Type, Import, SquareSquare, Blocks, VectorSquare, PencilSparkles,
 } from 'lucide-react'
 import { TabsIcon, AlongPathIcon, FlutingIcon, WeldIcon } from '../panels/pathToolIcons'
@@ -48,10 +48,10 @@ export const HOLD_DOWN_ICONS: Record<string, IconComponent> = {
 
 /** The drawing tools on the tool rail. */
 export const RAIL_ICONS = {
-  // The two halves (draw, cam), the groups (drawgroup, pathtools, toolpath, holddown) and the
+  // The two halves (draw, cam), Hold-down (the right-click menu) and the
   // tools each have an icon of their own: folded, they stand in one column.
-  draw: DraftingCompass, cam: Drill, drawgroup: Shapes, pen: PenTool, text: Type,
-  measure: Ruler, constrain: Link2, import: Import, toolpath: Route, pathtools: Spline, holddown: Anchor,
+  draw: DraftingCompass, cam: Drill, pen: PenTool, text: Type,
+  measure: Ruler, constrain: Link2, import: Import, holddown: Anchor,
 } satisfies Record<string, IconComponent>
 
 type Glyph = 'ring' | 'ring-dashed' | 'block' | 'dot' | 'triangle' | 'triangle-outline' | 'square' | 'star' | 'hexagon' | 'diamond' | 'diamond-outline' | 'bar' | 'half' | 'columns'

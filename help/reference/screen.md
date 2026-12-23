@@ -37,9 +37,9 @@
 ## Tool list
 
 [Measure](../how-to/measure-a-distance.md) (M) and [Constrain](../how-to/use-constraints.md) (C) at the top, always there; then every tool, under each other in groups, an icon
-and its name on each row. One group is open at a time: click a group's name to open it, and
-the open one folds. The button beside **Tools**, above it, folds the whole list to its icons, with the
-name on hover; the app remembers both. **Import** is in the **File** menu.
+and its name on each row. The **Draw** / **CAM** switch shows the drawing groups or the cutting
+ones. The button at the top left folds the whole list to its icons, with the name on hover; the
+app remembers it. **Import** is in the **File** menu.
 
 Each icon has the colour of what it leaves on the canvas: blue for the drawing, shape, part
 and Modify (they make paths), the operation's own colour for a toolpath, amber for tabs

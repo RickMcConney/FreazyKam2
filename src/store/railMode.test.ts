@@ -41,20 +41,9 @@ describe('switching the tool list between Draw and CAM', () => {
   })
 })
 
-describe('the tool list on first open', () => {
-  const all = ['draw', 'pathtools', 'toolpaths', 'holddown', 'job']
-
-  it('has every group open', () => {
-    expect(useUIStore.getInitialState().railOpenGroups).toEqual(all)
-  })
-
-  it('opens every group once for settings stored before that was the default', () => {
-    const s = migrateUI({ railOpenGroups: ['draw'], railMode: 'draw' }, 3)
-    expect(s.railOpenGroups).toEqual(all)
-  })
-
-  it('drops the shapes and parts groups, keeping Draw open for who had one open', () => {
-    expect(migrateUI({ railOpenGroups: ['shapes', 'toolpaths'], railMode: 'draw' }, 4).railOpenGroups).toEqual(['draw', 'toolpaths'])
-    expect(migrateUI({ railOpenGroups: ['job'], railMode: 'draw' }, 4).railOpenGroups).toEqual(['job'])
+describe('settings stored when the tool list\'s groups could fold', () => {
+  it('drops which groups were open and keeps the rest', () => {
+    const s = migrateUI({ railOpenGroups: ['draw'], railMode: 'cam', railView: 'list' }, 5)
+    expect(s).toEqual({ railMode: 'cam', railView: 'list' })
   })
 })
