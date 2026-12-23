@@ -79,7 +79,7 @@ async function setTools(tools: unknown, persist: boolean) {
   if (clientConnected) await server.sendToolListChanged().catch(() => {})
 }
 
-const bridge = new Bridge(port, VERSION, extraOrigins, log, (tools) => { void setTools(tools, true) })
+const bridge = new Bridge(port, VERSION, extraOrigins, log, (tools, own) => { void setTools(tools, own) })
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: [STATUS_TOOL, ...tabTools].map(({ timeoutMs: _t, file: _f, ...t }) => t),
@@ -90,6 +90,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const args = (req.params.arguments ?? {}) as Record<string, unknown>
 
   if (name === STATUS_TOOL.name) {
+    await bridge.ready()
     // Not connected is an ANSWER here, not an error — it is what this tool is asked.
     if (bridge.listenError || !bridge.connected) {
       return text(JSON.stringify({ connected: false, why: bridge.listenError ?? howToConnect }, null, 2))

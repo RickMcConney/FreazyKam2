@@ -68,6 +68,11 @@ The server listens on port 47615. If something else on your computer uses it, op
 **Port** at the bottom of the dialog and choose another. The setup commands shown above it
 change to match, so copy them into your AI app again.
 
+Two AI apps can be connected at once, and Claude Desktop's habit of starting every server twice
+does no harm: the copies share the one connection. If the assistant reports the port in use while
+the light is green, its server is older than that: change `freazykam-mcp` to
+`freazykam-mcp@latest` in the app's config and restart it.
+
 ## A first session
 
 Ask for something small first:

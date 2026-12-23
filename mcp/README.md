@@ -40,6 +40,14 @@ Then restart your AI app, open FreazyKam, click **MCP** in the toolbar and turn 
 The FreazyKam page declares its own tools when it connects; this server only relays them.
 New FreazyKam features reach your assistant when the page updates — this package does not need to.
 
+Several copies can run at once: Claude Desktop starts each local server twice, and two AI apps
+start one each. The first holds the port and the others relay through it, so all of them reach
+the tab; when it exits, another takes over. This needs 0.3.0 or later in every copy.
+
+To update, run `npx -y freazykam-mcp@latest` once in the setup command's place (npx may go on
+using the version it already has), or put `freazykam-mcp@latest` in your AI app's config, and
+restart the app.
+
 Only pages from `https://freazykam.com` (and `localhost`, for development) may connect.
 
 ## Options

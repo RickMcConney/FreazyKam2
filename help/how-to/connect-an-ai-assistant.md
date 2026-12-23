@@ -61,5 +61,12 @@ Then try something real:
 Open **Port** at the bottom of the MCP dialog and pick another. The setup commands in the
 dialog change to match: copy them again into your AI app.
 
+## If the assistant says the port is in use
+
+The light is green but the assistant says **Port 47615 is in use**: it has an old version of the
+server, from before copies could share the connection. (Claude Desktop starts every server
+twice.) In your AI app's config, change `freazykam-mcp` to `freazykam-mcp@latest`, then quit
+the app completely and start it again.
+
 **Related:** [What an assistant can and can't do](../explanation/ai-assistants.md) ·
 [Everything it can ask FreazyKam to do](../reference/ai-assistant-tools.md)

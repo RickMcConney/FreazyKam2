@@ -48,6 +48,20 @@ export interface ErrorMsg { type: 'error'; id: number; message: string }
 
 export type TabMsg = HelloMsg | ResultMsg | ErrorMsg
 
+// ─── Server ↔ server ──────────────────────────────────────────────────────────
+// A second copy of this server finds the port taken and relays through the first (see
+// bridge.ts). No part of the app's wire: a tab never sees it, so it has a version of its own.
+
+export const PEER_PROTOCOL = 1
+export const PEER_PATH = '/peer'
+
+/** copy → holder of the port, first message. */
+export interface JoinMsg { type: 'join'; protocol: number }
+/** holder → copy: the answer to a join, and again whenever a tab comes or goes. */
+export interface TabStateMsg { type: 'tab'; info: { build: string; origin: string } | null; tools: ToolDef[] | null }
+/** copy → holder: a call to pass on to the tab, answered like the tab answers one. */
+export interface PeerCallMsg extends CallMsg { timeoutMs: number }
+
 /** Close codes the tab acts on — anything else and it retries. */
 export const CLOSE_REPLACED = 4000 // a newer tab took over: stop retrying, or the two fight forever
 export const CLOSE_PROTOCOL = 4001 // version mismatch: retrying cannot help
