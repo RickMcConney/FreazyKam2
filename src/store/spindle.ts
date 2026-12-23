@@ -1,18 +1,27 @@
 // Spindle / router speed reference. Many hobby CNCs run a fixed-speed-dial trim
 // router rather than a continuously-variable VFD spindle, so the G-code RPM has to
-// be translated to the physical dial setting (1–6) the operator actually turns.
+// be translated to the physical dial setting the operator actually turns.
 //
-// Dial→RPM figures are the routers' speed charts:
-//   • DeWalt DWP611 / DW611 compact router (the "DW6xx" series) — DeWalt rates it
-//     16,000–27,000 rpm. The table used to run on to 30,000 (a Makita's top speed), so
-//     dial 4–6 read 12–18% fast: auto feeds planned speeds the router never reached and
-//     every chip came out that much thicker than it meant.
-//   • Makita RT0701C (a.k.a. RT07 / 3709 trim router) — 10,000–30,000 rpm, within ~4%
-//     of a tachometer at every detent.
-// VFD and manual spindles are continuously variable, so they carry no dial table —
-// the raw RPM is the whole story for them. Any other router is 'custom': the user types
-// the six speeds from its manual (`customDialRpm` in the workpiece store), so a new
-// router never needs a release.
+// THE CHARTS ARE THE MAKERS' MANUALS. A detent is replaced by a measured speed only
+// when the manual's figure is clearly too high and at least two reports agree (issue
+// #30); one reading is not enough, and neither is a chart nobody can trace.
+//   • DeWalt DW6xx: DWP611 (US) and D26200 (EU, 230 V) share one chart, 16,000–27,000.
+//     It replaced 16,200 / 17,700 / 19,450 / 21,100 / 23,500 / 26,900, which no manual
+//     gives and nobody measured. Before that the table ran on to 30,000 (a Makita's top
+//     speed), so dial 4–6 read 12–18% fast and every chip came out that much thicker.
+//   • Makita RT07: RT0700C and RT0701C, 10,000–30,000; within ~4% of a tachometer at
+//     every detent. The EU RT0702C runs on to 34,000 and has its own chart.
+//   • Kobalt K7TR-03, the V1 Engineering community's LowRider and MPCNC router: the manual
+//     says 35,000 at dial 6, but two owners measured about 30,400 (forum.v1e.com/t/40492/90,
+//     forums.maslowcnc.com/t/19497), so dial 6 is the measured speed.
+//   • Kress / AMB 1050 FME-1 and FME-P (Stepcraft, Sorotec), 5,000–25,000, and the older
+//     Kress 800 / 1050 FME, 10,000–29,000: both tables are in the same Kress manual.
+//   • Bosch Colt PR20EVS / PRC320, 16,000–35,000. One tachometer reading came out ~20%
+//     low at dial 1–3; one is not two, so the chart stands.
+// Controller-set spindles (a VFD, a 3018's PWM motor, a Sienci AutoSpin) are continuously
+// variable, so they carry no dial table — the raw RPM is the whole story for them, inside
+// Min/Max Spindle. Any other router goes in the spindle library with its manual's chart,
+// so a new router never needs a release.
 //
 // Beside these built-ins, the user's own spindles live in the spindle library
 // (spindleStore.ts), under ids of their own: a SpindleType is either. `spindleInfo` reads
@@ -22,7 +31,8 @@
 import { thousands } from '../thousands'
 import { useSpindleStore, MIN_DETENTS, type SpindleKind } from './spindleStore'
 
-export type BuiltinSpindle = 'vfd' | 'manual' | 'dewalt-compact' | 'makita-rt07' | 'custom'
+export type BuiltinSpindle = 'vfd' | 'manual' | 'dewalt-compact' | 'makita-rt07' | 'makita-rt0702c' | 'kobalt-k7tr'
+  | 'kress-fme1' | 'kress-fme' | 'bosch-colt' | 'custom'
 export type SpindleType = BuiltinSpindle | (string & {})
 
 interface DialPoint { setting: number; rpm: number }
@@ -42,33 +52,20 @@ export const CUSTOM_DIAL_SETTINGS = 6
 /** A custom router's speeds before the user enters their own — a generic 10k–30k compact router. */
 export const DEFAULT_CUSTOM_DIAL_RPM = [10000, 14000, 18000, 22000, 26000, 30000]
 
+/** A dial chart from its speeds, detent 1 upward. */
+const chart = (...rpm: number[]): DialPoint[] => rpm.map((r, i) => ({ setting: i + 1, rpm: r }))
+
+/** The built-ins, in the order the Spindle / Router list shows them. Sources: the header. */
 export const SPINDLE_INFO: Record<BuiltinSpindle, SpindleInfo> = {
-  vfd: { label: 'VFD spindle (variable)', kind: 'vfd' },
+  vfd: { label: 'Controller-set spindle (VFD / PWM)', kind: 'vfd' },
   manual: { label: 'Manual / fixed speed', kind: 'fixed' },
-  'dewalt-compact': {
-    label: 'DeWalt DW6xx (DWP611)',
-    kind: 'dial',
-    dial: [
-      { setting: 1, rpm: 16200 },
-      { setting: 2, rpm: 17700 },
-      { setting: 3, rpm: 19450 },
-      { setting: 4, rpm: 21100 },
-      { setting: 5, rpm: 23500 },
-      { setting: 6, rpm: 26900 },
-    ],
-  },
-  'makita-rt07': {
-    label: 'Makita RT07 (RT0701C)',
-    kind: 'dial',
-    dial: [
-      { setting: 1, rpm: 10000 },
-      { setting: 2, rpm: 12000 },
-      { setting: 3, rpm: 17000 },
-      { setting: 4, rpm: 22000 },
-      { setting: 5, rpm: 27000 },
-      { setting: 6, rpm: 30000 },
-    ],
-  },
+  'dewalt-compact': { label: 'DeWalt DW6xx (DWP611 / D26200)', kind: 'dial', dial: chart(16000, 18200, 20400, 22600, 24800, 27000) },
+  'makita-rt07': { label: 'Makita RT07 (RT0700C / RT0701C)', kind: 'dial', dial: chart(10000, 12000, 17000, 22000, 27000, 30000) },
+  'makita-rt0702c': { label: 'Makita RT0702C', kind: 'dial', dial: chart(10000, 12000, 17000, 22000, 27000, 34000) },
+  'kobalt-k7tr': { label: 'Kobalt K7TR-03', kind: 'dial', dial: chart(10000, 14000, 18000, 22000, 26000, 30400) },
+  'kress-fme1': { label: 'Kress / AMB 1050 FME-1 (FME-P)', kind: 'dial', dial: chart(5000, 7700, 12500, 16500, 21000, 25000) },
+  'kress-fme': { label: 'Kress 800 / 1050 FME', kind: 'dial', dial: chart(10000, 12600, 17000, 21000, 25000, 29000) },
+  'bosch-colt': { label: 'Bosch Colt (PR20EVS / PRC320)', kind: 'dial', dial: chart(16000, 18000, 20000, 22500, 26500, 35000) },
   custom: { label: 'Custom router (own dial chart)', kind: 'dial', custom: true },
 }
 

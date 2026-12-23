@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { spindleDialLabel, spindleDialSetting, spindleDialRange, spindleHasDial, normalizeCustomDial, clampToChartedRange, DEFAULT_CUSTOM_DIAL_RPM } from './spindle'
+import { spindleDialLabel, spindleDialSetting, spindleDialRange, spindleHasDial, normalizeCustomDial, clampToChartedRange, DEFAULT_CUSTOM_DIAL_RPM, BUILTIN_SPINDLES, SPINDLE_INFO, dialValid } from './spindle'
 import { useWorkpieceStore, mergePersistedWorkpiece } from './workpieceStore'
 
 const KOBALT_LIKE = [12000, 15000, 18000, 21000, 24000, 27000]
@@ -41,7 +41,7 @@ describe('choosing a dial router sets the spindle range auto feeds works in', ()
 
   it('a charted router takes its dial 1 and dial 6 speeds as min and max', () => {
     useWorkpieceStore.getState().setSpindleType('dewalt-compact')
-    expect(useWorkpieceStore.getState()).toMatchObject({ minSpindleRpm: 16200, maxSpindleRpm: 26900 })
+    expect(useWorkpieceStore.getState()).toMatchObject({ minSpindleRpm: 16000, maxSpindleRpm: 27000 })
   })
 
   it('a custom router follows its own chart, and editing dial 1 or 6 moves the range with it', () => {
@@ -72,21 +72,40 @@ describe('choosing a dial router sets the spindle range auto feeds works in', ()
 })
 
 describe('the charted routers', () => {
-  it('a DeWalt DWP611 tops out at its rated 27,000 rpm, not a Makita\'s 30,000', () => {
-    // The old table ran to 30,000, so a planned 24,000 rpm read as dial 4 — which turns 21,100.
-    expect(spindleDialRange('dewalt-compact')).toEqual({ min: 16200, max: 26900 })
-    expect(spindleDialSetting('dewalt-compact', 21100)).toBe(4)
-    expect(spindleDialSetting('dewalt-compact', 24000)).toBe(5)
+  it('a DeWalt DWP611 / D26200 runs its manual chart, 16,000 to 27,000 rpm', () => {
+    expect(spindleDialRange('dewalt-compact')).toEqual({ min: 16000, max: 27000 })
+    expect(spindleDialSetting('dewalt-compact', 22600)).toBe(4)
+    expect(spindleDialSetting('dewalt-compact', 23700)).toBe(4.5)
   })
 
-  it('a Makita RT0701C runs 10,000 to 30,000 rpm', () => {
+  it('a Makita RT0701C runs 10,000 to 30,000 rpm, the EU RT0702C on to 34,000', () => {
     expect(spindleDialRange('makita-rt07')).toEqual({ min: 10000, max: 30000 })
+    expect(spindleDialRange('makita-rt0702c')).toEqual({ min: 10000, max: 34000 })
+  })
+
+  it('a Kobalt K7TR-03 tops out at the measured 30,400, not the manual\'s 35,000', () => {
+    expect(spindleDialRange('kobalt-k7tr')).toEqual({ min: 10000, max: 30400 })
+  })
+
+  it('the Kress and Bosch charts are their manuals\'', () => {
+    expect(spindleDialRange('kress-fme1')).toEqual({ min: 5000, max: 25000 })
+    expect(spindleDialRange('kress-fme')).toEqual({ min: 10000, max: 29000 })
+    expect(spindleDialRange('bosch-colt')).toEqual({ min: 16000, max: 35000 })
+  })
+
+  it('every built-in chart has six detents rising with the dial', () => {
+    for (const t of BUILTIN_SPINDLES) {
+      const d = SPINDLE_INFO[t].dial
+      if (!d) continue
+      expect(d.map((p) => p.setting), t).toEqual([1, 2, 3, 4, 5, 6])
+      expect(dialValid(d.map((p) => p.rpm)), t).toBe(true)
+    }
   })
 })
 
 describe('a saved spindle range is held inside a charted router\'s chart on load', () => {
   it('brings a DeWalt setup saved against the old chart down to the router\'s real top speed', () => {
-    expect(clampToChartedRange('dewalt-compact', 16000, 30000)).toEqual({ minSpindleRpm: 16200, maxSpindleRpm: 26900 })
+    expect(clampToChartedRange('dewalt-compact', 15000, 30000)).toEqual({ minSpindleRpm: 16000, maxSpindleRpm: 27000 })
   })
 
   it('keeps a range the user narrowed inside the chart', () => {
@@ -99,7 +118,7 @@ describe('a saved spindle range is held inside a charted router\'s chart on load
   })
 
   it('is applied when the persisted settings are read back', () => {
-    const out = mergePersistedWorkpiece({ spindleType: 'dewalt-compact', minSpindleRpm: 16000, maxSpindleRpm: 30000 }, useWorkpieceStore.getState())
-    expect(out).toMatchObject({ minSpindleRpm: 16200, maxSpindleRpm: 26900 })
+    const out = mergePersistedWorkpiece({ spindleType: 'dewalt-compact', minSpindleRpm: 15000, maxSpindleRpm: 30000 }, useWorkpieceStore.getState())
+    expect(out).toMatchObject({ minSpindleRpm: 16000, maxSpindleRpm: 27000 })
   })
 })
