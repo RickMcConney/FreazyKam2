@@ -47,6 +47,12 @@ import { useUIStore } from '../../store/uiStore'
 // constraint and the panel said one while the canvas drew all four of the
 // plate's, with nothing to say which of the two was answering the question.
 //
+// AND THOSE IN THE WAY OF ALIGN OR DISTRIBUTE, in the hover amber, while the pointer is
+// on that button in the Properties panel (`alignBlockerIds`): the chains that make
+// selected parts move as one block, or hold one to a stock edge. Lining parts up and
+// seeing some of them not move is the surprise those are for, so they show before the
+// click, with no tool in hand.
+//
 // THE ONE BEING MADE IS DRAWN BY THIS SAME CODE, in green, from `pending`. The
 // Constrain tool's second point can be DRAGGED, and what the user is dragging
 // towards is a pair of numbers rather than a position — so the preview has to be
@@ -320,6 +326,7 @@ export const ConstraintLayer = memo(function ConstraintLayer({ viewport, pending
   const subjectIds = useUIStore((s) => s.constrainSubjectIds)
   const focusConstraintId = useUIStore((s) => s.focusConstraintId)
   const hoverConstraintId = useUIStore((s) => s.hoverConstraintId)
+  const alignBlockerIds = useUIStore((s) => s.alignBlockerIds)
   const { units, widthMM, heightMM } = useWorkpieceStore(useShallow((s) => ({ units: s.units, widthMM: s.widthMM, heightMM: s.heightMM })))
 
   const dims = useMemo(() => {
@@ -360,7 +367,17 @@ export const ConstraintLayer = memo(function ConstraintLayer({ viewport, pending
     }
     return dragBase.map((d) => ({ ...d, ...shiftedEnds(d.c, d, offsetOf) }))
   }, [live, follow, dragBase])
-  const shownDims = live ? dragDims : dims
+  const blockerDims = useMemo(() => {
+    if (alignBlockerIds.length === 0 || constraining) return []
+    const stock = { widthMM, heightMM }
+    const ids = new Set(alignBlockerIds)
+    return constraints.filter((c) => ids.has(c.id)).flatMap((c) => {
+      const ends = constraintEnds(paths, c, stock)
+      return ends ? [{ c, ...ends }] : []
+    })
+  }, [alignBlockerIds, constraining, constraints, paths, widthMM, heightMM])
+  const blocking = !live && blockerDims.length > 0
+  const shownDims = live ? dragDims : blocking ? blockerDims : dims
 
   if (shownDims.length === 0 && !pending) return null
 
@@ -374,7 +391,7 @@ export const ConstraintLayer = memo(function ConstraintLayer({ viewport, pending
       {[...shownDims.filter((d) => d.c.id !== hoverConstraintId), ...shownDims.filter((d) => d.c.id === hoverConstraintId)].map(({ c, p, q, frameDeg }) => (
         <Group key={c.id}>
           <Dimension
-            c={c} color={c.id === hoverConstraintId ? HOVER_COLOR : CONSTRAINT_COLOR} fmtLen={fmtLen}
+            c={c} color={blocking || c.id === hoverConstraintId ? HOVER_COLOR : CONSTRAINT_COLOR} fmtLen={fmtLen}
             frameDeg={frameDeg} scale={viewport.scale}
             px={toScreenX(p.x)} py={toScreenY(p.y)}
             qx={toScreenX(q.x)} qy={toScreenY(q.y)}

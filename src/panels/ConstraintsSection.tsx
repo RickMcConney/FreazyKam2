@@ -297,7 +297,7 @@ export default function ConstraintsSection() {
   const mineBad = mine.filter((c) => badIds.has(c.id)).length
 
   return (
-    <div className="mt-3">
+    <div className="mt-4 pt-3 border-t border-subtle">
       {/* The same small heading as Properties' Shape and Transform, whose section this is,
           with the way into the tool at its end, as the ratio lock sits by W and H.
 
@@ -311,7 +311,7 @@ export default function ConstraintsSection() {
           line and gets clicked last, which is the opposite of what it is for. It
           stays where it is in both states, as a control that moves reads as a
           different control. */}
-      <div className="flex items-center justify-between mb-1.5">
+      <div className="flex items-center justify-between mb-2">
         <p className="text-[11px] font-medium text-tertiary uppercase tracking-wider">Constraints</p>
         <button
           className={btnCls + (constraining

@@ -114,6 +114,20 @@ interface UIState {
   /** Width and height keep their ratio: a typed W sets H to match, and a handle drag scales
    *  both, as Shift on a corner does. Persisted, like the move lock. */
   aspectLocked: boolean
+  /** The Properties panel's Align: what it lines up against — the selection's box, or the
+   *  sheet each object is on. One object always goes against its sheet. Persisted. */
+  alignTo: 'selection' | 'sheet'
+  /** Align to the sheet moves the selection as one block, keeping its layout. Persisted. */
+  alignAsBlock: boolean
+  /** Distribute's gap between objects, mm; null spreads them evenly over the room there is. Persisted. */
+  distributeGapMM: number | null
+  /** How far in from the sheet's edge Align and Distribute against the sheet put things, mm. Persisted. */
+  sheetMarginMM: number
+  setAlignOptions: (o: Partial<Pick<UIState, 'alignTo' | 'alignAsBlock' | 'distributeGapMM' | 'sheetMarginMM'>>) => void
+  /** The constraints in the way of the Align or Distribute button under the pointer, which
+   *  the canvas draws while it is there. Session only. */
+  alignBlockerIds: string[]
+  setAlignBlockers: (ids: string[]) => void
   activeTool: ActiveTool
   /** What the stamp tool copies: the selection when Cmd+D turned it on. Session only. */
   stampIds: string[]
@@ -457,6 +471,13 @@ export const useUIStore = create<UIState>()(
   snapEnabled: true,
   moveLocked: false,
   aspectLocked: false,
+  alignTo: 'selection',
+  alignAsBlock: false,
+  distributeGapMM: null,
+  sheetMarginMM: 10,
+  setAlignOptions: (o) => set(o),
+  alignBlockerIds: [],
+  setAlignBlockers: (ids) => set((s) => (ids.length === 0 && s.alignBlockerIds.length === 0 ? s : { alignBlockerIds: ids })),
   activeTool: 'select',
   stampIds: [],
   toggleStamp: (ids) => set((s) => s.activeTool === 'stamp'
@@ -680,7 +701,7 @@ export const useUIStore = create<UIState>()(
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railMode: s.railMode, moveLockedBeforeCam: s.moveLockedBeforeCam, railView: s.railView, timelineOpen: s.timelineOpen, projectTab: s.projectTab, programOpen: s.programOpen, projectCollapsed: s.projectCollapsed, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railMode: s.railMode, moveLockedBeforeCam: s.moveLockedBeforeCam, railView: s.railView, timelineOpen: s.timelineOpen, projectTab: s.projectTab, programOpen: s.programOpen, projectCollapsed: s.projectCollapsed, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked, alignTo: s.alignTo, alignAsBlock: s.alignAsBlock, distributeGapMM: s.distributeGapMM, sheetMarginMM: s.sheetMarginMM }),
     }
   )
 )
