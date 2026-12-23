@@ -2,8 +2,9 @@
 // name on each row, so nothing has to be remembered behind a button. Under the list's title
 // (and the fold of the whole list) Measure and Constrain stand above the groups,
 // always in reach:
-//   Draw        — the pen, text, and the shape or part picked last, one tile each. The shape
-//                 tile's arrow opens the picker of every shape and part (design/StartPanel)
+//   Draw        — the pen, text and rectangle, a tile each; under them a Shapes and a Parts
+//                 button, each drawing the one picked from it last. Its arrow unfolds it, in
+//                 the list, to all of them (S does it for Shapes)
 //   Modify      — the edits that make or change paths (Boolean, Offset, Corners…)
 //   Toolpaths   — each CAM operation
 //   Hold-down   — tabs, holding strips
@@ -30,7 +31,7 @@
 // until it is done or closed (design/StartPanel): something new is set up where it was started. The same rows open as a small menu by the part from a right
 // click or A and E, or show here with S (design/toolMenus). Import is in the File menu.
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, LayoutGrid, List, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, Clock, LayoutGrid, List, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react'
 import { openProjectSettings } from './openProjectSettings'
 import { useSetupFacts, type CardLine } from './setupFacts'
 import { HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
@@ -38,12 +39,12 @@ import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { useUIStore, openForm, CAM_GROUPS, railModeOf, type RailMode } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, RAIL_ICONS, type IconComponent } from '../icons/registry'
-import { SHAPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
+import { PICKER_PARTS, PICKER_SHAPES, RECT_TILE, SHAPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
 import { opColor } from '../colors'
 import { withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
 import { cx, Segmented, TileName } from '../ui'
-import { armShape, showToolGroup } from './toolMenus'
+import { armShape, openClock } from './toolMenus'
 import { useStartPanel } from './StartPanel'
 
 type Row = {
@@ -59,15 +60,21 @@ type Row = {
   reason?: string
   help?: HelpTopic
   onClick: () => void
-  /** A second button on the row, an arrow: what else it can be (the shape tile's picker). */
-  more?: { label: string; onClick: () => void }
 }
+
+/** A button that draws the one picked from it last, and unfolds to all of them (Shapes, Parts). */
+type Picker = { key: 'shapes' | 'parts'; label: string; last: Row; rows: Row[] }
 
 type Group = {
   key: string; label: string; Icon: IconComponent; rows: Row[]
+  /** Under the rows: the Draw group's Shapes and Parts buttons. */
+  pickers?: Picker[]
   /** Its header icon's colour; none for a group of many colours, or of none. */
   color?: string
 }
+
+/** Every row of a group, those its pickers unfold to included. */
+const allRows = (g: Group) => [...g.rows, ...(g.pickers ?? []).flatMap((p) => p.rows)]
 
 /** A group's icon on a tile tinted with its colour: a category, where a tool is a bare icon. */
 function GroupTile({ g, size }: { g: Group; size: 'sm' | 'md' }) {
@@ -87,6 +94,8 @@ const HELD = 'rgb(var(--status-ok))'
 function useGroups(): { top: Row[]; groups: Group[] } {
   const activeTool = useUIStore((s) => s.activeTool)
   const lastShape = useUIStore((s) => s.lastShapeType)
+  const lastPart = useUIStore((s) => s.lastPartType)
+  const clockLeft = useUIStore((s) => s.clockPanelOpen && s.formSide === 'left')
   // opColor reads the active theme: re-render on a switch.
   useUIStore((s) => s.darkMode)
   const form = useUIStore((s) => s.openFormId)
@@ -105,15 +114,16 @@ function useGroups(): { top: Row[]; groups: Group[] } {
     const Icon = RAIL_ICONS[key]
     return { key, name, title: withShortcut(title, key), icon: <Icon size={16} />, color, active: activeTool === key, help, onClick: () => toggle(key) }
   }
-  // Shapes and parts as one tile: it draws the one picked last, its arrow picks another.
-  const last = SHAPES.find((s) => s.type === lastShape) ?? SHAPES[0]
-  const lastName = SHAPE_NAME[last.type] ?? last.label
-  const shape: Row = {
-    key: 'shape', name: lastName, title: `${lastName} — click, then draw it on the canvas. The arrow picks another shape or part`,
-    icon: last.icon, color: PATH, active: SHAPES.some((s) => s.type === activeTool), help: 'shape',
-    onClick: () => armShape(last.type),
-    more: { label: withShortcut('Pick another shape or part', 'shapes'), onClick: () => showToolGroup('shapes') },
+  const shapeRow = (s: (typeof SHAPES)[number]): Row => {
+    const name = SHAPE_NAME[s.type] ?? s.label
+    return { key: s.type, name, title: `${name} — click, then draw it on the canvas`, icon: s.icon, color: PATH,
+      active: activeTool === s.type, help: 'shape', onClick: () => armShape(s.type) }
   }
+  // Not a shape tool: a clock is a whole going train, worked out in its own panel.
+  const clock: Row = { key: 'clock', name: 'Clock', title: 'Clock — a whole going train from the beat', icon: <Clock size={16} />,
+    color: PATH, active: clockLeft, onClick: () => openClock() }
+  const picker = (key: Picker['key'], label: string, rows: Row[], last: string, first: string): Picker =>
+    ({ key, label, rows, last: rows.find((r) => r.key === last) ?? rows.find((r) => r.key === first)! })
   const entry = (e: Entry, Icon: IconComponent, open: () => void, color?: string): Row => {
     const reason = unfitReason(e.id, sel, paths)
     return {
@@ -127,7 +137,10 @@ function useGroups(): { top: Row[]; groups: Group[] } {
     { key: 'draw', label: 'Draw', Icon: RAIL_ICONS.drawgroup, color: PATH, rows: [
       tool('pen', 'Pen', 'Pen — click to add points, drag for curves', 'pen', PATH),
       tool('text', 'Text', 'Text', 'text', PATH),
-      shape,
+      shapeRow(SHAPES.find((s) => s.type === RECT_TILE)!),
+    ], pickers: [
+      picker('shapes', 'Shapes', PICKER_SHAPES.map(shapeRow), lastShape, 'circle'),
+      picker('parts', 'Parts', [...PICKER_PARTS.map(shapeRow), clock], lastPart, 'gear'),
     ] },
     { key: 'pathtools', label: 'Modify', Icon: RAIL_ICONS.pathtools, color: PATH,
       rows: PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], () => openForm(e.id, undefined, 'left'), PATH)) },
@@ -170,11 +183,21 @@ export default function ToolRail() {
   const mode = useUIStore((s) => s.railMode)
   const tiles = useUIStore((s) => s.railView) === 'tiles' && !collapsed
   const groups = allGroups.filter((g) => railModeOf(g.key) === mode)
+  const pickerOpen = useUIStore((s) => s.shapePicker)
+  // Esc folds an unfolded Shapes or Parts.
+  useEffect(() => {
+    if (!pickerOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role="dialog"], [role="menu"]')) useUIStore.getState().setShapePicker(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [pickerOpen])
   const anyOpen = groups.some((g) => openGroups.includes(g.key))
   // A tool armed or a form opened from elsewhere (⌘K, a menu, a key) shows in the list: its
   // group opens, in its half. Only when what is active changes, so folding it stays folded.
-  const activeGroup = allGroups.find((g) => g.rows.some((r) => r.active))
-  const activeKey = activeGroup && `${activeGroup.key}/${activeGroup.rows.find((r) => r.active)?.key}`
+  const activeGroup = allGroups.find((g) => allRows(g).some((r) => r.active))
+  const activeKey = activeGroup && `${activeGroup.key}/${allRows(activeGroup).find((r) => r.active)?.key}`
   useEffect(() => {
     const g = activeKey?.split('/')[0]
     const s = useUIStore.getState()
@@ -200,17 +223,17 @@ export default function ToolRail() {
       {r.icon}
     </span>
   )
-  const main = (r: Row) => (
+  // `current`: in an unfolded Shapes or Parts, the one its button draws, marked as a pressed one.
+  const main = (r: Row, current = false) => (
     <button key={r.key} type="button" data-row onClick={() => { hideTip(); r.onClick() }}
-      aria-label={r.name} aria-pressed={r.active} title={collapsed || r.reason ? undefined : r.title}
+      aria-label={r.name} aria-pressed={r.active} aria-current={current || undefined} title={collapsed || r.reason ? undefined : r.title}
       onMouseEnter={showTip(r.name, r.reason)} onMouseLeave={hideTip}
       {...(r.help ? helpAttr(r.help) : {})}
       className={cx('flex items-center flex-shrink-0 rounded-md transition-colors',
         collapsed ? 'h-7 w-9 justify-center'
           : tiles ? 'h-[64px] min-w-0 flex-col justify-start gap-1 px-0.5 pt-2.5'
           : 'h-7 w-full min-w-0 gap-2.5 px-2 text-left',
-        r.more && !collapsed && 'flex-1',
-        r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover')}>
+        r.active || current ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover')}>
       {icon(r)}
       {/* A tile's name may take two lines (Smooth curve, Photo V-Carve), set close, and every
           tile is tall enough for two, so all tiles are one size whatever their names. The icon
@@ -227,24 +250,48 @@ export default function ToolRail() {
         : <span className="truncate text-body">{r.name}</span>)}
     </button>
   )
-  // A row with a second button: the arrow stands beside the icon in a tile (the name under both
-  // has the tile's full width), at the end of a list row, or under it in the icon strip.
-  const row = (r: Row) => !r.more ? main(r) : (
-    <div key={r.key} className={cx('flex min-w-0 flex-shrink-0', collapsed ? 'flex-col items-center' : tiles ? 'relative' : 'items-stretch', !collapsed && !tiles && 'w-full')}>
-      {main(r)}
-      <button type="button" aria-label="Pick another shape or part" title={collapsed ? undefined : r.more.label}
-        onClick={() => { hideTip(); r.more!.onClick() }}
-        onMouseEnter={collapsed ? showTip(r.more.label) : undefined} onMouseLeave={hideTip}
-        className={cx('flex items-center justify-center flex-shrink-0 rounded-md text-icon hover:text-primary hover:bg-hover',
-          collapsed ? 'w-9 h-6' : tiles ? 'absolute top-1 right-0.5 w-6 h-[30px] bg-raised' : 'w-7')}>
-        <ChevronDown size={14} />
-      </button>
-    </div>
-  )
   // The rows of a block: a column, or tiles three across.
-  const rows = (rs: Row[], extra?: string) => (
-    <div className={cx(tiles ? 'grid grid-cols-3 gap-1' : 'flex flex-col', collapsed && 'items-center', extra)}>{rs.map(row)}</div>
+  const rows = (rs: Row[], extra?: string, current?: string) => (
+    <div className={cx(tiles ? 'grid grid-cols-3 gap-1' : 'flex flex-col', collapsed && 'items-center', extra)}>{rs.map((r) => main(r, r.key === current))}</div>
   )
+  // A Shapes or Parts button, the list's full width: the one picked from it last, and its
+  // name with an arrow that unfolds it to all of them, in a raised block under it, in the list
+  // itself. Folded to icons: the last one's icon, the arrow under it.
+  const pickerBlock = (p: Picker) => {
+    const open = pickerOpen === p.key
+    const label = open ? `Fold ${p.label}` : p.key === 'shapes' ? withShortcut('All shapes', 'shapes') : 'All parts'
+    const toggle = () => { hideTip(); ui().setShapePicker(open ? null : p.key) }
+    const r = p.last
+    return (
+      <div key={p.key} data-group={p.key} className={cx('flex flex-col flex-shrink-0', collapsed ? 'items-center' : 'mt-1')}>
+        {collapsed ? (<>
+          {main(r)}
+          <button type="button" aria-label={label} aria-expanded={open} onClick={toggle}
+            onMouseEnter={showTip(label)} onMouseLeave={hideTip}
+            className="w-9 h-5 flex items-center justify-center rounded-md text-icon hover:text-primary hover:bg-hover">
+            <ChevronDown size={14} className={cx('transition-transform', open && 'rotate-180')} />
+          </button>
+        </>) : (
+          <div className="flex items-stretch h-9 rounded-md bg-raised border border-subtle">
+            <button type="button" onClick={() => { hideTip(); r.onClick() }} aria-pressed={r.active} title={r.title}
+              {...(r.help ? helpAttr(r.help) : {})}
+              className={cx('flex-1 min-w-0 flex items-center gap-2.5 px-2 rounded-l-md text-left transition-colors',
+                r.active ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover')}>
+              {icon(r)}
+              <span className="truncate text-body">{r.name}</span>
+            </button>
+            <button type="button" onClick={toggle} aria-expanded={open} title={label}
+              className={cx('flex items-center gap-1 pl-2 pr-1.5 border-l border-subtle rounded-r-md text-label flex-shrink-0 transition-colors',
+                open ? 'text-primary bg-hover' : 'text-secondary hover:text-primary hover:bg-hover')}>
+              {p.label}
+              <ChevronDown size={14} className={cx('text-icon transition-transform', open && 'rotate-180')} />
+            </button>
+          </div>
+        )}
+        {open && <div data-pick className={cx('mt-1', !collapsed && 'p-1 rounded-md bg-raised border border-subtle')}>{rows(p.rows, undefined, r.key)}</div>}
+      </div>
+    )
+  }
 
   return (
     <>
@@ -338,6 +385,9 @@ export default function ToolRail() {
               {/* The open group's rows: set in under the header as a list, full width as
                   tiles (folded to icons, in the tray). */}
               {open && rows(g.rows, !collapsed && !tiles ? 'pl-3' : undefined)}
+              {open && g.pickers && (
+                <div className={cx('flex flex-col', collapsed && 'items-center', !collapsed && !tiles && 'pl-3')}>{g.pickers.map(pickerBlock)}</div>
+              )}
             </div>
           )
         })}

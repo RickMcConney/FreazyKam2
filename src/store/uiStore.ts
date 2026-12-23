@@ -148,12 +148,14 @@ interface UIState {
    *  names and this is how one is told from its neighbours. */
   hoverConstraintId: string | null
   shapeToolConfig: ShapeToolConfig
-  /** The shape or part picked last: what the tool list's one shape tile draws. Remembered. */
+  /** The shape picked last: what the tool list's Shapes button draws. Remembered. */
   lastShapeType: ShapeType
-  /** The picker of shapes and parts, in the tool list's place (design/StartPanel). Picking
-   *  any tool or opening a form puts it away. */
-  shapePickerOpen: boolean
-  setShapePickerOpen: (open: boolean) => void
+  /** The part picked last (or the clock): what the tool list's Parts button draws. Remembered. */
+  lastPartType: ShapeType | 'clock'
+  /** The Shapes or Parts button of the tool list unfolded to all of them, in the list
+   *  (design/ToolRail). Picking any tool or opening a form folds it. */
+  shapePicker: 'shapes' | 'parts' | null
+  setShapePicker: (picker: 'shapes' | 'parts' | null) => void
   /** The tool list on the left (design/ToolRail) folded to its icons. Remembered. */
   railCollapsed: boolean
   /** The tool list's open groups, by key; each folds on its own. Remembered. */
@@ -410,6 +412,7 @@ interface UIState {
   shapeFromCenter: boolean
   setShapeFromCenter: (v: boolean) => void
   setLastShapeType: (type: ShapeType) => void
+  setLastPartType: (type: ShapeType | 'clock') => void
   setRailCollapsed: (collapsed: boolean) => void
   toggleRailGroup: (key: string) => void
   /** Fold or unfold every group of the tool list's half that shows (Draw or CAM). */
@@ -481,9 +484,10 @@ export const useUIStore = create<UIState>()(
   constrainSubjectIds: [],
   hoverConstraintId: null,
   shapeToolConfig: DEFAULT_SHAPE_CONFIG,
-  lastShapeType: 'rectangle',
-  shapePickerOpen: false,
-  setShapePickerOpen: (shapePickerOpen) => set({ shapePickerOpen }),
+  lastShapeType: 'circle',
+  lastPartType: 'gear',
+  shapePicker: null,
+  setShapePicker: (shapePicker) => set({ shapePicker }),
   railCollapsed: false,
   // Every group open: each tool in view at once, nothing to remember where it is.
   railOpenGroups: [...RAIL_GROUPS],
@@ -569,7 +573,7 @@ export const useUIStore = create<UIState>()(
   // Closing the designer always drops the edit target, so the next time it is
   // opened from the shapes grid it starts a NEW clock rather than silently
   // rewriting the last one.
-  setClockPanelOpen: (open, side = 'right') => { if (open && !formMayClose()) return; set({ clockPanelOpen: open, ...(open ? { shapePickerOpen: false, machineFormActive: false, formDirty: false, formOrigin: null, formSide: side } : { clockEditId: null }) }) },
+  setClockPanelOpen: (open, side = 'right') => { if (open && !formMayClose()) return; set({ clockPanelOpen: open, ...(open ? { shapePicker: null, machineFormActive: false, formDirty: false, formOrigin: null, formSide: side } : { clockEditId: null }) }) },
   setClockEdit: (clockId) => set({ clockEditId: clockId }),
   // Stock and Job open in the project panel, where their cards are, not in the inspector:
   // they put nothing in the inspector away, and a form can stay open beside them.
@@ -583,7 +587,7 @@ export const useUIStore = create<UIState>()(
   closeDocumentUi: () => set({
     // Panels and forms (closeDrawPanels' set, plus the two it leaves alone).
     machineFormActive: false, formDirty: false, formOrigin: null,
-    shapePickerOpen: false, clockPanelOpen: false, clockEditId: null, clockInfoOpen: false, clockDraft: null, tracePreview: null,
+    shapePicker: null, clockPanelOpen: false, clockEditId: null, clockInfoOpen: false, clockDraft: null, tracePreview: null,
     tabsFormActive: false, tabPlace: null, holdPreview: null, escapementInfoOpen: false,
     // Canvas modes working on a path of the outgoing document. Node edit is ABANDONED, not
     // committed — useNodeEditSession checks projectStore.documentEpoch before writing back.
@@ -630,7 +634,7 @@ export const useUIStore = create<UIState>()(
     if (step === ui.step || !formMayClose()) return
     const carry = step !== 'machine' && ui.machineFormActive ? ui.editOpId : null
     set({ step, machineFormActive: false, formDirty: false, formOrigin: null, formSide: 'right', requestEditOpId: carry,
-      ...(step === 'design' ? {} : { shapePickerOpen: false, clockPanelOpen: false, clockEditId: null, activeTool: 'select', nodeEditPathId: null }) })
+      ...(step === 'design' ? {} : { shapePicker: null, clockPanelOpen: false, clockEditId: null, activeTool: 'select', nodeEditPathId: null }) })
   },
   setSimView: (simView) => set({ simView }),
   setSheet: (sheet) => set((s) => ({ sheet, sheetBack: sheet && s.sheet && s.sheet !== sheet ? s.sheet : null })),
@@ -641,11 +645,11 @@ export const useUIStore = create<UIState>()(
   setSnap: (enabled) => set({ snapEnabled: enabled }),
   toggleMoveLock: () => set((s) => ({ moveLocked: !s.moveLocked })),
   toggleAspectLock: () => set((s) => ({ aspectLocked: !s.aspectLocked })),
-  setActiveTool: (tool, side = 'left') => set({ activeTool: tool, toolSide: side, nodeEditPathId: null, shapePickerOpen: false }),
+  setActiveTool: (tool, side = 'left') => set({ activeTool: tool, toolSide: side, nodeEditPathId: null, shapePicker: null }),
   pickTool: (tool, side = 'left') => {
     // Something new to draw replaces what was being set up on the left.
     if ((tool === 'pen' || tool === 'text' || tool === 'constrain') && !closeStarted()) return
-    set({ activeTool: tool, toolSide: side, nodeEditPathId: null, shapePickerOpen: false, clockPanelOpen: false, clockEditId: null })
+    set({ activeTool: tool, toolSide: side, nodeEditPathId: null, shapePicker: null, clockPanelOpen: false, clockEditId: null })
   },
   setConstrainMode: (mode) => set({ constrainMode: mode }),
   setFocusConstraint: (id) => set({ focusConstraintId: id }),
@@ -658,6 +662,7 @@ export const useUIStore = create<UIState>()(
   shapeFromCenter: false,
   setShapeFromCenter: (v) => set({ shapeFromCenter: v }),
   setLastShapeType: (type) => set({ lastShapeType: type }),
+  setLastPartType: (type) => set({ lastPartType: type }),
   setRailCollapsed: (railCollapsed) => set({ railCollapsed }),
   toggleRailGroup: (key) => set((s) => ({ railOpenGroups: s.railOpenGroups.includes(key)
     ? s.railOpenGroups.filter((g) => g !== key) : [...s.railOpenGroups, key] })),
@@ -707,7 +712,7 @@ export const useUIStore = create<UIState>()(
       // functions (the node-edit undo/redo callbacks) that must not be serialised.
       // A preference the user sets explicitly belongs here; darkMode was missing, so
       // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railOpenGroups: s.railOpenGroups, railMode: s.railMode, moveLockedBeforeCam: s.moveLockedBeforeCam, railView: s.railView, timelineOpen: s.timelineOpen, projectTab: s.projectTab, programOpen: s.programOpen, projectCollapsed: s.projectCollapsed, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
+      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, lastPartType: s.lastPartType, railCollapsed: s.railCollapsed, railOpenGroups: s.railOpenGroups, railMode: s.railMode, moveLockedBeforeCam: s.moveLockedBeforeCam, railView: s.railView, timelineOpen: s.timelineOpen, projectTab: s.projectTab, programOpen: s.programOpen, projectCollapsed: s.projectCollapsed, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked }),
     }
   )
 )
@@ -732,7 +737,7 @@ export function openForm(form: string, from?: PickerPanel, side: 'left' | 'right
   if (ui.step !== 'design') ui.setStep('design')
   if (ui.machineFormActive && ui.openFormId !== form && !formMayClose()) return
   // Over a sheet (the project settings' Tabs… or Tiling…), the sheet goes: the form is under it.
-  useUIStore.setState({ shapePickerOpen: false, clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null, formSide: side, sheet: null, sheetBack: null })
+  useUIStore.setState({ shapePicker: null, clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null, formSide: side, sheet: null, sheetBack: null })
   ui.setRequestMachineForm(form)
 }
 

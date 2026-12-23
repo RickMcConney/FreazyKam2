@@ -41,7 +41,7 @@ const MACHINE_KEYS = [
 const STOCK_KEYS = ['widthMM', 'heightMM', 'thicknessMM', 'units', 'origin', 'zOrigin', 'material', 'safeHeightMM'] as const
 const MACHINE_TAB_KEYS = ['address', 'jogStepIndex', 'jogStepIndexZ', 'jogFeedXY', 'jogFeedZ', 'hasHoming', 'macros', 'mapRotation'] as const
 // What uiStore persists (its partialize), and nothing it does not.
-const INTERFACE_KEYS = ['penCurveType', 'lastShapeType', 'timelineOpen', 'pathsView', 'darkMode', 'shapeFromCenter'] as const
+const INTERFACE_KEYS = ['penCurveType', 'lastShapeType', 'lastPartType', 'timelineOpen', 'pathsView', 'darkMode', 'shapeFromCenter'] as const
 
 const pick = (state: object, keys: readonly string[]) =>
   Object.fromEntries(keys.map((k) => [k, (state as Record<string, unknown>)[k]]))

@@ -756,6 +756,13 @@ export const SHAPE_NAME: Record<string, string> = {
 
 export const PART_TYPES = new Set(['board', 'gear', 'cam', 'ratchet', 'escapement', 'pendulum', 'track', 'box', 'fingerjoint', 'dovetail', 'bowtie'])
 
+/** The tool list's own Draw tile for a shape; the Shapes button leaves it out (design/ToolRail). */
+export const RECT_TILE: ShapeType = 'rectangle'
+/** What the tool list's Shapes button unfolds to: every shape but the rectangle, which has a tile. */
+export const PICKER_SHAPES = SHAPES.filter((s) => !PART_TYPES.has(s.type) && s.type !== RECT_TILE)
+/** What the tool list's Parts button unfolds to (and the clock, which is not a shape tool). */
+export const PICKER_PARTS = SHAPES.filter((s) => PART_TYPES.has(s.type))
+
 /** The drawing tool's name and icon: the start panel's header. */
 export function toolCardMeta(activeTool: string): { label: string; icon: React.ReactNode } {
   const meta = activeTool === 'pen' ? { label: 'Pen', icon: <PenTool size={ICON.md} /> }

@@ -6,8 +6,8 @@
 //     + menu's Shape and Parametric part open it at the +. The same rows as the tool list,
 //     with the same icons and colours; what is picked opens in the panel on the side the
 //     menu was opened from (uiStore formSide, toolSide);
-//   - or shows the group in the tool list itself (shapes and parts: their picker, in the
-//     list's place), its first row focused (S, the command
+//   - or shows the group in the tool list itself (shapes and parts: their button in Draw
+//     unfolded to all of them), its first row focused (S, the command
 //     palette's Shapes and Parts, the way back of a form on the left, beside the list).
 import type { ReactNode } from 'react'
 import { Clock } from 'lucide-react'
@@ -21,7 +21,7 @@ import { makesNew } from '../canvas/toolSelection'
 import { HOLD_DOWN_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, type IconComponent } from '../icons/registry'
-import { SHAPES, PART_TYPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
+import { SHAPES, PART_TYPES, RECT_TILE, SHAPE_NAME } from '../panels/draw/ShapePanel'
 import type { ShapeType } from '../shapes/shapeGenerators'
 import { opColor } from '../colors'
 
@@ -42,14 +42,24 @@ const sideAt = (x: number): Side => {
   return panel && x >= panel.left ? 'right' : 'left'
 }
 
-/** Arm a shape tool, as its row in the tool list does. */
+/** Arm a shape tool, as its row in the tool list does. It becomes what the list's Shapes or
+ *  Parts button draws; the rectangle has a tile of its own, so it leaves Shapes as it was. */
 export function armShape(type: ShapeType, side: Side = 'left') {
   const ui = useUIStore.getState()
   if (ui.activeTool === type) { ui.setActiveTool('select'); return }
   if (!closeStarted()) return
   ui.setClockPanelOpen(false)
   ui.setActiveTool(type, side)
-  ui.setLastShapeType(type)
+  if (PART_TYPES.has(type)) ui.setLastPartType(type)
+  else if (type !== RECT_TILE) ui.setLastShapeType(type)
+}
+
+/** Open the clock designer for a new clock: a part, though not a shape tool. */
+export function openClock(side: Side = 'left') {
+  const ui = useUIStore.getState()
+  ui.setActiveTool('select')
+  ui.setClockPanelOpen(true, side)
+  if (useUIStore.getState().clockPanelOpen) ui.setLastPartType('clock')
 }
 
 const tinted = (icon: ReactNode, color: string) =>
@@ -69,7 +79,7 @@ export function groupMenuItems(g: MenuGroup, side: Side = 'left'): MenuItem[] {
         : SHAPES.filter((s) => (g === 'parts') === PART_TYPES.has(s.type)).map((s): MenuItem => ({ label: SHAPE_NAME[s.type] ?? s.label, icon: tinted(s.icon, PATH), onSelect: () => armShape(s.type, side) }))
   // Not a shape tool: a clock is a whole going train, worked out in its own panel (ToolRail).
   if (g === 'parts') items.push({ label: 'Clock', icon: tinted(<Clock size={14} />, PATH), title: 'A whole going train from the beat',
-    onSelect: () => { useUIStore.getState().setActiveTool('select'); useUIStore.getState().setClockPanelOpen(true, side) } })
+    onSelect: () => openClock(side) })
   return [{ kind: 'label', label: MENU_TITLE[g] }, ...items]
 }
 
@@ -106,7 +116,7 @@ export function openGroupMenuAtSelection(g: MenuGroup, side: Side = 'left') {
 }
 
 /** Show a group in the tool list: opened there, in its half, its first row focused; shapes and
- *  parts in their picker, which takes the list's place (design/StartPanel). What was
+ *  parts by unfolding their button in Draw, the one picked last focused. What was
  *  being set up in the list's place is put away first (a changed form asks). */
 export function showToolGroup(key: ToolGroup) {
   const ui = useUIStore.getState()
@@ -115,12 +125,13 @@ export function showToolGroup(key: ToolGroup) {
   if (makesNew(useUIStore.getState().activeTool)) useUIStore.getState().setActiveTool('select')
   const picker = key === 'shapes' || key === 'parts'
   useUIStore.getState().showRailGroup(picker ? 'draw' : key)
-  useUIStore.getState().setShapePickerOpen(picker)
+  useUIStore.getState().setShapePicker(picker ? key : null)
   requestAnimationFrame(() => {
-    if (!picker) { document.querySelector<HTMLElement>(`nav[aria-label="Tools"] [data-group="${key}"] [data-row]`)?.focus(); return }
-    // The focus goes to the shape picked last, the one marked: on the first tile its ring
+    const group = document.querySelector(`nav[aria-label="Tools"] [data-group="${key}"]`)
+    if (!picker) { group?.querySelector<HTMLElement>('[data-row]')?.focus(); return }
+    // The focus goes to the one picked last, the one marked: on the first tile its ring
     // read as a second shape selected.
-    document.querySelector<HTMLElement>('aside [data-row][aria-current]')?.focus({ preventScroll: true })
-    document.querySelector(`aside [data-group="${key}"]`)?.scrollIntoView({ block: 'nearest' })
+    group?.querySelector<HTMLElement>('[data-pick] [data-row][aria-current]')?.focus({ preventScroll: true })
+    group?.scrollIntoView({ block: 'nearest' })
   })
 }
