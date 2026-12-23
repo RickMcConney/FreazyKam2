@@ -14,14 +14,14 @@ your machine.
 ## Setup
 
 Needs [Node.js](https://nodejs.org) 18 or later. Any MCP client runs it with the command
-`npx -y freazykam-mcp` (stdio). For example:
+`npx -y freazykam-mcp@latest` (stdio). For example:
 
 **Claude Desktop** — Settings → Developer → Edit Config, and add to `claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
-    "freazykam": { "command": "npx", "args": ["-y", "freazykam-mcp"] }
+    "freazykam": { "command": "npx", "args": ["-y", "freazykam-mcp@latest"] }
   }
 }
 ```
@@ -29,7 +29,7 @@ Needs [Node.js](https://nodejs.org) 18 or later. Any MCP client runs it with the
 **Claude Code:**
 
 ```
-claude mcp add freazykam -- npx -y freazykam-mcp
+claude mcp add freazykam -- npx -y freazykam-mcp@latest
 ```
 
 Then restart your AI app, open FreazyKam, click **MCP** in the toolbar and turn on
@@ -44,9 +44,9 @@ Several copies can run at once: Claude Desktop starts each local server twice, a
 start one each. The first holds the port and the others relay through it, so all of them reach
 the tab; when it exits, another takes over. This needs 0.3.0 or later in every copy.
 
-To update, run `npx -y freazykam-mcp@latest` once in the setup command's place (npx may go on
-using the version it already has), or put `freazykam-mcp@latest` in your AI app's config, and
-restart the app.
+To update, restart your AI app: `@latest` in the setup above fetches the newest version. If your
+config says `freazykam-mcp` without it, add it, since npx may go on using the version it
+already has.
 
 Only pages from `https://freazykam.com` (and `localhost`, for development) may connect.
 

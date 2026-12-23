@@ -13,13 +13,13 @@ runs on it.
 | AI app | Do this |
 |---|---|
 | **Claude Desktop** | Settings → Developer → **Edit Config**, and add the block below to `claude_desktop_config.json` |
-| **Claude Code** | Run `claude mcp add freazykam -- npx -y freazykam-mcp` |
-| **Any other MCP app** | Add a server whose command is `npx -y freazykam-mcp` |
+| **Claude Code** | Run `claude mcp add freazykam -- npx -y freazykam-mcp@latest` |
+| **Any other MCP app** | Add a server whose command is `npx -y freazykam-mcp@latest` |
 
 ```json
 {
   "mcpServers": {
-    "freazykam": { "command": "npx", "args": ["-y", "freazykam-mcp"] }
+    "freazykam": { "command": "npx", "args": ["-y", "freazykam-mcp@latest"] }
   }
 }
 ```

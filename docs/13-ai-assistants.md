@@ -35,7 +35,7 @@ You need [Node.js](https://nodejs.org) 18 or later, which runs the server.
 ```json
 {
   "mcpServers": {
-    "freazykam": { "command": "npx", "args": ["-y", "freazykam-mcp"] }
+    "freazykam": { "command": "npx", "args": ["-y", "freazykam-mcp@latest"] }
   }
 }
 ```
@@ -43,10 +43,10 @@ You need [Node.js](https://nodejs.org) 18 or later, which runs the server.
 In **Claude Code**, run:
 
 ```
-claude mcp add freazykam -- npx -y freazykam-mcp
+claude mcp add freazykam -- npx -y freazykam-mcp@latest
 ```
 
-Any other MCP app: add a server whose command is `npx -y freazykam-mcp`.
+Any other MCP app: add a server whose command is `npx -y freazykam-mcp@latest`.
 
 **2. Restart your AI app.** From now on it starts the server itself.
 

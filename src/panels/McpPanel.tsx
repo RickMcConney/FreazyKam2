@@ -74,6 +74,9 @@ function CopyBlock({ text }: { text: string }) {
   )
 }
 
+// @latest, or npx goes on running whatever version it cached first.
+const SERVER_PKG = 'freazykam-mcp@latest'
+
 export function McpDialog({ onClose }: { onClose: () => void }) {
   const { enabled, state, detail, port, lastCall } = useMcpBridgeStore()
   const [portText, setPortText] = useState(String(port))
@@ -85,13 +88,13 @@ export function McpDialog({ onClose }: { onClose: () => void }) {
   "mcpServers": {
     "freazykam": {
       "command": "npx",
-      "args": ["-y", "freazykam-mcp"]${env}
+      "args": ["-y", "${SERVER_PKG}"]${env}
     }
   }
 }`
   const codeCmd = port === DEFAULT_PORT
-    ? 'claude mcp add freazykam -- npx -y freazykam-mcp'
-    : `claude mcp add freazykam -e FREAZYKAM_MCP_PORT=${port} -- npx -y freazykam-mcp`
+    ? `claude mcp add freazykam -- npx -y ${SERVER_PKG}`
+    : `claude mcp add freazykam -e FREAZYKAM_MCP_PORT=${port} -- npx -y ${SERVER_PKG}`
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
@@ -148,7 +151,7 @@ export function McpDialog({ onClose }: { onClose: () => void }) {
               <div className="flex-1 min-w-0 space-y-1.5">
                 <p>
                   Add the server to your AI app. <b>Any MCP client:</b> the command is{' '}
-                  {code(port === DEFAULT_PORT ? 'npx -y freazykam-mcp' : `FREAZYKAM_MCP_PORT=${port} npx -y freazykam-mcp`)}.
+                  {code(port === DEFAULT_PORT ? `npx -y ${SERVER_PKG}` : `FREAZYKAM_MCP_PORT=${port} npx -y ${SERVER_PKG}`)}.
                 </p>
                 <p>
                   <b>Claude Desktop:</b> Settings → Developer → Edit Config, and add this to{' '}
