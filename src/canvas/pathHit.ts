@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { ptSegDistSq, pointInPolygon } from '../cam/geom'
 import { flattenPath } from '../cam/pathFlattener'
-import { getBBox, isRegistrationPath, type BBox } from './selectionUtils'
+import { getBBox, type BBox } from './selectionUtils'
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 
 // ── Path proximity helpers ────────────────────────────────────────────────────
@@ -12,13 +12,6 @@ import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 // `hidden` paths (soft-hidden by boolean ops) render nowhere, so they must not
 // be clickable, editable, weldable, or snappable (bugs.md B1).
 export const onCanvas = (p: ImportedPath) => p.visible && !p.hidden
-
-/** Select everything on the canvas, as a drag box over all of it would catch: shown paths,
- *  and not the dowel and pin holes, which are clicked, never boxed (⌘A, the tool list's Select). */
-export function selectAllOnCanvas() {
-  const ps = usePathsStore.getState()
-  ps.setSelectedIds(ps.paths.filter((p) => onCanvas(p) && !isRegistrationPath(p)).map((p) => p.id))
-}
 
 export type FlatOf = (p: ImportedPath, tol: number) => [number, number][][]
 

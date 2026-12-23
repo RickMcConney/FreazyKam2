@@ -2,6 +2,7 @@ import { useEffect, lazy, Suspense } from 'react'
 import { preloadFonts, loadFont, SINGLE_LINE_FONT_FAMILY } from './shapes/textGenerator'
 import TopBar from './components/TopBar'
 import { ProjectSheet } from './components/ProjectSettings'
+import { selectAllOnSheet } from './canvas/useSheets'
 import { Sheet } from './ui'
 import LeftPanel from './design/LeftPanel'
 import ToolRail from './design/ToolRail'
@@ -46,7 +47,6 @@ import { helpAttr } from './help/helpTopics'
 import { installAutosave, armAutosave, readSnapshot, clearSnapshot, applySnapshot, pruneSnapshots, tabWasDiscarded } from './io/autosave'
 import { token } from './tokens'
 import { matchShortcut } from './shortcuts'
-import { selectAllOnCanvas } from './canvas/pathHit'
 import { ContextMenuHost } from './ui/contextMenu'
 import { stepProgram } from './design/stepProgram'
 import { CommandPalette, togglePalette } from './components/CommandPalette'
@@ -181,7 +181,7 @@ function useKeyboardShortcuts() {
         // Cmd+D again, Esc or another tool ends it.
         case 'duplicate': e.preventDefault(); ui.toggleStamp(usePathsStore.getState().selectedIds); return
         case 'group': e.preventDefault(); usePathsStore.getState().groupSelected(); return
-        case 'select-all': e.preventDefault(); selectAllOnCanvas(); return
+        case 'select-all': e.preventDefault(); selectAllOnSheet(); return
         case 'deselect': e.preventDefault(); usePathsStore.getState().selectPath(null); return
         case 'ungroup': e.preventDefault(); usePathsStore.getState().ungroupSelected(); return
         case 'play': {

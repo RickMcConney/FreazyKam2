@@ -2,7 +2,8 @@ import { useMemo, useRef } from 'react'
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { useToolpathStore, type AnyOperation } from '../store/toolpathStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
-import { getBBox } from './selectionUtils'
+import { getBBox, isRegistrationPath } from './selectionUtils'
+import { onCanvas } from './pathHit'
 import { cellOfPoint, cellOffset, programPoints, sameCell, sheetLayout, STOCK_CELL, type Cell, type Stock } from '../cam/sheets'
 import { backCell, type DoubleSided } from '../cam/doubleSided'
 import { useUIStore } from '../store/uiStore'
@@ -101,6 +102,16 @@ export function currentSheet(): { cells: Cell[]; index: number; cell: Cell } {
 export function pathCell(p: ImportedPath, stock: Stock): Cell {
   const c = centreOf(p)
   return c ? cellOfPoint(c.x, c.y, stock) : STOCK_CELL
+}
+
+/** Select everything on the current sheet (the canvas bar's), as a drag box over all of it
+ *  would catch: shown paths, and not the dowel and pin holes, which are clicked, never boxed.
+ *  On one sheet that is everything there is (⌘A, the tool list's Select all). */
+export function selectAllOnSheet() {
+  const { cell } = currentSheet()
+  const wp = useWorkpieceStore.getState()
+  const ps = usePathsStore.getState()
+  ps.setSelectedIds(ps.paths.filter((p) => onCanvas(p) && !isRegistrationPath(p) && sameCell(pathCell(p, wp), cell)).map((p) => p.id))
 }
 
 /**
