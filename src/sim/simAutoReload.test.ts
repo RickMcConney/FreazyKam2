@@ -47,6 +47,13 @@ describe('the simulator rebuilds when the program it plays would come out differ
     expect(same(before, programKey([op]))).toBe(false)
   })
 
+  it('rebuilds when an operation is run at a feed, plunge or speed of its own', () => {
+    const before = programKey([op])
+    for (const over of [{ feedPercent: 80 }, { plungePercent: 80 }, { spindlePercent: 80 }]) {
+      expect(same(before, programKey([{ ...op, ...over }]))).toBe(false)
+    }
+  })
+
   it('rebuilds when the tool an operation uses is edited — its feed and rpm are in the program', () => {
     const before = programKey([op])
     useToolStore.getState().updateTool('em', { xyFeedMmMin: 1500 })

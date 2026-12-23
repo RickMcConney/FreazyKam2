@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { ChevronUp, ChevronDown } from 'lucide-react'
-import { parseNumeric, isPartialFraction, isExpression, shouldCommitDraft } from './parseNumeric'
+import { parseNumeric, ungroup, isPartialFraction, isExpression, shouldCommitDraft } from './parseNumeric'
 import { splitUnit } from '../cam/stockDepth'
 import { UNIT_COL_W } from './UnitColumn'
 
@@ -102,7 +102,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
       // 50 mm cut.
       if (typed.unit === '%' && (target.unit === 'mm' || target.unit === 'in')) return
     }
-    const v = parseNumeric(raw)
+    const v = parseNumeric(target.integer ? ungroup(raw) : raw)
     if (v === null) return
     const clamped = target.min !== undefined
       ? (target.max !== undefined ? Math.min(target.max, Math.max(target.min, v)) : Math.max(target.min, v))
@@ -154,7 +154,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
           // '=25.4' evaluates cleanly on the way to '=25.4/8', so there is no partial
           // state to test for. It lands on Enter or blur.
           if (!live || isPartialFraction(raw) || isExpression(raw) || splitUnit(raw)) return
-          const v = parseNumeric(raw)
+          const v = parseNumeric(integer ? ungroup(raw) : raw)
           if (v !== null) {
             const inRange = (min === undefined || v >= min) && (max === undefined || v <= max)
             if (inRange) { onChange(integer ? Math.round(v) : v); publishedLive.current = true; lastLive.current = raw }

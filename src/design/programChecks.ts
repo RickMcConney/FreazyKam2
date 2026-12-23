@@ -4,6 +4,7 @@
 import { pathIdsOf, type AnyOperation } from '../store/toolpathStore'
 import { lenValue, type Units } from '../store/workpieceStore'
 import { isThroughCut, opDepthMM } from '../cam/programOps'
+import { fmtPercent } from '../cam/feeds'
 
 export interface ProgramCtx {
   thicknessMM: number
@@ -51,8 +52,9 @@ export function opSummary(op: AnyOperation, ctx: ProgramCtx): string {
     default:
       if (d !== undefined) parts.push('maxDepthMM' in op ? `max ${deep(d)}` : deep(d))
   }
-  if (op.feedPercent !== undefined) parts.push(`feed ${op.feedPercent} %`)
-  if (op.spindlePercent !== undefined) parts.push(`spindle ${op.spindlePercent} %`)
+  if (op.feedPercent !== undefined) parts.push(`feed ${fmtPercent(op.feedPercent)}`)
+  if (op.plungePercent !== undefined) parts.push(`plunge ${fmtPercent(op.plungePercent)}`)
+  if (op.spindlePercent !== undefined) parts.push(`spindle ${fmtPercent(op.spindlePercent)}`)
   return parts.join(' · ')
 }
 

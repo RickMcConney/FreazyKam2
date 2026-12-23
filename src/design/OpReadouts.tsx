@@ -1,18 +1,20 @@
 // What an operation will DO, in its form above the path list (panels/machine OpSummary): the
 // tool, the feeds and speeds it will run at, the chip that makes, and how long and how deep
 // the cut is. The numbers come from the tool and the stock (cam/feeds) and change there; what
-// is set HERE is this operation's override of them, a percentage on the feed (with the plunge)
-// and one on the spindle. The step down is not repeated: the form's own field is where it is
+// is set HERE is this operation's override of them, dragged as a percentage or typed as the
+// figure itself: one on the feed (the plunge goes with it), one on the spindle, and one on the
+// plunge alone once a plunge has been typed. The step down is not repeated: the form's own field is where it is
 // read and typed, and a second copy here showed the stored value, not the one being cut.
 import { thousands } from '../thousands'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { batchOf, isSecondHalf, pocketPartner, useToolpathStore, vcarvePartner, type AnyOperation, type MotionSegment } from '../store/toolpathStore'
 import { useToolStore, type Tool } from '../store/toolStore'
-import { useWorkpieceStore, feedValue, feedUnit, lenValue } from '../store/workpieceStore'
+import { NumericInput } from '../components/NumericInput'
+import { useWorkpieceStore, feedValue, feedUnit, feedToMM, feedStep, lenValue } from '../store/workpieceStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useUIStore } from '../store/uiStore'
-import { feedsForTool, spindlePercentRange, aimChipLoad, toolChipCeilingMM, minChipLoad, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from '../cam/feeds'
+import { feedsForTool, percentFor, fmtPercent, spindlePercentRange, aimChipLoad, toolChipCeilingMM, minChipLoad, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from '../cam/feeds'
 import { useOpRunTimes } from './useOpRunTimes'
 import { fmtMinSec } from './format'
 import { cx } from '../ui'
@@ -33,13 +35,20 @@ const Section = ({ title, aside, children }: { title: string; aside?: React.Reac
 const openMachineProfile = () => useUIStore.getState().setSheet('machine')
 
 // The unit sits by the label, not in the box: three of these share one line of the sidebar.
-function ReadField({ label, value, unit }: { label: string; value: string; unit: string }) {
+/** A figure that can be typed over: what is typed becomes this operation's override, on Enter
+ *  or on leaving the box. `80%` is taken as the override itself. */
+function RateField({ label, value, unit, step, integer, title, onValue, onPercent }: {
+  label: string; value: number; unit: string; step: number; integer?: boolean; title: string
+  onValue: (v: number) => void
+  onPercent: (pct: number) => void
+}) {
+  const id = useId()
   return (
     <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-      <span className="text-[11px] text-secondary whitespace-nowrap">{label} <span className="text-[10px] text-tertiary">{unit}</span></span>
-      <div className="h-[30px] flex items-center px-2 rounded-md bg-app border border-default">
-        <span className="font-mono text-[12px] text-primary tabular truncate">{value}</span>
-      </div>
+      <label htmlFor={id} className="text-[11px] text-secondary whitespace-nowrap">{label} <span className="text-[10px] text-tertiary">{unit}</span></label>
+      <NumericInput id={id} value={value} onChange={(v) => { if (v > 0) onValue(v) }} step={step} integer={integer} live={false} steppers={false} title={title}
+        onTypedUnit={(v, typed) => { if (typed !== '%') return false; if (v > 0) onPercent(v); return true }}
+        className="w-full h-[30px] px-2 rounded-md bg-app border border-default focus:border-tint-select-fg font-mono text-[12px] text-primary tabular" />
     </div>
   )
 }
@@ -97,10 +106,13 @@ const FEED_RANGE = { min: 50, max: 150 }
 
 /** A percentage on what the tool would run at, catching at 100. The drag is
  *  shown live and written once, on release: one undo step, and one rebuild of the estimate. */
-function OverrideSlider({ label, pct, range, onDraft, onCommit }: {
+function OverrideSlider({ label, pct, range, onDraft, onCommit, onReset, resetTitle }: {
   label: string; pct: number; range: { min: number; max: number }
   onDraft: (pct: number) => void
   onCommit: (pct: number) => void
+  /** What the arrow does, when it is not "back to 100". */
+  onReset?: () => void
+  resetTitle?: string
 }) {
   const latest = useRef(pct)
   latest.current = pct
@@ -108,7 +120,7 @@ function OverrideSlider({ label, pct, range, onDraft, onCommit }: {
     <div className="flex items-center gap-2 h-6">
       <span className="w-[52px] flex-shrink-0 text-[11px] text-secondary">{label}</span>
       <input type="range" min={range.min} max={range.max} step={1} value={pct} disabled={range.min === range.max}
-        aria-label={`${label} override`} aria-valuetext={`${pct} %`} title={`${range.min} – ${range.max} %`}
+        aria-label={`${label} override`} aria-valuetext={fmtPercent(pct)} title={`${range.min} – ${range.max} %`}
         className="flex-1 min-w-0"
         onChange={(e) => {
           // A drag catches at 100; the arrow keys, a step at a time, do not.
@@ -119,16 +131,16 @@ function OverrideSlider({ label, pct, range, onDraft, onCommit }: {
         onPointerUp={() => onCommit(latest.current)}
         onKeyUp={() => onCommit(latest.current)}
         onBlur={() => onCommit(latest.current)} />
-      <span className={cx('w-11 text-right font-mono text-[12px] tabular', pct === 100 ? 'text-tertiary' : 'text-primary font-semibold')}>{pct} %</span>
-      <button type="button" onClick={() => onCommit(100)} title={`Back to 100 % ${label.toLowerCase()}`} aria-label={`Reset ${label.toLowerCase()} override`}
-        className={cx('flex-shrink-0 text-icon hover:text-primary', pct === 100 && 'invisible')}>
+      <span className={cx('w-[52px] text-right whitespace-nowrap font-mono text-[12px] tabular', pct === 100 ? 'text-tertiary' : 'text-primary font-semibold')}>{fmtPercent(pct)}</span>
+      <button type="button" onClick={onReset ?? (() => onCommit(100))} title={resetTitle ?? `Back to 100 % ${label.toLowerCase()}`} aria-label={`Reset ${label.toLowerCase()} override`}
+        className={cx('flex-shrink-0 text-icon hover:text-primary', pct === 100 && !onReset && 'invisible')}>
         <RotateCcw size={12} />
       </button>
     </div>
   )
 }
 
-type Draft = { feedPercent?: number; spindlePercent?: number }
+type Draft = { feedPercent?: number; spindlePercent?: number; plungePercent?: number }
 
 /** One tool's feeds, with this operation's override of them. A two-tool operation has two. */
 function FeedsSection({ op, tool, named }: { op: AnyOperation; tool: Tool; named: boolean }) {
@@ -139,20 +151,23 @@ function FeedsSection({ op, tool, named }: { op: AnyOperation; tool: Tool; named
   const fu = feedUnit(u, ft)
   const feedPercent = draft.feedPercent ?? op.feedPercent ?? 100
   const spindlePercent = draft.spindlePercent ?? op.spindlePercent ?? 100
+  // Absent: the plunge goes with the feed.
+  const plungePercent = draft.plungePercent ?? op.plungePercent
   const plain = feedsForTool(tool)
-  const feeds = feedsForTool(tool, { feedPercent, spindlePercent })
+  const feeds = feedsForTool(tool, { feedPercent, spindlePercent, plungePercent })
   const isDrill = op.type === 'drill'
   const chip = feeds.rpm > 0 && tool.fluteCount > 0 ? feeds.xyFeedMmMin / (feeds.rpm * tool.fluteCount) : 0
   const ceiling = toolChipCeilingMM(tool)
   const aim = aimChipLoad(tool.type, tool.diameterMM, wp.material, wp.machineRigidity, ceiling)
   const minChip = minChipLoad(tool.type, tool.diameterMM, wp.material, ceiling)
-  const overridden = feedPercent !== 100 || spindlePercent !== 100
+  const overridden = feedPercent !== 100 || spindlePercent !== 100 || plungePercent !== undefined
 
   // Written to every operation this Generate made that cuts with this half's tool, as the
   // form's own settings are. 100 is stored as nothing: no override.
-  const commit = (key: keyof Draft, pct: number) => {
+  // (A plunge kept at 100 while the feed is overridden is not the same as going with it.)
+  const commit = (key: keyof Draft, pct: number | undefined) => {
     setDraft((d) => ({ ...d, [key]: undefined }))
-    const value = pct === 100 ? undefined : pct
+    const value = pct === 100 && (key !== 'plungePercent' || feedPercent === 100) ? undefined : pct
     const { operations, updateOperations } = useToolpathStore.getState()
     const live = operations.find((o) => o.id === op.id)
     if (!live) return
@@ -162,15 +177,18 @@ function FeedsSection({ op, tool, named }: { op: AnyOperation; tool: Tool; named
   }
 
   // Where the machine stops the factor short, say so: the slider alone would claim it. The
-  // spindle's slider ends at its limits, so that one shows only when they (or the speed 100 %
-  // stands for) have changed since the override was set.
+  // spindle's slider ends at its limits, so that one shows only for a speed typed past them, or
+  // when they (or the speed 100 % stands for) have changed since the override was set.
   const askedRpm = plain.rpm * spindlePercent / 100
   const limits: string[] = []
   if (spindlePercent !== 100 && Math.abs(askedRpm - feeds.rpm) > 1) {
     limits.push(`Spindle held at the machine's ${askedRpm < feeds.rpm ? 'slowest' : 'fastest'}, ${thousands(feeds.rpm)} rpm.`)
   }
   if (plain.xyFeedMmMin * feedPercent / 100 - feeds.xyFeedMmMin > 1) limits.push("Feed held at the machine's max feed rate.")
-  if (plain.plungeMmMin * feedPercent / 100 - feeds.plungeMmMin > 1) limits.push("Plunge held at the machine's Z max rate.")
+  if (plain.plungeMmMin * (plungePercent ?? feedPercent) / 100 - feeds.plungeMmMin > 1) limits.push("Plunge held at the machine's Z max rate.")
+
+  // How far off the plain figure a typed one may be and still be the number that is on screen.
+  const shownMM = (mm: number) => Math.abs(feedToMM(Number(feedValue(mm, u, ft)), u, ft) - mm) + 1e-6
 
   const badge = (
     <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-raised text-[11px] text-secondary">
@@ -182,20 +200,34 @@ function FeedsSection({ op, tool, named }: { op: AnyOperation; tool: Tool; named
     <Section title="Feeds & speeds" aside={badge}>
       {named && <p className="text-[11px] text-secondary truncate">{tool.name}</p>}
       <div className="flex gap-2">
-        <ReadField label="Feed" value={feedValue(feeds.xyFeedMmMin, u, ft)} unit={fu} />
-        <ReadField label="Plunge" value={feedValue(feeds.plungeMmMin, u, ft)} unit={fu} />
-        <ReadField label="Spindle" value={thousands(feeds.rpm)} unit="rpm" />
+        <RateField label="Feed" unit={fu} value={Number(feedValue(feeds.xyFeedMmMin, u, ft))} step={feedStep(50, u, ft)}
+          title={`Type a feed for this toolpath. The plunge goes with it. Without an override: ${feedValue(plain.xyFeedMmMin, u, ft)} ${fu}`}
+          onValue={(v) => commit('feedPercent', percentFor(feedToMM(v, u, ft), plain.xyFeedMmMin, shownMM(plain.xyFeedMmMin)))}
+          onPercent={(p) => commit('feedPercent', p)} />
+        <RateField label="Plunge" unit={fu} value={Number(feedValue(feeds.plungeMmMin, u, ft))} step={feedStep(20, u, ft)}
+          title={`Type a plunge for this toolpath; the feed stays. Without an override: ${feedValue(plain.plungeMmMin, u, ft)} ${fu}`}
+          onValue={(v) => commit('plungePercent', percentFor(feedToMM(v, u, ft), plain.plungeMmMin, shownMM(plain.plungeMmMin)))}
+          onPercent={(p) => commit('plungePercent', p)} />
+        <RateField label="Spindle" unit="rpm" value={feeds.rpm} step={100} integer
+          title={`Type a speed for this toolpath. Without an override: ${thousands(plain.rpm)} rpm`}
+          onValue={(v) => commit('spindlePercent', percentFor(v, plain.rpm))}
+          onPercent={(p) => commit('spindlePercent', p)} />
       </div>
       <div className="flex flex-col">
         <OverrideSlider label="Feed" pct={feedPercent} range={FEED_RANGE}
           onDraft={(v) => setDraft((d) => ({ ...d, feedPercent: v }))} onCommit={(v) => commit('feedPercent', v)} />
+        {plungePercent !== undefined && (
+          <OverrideSlider label="Plunge" pct={plungePercent} range={FEED_RANGE}
+            onDraft={(v) => setDraft((d) => ({ ...d, plungePercent: v }))} onCommit={(v) => commit('plungePercent', v)}
+            onReset={() => commit('plungePercent', undefined)} resetTitle="Back to going with the feed" />
+        )}
         <OverrideSlider label="Spindle" pct={spindlePercent} range={spindlePercentRange(tool)}
           onDraft={(v) => setDraft((d) => ({ ...d, spindlePercent: v }))} onCommit={(v) => commit('spindlePercent', v)} />
       </div>
       {limits.map((l) => <p key={l} className="text-[11px] text-warn">{l}</p>)}
       {!isDrill && chip > 0 && <ChipGauge chipMM={chip} aimMM={aim} minMM={minChip} ratedMM={ceiling} units={u} />}
       <p className="text-[11px] text-tertiary">
-        The sliders change this toolpath only. 100 % is worked out from the{' '}
+        These change this toolpath only. 100 % is worked out from the{' '}
         <button type="button" className="underline hover:text-primary" onClick={() => useUIStore.getState().openLibrary('tools')}>tool</button>, the stock and the{' '}
         <button type="button" className="underline hover:text-primary" onClick={openMachineProfile}>machine</button>.
       </p>

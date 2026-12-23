@@ -342,8 +342,18 @@ export interface ToolFeeds {
   spindleTooFast: boolean
 }
 
-/** One operation's override of its tool's feeds (`BaseOperation`): percentages, absent = 100. */
-export interface FeedOverride { feedPercent?: number; spindlePercent?: number }
+/** One operation's override of its tool's feeds (`BaseOperation`): percentages, absent = 100 —
+ *  except the plunge's, which without one of its own goes with the feed. */
+export interface FeedOverride { feedPercent?: number; spindlePercent?: number; plungePercent?: number }
+
+/** The override that makes `plain` run at `wanted` (a value typed into the readout). Within
+ *  `shown` of the plain figure it is exactly 100: typing back the number on screen, which is
+ *  rounded, means no override. */
+export const percentFor = (wanted: number, plain: number, shown = 0.5): number =>
+  !(plain > 0) || Math.abs(wanted - plain) <= shown ? 100 : (wanted / plain) * 100
+
+/** A percentage as it is written everywhere: whole from the sliders, a decimal when typed. */
+export const fmtPercent = (pct: number): string => `${Number(pct.toFixed(1))} %`
 
 const overrideFactor = (pct: number | undefined): number =>
   pct !== undefined && Number.isFinite(pct) && pct > 0 ? clamp(pct, 1, 1000) / 100 : 1
@@ -369,11 +379,12 @@ export function feedsForTool(tool: Tool, over?: FeedOverride): ToolFeeds {
   const { xyFeedMmMin, plungeMmMin, rpm, rpmAdjusted, spindleTooFast } = calcForTool(tool, 0, 0)
   const base = { xyFeedMmMin, plungeMmMin, rpm, rpmAdjusted, spindleTooFast }
   const kF = overrideFactor(over?.feedPercent), kS = overrideFactor(over?.spindlePercent)
-  if (kF === 1 && kS === 1) return base
+  const kP = overrideFactor(over?.plungePercent ?? over?.feedPercent)
+  if (kF === 1 && kS === 1 && kP === 1) return base
   const { material, maxFeedMmMin, maxRateZMmMin, minSpindleRpm, maxSpindleRpm, autoFeedEnabled } = useWorkpieceStore.getState()
   const maxFeed = maxFeedMmMin > 0 ? maxFeedMmMin : Infinity
   const maxPlunge = Math.min(maxFeed, maxRateZMmMin && maxRateZMmMin > 0 ? maxRateZMmMin : Infinity)
-  const out = { ...base, xyFeedMmMin: Math.min(xyFeedMmMin * kF, maxFeed), plungeMmMin: Math.min(plungeMmMin * kF, maxPlunge) }
+  const out = { ...base, xyFeedMmMin: Math.min(xyFeedMmMin * kF, maxFeed), plungeMmMin: Math.min(plungeMmMin * kP, maxPlunge) }
   if (kS === 1) return out
   const lo = minSpindleRpm > 0 ? minSpindleRpm : 1
   out.rpm = Math.round(clamp(rpm * kS, lo, maxSpindleRpm > 0 ? Math.max(maxSpindleRpm, lo) : Infinity))

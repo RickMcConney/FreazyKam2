@@ -9,7 +9,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - The checks warn when parts overlap or are too close together, or the same cut is made twice.
 - More routers with their speed charts: Makita RT0702C, Kobalt, Kress and Bosch Colt.
 - The DeWalt's dial speeds now follow its manual.
-- Each toolpath has its own feed and spindle override.
+- Each toolpath has its own feed, plunge and spindle override: type a value or drag a slider.
 - New toolpaths, shapes and tools are set up on the left; existing ones are edited on the right.
 - The tool list has a **Draw** / **CAM** switch, and shows tiles or a list.
 - The Toolpaths step is gone: the program is now the **Program** tab in Design, beside **Objects**.

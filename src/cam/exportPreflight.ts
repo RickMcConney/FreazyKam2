@@ -8,7 +8,7 @@ import { useToolpathStore, nothingToCut, type AnyOperation } from '../store/tool
 import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useWorkpieceStore, fmtLen, zDatumOffsetMM, machineMotionLimits, type Material } from '../store/workpieceStore'
-import { feedsForTool, type FeedOverride, aimChipLoad, toolChipCeilingMM, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from './feeds'
+import { feedsForTool, fmtPercent, type FeedOverride, aimChipLoad, toolChipCeilingMM, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from './feeds'
 import { feedDiameterMM } from './geom'
 import { generateGcodeWithOps, initialToolId, programToolRuns } from './gcode'
 import { movesToDrawing, toMachine } from './machineFrame'
@@ -434,7 +434,7 @@ export function buildExportPreflight(): ExportPreflight {
     if (t.type === 'drill') continue
     const f = feedsForTool(t, over)
     // Which of its uses, when an operation's override is what put it there.
-    const label = [t.name, over.feedPercent !== undefined && `feed ${over.feedPercent} %`, over.spindlePercent !== undefined && `spindle ${over.spindlePercent} %`].filter(Boolean).join(' · ')
+    const label = [t.name, over.feedPercent !== undefined && `feed ${fmtPercent(over.feedPercent)}`, over.spindlePercent !== undefined && `spindle ${fmtPercent(over.spindlePercent)}`].filter(Boolean).join(' · ')
     const flutes = t.fluteCount > 0 ? t.fluteCount : 1
     if (f.rpm <= 0 || f.xyFeedMmMin <= 0) continue
     const aimFz = aimChipLoad(t.type, feedDiameterMM(t), material, machineRigidity, toolChipCeilingMM(t))

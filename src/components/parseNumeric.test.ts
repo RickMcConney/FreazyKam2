@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { parseNumeric, isPartialFraction, isExpression, shouldCommitDraft } from './parseNumeric'
+import { thousands } from '../thousands'
+import { parseNumeric, ungroup, isPartialFraction, isExpression, shouldCommitDraft } from './parseNumeric'
 
 describe('parseNumeric', () => {
   it('reads plain decimals as before', () => {
@@ -148,5 +149,14 @@ describe('shouldCommitDraft — leaving a field writes back only what the user t
 
   it('writes nothing when there is no draft', () => {
     expect(shouldCommitDraft(null, '0.2362', true)).toBe(false)
+  })
+})
+
+describe('ungroup — a whole number typed the way the app writes one', () => {
+  it('drops the gaps between groups of three', () => {
+    expect(['18 000', '18,000', thousands(18000), '1 250 000'].map((s) => parseNumeric(ungroup(s)))).toEqual([18000, 18000, 18000, 1250000])
+  })
+  it('leaves everything that is not a group of three alone', () => {
+    for (const s of ['18000', '1 1/2', '1,5', '12 00', '=24/2']) expect(ungroup(s)).toBe(s)
   })
 })

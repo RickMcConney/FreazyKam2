@@ -83,6 +83,8 @@ interface BaseOperation {
    *  `feedsForTool`): changing one regenerates nothing. */
   feedPercent?: number
   spindlePercent?: number
+  /** The plunge's own, when one was typed for it. Absent = the plunge goes with the feed. */
+  plungePercent?: number
   entryHint?: { x: number; y: number }
   // The generation inputs the CURRENT segments were actually built from, stamped by
   // setSegments. It exists so a simulate or export can tell whether regenerating would
@@ -687,8 +689,8 @@ function inheritFeeds(add: AddPayload[], from: AnyOperation[]): AddPayload[] {
     // The same tool's first. Failing that, any of that half: a tool changed in this same
     // Regenerate — except an inlay's, whose two phases are told apart by their tool alone.
     const like = half.find((o) => o.toolId === p.toolId) ?? (p.type === 'inlay' ? undefined : half[0])
-    if (!like || (like.feedPercent === undefined && like.spindlePercent === undefined)) return p
-    return { feedPercent: like.feedPercent, spindlePercent: like.spindlePercent, ...p } as AddPayload
+    if (!like || (like.feedPercent === undefined && like.spindlePercent === undefined && like.plungePercent === undefined)) return p
+    return { feedPercent: like.feedPercent, spindlePercent: like.spindlePercent, plungePercent: like.plungePercent, ...p } as AddPayload
   })
 }
 

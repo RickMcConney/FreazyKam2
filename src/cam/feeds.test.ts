@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import {
   targetChipLoad, aimChipLoad, minChipLoad, rigidityChipFactor, rigidityFeedCeilingMmMin, toolChipCeilingMM,
   ratedChipInMaterialMM, materialFeedFactor, feedCeilingMmMin,
-  feedsForTool, spindlePercentRange, effectiveStepDownMM, seedStepDownMM, trochoidalEngagementFraction,
+  feedsForTool, percentFor, fmtPercent, spindlePercentRange, effectiveStepDownMM, seedStepDownMM, trochoidalEngagementFraction,
 } from './feeds'
 import { useWorkpieceStore, MATERIAL_INFO } from '../store/workpieceStore'
 import { pocketEngagementFraction } from './pocket/strategyIds'
@@ -521,6 +521,37 @@ describe('feedsForTool — one operation\'s override', () => {
       expect(slow.plungeMmMin).toBeCloseTo(plain.plungeMmMin * 0.7, 9)
       expect(slow.rpm).toBe(plain.rpm)
     }
+  })
+
+  it('gives the plunge its own, when it has one, and leaves the cutting feed to the feed\'s', () => {
+    machine({ autoFeedEnabled: false, maxRateZMmMin: 0 })
+    const plain = feedsForTool(EM6)
+    const both = feedsForTool(EM6, { feedPercent: 70, plungePercent: 40 })
+    expect(both.xyFeedMmMin).toBeCloseTo(plain.xyFeedMmMin * 0.7, 9)
+    expect(both.plungeMmMin).toBeCloseTo(plain.plungeMmMin * 0.4, 9)
+    const alone = feedsForTool(EM6, { plungePercent: 40 })
+    expect(alone.xyFeedMmMin).toBe(plain.xyFeedMmMin)
+    expect(alone.plungeMmMin).toBeCloseTo(plain.plungeMmMin * 0.4, 9)
+    // Held at 100 while the feed is slowed: it does not follow.
+    expect(feedsForTool(EM6, { feedPercent: 50, plungePercent: 100 }).plungeMmMin).toBe(plain.plungeMmMin)
+  })
+
+  it('runs at the very figure that was typed', () => {
+    machine({ autoFeedEnabled: true, maxFeedMmMin: 0, maxRateZMmMin: 0 })
+    const plain = feedsForTool(EM6)
+    for (const want of [777, 1234, 1501.5]) expect(feedsForTool(EM6, { feedPercent: percentFor(want, plain.xyFeedMmMin) }).xyFeedMmMin).toBeCloseTo(want, 6)
+    const rpm = plain.rpm - 1111
+    expect(feedsForTool(EM6, { spindlePercent: percentFor(rpm, plain.rpm) }).rpm).toBe(rpm)
+  })
+
+  it('reads the rounded figure on screen, typed back, as no override', () => {
+    expect(percentFor(1235, 1234.6)).toBe(100)
+    expect(percentFor(1236, 1234.6)).not.toBe(100)
+    expect(percentFor(900, 0)).toBe(100)   // nothing to be a percentage of
+  })
+
+  it('writes a slider\'s percentage whole and a typed one to a decimal', () => {
+    expect([80, 102.8333, 99.96].map(fmtPercent)).toEqual(['80 %', '102.8 %', '100 %'])
   })
 
   it('never asks for more than the machine\'s max feed and Z rate', () => {

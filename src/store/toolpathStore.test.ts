@@ -564,4 +564,11 @@ describe('a feed override', () => {
     const [b, c, d] = T().reviseBatchPaths({ anchorId: a, deleteIds: [], add: [pocket('b'), pocket('b', { finishHalf: true }), pocket('c', { toolId: 'other' })] })
     expect([b, c, d].map((id) => get(id).feedPercent)).toEqual([80, 60, 80])
   })
+
+  it('goes to a joining path when only the plunge has one', async () => {
+    const [a] = T().addOperations([pocket('a', { plungePercent: 40 })])
+    await step()
+    const [b] = T().reviseBatchPaths({ anchorId: a, deleteIds: [], add: [pocket('b')] })
+    expect(get(b).plungePercent).toBe(40)
+  })
 })

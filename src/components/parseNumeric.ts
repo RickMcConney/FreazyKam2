@@ -18,6 +18,11 @@
 
 import { evalExpression } from './expr'
 
+/** A whole number typed the way the app writes one, 18 000 (or 18,000), without its gaps.
+ *  parseFloat stops at the gap, so an rpm copied off the screen came back as 18. For whole
+ *  numbers only: in a length a comma may be somebody's decimal point. */
+export const ungroup = (raw: string): string => raw.replace(/(\d)[\s,](?=\d{3}(?:\D|$))/g, '$1')
+
 /** Tooltip for fields that accept this input, so the capability is discoverable. */
 export const NUMERIC_HINT = 'Accepts fractions (1/8, 3/16, 1-1/2) and formulas (=24/2, =25.4/8)'
 
