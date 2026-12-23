@@ -1,6 +1,6 @@
 # Turn the map to match where you sit
 
-1. Click **Rotate** on the **Go to** header until it matches your seat:
+1. Click the turning arrow in the **Bed** header until it matches your seat:
 
    | You sit | Rotate |
    |---|---|

@@ -5,7 +5,7 @@ deepest in the middle and fading out at the ends.
 
 1. Draw or import the lines the flutes run along. Open strokes are usual.
 2. Select them all.
-3. Click **CAM Operations → Fluting**.
+3. In the tool list, click **CAM**, then **Fluting**.
 4. Pick a **V-bit** (V-groove) or a **ball nose** (round-bottomed flute).
 5. Set **Depth** — the deepest point of the flute. The line under it says how wide the
    groove will be there.

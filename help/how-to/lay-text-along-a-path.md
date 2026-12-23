@@ -24,8 +24,8 @@ the form is open.
 | **Letter Spacing** | Extra space between letters |
 | **Gap From Line** | How far the letters stand off the path |
 
-The original text is hidden, not deleted. Click the result's chip in the Objects strip to
-change the settings later. Select a different path while the form is open to move the text
+The original text is hidden, not deleted. To change the settings later, select the result and
+click **Edit** beside **Made by Along Path** in its Properties. Select a different path while the form is open to move the text
 onto it.
 
 **Related:** [V-carve lettering](v-carve-lettering.md) · [Shapes and text](../reference/shapes.md#outlines-and-text)

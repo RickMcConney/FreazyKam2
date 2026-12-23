@@ -11,7 +11,7 @@ The buttons at the bottom right of the canvas:
 
 - **Zoom in** and **zoom out** step the zoom. With something selected they zoom on it,
   otherwise on the middle of the view.
-- The **arrows** between them fit the whole stock on screen.
+- The **arrows** under them fit the whole stock on screen.
 
 ## See parts at real size
 
@@ -20,7 +20,7 @@ or a drawing up against it.
 
 It needs your screen measured once:
 
-1. Click **Calibrate screen** in the status bar.
+1. Click **Calibrate** in the status bar.
 2. Hold a bank card (or any ID-sized card) flat against the screen, its left edge on the
    line.
 3. Drag the slider until the outline is exactly as long as the card.

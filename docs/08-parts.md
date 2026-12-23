@@ -1,14 +1,15 @@
 # 8. Parametric parts
 
-Most of the shape picker draws outlines. The bottom two rows make **parts** — a gear
+The shape picker (the arrow on the shape tile in the tool list, or **S**) has two groups.
+**Shapes** draws outlines. **Parts**, under it, makes working parts — a gear
 with a real involute profile, an escapement whose pallets are derived from its own wheel,
 a track piece that fits commercial track. They are working mechanisms described by their
 engineering parameters, not pictures of mechanisms.
 
 Three things are true of all of them:
 
-- **They stay editable.** Every one keeps its parameters and reopens from its chip in the
-  Objects strip. Change the tooth count and the gear is recut.
+- **They stay editable.** Every one keeps its parameters: select it and they are in its
+  **Properties**. Change the tooth count and the gear is recut.
 - **Some refuse drag-sizing.** Gear, escapement, pendulum, track and the four joinery
   parts are placed at the size their parameters give them, and draw no resize handles. A
   gear's size comes from module and tooth count, and a box's notches from the thickness of
@@ -216,20 +217,19 @@ and read off the beat.
 
 The clock is a **designer, not a shape**. Open it from the shape picker and it solves a
 whole going train from one number — the beat — then emits **five ordinary shapes**, seven
-with motion work: one chip each, each editable in the usual way.
+with motion work.
 
-Each wheel is then an ordinary shape with its own chip, editable like any other. That is
+Each wheel is then an ordinary shape, editable like any other in its Properties. That is
 deliberate: bore, hub, spokes and markings are things a maker changes per wheel once the
 train is settled, and locking them inside one object would mean opening seven forms to
-change one thing. The clock keeps a chip of its own as well, which reopens the designer on
-the spec every part carries — so you can go back to the train without losing the changes
+change one thing. On the Objects tab the parts are one **Clock** folder, and the button on its row reopens the
+designer on the spec every part carries — so you can go back to the train without losing the changes
 you made to individual wheels.
 
-![A solved clock train assembled and running on the canvas, with a chip for the clock and one for each wheel, anchor and pendulum](images/08-clock.png)
+![A solved clock train assembled and running on the canvas, the clock designer open on the left and the clock's parts in a folder on the Objects tab](images/08-clock.png)
 
-*A train solved for a 60:1 great wheel, assembled and running. The strip along the bottom
-holds a chip for the clock itself and one for every part it emitted — six wheels, the
-anchor and the pendulum — each separately editable.*
+*A train solved for a 60:1 great wheel, assembled and running. The Clock folders on
+the right hold every part it emitted, each separately editable.*
 
 <!-- FULL APP · 1600 px wide, downscaled from a 2× capture. -->
 
@@ -327,11 +327,11 @@ it**, then send each part to the operation it needs.
 
 ## Joinery
 
-![The Shapes panel with the four joinery buttons at the bottom — Box, Finger, Dovetail and Bowtie — and the Bowtie tool active over an empty stock](images/08-joints.png)
+![The Shapes and parts picker, with Box, Finger joint, Dovetail and Bowtie among the parts at the bottom and Bowtie marked as the one picked last](images/08-joints.png)
 
-<!-- FULL APP · 1600 px wide, downscaled from the 2800 px capture. Shapes panel open, Bowtie selected, nothing placed yet. -->
+<!-- FULL APP · 1600 px wide, downscaled from the 2800 px capture. Shapes and parts picker open, Bowtie picked last. -->
 
-Four joints, at the bottom of the shape picker: **Box**, **Finger**, **Dovetail** and
+Four joints, at the bottom of the shape picker: **Box**, **Finger joint**, **Dovetail** and
 **Bowtie**. Each is fitted to two things you type in, the **stock** and the **bit**:
 
 - **Tool Ø** — the bit you will cut with. Every inside corner is drawn for it.
@@ -341,7 +341,7 @@ Four joints, at the bottom of the shape picker: **Box**, **Finger**, **Dovetail*
 
 Click to place one at its designed size; drag-sizing is off, since the notches have to
 match the board, not the drag. Every part lands as its own path, so each can get its own
-operation, and the parameters reopen from its chip in the Objects strip.
+operation, and the parameters are in the Properties of any of them.
 
 ### Finger-joint box
 

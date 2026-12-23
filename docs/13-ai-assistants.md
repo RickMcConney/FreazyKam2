@@ -50,8 +50,8 @@ Any other MCP app: add a server whose command is `npx -y freazykam-mcp`.
 
 **2. Restart your AI app.** From now on it starts the server itself.
 
-**3. Allow the connection in FreazyKam.** Click **MCP** in the toolbar and tick **Allow AI
-assistants to connect to this tab**. The light beside it, and on the toolbar button, turns
+**3. Allow the connection in FreazyKam.** Click the plug (**AI assistant (MCP)**) in the top bar and tick **Allow AI
+assistants to connect to this tab**. The light beside it, and on the plug, turns
 green within a few seconds. The setting is remembered, so next time there is nothing to do.
 
 | Light | Means |
@@ -81,21 +81,21 @@ real job:
 > out with my 1/8" end mill, then the outline with four tabs, all through the stock.
 
 The assistant draws the gear, finds the tool in your library, makes the toolpaths, adds the
-tabs, and runs the export check. Check the cut order it chose in the **Program**: the
+tabs, and runs the export check. Check the cut order it chose on the **Program** tab: the
 holes should come before the outline, so the part is still held while they are cut. Ask it
-to reorder them if not. Each step appears on the canvas and as a chip in the Objects strip as it
+to reorder them if not. Each step appears on the canvas, and on the Objects and Program tabs, as it
 happens.
 
 Then change your mind:
 
 > Make it 36 teeth.
 
-It changes the gear's settings, as you would in the Properties panel, rather than drawing a
+It changes the gear's settings, as you would in its Properties, rather than drawing a
 new one. The toolpaths that cut it regenerate to follow.
 
 ## What it can and can't do
 
-It can do nearly everything the **Draw** and **Paths** tabs can:
+It can do nearly everything the **Design** step can:
 
 - read the project, the tool library and the stock;
 - draw any shape or part, change its settings later, and move, rotate, scale, mirror, group
@@ -111,23 +111,22 @@ The full list is in the help's
 
 It **can't**:
 
-- **run your machine.** The Machine tab is yours alone. The assistant can write a G-code
-  file; only you send it and press Run;
+- **run your machine.** The Machine step is yours alone. The assistant can write a G-code
+  file; only you send it and press Start job;
 - **see the screen.** It works from numbers: sizes, depths, cut extents, run times,
   warnings. Asked to check something, it measures; it doesn't look;
 - **change your defaults.** What it picks for one job isn't saved as your form defaults.
 
 ## Undo, and what undo doesn't cover
 
-Everything the assistant does to the project is an ordinary step in its history, with a chip
-in the Objects strip. **Undo** reverses it, whether you press it or the assistant asks for it.
+Everything the assistant does to the project is an ordinary step in its history. **Undo** reverses it, whether you press it or the assistant asks for it.
 You can work alongside it: it sees your changes the next time it looks.
 
 Three things sit outside the project, so undo doesn't reach them:
 
 - **The tool library.** Adding or changing a tool changes your library, which outlives the
-  project. The assistant is told to say so when it does. Change it back in the
-  **Tool Library** tab.
+  project. The assistant is told to say so when it does. Change it back in
+  **Workshop → Tool library**.
 - **Files.** A project copy it saves, or G-code it exports, stays on disk. It won't replace an
   existing file unless you have told it to.
 - **Opening a project or starting a new one.** These replace what's open. If the open project

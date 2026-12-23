@@ -17,44 +17,44 @@ Follow [Install the relay file](../how-to/install-the-relay.md), then come back 
 
 ## 2. Connect
 
-1. Click the **Machine** tab.
+1. Click **Machine** at the top of the window.
 2. Type `fluidnc.local` (or the controller's IP address).
 3. Click **Connect**.
 4. A small **FreazyKam link** window opens. Leave it open.
 
 The state should read **Idle**.
 
-![The Machine tab after connecting](../../docs/images/12-machine.png)
+![The Machine step after connecting](../../docs/images/12-machine.png)
 
 ## 3. Home
 
 Skip this if your machine has no limit switches.
 
-1. Under **Home & Zero**, click **Home → All**.
+1. Under the jog pad on the right, click **Home all**.
 2. Wait for the state to return to **Idle**.
 
 ## 4. Zero on the stock
 
 1. Fit the 1/4" end mill.
 2. Use the **jog arrows** to move the bit over the stock's **bottom-left corner**.
-3. Click **Zero → X** and **Zero → Y**.
+3. Click **Zero X** and **Zero Y**, on the cards at the top.
 4. Jog **Z−** until the bit just touches the top of the stock. Use a small step near the
    surface.
-5. Click **Zero → Z**.
+5. Click **Zero Z**.
 
-All three axes should show a **✓**.
+**Work zero X Y** and **Z zero** on the Job card should both be ticked.
 
 ## 5. Send the job
 
-1. In the sidebar, click **Send to card**.
-2. Check the map: the job should sit inside the stock.
+1. Under **SD card** on the left, click **Send to card**.
+2. Check the **Bed**: the job should sit inside the stock.
 
 ## 6. Run
 
 1. Start the router.
-2. Click **Run**.
+2. Click **Start job**.
 
-**To stop:** click **Pause**, wait, then **Cancel job**. In an emergency, click the red
+**To stop:** click **Pause**, wait, then **Cancel**. In an emergency, click the red
 **STOP**.
 
 ## 7. Finish
@@ -71,4 +71,4 @@ You've cut your first part.
 **Learn more:**
 - [Find Z with a touch plate](../how-to/probe-z.md) instead of by eye
 - [Turn the map to match where you sit](../how-to/rotate-the-map.md)
-- [All Machine tab controls](../reference/machine-tab.md)
+- [All the Machine step's controls](../reference/machine-tab.md)

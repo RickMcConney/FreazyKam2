@@ -1,22 +1,22 @@
 # Add a tool
 
-1. Click the **Tool Library** tab above the canvas.
-2. Click the **My Tools** folder tab.
-3. Click **Add Tool**.
-4. Fill in at least:
+1. Open **Workshop → Tool library**.
+2. Click the **My Tools** folder.
+3. Click **New tool**. It is added to the list and opens on the right. If a tool in the folder
+   was selected, the new one starts as a copy of it.
+4. Click its name to change it, and fill in at least:
 
    | Field | Enter |
    |---|---|
-   | Name | What you call it in the shop |
    | Type | End Mill, Bull Nose, Ball Nose, V-bit, Taper End Mill or Drill |
-   | Ø | Cutting diameter (**tip** diameter for a taper) |
+   | Diameter | Cutting diameter. For a taper it is **Tip diameter** |
    | Flutes | Number of cutting edges |
-   | Max Z | Usable cutting length |
-   | Angle° / R | V-bit: **included** angle. Taper: angle **per side**. Bull nose: corner radius |
+   | Max depth | Usable cutting length |
+   | Included angle, Angle per side or Corner radius | For a V-bit, a taper or a bull nose |
 
-5. Optional: enter the maker's **Chip** load rating.
+5. Optional: enter the maker's **Rated chip load**.
 
-The small picture in the row is drawn from your numbers. Check it looks like your bit.
+Under the fields, a table shows the feeds Auto Feeds would use for it in each material.
 
 **Tool missing from an operation?** It's the wrong type for that operation. See
 [which tools each operation uses](../reference/tools.md#which-operations-offer-each-type).

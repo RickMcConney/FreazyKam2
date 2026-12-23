@@ -21,7 +21,7 @@ anything.
 
 ## What it can do
 
-Nearly everything you can do from the Draw and Paths tabs:
+Nearly everything you can do in the **Design** step:
 
 - **Read** the project: paths, toolpaths, tools, stock.
 - **Draw** shapes and parts (gears, boxes, text, …), **change** their settings later, move,
@@ -36,8 +36,8 @@ Nearly everything you can do from the Draw and Paths tabs:
 
 ## What it can't do
 
-- **Run your machine.** The Machine tab is yours alone. The assistant can write a G-code
-  file; only you can send it and press Run.
+- **Run your machine.** The Machine step is yours alone. The assistant can write a G-code
+  file; only you can send it and press Start job.
 - **See the screen.** It reads numbers (sizes, depths, cut extents, run times), not pixels.
   Ask it to check something and it measures; it does not look.
 - **Change your defaults.** The values it picks for one job are not saved as your form
@@ -45,8 +45,7 @@ Nearly everything you can do from the Draw and Paths tabs:
 
 ## It shares your undo
 
-Everything the assistant does is one ordinary step in the project's history, with a chip in
-the Objects strip, exactly as if you had done it. **Undo** takes it back, and so can the
+Everything the assistant does is one ordinary step in the project's history, exactly as if you had done it. **Undo** takes it back, and so can the
 assistant. You can keep working alongside it: it sees your changes too.
 
 Two things are not in the project, so undo can't reverse them:

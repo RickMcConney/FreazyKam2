@@ -2,8 +2,9 @@
 
 **Where messages appear:**
 - A failed Generate: in the form, above the button.
-- Job warnings: in the G-code review at export.
-- Import problems: at the top of the window.
+- Job warnings: at the foot of the right panel in Design, under **Checks** in Simulate, and in
+  the G-code review at export.
+- Import problems: in the status bar, at the bottom of the window.
 
 ## Operations
 
@@ -47,7 +48,7 @@ label to free that direction.
 | *Only N fit on the stock — M short of the K asked for* | The Parts count is more than the stock holds. Smaller gap or margin, or bigger stock |
 | *N toolpaths were not copied — an inlay is cut as a pair…* | Apply the inlay to the copies yourself |
 | *Stopped at N copies — the stock would take more* | A fill makes at most 400 at a time. Select one copy and fill again |
-| *The original part of this nest has been deleted* | Edit Nest rebuilds from the original. Undo the delete, or make a new fill |
+| *The original part of this nest has been deleted* | The Nest form rebuilds from the original. Undo the delete, or make a new fill |
 | *The drawing changed while nesting — run Nest again* | Something was edited while the nest was working. Press the button again |
 | *One sheet only — this is a double-sided / tiled job* | Such a job is one board, so it never nests onto more sheets |
 
@@ -79,8 +80,8 @@ label to free that direction.
 |---|---|
 | Part one tool radius too small | Cut side **centerline** instead of **outside** |
 | Part slightly off | Stock allowance |
-| Cut too deep by the stock thickness | Z origin doesn't match how you zeroed |
-| Cut in the wrong place | XY origin doesn't match |
+| Cut too deep by the stock thickness | Z0 doesn't match how you zeroed |
+| Cut in the wrong place | X0 Y0 doesn't match |
 | Hole much deeper than expected | Depth is from the start, not the stock top |
 | Sim fine, cut wrong | Setup: zero, clamping, tram, bit |
 

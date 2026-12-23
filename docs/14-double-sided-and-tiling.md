@@ -8,7 +8,7 @@ drop onto them, so the board goes back exactly where the program expects it.
 - **Tiled** — a board longer than the machine. Cut it in tiles, sliding it along onto the
   pins between them.
 
-Both are in the **Job** group of the tool list: **Double-Sided** and **Tiling**.
+Both are in the **Job** group of the tool list's **CAM** half: **Double-Sided** and **Tiling**.
 A job is one or the other, and neither works alongside nesting onto more sheets — each is
 one board.
 
@@ -88,10 +88,10 @@ that fits the small hole; choose another under **Tool**. The drilling is always 
 1. Run side A. The dowel holes are drilled first, through the stock and into the
    spoilboard.
 2. Put the pins in, turn the board over the way you chose, and drop it onto them.
-3. Pick **Sheet 2 · Side B** in the toolbar's sheet picker and run side B.
+3. Pick **Sheet 2 · Side B** at the top left of the canvas, or in Simulate, and run side B.
 
 **Keep the XY zero** between the sides — the pins hold the board to the machine, not to its
-edges, which are rarely square. **Z** depends on your Stock setting: set from the top of
+edges, which are rarely square. **Z** depends on where the project settings put Z0: set from the top of
 the stock, re-zero Z on the new top face; set from the spoilboard, leave it.
 
 ### Simulating it
@@ -103,8 +103,8 @@ since side B is cut after side A.
 
 ### Ending it
 
-**Make Single-Sided** in the form, or the **×** on the **Double-Sided** chip at the start
-of the Objects strip, ends the job. The dowel holes and their drilling go; side B's parts
+**Make Single-Sided** in the form, or the **×** on the **Double-Sided** row at the top
+of the Objects tab, ends the job. The dowel holes and their drilling go; side B's parts
 stay where they are, as an ordinary second sheet.
 
 ---
@@ -113,7 +113,7 @@ stay where they are, as an ordinary second sheet.
 
 ![A long board split into four tiles by dashed seams, each labelled with its length, the first shaded, pin holes at the start of every tile, and the Tiling form open](images/14-tiling.png)
 
-*A board twice as long as the machine's travel, in four tiles. The picked tile is shaded;
+*A board three times as long as the machine's travel, in four tiles. The picked tile is shaded;
 each tile starts with its pair of pin holes, one small and one big.*
 
 <!-- FULL APP · 1600 px wide, downscaled from a 2× capture. -->
@@ -125,7 +125,7 @@ machine were that big. Then open **Tiling** and pick **Along X** or **Along Y** 
 **Pick the Slide Axis to Start** — the way the board will slide between tiles.
 
 The board is split into the fewest equal tiles your machine can reach. **Machine Travel**
-starts at the Table Width or Height you set in Machine Limits; change it in the form. A
+starts at the Table Width or Height you set in the machine profile; change it in the form. A
 tile can be a little shorter than the travel: every tile but the last also has to reach
 the *next* pair of pin holes.
 
@@ -175,8 +175,8 @@ waste.
 
 ### Running it
 
-Pick a tile with the toolbar's **◀ Tile 1 of 4 ▶** picker; Simulate and the Machine tab
-follow it. **Export G-code** writes one file per tile: `job_tile1`, `job_tile2`, and so on.
+Pick a tile with the **◀ Tile 1 of 4 ▶** picker at the top left of the canvas, or at the top of
+Simulate's panel; the Machine step follows it. **Export G-code** writes one file per tile: `job_tile1`, `job_tile2`, and so on.
 
 1. Run tile 1. It drills the first pair of holes into the spoilboard, and the second pair.
 2. Put the pins in the first holes.
@@ -191,7 +191,7 @@ Where a cut crosses a seam, the tile lifts to safe height, moves over and plunge
 
 ### Ending it
 
-**Make Single Board** in the form, or the **×** on the **Tiling** chip, ends the job: the
+**Make Single Board** in the form, or the **×** on the **Tiling** row of the Objects tab, ends the job: the
 pin holes and their drilling go, and the board is one program again.
 
 ---

@@ -3,7 +3,7 @@
 ## With a drill bit (Peck at Points)
 
 1. Click the hole circles in the order you want them drilled.
-2. Under **CAM Operations**, click **Drill**.
+2. In the tool list, click **CAM**, then **Drill**.
 3. Under **Mode**, pick **Peck at Points**.
 4. Pick a drill as the **Tool**.
 5. Set **Depth**.

@@ -1,6 +1,6 @@
 # Draw a shape
 
-1. In the tool list on the left, under **Draw**, click the shape tile. It shows the shape you
+1. In the tool list on the left, with **Draw** on, click the shape tile. It shows the shape you
    picked last. For another, click the arrow beside it (or press **S**) and pick from
    **Shapes** or **Parts** (gears, joints, the clock and the other working parts).
 2. Draw it on the canvas.
@@ -12,7 +12,7 @@ The tool stays on, so keep clicking to place more. The one you just placed is se
 Properties in the right panel; the fields on the left set the next one. Press **Esc**, or the
 **×** above the fields, to put the tool down.
 
-![The Shapes panel](../../docs/images/01-shapes.png)
+![The Shapes and parts picker](../../docs/images/01-shapes.png)
 
 ## Tips
 

@@ -4,9 +4,11 @@
 
 ## First time
 
-1. Click **Settings** beside **Probe Z**.
+1. Under the jog pad, open **Homing, zero, probe and motors** and click **Settings** beside
+   **Probe Z**.
 2. Enter your plate's measured thickness as **Plate**.
-3. Touch the plate to the bit. The **probe light** above STOP should turn green and read
+3. Touch the plate to the bit. The **probe light** in the corner of the
+   bed should turn green and read
    **TOUCH**.
 
 ## Each time
@@ -16,10 +18,10 @@
    - **Top of stock** origin: on the stock.
    - **Bottom of stock** origin: on the table.
 3. Clip on.
-4. Click **Probe Z**.
+4. Click **Probe Z** under the jog pad.
 5. Remove the plate when the bit lifts.
 
-Z now shows **✓**.
+**Z zero** on the Job card is now ticked.
 
 ![Probing Z](../../docs/images/12-probing.png)
 

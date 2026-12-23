@@ -2,9 +2,9 @@
 
 A broken bit, a power cut, a cancel. Restart from where it stopped instead of the top.
 
-1. **Simulate** the job and open the G-code viewer (document icon).
+1. **Simulate** the job. Its G-code is on the left.
 2. Find the line where it stopped: scrub the simulator, or click the line.
-3. Pause, then click **Resume from line N** at the top of the viewer.
+3. Pause, then click **Resume here** under the G-code.
 4. Choose a restart. The simulator jumps to show where it begins.
 
    | Restart | Begins |

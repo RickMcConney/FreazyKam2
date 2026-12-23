@@ -112,10 +112,10 @@ the depth range you choose decides how many lines there are:
 The form shows the resulting groove width range and line count as you change the depths,
 so you can trade the two off directly rather than guessing.
 
-![The New Photo V-Carve form beside a portrait carved as diagonal grooves: 60° V-bit, 45° angle, 0 to 1 mm deep, line spacing 1.15 mm from depth, 216 lines](images/06-photo-vcarve.png)
+![The Photo V-Carve form beside a portrait carved as diagonal grooves: 60° V-bit, 45° angle, 0 to 1 mm deep, line spacing 1.15 mm, 229 lines](images/06-photo-vcarve.png)
 
-*A portrait at 0–1 mm with a 60° V-bit. The line spacing (1.15 mm, 216 lines) follows
-from the depth; the note under it gives the groove widths.*
+*A portrait at 0–1 mm with a 60° V-bit. The line spacing (1.15 mm, 229 lines) follows
+from the depth.*
 
 <!-- FULL APP · 1600 px wide. -->
 
@@ -169,11 +169,11 @@ You generate the two halves **separately**, from the same drawing:
 | **Invert** | Which half of a nested drawing is the plug |
 | **Mirror** | Male only — see below |
 
-![The New Inlay form set to Female beside the word TEST in a serif font: 1/8 inch end mill roughing, 60° V-bit finishing, 1 mm deep, with the socket toolpaths filling the letters](images/06-inlay-female.png)
+![The Inlay form set to Female beside the word TEST in a serif font: 1/8 inch end mill roughing, 60° V-bit finishing, 1 mm deep, with the socket toolpaths filling the letters](images/06-inlay-female.png)
 
-*The socket half of a lettering inlay. The amber note under **Glue Gap** is the
-form checking its own numbers: here the ridges the V-bit leaves in the corners are taller
-than the glue gap, so the plug may sit on them.*
+*The socket half of a lettering inlay. The form checks its own numbers: when the ridges the
+V-bit leaves in the corners are taller than the glue gap, an amber note says the plug may sit
+on them.*
 
 <!-- FULL APP · 1600 px wide. -->
 
@@ -245,7 +245,8 @@ row.
 swells from nothing to full depth and fades out again — with the depth set by a **height
 profile** you draw. The tool runs on the line itself, as a centerline cut, and only Z
 changes as it goes. Select one or more paths (open strokes are the usual case; a closed
-one works too) and open **CAM Operations → Fluting**.
+one works too) and click **Fluting** under **Toolpaths** in
+the tool list's **CAM** half.
 
 ![Three straight strokes on the stock with the Fluting form open beside them: a 60° V-bit, 4 mm depth, the groove 4.62 mm wide at full depth, and the Height Profile graph — four points, in from the surface to full depth by 20 % and back out from 80 %, the cut shaded under the curve](images/06-fluting.png)
 

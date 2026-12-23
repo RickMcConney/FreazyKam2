@@ -2,7 +2,7 @@
 
 Put lettering on your design for engraving, V-carving or cutting out.
 
-1. In the **Draw** tab, click **Text**.
+1. In the tool list, under **Draw**, click **Text** (**T**).
 2. Type your words in **Text**, set the **Size** and pick a **Font**.
 3. **Click** the canvas to place it at that size, or **drag** to set the size by the
    height of the drag.
@@ -23,7 +23,7 @@ The font list previews each font in your own words.
 
 ## Change it later
 
-Click the text. Its **T** (text), **Sz** (size) and **Fnt** (font) fields are in the
-**Properties** panel. Change them any time and the letters are redrawn.
+Click the text. Its **T** (text), **Sz** (size) and **Fnt** (font) fields are in its
+**Properties**, on the right. Change them any time and the letters are redrawn.
 
 **Next:** [V-carve lettering](v-carve-lettering.md) · [Lay text along a path](lay-text-along-a-path.md)

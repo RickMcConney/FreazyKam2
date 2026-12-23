@@ -25,9 +25,9 @@ you will use on every job afterwards. The finished project is
 
 | | |
 |---|---|
-| **[2. The canvas](02-canvas.md)** | Getting around, selecting, the Properties panel, transforms, groups, constraints, the pen tool, point editing, path tools, tracing a picture |
+| **[2. The canvas](02-canvas.md)** | Getting around, selecting, Properties, transforms, groups, constraints, the pen tool, point editing, the Modify tools, tracing a picture |
 | **[3. Stock, origin and tools](03-stock-and-tools.md)** | Where zero is, which way the machine's axes run, the tool library, the two angle conventions, feeds and speeds |
-| **[4. Operations](04-operations.md)** | The shape of every operation form, pick order, Start height, the Objects strip and the Program list, regenerating |
+| **[4. Operations](04-operations.md)** | The shape of every operation form, pick order, Start height, the Objects and Program tabs, regenerating |
 
 ## Cutting things out
 
@@ -63,7 +63,7 @@ you will use on every job afterwards. The finished project is
 
 ## Conventions used here
 
-- **Millimetres are the storage unit.** The toolbar has a mm/inch toggle that changes
+- **Millimetres are the storage unit.** The top bar has a mm / in switch that changes
   what you see and type; it never changes what is stored. Switching units mid-project
   is safe, and a project saved in inches opens correctly for someone working in mm.
 - **Stock** is the material on the table. **Point** is a node on a path. **Tool** is a

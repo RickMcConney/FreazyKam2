@@ -1,15 +1,14 @@
-# Machine tab controls
+# Machine step controls
 
-![The Machine tab](../../docs/images/12-machine.png)
+![The Machine step](../../docs/images/12-machine.png)
 
 ## Layout
 
 | Area | Holds |
 |---|---|
-| Sidebar | SD card files, Current design, job box, overrides, macros |
-| Left column | Connection, position, jog pad, Home & Zero |
-| Go to | Map, Z bar, probe light, **STOP** |
-| Console | Controller messages and command box |
+| Left | Connection, Machine profile, Job, SD card with the Current design, macros |
+| Middle | A card per axis with its **Zero**, the **Bed** (map, Z bar, probe light), overrides |
+| Right | Jog pad, Home all, Probe Z, **Homing, zero, probe and motors**, **STOP** and **Resume**, console |
 
 ## Machine states
 
@@ -50,6 +49,9 @@ One step per press: holding a key down does not repeat it. The keys do nothing i
 
 ## Home & Zero
 
+**Zero X**, **Zero Y** and **Zero Z** are on the axis cards, **Home all** and **Probe Z** under the
+jog pad. **Homing, zero, probe and motors** under them opens the rest:
+
 | Row | Buttons | Does |
 |---|---|---|
 | Home | All · X · Y · Z | `$H`, `$HX`… |
@@ -78,6 +80,8 @@ One step per press: holding a key down does not repeat it. The keys do nothing i
 
 ## Map rotation
 
+The turning arrow in the **Bed** header, with the angle beside it.
+
 | You sit | Rotate | Up is | Right is |
 |---|---|---|---|
 | In front | 0° | +Y | +X |
@@ -98,37 +102,38 @@ One step per press: holding a key down does not repeat it. The keys do nothing i
 | Control | Does |
 |---|---|
 | Send to card | Writes `<project>.nc`, loads it |
-| Upload file / drop files | Copies files, loads the last |
+| Upload / drop files | Copies files, loads the last |
 | Click a file | Loads it (reads only) |
 | Bin | Delete (click twice) |
-| Unload | Clears the loaded job |
-| Refresh | Re-reads the card |
+| Eject (on the Job card) | Clears the loaded job |
+| Circling arrows | Re-reads the card |
 
 Lines over 80 characters warn. FluidNC stops at over 127.
 
-## Job box
+## Job card
 
 | Button | Does |
 |---|---|
-| Run | Start (needs X, Y, Z zeroed and a job loaded) |
+| Start job | Start (needs X, Y, Z zeroed and a job loaded) |
 | Pause | Feed hold |
 | Resume | Continue (also beside STOP, for any hold) |
-| Cancel job | After pause. No alarm, lifts Z |
+| Cancel | After pause. No alarm, lifts Z |
 | ■ Stop | Soft reset. Alarm |
 
-With a router or spindle set by hand, the box also shows **Router speed**: the dial setting and rpm the
+A checklist under the job shows **Work zero X Y**, **Z zero** and **Tool in spindle**. With a router
+or spindle set by hand, it also shows **Router speed**: the dial setting and rpm the
 loaded job starts at. Set it, then click the line to tick it. Like the tool reminder, it does not hold
 Start back. A job that changes speed lists every speed in order, and keeps the list in view while it runs.
 
-While a job runs the box shows how far it is, large, with how long it has run and about how long is left. The G-code holds no times, so "left" carries on the pace so far; it appears after about 20 seconds and starts over if the page is reloaded.
+While a job runs the card shows how far it is, large, with how long it has run and about how long is left. The G-code holds no times, so "left" carries on the pace so far; it appears after about 20 seconds and starts over if the page is reloaded.
 
 ## Overrides
 
 | Control | Range |
 |---|---|
-| Feed | 10 % steps, 10–200 % |
+| Feed | 1 % or 10 % steps, 10–200 %. **Reset** goes back to 100 % |
 | Rapid | 25, 50, 100 % |
-| Spindle | 10 % steps (VFD) |
+| Spindle | As Feed (VFD) |
 | Router | Shows the dial setting: before Start, the speed the loaded job starts at |
 
 ## Console commands

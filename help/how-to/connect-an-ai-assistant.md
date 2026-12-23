@@ -32,11 +32,11 @@ It starts the server for you from now on.
 
 ## 4. Turn it on in FreazyKam
 
-1. Click **MCP** in the toolbar.
+1. Click the plug (**AI assistant (MCP)**) in the top bar.
 2. Tick **Allow AI assistants to connect to this tab**.
 3. The light turns green within a few seconds.
 
-The light also shows on the **MCP** button, so you can close the dialog and still see it.
+The light also shows on the plug, so you can close the dialog and still see it.
 
 | Light | Means |
 |---|---|

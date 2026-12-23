@@ -1,15 +1,14 @@
 # Simulate a job
 
-1. Click **Simulate G-code** in the toolbar (the green button). It's grey until there is a
-   toolpath to simulate.
-2. It opens in the **3D View**, which shows the material removed.
-3. Press **Play** (or **Space**).
+1. Click **Simulate** at the top of the window. It opens in **3D**, which shows the material
+   removed.
+2. Press **Play** (or **Space**).
 
 It opens showing the finished part. Play starts from bare stock.
 
-On [several sheets](use-several-sheets.md), it plays the one picked in the toolbar's
-**◀ Sheet 1 of 3 ▶** picker — and on a [tiled job](cut-a-long-board-in-tiles.md), the
-tile picked in the same place. On a [double-sided job](cut-both-sides.md) the 3D view shows
+On [several sheets](use-several-sheets.md), it plays the one picked at the top
+of the panel on the right — and on a [tiled job](cut-a-long-board-in-tiles.md), the tile
+picked in the same place. On a [double-sided job](cut-both-sides.md) the 3D view shows
 the other side's cuts underneath.
 
 ![The 3D simulation](../../docs/images/01-sim-3d.png)
@@ -24,7 +23,7 @@ Move around the 3D view:
 
 It zooms towards the pointer.
 
-In the **2D View** it plays flat, with a trail coloured by chip load behind the tool —
+In **2D** it plays flat, with a trail coloured by chip load behind the tool —
 the quicker read for travel moves and the order of the cuts.
 
 ![The 2D simulation, the trail coloured by chip load](../../docs/images/10-sim-2d.png)
@@ -39,19 +38,24 @@ the stock leaves a magenta mark.
 | Control | Does |
 |---|---|
 | Play / Pause | Start or stop (**Space**) |
-| Reset | Back to start |
-| Slider | Jump anywhere |
+| ⏮ ⏭ | To the previous or next tool change, or the start and end |
+| **←** **→** keys | To the previous or next operation |
+| Timeline | Jump anywhere |
 | 1× 5× 20× 100× | Speed |
-| Document icon | Show the G-code |
-| **×** | Close |
 
-While the simulation is open, the toolbar's Simulate button turns into a red **Stop**.
-It closes the simulation too, even when you've hidden the player in the 3D view.
+The G-code runs down the left, in step with the playback. Click a line to go to it.
+
+The bar over the view picks **2D** or **3D** and what is drawn: **Toolpaths**, **Tool**,
+**Stock**, **Chip load**, **Shapes**, **Axes** and **Follow tool**.
+
+Click **Design** at the top, or **← Design** at the foot of the panel, to go back to drawing.
+**Send to machine** beside it goes to the Machine step.
 
 ## What to look for
 
 - The total **time**.
 - The **chip load** colour: 🟢 is good.
+- The **Checks** on the right: rapids into the stock, cuts outside it, parts nothing holds.
 - Pockets too deep, flat spots, missed areas.
 
 Change an operation and the simulation updates by itself. You don't have to leave Simulate
@@ -64,6 +68,6 @@ the panel's place, as in Design, with the carve still in view. Change them and p
 go to Simulate, and the other way round.
 
 A job stopped part way on the machine? Pause on the line where it stopped and use
-**Resume from line N** in the G-code viewer: [Restart a job](resume-a-job.md).
+**Resume here** under the G-code: [Restart a job](resume-a-job.md).
 
 **Related:** [What a simulation can't tell you](../explanation/simulation-limits.md)

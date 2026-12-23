@@ -9,19 +9,17 @@ warnings at export — follows from them.
 
 ## The stock, the job and the machine
 
-What used to be one Setup panel is three, each opened where it is used:
+Two sheets hold these settings:
 
-| Panel | Holds | Opens from | Kept |
+| Sheet | Holds | Opens from | Kept |
 |---|---|---|---|
-| **Stock** | Size, work origin, material | The stock card at the top of Design's right-hand panel | In the project |
-| **Job** | Safe height, Auto Feeds, and a summary of the hold-down (tabs, strips, two-sided, tiling) | The **Job** line under the stock card, or the Hold-down panel | In the project |
-| **Machine profile** | Rigidity and spindle, machine limits and axes, motion, the settings file | The **Machine profile** card on the Machine step, **Workshop → Machine profile**, or the link under an operation's feeds | In this browser, never in a project |
+| **Project settings** | Four cards: the **Stock** size, its **Origin**, its **Material**, and the **Job** (safe height, Auto Feeds, what holds the parts, double-sided and tiling) | The stock at the top of the tool list, the stock in the status bar, or **File → Project settings…** | In the project |
+| **Machine profile** | Rigidity and spindle, machine limits and axes, motion, the settings file | The **Machine profile** card on the Machine step, **Workshop → Machine profile**, the rigidity in the status bar, or the link under an operation's feeds | In this browser, never in a project |
 
-Stock and Job fill the right-hand panel and leave the view visible, so edits show up live.
-The machine profile is a sheet over whatever step is on show. A project you share carries
-its stock and job, but not your machine.
+Both open over whatever step is on show. A project you share carries its stock and job, but
+not your machine.
 
-![The Stock panel: stock dimensions, work origin and material](images/01-setup-stock.png)
+![The project settings: the Stock, Origin, Material and Job cards](images/01-setup-stock.png)
 
 ### Dimensions
 
@@ -33,8 +31,8 @@ what separates the part, and the simulation carves a block of exactly this depth
 
 Two separate questions, and both matter more than they look.
 
-**X0 Y0** is the nine-position grid — which corner or edge of the stock the machine's
-zero corresponds to. **Bottom left** is the default and is what most hobby machines get
+**X0 Y0** is one of nine points on the picture of the stock — which corner or edge the
+machine's zero corresponds to. **Bottom left** is the default and is what most hobby machines get
 jogged to. Pick centre if you locate work from the middle, which is common with a
 fixture or a rotary axis.
 
@@ -86,7 +84,7 @@ the drawing (the simulator, the export review), so the toolpaths stay on their s
   every arc backwards — the post-processor editor warns if a template does that.
 - **The table width and height** in Machine Limits are still the table as the drawing shows
   it, across and up.
-- **The Machine tab's go-to map** turns to match when you press Rotate here, so it lies like
+- **The bed map in the Machine step** turns to match when you press Rotate here, so it lies like
   the drawing.
 
 The setting belongs to your machine, not to a project: it is kept with your other machine
@@ -117,34 +115,34 @@ dialog lists what changes before anything does.
 
 ## The tool library
 
-The **Tool Library** tab across the top holds your cutters. It is saved with the project
+**Workshop → Tool library** holds your cutters. It is saved with the project
 *and* kept in the browser between sessions, so a new project starts with the tools you
 already own.
 
-![The Tool Library showing the IDC Woodcraft folder sorted by type: end mills, two bull nose bowl bits with their corner radius, ball noses and V-bits, with columns for diameter, flutes, rated chip load, RPM, router dial, feeds, Max Z, angle or corner radius, and the move, copy and delete actions on the hovered row](images/03-tool-library.png)
+![The tool library open on the IDC Woodcraft folder, sorted by type: the folders and tool types down the left, the tools with their diameter, flutes, RPM, feed and chip load in the middle, and the selected tool's drawing, settings and feeds per material on the right](images/03-tool-library.png)
 
-<!-- FULL APP · 1589 px wide, a 1× capture of a window wide enough for the whole table (the Tool Library needs ~1560 px with the Dial column; at 1400 it scrolls sideways). Not upscaled. Tool Library tab, the IDC Woodcraft catalogue in its own folder, sorted by type. -->
+<!-- FULL APP · 1600 px wide window. Tool library sheet, the IDC Woodcraft catalogue in its own folder, sorted by type. -->
 
 ### Folders
 
-The library is split into **folders**, shown as tabs above the table. **My Tools** is your
+The library is split into **folders**, listed down the left. Under them, the **Type** ticks
+show or hide each kind of tool, and the search box at the top looks through every folder. **My Tools** is your
 own rack — the cutters you actually own — and is always there. Every other folder is a
 tool set you **imported**, and an import always lands in a folder of its own, so a vendor's
 80-bit catalogue never mixes in with, renames, or overwrites the tools you set up yourself.
-The number on each tab is how many tools it holds; click a tab to show its tools.
+The number beside each is how many tools it holds; click one to show its tools.
 
-- **Rename** a folder by double-clicking its tab.
-- **Delete** a folder with the **×** on its tab (or **Delete folder** at the right of the
-  bar). The dialog lists what goes, and keeps any tool the open project cuts with. My Tools
+- **Rename** a folder by double-clicking it.
+- **Delete** a folder with the bin that shows when you hover it. The dialog lists what goes, and keeps any tool the open project cuts with. My Tools
   can't be deleted.
-- **Move** a tool to another folder with the folder icon in its row's **Actions** — pick a
+- **Move** a tool to another folder: select it and click **Move to…** on the right — pick a
   folder, or **New folder…** to make one. The tool keeps its identity, so toolpaths that
   use it are unaffected.
-- **Copy to My Tools** (the copy icon, in an imported folder's rows) adds the bit to your
+- **Copy to My Tools**, on the right when a tool in an imported folder is selected, adds the bit to your
   own rack and leaves the folder as the vendor published it. This is how a catalogue bit
   you've bought becomes one of yours.
 
-**Add Tool** adds to the folder you're looking at, and **Export** saves *that folder* as a
+**New tool** adds to the folder you're looking at, and **Export folder** saves *that folder* as a
 `.fkset` file to share. (The whole library, every folder, goes out with the machine
 profile's **Export** — see [settings files](#your-settings-in-a-file).)
 
@@ -176,10 +174,10 @@ things are worth knowing:
   6.35 mm).
 - **A taper's angle comes in per side, and its Ø is the tip** — the same conventions the
   library uses ([below](#the-two-angle-conventions)).
-- **The maker's chip load comes in as the bit's rating,** in the **Chip** column — see
+- **The maker's chip load comes in as the bit's rating,** under **Chip load** — see
   [below](#the-rated-chip-load).
 
-**Restore Defaults** puts back the tools FreazyKam comes with **in My Tools** — imported
+**Restore defaults** puts back the tools FreazyKam comes with **in My Tools** — imported
 folders are not touched. It first lists what will be removed, which default tools come
 back, and which of yours are **kept because the open project cuts with them** — an
 operation names its tool, so those stay, or its toolpath would lose its cutter. It can't
@@ -187,24 +185,24 @@ be undone with Undo, so the dialog offers **Export a backup**.
 
 ### The table
 
-Each row is one cutter. The little picture at the left is drawn from that tool's own
-numbers, so a taper really does taper and a V-bit really does come to a point — a quick
-check that a row says what you meant.
+Each row is one cutter, with its type, Ø, flutes, RPM, feed and chip load. Click a column's
+heading to sort by it. Click a row and its settings open on the right, where you change them:
 
-| Column | Means |
+| Setting | Means |
 |---|---|
-| **Name** | Yours to choose. Name them the way you'd reach for them in the shop |
+| The name at the top | Click it to change it. Name them the way you'd reach for them in the shop |
 | **Type** | End Mill, Bull Nose, Ball Nose, V-bit, Taper End Mill, Drill — this decides which operations offer it |
-| **Ø** | Cutting diameter — **except on a taper**, where it is the *tip* diameter |
+| **Diameter** | Cutting diameter. On a taper it is **Tip diameter** |
+| **Included angle** / **Angle per side** / **Corner radius** | For a V-bit, a taper and a bull nose |
 | **Flutes** | With RPM and feed, this sets chip load |
-| **Chip** | The bit's **rated chip load** per tooth — the maker's recommendation. Fixed: the feeds are checked against it. Blank for no rating ([below](#the-rated-chip-load)) |
-| **RPM** | Spindle speed |
-| **Dial** | The router's speed dial setting for that RPM — shown only when the machine profile names a trim router with a dial ([Spindle](#spindle)) |
-| **XY Feed** | Cutting feed |
-| **Z Feed** | Plunge feed — always slower; a cutter plunging is cutting with its worst geometry |
-| **Max Z** | Deepest this tool may cut, i.e. its usable flute length |
-| **Angle° / R** | V-bits: the **included** angle. Tapers: the angle **per side**. Bull noses: the **corner radius**. Hover the field to see which. A dash for everything else |
-| **Actions** | Shown when you hover a row — in the picture above, the row for THE "RIPPER" 1/2" Hogging Upcut: **move** to another folder (the folder-with-arrow icon), **copy to My Tools** (the copy icon, imported folders only) and **delete** (the bin) |
+| **Rated chip load** | The bite per tooth — the maker's recommendation. Fixed: the feeds are checked against it. Blank for no rating ([below](#the-rated-chip-load)) |
+| **RPM** | Spindle speed. When the machine profile names a router with a dial, the dial setting for it is shown too ([Spindle](#spindle)) |
+| **Feed** | Cutting feed |
+| **Plunge** | Plunge feed — always slower; a cutter plunging is cutting with its worst geometry |
+| **Max depth** | Deepest this tool may cut, i.e. its usable flute length |
+
+Under the settings, a table shows the feeds Auto Feeds would use for that tool in each
+material, on your machine. **Delete** is at the bottom.
 
 ### Type decides where a tool can be used
 
@@ -222,21 +220,21 @@ Peck drilling lists every tool, since anything can plunge — but it warns for a
 Surface offers end mills only.
 
 If a cutter you expected isn't in an operation's list, it is the wrong **type** for that
-operation. Max Z does not hide a tool — ask for more depth than it has and the depth
+operation. Max depth does not hide a tool — ask for more depth than it has and the depth
 field warns *Exceeds tool Max Z*, leaving the decision to you.
 
 ### Bull nose and bowl bits
 
 A **bull nose** has a flat bottom whose edge is rounded into the side by a **corner
-radius**, R in the Angle° / R column. A bowl bit is a bull nose with a big corner: the 1"
-IDC bowl bit has a ⅜" corner, so only the middle ¼" of its bottom is flat. Set R to 0 and it
+radius**. A bowl bit is a bull nose with a big corner: the 1"
+IDC bowl bit has a ⅜" corner, so only the middle ¼" of its bottom is flat. Set it to 0 and it
 cuts like an end mill; set it to half the diameter and it is a ball nose. When you switch a
-tool to Bull Nose, R starts at a quarter of its diameter.
+tool to Bull Nose, the corner radius starts at a quarter of its diameter.
 
 It is offered wherever a flat-bottomed or round-bottomed cutter is: Profile, Pocket,
 Trochoidal, and 3D Profile for finishing or roughing. Two things to know:
 
-- **In a pocket, keep the stepover under the flat width** (Ø − 2 × R). The passes are
+- **In a pocket, keep the stepover under the flat width** (Ø − 2 × the corner radius). The passes are
   spaced as if the whole diameter were flat, so a wider step leaves low ridges between
   them — about 0.2 mm on the bowl bit at a 0.4" step.
 - **In 3D Profile it is modelled exactly**, flat and corner, so it never cuts into the
@@ -252,8 +250,8 @@ the trade rather than tidying it up:
   on each side of the axis.
 - A **taper end mill's** angle is **per side**, which is how the bits are sold.
 
-And a taper's diameter column is its **tip**, not what it cuts. Its widest cut comes from
-the tip, the angle and Max Z together: a 5°/side taper on a 2 mm tip with 20 mm of taper
+And a taper's diameter is its **tip**, not what it cuts. Its widest cut comes from
+the tip, the angle and the max depth together: a 5°/side taper on a 2 mm tip with 20 mm of taper
 cuts Ø5.33 mm at full depth, and its included angle is 10°, for comparison against a
 V-bit.
 
@@ -267,8 +265,8 @@ rounded foot leaves a hairline gap at the finished face.
 
 ## Feeds and speeds
 
-The machine profile decides how hard the machine is driven, and the **Job** decides whether
-the app works the feeds out. **Auto Feeds & Speeds** is on by default, and it is the right default: it computes a feed, plunge feed,
+The machine profile decides how hard the machine is driven, and the **Job** card of the
+project settings decides whether the app works the feeds out. **Auto Feeds** is on by default, and it is the right default: it computes a feed, plunge feed,
 spindle speed and step-down per operation, from the tool, the material and your machine.
 
 ### How the chip load is chosen
@@ -285,7 +283,7 @@ the bit**:
   half. Without that, a 1/32" engraving bit gets fed hard enough to snap.
 - **The bit's type** adjusts it. A V-bit's point is fragile; a ball nose and bull nose cut
   with less of their edge.
-- **The bit's rated chip load** (the **Chip** column) sets a ceiling: the chip never goes
+- **The bit's rated chip load** (**Rated chip load** in the tool library) sets a ceiling: the chip never goes
   above it, whatever the material would take.
 
 Your machine then trims it (rigidity, below), and the spindle speed is chosen so the
@@ -293,13 +291,12 @@ feed your machine can manage still delivers that chip.
 
 ### The rated chip load
 
-Every bit has a **Chip** column in the library: its **rated chip load**, the bite per tooth
-its maker recommends. It's a fixed property of the bit. The feed, RPM and flutes are what
+Every bit in the library has a **rated chip load**: the bite per tooth its maker recommends. It's a fixed property of the bit. The feed, RPM and flutes are what
 you set; the chip check judges them against this rating.
 
 - **Where it comes from.** An imported bit carries its maker's figure. The factory tools
-  are rated from their IDC-matched numbers. Tools from before the column existed were rated
-  once from their own feed, RPM and flutes. **Add Tool** copies the selected row's rating
+  are rated from their IDC-matched numbers. Older tools were rated
+  once from their own feed, RPM and flutes. **New tool** copies the selected tool's rating
   along with everything else. A drill has none, since it plunges rather than side-cuts.
 - **Editing the feed, RPM or flutes never changes it.** That's the point: if you set an
   RPM or feed that runs the bit too hot or too cold for its rating, the export review and
@@ -338,8 +335,9 @@ is worth setting: the app knows the published speed charts for the **DeWalt DW6x
 DWP611** and the **Makita RT07 / RT0701C**, and translates every RPM into **the dial
 number you actually turn** — `dial 2`, `dial 2.5` — shown in the tool table, the
 simulation and the G-code comments. G-code `S18000` is no use if your router has no idea
-what an S-word is. Any other router with a speed dial: choose **Custom router** and type its
-speed at each setting, 1 to 6, from the chart in its manual.
+what an S-word is. Any other router or spindle: click
+**Manage spindles…** (or **Workshop → Spindles**), add it with its speed at each dial setting
+from the chart in its manual, and pick it here.
 
 Choosing a dial router also sets Min and Max Spindle to its dial 1 and dial 6 speeds, so
 auto feeds never asks for a speed the dial cannot reach. You can still lower the max if you
@@ -358,8 +356,8 @@ its speed doesn't cut; it rubs, heats and dulls.
 
 ### The chip-load gauge
 
-Whether the numbers are right is answered while the simulation runs, in the readout under
-the stock:
+Whether the numbers are right is answered in the operation's form, and while the simulation
+runs, on the **Operation** card on the right:
 
 | Reading | Ratio to target | Means |
 |---|---|---|

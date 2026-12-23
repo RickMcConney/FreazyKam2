@@ -17,15 +17,15 @@ If you find it useful, please ⭐ star the repo — it's the only way I know any
 
 FreazyKam runs entirely in your browser — no account, no server, no install. You design or import 2D vector geometry, configure your tool library and workpiece, generate CNC toolpaths, preview the simulation, and export machine-ready G-code.
 
-![Design view — canvas, operation forms, and the objects / operations strips](screen%20shots/design.png)
+![The Design step — the tool list on the left, a tray with its toolpaths on the canvas, and the Profile form on the right with the program beside it](docs/images/04-gnome-all.png)
 
-*Designing and generating toolpaths. The strip along the bottom switches between **Objects** (everything in the document, one chip each) and **Ops** (every toolpath, in the order the machine runs it).*
+*Designing and generating toolpaths. The tools are on the left; the right-hand panel holds **Objects** (everything in the drawing) and **Program** (every toolpath, in the order the machine runs it), and an operation's form while you edit it.*
 
-![3D simulation — material removal against the workpiece](screen%20shots/3d%20sim.png)
+![The Simulate step — the G-code, the part being carved in 3D, and the program and its checks](docs/images/01-sim-3d.png)
 
-*The 3D view simulating material removal, with the carved surface updating as the tool cuts.*
+*The Simulate step showing material removal, with the carved surface updating as the tool cuts.*
 
-![Photo V-Carve — a photograph rastered as V-grooves](screen%20shots/photo%20vcarve.png)
+![Photo V-Carve — a photograph carved as V-grooves, in the Simulate step](docs/images/06-photo-3d.png)
 
 *A photograph carved as V-grooves whose depth follows image brightness. The 3D view renders the cuts dark, the way the finished board looks once paint is flooded over it and sanded back off the face.*
 
@@ -46,8 +46,8 @@ FreazyKam runs entirely in your browser — no account, no server, no install. Y
 
 ### Drawing Tools
 - **Shapes** — rectangle, rounded rect, sign (inner-rounded), circle, ellipse, polygon, star, heart, slot, shield
-- **Spirograph** — the hypotrochoid a real spirograph draws. **Loops** is a whole number and *is* the lobe count, so every position on the slider is a different rosette. **Radius** is the size on the stock, not the ring it came from, so pattern and size move independently. The pen offset isn't capped at the wheel's rim the way a physical set's drilled holes are — push it far enough and the curve passes through the centre. Re-editable from its chip
-- **Parametric mechanisms** — every one is a real part, not a lookalike, and stays editable from its own chip:
+- **Spirograph** — the hypotrochoid a real spirograph draws. **Loops** is a whole number and *is* the lobe count, so every position on the slider is a different rosette. **Radius** is the size on the stock, not the ring it came from, so pattern and size move independently. The pen offset isn't capped at the wheel's rim the way a physical set's drilled holes are — push it far enough and the curve passes through the centre
+- **Parametric mechanisms** — every one is a real part, not a lookalike, and stays editable in its Properties:
   - **Gear** — a true involute profile (or cycloidal, for clock work) with a hobbed trochoidal root that undercuts below the classic tooth-count limit. Module × teeth, bore, hub, spokes, backlash; pitch radius and tooth count engraved on the face. Cycloidal wheels emit the mating lantern pinion too, and either can be **animated in mesh** to check the pair actually runs
   - **Escapement** — deadbeat or recoil, wheel and anchor generated together from one spec (the pallet faces are loci of this wheel's tooth tips, so the two halves only mean anything as a pair). Animates through its beat
   - **Pendulum** — rod, hanging hole and bob, sized from the beat you want
@@ -58,24 +58,24 @@ FreazyKam runs entirely in your browser — no account, no server, no install. Y
   - **Maze** — a marble-run centreline, emitted as grooves for a ball-nose cutter rather than as an outline. Exactly one entrance and one exit reach the edge, so there is no doubt which end is which, and each gets a lead running clear of the maze
 - **Clock** — a whole going train solved from one number: the beat. Pendulum length, an exact wheel/pinion factorisation for the rate (said in red rather than rounded when no exact train exists), optional 12:1 motion work, and the drive wheel's run time. Every wheel comes out as an ordinary editable shape, and the assembled clock will **run on the canvas**
 - **Text** — vector text paths via opentype.js; choose from bundled or web fonts, edit the text and font of an existing object at any time
-- **Text along a path** — lays a text object's letters along a line, a curve or round a circle, choosing which side they stand on and where along it they sit; it always reads left to right and upright, and stays re-editable from its chip
-- **Image trace** — turns a PNG or JPEG into paths: closed outlines for pocketing, V-carving or inlay, or single centerlines for a V-bit. Lines can be thickened to fit a bit, and a shaded picture can be split into 3 or 4 nested tones, each on its own layer. A live preview on the canvas shows the paths before they are made, and the trace stays re-editable from its chip
+- **Text along a path** — lays a text object's letters along a line, a curve or round a circle, choosing which side they stand on and where along it they sit; it always reads left to right and upright, and stays re-editable
+- **Image trace** — turns a PNG or JPEG into paths: closed outlines for pocketing, V-carving or inlay, or single centerlines for a V-bit. Lines can be thickened to fit a bit, and a shaded picture can be split into 3 or 4 nested tones, each on its own layer. A live preview on the canvas shows the paths before they are made, and the trace stays re-editable
 - **Pen tool** — click for straight segments, click-drag for Bezier curves; Escape to finish open path, click near first node to close
 - **Point editing** — double-click any path; drag anchors and handles, click segment to insert, hover + Delete to remove
 
 ### Object Editing
 - Move, scale (uniform and non-uniform), rotate with on-canvas handles
 - Boolean operations: union, intersection, subtract
-- Offset tool: inset/outset with round, miter or square corners — re-editable from its chip
+- Offset tool: inset/outset with round, miter or square corners — re-editable from its Properties
 - Corner treatment: outer radius, inner radius, chamfer, dogbone
-- Linear and circular pattern tools — also re-editable from their chip
+- Linear and circular pattern tools — also re-editable from their Properties
 - **Nesting** — packs the selected parts onto the stock with the least waste. Set the gap, edge margin, rotation step and which edge to pack from, so the offcut is left as one usable strip rather than scattered. Small parts drop into the holes of larger ones, unselected paths can be treated as ground already taken, and anything that won't fit goes onto another sheet (or is parked clear of the stock). **Fill stock with copies** repeats a single part until no more fit. **Shared lines** places parts exactly one cutter apart so neighbours share a cut, and the sheet is routed as one network
 - **Double-sided jobs** — cut side A, turn the board over onto two dowel pins of different sizes (so it only goes back on the right way), cut side B. Side B gets a sheet of its own showing the board as it will lie after the flip, with side A drawn on it as a guide to snap to; the dowel holes are placed on the flip axis and drilled first, automatically, and the 3D simulation shows the other face's cuts underneath
 - **Tiling** — cut a board longer than the machine: set the stock to its real size, design as if the machine were big enough, and the job is split into tiles that each fit the machine's travel. Seams are dragged on the canvas and snap to clean breaks between cuts; each tile drills the next pair of pin holes so the board slides along onto the pins between tiles, and each tile is its own program
-- **More than one sheet** — drag a part to the right of or below the stock and a new sheet of the same stock appears under it; empty a sheet and it goes. Each sheet is simulated and exported as its own program, cut from its own corner; the toolbar's **◀ Sheet N of M ▶** picker chooses which one is shown
+- **More than one sheet** — drag a part to the right of or below the stock and a new sheet of the same stock appears under it; empty a sheet and it goes. Each sheet is simulated and exported as its own program, cut from its own corner; the **◀ Sheet N of M ▶** picker over the canvas chooses which one is shown
 - **Constraints** — hold one part a stated distance from another and keep it there as either is edited. Press **C**, click a point on one part (corner, edge midpoint, centre, or the centre of a round feature), then a point on another — or *drag* the second part into place with the dimension reading out live, and let go where you want it. Numbers are measured in the first part's own frame, so four holes 10 mm in from the corners of a plate stay 10 mm in from the corners when the plate is resized *or rotated*; the second part can be held at its angle to the first as well, so a slot turns with the plate it sits in. Parts can also be held off an edge of the stock, which is ground and wins over a drag. There is no root — drag any part of a chain and the rest follow — and a contradiction is reported rather than half-applied
 - **Measure** — press **M** and click two points (each snaps to a part's corners, edge middles and centre) for the length, ΔX, ΔY and angle; Shift holds it to 15° steps. Or, with a part selected, hold **Shift** and hover another part — or the stock — to see the gaps between them
-- Holding tabs: configure count, length, height; drag individual tabs along path. Tab a whole selection at once — one chip and one undo for the lot
+- Holding tabs: configure count, length, height; drag individual tabs along path. Tab a whole selection at once, as one undo step
 - **Holding strips for tight nests** — on a close-packed sheet a tab holds a part to waste the next cut frees, so both go. Strips instead join every part to its neighbours across the gaps, and through them to the sheet's edge: a network in which nothing can come loose. Each join is square across one gap and clear of every other part, joins spread round each part so it is held from different sides (set how many per part), and every cut through the stock lifts over them — holes and engravings cut straight through
 - Group / ungroup (`Ctrl+G` / `Ctrl+Shift+G`) — groups nest, and Alt-click reaches a single path inside one
 - Copy and paste paths between projects (`Ctrl+C` / `Ctrl+V`) — a pasted gear is still a gear, with its parameters, corner treatments and grouping intact
@@ -83,17 +83,19 @@ FreazyKam runs entirely in your browser — no account, no server, no install. Y
 
 ### Objects & Operations
 
-The bar under the canvas holds two strips. They look alike, but one is the **document** and the other is the **program**.
+The right-hand panel has two tabs. They look alike, but one is the **document** and the other is the **program**.
 
-**Objects** is everything in the project, one chip per thing. Click a chip to select what it stands for and reopen the editor that made it: a gear chip its parameters, a boolean chip its union/subtract, a pocket chip its depth. Editing changes the chip rather than adding another; deleting the chip deletes the thing. A group is one chip, and so is a whole Generate — profiling five paths makes five operations but was one decision, so it edits as one. Tabs and corner treatments get their own chips, attached to the path they belong to.
+**Objects** is everything in the project, one row per thing, in the order it was made. Click a row to select it and change its settings in **Properties**, under the list: a gear's teeth, a circle's diameter, or **Made by Boolean · Edit** to reopen the form that made it. Tags on the row name the toolpaths that cut it and open them. An import, a group, or what one Pattern, Duplicate or clock made is a folder.
 
-**Ops** is the program: one chip per toolpath, in the order the machine runs them, which is the order G-code is written in. Operations sharing a tool are drawn as a coloured band with a marker at every tool change. Drag a chip — or a whole band — to reorder. When the program visits a tool more than once, a **−N TC** button gathers that tool's operations into one step so you load it once. Hover a chip to hide it (hidden operations are left out of exported G-code) or delete it.
+**Program** is every toolpath, in the order the machine runs them, which is the order G-code is written in, each with its run time. Toolpaths sharing a tool sit in one block, with a line at every tool change. Drag a row — or a whole block — to reorder. What one Generate made for several objects is one folder and edits as one. When the program visits a tool more than once, **Group by tool** gathers that tool's operations so you load it once. Hover a row to hide it (hidden operations are left out of exported G-code) or delete it.
 
-Undo and redo cover every edit and are independent of both strips; undo history is per session.
+At the foot of the panel, the **preflight** line says whether anything needs a look before you export.
+
+Undo and redo cover every edit; undo history is per session.
 
 ### Tool Library
 
-A library of cutters, saved with the project and kept in the browser between sessions. Each row holds diameter, flute count, RPM, feeds, a rated chip load and the tool's maximum depth of cut; an operation only offers the tools that can actually make its cut. A maker's catalogue can be imported from a **Fusion 360 tool library** (`.json`) into its own folder, so it never mixes with your own rack.
+A library of cutters, saved with the project and kept in the browser between sessions. Each row holds diameter, flute count, RPM, feed, a rated chip load and the tool's maximum depth of cut; an operation only offers the tools that can actually make its cut. A maker's catalogue can be imported from a **Fusion 360 tool library** (`.json`) into its own folder, so it never mixes with your own rack.
 
 | Tool | Defined by | Available to |
 |---|---|---|
@@ -106,9 +108,9 @@ A library of cutters, saved with the project and kept in the browser between ses
 
 A **bull nose** — a bowl bit is a big one — is a flat bottom rounded into the side by its corner radius: an end mill at a radius of 0 and a ball nose at half the diameter, and handled as exactly that family everywhere it cuts.
 
-A **taper end mill** is a V-bit with a ball ground on its tip, described the way the bits are sold: the diameter column is its *tip ball*, and the angle is *per side* where a V-bit's is included. The library derives how wide it opens out — a 5°/side taper on a 1 mm tip reaches Ø5.29 mm at 25 mm deep. Its ball tip can enter a stroke narrower than itself, cutting a round-bottomed groove rather than refusing it, which is what suits it to fine lettering and 3D finishing. In an inlay a V-bit still closes tighter: a taper's rounded foot leaves a hairline gap at the finished face.
+A **taper end mill** is a V-bit with a ball ground on its tip, described the way the bits are sold: its diameter is its *tip ball*, and the angle is *per side* where a V-bit's is included. The library derives how wide it opens out — a 5°/side taper on a 1 mm tip reaches Ø5.29 mm at 25 mm deep. Its ball tip can enter a stroke narrower than itself, cutting a round-bottomed groove rather than refusing it, which is what suits it to fine lettering and 3D finishing. In an inlay a V-bit still closes tighter: a taper's rounded foot leaves a hairline gap at the finished face.
 
-### CAM Operations
+### Toolpaths
 | Operation | Description |
 |---|---|
 | Profile | Inside / outside / centerline cut, climb or conventional, ramp-in, holding tabs, optional finishing pass |
@@ -157,10 +159,11 @@ Depths are always measured *from* the start surface, and the tool-reach and past
 ### Preview & Simulation
 - **Opens on the finished part** — Simulate shows the result first; Play rewinds and cuts it. While the player is open it follows your edits, rebuilding the program whenever an operation changes
 - **Real machine timing** — every move is timed the way a Grbl-family controller runs it: acceleration, the cornering rule and the axis limits from your Machine Motion settings, not just the F word. Playback, the clock and the export estimate all use it
-- **2D simulation** — play, pause, stop, speed control, seek slider, current G-code line, Z depth, elapsed/total time. The cut trail is a **chip-load heat map**, so the corners where the machine slows and the chip thins show where they happen
+- **2D simulation** — play, pause, speed control, a timeline coloured by operation, current G-code line, X Y Z, elapsed/total time. The cut trail is a **chip-load heat map**, so the corners where the machine slows and the chip thins show where they happen
 - **Chip-load gauge** — live feed-per-tooth readout at the speed the machine really reaches, color-banded against the target for your machine rigidity, with feed/RPM/flute suggestions to hit the sweet spot
-- **3D view** — orbit, pan, zoom; workpiece box with a wood-grain material appearance; toolpath visualization; material removal animation. The cutter is a real fluted model, shaped by the same profile that carves the stock, with its flutes twisting the way the bit's name says (upcut, downcut, compression or straight)
+- **3D simulation** — orbit, pan, zoom; the stock with a wood-grain material appearance; toolpath visualization; material removal animation. The cutter is a real fluted model, shaped by the same profile that carves the stock, with its flutes twisting the way the bit's name says (upcut, downcut, compression or straight)
 - **Rapids that cut** — any G0 move that runs into stock is listed above the player (click one to go to it) and in the export review, and the 3D view carves it and tints red any surface it leaves on the finished part
+- **The same checks everywhere** — the export review's warnings also show in Simulate and, as one line, in Design
 - **Operator messages** — `(MSG, …)` and `(PRINT, …)` lines in the program appear in the player as playback reaches them, as the controller's console would show them
 - **G-code viewer** — line-synchronized highlight during simulation
 - **Resume a stopped job** — after a broken bit, a power cut or a cancel, pick the line it stopped at and write a restart file: carry on from that line, redo the interrupted pass, recut the part, or skip to the next part. The machine's state at that line is put back first, and the entry comes in from safe height — works on G-code from any CAM program
@@ -175,19 +178,19 @@ Depths are always measured *from* the start surface, and the tool-reach and past
 - **Stock-simulation header** — the stock size and every tool's shape go in the file's header, so the [CNC GCode Tools](https://github.com/jeyeager65/cnc-gcode-tools) viewer in the FluidNC WebUI, FigUI or VS Code shows the job carved in the right stock with the right bits
 - Arc output (G2/G3) optional per profile
 - Separate G-code unit mode (mm or inches) independent of display units
-- **SVG export** of the selection or the whole drawing — round-trips through this app's own importer with the stock as the page, so a path exported at (120, 40) comes back at (120, 40)
+- **SVG and DXF export** of the selection or the whole drawing — round-trips through this app's own importer with the stock as the page, so a path exported at (120, 40) comes back at (120, 40)
 - Saves as `.fkam` project files (JSON) — geometry, operations, tool library and workpiece, every generated object keeping the parameters it was made from so it stays editable after a reload
 
 ### Machine Control (FluidNC)
-- **Drive a FluidNC controller over WiFi from the browser** — no sender to install. A one-time file copied to the controller (the relay, `404.htm`) lets the secure app reach the plain-http controller; the Machine tab offers it for download with step-by-step setup
+- **Drive a FluidNC controller over WiFi from the browser** — no sender to install. A one-time file copied to the controller (the relay) lets the secure app reach the plain-http controller; the Machine step offers it for download with step-by-step setup
 - **Position, home, zero and jog** — work and machine readouts, homing per axis (or hide it on a machine without limit switches), zero per axis, motor enable/disable, and a jog pad with mm or inch steps
 - **Probe Z** — finds the stock top with a touch plate and zeroes Z there, allowing for the plate's thickness
-- **Go-to map** — the stock with the job's toolpath drawn on it; click anywhere to send the tool there, lifting to the safe height first
+- **The bed** — a map of the stock with the job's toolpath drawn on it; click anywhere to send the tool there, lifting to the safe height first
 - **SD card** — list, upload, delete and load files, or **Send to card** to post the current design straight to the controller and run it from there; files with lines too long for FluidNC are flagged on load
 - **Run, pause, cancel, stop** — Cancel ends a paused job without an alarm and lifts Z clear; a STOP button is always on screen; feed, rapid and spindle overrides mid-job
 - **Built for real WiFi** — reconnects by itself after a drop and shows the controller's signal strength
 
-![The Machine tab — SD card and job in the sidebar, controls on the left, the go-to map and console on the right](docs/images/12-machine.png)
+![The Machine step — the connection, job and SD card on the left, positions, the bed and the overrides in the middle, jogging, STOP and the console on the right](docs/images/12-machine.png)
 
 *Driving the machine: the job loaded from the SD card is drawn on the stock, ready to run.*
 
@@ -212,10 +215,14 @@ Depths are always measured *from* the start surface, and the tool-reach and past
 | `Ctrl/Cmd+C` / `Ctrl/Cmd+V` | Copy / paste paths, including between projects |
 | `Ctrl/Cmd+G` / `Ctrl/Cmd+Shift+G` | Group / ungroup selected |
 | `Delete` / `Backspace` | Delete selected |
+| `Ctrl/Cmd+A` / `Ctrl/Cmd+Shift+A` | Select everything on the sheet / deselect |
+| `V` · `P` · `T` · `S` | Select · Pen · Text · Shapes and parts |
+| `A` / `E` | Add toolpath / Modify menu for the selection |
 | `C` | Constrain tool — hold one part relative to another |
 | `M` | Measure tool — distance, ΔX, ΔY and angle between two points |
 | `Shift` + hover | With a part selected: the gaps to another part, or to the stock |
 | `G` | Toggle snap to grid |
+| `L` | Lock dragging |
 | `H` | Hide or show the open operation |
 | `←` / `→` | Previous / next operation: in Design while one is open, in Simulate the playhead to its start |
 | `Space` | Play / pause simulation |
@@ -248,7 +255,7 @@ No backend required. All data stays in your browser.
 
 ## Acknowledgements
 
-Thanks to **Julius van der Vaart** ([avec-sans](https://github.com/avec-sans)) for the redesigned interface: the labelled tool rail, the pickers for shapes, path tools and toolpaths, the project panel and the Toolpaths, Simulate and Machine screens, and the design system under them. He also added the material and spindle libraries (with a texture and colour for every material), dogbone, minimal dogbone and T-bone corner relief on Pocket and Profile, the chip-load colouring of the 3D simulation, and trackpad gestures on the canvas and in the 3D view.
+Thanks to **Julius van der Vaart** ([avec-sans](https://github.com/avec-sans)) for the redesigned interface: the tool list, the shape and part picker, the Objects and Program panel and the Design, Simulate and Machine steps, and the design system under them. He also added the material and spindle libraries (with a texture and colour for every material), dogbone, minimal dogbone and T-bone corner relief on Pocket and Profile, the chip-load colouring of the 3D simulation, and trackpad gestures on the canvas and in the 3D view.
 
 Thanks to **Daniel Moura** and his [WoodCAM](https://github.com/danielma89/WoodCam) project (MIT licence). The 3D Profile improvements — the waterline finishing strategy and the work around it — were taken from WoodCAM, as was the common-line cut planning, and nesting improvements, which was ported along with its tests.
 

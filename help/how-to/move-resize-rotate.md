@@ -31,7 +31,9 @@ Click **Mirror X** or **Mirror Y** in Properties.
 
 ## Watch out
 
-Rotating or stretching a shape turns it into a plain path. Its settings (like a circle's
-radius) are lost. Moving or resizing evenly keeps them.
+With **Lock dragging** on, handles and dragging are off, and the **CAM** half of the tool list
+turns it on. Hold **Shift** to drag anyway, or [unlock it](lock-dragging.md).
+
+A gear, escapement, pendulum or track has no resize handles: change its settings instead.
 
 **Related:** [Keep parts a set distance apart](use-constraints.md)

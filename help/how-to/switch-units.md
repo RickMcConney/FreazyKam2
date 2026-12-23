@@ -1,15 +1,15 @@
 # Switch between mm and inches
 
-Click **mm / in** in the toolbar. Every length on screen switches at once.
+Click **mm** or **in** in the top bar. Every length on screen switches at once.
 
 The app stores everything in millimetres; the button only changes what you see and type.
 So you can switch at any time, and a saved project opens the same either way.
 
 ## Feeds per minute or per second
 
-The **/min / /s** button beside it switches how feed rates are shown: per minute
+The small arrow beside **mm / in** opens **Feeds shown per**, which sets how feed rates are shown: per minute
 (**mm/min** or **in/min**) or per second (**mm/s** or **in/s**). It changes every feed on
-screen at once: the tool library, the Stock panel, the simulator, the export review and the Machine tab.
+screen at once: the tool library, the machine profile, the simulator, the export review and the Machine step.
 
 Pick whichever matches the numbers you think in. Tool makers' charts and G-code use per
 minute; if you're used to a 3D printer, per second may feel more natural. 1000 mm/min is

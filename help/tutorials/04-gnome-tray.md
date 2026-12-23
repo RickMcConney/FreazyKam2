@@ -37,7 +37,7 @@ This tutorial assumes you know where things are.
 
 ## 1. Set the stock
 
-1. Click the stock card at the top of the right-hand panel.
+1. Click the stock at the top of the tool list on the left. The **project settings** open.
 2. Type these values:
 
    | Field | Value |
@@ -46,20 +46,20 @@ This tutorial assumes you know where things are.
    | Height (Y) | `304.8` |
    | Thickness (Z) | `32` |
 
-3. Leave **Work Origin** on bottom-left and **Z Origin** on **Top of stock**.
+3. Under **Origin**, leave X0 Y0 on **Bottom left** and Z0 on **Top of stock**.
 4. Pick **Cherry** (or your wood) under **Material**.
-5. Close the panel.
+5. Close the settings.
 
-> **Inches?** Switch the toolbar to **in** and type `12`. The app stores millimetres either
+> **Inches?** Click **in** at the top of the window and type `12`. The app stores millimetres either
 > way.
 
 ---
 
 ## 2. Import the gnome
 
-1. Click **File › Import file…** and pick `nome_gnome_500k.stl`.
+1. Click **File → Import file…** and pick `nome_gnome_500k.stl`.
 2. The model appears on the canvas as a shaded relief, with its box round it. The
-   **Properties** panel opens on the left.
+   **Properties** open at the bottom of the right-hand panel.
 3. Type:
 
    | Field | Value |
@@ -72,13 +72,13 @@ This tutorial assumes you know where things are.
 4. **Don't resize it.** The model is already the right size, and a stretched model carves
    with the wrong depth.
 
-![The gnome model turned 90° and placed along the bottom of the stock, its Properties on the left](../../docs/images/04-gnome-stl.png)
+![The gnome model turned 90° and placed along the bottom of the stock, its Properties on the right](../../docs/images/04-gnome-stl.png)
 
 ---
 
 ## 3. Import the tray drawing
 
-1. Click **Import** again and pick `nome_tray_pockets.dxf`. If you're asked for units,
+1. Click **File → Import file…** again and pick `nome_tray_pockets.dxf`. If you're asked for units,
    pick **mm**.
 2. With all five pockets still selected, type in **Properties**:
 
@@ -88,7 +88,7 @@ This tutorial assumes you know where things are.
    | CX | `189.3` |
    | CY | `193.0` |
 
-3. Click **Import** once more and pick `nome_tray_outline.dxf`.
+3. Click **File → Import file…** once more and pick `nome_tray_outline.dxf`.
 4. Type in **Properties**:
 
    | Field | Value |
@@ -99,7 +99,7 @@ This tutorial assumes you know where things are.
 
 You now have the tray's outline (green) round everything, and five pockets (red) in the
 top of it: four rounded lobes and a round one in the middle. The pockets sit in the gap the
-model leaves for them above the beard. Under **Objects**, the pockets are in a folder of
+model leaves for them above the beard. On the **Objects** tab, the pockets are in a folder of
 their own, `nome_tray_pockets`.
 
 ![The outline, the five pockets and the gnome's box together on the stock, nothing cut yet](../../docs/images/04-gnome-layout.png)
@@ -108,10 +108,10 @@ their own, `nome_tray_pockets`.
 
 ## 4. Pocket the compartments
 
-1. Under **Objects**, click the **`nome_tray_pockets`** folder. All five pockets are
+1. On the **Objects** tab, click the **`nome_tray_pockets`** folder. All five pockets are
    selected. (The arrow beside it opens the folder, if you want to see them listed.)
-2. Click **Add toolpath** (in the bar under the selection, or the **Toolpaths** group in the tool list),
-   then **Pocket**.
+2. Click **Add toolpath** in the bar at the bottom of the canvas, then **Pocket**. (Or click
+   **CAM** at the top of the tool list, then **Pocket**.)
 3. Set:
 
    | Field | Value |
@@ -145,7 +145,7 @@ a coin slides out easily.
 
 ## 5. Carve the gnome
 
-1. Click the **gnome** (or `nome_gnome_500k` under **Objects**).
+1. Click the **gnome** (or `nome_gnome_500k` on the **Objects** tab).
 2. Click **Add toolpath**, then **3D Profile**.
 3. Set:
 
@@ -191,13 +191,13 @@ mill does much more cleanly than a ball nose can.
 ## 6. Add tabs
 
 1. Click the **outline** of the tray.
-2. In the tool list, under **Hold-down**, click **Tabs**.
+2. In the tool list, click **CAM**, then **Tabs** under **Hold-down**.
 3. Set **Count** `4`, **Length** `10`, **Height** `5`.
 4. Click **Apply Tabs**.
 5. Drag the tabs along the outline onto smooth stretches: round the top, down the right-hand
    side, under the beard and on the hat. Keep them off the wavy tips of the beard, where
    cleaning up would spoil the carving.
-6. Close the panel.
+6. Close the form.
 
 The tabs are tall (5 mm) because the part is heavy: the tray is 32 mm of hardwood.
 
@@ -235,7 +235,7 @@ outline.
 
 ## 8. Check the order
 
-Look at **Program** at the bottom of the right-hand panel. It should run:
+Click the **Program** tab at the top of the right-hand panel. It should run:
 
 1. the five **Pocket** and **Pocket Finish** pairs (1/4" ball nose)
 2. **3D Profile** roughing (1/4" end mill)
@@ -251,9 +251,8 @@ Each row shows its run time. The 3D finish is by far the longest, about an hour.
 
 ## 9. Watch it cut
 
-1. Click **Simulate** at the top of the window.
-2. Click **3D**.
-3. Press **Play**. Pick **100×**; this is a long job.
+1. Click **Simulate** at the top of the window. The stock shows in 3D.
+2. Press **Play**. Pick **100×**; this is a long job.
 
 Look for: the floors of the pockets are smooth, the gnome's beard and nose have their
 detail, and the outline cut goes all the way through except at the four tabs.

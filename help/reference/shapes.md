@@ -1,6 +1,6 @@
 # Shapes and parts
 
-Field names are as they appear in the tool list and the Properties panel.
+Field names are as they appear in the shape's settings and its Properties.
 
 ## In the tool list
 
@@ -66,8 +66,8 @@ and an **Animate in mesh** button.
 | Weight drive | Run (h) · Drop · Drum Ø |
 | Assembly | Arrange linkage · Animate whole clock · Re-lay (when editing) |
 
-Emits one shape per wheel, the anchor and the pendulum, plus a clock chip that reopens the
-designer.
+Emits one shape per wheel, the anchor and the pendulum, in one **Clock** folder on the
+Objects tab. The button on its row reopens the designer.
 
 ## Escapement
 

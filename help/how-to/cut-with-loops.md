@@ -5,7 +5,7 @@ line. The bit only ever bites a little, so it's easier on the bit and the machin
 in hard material, on a light machine, or for a deep cut that would be too much in one go.
 
 1. Select the outline, or a line for a slot.
-2. Under **CAM Operations**, click **Trochoidal**.
+2. In the tool list, click **CAM**, then **Trochoidal**.
 3. Pick the **Tool**.
 4. Set **Cut Side**: **Outside** for a part, **Inside** for a hole, **Centerline** for a
    slot (see [Cut a slot](cut-a-slot.md)).

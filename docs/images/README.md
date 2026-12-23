@@ -14,7 +14,7 @@ in. So there are two kinds, used for different jobs.
 
 A full-app shot at 1600 px displays at ~800pt: half size, retina-crisp, and you can see
 the layout but not read the sidebar. That is the correct trade for "here is where the
-Setup button lives."
+tool list is."
 
 A crop kept at native 2× displays at its *real* on-screen size and stays sharp, so a
 form's labels and values read exactly as they do in the app. Cap it at 1000 px wide;
@@ -23,7 +23,7 @@ wider than that and it's really a full-app shot.
 **Cap the tall dimension too, at 700 px**, or a crop can end up taller than a full-app
 screenshot — a tall sidebar panel or a full canvas region can pass 1000 px in height while
 staying comfortably under the width cap, and unlike the width cap nothing stops it. A
-whole panel that runs past 700 px tall (the Setup panel is the standing example) doesn't
+whole panel that runs past 700 px tall (the Double-Sided form is the standing example) doesn't
 need a second screenshot — scale the one crop down until its tall edge hits 700; the text
 was captured at 2×, so it stays legible well below native size.
 
@@ -43,7 +43,10 @@ npm run shots -- --missing             # images in this folder with no recipe ye
 A recipe opens a fixture project (`docs/01-circles.fkam` for chapter 1), clicks through the
 app the way the guide tells the reader to, and keeps either the whole app or a panel found
 by what is in it — so a panel that grows or moves is still found. When a shot fails, the
-screen at the failure is saved beside it as `*-FAILED.png`. Add a recipe whenever you add a
+screen at the failure is saved beside it as `*-FAILED.png`. The machine pictures
+(`12-`) use the stand-in controller, `scripts/mock-fluidnc.mjs`, and need the app on port 5173,
+the one the relay answers: `npm run dev`, then
+`npm run shots -- 12- --url http://localhost:5173/app/`. Add a recipe whenever you add a
 picture; the manual routine below is for the shots that have none yet, and for gestures a
 recipe cannot hold.
 
@@ -166,7 +169,7 @@ oxipng -o4 docs/images/*.png     # brew install oxipng
 `NN-topic.png`, where `NN` is the guide chapter the shot belongs to:
 
 ```
-01-setup-stock.png        chapter 1, the stock setup panel
+01-setup-stock.png        chapter 1, the project settings
 01-two-circles.png        chapter 1, the two circles on the canvas
 05-strategy-adaptive.png  chapter 5, the adaptive strategy result
 ```

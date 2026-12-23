@@ -1,7 +1,7 @@
 # Snap to the grid and to other parts
 
-Turn snapping on and off with **Snap** in the bar over the canvas, or press **G**. While it's on,
-the status bar shows **SNAP**.
+Turn snapping on and off with **Snap** in the bar over the canvas, or press **G**. It is lit
+while it's on.
 
 With snapping on, a part you drag or place:
 

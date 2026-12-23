@@ -2,7 +2,7 @@
 
 Use **Surface** to face the top of a slab.
 
-1. Under **CAM Operations**, click **Surface**. No selection needed.
+1. In the tool list, click **CAM**, then **Surface**. No selection needed.
 2. Pick your biggest **end mill** (Surface only offers end mills).
 3. Set **Stepover** and **Angle**.
 4. Pick a **Direction**. **Mixed** zigzags, cutting both ways with no lift. **Climb** or

@@ -1,21 +1,24 @@
 # Tool types and the tool table
 
-## Tool table columns
+Open the library with **Workshop → Tool library**. The table lists the tools of one folder with
+their main numbers; click a heading to sort. Click a tool to see and change its settings on the
+right.
 
-| Column | Meaning |
+## Tool settings
+
+| Setting | Meaning |
 |---|---|
-| Name | Your label |
+| Name | Your label. Click it, at the top, to change it |
 | Type | End Mill, Bull Nose, Ball Nose, V-bit, Taper End Mill, Drill. Decides which operations offer it |
-| Ø | Cutting diameter. **Taper: tip diameter** |
+| Diameter | Cutting diameter. **Taper: Tip diameter** |
+| Included angle · Angle per side · Corner radius | V-bit · Taper · Bull nose |
 | Flutes | Cutting edges |
-| Chip | Maker's rated chip load per tooth. Blank = none |
-| RPM | Spindle speed |
-| Dial | Router dial setting (only with a DeWalt, Makita or custom router spindle type) |
-| XY Feed | Cutting feed |
-| Z Feed | Plunge feed |
-| Max Z | Usable cutting length |
-| Angle° / R | V-bit: included angle · Taper: angle per side · Bull nose: corner radius |
-| Actions | Move to folder · Copy to My Tools · Delete (on hover) |
+| Rated chip load | Maker's rated chip load per tooth. Blank = none |
+| RPM | Spindle speed, with the dial setting when the machine profile has a router with a dial |
+| Feed | Cutting feed |
+| Plunge | Plunge feed |
+| Max depth | Usable cutting length |
+| Material table | The feeds Auto Feeds would use in each material. Read-only |
 
 ## Which operations offer each type
 
@@ -47,7 +50,7 @@ The same, by operation:
 | Fluting | V-bit, Taper, Ball Nose |
 | Nest: Shared lines | End Mill |
 
-**Max Z never hides a tool.** Going too deep shows *Exceeds tool Max Z*.
+**Max depth never hides a tool.** Going too deep shows *Exceeds tool Max Z*.
 
 ## Angle conventions
 
@@ -58,21 +61,21 @@ The same, by operation:
 
 ## Bull nose
 
-| R value | Cuts like |
+| Corner radius | Cuts like |
 |---|---|
 | 0 | End mill |
 | Ø ÷ 2 | Ball nose |
 | Default on switching type | Ø ÷ 4 |
 
-In a pocket, keep stepover below the flat width (Ø − 2R).
+In a pocket, keep stepover below the flat width (Ø − 2 × the corner radius).
 
 ## Folders
 
 | Action | How |
 |---|---|
-| Rename | Double-click the tab |
-| Delete | **×** on the tab (My Tools can't be deleted) |
-| Move a tool | Folder icon in its row |
-| Copy to My Tools | Copy icon (imported folders) |
-| Export a folder | **Export** → `.fkset` |
-| Restore defaults | **Restore Defaults** (My Tools only; tools in use are kept) |
+| Rename | Double-click its name |
+| Delete | Hover it, then the bin (My Tools can't be deleted) |
+| Move a tool | Select it, then **Move to…** |
+| Copy to My Tools | Select it, then **Copy to My Tools** (imported folders) |
+| Export a folder | **Export folder** → `.fkset` |
+| Restore defaults | **Restore defaults** (My Tools only; tools in use are kept) |

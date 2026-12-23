@@ -4,7 +4,7 @@ V-carving makes letters look hand-carved, with sharp corners and pointed serifs.
 
 1. Add your text with [**Text**](add-text.md) under **Draw** in the tool list, or import it.
 2. Select the letters.
-3. Under **CAM Operations**, click **V-Carve**.
+3. In the tool list, click **CAM**, then **V-Carve**.
 4. Set **Max Depth**.
 5. Under **Carving**, pick a **V-bit** or **taper** (best for very fine letters). Open its
    settings to see the widest cut at that depth.

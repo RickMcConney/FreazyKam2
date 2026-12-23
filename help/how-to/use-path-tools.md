@@ -1,6 +1,6 @@
 # Combine, offset, pattern, duplicate and round shapes
 
-These are under **Modify** in the tool list. They change shapes; they don't cut.
+These are under **Modify** in the tool list's **Draw** half. They change shapes; they don't cut.
 Each has its own page:
 
 - [Combine shapes (Boolean)](combine-shapes.md): union, intersect or subtract.

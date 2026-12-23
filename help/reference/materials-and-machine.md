@@ -28,11 +28,11 @@ change how the stock is drawn, never how it is cut.
 
 | Field | Does |
 |---|---|
-| Texture | The grain or finish the 3D view shows: one of the built-in materials, or **Plain** |
+| Texture | The grain or finish the 3D simulation shows: one of the built-in materials, or **Plain** |
 | Colour | The stock's colour over that texture, for black MDF, a dyed plywood or red acrylic. **Back to the texture's colour** clears it |
 
-The colour shows on the material's swatch, the Stock card, the Z bar and the go-to map on
-the Machine screen, and in the 3D view, where the texture's grain is tinted to it.
+The colour shows on the material's swatch, in the project settings, on the bed and the Z bar of
+the Machine step, and in the 3D simulation, where the texture's grain is tinted to it.
 
 A project opened in a browser that does not have its material brings the texture and
 colour along. Where the browser has the same material, cut with the same numbers, it shows
@@ -70,15 +70,15 @@ Rigidity scales both chip size and depth per pass.
 | Manual / fixed speed | No |
 | DeWalt DW6xx (DWP611) | Yes |
 | Makita RT07 (RT0701C) | Yes |
-| Custom router (own dial chart) | Yes. Type the RPM at each dial setting 1–6 from the router's manual |
+| One of your own, from **Workshop → Spindles** | Yes, if it has a dial. Type the RPM at each setting from the router's manual |
 
-Choosing a router with a dial sets **Min Spindle** and **Max Spindle** to its dial 1 and dial 6
-speeds. For a custom router, editing dial 1 or dial 6 updates them too.
+Choosing a router with a dial sets **Min Spindle** and **Max Spindle** to its slowest and fastest
+dial speeds. **Manage spindles…** opens your spindle library.
 
 ## Machine profile fields
 
 Open it with **Workshop → Machine profile**. Each section lists its values while it is
-closed. Click its title line to change them. **Safe Height** is in the [Job](../how-to/set-up-the-job.md).
+closed. Click its title line to change them. **Safe height** is on the project settings' [Job](../how-to/set-up-the-job.md) card.
 
 | Section | Field | Meaning |
 |---|---|---|

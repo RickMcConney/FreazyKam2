@@ -3,8 +3,8 @@
 Use **Pocket** to cut away the area inside a closed shape.
 
 1. Select a closed shape.
-2. Click **Pocket** under **Toolpaths** in the tool list on the left (or **Add toolpath**
-   in the bar under the selection, then **Pocket**).
+2. Click **Add toolpath** in the bar at the bottom of the canvas, then **Pocket**. (Or click
+   **CAM** in the tool list, then **Pocket**.)
 3. Set **Depth**.
 4. Pick a tool under **Clearing**.
 5. Click **Generate Toolpath**.

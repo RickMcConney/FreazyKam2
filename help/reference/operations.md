@@ -2,7 +2,10 @@
 
 Field names are as they appear in each form.
 
-Every form has the same layout: what to cut, then the depth, then a box for each tool. A box
+A new operation's form opens on the left, in place of the tool list; one you open from the
+**Program** or an object's tag opens on the right. Every form has the same layout: what to cut,
+then the depth, then a box for each tool, then the feeds and speeds, the chip load and an
+estimate of the time. A box
 lists the tool's settings and their values, with any you have changed in blue. Click the list,
 or the box's title line, to edit them; buttons at the top then show each changed setting's default and reset it.
 
@@ -250,14 +253,14 @@ No Generate button: the pin holes are drilled automatically, first in every tile
 
 ---
 
-## Modify
+## Modify and Hold-down
 
 | Tool | Fields | Button |
 |---|---|---|
 | **Boolean** | Operation: union · intersect · subtract | Apply Boolean |
 | **Offset** | Distance (+ outset, − inset) · Keep shape · Keep generated shapes · Corner Style: miter · round · square | Apply Offset |
 | **Pattern** | Mode: linear (Rows, Cols, X Gap, Y Gap) · circular (Count, Radius, Start°, End°, Rotate items) | Apply Pattern |
-| **Tabs** | Several paths: Hold With: Joined by strips · Tabs on each path. Tabs: Count · Height · Length. Strips: Joins Per Part · Height · Width | Apply Tabs (Apply Tabs to N Paths) · Place Strips / Re-place Strips · Remove Strips |
+| **Tabs** and **Holding Strips** (one form) | Several paths: Hold With: Joined by strips · Tabs on each path. Tabs: Count · Height · Length. Strips: Joins Per Part · Height · Width | Apply Tabs (Apply Tabs to N Paths) · Place Strips / Re-place Strips · Remove N Tabs or Strips |
 | **Corners** | Corner Treatment: Outer Round · Inner Round · Chamfer · Dogbone · None · Radius (**Tool Radius** for Dogbone) | Apply to All Corners / Apply to N Selected Corners |
 | **Duplicate** | No fields: copies of the selection follow the mouse, each click places one, Esc finishes (Ctrl+D) | Start Duplicating / Stop Duplicating |
-| **Nest** | Shared lines (+ end mill) · Part Gap · Edge Margin · Rotation Step: None · 90° · 45° · 15° · Pack From: Left Edge · Bottom Edge · Fill stock with copies (+ Parts, Copy toolpaths) · Nest inside holes · Avoid other paths | Nest on Stock (Fill Stock when filling; Update Nest from a Nest chip) |
+| **Nest** | Shared lines (+ end mill) · Part Gap · Edge Margin · Rotation Step: None · 90° · 45° · 15° · Pack From: Left Edge · Bottom Edge · Fill stock with copies (+ Parts, Copy toolpaths) · Nest inside holes · Avoid other paths | Nest on Stock (Fill Stock when filling; Update Nest from the Nest row on the Objects tab) |

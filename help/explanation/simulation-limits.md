@@ -13,7 +13,7 @@ It **can't** know:
 If the simulation looked right and the cut didn't, the problem is in the setup, not the
 G-code. Check **Z zero** and **workholding** first.
 
-## Before you press Run
+## Before you press Start job
 
 1. Zero X, Y and Z where the export review says.
 2. Fit the bit the review names.

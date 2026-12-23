@@ -146,7 +146,7 @@ Facts in tables. For looking things up, not reading through.
 - [Shapes and parts](reference/shapes.md)
 - [Escapement settings](reference/escapement.md)
 - [Post-processor settings](reference/post-processor.md)
-- [Machine tab controls](reference/machine-tab.md)
+- [Machine step controls](reference/machine-tab.md)
 - [File formats](reference/file-formats.md)
 - [Messages and what to do](reference/messages.md)
 - [What an AI assistant can ask FreazyKam to do](reference/ai-assistant-tools.md)
@@ -176,5 +176,5 @@ The "why" behind the app, for when you want to work things out yourself.
 
 ---
 
-**Units:** the app stores everything in millimetres. The **mm / in** button in the toolbar
+**Units:** the app stores everything in millimetres. The **mm / in** switch in the top bar
 only changes what you see and type, so you can switch at any time.

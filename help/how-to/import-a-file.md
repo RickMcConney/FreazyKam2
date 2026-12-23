@@ -1,13 +1,13 @@
 # Import a drawing or model
 
-1. Click **File › Import file…**, or drag the file onto the canvas.
+1. Click **File → Import file…**, or drag the file onto the canvas.
 2. Pick the file.
 
 | File | Comes in as |
 |---|---|
 | **SVG** | Paths |
 | **DXF** | Paths. You'll be asked for units if the file has none |
-| **STL** | A rectangle you can move and size. The model shows in 3D View |
+| **STL** | A rectangle you can move and size. The model shows in 3D when you simulate |
 | **PNG, JPG, WebP** | A picture for 3D carving or photo V-carving |
 | **G-code** | A program you can simulate |
 

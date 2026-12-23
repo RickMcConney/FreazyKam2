@@ -21,7 +21,7 @@ Also listed in the app under the **?** button.
 | Ctrl+G | Group |
 | Ctrl+Shift+G | Ungroup |
 | Delete, Backspace | Delete selected |
-| Ctrl+A / Ctrl+Shift+A | Select all / Deselect all |
+| Ctrl+A / Ctrl+Shift+A | Select all on the sheet / Deselect all |
 | Arrow keys | Nudge 1 mm (0.1"). Shift ×10, Alt ÷10. Not while an operation's form is open |
 | Esc | Cancel the current tool; with none, close the open form and deselect |
 
@@ -35,7 +35,9 @@ Also listed in the app under the **?** button.
 | L | Lock dragging on/off: parts can still be selected, but not dragged, resized or rotated by mistake |
 | M | Measure tool: click two points to measure between them |
 | C | Constrain tool |
-| S | Shapes: opens the group in the tool list |
+| V | Select: puts the tool down |
+| P / T | Pen / Text |
+| S | Shapes and parts: opens the picker |
 | E | Modify, as a menu beside the selection: Boolean, Weld, Offset, Pattern, Nest, Corners, Along path, Trace, Duplicate |
 | A | Add toolpath, as a menu beside the selection: pick an operation for it |
 | ? | Help mode: click any button or panel to open its help page. Esc to cancel |
@@ -52,6 +54,7 @@ Also listed in the app under the **?** button.
 | Shift-click (form open) | Add or remove a path from the operation |
 | Click a picked area (form open) | Take it back out of the operation |
 | Click empty canvas | Deselect |
+| Click a sheet's title | Pick that sheet and select everything on it |
 | Shift + hover (a part selected) | The gaps to the part under the pointer, or to the stock |
 | Right-click a part | Select it and open its menu: add a toolpath, Modify, edit points, cut, copy, paste, duplicate, flip, rotate 90°, group, hide, delete |
 | Right-click empty canvas | Paste, select all, a drawing tool, snap, lock dragging, zoom to fit |
@@ -66,14 +69,15 @@ Also listed in the app under the **?** button.
 | Drag corner | Resize |
 | Drag edge | Stretch one way |
 | Drag top handle | Rotate |
-| Alt + drag corner | Skew |
+| Shift + drag corner | Resize evenly |
+| Shift (or Alt) + drag edge | Skew |
 
 ## Pen tool
 
 | Input | Does |
 |---|---|
 | Click | Place point |
-| Drag (Bezier) | Pull handles |
+| Drag (Bézier) | Pull handles |
 | Shift-click | Straight segment |
 | Click first point | Close |
 | Esc | Finish open |
@@ -115,4 +119,4 @@ Also listed in the app under the **?** button.
 
 | Input | Does |
 |---|---|
-| Alt-click Generate | Force a pocket strategy that declined |
+| Alt-click (or Shift-click) Generate | Force a pocket strategy that declined |

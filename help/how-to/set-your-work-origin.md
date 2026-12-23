@@ -2,9 +2,9 @@
 
 Choose where zero sits on the stock. It must match where you zero the machine.
 
-1. In **Design**, click the stock card at the top of the right-hand panel.
-2. Open **Work Origin** and click the spot for **X0 Y0**. Bottom-left is the usual choice.
-3. Pick **Z Origin**:
+1. Click the stock at the top of the tool list. The **project settings** open.
+2. Under **Origin**, click the spot on the stock for **X0 Y0**. Bottom left is the usual choice.
+3. Beside it, pick **Z0**:
 
    | Choose | When you zero the bit on |
    |---|---|

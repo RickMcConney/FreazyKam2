@@ -2,30 +2,31 @@
 
 ## Send the design you have open
 
-1. In the Machine tab sidebar, click **Send to card**. On [several sheets](use-several-sheets.md),
-   it sends the sheet picked in the toolbar.
-2. Check the map. The job should sit inside the stock. A **Runs off the stock** warning means
+1. In the **Machine** step, under **SD card**, click **Send to card**. (**Send to machine** in
+   Simulate does it too.) On [several sheets](use-several-sheets.md), it sends the sheet you
+   picked in Design or Simulate.
+2. Check the **Bed**. The job should sit inside the stock. A **Runs off the stock** warning means
    it doesn't.
 
 ## Or run a file
 
 - **From the card:** click it in the list.
-- **From your computer:** click **Upload file**, or drag files onto the list.
+- **From your computer:** click **Upload**, or drag files onto the list.
 
 ## Run
 
 1. [Zero X, Y and Z](home-and-zero.md).
-2. Fit the bit the job needs.
-3. Start the router.
-4. Click **Run**.
+2. Fit the bit the job needs, and click **Tool in spindle** on the Job card to tick it.
+3. Start the router. If its speed is set by hand, the card shows the **Router speed** to set.
+4. Click **Start job**.
 
 A progress bar shows how far through the job you are.
 
-## Run is greyed out?
+## Start job is greyed out?
 
 | Check | Fix |
 |---|---|
-| X, Y, Z not all ✓ | Zero them |
+| X, Y and Z not all zeroed | Zero them |
 | No job loaded | Send or click a file |
 | Card busy | Wait for upload to finish |
 

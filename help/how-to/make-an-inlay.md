@@ -8,7 +8,7 @@ hairline gap. An end mill as the finishing tool gives flat walls instead of slop
 ## Cut the socket
 
 1. Select your design.
-2. Under **CAM Operations**, click **Inlay**.
+2. In the tool list, click **CAM**, then **Inlay**.
 3. Under **Half**, pick **Female (Socket)**.
 4. If **Invert** appears, read the note beside it. Make sure it names the right part as the
    plug.

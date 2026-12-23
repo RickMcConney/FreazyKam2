@@ -31,7 +31,7 @@ RPM, or pick **None** where no part has to fit.
 
 Not with **Optimize Path**, and not on a centerline cut.
 
-To notch only some corners, or to keep the notches in the drawing, use the **Corners** path
-tool instead: [Round, chamfer or dogbone corners](round-corners.md).
+To notch only some corners, or to keep the notches in the drawing, use **Corners**, under
+**Modify**, instead: [Round, chamfer or dogbone corners](round-corners.md).
 
 **Related:** [Clear a pocket](clear-a-pocket.md) · [Cut out a part](cut-out-a-part.md) · [Make a box](make-a-box.md)

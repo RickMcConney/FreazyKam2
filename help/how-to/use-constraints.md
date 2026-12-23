@@ -5,7 +5,7 @@ the first. Example: four holes that stay 10 mm in from a plate's corners.
 
 ## Add one
 
-1. Press **C**.
+1. Click **Constrain** in the tool list, or press **C**.
 2. Hover a part. Snap points appear. The one you'd pick turns amber.
 3. Click a point on the first part.
 4. Click a point on the second part.
@@ -40,7 +40,7 @@ the count or radius — it stays centred.
 | Change the distance | Type in the row |
 | Free one direction | Click the **X** or **Y** label |
 | Let it turn with the first part | Click **↻** |
-| Delete | Click **✕** (nothing moves) |
+| Delete | Click the bin (nothing moves) |
 
 ## Rows turned red?
 

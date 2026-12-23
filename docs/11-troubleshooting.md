@@ -60,7 +60,7 @@ the tool types that can do its job:
 You may also see the operation say so outright — *"V-Carve requires a V-bit or taper tool"*,
 *"3D Profile needs a ball nose, bull nose or taper tool"*.
 
-**Max Z never hides a tool.** Ask for more depth than a tool has and the depth field warns
+**Max depth never hides a tool.** Ask for more depth than a tool has and the depth field warns
 *Exceeds tool Max Z* and leaves the decision to you.
 
 ---
@@ -125,7 +125,7 @@ ground and wins, so the other constraint has nothing left to work with.
 
 **Fixes:**
 
-1. **Delete one of the flagged constraints** — its ✕ leaves the parts exactly where they
+1. **Delete one of the flagged constraints** — its bin leaves the parts exactly where they
    are, so nothing jumps.
 2. **Or stop holding one number rather than the whole constraint.** Click the **X** or
    **Y** label in the row: the part keeps the other one and is free in that direction.
@@ -138,7 +138,7 @@ is driven twice.
 
 ## Operations turned amber
 
-An amber ring on a chip means **needs regenerating**: the geometry, the stock or an
+An amber ring on a row of the **Program** tab means **needs regenerating**: the geometry, the stock or an
 operation it sits on has changed underneath it. The app doesn't silently regenerate —
 a toolpath you haven't looked at is worse than one that's obviously stale.
 
@@ -230,8 +230,8 @@ G-code. Start with Z zero and workholding.
 
 **Tabs can't hold a tight nest.** A tab holds a part to the material beside it, and on a
 close-packed sheet that material is waste the next part's cut has already cut free — so both
-go. Use **holding strips** instead: select the sheet's parts, open **Tabs**, choose
-**Joined by strips** and **Place Strips**. See
+go. Use **holding strips** instead: select the sheet's parts, click **Holding
+Strips** under **Hold-down**, then **Place Strips**. See
 [Holding strips](05-pockets.md#holding-strips-a-tight-nest).
 
 If the strips are placed and parts still move:
@@ -249,7 +249,7 @@ If the strips are placed and parts still move:
 ## A job stopped part way through
 
 A broken bit, a power cut, a cancel: don't start again from the top. Simulate the job, find
-the line where it stopped in the G-code viewer, and press **Resume from line N** to write a
+the line where it stopped in the Simulate step's G-code, and press **Resume here** to write a
 restart file — carry on from that line, redo the pass or the part, or skip to the next part.
 **Zero X, Y and Z exactly as for the original run first.** See
 [Restarting a job that stopped](10-export.md#restarting-a-job-that-stopped).
@@ -269,7 +269,7 @@ or use **helical** drilling instead, which cuts on its periphery all the way dow
 ## Things went slow
 
 **Generation** — pockets are the expensive operation, especially adaptive on a big area
-with islands. It runs in the background; the chip shows a spinner.
+with islands. It runs in the background; the operation's row shows a spinner.
 
 **The simulator** — a full sheet takes a couple of seconds to carve into the 3D view the
 first time. It works in chunks and catches up rather than freezing.

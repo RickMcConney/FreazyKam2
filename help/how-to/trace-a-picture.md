@@ -2,9 +2,9 @@
 
 Turn a logo, clip art or a cartoon (PNG or JPEG) into paths you can cut.
 
-1. Import the picture with **File › Import file…**.
-2. Select it, then click **Trace Image** in the Properties panel, or **Trace** under
-   **Modify** in the tool list.
+1. Import the picture with **File → Import file…**.
+2. Select it, then click **Trace** under **Modify** in the tool list (or the trace
+   button in its Properties).
 3. Under **Trace**, pick **Dark Areas** (ink on a light background) or **Light Areas**.
 4. Under **Trace As**, pick **Outlines** for shapes to pocket, V-carve or inlay, or
    **Centerlines** for one groove down each line.
@@ -25,6 +25,7 @@ Turn a logo, clip art or a cartoon (PNG or JPEG) into paths you can cut.
 
 ## Change it later
 
+Select one of the traced paths and click **Edit** beside **Made by Trace** in its Properties.
 Change a setting and click **Update Trace**: the old paths are replaced, so generate any
 toolpaths on them again. **Show Image** brings the picture back to compare.
 

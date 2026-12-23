@@ -17,6 +17,7 @@ dogbones sized for its bit, without changing the drawing, see
 
 ![A hexagon with each corner treatment](../../docs/images/02-corners.png)
 
-Click the shape's **Corners** chip in the Objects strip to change the treatment later.
+To change the treatment later, select the shape and click **Edit** beside **corners treated** in
+its Properties. **Remove** puts the sharp corners back.
 
 **Related:** [Combine shapes](combine-shapes.md) · [Add holding tabs](add-holding-tabs.md)

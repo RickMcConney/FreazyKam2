@@ -4,7 +4,7 @@ Use **Profile** to cut along a line.
 
 1. Select the outline.
 2. If the part could come loose, [add tabs](add-holding-tabs.md) first.
-3. Under **CAM Operations**, click **Profile**.
+3. In the tool list, click **CAM**, then **Profile**.
 4. Pick the **Tool**.
 5. Set **Cut Side**:
 

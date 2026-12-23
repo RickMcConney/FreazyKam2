@@ -8,57 +8,58 @@ and getting the file onto the machine.
 
 ## The simulator
 
-Press **Simulate G-code** in the toolbar — the green button, grey until there is a toolpath
-to simulate. The program is built from every visible operation, in program order
-(the **Program** in Design), and loaded into the player. While it's open the button turns into a
-red **Stop**, which closes the simulator just as the player's **×** does — useful when
-you've hidden the player in the 3D view.
+Click **Simulate** at the top of the window. The program is built from every visible
+operation, in program order (the **Program** tab in Design), and loaded into the player. Click
+**Design**, at the top or at the foot of the panel on the right, to go back to drawing.
 
 **It opens on the finished part, not on bare stock.** That's deliberate — the question you
 opened the simulator to answer is usually *what does this come out like*, and showing you
 the answer immediately beats making you watch four minutes of cutting first. Press
 **Play** and it winds back to bare stock and animates from there.
 
-**On a job of several sheets it plays one of them** — the one picked in the toolbar's
-**◀ Sheet N of M ▶** picker. Step the picker and the simulation rebuilds for that sheet.
+**On a job of several sheets it plays one of them** — the one picked at the top of the
+panel on the right. Pick another and the simulation rebuilds for that sheet.
 
 | Control | Does |
 |---|---|
 | **Play / Pause** | Or the spacebar |
-| **◀◀** | Back to the previous tool change, then to the start |
-| **▶▶** | On to the next tool change, then to the end |
-| **Seek** | Scrub anywhere in the program. An amber mark shows where each new tool starts; click one to go there |
+| **⏮** | Back to the previous tool change, then to the start |
+| **⏭** | On to the next tool change, then to the end |
+| **←** and **→** keys | To the previous or next operation |
+| **Timeline** | Scrub anywhere in the program. Each operation is a stretch in its own colour. An amber mark shows where each new tool starts; click one to go there |
 | **1× 5× 20× 100×** | Playback speed |
-| **Document icon** | Opens the G-code viewer, which follows along line by line |
-| **×** | Closes the simulator |
 
-![The 3D view part way through the coaster from chapter 1: the recess cut and the outline half way round, with the player under the stock — Play, the seek bar, speeds 1× to 100×, the G-code viewer and close — the position and progress bar above it and the spindle and chip load bar below](images/01-sim-3d.png)
+The **G-code** down the left follows along line by line; click a line to go to it.
 
-*The player under the stock: the position and progress bar above the controls, the spindle
-and chip load bar below them, and the program's messages above both.*
+![The Simulate step part way through the coaster from chapter 1: the G-code on the left, the recess cut and the outline half way round in the 3D view with the player under it, and the operation, the program and the checks on the right](images/01-sim-3d.png)
+
+*The player under the stock, the position read-out above it, and the program's messages above
+that.*
 
 <!-- FULL APP · 1600 px wide. The chapter 1 shot, reused: npm run shots -- 01-sim-3d. -->
 
 ### The readouts
 
-Two bars sit under the stock, and they are the reason to run a simulation rather than just
-look at the toolpath.
+The read-outs are the reason to run a simulation rather than just look at the toolpath.
 
-**Position and progress** — the current **line number**, the tool's **Z**, the **feed**
-(or `rapid`), and elapsed against total cycle time. That total is worth reading before you
+**Position and progress**, over the player — the current **line number**, the tool's
+**X Y Z**, the **feed** (or `rapid`), the spindle speed, and elapsed against total cycle time. That total is worth reading before you
 commit an evening to a job.
 
-**Spindle and chip load** — the RPM with its router dial equivalent, and the chip load as
-`actual / target` with a verdict: 🔴 *rubbing · too hot*, 🟢 *sweet spot*, 🔵 *chips too
+**The operation**, on the right — which one is running, the spindle speed with its router dial
+equivalent, the feed, the depth, the tool, and the chip load with a verdict: 🔴 *rubbing · too hot*, 🟢 *sweet spot*, 🔵 *chips too
 large*. See [chapter 3](03-stock-and-tools.md#the-chip-load-gauge) for the bands. On manual
-feeds it also suggests the feed that would bring you back into the band.
+feeds the app also suggests the feed that would bring you back into the band.
+
+**The checks**, under the program — whether any rapid runs into the stock, then everything the
+export review would warn about, such as a cut outside the stock or a part that nothing holds.
 
 ### 2D and 3D
 
-**2D View** plays the program flat, with a trail behind the tool. It's the quicker read
+**2D** plays the program flat, with a trail behind the tool. It's the quicker read
 for travel moves, ordering and retracts.
 
-![The 2D view at the same moment of the same job: the pocket's raster passes cleared and the trail following the profile round the outline, coloured by chip load, with a legend under the player from under 35% through sweet spot to heavy](images/10-sim-2d.png)
+![The Simulate step in 2D at the same moment of the same job: the pocket's raster passes cleared and the trail following the profile round the outline, coloured by chip load, with a legend under the player from under 35% through sweet spot to heavy](images/10-sim-2d.png)
 
 *The same moment in 2D. The trail is coloured by chip load against the aim — the legend
 under the player gives the bands — so a stretch cut too light or too heavy shows where it
@@ -66,14 +67,15 @@ happened.*
 
 <!-- FULL APP · 1600 px wide. npm run shots -- 10-sim-2d. -->
 
-**3D View** removes real material from a solid block. This is the one that tells you what
-the part will look like — scallops, flat spots, an over-deep pocket. The toggles top-right
-turn **Axes, Toolpaths, Stock, Tool, Shapes** and **Follow Tool** on and off.
+**3D** removes real material from a solid block. This is the one that tells you what
+the part will look like — scallops, flat spots, an over-deep pocket. The buttons along the
+top turn **Toolpaths, Tool, Stock, Chip load, Shapes, Axes** and **Follow tool** on and off.
 
 ### It keeps itself up to date
 
 Leave the simulator open, change an operation, and **it rebuilds and reloads by itself**
-once the operations settle. You don't have to press Simulate again. An imported `.gcode`
+once the operations settle. You can do it without leaving: the sliders button on the operation
+card opens its settings beside the carve. An imported `.gcode`
 file is the exception — that program is not something the app generated, so it is left
 alone.
 
@@ -87,9 +89,10 @@ alone.
 ## The post-processor
 
 Controllers disagree about the details of G-code. A **post-processor profile** is the set
-of rules for turning toolpaths into the dialect yours speaks.
+of rules for turning toolpaths into the dialect yours speaks. Open **Workshop →
+Post-processor**.
 
-![The Post-Processor tab: Restore Built-ins, Import, Export, Duplicate, Add Profile and Delete across the top, the nine built-in profiles listed on the left with FluidNC (mm) selected, and the editor showing the name, unit mode and comment style, start and end G-code, tool change, spindle and move templates, and the Links as rapids, Compact G-code and Output arc moves switches](images/10-post-processor.png)
+![The post-processor settings: Restore Built-ins, Import, Export, Duplicate, Add Profile and Delete across the top, the ten built-in profiles listed on the left with FluidNC (mm) selected, and the editor showing the name, unit mode and comment style, start and end G-code, tool change and spindle templates](images/10-post-processor.png)
 
 <!-- FULL APP · 1600 px wide, downscaled from a 2× capture. -->
 
@@ -127,7 +130,7 @@ duplicate a profile and edit the copy.
 | **Compact G-code** | On by default: each move writes only the G, X, Y, Z and F that changed |
 
 **Unit mode is the only thing that decides whether the file is in inches or millimetres.**
-The toolbar's mm/in toggle is a display setting and has no effect on the exported file.
+The mm / in switch in the top bar is a display setting and has no effect on the exported file.
 
 **Keep the placeholders on their own axes** — `X{x} Y{y}`, `I{i} J{j}`. If your machine's
 axes run the other way round, set **Machine profile → Machine Axes** ([Machine
@@ -152,13 +155,12 @@ changes differently, this is where to say so.
 
 ### Sharing a profile
 
-The **Import** and **Export** buttons at the top of the profile list (the same icons as
-the toolbar's) share a profile with someone else: **Export** saves the selected profile as
+The **Import** and **Export** buttons at the top share a profile with someone else: **Export** saves the selected profile as
 a `.fkset` file, and **Import** brings profiles in from one. An imported profile is always *added* — if you already have one with
 the same name but different contents, it comes in as *"Name (imported)"* beside yours, and
 an identical one is skipped. Nothing you have is changed. A check shows what's about to come in, with **OK** and **Cancel**, before anything does.
 
-**Restore built-ins** (the list icon beside them) resets every built-in profile to factory
+**Restore Built-ins** resets every built-in profile to factory
 and brings back any you deleted. Your own profiles are kept as they are. It lists exactly
 which built-ins lose your edits and which come back before anything changes.
 
@@ -211,8 +213,8 @@ moved so that sheet's corner is the work origin. The checks — on the stock, ta
 deepest cut — judge every operation against its own sheet, not against sheet 1. A sheet
 whose parts have no toolpaths yet gets no file.
 
-**Simulate G-code** and the Machine tab work on **one sheet at a time**: the one picked in
-the toolbar's **◀ Sheet 1 of 3 ▶** picker.
+**Simulate** and the Machine step work on **one sheet at a time**: the one picked at the top
+left of the canvas, or at the top of Simulate's panel.
 
 A **tiled** job works the same way with tiles instead of sheets — *Export 4 tiles*, files
 named `<project>_tile2` and so on, each checked at its own origin. See
@@ -240,7 +242,7 @@ finished.
 The `.gcode` file lands in your downloads. Copy it to your controller however you normally
 do.
 
-**On a FluidNC controller you can skip the file altogether:** the **Machine** tab sends
+**On a FluidNC controller you can skip the file altogether:** the **Machine** step sends
 the design straight to the controller's SD card and runs it from there, with a map to
 check the job against the stock first. See **[12. Running the machine](12-machine.md)**.
 
@@ -263,11 +265,10 @@ a restart — line N then runs in whatever state the machine happens to be in, w
 program's state at that line was built up by everything before it. FreazyKam writes a new
 file that puts that state back first.
 
-1. **Simulate** the job and open the **G-code viewer** (the document icon on the player).
+1. **Simulate** the job. Its **G-code** is on the left.
 2. **Find the line where it stopped** — scrub the simulator to where the cutting stopped, or
-   click the line in the viewer. The simulator shows the stock as it stands at that line.
-3. Press **Resume from line N** at the top of the viewer. (It is hidden while playing —
-   pause first.)
+   click the line in the G-code. The simulator shows the stock as it stands at that line.
+3. Press **Resume here** under the G-code. (Pause first.)
 4. Choose where to restart. Picking one moves the simulator to its line, so you can see
    where it begins; **Cancel** puts it back.
 

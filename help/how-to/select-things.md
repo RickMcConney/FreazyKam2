@@ -7,7 +7,8 @@
 | One path inside a group | **Alt**-click it |
 | Everything a box touches | Drag **right →** (dashed box) |
 | Only what's fully inside a box | Drag **← left** (solid box) |
-| Nothing | Click empty canvas, or press **Esc** |
+| Everything on the sheet | **Select all on sheet** in the tool list, or **Ctrl+A** |
+| Nothing | Click empty canvas, press **Esc**, or click **Deselect** in the tool list |
 
 | Drag right: touches | Drag left: fully inside |
 |---|---|
@@ -15,8 +16,9 @@
 
 ## Can't click it?
 
-Use the **Paths** tab in the sidebar. It lists everything by name. Click a name to select it.
+Use the **Objects** tab on the right. It lists everything by name. Click a row to select it,
+**Shift**-click for the rows between, **Ctrl/⌘**-click to add one or take it away.
 
-![The Paths list](../../docs/images/02-paths-panel.png)
+![The Objects tab, one of two circles selected](../../docs/images/02-paths-panel.png)
 
 **Related:** [Keyboard and mouse](../reference/keyboard-and-mouse.md)

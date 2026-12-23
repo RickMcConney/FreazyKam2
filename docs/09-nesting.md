@@ -12,13 +12,13 @@ usable piece**, rather than as scraps between parts.
 
 ## Using it
 
-Select the parts, open **Nest** from Path Tools, set the options, and press **Nest on
+Select the parts, open **Nest** under **Modify** in the tool list, set the options, and press **Nest on
 Stock**.
 
 ![Nine parts packed into the left of the stock, leaving a full-height offcut down the right-hand side](images/09-nest.png)
 
-*Nine parts packed from the left edge. The report reads "Nested 9 of 9 into 73.8 mm ×
-146.8 mm — parts cover 16% of the stock", and what's left is a full-height strip you can
+*Nine parts packed from the left edge. The report reads "Nested 9 of 9 into 97.8 mm ×
+147.0 mm — parts cover 20% of the stock", and what's left is a full-height strip you can
 put back on the rack.*
 
 <!-- FULL APP · 1600 px wide, downscaled from a 2× capture. -->
@@ -109,7 +109,7 @@ again.
 
 - **Edit one, edit them all.** The copies join the original operation's batch, so opening
   any of them in its form and changing the depth or the tool changes every copy. The
-  Objects strip still shows one chip per operation, not one per copy.
+  Program tab still shows one folder per operation, not one row per copy.
 - **Cut order is kept.** Each operation's copies follow it in the program, so the job runs
   every pocket, then every profile — the tool isn't changed back and forth for each part.
 - **An Optimize Path profile** is not copied. Instead the copies are added to that one
@@ -126,12 +126,12 @@ its outline as the original's, even when the copy has been turned.
 
 One **Undo** takes the whole fill back off: the copies, their toolpaths and their tabs.
 
-#### Changing a fill later — the Nest chip
+#### Changing a fill later — the Nest row
 
-A fill puts one **Nest ×N** chip in the Objects strip, where N is the number of parts on
+A fill puts one **Nest ×N** row at the top of the Objects tab, where N is the number of parts on
 the stock, the original included. A part made of several paths counts once.
 
-Click it to open **Edit Nest** with the settings the fill was made with. Change the part
+Click it to reopen the Nest form with the settings the fill was made with. Change the part
 count, the Pack From edge, the gaps, the rotation — anything — and press **Update Nest**.
 The old copies, and the toolpaths made for them, are replaced by a new fill of the
 original part in one step.
@@ -149,7 +149,7 @@ another board the same size as your stock, drawn on the canvas beside or below i
 **Sheet N** label on its corner.
 
 <!-- TODO image: images/09-sheets.png · FULL APP · a nest spread over 3–4 sheets, with the
-     sheet picker visible in the toolbar. -->
+     sheet picker in the canvas bar. -->
 
 ### Letting the nest add sheets
 
@@ -166,7 +166,7 @@ the grid grows downward first.
 A part too big for even an empty sheet is still parked above the stock, and the form says
 so: *"1 part would not fit even on an empty sheet — parked above the stock."*
 
-Untick **Use more sheets** to keep the old behaviour: one sheet, and the rest parked.
+Untick **Use more sheets** for one sheet, and the rest parked.
 
 A double-sided or tiled job is one board, so it never nests onto more sheets — the option
 is replaced by a line saying so. See [14. Double-sided and tiled jobs](14-double-sided-and-tiling.md).
@@ -181,8 +181,7 @@ it. Drag the last part off a sheet, or delete it, and that sheet goes away again
   Drag a part from sheet 2 onto sheet 3 and it is cut with sheet 3 — its toolpaths
   regenerate where it now lies, the same as after any move.
 - **Above and to the left of the stock is free workspace.** Parts parked there never make a
-  sheet; they count with sheet 1, and the export review warns that they are off the stock,
-  just as it always did.
+  sheet; they count with sheet 1, and the export review warns that they are off the stock.
 - The 50 mm gap between sheets is only spacing on screen — it is split down the middle, so
   a part more than halfway across it belongs to the next sheet.
 - Sheets are **numbered in reading order** — across, then down — whatever order they were
@@ -194,10 +193,11 @@ sheet to the next nest with **Avoid other paths** ticked.
 
 ### Simulating and running one sheet
 
-With more than one sheet, a **◀ Sheet 1 of 3 ▶** picker appears in the toolbar. It picks
-the sheet that **Simulate G-code** plays and that the **Machine** tab's **Send to card**
-sends. The active sheet's label is shown bold on the canvas, and the 3D view shows only
-that sheet.
+With more than one sheet, the bar at the top left of the canvas becomes a **◀ Sheet 1 of 3 ▶**
+picker. Clicking a sheet's title on the canvas picks it too, and selects everything on it. In
+**Simulate** the sheets are at the top of the panel on the right. The sheet you pick is the one
+Simulate plays and that the Machine step's **Send to card** sends. Its label is shown bold on
+the canvas, and the 3D view shows the other sheets beside it, faded.
 
 ### Exporting
 
@@ -219,7 +219,7 @@ how many of the sheets have something to cut.
 
 After a nest, the form reports what happened:
 
-> Nested 9 of 9 into 73.8 mm × 146.8 mm — parts cover 16% of the stock.
+> Nested 9 of 9 into 97.8 mm × 147.0 mm — parts cover 20% of the stock.
 
 - **"9 of 9"** — everything fitted. A smaller first number means some parts were parked
   off the stock.
@@ -244,10 +244,9 @@ Nesting moves your parts. Two things follow:
 
 **On a tight nest, use holding strips instead of tabs.** Between closely packed parts, the
 waste a tab holds a part to is itself cut loose by the neighbouring cuts, and the two come
-free together. Select the sheet's parts, open **Tabs**, choose **Joined by strips** and
+free together. Select the sheet's parts, click **Holding Strips** under **Hold-down**, then
 **Place Strips**: every part is joined to its neighbours across the gaps, and through them
-to the sheet's edge. Profile the parts first — the strips join only parts that are cut
-through. See [Holding strips](05-pockets.md#holding-strips-a-tight-nest).
+to the sheet's edge. See [Holding strips](05-pockets.md#holding-strips-a-tight-nest).
 
 ---
 

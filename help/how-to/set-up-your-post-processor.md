@@ -2,12 +2,14 @@
 
 The post-processor writes G-code in your controller's dialect.
 
-1. Click the **Post-Processor** tab above the canvas.
+1. Open **Workshop → Post-processor**.
 2. Click the profile that matches your controller:
 
    | Controller | Profile |
    |---|---|
-   | Most hobby machines | **Grbl (mm)** (default) |
+   | FluidNC | **FluidNC (mm)** (default) |
+   | LowRider | **LowRider (mm)** |
+   | Most other hobby machines | **Grbl (mm)** |
    | Grbl in inches | **Grbl (inches)** |
    | grblHAL | **grblHAL** |
    | LinuxCNC | **LinuxCNC** |
@@ -15,9 +17,10 @@ The post-processor writes G-code in your controller's dialect.
    | UCCNC | **UCCNC** |
    | Other | **Generic** |
 
-3. Make it active.
 
-![The Post-Processor tab](../../docs/images/10-post-processor.png)
+The profile you click is the one your G-code is written with.
+
+![The post-processor settings](../../docs/images/10-post-processor.png)
 
 ## Change a profile
 
@@ -30,7 +33,7 @@ Edited a built-in by mistake? Click its **Reset** button.
 
 | Want | Change |
 |---|---|
-| Inch output | **Unit mode** (the toolbar mm/in button does not affect the file) |
+| Inch output | **Unit mode** (the mm / in switch in the top bar does not affect the file) |
 | No arcs (G2/G3) | Turn off **Output arc moves** |
 | Different tool-change behaviour | **Tool change G-code** (default pauses with M5/M0) |
 

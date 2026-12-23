@@ -8,9 +8,9 @@
 Shapes stay editable: a gear keeps its tooth count, tabs come with their path.
 Operations are **not** copied. Make them again in the new project.
 
-## Export as SVG instead
+## Export as SVG or DXF instead
 
-Click **Export SVG** in the toolbar to save outlines for another program. This keeps only
+Click **File → Export SVG or DXF…** to save outlines for another program. This keeps only
 the outlines, not the shape settings.
 
 **Related:** [Save and reopen a project](save-a-project.md)

@@ -2,7 +2,7 @@
 
 Keep commands you use often one click away.
 
-1. In the Machine tab sidebar, under **Macros**, click **Add**.
+1. In the **Machine** step, under **Macros** at the bottom left, click **Add**.
 2. Type a name.
 3. Type the G-code, one command per line.
 4. Save.

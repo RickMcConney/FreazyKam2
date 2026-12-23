@@ -1,32 +1,34 @@
 # Home and zero
 
-**Run** won't start until X, Y and Z are zeroed on the stock.
+**Start job** waits until X, Y and Z are zeroed on the stock.
 
 ## Home (if you have limit switches)
 
-Under **Home & Zero**, click **Home → All**.
+Under the jog pad, click **Home all**.
 
-No limit switches? Untick **Limit switches** in the section header.
+To home one axis, or if you have no limit switches, open **Homing, zero, probe and motors**
+below it. There, home **X**, **Y** or **Z**, or untick **Limit switches**.
 
 ## Zero
 
-1. Read the line under the buttons. It says **where** to zero (from the Stock panel).
+1. Look at **Work zero X Y** on the **Job** card. It says **where** to zero, from the project
+   settings.
 2. [Jog](jog-the-machine.md) the bit to that corner of the stock.
-3. Click **Zero → X** and **Zero → Y**.
+3. Click **Zero X** and **Zero Y**, on the cards at the top.
 4. Jog Z down until the bit touches the surface, or [use a touch plate](probe-z.md).
-5. Click **Zero → Z**.
+5. Click **Zero Z**.
 
-A **✓** appears beside each zeroed axis.
+**Work zero X Y** and **Z zero** on the Job card are ticked.
 
 ## Zeros cleared?
 
-Disconnecting, disabling motors or an alarm clears the ✓ marks. Home that axis again. If
-nothing changed, the ✓ comes back. Otherwise zero again.
+Disconnecting, disabling motors or an alarm clears the ticks. Home that axis again. If
+nothing changed, the tick comes back. Otherwise zero again.
 
 **Changed the bit?** Always zero Z again.
 
 ## Go back to zero
 
-Click **Go → Safe Z, then X0 Y0**.
+Open **Homing, zero, probe and motors** and click **Safe Z, then X0 Y0**.
 
 **Related:** [Where zero is](../explanation/zero-and-depth.md)

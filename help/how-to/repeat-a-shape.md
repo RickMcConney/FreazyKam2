@@ -13,6 +13,6 @@ tool list.
 
 ![Five hearts in a circular pattern](../../docs/images/02-pattern.png)
 
-Click the result's chip in the Objects strip to change the settings later. Changing the count keeps the copies you already have.
+Select the result and click **Edit** beside **Made by Pattern** in its Properties to change the settings later. Changing the count keeps the copies you already have.
 
 **Related:** [Place copies with the mouse](duplicate-shapes.md) · [Nest parts on a sheet](nest-parts.md)

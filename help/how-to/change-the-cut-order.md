@@ -1,7 +1,6 @@
 # Change the cut order
 
-1. In **Design**, find the **Program** on the right, under **Objects**. If it is folded,
-   click its header.
+1. In **Design**, click the **Program** tab on the right.
 2. Drag a row up or down. Drag a tool's header to move all its rows. The chevron on the
    header folds a tool's rows to one line, to make room for a long program.
 

@@ -23,8 +23,10 @@ Sheet 1 is packed full, then sheet 2, and so on. The report says how many it too
 
 ## Simulate and run one sheet
 
-Use the **◀ Sheet 1 of 3 ▶** picker in the toolbar. It picks the sheet that **Simulate
-G-code** plays and that the Machine tab's **Send to card** sends.
+Pick the sheet in the bar at the top left of the canvas (**◀ Sheet 1 of 3 ▶**), or click its
+title on the canvas, which selects everything on it too. In **Simulate**, the sheets are at the
+top of the panel on the right. The sheet you pick is the one Simulate plays and that **Send to
+card**, in the Machine step, sends.
 
 ## Export
 

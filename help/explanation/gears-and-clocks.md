@@ -43,8 +43,8 @@ sizes everything to fit.
 ### Why each wheel is its own shape
 
 Once the train is set, you'll want to change bores, hubs and spokes per wheel. Each wheel
-is a normal shape you can edit. The clock chip reopens the designer without losing those
-changes.
+is a normal shape you can edit. The button on the **Clock** folder, on the Objects tab,
+reopens the designer without losing those changes.
 
 **How-to:** [Make a gear](../how-to/make-a-gear.md) ·
 [Design a clock](../how-to/design-a-clock.md)

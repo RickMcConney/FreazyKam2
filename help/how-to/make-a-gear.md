@@ -20,7 +20,7 @@ The size comes from Module × Teeth. You can't drag to resize it.
 ## Check two gears mesh
 
 1. Place both gears.
-2. Click **Animate in mesh** in the Properties panel to watch them turn.
+2. Click **Animate in mesh** in the **Properties** to watch them turn.
 3. Use the **centre distance** the panel reports to space them.
 
 ## Cut it

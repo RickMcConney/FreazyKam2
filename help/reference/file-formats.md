@@ -25,7 +25,7 @@
 |---|---|---|
 | `.fkam` | Whole project | Yes |
 | `.gcode` / `.nc` | Machine program | No |
-| `.svg` | Outlines in mm, stock as page | Outlines only |
+| `.svg` / `.dxf` | Outlines in mm (SVG: stock as page) | Outlines only |
 | `.fkset` | Settings, tool folder or post-processor | — |
 
 ## Fusion 360 import
@@ -36,5 +36,5 @@
 | RPM, feed, plunge | Maker's starting values |
 | Chip load | Becomes the rated chip load |
 | Bull nose / bowl bits | Keep corner radius |
-| V-bit Max Z | Worked out from the cone |
+| V-bit max depth | Worked out from the cone |
 | Round-over bits | Skipped and listed |

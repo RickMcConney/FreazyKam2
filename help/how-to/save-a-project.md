@@ -2,9 +2,9 @@
 
 | To | Do |
 |---|---|
-| Save | **Ctrl+S** |
-| Open | **Ctrl+O** |
-| New | **Ctrl+N** |
+| Save | **Ctrl+S**, or **File → Save as…** |
+| Open | **Ctrl+O**, or **File → Open…** |
+| New | **Ctrl+N**, or **File → New project** |
 
 Projects save as `.fkam` files on your computer. They keep everything: shapes stay
 editable, operations keep their settings.

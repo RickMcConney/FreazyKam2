@@ -1,12 +1,14 @@
 # Post-processor settings
 
+Open them with **Workshop → Post-processor**. Click a profile to use it.
+
 ## Built-in profiles
 
 FluidNC (mm) (default) · FluidNC (inches) · LowRider (mm) · Grbl (mm) · Grbl (inches) · grblHAL · LinuxCNC · Mach3 · UCCNC · Generic
 
 **LowRider (mm)** is for a machine with its router on a relay (pin 27). It probes Z with a
 0.5 mm plate at X10 Y10, to start and at each tool change, and homes Z with `$HZ`. Set
-**Z origin** to the top of the stock, and edit the probe spot to suit your table.
+**Z0** to the top of the stock, and edit the probe spot to suit your table.
 
 A built-in you've never edited updates itself when a new version of FreazyKam changes it, and
 the status bar says so. One you've edited stays as you left it. Click **Reset** to go back to

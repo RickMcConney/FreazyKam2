@@ -1,12 +1,12 @@
 # Change speed during a job
 
-Under the job box in the Machine tab sidebar:
+On the cards under the bed, in the **Machine** step:
 
 | Control | Do |
 |---|---|
-| **Feed** | **‹** / **›** change by 10 %. **↺** back to 100 % |
+| **Feed** | **−10** / **+10** and **−1** / **+1** change it by that many %. **Reset** goes back to 100 % |
 | **Rapid** | Pick 25, 50 or 100 % |
 | **Spindle** | Like Feed (VFD spindles only) |
 | **Router** | Shows the dial number to set by hand |
 
-Anything not at 100 % shows in blue. The limit is 10–200 %.
+The limit is 10–200 %.

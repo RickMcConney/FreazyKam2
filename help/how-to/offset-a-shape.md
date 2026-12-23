@@ -14,6 +14,6 @@ A rectangle, circle, star or other basic shape stays that shape with new setting
 
 ![A star offset with round corners](../../docs/images/02-offset.png)
 
-Click the result's chip in the Objects strip to change the settings later.
+Select the result and click **Edit** beside **Made by Offset** in its Properties to change the settings later.
 
 **Related:** [Combine shapes](combine-shapes.md) · [Repeat a shape](repeat-a-shape.md)

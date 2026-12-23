@@ -25,7 +25,7 @@ about twenty minutes.
 
 Open the app and this is what you get — an empty project on a default piece of stock.
 
-![The app on opening: the tool rail down the left, the stock on the canvas, the stock card, Objects and Program on the right](images/01-empty.png)
+![The app on opening: the tool list down the left with the stock at its head, the stock on the canvas, the Objects and Program tabs on the right](images/01-empty.png)
 
 <!-- FULL APP · 1600 px wide, downscaled from the 2800 px capture. Default state,
      Design step, nothing drawn. -->
@@ -34,52 +34,54 @@ Five regions, and everything in this guide happens in one of them:
 
 | Region | Where | What it's for |
 |---|---|---|
-| **Top bar** | across the top | **File** and **Workshop** menus, the project name, the three steps (**Design · Simulate · Machine**), undo / redo, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
-| **Tool list** | down the far left | **Measure** and **Constrain**, then every tool in groups: **Draw** (pen, text, shapes and parts), **Modify**, **Toolpaths**, **Hold-down**, **Job**. It folds to its icons. While you set up something new, its settings or form take the list's place; **×** brings the tools back |
-| **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked. |
-| **Right panel** | down the right | The **Stock** and **Job** cards, the **Properties** of what you select, **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times). A toolpath you open from the Program takes its place until you close it |
-| **Status bar** | along the bottom | The current mode and what a click will do, the cursor position, the grid, and your machine |
+| **Top bar** | across the top | **File** and **Workshop** menus, the project name, the three steps (**Design · Simulate · Machine**), undo / redo, search, the mm ⇄ inch toggle, theme, **?** help, and **Export G-code** |
+| **Tool list** | down the far left | The stock, then the **Draw** / **CAM** switch: **Draw** shows the drawing tools (**Draw** and **Modify**), **CAM** the cutting ones (**Toolpaths**, **Hold-down**, **Job**). **Select all on sheet**, **Measure** and **Constrain** are there in both. It folds to its icons. While you set up something new, its settings or form take the list's place; **×** brings the tools back |
+| **Canvas** | the middle | Your geometry and toolpaths, in millimetres, with X0 Y0 marked. A bar at the top left holds the sheet, snap, grid and drag lock; the zoom buttons are at the bottom right |
+| **Right panel** | down the right | Two tabs: **Objects** (everything in the project) and **Program** (the toolpaths in cut order, with their times). The **Properties** of what you select open under them, and the preflight line is at the foot. A toolpath you open from the Program takes the lists' place until you close it |
+| **Status bar** | along the bottom | The current mode and what a click will do, the cursor position, the grid, the stock, and your machine |
 
-### The tool rail is the menu for everything
+### The tool list is the menu for everything
 
-Every job is a matter of picking something from the rail:
+Every job is a matter of picking something from the tool list:
 
-- The arrow on the shape tile opens a grid of **Shapes** and **Parts** to draw — see [below](#the-shapes-and-parts-panels).
-- **Toolpath** opens **Add toolpath**, the ten ways of cutting: Profile, Pocket, Drill,
+- The arrow on the shape tile opens a grid of **Shapes** and **Parts** to draw — see [below](#the-shapes-and-parts-picker).
+- **CAM** at the top of the list shows **Toolpaths**, the ten ways of cutting: Profile, Pocket, Drill,
   V-Carve, Surface, Inlay, Trochoidal, Photo V-Carve, 3D Profile, Fluting. **Select
   geometry first, then pick one.** The same list is one click away in the bar that appears
-  under the selection (**Add toolpath**).
-- **Paths** opens the path tools, which change geometry rather than cut it: Boolean,
-  Weld, Offset, Pattern, Nest, Corners, Along, Trace, Duplicate.
-- **Hold-down** holds Tabs and Holding Strips; **Job** holds Double-Sided and Tiling.
+  at the bottom of the canvas when something is selected (**Add toolpath**).
+- **Modify**, in the Draw half, changes geometry rather than cutting it: Boolean, Weld,
+  Offset, Pattern, Nest, Corners, Along Path, Trace, Duplicate.
+- **Hold-down** holds Tabs and Holding Strips; **Job** holds Double-Sided and Tiling. Both
+  are in the CAM half.
 
-Each opens its choices in a window beside the button, over the canvas; a click anywhere
-else puts it away. **Clicking a choice opens that tool's form on the left, in place of the tools.** Fill it in, press the
+**Clicking a tool opens its form on the left, in place of the tools.** Fill it in, press the
 button at its foot, and close it with the **×** in its header. That one gesture —
 *select something, pick a tool, fill in the form, close it* — is the whole app. The rest
 of this chapter does it four times.
+
+> Switching to **CAM** also locks dragging, so parts stay put while you set up the cuts.
+> **Draw** puts the lock back as it was.
 
 > Nothing is offered that can't work: an operation only lists tools from your library
 > that can actually make the cut, and one needing a closed shape says so rather than
 > failing later.
 
-### The Shapes and Parts panels
+### The shapes and parts picker
 
 The shape tile under **Draw** shows the shape picked last. Its arrow (or **S**) opens the grid of
 them all, in place of the tools:
 
-![The Shapes panel open from the tool rail: Rect, Round, Sign, Circle, Ellipse, Polygon, Star, Heart, Slot, Shield, Spiro and Maze](images/01-shapes.png)
+![The Shapes and parts picker in place of the tool list: twelve shapes from Rectangle to Maze, and under them twelve parts from Board to Clock](images/01-shapes.png)
 
-<!-- FULL APP · 1600 px wide. Shapes panel open, Rect armed, canvas hint banner showing. -->
+<!-- FULL APP · 1600 px wide. Shapes and parts picker open, nothing drawn. -->
 
-| Panel | Buttons | |
+| Group | What's in it | |
 |---|---|---|
-| **Shapes** | Rect · Round · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield · Spiro · Maze | Everyday geometry, each with its own settings; Spiro and Maze are computed from a rule rather than drawn |
-| **Parts** | Board · Gear · Cam · Ratchet · Escape · Pend · Track · Box · Finger · Dovetail · Bowtie · Clock | Working mechanisms and joinery, not lookalikes — a gear is a true involute profile, a joint is fitted to your board's thickness and your bit, and the clock is a whole going train solved from the beat |
+| **Shapes** | Rectangle · Rounded rectangle · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield · Spirograph · Maze | Everyday geometry, each with its own settings; Spirograph and Maze are computed from a rule rather than drawn |
+| **Parts** | Board · Gear · Cam · Ratchet · Escapement · Pendulum · Track · Box · Finger joint · Dovetail · Bowtie · Clock | Working mechanisms and joinery, not lookalikes — a gear is a true involute profile, a joint is fitted to your board's thickness and your bit, and the clock is a whole going train solved from the beat |
 
-Click one and its settings open in place of the tool list, which also tells you what
-the next click will do — *"Click, or drag to size."* Text has its settings there too. The status bar bottom-left shows the mode, so you always know what a click is
-about to do. **The tool stays on**, so each click places another, and the last one
+Click one and its settings open in place of the picker. Text has its settings there too.
+The hint at the top of the canvas names the tool and says what the next click will do. **The tool stays on**, so each click places another, and the last one
 placed has its **Properties** in the right panel. Press **Esc**, or the **×** above the settings, to stop.
 
 > **Gear, Escapement, Pendulum and Track ignore drag-sizing.** They are placed at the
@@ -95,11 +97,11 @@ Before anything else, tell the app what is on your table. The stock is the refer
 everything else is measured from — cut depths, the origin, the simulation, and the
 warnings you get at export.
 
-Click the stock card at the top of the right-hand panel. The panel fills with the
-**Stock** settings, and the canvas keeps showing the stock so you can see your edits land
-as you make them.
+Click the stock at the top of the tool list, where its material and size are shown. The
+**project settings** open: the stock, its origin, its material and the job, all saved with
+the project.
 
-Set:
+Under **Stock**, set:
 
 | Field | Value |
 |---|---|
@@ -107,8 +109,8 @@ Set:
 | Height (Y) | `150` |
 | Thickness (Z) | `12` |
 
-Open **Work Origin** and pick where X0 Y0 sits on the stock. The bottom-left corner is
-the default and is what most hobby machines are jogged to. Leave **Z Origin** on
+Under **Origin**, click the point on the stock where X0 Y0 sits. The bottom-left corner is
+the default and is what most hobby machines are jogged to. Leave **Z0** on
 **Top of stock** — Z0 at the surface, cuts going negative, which is what you get when
 you zero the bit on the workpiece with a touch plate or a piece of paper.
 
@@ -116,13 +118,13 @@ Under **Material**, choose the wood you are actually cutting. It is not cosmetic
 material's cutting resistance feeds the automatic feeds and speeds, and it drives the chip-load
 warnings later.
 
-Close the panel with the **×**.
+Close the settings with the **×**.
 
-![The Stock panel: stock dimensions, the work origin grid with bottom left picked, Z origin on Top of stock, and the material](images/01-setup-stock.png)
+![The project settings: a Stock card with the size, an Origin card with bottom left picked and Z0 on Top of stock, the materials with Plywood picked, and the Job card](images/01-setup-stock.png)
 
 *Stock, origin and material — everything else in the project is measured from these.*
 
-<!-- CROP · the right-hand panel, Stock header down to the note under Material. -->
+<!-- CROP · the project settings sheet. -->
 
 **Working in inches?** Click **in** in the top bar and type inches instead. It changes
 what you see and type, never what is stored, so you can flip back and forth at any time
@@ -137,7 +139,7 @@ and share the file with someone working in mm.
 3. Click once in the middle of the stock on the canvas.
 
 The circle is placed at the size you typed, centred on where you clicked, and its
-**Properties** open at the top of the right panel. (You could also have dragged to size it by eye —
+**Properties** open at the foot of the right panel. (You could also have dragged to size it by eye —
 click places at the typed size, drag sizes interactively.)
 
 Now the recess. The Circle tool is still on:
@@ -175,7 +177,7 @@ Find the **1/4" end mill**, or add one with **New tool**. What matters for this 
 |---|---|
 | Diameter | The cutting diameter. Everything the CAM does is offset from this |
 | Flutes | Used with RPM and feed to work out chip load |
-| RPM / Feed / Plunge | Starting numbers — leave **Auto Feeds** on in the **Job** and the app sets them per cut |
+| RPM / Feed / Plunge | Starting numbers — leave **Auto Feeds** on in the project settings and the app sets them per cut |
 | Max depth | The deepest this tool may ever cut — its usable flute length. Ask for more and the depth field warns *Exceeds tool Max Z* |
 
 **An operation only lists the tool types that can do its job.** Pocket offers end mills,
@@ -194,8 +196,8 @@ Close the library with its **×**.
 
 Select the **inner (80 mm) circle** on the canvas.
 
-Click **Add toolpath** in the bar under the selection (or **Toolpath** in the rail), then
-**Pocket**.
+Click **Add toolpath** in the bar at the bottom of the canvas, then **Pocket**. (Or switch
+the tool list to **CAM** and click **Pocket** there.)
 
 Set:
 
@@ -215,10 +217,10 @@ to open the fields.
 
 Click **Generate Toolpath**.
 
-The toolpath appears on the canvas, and a row for it appears under **Program** in the
-right-hand panel, with its run time.
+The toolpath appears on the canvas, and a row for it appears on the **Program** tab in the
+right-hand panel, with its run time. Close the form with its **×**.
 
-![The generated pocket toolpath filling the inner circle, listed under Program on the right](images/01-pocket-toolpath.png)
+![The generated pocket toolpath filling the inner circle, with a Pocket tag on the circle's row under Objects](images/01-pocket-toolpath.png)
 
 *The auto strategy rasters the open ground and contours the boundary.*
 
@@ -232,7 +234,8 @@ If we cut the outline now, the coaster comes free on the last pass and gets thro
 the cutter. Tabs are small bridges of uncut material that hold the part in place until
 you cut them with a chisel.
 
-Select the **outer (100 mm) circle**. In the tool rail, click **Hold**, then **Tabs**.
+Select the **outer (100 mm) circle**. In the tool list, click **CAM**, then
+**Tabs** under **Hold-down**.
 
 | Field | Value |
 |---|---|
@@ -282,23 +285,25 @@ in the sheet until you cut it out by hand.*
 
 ## 7. Check the order
 
-The right-hand panel lists the project two ways, and they are not the same thing:
+The right-hand panel lists the project two ways, on two tabs, and they are not the same thing:
 
 - **Objects** is your *document* — one row per thing in the project: the two circles,
-  each with a badge for the toolpath that cuts it, and the tab count. Click a row to select
+  each with a tag for the toolpath that cuts it, and the tab count. Click a row to select
   the thing and see its Properties.
 - **Program** is your *program* — one row per toolpath, **in the order the machine runs
   them**, which is the order they are written to G-code, with how long each takes. Click a
   row to reopen its form.
 
-Under **Program** you should see **Pocket** then **Profile**. That order matters: cut the
+On the **Program** tab you should see **Pocket** then **Profile**. That order matters: cut the
 recess while the coaster is still solidly attached to the sheet, and cut it free last. If
 they are the other way round, drag the Pocket row above the Profile row.
 
 Toolpaths that share a tool sit under one header with that tool's name and total time,
 and a **Tool change** line separates the runs, so you can see at a glance how many times
-you will be at the machine swapping bits. Under the rows the **Order checks** say what to look
-at, and the foot of the program splits the time into cutting, rapids and tool changes.
+you will be at the machine swapping bits. Under the rows, the program's time is
+split into cutting, rapids and tool changes. At the foot of the panel the **preflight**
+line says whether anything needs a look, such as a cut that runs after its part was cut
+free; click it to read the checks.
 
 ---
 
@@ -306,15 +311,15 @@ at, and the foot of the program splits the time into cutting, rapids and tool ch
 
 Click **Simulate** at the top of the window.
 
-The canvas plays the program with a cut trail behind the tool, and the G-code runs down
-the left as it goes. Click **3D** at the top of the canvas to watch the same run remove
-material from a solid block — this is the view that shows you what the part will actually
-look like.
+The 3D view plays the program, removing material from a solid block, so you see what the
+part will actually look like. The G-code runs down the left as it goes. Click **2D** at the
+top of the view to watch the same run from above, with a cut trail behind the tool.
 
 The player sits along the bottom:
 
 - **Play / Pause** — or the spacebar
-- **⏮** and **⏭** — back and on through the program
+- **⏮** and **⏭** — back to the last tool change, on to the next one, or to the start and
+  end. The **←** and **→** keys go one operation at a time
 - The **timeline** — scrub anywhere in the program; the coloured stretches are the
   operations, and amber marks show the tool changes
 - **1× 5× 20× 100×** — playback speed
@@ -325,8 +330,7 @@ estimate is worth a look before you commit an hour of spindle time. On the right
 **Simulation** panel shows the operation running, its chip load, and the checks.
 
 In the 3D view, the buttons along the top toggle **Toolpaths**, **Tool**, **Stock**,
-**Chip load** and **Follow tool**; **⋯** adds **Axes**, **Drawn shapes**, and **Player and
-read-out** — the last hides the player for a clean picture of the carve.
+**Chip load**, **Shapes** (your drawing), **Axes** and **Follow tool**.
 
 ![The 3D view part way through the run: the recess cut, the cutter part way round the outline](images/01-sim-3d.png)
 
@@ -416,7 +420,7 @@ Every job in this app is the same five moves:
 1. **Set the stock** — dimensions, origin, material
 2. **Draw or import the geometry**
 3. **Pick geometry, add a toolpath, generate** — repeat per feature
-4. **Order the operations** under **Program**, and simulate
+4. **Order the operations** on the **Program** tab, and simulate
 5. **Preflight and export**
 
 Everything else — v-carving, inlay, 3D surfacing, gears, nesting — plugs into step 3.

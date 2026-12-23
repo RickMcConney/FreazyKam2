@@ -12,24 +12,25 @@ tool library.
 
 ## 1. Set the stock
 
-1. Click the stock card at the top of the right-hand panel.
+1. Click the stock at the top of the tool list on the left. The **project settings** open.
 2. Make the stock bigger than your picture, and at least 15 mm thick.
-3. Close the panel.
+3. Close the settings.
 
 ## 2. Import the picture
 
-1. Click **Import File** in the toolbar.
+1. Click **File → Import file…**.
 2. Pick your image.
 3. Drag a corner handle to size it on the stock. Drag the picture to move it.
 
 ## 3. Draw a boundary
 
-1. Draw an **Ellipse** (or any closed shape) around the whole picture.
+1. In the tool list, click the arrow on the shape tile and pick **Ellipse** (or any closed
+   shape). Drag it out around the whole picture.
 2. Press **Esc**.
 
 ## 4. Set up the 3D carve
 
-1. Under **CAM Operations**, click **3D Profile**.
+1. In the tool list, click **CAM**, then **3D Profile** under **Toolpaths**.
 2. Set:
 
    | Field | Value |
@@ -50,17 +51,16 @@ tool library.
 
 ## 5. Simulate
 
-1. Click **Simulate G-code**.
-2. Click **3D View**.
-3. Press **Play**.
+1. Click **Simulate** at the top of the window. The stock shows in 3D.
+2. Press **Play**.
 
-![The finished plaque in the 3D view](../../docs/images/07-depthmap-plaque.png)
+![The finished plaque in the Simulate step](../../docs/images/07-depthmap-plaque.png)
 
 ## 6. Export
 
 1. Click **Export G-code**.
 2. Check the **estimated run time**. 3D jobs are long.
-3. Tick **Split into one file per tool**, so you change bits between files.
+3. Tick **Split into one file per tool change**, so you change bits between files.
 4. Click **Export**.
 
 ---

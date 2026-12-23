@@ -3,7 +3,7 @@
 **Nest** packs parts onto the stock to save material.
 
 1. Select the parts.
-2. Under **Modify**, click **Nest**.
+2. In the tool list, under **Modify**, click **Nest**.
 3. Set:
 
    | Setting | Typical |
@@ -45,8 +45,8 @@ default). Untick it and they're parked above the stock instead.
 Every copy gets the part's toolpaths and tabs. The copied toolpaths share a batch with the
 original, so editing one edits them all. Inlays are not copied, since they're cut as a pair.
 
-To change the fill later, click its **Nest ×N** chip in the Objects strip, change the
-settings in **Edit Nest**, and click **Update Nest**.
+To change the fill later, click its **Nest ×N** row at the top of the **Objects** tab, change
+the settings, and click **Update Nest**.
 
 **Related:** [Nesting for a usable offcut](../explanation/nesting.md) ·
 [User guide: Fill stock with copies](../../docs/09-nesting.md#fill-stock-with-copies)

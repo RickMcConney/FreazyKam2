@@ -23,7 +23,7 @@ Getting this wrong is the classic beginner's mistake: a part cut *centerline* in
 *outside* comes out one tool radius undersized all round, and the error is invisible on
 the canvas.
 
-![The Edit Profile form beside a hexagon cut Outside with a 1/8 inch end mill: the orange toolpath runs one tool radius outside the white outline, 12 mm deep in 2 mm step-downs](images/05-profile.png)
+![The Profile form beside a hexagon cut Outside with a 1/8 inch end mill: the orange toolpath runs one tool radius outside the white outline, 12 mm deep in 2 mm step-downs](images/05-profile.png)
 
 *An outside profile. The toolpath (orange) runs a tool radius outside the line, so the
 part comes out the size it was drawn.*
@@ -69,8 +69,9 @@ cuts a shape you never drew, with a toolpath that looks perfectly reasonable on 
 Tabs are small bridges of uncut material that stop a part coming loose on the final pass
 and being thrown by the cutter.
 
-**Tabs** is a Path Tool, not an operation. It attaches to the **path**, gets its own chip
-in the Objects strip, and any profile cut on that path honours it.
+**Tabs** is under **Hold-down** in the tool list's **CAM** half. It is not an operation: tabs
+attach to the **path**, the path's row on the Objects tab shows how many it has, and any
+profile cut on that path honours them.
 
 | Field | Meaning |
 |---|---|
@@ -96,9 +97,8 @@ with a chisel. Two to three millimetres suits most wood.
 
 Select every part first — drag a box over a sheet — and the form tabs them all with one
 click: **Apply Tabs to N Paths**. Each gets the same count, length and height, replacing any
-tabs it had. It is **one undo step and one chip** (*Tabs on N paths*); click the chip to
-select those parts again and change the settings, or delete it to take every one of those
-tabs off. With several paths selected the form lists them, with how many tabs each has, and
+tabs it had. It is **one undo step**. To change the settings or take the tabs off, select
+those parts again and open **Tabs**. With several paths selected the form lists them, with how many tabs each has, and
 **Clear Tabs on N Paths** takes them all off together.
 
 ### Holding strips: a tight nest
@@ -108,8 +108,9 @@ and between closely packed parts that is waste the neighbouring cuts have alread
 so the part and the waste holding it come free together. What actually keeps a part down
 is a chain of uncut material all the way out to the edge of the sheet.
 
-**Holding strips** are that chain. With several parts selected the Tabs form offers two ways
-to hold them — choose **Joined by strips** instead of **Tabs on each path**. Each strip is a
+**Holding strips** are that chain. Select the parts and click **Holding Strips**, beside Tabs.
+(The two are one form: **Hold with** switches between **Joined by strips** and **Tabs on each
+path**.) Each strip is a
 short join laid square across the gap between two neighbouring parts, or between a part and
 the edge of the sheet, and every cut through the stock lifts over it there. Together they make
 a network: every part hangs on the sheet's edge through its neighbours, so nothing comes loose
@@ -122,8 +123,8 @@ however the waste between them is cut up.
 | **Height** | How much material is left under the cutter, as for a tab |
 
 Press **Place Strips**. They are drawn on the canvas as amber bands so you can check them
-before cutting, get one chip in the Objects strip (*Strips ×N*), and are one undo step.
-**Re-place Strips** replaces the whole set; **Remove Strips**, or deleting the chip, takes
+before cutting, get one row at the top of the Objects tab, and are one undo step.
+**Re-place Strips** replaces the whole set; **Remove Strips**, or deleting the row, takes
 them off. They are saved with the project.
 
 How they are placed:
@@ -254,10 +255,10 @@ along the path instead of ploughing straight down it. The full width still gets 
 the tool is only ever engaged over a small arc. Use it in hard material, on a light
 machine, or wherever a full-width slot would be too much.
 
-![The New Trochoidal form beside a hexagon cut Outside with a 1/4 inch end mill: a band of small orange loops runs round the outside of the outline](images/05-trochoidal-form.png)
+![The Trochoidal form beside a hexagon cut Outside with a 1/4 inch end mill: a band of small orange loops runs round the outside of the outline](images/05-trochoidal-form.png)
 
-*Trochoidal round the outside of a part. The line under Amplitude and Step / Loop
-says how wide the loops cut and how far each one moves on.*
+*Trochoidal round the outside of a part. Open the tool's settings for Amplitude and
+Step / Loop; the line under them says how wide the loops cut and how far each one moves on.*
 
 <!-- FULL APP · 1600 px wide. -->
 
@@ -305,10 +306,9 @@ Cuts a hole with an **end mill** by spiralling down it, rather than plunging. Ta
 diameter from a circular path, which means it can make a hole no drill in your library
 matches — and it clears chips as it goes.
 
-![The New Drill form in Helical mode beside three 40 mm circles, each filled with a green spiral toolpath; the form lists each hole's diameter and its toolpath diameter](images/05-drill-helical.png)
+![The Drill form in Helical mode beside three 40 mm circles, each filled with a green spiral toolpath](images/05-drill-helical.png)
 
-*Three 40 mm holes, Helical, with a 1/8″ end mill. Each path in the list shows the hole's
-size and the size of the circle the tool's centre follows.*
+*Three 40 mm holes, Helical, with a 1/8″ end mill.*
 
 <!-- FULL APP · 1600 px wide. -->
 
@@ -329,7 +329,7 @@ workpiece rather than a path you select.
 Use a large flat cutter, take a light cut, and remember the result is only as flat as
 your machine is trammed.
 
-![The New Surface form — 1/4 inch end mill, 60% stepover, 45°, 0.2 mm deep — with diagonal facing passes filling the whole 600 × 280 mm stock](images/05-surface.png)
+![The Surface form — 1/4 inch end mill, 60% stepover, 45°, 0.2 mm deep — with diagonal facing passes filling the whole 600 × 280 mm stock](images/05-surface.png)
 
 *A 0.2 mm skim over the whole stock. The box at the top of the form says what it covers;
 there is nothing to select.*

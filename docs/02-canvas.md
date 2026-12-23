@@ -5,7 +5,7 @@ chapter is about the rest: getting around a drawing, selecting exactly what you 
 moving and sizing things precisely, drawing freehand, and reshaping a path point by
 point.
 
-Everything here happens in the **2D View**, and nothing here cuts anything — this is the
+Everything here happens in the **Design** step, and nothing here cuts anything — this is the
 drawing half of the app. Cutting is chapter 4 onward.
 
 ---
@@ -17,12 +17,13 @@ drawing half of the app. Cutting is chapter 4 onward.
 | Zoom | Scroll wheel or trackpad pinch, centred on the cursor |
 | Pan | Two-finger swipe on a trackpad, middle-mouse drag, or hold **Space** and drag |
 | Snap to grid | **G** toggles it — **Snap** in the bar over the canvas shows when it's on |
-| Units | The **mm / in** toggle in the toolbar |
+| Units | The **mm / in** toggle in the top bar |
 
-The grid spacing is shown bottom-right, and the status bar along the bottom always
-reports the current mode, the stock, and the machine rigidity — so if a click isn't doing
-what you expect, look there first. `Mode: Select` means clicks select; `Mode: Circle`
-means the next click places a circle.
+The zoom buttons are at the bottom right of the canvas, and the grid spacing is in the bar at
+its top left. The status bar along the bottom always reports the current mode, the stock, and
+the machine rigidity — so if a click isn't doing what you expect, look at its left end first.
+**Select** means clicks select; **Circle** means the next click places a circle. A drawing
+tool also says what a click does in a hint at the top of the canvas.
 
 The **mm / in** toggle changes only what you see and type. Millimetres are what the
 project actually stores, so switching units never moves anything, never introduces
@@ -43,6 +44,7 @@ one of two genuinely different questions and **the direction you drag chooses wh
 | **Alt-click** | The single path *inside* a group, ignoring the group |
 | Drag right → | Everything the box **touches** (dashed outline) |
 | Drag ← left | Only what lies **wholly inside** it (solid outline) |
+| **Select all on sheet** in the tool list, or **Ctrl+A** | Everything on the sheet you are on |
 | Click empty canvas | Deselects |
 | **Escape** | Deselects, or cancels whatever tool is armed |
 
@@ -65,24 +67,26 @@ An enclosing box treats a group as one object: a group half inside the box is no
 selected at all, rather than coming back as the handful of its parts that happened to
 fall inside.
 
-### The Paths list
+### The Objects tab
 
-The sidebar's **Paths** tab lists everything in the project by name, which is the reliable
-way to grab something small, something buried under something else, or one path inside a
-group.
+The **Objects** tab of the right panel lists everything in the project by name, which is the
+reliable way to grab something small, something buried under something else, or one path
+inside a group. **Shift-click** selects the rows between two; **Ctrl/⌘-click** adds a row or
+takes it away; **double-click** a name to rename it. A group, an import, or what one Pattern
+or Duplicate made is a folder: click it for all of it, or its arrow to see what is inside.
 
-![The Paths tab: the path list at the top, the Properties panel for the selected circle below it](images/02-paths-panel.png)
+![The Objects tab: the list at the top, the Properties of the selected circle below it](images/02-paths-panel.png)
 
-*Selecting a path in the list selects it on the canvas, and its properties appear
+*Selecting a row in the list selects it on the canvas, and its properties appear
 underneath.*
 
-<!-- FULL APP · 1600 px wide. Paths tab, one of two circles selected. -->
+<!-- FULL APP · 1600 px wide. Objects tab, one of two circles selected. -->
 
 ---
 
 ## The Properties panel
 
-Select something and the Properties panel appears under the paths list, in two sections
+Select something and its Properties appear at the foot of the right panel, under the lists, in two sections
 that answer two different questions:
 
 - **Shape** — *what this thing is.* A circle's radius, a gear's module and tooth count, a
@@ -95,12 +99,18 @@ that answer two different questions:
 A path that came from an SVG or the pen tool has no Shape section — there are no
 parameters to recover, only geometry — so it shows Transform alone.
 
+If a toolpath cuts what you selected, a **Cut by** line at the top names it, and **Held by**
+says what keeps the part in place. Click either to open its form.
+
 Below them:
 
 - **Mirror X** / **Mirror Y** flip the selection about its own centre.
 - **Resize from centre** decides whether dragging a corner handle grows the object
   outward from its middle or from the opposite corner. It rides with the object, so you
   can change your mind later.
+- **Made by …** names the tool that made the path, such as Offset or Boolean, with **Edit** to
+  reopen it on the settings it was made with. Treated corners have a line of their own, with
+  **Edit** and **Remove**.
 
 ---
 
@@ -114,15 +124,15 @@ Select something and handles appear around it.
 | Corner handle | Scale — about the centre or the opposite corner, per **Resize from centre** |
 | Edge handle | Scale in one axis only |
 | The handle above the box | Rotate |
-| **Alt** + corner handle | Skew (shear) instead of scale |
+| **Shift** + corner handle | Scale evenly, keeping the proportions |
+| **Shift** + edge handle | Skew (shear) instead of scale |
 
 For anything that needs to be exact, type it into the Transform fields rather than
 dragging. Dragging is for arranging; the fields are for dimensions.
 
-> **Rotating or non-uniformly scaling a generated shape gives up its parameters.** A
-> circle stretched into an oval can no longer be described by a radius, so its Shape
-> section goes away and it becomes an ordinary path. Moving it, or scaling it evenly,
-> keeps the parameters intact. If you want an ellipse, draw an ellipse.
+> **A generated shape keeps its settings however you turn, stretch or mirror it.** Change a
+> number in its Shape section afterwards and the new shape comes back at the same angle and
+> in the same place.
 
 **Gear, Escapement, Pendulum and Track refuse drag-scaling entirely** — they don't even
 draw resize handles. Their size comes from module and tooth count, from the beat, or from
@@ -132,9 +142,9 @@ the piece they must connect to. Change those numbers in the Shape section instea
 
 ## Groups
 
-Select several paths and press **Ctrl+G** (or **Group** in the Properties panel) to tie
+Select several paths and press **Ctrl+G** (or **Group** in the Properties) to tie
 them together. After that, clicking any member selects the whole group, and they move,
-scale, rotate and delete as one thing. The Objects strip shows them as a single chip.
+scale, rotate and delete as one thing. The **Objects** tab shows them as one folder.
 
 - **Ctrl+Shift+G** ungroups.
 - **Alt-click** reaches a single path inside a group without ungrouping.
@@ -152,7 +162,8 @@ the plate is resized — or turned.
 
 ### Making one
 
-1. Press **C**, or **Constrain** in the Constraints section of the Properties panel.
+1. Press **C**, or click **Constrain** in the tool list or in the Constraints section of the
+   Properties.
 2. Move over a part and its attachment points appear: a **square** at each corner, a
    **bar** at the middle of each edge, a **ring** at the centre, a **crosshair** at the
    centre of a round feature. The one a click would take turns amber.
@@ -171,27 +182,27 @@ dial an offset in by eye and then type the round number into the row.
 The tool stays on, so a row of holes is two clicks each. **Escape** drops a half-made
 constraint; **Escape** again — or **Finished** — leaves the tool.
 
-![Four holes constrained 20 mm in from the corners of a plate, with the dimensions drawn on the canvas and one row each in the Constraints panel](images/02-constraints.png)
+![Four holes constrained 20 mm in from the corners of a plate, with the dimensions drawn on the canvas and one row each in the Constrain panel on the left](images/02-constraints.png)
 
 *Four holes held 20 mm in from the corners of a plate. Each dimension draws as an L — the
 X leg and the Y leg, each labelled beside its own leg — and each constraint is one line in
 the panel. Resize the plate and the holes stay 20 in from the corners; the whole chain is
-one chip in the Objects strip.*
+one **Constraints** row on the Objects tab.*
 
 <!-- FULL APP · 1600 px wide. Constrain tool active, four X/Y constraints on the plate. -->
 
 ### The row
 
-One line per constraint, in the Constraints section:
+One line per constraint, in the Constrain panel:
 
 | | |
 |---|---|
 | **X** and **Y**, or **Dist** and **∠** | The numbers being held. Type one and the second part moves. |
 | the label itself | Click it to stop holding that number. The part is then free in that respect, and the greyed figure beside it goes on reporting what the parts currently stand at. Click again to hold it there. |
 | **↻** | Hold the **angle between** the two parts as well, so the second turns when the first does. On by default. |
-| **✕** | Delete the constraint. The parts stay where they are. |
+| the bin | Delete the constraint. The parts stay where they are. |
 
-**X / Y** or **Dist / ∠** is set by the toggle beside the Constrain button and applies to
+**X / Y** or **Dist / ∠** is set by the toggle above the rows and applies to
 the next constraint you make. The toggle and the constraint rows appear only while the
 Constrain tool is on; the rest of the time the section shows the Constrain button and a
 one-line count of what holds the selected part (red if one of them is not being kept). X and Y is how a hole in the corner of a plate is
@@ -211,7 +222,7 @@ and every copy is rebuilt to match, in the same step — one undo puts them all 
 Moving the original on its own leaves the copies where they are. A pattern made from
 another pattern follows it too. Pattern a part together with the bolt circle held to it, and
 the constraint between them still works: change its numbers and the bolt circle moves on the
-original part, and every copy of the pair follows. When a pattern is selected (from its chip), its original is
+original part, and every copy of the pair follows. When a pattern is selected (from its folder on the Objects tab), its original is
 drawn in **green** on the canvas, so you can tell which one it is. If you have deleted one
 of the copies, the pattern is not rebuilt automatically; reopen it and apply.
 
@@ -285,16 +296,16 @@ part *and* pinned to the stock in the same direction.
 
 ## The pen tool
 
-**Pen** in the Draw menu places points; the tool decides what curve runs through them.
+**Pen**, under **Draw** in the tool list, places points; the tool decides what curve runs through them.
 
 - **Click** places a point.
-- **Click-drag** in Bezier mode pulls out curve handles.
+- **Click-drag** in Bézier mode pulls out curve handles.
 - **Shift-click** makes the incoming segment straight, whatever mode you're in.
 - **Click near the first point** closes the path.
 - **Escape** finishes it open — two points minimum.
 - **Ctrl+Z** takes back the last point placed, without leaving the tool.
 
-Five curve modes sit under the tool, and they change what the *same set of points* means:
+Five curve modes are in the tool's settings, on the left, and they change what the *same set of points* means:
 
 | Mode | Gives you |
 |---|---|
@@ -304,12 +315,12 @@ Five curve modes sit under the tool, and they change what the *same set of point
 | **Spline** | A smoother cubic spline through every point |
 | **Arcs** | Fitted circular arcs — the one to use when the shape genuinely is arcs |
 
-Except in Bezier mode you don't drag handles at all; you place points and the curve
+Except in Bézier mode you don't drag handles at all; you place points and the curve
 follows. Change mode after the fact and the same points give a different path.
 
-![The Pen tool in Bezier mode: three points placed on the stock, and a dashed line from the last one to the cursor with its length, 98.49 mm](images/02-pen-tool.png)
+![The Pen tool in Bézier mode: three points placed on the stock, and a dashed line from the last one to the cursor with its length, 89.44 mm](images/02-pen-tool.png)
 
-*Drawing with the pen. The curve types sit under the tool in the sidebar, and the dashed
+*Drawing with the pen. The curve types are in the panel on the left, and the dashed
 line to the cursor shows how long the next segment will be.*
 
 <!-- FULL APP · 1600 px wide. -->
@@ -319,7 +330,7 @@ line to the cursor shows how long the next segment will be.*
 ## Point editing
 
 **Double-click any path** to edit it point by point. This works on anything — a pen path,
-an imported SVG, a shape whose parameters you've given up.
+an imported SVG, a shape you drew.
 
 | Action | Does |
 |---|---|
@@ -332,10 +343,10 @@ an imported SVG, a shape whose parameters you've given up.
 
 ![A heart in point-edit mode: anchor points on the outline, handle lines and grey handle dots, the first point drawn in white](images/02-point-edit.png)
 
-*Anchors sit on the path; the grey dots on stalks are the Bezier handles that set the
+*Anchors sit on the path; the grey dots on stalks are the Bézier handles that set the
 curve into and out of each one. The first point is drawn in white, so you can always tell
-where the path starts — which matters when you care where a cut begins. The banner names
-the gestures, and the status bar reads `Mode: Edit Points` until you finish.*
+where the path starts — which matters when you care where a cut begins. The hint above it names
+the gestures, and the status bar reads **Edit Points** until you finish.*
 
 <!-- CROP · canvas plus the hint banner, from a 2× capture, downscaled to 525 px wide to match the dragbox pair above. -->
 
@@ -345,12 +356,13 @@ it, and leave without having disturbed the rest of the project.
 
 ---
 
-## Reshaping with Path Tools
+## Reshaping with Modify
 
-The **Path Tools** row, in the CAM Operations panel, makes new geometry from existing
-geometry rather than cutting anything. All of them are re-editable afterwards from their chip
-in the Objects strip — the chip holds the parameters, so you can change your mind rather
-than undoing and redoing.
+The **Modify** group, in the tool list's **Draw** half, makes new geometry from existing
+geometry rather than cutting anything. The same tools are under **Modify** in the bar at the
+bottom of the canvas when something is selected, and on **E**. Most are re-editable
+afterwards: select the result, and **Made by … Edit** in its Properties reopens the form on
+the settings it was made with, so you can change your mind rather than undoing and redoing.
 
 | Tool | Does | Needs |
 |---|---|---|
@@ -358,8 +370,9 @@ than undoing and redoing.
 | **Weld** | Joins the ends of open paths into closed shapes, which replace them. Not re-editable: undo to change it | One or more open paths |
 | **Offset** | Grows or shrinks a path by a distance, with round, miter or square corners | One or more paths |
 | **Pattern** | Linear grid or circular array | One path or group |
-| **Tabs** | Holding tabs on a profile cut — covered in [chapter 5](05-pockets.md#holding-tabs) | An existing profile operation |
+| **Nest** | Packs parts onto the stock — [chapter 9](09-nesting.md) | One or more closed shapes |
 | **Corners** | Applies a corner treatment to the corners you pick | One path |
+| **Along Path** | Lays text along a path | A text and a path |
 | **Duplicate** | Stamps copies of the selection wherever you click (Ctrl/⌘+D) | One or more paths |
 | **Trace** | Turns a picture into paths — its own section, [below](#tracing-a-picture) | An imported image |
 
@@ -370,18 +383,18 @@ they overlap) or **Subtract** (cut the rest away from the first).
 
 Selection order decides the result for Subtract, and it's *pick* order, not stacking
 order: the path you clicked first is kept, the others are cut away from it. The form's
-chips are labelled to match — **primary (kept)** for the first pick, **tool (cut away)**
+path list is labelled to match — **primary (kept)** for the first pick, **tool (cut away)**
 for the rest — so you can see which way a subtract will go before applying it.
 
 The result is a new path; the sources aren't deleted, only hidden, so nothing is lost if
-you undo. Click the result's chip to reopen **Edit Boolean**, where you can swap the
-operation — union to subtract, say — without re-picking the sources.
+you undo. Select the result and click **Edit** beside **Made by Boolean** in its Properties to
+swap the operation — union to subtract, say — without re-picking the sources.
 
-![The union of a rectangle and a circle: one outline, selected, with Rectangle, Circle and Boolean chips in the Objects strip](images/02-boolean.png)
+![The union of a rectangle and a circle: one outline, selected, its Properties reading Made by Boolean with an Edit button](images/02-boolean.png)
 
 *A rectangle and a circle after **Union**: one outline, selected. The two sources are
-hidden rather than deleted — their chips are still in the strip beside the Boolean's,
-and clicking the Boolean chip reopens the form to change the operation.*
+hidden rather than deleted: they are still listed on the Objects tab, and **Edit** beside
+**Made by Boolean** reopens the form to change the operation.*
 
 <!-- FULL APP · 1600 px wide. -->
 
@@ -390,8 +403,8 @@ and clicking the Boolean chip reopens the form to change the operation.*
 Select one or more paths and set a **distance** in mm — positive grows the path (outset),
 negative shrinks it (inset) — and a **corner style**: **miter** (sharp corners, the
 default), **round**, or **square**. Offsetting several paths at once applies the same
-distance and style to each, producing one result per source, all editable together from
-one chip.
+distance and style to each, producing one result per source, all editable
+together.
 
 Miter is tuned to keep genuinely sharp points sharp — a star or a gear tooth doesn't get
 its tips squared off the way a naive miter limit would — while still capping anything
@@ -440,10 +453,11 @@ selection follow the mouse, held by their centre, and each click places one. Kee
 clicking to place as many as you need. Press **Esc**, **Ctrl/⌘+D** again, or pick
 another tool to finish.
 
-![The Draw tab with Duplicate at the end of the Path Tools row, and a 12-sided polygon with rounded notches on the canvas](images/02-duplicate-button.png)
+![The tool list with Duplicate at the end of the Modify group, and a hexagon with notched corners selected on the canvas](images/02-duplicate-button.png)
 
-*Duplicate is the last button in the **Path Tools** row. With nothing selected the form asks
-for a selection; with one, it starts placing copies straight away.*
+*Duplicate is the last tool under **Modify**, and in the bar at the bottom of the canvas.
+With nothing selected the form asks for a selection; with one, it starts placing copies
+straight away.*
 
 <!-- FULL APP · 1600 px wide. -->
 
@@ -452,10 +466,10 @@ line with other parts, equal spacing, then the grid. It snaps to the original to
 butting a copy against the part it came from is one click. That's how a row of
 hexagons tiles edge to edge without any measuring.
 
-![Duplicating a polygon: the original selected on the left, a dashed blue copy following the mouse to its right, lined up with it along a dotted guide, and the Duplicate form open in the sidebar](images/02-duplicate.png)
+![Duplicating a polygon: the original selected on the left, a dashed blue copy following the mouse to its right, lined up with it along a dotted guide, and the Duplicate form open on the left](images/02-duplicate.png)
 
 *Placing a copy. The dashed copy follows the mouse; the dotted line shows it has snapped
-into line with the original's bottom edge. Click to place it, Esc to finish.*
+into line with the original. Click to place it, Esc to finish.*
 
 **Copies stay linked to the original.** Change the original's shape in any way — its
 diameter, a resize, a gear's teeth, rounded corners, a boolean re-run, a point edit — and
@@ -464,8 +478,7 @@ and mirrored if you mirrored it. Moving or rotating the original moves no copy. 
 copy and the original it follows is outlined in **green**; select an original and the copies
 a change will reach are outlined **dashed**. Properties says the same: a copy shows
 **Linked to …** (click the name to select the original) with an **Unlink** button, and an
-original shows **N linked copies** with **Select**. In the Objects strip a linked copy's chip
-shows a **link** icon instead of its shape's; it gets its own icon back when it is unlinked. Changing the
+original shows **N linked copies** with **Select**. Changing the
 copy's own shape also unlinks it, so it keeps your edit. Copies made with Copy/Paste are never
 linked.
 
@@ -477,9 +490,8 @@ union to subtract, and a group's copy is a group of its own. Holding tabs come w
 path, and a constraint comes along when both of its parts were copied. A copy keeps its
 original's name.
 
-Every click is one undo step. In the Objects strip, a click that copied one thing gives
-it its own chip, a Circle or a Boolean like the original. A click that copied several
-things is one **Copy ×N** chip.
+Every click is one undo step. On the Objects tab, a click that copied one thing adds a row
+like the original's; a click that copied several things adds a folder of them.
 
 ### Corners
 
@@ -495,9 +507,8 @@ must be relieved.
 
 ![The same hexagon five times: Outer Round, Inner Round, Chamfer and Dogbone, and one left sharp, with the Corners form open on Dogbone](images/02-corners.png)
 
-*One hexagon, each treatment: **Outer Round** (top left), **Inner Round** (top right),
-**Chamfer** (bottom left) and **Dogbone** at a 5 mm tool radius (bottom right), with the
-untreated original in the middle. Each was applied with no corners picked, so every
+*One hexagon, each treatment, left to right: **Outer Round**, **Inner Round**, the untreated
+original, **Chamfer**, and **Dogbone** at a 5 mm tool radius. Each was applied with no corners picked, so every
 sharp corner on the path was treated.*
 
 <!-- FULL APP · 1600 px wide. -->
@@ -506,13 +517,13 @@ sharp corner on the path was treated.*
 ## Tracing a picture
 
 **Trace** turns an imported PNG or JPEG into paths you can cut — a logo, a piece of clip
-art, a cartoon. Import the picture (**Import File** on the toolbar), select it, and press
-**Trace Image** in the Properties panel, or open **Path Tools → Trace**.
+art, a cartoon. Import the picture (**File → Import file…**), select it, and click
+**Trace** under **Modify** in the tool list.
 
-![The Trace Image form open beside an imported cartoon hippo on the stock, before tracing](images/02-trace-form.png)
+![The Trace form open beside an imported cartoon hippo on the stock, before tracing](images/02-trace-form.png)
 
 *The form, opened on an imported picture. Nothing has been traced yet — the picture is
-still the only thing on the canvas, and the hippo chip is the only one in the strip.*
+still the only thing on the canvas, and the only row under Objects.*
 
 <!-- FULL APP · 1600 px wide. -->
 
@@ -538,7 +549,7 @@ trace stays as it was.
 After the first trace the picture is hidden so the paths can be seen. **Show Image**,
 under the button, puts it back to compare against.
 
-![The Edit Trace form beside the traced hippo: Dark Areas, Outlines, 2 tones, threshold 112 from the histogram, Smoothing 85, Ignore Specks Under 2.03 mm, Thicken Lines +1 mm, with the black-and-white preview below and the traced outlines on the stock](images/02-trace-outlines.png)
+![The Trace form beside the traced hippo: Dark Areas, Outlines, 2 tones, the threshold over the picture's histogram, Thicken Lines +1 mm, with the black-and-white preview below and the traced outlines on the stock](images/02-trace-outlines.png)
 
 *The hippo traced as outlines, lines thickened 1 mm. The threshold slider sits over the
 picture's histogram, and **Auto** set it at 112. The preview under the settings shows the
@@ -571,12 +582,12 @@ and wriggles; **[Photo V-Carve](06-vcarve-inlay.md#photo-v-carve)** is the tool 
 
 With **Tones** at 3 or 4 the cuts are chosen from the picture, and the form says where
 they fell. Each tone becomes its own layer — **Tone 1**, **Tone 2** … — drawn in its own
-colour. With the whole trace selected, the **Select Only** bar at the top of the CAM panel
+colour. With the whole trace selected, the **Select Only** bar at the top of a toolpath's form
 shows a button for each tone; click one to narrow the selection to that tone.
 
 ![A three-tone trace of the cartoon hippo with lines thickened 3.3 mm: blue Tone 1 bands for the black lines, red Tone 2 outlines round the grey shading, and the black, grey and white preview in the form](images/02-trace-tones.png)
 
-*Three tones, Smoothing 65, Thicken Lines +3.3 mm. Blue is Tone 1 — the black lines,
+*Three tones, Thicken Lines +3.3 mm. Blue is Tone 1 — the black lines,
 thickened into bands. Red is Tone 2 — the grey shading. The preview in the form draws
 the same trace in black, grey and white.*
 
@@ -616,9 +627,9 @@ stroke inside the eye. For a picture with large solid areas, use Outlines.
 
 <!-- FULL APP · 1600 px wide. -->
 
-![The 3D View simulation of the carved hippo in maple](images/02-trace-3d.png)
+![The carved hippo in maple, in the Simulate step's 3D view](images/02-trace-3d.png)
 
-*The same job in the 3D View.*
+*The same job, simulated.*
 
 <!-- FULL APP · 1600 px wide. -->
 

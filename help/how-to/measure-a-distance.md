@@ -2,7 +2,7 @@
 
 Measure between any two points on the canvas.
 
-1. Click the **ruler** in the toolbar, or press **M**.
+1. Click **Measure** in the tool list, or press **M**.
 2. Click the first point.
 3. Click the second point.
 

@@ -15,6 +15,6 @@ The originals are hidden, not deleted.
 
 ## Change it later
 
-Click the result's chip in the Objects strip to change the settings later. You can switch union to subtract, say, without picking the shapes again.
+Select the result and click **Edit** beside **Made by Boolean** in its Properties to change the settings later. You can switch union to subtract, say, without picking the shapes again.
 
 **Related:** [Grow or shrink a shape](offset-a-shape.md) · [Round, chamfer or dogbone corners](round-corners.md)

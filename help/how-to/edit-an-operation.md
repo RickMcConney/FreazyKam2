@@ -2,11 +2,12 @@
 
 No need to start over if you missed a hole.
 
-1. Click the operation's row in the **Program**, on the right (or its chip), to open its form.
+1. Click the operation's row on the **Program** tab, on the right, to open its form. (Its tag
+   on a row of the **Objects** tab opens it too.)
 2. **Shift**-click paths on the canvas to add or remove them.
-3. Check the chips at the bottom of the form. Added ones are marked; removed ones are struck
+3. Check the path list at the bottom of the form. Added ones are marked; removed ones are struck
    through.
-4. Click **Regenerate**.
+4. Click **Regenerate Toolpath**.
 
 A shape added inside a pocket becomes an island of that pocket.
 

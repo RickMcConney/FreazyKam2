@@ -39,7 +39,7 @@ export const HELP_TOPICS = {
   // ── Sidebar ────────────────────────────────────────────────────────────────
   'draw-tab': 'help/reference/screen.md#tool-list',
   'paths-tab': 'help/reference/screen.md#program',
-  'paths-list': 'docs/02-canvas.md#the-paths-list',
+  'paths-list': 'docs/02-canvas.md#the-objects-tab',
   'toolpaths-list': 'help/how-to/change-the-cut-order.md',
   'setup': 'help/how-to/set-up-your-stock.md',
   'job': 'help/how-to/set-up-the-job.md',

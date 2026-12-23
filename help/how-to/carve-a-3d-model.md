@@ -1,11 +1,10 @@
 # Carve a 3D model (STL)
 
-1. Click **Import File** and pick the `.stl`.
-2. A rectangle appears. Move and resize it to place the carve.
+1. Click **File → Import file…** and pick the `.stl`.
+2. The model appears as a shaded relief with its box round it. Move and resize it to place the carve.
    **Resize evenly** (corner handle) or the depth will be distorted.
-3. Check the model in **3D View**.
-4. Under **CAM Operations**, click **3D Profile**.
-5. Set:
+3. In the tool list, click **CAM**, then **3D Profile**.
+4. Set:
 
    | Field | Value |
    |---|---|
@@ -18,8 +17,8 @@
 
    Click the list of values under a tool to change its settings.
 
-6. Click **Generate Toolpath**.
-7. Simulate in **3D View** before cutting.
+5. Click **Generate Toolpath**.
+6. Click **Simulate** and watch it in **3D** before cutting.
 
 ![Finishing passes at 45° and roughing passes at 135° crossing on a rosette](../../docs/images/07-3d-rasters.png)
 

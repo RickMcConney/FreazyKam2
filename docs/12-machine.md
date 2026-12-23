@@ -1,20 +1,19 @@
 # 12. Running the machine
 
-The **Machine** tab drives a FluidNC controller directly from FreazyKam, over your WiFi:
+The **Machine** step drives a FluidNC controller directly from FreazyKam, over your WiFi:
 see where the machine is, home it, zero it, jog it, send the job to its SD card, run it,
 and stop it. Nothing to install on your computer — it all happens in the browser.
 
-![The Machine tab just after connecting, with the map turned 90° for someone sitting beside the machine: the Connection section folded to one line reading the address, Idle and the WiFi signal; the sample job loaded in the sidebar, its job box saying Zero X, Y, Z before running, with the overrides and macros under it; position, jog arrows labelled X−, Y−, Y+ and X+ to match the turned map, and Home & Zero with Home, Zero, Probe, Motors and Go in the left column; the Z bar beside the go-to map with the sample job's safe height and deepest cut, the grey PROBE light above the big red STOP in the panel's corner; and the console](images/12-machine.png)
+![The Machine step just after connecting: on the left the controller reading Idle with its Wi-Fi signal, the machine profile, the Job card with sample.nc loaded and its checklist waiting for X, Y and Z to be zeroed, and the SD card; in the middle a card for each axis with its Zero button, the bed with the job drawn on the stock and the Z bar beside it, and the feed, spindle and rapid overrides; on the right the jog pad, the red STOP with Resume beside it, and the console](images/12-machine.png)
 
 | Where | What |
 |---|---|
-| **Sidebar** | The controller's SD card, the **Current design** entry, the job box (Run, Pause, Cancel, Stop), and under it the feed and speed overrides and macros |
-| **Left column** | Connection, position, jog, **Home & Zero** |
-| **Go to** | The big red **STOP**, in its bottom-left corner, with the **probe light** above it, and a map of the stock — click it to send the tool there — with the **Z bar** beside it showing the tool's height against the stock |
-| **Console** | Everything the controller says, and a box to type commands into |
+| **Left** | The controller and its connection, the **Machine profile**, the **Job** card with its checklist and **Start job**, the **SD card** with the **Current design**, and your macros |
+| **Middle** | A card for each axis with its position and **Zero** button; the **Bed**, a map of the stock — click it to send the tool there — with the **Z bar** beside it showing the tool's height against the stock, and the **probe light** in its corner; and the feed, spindle and rapid overrides |
+| **Right** | The jog pad, with homing, zeroing, probing and the motors under it; the big red **STOP**, with **Resume** beside it |
+| **Console** | Under them: everything the controller says, and a box to type commands into |
 
-While the Machine tab is open the sidebar shows the SD card instead of the drawing
-tools; switch back to **2D View** to keep designing.
+Click **Design** at the top of the window to go back to drawing. The connection stays up.
 
 ---
 
@@ -35,8 +34,8 @@ The file's name depends on your FluidNC version. The WebUI's **About** box shows
 
 | FluidNC | Save the relay as | How to get it |
 |---|---|---|
-| **v4.0 and later** | **`freazyKam.html`** | On the **Machine** tab, while not connected, the Connection section shows **Download freazyKam.html**. Click it |
-| **v3** | **`404.htm`** | Open **How to install** at the top right of the Connection section and use its **download it as 404.htm** link |
+| **v4.0 and later** | **`freazyKam.html`** | In the **Machine** step, while not connected, the card at the top left shows a **freazyKam.html** link. Click it |
+| **v3** | **`404.htm`** | Click **How to install** beside that link and use its **download it as 404.htm** link |
 
 **How to install** also walks through these steps. Keep the name exactly as it downloads:
 not `freazykam.html`, `404.html` or `relay.html`.
@@ -96,7 +95,7 @@ and delete the old `404.htm` to skip the extra step.
 
 ## Connecting
 
-1. Type the controller's address into the Connection section — `fluidnc.local`, or its
+1. Type the controller's address into the card at the top left — `fluidnc.local`, or its
    IP address if `.local` names don't work on your network. Just the address: leave off
    `/flash/freazyKam.html` — FreazyKam adds that itself, and tries the older `/freazykam`
    if that fails. (That longer address is only for checking
@@ -106,16 +105,16 @@ and delete the old `404.htm` to skip the extra step.
    browser blocks it, allow pop-ups for FreazyKam and press Connect again.
 3. Leave that window open — it can sit behind FreazyKam. Closing it disconnects.
 
-![Connecting: the FreazyKam link window open over the middle of FreazyKam, reading Idle with its Shrink button; behind it the Connection section folded to one line with the address, Idle and the WiFi signal; the sample job still loaded in the sidebar, its job box saying Zero X, Y, Z before running, with the overrides and macros under it; Home & Zero under the jog pad with nothing ticked, since a reconnect drops the zeros; on the go-to map the grey PROBE light above STOP, and the hint Zero X and Y on the stock to click-to-go; and the console showing the disconnect and the controller confirming its 200 ms status reports](images/12-connecting.png)
+![The FreazyKam link window, reading Idle, with its Shrink button](images/12-connecting.png)
 
 The relay window's title shows the machine state (*Idle*, *Run*…), so you can read it
 even when the window is shrunk into a corner.
 
-Once connected, the Connection section shows:
+Once connected, the card shows:
 
 - **The machine state** — *Idle*, *Run*, *Jog*, *Hold*, *Home*, *Alarm*. An **Unlock**
-  button appears beside it in Alarm.
-- **The firmware** the controller reports.
+  button appears in Alarm.
+- **The controller's name and firmware**, as it reports them.
 - **The WiFi signal** at the controller, as FluidNC reports it. Hover for the network,
   channel and signal in dBm.
 
@@ -125,8 +124,8 @@ Once connected, the Connection section shows:
 | 45–59% | Amber | Usable, but the connection may drop |
 | Below 45% | Red | Expect trouble |
 
-The **Machine** tab shows a green dot while connected, so you can see the link is up from
-any other tab.
+**Machine** at the top of the window shows a green dot while connected, so you can see the
+link is up from any other step.
 
 **If the link drops,** FreazyKam reconnects by itself — up to four tries, two seconds
 apart — and the console says how long the connection had been up. The loaded job and
@@ -135,23 +134,19 @@ itself exactly where it was when the link dropped; if it moved (other than a job
 on) or restarted, the ✓ marks clear and the console says so. See
 [When the link misbehaves](#when-the-link-misbehaves) if it happens often.
 
----
+**Disconnect** is on the same card.
 
-Once connected, the **Connection** section folds down to a single line — the address, the
-machine state and the WiFi signal — so the jog pad and Home & Zero fit without scrolling. A
-second line appears only when there's something to act on: **Unlock** in Alarm, or a
-connection message. Click the header to open it for **Disconnect** (hovering it shows the
-firmware). It opens again by itself if the connection is lost.
+---
 
 ## STOP
 
-The big red **STOP** button in the bottom-left corner of the go-to map is always there while connected — where your eye already is while the machine moves, and never scrolled out of view —
-and stops whatever is moving:
+The big red **STOP** button, under the jog pad on the right, stops whatever is moving. **Esc**
+does the same, except while homing:
 
 | Moving | STOP | Result |
 |---|---|---|
 | A jog, a go-to click, *Safe Z, then X0 Y0* | Feed hold | Slows to a stop and cancels the move. No alarm, position kept |
-| A job, or G-code typed in the console | Feed hold | Slows to a stop and pauses. Then **Resume**, or **Cancel** |
+| A job, or G-code typed in the console | Feed hold | Slows to a stop and pauses. Then **Resume**, beside STOP, or **Cancel** on the Job card |
 | A homing cycle | Soft reset | Homing ignores a hold, so it is reset. The machine alarms |
 
 A feed hold stops quickly but under control: at a typical 1200 mm/min cutting feed the
@@ -165,14 +160,16 @@ own switch, so none of the software stops turn the router off.
 
 ## Position, home and zero
 
-**Position** shows the **Work** position — measured from the zero you set on the stock —
-large, and the **Machine** position beside it. Units follow the toolbar's mm/in toggle.
+The three cards at the top show each axis: the **Work** position, measured from the zero you
+set on the stock, large, and the **Machine** position under it. A dimmed work position has not
+been zeroed on this connection. **Zero X**, **Zero Y** and **Zero Z** on the cards set the zero
+where the tool stands. Units follow the mm / in switch in the top bar.
 
 ### Home & Zero
 
-In the left column, right under the jog pad — zeroing is jogging to the stock and pressing
-**Zero**, and it's the last thing you do before pressing **Run**, which waits until X, Y and
-Z are all zeroed.
+**Home all** and **Probe Z** are right under the jog pad. For the rest, click **Homing, zero,
+probe and motors** below them. Zeroing is the last thing you do before pressing **Start job**,
+which waits until X, Y and Z are all zeroed.
 
 | Row | Buttons | Does |
 |---|---|---|
@@ -200,7 +197,7 @@ Z are all zeroed.
   restart is caught — so a disconnect with the machine at exactly 0, 0, 0 isn't
   restored. A reload of FreazyKam forgets them.
 - The line under the buttons says **where to zero**: the stock's origin corner from
-  the Stock panel, and whether Z0 is the top surface or the bottom of the stock. Zero where it says
+  the project settings, and whether Z0 is the top surface or the bottom of the stock. Zero where it says
   — that is where the toolpaths are measured from.
 - **Disable** releases the motors (and clears the ✓ marks), but any jog, go-to or job
   turns them straight back on — it is not a lock.
@@ -209,18 +206,19 @@ Z are all zeroed.
 
 ### Probing Z
 
-![Probing Z with the map turned 90°: the probe light above STOP lit green and reading TOUCH; the Z bar headed Probing, the tool come down onto the touch plate on the stock and marked touch; the sample job on the turned stock; Home & Zero under the jog pad with X, Y and Z ticked; and the console with the probe's G38.2 moves, PRB reports, the G10 that sets Z0, the lift, and the line saying Z0 is set on the stock top and to remove the plate](images/12-probing.png)
+![Probing Z: the probe light in the corner of the bed lit green and reading TOUCH; the Z bar headed Probing, the tool come down onto the touch plate on the stock; X and Y zeroed; and the console with the probe's G38.2 move](images/12-probing.png)
 
 With a **touch plate** — a metal plate of known thickness, wired to the controller's probe
 input, with a clip on the bit — FreazyKam finds the stock top for you.
 
-1. Open **Settings** (beside **Probe Z**) and enter your plate's **thickness** as **Plate**. Measure it: Z0 is set exactly
+1. Click **Homing, zero, probe and motors** under the jog pad, then **Settings** beside
+   **Probe Z**, and enter your plate's **thickness** as **Plate**. Measure it: Z0 is set exactly
    that far below where the bit touches.
-2. Check the wiring: touch the plate to the bit. The **probe light** — the big square above
-   **STOP** on the go-to map, sized to read from the machine — should turn green and read
+2. Check the wiring: touch the plate to the bit. The **probe light** — the big square in
+   the bottom-left corner of the bed, sized to read from the machine — should turn green and read
    *TOUCH*, and go back to grey and *PROBE* when you let go.
 3. Lay the plate under the bit **on the surface Z0 is measured from**: on the stock, or —
-   with a bottom-of-stock Z origin in the Stock panel — on the table beside the stock. Clip on, and
+   with Z0 at the bottom of the stock in the project settings — on the table beside the stock. Clip on, and
    press **Probe Z**.
 
 The bit comes down at the fast feed until it touches, backs off 2 mm, and touches again
@@ -229,7 +227,7 @@ surface the plate lies on — the **Z ✓** appears, and the bit lifts 5 mm so t
 be taken away.
 
 - **The Z bar shows the probe** while it runs: the stock, with Z0 on its top or bottom as
-  the Stock panel says, and the **plate** lying on the Z0 surface — on the stock, or on the table
+  the project settings say, and the **plate** lying on the Z0 surface — on the stock, or on the table
   overlapping the stock's side view for a bottom origin. If Z is already **✓ zeroed** (an earlier
   probe, or zeroed by hand on the stock), the tool is drawn coming down from the start. A
   rough zero set near the plate on the way down isn't on the stock top, so if the tool
@@ -239,7 +237,7 @@ be taken away.
   touch its height becomes exactly the plate's top, and from then on you see it back off,
   touch again slowly (green while touching), and lift clear. The usual bar comes back
   once it has.
-- **Z0 goes on whatever the plate lies on**, so put it where the Stock panel's Z origin says: on the
+- **Z0 goes on whatever the plate lies on**, so put it where the project settings put Z0: on the
   stock for a top origin, on the table for a bottom one. The Probe Z button's tooltip
   reminds you which.
 - **Settings** (beside Probe Z) opens under the row: the **Plate** thickness, how far down
@@ -259,14 +257,15 @@ be taken away.
 
 ## Jogging
 
-The **XY pad**'s arrows move the tool the way they point **on the go-to map**. With the
+The **XY pad**'s arrows move the tool the way they point **on the bed map**. With the
 map unturned that's the machine seen from the front: up moves **away** from you (+Y),
-right moves +X. Turn the map to match where you sit ([**Rotate**](#turning-the-map-to-where-you-sit), on the Go to header) and
+right moves +X. Turn the map to match where you sit ([the turning arrow](#turning-the-map-to-where-you-sit) in the **Bed** header) and
 the arrows turn with it. The four straight arrows are labelled with the axis they drive —
 **Y+**, **X−** and so on — so you can always see which. **Z+** and **Z−** are beside it.
-The centre **⊗** cancels a jog in progress.
+The centre **⊗** cancels a jog in progress. The keyboard jogs too: the **arrow keys** for X and
+Y, **Page Up** and **Page Down** for Z, one step per press.
 
-- **Step** — the **XY** row under the pad (0.1, 1, 10, 50 mm, or 0.001, 0.01, 0.1, 1
+- **Step** — the **XY** row above the pad (0.1, 1, 10, 50 mm, or 0.001, 0.01, 0.1, 1
   inch), and the **Z step** between Z+ and Z−: **−** and **+** either side of it choose
   0.1, 0.5, 1 or 5 mm (0.005, 0.02, 0.05, 0.2 inch). Each is kept
   between sessions, so a big XY step for crossing the stock never becomes a big plunge
@@ -274,23 +273,24 @@ The centre **⊗** cancels a jog in progress.
 - **Orange outlines** — once Z is zeroed, the XY arrows turn orange while the tool is below
   the stock surface (an XY jog there cuts), and **Z−** turns orange whenever its next step
   would end below the surface. Nothing is blocked; it's a reminder.
-- **Feeds** — separate jog feeds for XY and Z, kept between sessions.
+- **Feeds** — separate jog feeds for XY and Z, kept between sessions. They are shown at the top
+  of the pad; change them under **Homing, zero, probe and motors**.
 
 Jogs work before anything is zeroed — that's how you get the tool to the stock to zero it.
 
 ---
 
-## The go-to map
+## The bed
 
-The **Go to** map shows the stock as set up in the Stock panel, in its material's colour, the tool's
+The **Bed** is a map of the stock as set up in the project settings, in its material's colour, the tool's
 position (a blue crosshair, once X and Y are zeroed), work zero (red and green axis lines),
-and the **loaded job** — the file from the SD card that **Run** will cut — with its name and
+and the **loaded job** — the file from the SD card that **Start job** will cut — with its name and
 extent in the corner, and a **Runs off the stock** warning if it goes past the stock's
 edges. Only its cutting moves are drawn; rapids are left out.
 
 **The map shows the loaded job and nothing else.** The design open in FreazyKam isn't drawn:
 it can't run until it's on the card and loaded, which **Send to card** does in one step.
-With no job loaded — after **Unload**, say — the stock is bare.
+With no job loaded — after unloading it, say — the stock is bare.
 
 ### Turning the map to where you sit
 
@@ -300,8 +300,8 @@ to the table — the map no longer lines up with what you see, and it's easy to 
 cutting around a shape can look as if the marker is a side or more **ahead of the bit**, when
 the two are in step and the picture is simply turned a quarter-turn from your view.
 
-**Rotate** (on the Go to header) turns the map a quarter-turn clockwise per press; the header
-shows the current angle, e.g. **Rotate · 90°**. Pressing **Rotate** under Machine profile → [Machine
+The turning arrow in the **Bed** header turns the map a quarter-turn clockwise per press, and
+shows the current angle beside it, e.g. **90°**. Pressing **Rotate** under Machine profile → [Machine
 Axes](03-stock-and-tools.md#machine-axes) also turns the map, so it lies like the drawing for
 a machine whose axes run the other way round; turn it on from there to suit where you sit.
 Pick the angle for where you sit:
@@ -314,7 +314,7 @@ Pick the angle for where you sit:
 | At its left-hand end (the −X end), facing it | **270°** | +X | −Y |
 
 A quick check: jog **X+** a few millimetres with the router off. The marker should move across
-the screen the same way the bit moves as you see it. If it doesn't, press **Rotate** again.
+the screen the same way the bit moves as you see it. If it doesn't, press the arrow again.
 
 **At 90°, for example** — sitting at the machine's right-hand end — the map's top is the far
 end of the table (−X), the stock's X axis runs down the screen, and work zero's red X arrow
@@ -327,7 +327,7 @@ points down. Everything follows the turn:
 - **The Z bar** is unchanged — up is still up.
 
 Only the view turns: positions, the G-code and the machine are untouched. The angle is kept
-between sessions, and travels with the Machine tab's settings in a settings file.
+between sessions, and travels with the machine settings in a settings file.
 
 **Click anywhere on the map to send the tool there.** This needs X and Y zeroed and the
 machine Idle; until then the map says what it's waiting for. If Z has been zeroed and the
@@ -343,7 +343,7 @@ the safe height. On it:
 
 - **the stock**, in its material colour, from its bottom to its top surface;
 - **Safe** (dashed green) — the safe height: the job's own, from its rapids, when a file
-  from the card is picked, otherwise the one in the Job;
+  from the card is picked, otherwise the one in the project settings;
 - **Max** (dashed blue) — the deepest the toolpaths cut;
 - **the tool**, blue, its tip at the current Z, with the Z value beside it.
 
@@ -355,7 +355,7 @@ with an arrow, and the number still gives the real height.
 
 ## The SD card
 
-The sidebar lists the files on the controller's SD card. Click a folder to open it, and
+The **SD card** list on the left shows the files on the controller's card. Click a folder to open it, and
 **Up** to go back up — or click any folder in the path above the list (`/ jobs / signs`)
 to jump straight to it.
 
@@ -363,14 +363,14 @@ to jump straight to it.
 |---|---|
 | **Current design** | Names the design open in FreazyKam. It isn't on the map until it's sent and loaded |
 | **Send to card** | Writes the design's G-code to the card as `<project name>.nc` and loads it, ready to run. Replaces a file of the same name |
-| **Upload file** (header) | Copies G-code files from your computer to the folder shown, and loads the last one as the job, ready to run. Replaces a file of the same name |
-| **Drop files on the list** | The same as Upload file: drag G-code files from your computer onto the file list |
-| **Refresh** (header) | Re-reads the card |
+| **Upload** (header) | Copies G-code files from your computer to the folder shown, and loads the last one as the job, ready to run. Replaces a file of the same name |
+| **Drop files on the list** | The same as Upload: drag G-code files from your computer onto the file list |
+| Circling arrows (header) | Re-reads the card |
 | **Click a file** | Loads it: reads it off the card and shows its toolpath on the map |
 | **Bin** (on hover) | Deletes a file — click once to arm, again to confirm |
-| **Unload** (on the Job line) | Clears the loaded job, leaving the map clear. The file stays on the card |
+| The eject button (on the Job card) | Clears the loaded job, leaving the map clear. The file stays on the card |
 
-- **Loading only reads the file.** Nothing happens on the machine until you press **Run**
+- **Loading only reads the file.** Nothing happens on the machine until you press **Start job**
   — that goes for a file loaded by uploading it, too.
 - Uploading and deleting are switched off while a job is running, so the card isn't
   busy with two things at once.
@@ -382,14 +382,17 @@ to jump straight to it.
 
 ## Running a job
 
-The job box in the sidebar, under the file list, names the loaded file.
+The **Job** card on the left names the loaded file. Under it, a checklist: **Work zero X Y**,
+**Z zero**, **Tool in spindle** and, for a router set by hand, **Router speed**. The first two
+tick themselves when you zero. The last two are reminders: check, then click the line to tick
+it. They don't hold the job back.
 
-**Run** starts it from the SD card. It is enabled only when:
+**Start job** starts it from the SD card. It is enabled only when:
 
 - **X, Y and Z are all zeroed** — the job's coordinates mean nothing until they are.
 - **A job is loaded** — and it is exactly what the map shows, so what you see is what you
   cut.
-- **The card is not busy** loading or uploading — otherwise Run could start the file
+- **The card is not busy** loading or uploading — otherwise it could start the file
   you were moving away from.
 
 While it runs, a **progress bar** shows how far through the file the controller has
@@ -399,7 +402,7 @@ read. (It reads a few moves ahead of the cut, so the bar leads the tool slightly
 |---|---|
 | **Pause** | Feed hold — slows to a stop and holds. The spindle keeps turning |
 | **Resume** | Carries on from where it paused |
-| **Cancel job** | Appears once a pause has fully stopped. Ends the job **without an alarm** — position and zero kept — and raises Z to the safe height |
+| **Cancel** | Appears once a pause has fully stopped. Ends the job **without an alarm** — position and zero kept — and raises Z to the safe height |
 | **Stop** (■) | Stops at once with a soft reset. The machine alarms, because it was moving |
 
 **To end a job early, Pause then Cancel.** *Stopping…* shows while the machine slows
@@ -411,7 +414,7 @@ After a **Stop** or any alarm, press **Unlock** beside the state, then check the
 before carrying on.
 
 **To pick up a job that stopped part way** — a broken bit, a power cut, a Cancel — make a
-resume file from the simulator's G-code viewer: carry on from the line it stopped at, redo
+resume file with **Resume here**, under the G-code in the **Simulate** step: carry on from the line it stopped at, redo
 the interrupted pass or part, or skip to the next part. See
 [Restarting a job that stopped](10-export.md#restarting-a-job-that-stopped).
 
@@ -419,18 +422,17 @@ the interrupted pass or part, or skip to the next part. See
 
 ## Overrides
 
-In the sidebar, right under the job box: change the feed and speed of a running job without
-stopping it.
+The three cards under the bed change the feed and speed of a running job without stopping it.
 
 | | |
 |---|---|
-| **Feed** | ‹ and › step 10 % at a time (to the next multiple of 10), and ↺ goes back to 100 %. Under the label: the actual feed, and while overridden what the program asked for first — *1200 → 960 mm/min* |
+| **Feed** | **−10** and **+10** step to the next multiple of 10 %, **−1** and **+1** by 1 %, and **Reset** goes back to 100 %. Beside the label: the actual feed |
 | **Rapid** | 25, 50 or 100 % |
 | **Spindle** | As Feed, for a VFD spindle the controller drives |
-| **Router** | A router set by its own dial (DeWalt, Makita, or a manual spindle — the spindle type in the machine profile) ignores the controller's speed, so instead of an override this shows **what to set the dial to** for the speed the program asks for: *Dial 2.5 · 18 600 rpm*. With a job loaded it shows the speed the job starts at **before** you press Start, as does **Router speed** in the job box |
+| **Router** | A router set by its own dial (DeWalt, Makita, or a manual spindle — the spindle type in the machine profile) ignores the controller's speed, so instead of an override this shows **what to set the dial to** for the speed the program asks for: *Dial 2.5 · 18 600 rpm*. With a job loaded it shows the speed the job starts at **before** you press Start, as does **Router speed** on the Job card |
 
 The percentages shown are what the controller reports, so its limits (10–200 %) read
-true. Anything other than 100 % shows in blue.
+true.
 
 ---
 
@@ -458,7 +460,7 @@ Useful commands:
 
 ## Macros
 
-Below the overrides, **Macros** keeps G-code you send often under a name — a park
+At the foot of the left column, **Macros** keeps G-code you send often under a name — a park
 position, a probe routine, a spindle warm-up — so it's one click away.
 
 - **Add** opens a name and a box for the G-code, one command per line. Blank lines and
@@ -482,7 +484,7 @@ position, a probe routine, a spindle warm-up — so it's one click away.
 | *No answer from the relay* on Connect | The controller is off, at a different address, or the relay isn't installed | Check the address; open `http://<controller>/flash/freazyKam.html` — see [Check it](#3-check-it) |
 | The relay window downloads a file | v3, with the relay saved under the wrong name | Re-upload it as `404.htm` |
 | Connect takes a couple of seconds longer than it used to | v4 holding only an older `404.htm` relay | Upload `freazyKam.html` (see [step 1](#1-download-the-relay)) |
-| Connect works, then drops every few minutes | A weak or crowded WiFi link | Check the signal in the Connection section |
+| Connect works, then drops every few minutes | A weak or crowded WiFi link | Check the signal on the controller's card |
 | Signal amber or red | The controller is too far from the router, or its antenna is boxed in | Move the antenna clear of metal; use a nearby WiFi extender |
 | Connected to the wrong network | It joined the router instead of a closer extender | Give the extender its own network name, then point the controller at it (below) |
 | *Line too long* stops a job | A line over 127 characters | Regenerate the file from FreazyKam, or shorten the line |

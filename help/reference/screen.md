@@ -5,19 +5,19 @@
 | Area | Where | Holds |
 |---|---|---|
 | **Top bar** | Top | File and Workshop menus, the project name, the three steps, Undo, Redo, **Search** (Ctrl+K), mm/in, feed units, **MCP** (AI assistant), theme, **?** help mode, **Export G-code** |
-| **Tool list** | Far left | **Measure** and **Constrain**, then every tool in groups: Draw, Modify, Toolpaths, Hold-down, Job. Folds to its icons |
+| **Tool list** | Far left | The stock, the **Draw** / **CAM** switch, then **Select all on sheet**, **Measure** and **Constrain**, and the tools in groups: Draw and Modify, or Toolpaths, Hold-down and Job. Folds to its icons |
 | **Start panel** | In place of the tool list | What you started in the tool list: a drawing tool's settings (the next shape, the next text), the form of a toolpath, Modify tool, Hold-down or Job you picked there, or the clock designer for a new clock. Close it with **×** and the tools are back |
-| **Canvas** | Middle | Your drawing and toolpaths; a right click opens a menu for the part under the pointer or for the canvas (rows in Objects and Program have one too); with the **Program** open, a **View** button in the bar top left (which operations, rapids, tool width, direction) and the cut order as a slim strip along the bottom |
-| **Right panel** | Right | The **Stock** and **Job** cards, the selection's **Properties** when you select something already there (with the toolpaths that cut it; × or Esc drops the selection), **Objects** and the **Program** (each folding by its header). A toolpath opened from the Program or an object, Constrain, the clock, Stock or Job opens in its place, with the way back in its header |
-| **Status bar** | Very bottom | Mode, cursor position, grid, machine |
+| **Canvas** | Middle | Your drawing and toolpaths; a right click opens a menu for the part under the pointer or for the canvas (rows in Objects and Program have one too); with the **Program** tab open, a **View** button in the bar top left (rapids, tool width, direction) |
+| **Right panel** | Right | The **Objects** and **Program** tabs, and under them the selection's **Properties** (with the toolpaths that cut it; × or Esc drops the selection) and the preflight line. It folds to a strip of icons. A toolpath opened from the Program or an object opens in the lists' place, with the program as a strip of icons beside it; close it with **×** |
+| **Status bar** | Very bottom | Mode, cursor position, grid, stock, machine |
 
 ## Top bar
 
 | Control | Does |
 |---|---|
-| File | New project, Open, Save as ([save and reopen a project](../how-to/save-a-project.md)), Import file ([a drawing or model](../how-to/import-a-file.md)), and Export SVG or DXF: the selected paths, or all of them, for another program |
+| File | New project, Open, Save as ([save and reopen a project](../how-to/save-a-project.md)), Import file ([a drawing or model](../how-to/import-a-file.md)), Export SVG or DXF (the selected paths, or all of them, for another program), and [Project settings](#project-settings) |
 | Workshop | Your own shop, kept in this browser rather than in a project: the tool library, materials, spindles, the machine profile and the post-processor |
-| Project name | Click to rename the project. The note beside it says whether your work is kept in this browser |
+| Project name | Click to rename the project. The dot beside it is amber when there are changes you have not saved to a file; they are kept in this browser |
 | Design · Simulate · Machine | The [three steps](#the-three-steps) |
 | Undo, Redo | Step back and forward through your edits |
 | mm / in, /min / /s | [Switch between mm and inches](../how-to/switch-units.md), and how feeds are shown |
@@ -30,16 +30,21 @@
 
 | Step | Shows |
 |---|---|
-| **Design** | The drawing and its toolpaths, where you draw, generate and [order the program](../how-to/change-the-cut-order.md): the **Program** on the right, with order checks and the time split into cutting, rapids and tool changes |
+| **Design** | The drawing and its toolpaths, where you draw, generate and [order the program](../how-to/change-the-cut-order.md): the **Program** on the right, with the time split into cutting, rapids and tool changes |
 | **Simulate** | [The job played back](../how-to/simulate-a-job.md), in **2D** or **3D**, with the G-code alongside |
 | **Machine** | [Driving a FluidNC machine](machine-tab.md) |
 
 ## Tool list
 
-[Measure](../how-to/measure-a-distance.md) (M) and [Constrain](../how-to/use-constraints.md) (C) at the top, always there; then every tool, under each other in groups, an icon
-and its name on each row. The **Draw** / **CAM** switch shows the drawing groups or the cutting
-ones. The button at the top left folds the whole list to its icons, with the name on hover; the
-app remembers it. **Import** is in the **File** menu.
+At its head, the button at the left folds the list to its icons, with the names on hover, and
+the switch beside it shows the tools as tiles or as a list. The app remembers both. Under that
+is the **stock**, its material and size: click it for the [project settings](#project-settings).
+
+The **Draw** / **CAM** switch shows the drawing groups or the cutting ones. **CAM** also turns
+[Lock dragging](../how-to/lock-dragging.md) on, so parts stay put; **Draw** puts it back as it was.
+Under the switch, always there: **Select all on sheet** (**Deselect** once something is
+selected), [Measure](../how-to/measure-a-distance.md) (M) and
+[Constrain](../how-to/use-constraints.md) (C). **Import** is in the **File** menu.
 
 Each icon has the colour of what it leaves on the canvas: blue for the drawing, shape, part
 and Modify (they make paths), the operation's own colour for a toolpath, amber for tabs
@@ -57,15 +62,15 @@ the **×** above its settings.
 | **Hold-down** | Tabs · Holding Strips |
 | **Job** | [Double-Sided](../how-to/cut-both-sides.md) · [Tiling](../how-to/cut-a-long-board-in-tiles.md) |
 
-With something selected, a bar under it offers the same **Add toolpath** and **Modify**,
+With something selected, a bar at the bottom of the canvas offers the same **Add toolpath** and **Modify**,
 and **Duplicate**.
 
 ## Canvas bar
 
 Across the top of the canvas: the **sheet** you are on, **Snap** ([snap to the grid and to
 other parts](../how-to/snap-to-grid.md), G), the grid size, and the **lock**
-([stop parts moving by accident](../how-to/lock-dragging.md), L). On the right, zoom out,
-the zoom level, zoom in, fit the stock, and **1:1** (real size, once the screen is
+([stop parts moving by accident](../how-to/lock-dragging.md), L). At the bottom right, zoom in,
+the zoom level, zoom out, fit the stock, and **1:1** (real size, once the screen is
 calibrated).
 
 ## Light or dark theme
@@ -85,29 +90,53 @@ to the eyes in a dim room.
 
 | Part | Holds |
 |---|---|
-| **Stock** card | Size, origin and material. Click it to open the Stock panel |
-| **Job** line | Safe height, Auto Feeds and hold-down. Limits, spindle, motion and the settings file are in the machine profile (**Workshop → Machine profile**) |
-| **Objects** | The document: [one row per thing](#objects) |
-| **Program** | The toolpaths: [one row per operation, in cut order](#program) |
+| **Objects** tab | The document: [one row per thing](#objects) |
+| **Program** tab | The toolpaths: [one row per operation, in cut order](#program) |
+| **Properties** | What you have selected: its size, position, angle and settings, what cuts it and what holds it |
+| Preflight line | A dot and the number of warnings. Click it to open the export check. Beside it, the post-processor |
+
+The button at the top right folds the panel to a strip of icons, one per operation.
 
 ### Objects
 
-One row per thing in the project: every path, group and imported model, with a badge for
-each toolpath that cuts it and its tab count. An import or a group is a folder.
+One row per thing in the project, oldest first: every path, group and imported model, with a
+tag for each kind of toolpath that cuts it and its tab count. An import, a group, or what one
+Pattern, Duplicate or clock made is a folder. The **+** adds a shape, a part, text, a pen
+path or a file.
 
 - **Click** a row to select what it stands for and see its Properties. Clicking a folder
-  selects everything in it; **Shift-click** adds to the selection.
+  selects everything in it. **Shift-click** selects the rows between; **Ctrl/⌘-click** adds a
+  row or takes it away.
+- **Double-click** a name to rename it.
+- **Click a tag** to open that toolpath, or the tab count to change the tabs.
 - **Click the arrow** on a folder to open or close it.
-- **Hover** a row for rename, hide and delete.
+- **Hover** a row for rename, hide and delete; **right-click** it for the rest.
 
 ### Program
 
 One row per toolpath, in the order the machine runs them, which is the order they are
-written to G-code. Toolpaths on the same tool sit under one header with the tool's name and
+written to G-code. What one Generate made for several objects is a folder. Toolpaths on the same tool sit under one header with the tool's name and
 total time, and a **Tool change** line separates the runs.
 
 - **Click** a row to reopen its form.
 - **Drag** a row to change the cut order.
+- **Hover** a row for rename, hide and delete; **right-click** it for the rest.
+- The **+** adds an operation; the arrows beside it regenerate every toolpath.
+
+## Project settings
+
+Open them from the stock at the top of the tool list, the stock in the status bar, or **File →
+Project settings…**. They are saved with the project.
+
+| Card | Holds |
+|---|---|
+| **Stock** | [Width, height and thickness](../how-to/set-up-your-stock.md) |
+| **Origin** | [Where X0 Y0 and Z0 are](../how-to/set-your-work-origin.md) |
+| **Material** | What the stock is made of. **Manage materials…** opens the library |
+| **Job** | [Safe height, Auto Feeds, what holds the parts, double-sided and tiling](../how-to/set-up-the-job.md) |
+
+Limits, spindle and motion are in the machine profile (**Workshop → Machine profile**), which
+stays in this browser.
 
 ## Status bar
 

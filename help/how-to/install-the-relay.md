@@ -11,8 +11,8 @@ Open the controller's web page (`http://fluidnc.local`) and check **About**.
 
 | FluidNC | File name | Get it from |
 |---|---|---|
-| **v4 or later** | `freazyKam.html` | **Machine** tab → **Download freazyKam.html** |
-| **v3** | `404.htm` | **Machine** tab → **How to install** → **download it as 404.htm** |
+| **v4 or later** | `freazyKam.html` | **Machine** step → the **freazyKam.html** link, top left |
+| **v3** | `404.htm` | **Machine** step → **How to install** → **download it as 404.htm** |
 
 Don't rename it.
 

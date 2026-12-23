@@ -23,15 +23,15 @@ Everything marked **undo** is one ordinary step in the project's history.
 
 | Tool | Does |
 |---|---|
-| `add_shape` | Any shape from the Draw tab: rectangle, circle, text, gear, box, clock parts, … |
-| `update_shape` | Change a shape's settings, as the Properties panel does. Its toolpaths follow |
+| `add_shape` | Any shape or part from the picker: rectangle, circle, text, gear, box, clock parts, … |
+| `update_shape` | Change a shape's settings, as its Properties do. Its toolpaths follow |
 | `transform_paths` | Move, rotate, scale or mirror |
 | `group_paths` / `ungroup_paths` | Group and ungroup, as Ctrl+G does |
 | `delete_paths` | Delete, with any toolpath that cut only those paths |
 | `set_stock` | Stock size and material |
 | `undo` / `redo` | The same undo you use |
 
-## Path tools — undo
+## Modify tools — undo
 
 | Tool | Does |
 |---|---|
@@ -74,7 +74,7 @@ Everything marked **undo** is one ordinary step in the project's history.
 | `update_tool` | Change one of **My Tools** (catalogue tools are left alone). Toolpaths using it regenerate |
 
 These change your library, which outlives the project, so **undo can't reverse them**. Change
-a tool back in the **Tool Library** tab.
+a tool back in **Workshop → Tool library**.
 
 ## Files on your computer
 

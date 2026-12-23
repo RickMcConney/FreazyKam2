@@ -5,7 +5,7 @@ than ploughing straight through.
 
 1. Draw a line down the middle of the slot.
 2. Select it.
-3. Under **CAM Operations**, click **Trochoidal**.
+3. In the tool list, click **CAM**, then **Trochoidal**.
 4. Set **Cut Side** to **centerline**.
 5. Work out the **Amplitude**:
 

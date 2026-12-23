@@ -3,7 +3,7 @@
 Tabs are small bridges of wood that keep a part from flying loose on the last pass.
 
 1. Select the outline you'll cut out.
-2. In the tool list, under **Hold-down**, click **Tabs**.
+2. In the tool list, click **CAM**, then **Tabs** under **Hold-down**.
 3. Set:
 
    | Field | Typical |
@@ -22,7 +22,7 @@ Any **Profile** on this outline now leaves the tabs.
 
 ## Ramp over them
 
-With **Ramp Over Tabs** ticked, the cutter slopes up onto each tab and down off it instead
+With **Ramp Over Tabs** on, the cutter slopes up onto each tab and down off it instead
 of lifting straight up. That is gentler on the bit and leaves a cleaner tab. The angle
 belongs to the tabs, so every profile on the outline uses it. A change applies straight
 away to the tabs that are there.
@@ -41,7 +41,7 @@ for all of them.
 ## Several parts at once
 
 Select them all (drag a box), then **Apply Tabs to N Paths**. Every part gets the same
-tabs. It's one undo and one chip — click the chip to change them, delete it to remove them.
+tabs. It's one undo. To change or remove them, select the parts again and open **Tabs**.
 
 **Packed tight on a sheet?** Use [holding strips](hold-a-nested-sheet.md) instead. Tabs
 can't hold a part to waste that's been cut loose.

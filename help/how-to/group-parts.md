@@ -3,7 +3,7 @@
 1. Select the parts.
 2. Press **Ctrl+G**.
 
-They now move, resize and delete as one.
+They now move, resize and delete as one, and are one folder on the **Objects** tab.
 
 | To | Do |
 |---|---|
