@@ -19,6 +19,9 @@ job, and export G-code. About twenty minutes, and it touches every part of the a
 you will use on every job afterwards. The finished project is
 [`01-circles.fkam`](01-circles.fkam).
 
+**[Install it, and use it offline](01-quick-start.md#install-it-and-use-it-offline)**
+Put FreazyKam in a window of its own that opens with no internet.
+
 ---
 
 ## Working in the app

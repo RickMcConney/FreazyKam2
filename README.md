@@ -17,6 +17,8 @@ If you find it useful, please ⭐ star the repo — it's the only way I know any
 
 FreazyKam runs entirely in your browser — no account, no server, no install. You design or import 2D vector geometry, configure your tool library and workpiece, generate CNC toolpaths, preview the simulation, and export machine-ready G-code.
 
+No internet in the shop? [Install it as an app](docs/01-quick-start.md#install-it-and-use-it-offline) from Chrome, Edge or Safari and it opens in its own window and works offline.
+
 ![The Design step — the tool list on the left, a tray with its toolpaths on the canvas, and the Profile form on the right with the program beside it](docs/images/04-gnome-all.png)
 
 *Designing and generating toolpaths. The tools are on the left; the right-hand panel holds **Objects** (everything in the drawing) and **Program** (every toolpath, in the order the machine runs it), and an operation's form while you edit it.*

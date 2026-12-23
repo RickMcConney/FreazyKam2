@@ -13,7 +13,8 @@ about twenty minutes.
 > into more detail on each step.
 
 > **What you need:** a browser. Nothing to install, no account. Work is saved to your
-> own computer as a `.fkam` file when you ask for it.
+> own computer as a `.fkam` file when you ask for it. (No internet in the shop? You can
+> [install it and use it offline](#install-it-and-use-it-offline).)
 >
 > **The finished project is [`01-circles.fkam`](01-circles.fkam)** — download it and use
 > **File → Open…** if you get stuck, or to compare against what you built. Build it
@@ -410,6 +411,46 @@ unsaved work** next time it opens.
 
 Open [`01-circles.fkam`](01-circles.fkam) alongside yours if you want to check your work —
 same stock, same two circles, same tabs, same two operations.
+
+---
+
+## Install it, and use it offline
+
+FreazyKam is a web app you can **install** (a PWA). It then opens in a window of its own, from
+your Applications folder, Start menu or Dock, and works with **no internet** — handy when the
+shop has none. It is optional: everything in this guide works the same in a browser tab.
+
+**Chrome or Edge**
+
+1. Open [FreazyKam](https://freazykam.com/app/).
+2. Click the **Install** icon at the right of the address bar. No icon in Chrome? Open the
+   **⋮** menu and choose **Cast, Save and Share**, then the install option.
+3. Click **Install**.
+
+**Safari on a Mac** (macOS 14 or later): open FreazyKam, choose **File → Add to Dock**, then
+click **Add**.
+
+**Firefox** on a computer may not offer an install. FreazyKam still works offline there, in an
+ordinary tab.
+
+### Before you go offline
+
+Open FreazyKam once **with** internet, in the browser or installed app you'll use in the shop,
+and wait a moment. The first visit downloads about 20 MB, and the status bar says *FreazyKam
+can now open without internet* when it is done. After that, drawing, toolpaths, the simulator
+and G-code export all work offline. So does running the machine: FreazyKam talks to it over
+your own network, not the internet. Only the help and guide pages need a connection.
+
+- **Your work stays in that browser.** Tools, settings and unsaved work don't follow you to
+  another browser or computer, and the Safari app starts empty. Save projects as `.fkam`
+  files, and move your setup with a
+  [settings file](03-stock-and-tools.md#your-settings-in-a-file).
+- **Updates wait for you.** When you're online and a new version is ready, the status bar shows
+  **Update ready, reload**. Nothing changes until you click it. While a machine is connected it
+  can't be clicked: finish the job and disconnect first.
+
+The same steps are in the help, under
+[Install FreazyKam and use it offline](../help/how-to/install-the-app.md).
 
 ---
 
