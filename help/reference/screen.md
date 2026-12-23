@@ -149,6 +149,7 @@ stays in this browser.
 | **Stock** | The material and size. Click to open the project settings |
 | **Rigidity** | How stiff your machine is set to be. Click to open the machine profile and change it |
 | Machine | The machine's name if you gave it one, the post-processor, and whether a machine is connected |
+| **What's new** | The version's date. Click for [what changed](../whats-new.md) |
 
 Messages appear here too. Click one to dismiss it.
 

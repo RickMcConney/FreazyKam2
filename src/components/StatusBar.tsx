@@ -16,7 +16,8 @@ import { majorStepMM, minorStepMM, formatRulerLabel } from '../canvas/gridUtils'
 import { useRealScale, scaleLabel } from '../canvas/screenScale'
 import { useMachineStore } from '../machine/machineStore'
 import { useAppUpdate } from '../pwa/updateStore'
-import { helpAttr } from '../help/helpTopics'
+import { helpAttr, WHATS_NEW } from '../help/helpTopics'
+import { openHelp } from '../help/HelpMode'
 
 function modeLabel(activeTool: string, nodeEditPathId: string | null): string {
   if (nodeEditPathId) return 'Edit Points'
@@ -179,7 +180,10 @@ export default function StatusBar() {
         </span>
         <span className="w-px h-3 bg-default" />
         <UpdateButton />
-        <span>FreazyKam {BUILD_DATE}</span>
+        <button type="button" onClick={() => openHelp(WHATS_NEW)} {...helpAttr('whats-new')}
+          title="What changed in each version" className="hover:text-primary">
+          FreazyKam {BUILD_DATE} · <span className="underline">What's new</span>
+        </button>
       </div>
     </footer>
   )

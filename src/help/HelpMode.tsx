@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, Keyboard, X } from 'lucide-react'
+import { BookOpen, Keyboard, Sparkles, X } from 'lucide-react'
 import { ICON } from '../theme'
 import { useUIStore } from '../store/uiStore'
-import { HELP_HOME, helpUrl } from './helpTopics'
+import { HELP_HOME, WHATS_NEW, helpUrl } from './helpTopics'
 
 // "WHAT'S THIS?" HELP MODE. The toolbar's ? button (or the ? key) turns it on; the next
 // click on any control opens that control's help page in a new tab, instead of doing what
@@ -63,7 +63,7 @@ function boxOf(el: HTMLElement): DOMRect | null {
 // brings the tab forward when it is already open behind the app (a reused tab is not
 // brought forward by the navigation alone).
 const HELP_TAB = 'freazykam-help'
-function openHelp(url: string) {
+export function openHelp(url: string) {
   const tab = window.open(url, HELP_TAB)
   tab?.focus()
 }
@@ -148,6 +148,9 @@ export function HelpModeBanner() {
       <span>Help: click any button or panel to read about it</span>
       <button className={btn} onClick={() => { openHelp(HELP_HOME); leave() }}>
         <BookOpen size={ICON.sm} /> Help home
+      </button>
+      <button className={btn} onClick={() => { openHelp(WHATS_NEW); leave() }}>
+        <Sparkles size={ICON.sm} /> What's new
       </button>
       <button className={btn} onClick={() => { leave(); useUIStore.getState().setHelpOpen(true) }}>
         <Keyboard size={ICON.sm} /> Shortcuts

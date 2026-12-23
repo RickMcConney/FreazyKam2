@@ -1,0 +1,50 @@
+# What's new
+
+Newest first. The date at the bottom right of the app is the version you have.
+
+## December 23, 2026
+
+- New toolpaths, shapes and tools are set up on the left; existing ones are edited on the right.
+- The tool list has a **Draw** / **CAM** switch, and shows tiles or a list.
+- The Toolpaths step is gone: the program is now the **Program** tab in Design, beside **Objects**.
+- Stock and job settings are together in **File → Project settings**.
+- **Search** (Ctrl+K) finds commands, objects, toolpaths and tools.
+- Right-click menus on the canvas and in the lists.
+- **Select all on sheet**, and click a sheet's title to select everything on it.
+- **Ratio** in Properties keeps width and height in proportion.
+- Measure snaps to a shape's points and outline.
+- Each toolpath has its own feed and spindle override.
+- **Regenerate** is only active when it would change something.
+- Toolpaths can be edited in Simulate, beside the carve.
+- Switch sheets inside Simulate.
+- The Machine step shows the job's router speed before you press Start.
+- Keyboard jogging in the Machine step.
+- Your machine can have a name.
+- Fixed: AI assistants reporting that the port is in use.
+- Help and guide updated for the new screens.
+
+## December 21, 2026
+
+- Import and export your materials.
+- Material "hardness" is now called **Cutting resistance**.
+
+## December 20, 2026
+
+- Setup is split into Stock, Job and Machine profile.
+- Tabs and holding strips are together under **Hold-down**.
+- Tab Ramp is set with the tabs and strips, not in the Profile.
+- Surface: choose **Mixed**, **Climb** or **Conventional** passes.
+- The G-code export opens at once, with a spinner while it checks the job.
+- 3D Profile fixes.
+- New tutorial: [Carve a gnome tray](tutorials/04-gnome-tray.md).
+
+## December 19, 2026
+
+- A new design for the whole app.
+- **Corner Relief** on Pocket and Profile: dogbone, minimal or T-bone.
+- Material library: edit the built-in materials and add your own.
+- Spindle library: add your own spindles and routers.
+- Choose a texture and colour for each material.
+- The 3D simulation colours the cut by chip load.
+- Trackpad: pinch to zoom, two fingers to pan.
+- Fixes to pocket lifts, the V-bit limit and the plunge rate.

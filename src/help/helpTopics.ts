@@ -47,6 +47,7 @@ export const HELP_TOPICS = {
   'properties': 'docs/02-canvas.md#the-properties-panel',
   'objects-strip': 'help/reference/screen.md#objects',
   'status-bar': 'help/reference/screen.md#status-bar',
+  'whats-new': 'help/whats-new.md',
 
   // ── Canvas zoom controls ───────────────────────────────────────────────────
   'zoom': 'help/how-to/zoom-and-pan.md#zoom-buttons',
@@ -103,3 +104,6 @@ export function helpUrl(topic: string): string | null {
 
 /** The help site's home, for the banner's own link. */
 export const HELP_HOME = `${import.meta.env.BASE_URL}help/`
+
+/** The change log. */
+export const WHATS_NEW = helpUrl('whats-new')!

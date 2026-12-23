@@ -3,7 +3,7 @@
 FreazyKam turns a drawing into G-code for your CNC router. It runs in your browser.
 Nothing to install, nothing uploaded.
 
-**[Launch the app →](https://freazykam.com/app/)**
+**[Launch the app →](https://freazykam.com/app/)** · **[What's new](whats-new.md)**
 
 ---
 
