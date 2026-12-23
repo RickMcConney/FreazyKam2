@@ -108,6 +108,25 @@ export interface InlayRunArgs {
   onDone: () => void
 }
 
+/** The form's settings as both halves carry them. */
+export function inlaySettingFields(form: InlaySettings, vbitTool: Tool | null | undefined) {
+  return {
+    pocketToolId: form.pocketToolId,
+    vbitToolId: form.vbitToolId,
+    angleDeg: vbitTool ? includedAngleDeg(vbitTool) : 60,
+    pocketDepthMM: form.pocketDepthMM,
+    stepDownMM: form.stepDownMM,
+    stepDownManual: form.stepDownManual,
+    stepoverPercent: form.stepoverPercent,
+    glueLineMM: form.glueLineMM,
+    clearanceMM: form.clearanceMM,
+    vFloorStepMM: form.vFloorStepMM,
+    floorStrategy: form.floorStrategy,
+    rampIn: form.rampIn,
+    mirrorX: form.mirrorX,
+  }
+}
+
 /** Make and generate the inlay; resolves when every operation it started has finished. */
 export function runInlayGenerate(args: InlayRunArgs): Promise<void> {
   const { form, groups, selPaths, editOp, editBoundary, vbitTool, pocketTool, finishIsNone, session, groupKey, staleOps, staleDeleteIds, reportError } = args
@@ -129,26 +148,10 @@ export function runInlayGenerate(args: InlayRunArgs): Promise<void> {
       // over is one rigid motion for the part, and inverting changes which paths are
       // boundaries without moving anything.
       : getMultiBBox(selPaths.map((p) => p.d))?.cx
-    const angleDeg = vbitTool ? includedAngleDeg(vbitTool) : 60
     // Everything a generation of these operations needs is WRITTEN onto them — tools, angle,
     // depths, mirror axis, islands, plugs, field and the pair link — and generated from there
     // (cam/opJob), so an automatic regenerate of either half reproduces this Generate.
-    const sharedOpFields = {
-      pocketToolId: form.pocketToolId,
-      vbitToolId: form.vbitToolId,
-      angleDeg,
-      pocketDepthMM: form.pocketDepthMM,
-      stepDownMM: form.stepDownMM,
-      stepDownManual: form.stepDownManual,
-      stepoverPercent: form.stepoverPercent,
-      glueLineMM: form.glueLineMM,
-      clearanceMM: form.clearanceMM,
-      vFloorStepMM: form.vFloorStepMM,
-      floorStrategy: form.floorStrategy,
-      rampIn: form.rampIn,
-      mirrorX: form.mirrorX,
-      mirrorAxisX,
-    }
+    const sharedOpFields = { ...inlaySettingFields(form, vbitTool), mirrorAxisX }
 
     // ── Cut-out outlines (male) ──
     // One per OUTERMOST group, written onto the group's ops as `bandId` so the male clears to

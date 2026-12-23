@@ -1,4 +1,5 @@
 // ─── V-Carve form ────────────────────────────────────────────────────────────
+import { generateReason, type FormGenerateArgs } from './batchGenerate'
 import { FormShell, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList, StepDownField, CheckRow, ToggleRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls, StepoverField, OpSummary } from './shared'
 import { DEFAULT_V_FLOOR_STEP_MM, type FloorStrategy } from '../../cam/inlay'
 import { ToolPicker } from './ToolPicker'
@@ -210,14 +211,14 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
     </div>
   )
 
+  const clearKey = (id: string) => `${id}#clear`
+
   async function handleGenerate() {
-    if (groups.length === 0 || !selectedTool) return
-    const tool = selectedTool
+    const args = generateArgs()
+    if (!args) return
     const clearing = clearTool
     const store = useToolpathStore.getState
-    const companion = (op: VCarveOperation | undefined) => op ? vcarvePartner(op, store().operations) : undefined
     // New mode, clearing switched off after a Generate: this session's clearing ops go.
-    const clearKey = (id: string) => `${id}#clear`
     if (!editOp && !clearing) {
       const stale = groups.flatMap(({ boundary }) => {
         const id = session.liveOpId(clearKey(boundary.id))
@@ -225,6 +226,16 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
       })
       if (stale.length) { store().deleteOperations(stale); session.forget(groups.map(({ boundary }) => clearKey(boundary.id))) }
     }
+    await generate(args, form)
+    if (clearing) clearHalvesFirst()
+  }
+
+  // What Generate would write — also asked on every render, for whether it would change anything.
+  function generateArgs(): FormGenerateArgs | null {
+    if (groups.length === 0 || !selectedTool) return null
+    const tool = selectedTool
+    const clearing = clearTool
+    const companion = (op: VCarveOperation | undefined) => op ? vcarvePartner(op, useToolpathStore.getState().operations) : undefined
     // islandIds rides on every write, not only a revision: a kept boundary whose island
     // set changed keeps its operation, and this is the only thing about it that moves.
     const fieldsOf = (boundary: { id: string }, islands: { id: string }[]) => ({ pathId: boundary.id, islandIds: islands.map((p) => p.id) })
@@ -246,7 +257,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
       ...dropped.flatMap((op) => companion(op)?.id ?? []),
       ...(clearing ? [] : editRevised.flatMap(({ op }) => companion(op)?.id ?? [])),
     ]
-    await generate({
+    return {
       settings: {
         toolId: form.toolId, angleDeg, maxDepthMM: form.maxDepthMM, startFrom: form.startFrom,
         clearing: clearing ? {
@@ -263,8 +274,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
       },
       items: [...clearItems, ...vbitItems],
       session, editOp, dropIds,
-    }, form)
-    if (clearing) clearHalvesFirst()
+    }
   }
 
   return (
@@ -408,6 +418,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
         generating={generating}
         onClick={handleGenerate}
         label={generateLabel(!!editOp, updating)}
+        reason={generateReason(generateArgs())}
       />
     </FormShell>
   )

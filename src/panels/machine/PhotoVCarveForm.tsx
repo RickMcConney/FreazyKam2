@@ -1,4 +1,5 @@
 // ─── Photo V-Carve form ───────────────────────────────────────────────────────
+import type { SingleGenerate } from './batchGenerate'
 import { FormShell, ToolSection, defaultsFor, noteCls, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, useSingleGenerate, OpSummary } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { ToolPicker } from './ToolPicker'
@@ -56,7 +57,7 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
     }
   })
   const session = useSessionOps()
-  const { generating, errorMsg, generate } = useSingleGenerate<PhotoVCarveFormState>('photovcarve', 'photovcarve', session)
+  const { generating, errorMsg, generate, reasonFor } = useSingleGenerate<PhotoVCarveFormState>('photovcarve', 'photovcarve', session)
 
   // Saved defaults carry a path id from a previous session, which no longer exists — and
   // an image imported while this form is open should be picked up (same as Profile3dForm).
@@ -95,12 +96,12 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
     setForm((f) => ({ ...f, [k]: v }))
   }
 
-  function handleGenerate() {
-    if (!selectedTool || !selectedPath?.imageSrc) return
+  function generateArgs(): SingleGenerate | null {
+    if (!selectedTool || !selectedPath?.imageSrc) return null
     // Settings are written to the operation, then it is generated from them (cam/opJob) —
     // the only order in which the toolpath is by construction what the operation says.
     // Re-Generate for an image this form already carved updates that op in place.
-    void generate({
+    return {
       key: form.pathId,
       name: `Photo V-Carve: ${selectedPath.name} (${selectedTool.name})`,
       settings: {
@@ -108,7 +109,12 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
         minDepthMM: form.minDepthMM, maxDepthMM: form.maxDepthMM, startFrom: form.startFrom,
       },
       editOp,
-    }, form)
+    }
+  }
+
+  function handleGenerate() {
+    const args = generateArgs()
+    if (args) void generate(args, form)
   }
 
   const canGenerate = !!selectedTool && selectedTool.type === 'vbit' && !!selectedPath?.imageSrc
@@ -210,6 +216,7 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
         generating={generating}
         onClick={handleGenerate}
         label={editOp ? 'Regenerate Toolpath' : session.liveOpId(form.pathId) ? 'Update Toolpath' : 'Generate Toolpath'}
+        reason={reasonFor(generateArgs())}
       />
     </FormShell>
   )

@@ -24,7 +24,8 @@ Every operation is made the same way:
 The toolpath appears on the canvas and a row for it appears on the **Program** tab, on the right.
 Click that row later and the form opens on the right, with the rest of the program as a strip
 of icons beside it. Under the settings, every form shows the feeds and speeds it will use, the
-chip load, and an estimate of the cut time. The **▷** beside the button simulates the job.
+chip load, and an estimate of the cut time. The **Feed** and **Spindle** sliders there run this
+one toolpath slower or faster than its tool normally would. The **▷** beside the button simulates the job.
 
 Nothing is
 committed until you press the button: changing a field doesn't alter an existing

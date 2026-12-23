@@ -1,4 +1,5 @@
 // ─── Fluting form ─────────────────────────────────────────────────────────────
+import { generateReason, type FormGenerateArgs } from './batchGenerate'
 import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, noteCls, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList, OpSummary } from './shared'
 import { reviseBatch } from './reviseBatch'
 import { ToolPicker } from './ToolPicker'
@@ -74,19 +75,25 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
     setForm((f) => ({ ...f, [k]: v }))
   }
 
-  async function handleGenerate() {
-    if (selectedPaths.length === 0 || !selectedTool) return
+  // What Generate would write — also asked on every render, for whether it would change anything.
+  function generateArgs(): FormGenerateArgs | null {
+    if (selectedPaths.length === 0 || !selectedTool) return null
     const tool = selectedTool
     const { toolId, depthMM, stepDownMM, stepDownManual, profile, smooth, reverse } = form
     const item = (path: ImportedPath, op?: FlutingOperation) =>
       ({ key: path.id, op, name: `Fluting: ${path.name} (${tool.name})`, fields: { pathId: path.id } })
-    await generate({
+    return {
       settings: { toolId, depthMM, stepDownMM, stepDownManual, profile, smooth, reverse },
       items: editOp
         ? [...rev.keep.map(({ op, path }) => item(path, op)), ...rev.add.map((path) => item(path))]
         : selectedPaths.map((path) => item(path)),
       session, editOp, dropIds: rev.drop.map((e) => e.op.id),
-    }, form)
+    }
+  }
+
+  async function handleGenerate() {
+    const args = generateArgs()
+    if (args) await generate(args, form)
   }
 
   // Width of the groove at its deepest, which is what shows on the finished face.
@@ -124,6 +131,7 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
         generating={generating}
         onClick={handleGenerate}
         label={generateLabel(!!editOp, updating)}
+        reason={generateReason(generateArgs())}
       />
     </FormShell>
   )

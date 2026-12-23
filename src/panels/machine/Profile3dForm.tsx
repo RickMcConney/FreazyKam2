@@ -1,4 +1,5 @@
 // ─── 3D Profile form ──────────────────────────────────────────────────────────
+import type { SingleGenerate } from './batchGenerate'
 import { FormShell, StepDownField, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, FormError, useSingleGenerate, ToggleRow, CheckRow, ToolSection, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField, OpSummary } from './shared'
 import { ToolPicker } from './ToolPicker'
 import InfoPopover from '../../components/InfoPopover'
@@ -104,7 +105,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
   // The tolerance the checkbox turns back on at — the last one typed, this session.
   const [skipTolLast, setSkipTolLast] = useState(() => form.skipFlatTolMM > 0 ? form.skipFlatTolMM : DEFAULT_SKIP_FLAT_TOL_MM)
   const session = useSessionOps()
-  const { generating, errorMsg, generate } = useSingleGenerate<Profile3dFormState>('profile3d', 'profile3d', session)
+  const { generating, errorMsg, generate, reasonFor } = useSingleGenerate<Profile3dFormState>('profile3d', 'profile3d', session)
 
   // Keep the model in step: a model clicked on the canvas while the form is open becomes the
   // one cut (not while editing an operation — that cuts its own model), and a model deleted
@@ -155,13 +156,18 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
     setForm((f) => ({ ...f, [k]: v }))
   }
 
-  function handleGenerate() {
-    if (!selectedTool || !selectedPath || !hasModel) return
+  function generateArgs(): SingleGenerate | null {
+    if (!selectedTool || !selectedPath || !hasModel) return null
     // The op's settings, written the same way whether it is new or edited: an unused
     // roughing or boundary field is cleared, not left behind from an earlier setting.
     // Re-Generate for a model this form already generated for updates that op in place.
     const { name, ...settings } = profile3dOpFields(form, selectedPath, selectedTool, roughingTool)
-    void generate({ key: form.pathId, name, settings, editOp }, form)
+    return { key: form.pathId, name, settings, editOp }
+  }
+
+  function handleGenerate() {
+    const args = generateArgs()
+    if (args) void generate(args, form)
   }
 
   const depthCutMM = profile3dDepthMM(form.maxDepthMM, thicknessMM)
@@ -458,6 +464,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
         generating={generating}
         onClick={handleGenerate}
         label={editOp ? 'Regenerate Toolpath' : session.liveOpId(form.pathId) ? 'Update Toolpath' : 'Generate Toolpath'}
+        reason={reasonFor(generateArgs())}
       />
     </FormShell>
   )

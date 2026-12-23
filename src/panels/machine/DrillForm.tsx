@@ -1,4 +1,5 @@
 // ─── Drill form ───────────────────────────────────────────────────────────────
+import { generateReason, type FormGenerateArgs } from './batchGenerate'
 import { FormShell, PathChip, PathListSection, PathRevisionHint, usePathToggle, ExcludedAfter, useExcludedPathIds, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, pathIndex, OpSummary } from './shared'
 import { ToolPicker } from './ToolPicker'
 import type { BatchItem } from './batchGenerate'
@@ -193,8 +194,9 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
     ? (operations.find((o) => o.id === session.liveOpId('peck')) as DrillOperation | undefined)
     : undefined
 
-  async function handleGenerate() {
-    if (!selectedTool) return
+  // What Generate would write — also asked on every render, for whether it would change anything.
+  function generateArgs(): FormGenerateArgs | null {
+    if (!selectedTool) return null
     const tool = selectedTool
     const { toolId, depthMM, stepDownMM, stepDownManual, startFrom } = form
     // The holes of one path, read the way the form's mode reads them — one op per path.
@@ -222,7 +224,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
     } else if (form.drillMode === 'helical' || (pendingDrillPoints.length === 0 && !sessionPeckOp)) {
       // Helical, or peck at the centre of every circle in the selection: one operation per
       // path, tied to it by `pathId`, so holes that move take their drilling with them.
-      if (selectedHoles.length === 0) return
+      if (selectedHoles.length === 0) return null
       items = selectedHoles.map(({ path, holes }) => pathItem(path, holes))
     } else if (sessionPeckOp) {
       // No new points: Update regenerates the peck op this form made, on its own points.
@@ -236,10 +238,16 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
       }]
       batchSession = { ...session, liveOpId: () => undefined }
     }
-    await generate({
+    return {
       settings: { toolId, depthMM, stepDownMM, stepDownManual, startFrom },
       items, session: batchSession, editOp, dropIds: rev.drop.map((e) => e.op.id),
-    }, form)
+    }
+  }
+
+  async function handleGenerate() {
+    const args = generateArgs()
+    if (!args) return
+    await generate(args, form)
     if (!editOp) clearDrillPoints()
   }
 
@@ -424,6 +432,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
         generating={generating}
         onClick={handleGenerate}
         label={generateLabel(!!editOp, updating)}
+        reason={generateReason(generateArgs())}
       />
     </FormShell>
   )

@@ -1123,3 +1123,19 @@ describe('modal output — a move writes only the words the controller does not 
     for (const s of full) expect(s).toMatch(/^G1 X\S+ Y\S+ Z\S+ F\d+$/)
   })
 })
+
+describe('generateGcode — an operation\'s feed override', () => {
+  const segs = () => [rapid(0, 0, 5), cut(0, 0, -1), cut(10, 0, -1), rapid(10, 0, 5)]
+
+  it('slows that operation only', () => {
+    const g = gen([makeOp(segs()), makeOp(segs(), { id: 'op2', name: 'Profile 2', feedPercent: 50 })])
+    expect(g.split('\n').filter((l) => /^G1 /.test(l)).map((l) => l.match(/F(\d+)/)![1])).toEqual(['300', '1000', '150', '500'])
+  })
+
+  it('writes the new speed where the same bit changes speed, and goes back after it', () => {
+    useWorkpieceStore.setState({ minSpindleRpm: 8000, maxSpindleRpm: 24000 })
+    const g = gen([makeOp(segs()), makeOp(segs(), { id: 'op2', spindlePercent: 80 }), makeOp(segs(), { id: 'op3', spindlePercent: 80 }), makeOp(segs(), { id: 'op4' })])
+    expect(g.split('\n').filter((l) => /^M3 /.test(l))).toEqual(['M3 S18000', 'M3 S14400', 'M3 S18000'])
+    expect(g).not.toMatch(/^M0/m)
+  })
+})

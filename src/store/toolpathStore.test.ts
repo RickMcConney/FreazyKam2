@@ -556,3 +556,12 @@ describe('nothingToCut', () => {
     expect(nothingToCut(pocket[1], pocket)).toBe(false)
   })
 })
+
+describe('a feed override', () => {
+  it('is given to a path that joins the batch, half by half', async () => {
+    const [a] = T().addOperations([pocket('a', { feedPercent: 80 }), pocket('a', { finishHalf: true, feedPercent: 60 })])
+    await step()
+    const [b, c, d] = T().reviseBatchPaths({ anchorId: a, deleteIds: [], add: [pocket('b'), pocket('b', { finishHalf: true }), pocket('c', { toolId: 'other' })] })
+    expect([b, c, d].map((id) => get(id).feedPercent)).toEqual([80, 60, 80])
+  })
+})

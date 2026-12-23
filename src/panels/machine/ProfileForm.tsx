@@ -1,4 +1,5 @@
 // ─── Profile form ─────────────────────────────────────────────────────────────
+import { generateReason, type FormGenerateArgs } from './batchGenerate'
 import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, sizedFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList, OpSummary } from './shared'
 import { ToolPicker } from './ToolPicker'
 import InfoPopover from '../../components/InfoPopover'
@@ -214,8 +215,9 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     })
   }
 
-  async function handleGenerate() {
-    if (selectedPaths.length === 0 || !selectedTool) return
+  // What Generate would write — also asked on every render, for whether it would change anything.
+  function generateArgs(): FormGenerateArgs | null {
+    if (selectedPaths.length === 0 || !selectedTool) return null
     const tool = selectedTool
     const { toolId, side, depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, startFrom } = form
     const cornerToleranceMM = form.roundCorners && side !== 'centerline' && !sharing ? form.cornerToleranceMM : 0
@@ -227,7 +229,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     if (sharing) {
       const [first, ...rest] = selectedPaths
       const bridgeMaxMM = form.bridgeGaps ? form.bridgeMaxMM : 0
-      await generate({
+      return {
         settings: { toolId, side: 'outside', depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM: 0, finishPassMM: 0, springPass: false, sharedLines: true, bridgeMaxMM, cornerRelief: 'none', reliefShortPct, startFrom },
         items: [{
           key: sharedEdit ? editOp!.id : `shared:${selectedPaths.map((p) => p.id).sort().join(',')}`,
@@ -238,12 +240,11 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
         session, editOp,
         // One op per part becoming one for the sheet: every member of the batch goes.
         dropIds: converting ? editBatch.map((o) => o.id) : [],
-      }, form)
-      return
+      }
     }
     const item = (path: ImportedPath, op?: ProfileOperation) =>
       ({ key: path.id, op, name: `Profile: ${path.name} (${tool.name})`, fields: { pathId: path.id } })
-    await generate({
+    return {
       settings: { toolId, side, depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM, finishPassMM, springPass, sharedLines: false, bridgeMaxMM: 0, cornerRelief, reliefShortPct, startFrom },
       items: converting
         // The sheet becoming one op per part: every part is a new op, and the sheet goes.
@@ -252,7 +253,12 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
           ? [...rev.keep.map(({ op, path }) => item(path, op)), ...rev.add.map((path) => item(path))]
           : selectedPaths.map((path) => item(path)),
       session, editOp, dropIds: converting ? [editOp!.id] : rev.drop.map((e) => e.op.id),
-    }, form)
+    }
+  }
+
+  async function handleGenerate() {
+    const args = generateArgs()
+    if (args) await generate(args, form)
   }
 
   const fresh = profileFormDefaults(selectedTool, 0) as ProfileFormState
@@ -382,6 +388,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
         generating={generating}
         onClick={handleGenerate}
         label={generateLabel(!!editOp, updating)}
+        reason={generateReason(generateArgs())}
       />
     </FormShell>
   )

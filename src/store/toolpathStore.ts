@@ -37,6 +37,8 @@ export type GeneratedWith = {
    *  change to what auto feeds read (material, rigidity, the switch itself) can tell which
    *  toolpaths it actually changes (cam/feedDependents). */
   stepDowns?: StepDownStamp[]
+  /** The shape of the cutters it was generated for (cam/toolShapes). */
+  toolShapes?: string
 }
 
 /** One `effectiveStepDownMM` call a generation made. */
@@ -70,6 +72,12 @@ interface BaseOperation {
   // The user typed their own step-down over the auto-calculated one: `stepDownMM` wins even
   // with Auto Feeds on. Absent/false = auto decides whenever Auto Feeds is on, as before.
   stepDownManual?: boolean
+  /** FEED OVERRIDE, % of what the tool would run at (cutting feed and plunge together), and
+   *  the spindle's own. Factors, not values, so they go on following the material, the tool
+   *  and the machine. Absent = 100. Only the G-code writer reads them (cam/feeds
+   *  `feedsForTool`): changing one regenerates nothing. */
+  feedPercent?: number
+  spindlePercent?: number
   entryHint?: { x: number; y: number }
   // The generation inputs the CURRENT segments were actually built from, stamped by
   // setSegments. It exists so a simulate or export can tell whether regenerating would
@@ -660,6 +668,20 @@ function buildOps(add: AddPayload[], batchId: string | undefined): AnyOperation[
   } as AnyOperation))
 }
 
+/** An op that joins (or replaces) a batch runs at the batch's feed override: that was set
+ *  for the whole Generate, and the readout shows one figure for it. Per half — a pocket's
+ *  finishing half has its own. */
+function inheritFeeds(add: AddPayload[], from: AnyOperation[]): AddPayload[] {
+  return add.map((p) => {
+    const half = from.filter((o) => o.type === p.type && isSecondHalf(o) === isSecondHalf(p as AnyOperation))
+    // The same tool's first. Failing that, any of that half: a tool changed in this same
+    // Regenerate — except an inlay's, whose two phases are told apart by their tool alone.
+    const like = half.find((o) => o.toolId === p.toolId) ?? (p.type === 'inlay' ? undefined : half[0])
+    if (!like || (like.feedPercent === undefined && like.spindlePercent === undefined)) return p
+    return { feedPercent: like.feedPercent, spindlePercent: like.spindlePercent, ...p } as AddPayload
+  })
+}
+
 /** Record a creation as ONE step: the first op carries the rest as `linked`. */
 function recordOpAdd(created: AnyOperation[]): void {
   const [first, ...rest] = created
@@ -862,8 +884,8 @@ export const useToolpathStore = create<ToolpathState>()((set, get) => ({
 
   replaceGeneratedOperations: ({ anchorId, deleteIds, add }) => {
     const batchId = add.length > 1 ? uid('batch') : undefined
-    const created = buildOps(add, batchId)
     const remove = new Set(deleteIds)
+    const created = buildOps(inheritFeeds(add, get().operations.filter((o) => remove.has(o.id))), batchId)
     set((s) => ({
       operations: [...s.operations.filter((o) => !remove.has(o.id)), ...created],
     }))
@@ -881,7 +903,7 @@ export const useToolpathStore = create<ToolpathState>()((set, get) => ({
     // A batchId only exists once there is something to be batched WITH: an operation
     // created alone has none, and a second path joining it is the moment one is needed.
     const batchId = anchor.batchId ?? (kept.length + add.length > 1 ? uid('batch') : undefined)
-    const created = buildOps(add, batchId)
+    const created = buildOps(inheritFeeds(add, batchOf(anchor, get().operations)), batchId)
     set((s) => {
       const src = s.operations
       // Where the new members go: after the LAST surviving member of the batch, or, when

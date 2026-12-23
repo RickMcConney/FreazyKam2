@@ -12,7 +12,6 @@ were. Where a frame shows something the app cannot do yet, no button was added f
 | What | Design | Where it would go |
 |---|---|---|
 | **Simulate op**: simulate one operation alone | 01 Design, inspector footer | `src/panels/machine/shared.tsx` (GenerateBtn) |
-| **Feeds per operation**: override the tool's feeds on one toolpath | 01 Design, inspector "Feeds & speeds" | `src/design/OpReadouts.tsx` |
 | **Dry run**: run the job above the stock | 04 Machine, Job card beside Pause | `src/panels/SdCardPanel.tsx` |
 | **Docs and help texts** for the new screens | all | `docs/`, `src/help/` |
 

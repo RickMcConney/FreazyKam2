@@ -1,4 +1,5 @@
 // ─── Surface form ─────────────────────────────────────────────────────────────
+import type { SingleGenerate } from './batchGenerate'
 import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useSingleGenerate, StepoverField, ToggleRow, noteCls, OpSummary } from './shared'
 import { ToolPicker } from './ToolPicker'
 import { useState } from 'react'
@@ -43,7 +44,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
     return { ...base, stepDownManual: editOp ? base.stepDownManual : false, toolId: pickToolId(base.toolId, endMills) }
   })
   const session = useSessionOps()
-  const { generating, errorMsg, generate } = useSingleGenerate<SurfaceFormState>('surface', 'surface', session)
+  const { generating, errorMsg, generate, reasonFor } = useSingleGenerate<SurfaceFormState>('surface', 'surface', session)
   const selectedTool = tools.find((t) => t.id === form.toolId)
   const updating = !editOp && !!session.liveOpId('surface')
 
@@ -56,10 +57,10 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
     setForm((f) => ({ ...f, [k]: v }))
   }
 
-  function handleGenerate() {
-    if (!selectedTool) return
+  function generateArgs(): SingleGenerate | null {
+    if (!selectedTool) return null
     // Re-Generate after this form already made a surface op updates it in place.
-    void generate({
+    return {
       key: 'surface',
       name: `Surface (${selectedTool.name})`,
       settings: {
@@ -67,7 +68,12 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
         stepoverPercent: form.stepoverPercent, passAngleDeg: form.passAngleDeg, direction: form.direction,
       },
       editOp,
-    }, form)
+    }
+  }
+
+  function handleGenerate() {
+    const args = generateArgs()
+    if (args) void generate(args, form)
   }
 
   const toDefault = defaultsFor<SurfaceFormState>(form, surfaceFormDefaults(selectedTool), up)
@@ -115,6 +121,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
         generating={generating}
         onClick={handleGenerate}
         label={editOp ? 'Regenerate Toolpath' : updating ? 'Update Toolpath' : 'Generate Toolpath'}
+        reason={reasonFor(generateArgs())}
       />
     </FormShell>
   )

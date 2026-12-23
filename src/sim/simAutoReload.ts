@@ -51,7 +51,7 @@ export function programKey(ops: AnyOperation[]): unknown[] {
   const tools = new Map(useToolStore.getState().tools.map((t) => [t.id, t]))
   for (const op of ops) {
     if (!reachesProgram(op)) continue
-    key.push(op.id, op.name, op.toolId, tools.get(op.toolId), op.segments,
+    key.push(op.id, op.name, op.toolId, tools.get(op.toolId), op.segments, op.feedPercent, op.spindlePercent,
       op.type === 'profile3d' ? op.roughingToolId : undefined,
       op.type === 'profile3d' && op.roughingToolId ? tools.get(op.roughingToolId) : undefined)
   }

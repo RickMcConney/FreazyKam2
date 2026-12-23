@@ -1,6 +1,6 @@
 // Shared widgets used by the operation forms (extracted from MachinePanel — tofix.md R1).
 // ─── Shared sub-components ───────────────────────────────────────────────────
-import { createContext, useContext, useEffect, useMemo, useState, useId } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useId } from 'react'
 import { LengthField } from '../../components/LengthField'
 import { NumericInput } from '../../components/NumericInput'
 import { NUMERIC_HINT } from '../../components/parseNumeric'
@@ -26,7 +26,7 @@ import { effectiveStepDownMM } from '../../cam/feeds'
 import { resolveStartZ, listFlatFloorOps, type StartFrom, type StartZ } from '../../cam/startHeight'
 import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
 import { useFormDefaultsStore } from '../../store/formDefaultsStore'
-import { runBatchGenerate, singleGenerateArgs, type BatchGenerateArgs, type SingleGenerate } from './batchGenerate'
+import { generateReason, runBatchGenerate, singleGenerateArgs, type BatchGenerateArgs, type FormGenerateArgs, type GenerateReason, type SingleGenerate } from './batchGenerate'
 import { useExcludedPaths, togglePathInSelection, watchSelectionForExclusions, placeExcluded, type ExcludedPath } from './pathExclusion'
 
 // Tracks operations created by this form instance, keyed by target (path/group id), so a
@@ -842,8 +842,24 @@ export function useGenerateError(): [string | null, (opId: string, err: unknown)
  * toolpaths, and the one cut short is left NEEDS-UPDATE rather than failed — the user
  * stopped it, nothing went wrong — and the form still remembers it, so Generate picks it
  * back up. Every generate loop already treats the cancel as a stop, not a failure.
+ *
+ * `reason` is what a Generate would change (batchGenerate `generateReason`). Null — nothing:
+ * the toolpath on the canvas is the one it would make — turns the button off and says so.
+ * Left out, the button does not know and stays on.
  */
-export function GenerateBtn({ disabled, generating, onClick, label = 'Generate Toolpath', title }: { disabled: boolean; generating: boolean; onClick: (e: React.MouseEvent) => void; label?: string; title?: string }) {
+export function GenerateBtn({ disabled, generating, onClick, label = 'Generate Toolpath', title, reason }: { disabled: boolean; generating: boolean; onClick: (e: React.MouseEvent) => void; label?: string; title?: string; reason?: GenerateReason }) {
+  const upToDate = reason === null && !generating && !disabled
+  // The form host marks the form changed on any input in it, a feed slider or a value typed
+  // back included, and only Generate cleared that — which is now off. So what the form
+  // really differs by decides, or closing it would ask about changes there are none of.
+  const dirty = useUIStore((s) => s.formDirty)
+  const lastReason = useRef(reason)
+  useEffect(() => {
+    if (reason === null && dirty) useUIStore.getState().setFormDirty(false)
+    // …and a field that only commits on blur is a change after its typing was cleared.
+    else if (reason === 'settings' && lastReason.current === null && !dirty) useUIStore.getState().setFormDirty(true)
+    lastReason.current = reason
+  }, [reason, dirty])
   // Progress is only published once a generation has been running long enough to be worth
   // showing (see genProgressStore); short ones keep the plain spinner.
   const pct = useGenProgressStore((s) => s.overall)
@@ -856,7 +872,8 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
   const simulate = !!editOpId && form in OP_ICONS && !(form in PATH_TOOL_ICONS)
 
   const main = (
-    <button onClick={(e) => { onClick(e); useUIStore.getState().setFormDirty(false) }} disabled={disabled || generating} title={title}
+    <button onClick={(e) => { onClick(e); useUIStore.getState().setFormDirty(false) }} disabled={disabled || generating || upToDate}
+      title={upToDate ? 'Nothing has changed since this toolpath was generated' : title}
       className="relative flex-1 min-w-0 h-[34px] rounded-md text-body font-semibold bg-inverse hover:opacity-90 text-on-inverse disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1.5 overflow-hidden">
       {/* Fill behind the label, so the button itself is the progress bar. */}
       {showBar && (
@@ -872,7 +889,7 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
           ? showBar
             ? `${stage ? `${stage} · ` : ''}${Math.round(pct * 100)}%`
             : 'Generating…'
-          : label}
+          : upToDate ? 'Toolpath Up to Date' : label}
       </span>
     </button>
   )
@@ -915,7 +932,7 @@ export function useBatchGenerate<F extends object>(type: BatchGenerateArgs['type
   const [generating, setGenerating] = useState(false)
   const [errorMsg, reportError, clearError] = useGenerateError()
   const save = useFormDefaultsStore((s) => s.save)
-  const generate = async (args: Omit<BatchGenerateArgs, 'type' | 'onError'>, form: F) => {
+  const generate = async (args: FormGenerateArgs, form: F) => {
     clearError()
     setGenerating(true)
     try {
@@ -942,7 +959,21 @@ export function useBatchGenerate<F extends object>(type: BatchGenerateArgs['type
 export function useSingleGenerate<F extends object>(type: BatchGenerateArgs['type'], formKey: string, session: BatchGenerateArgs['session']) {
   const { generating, errorMsg, generate } = useBatchGenerate<F>(type, formKey)
   const run = (a: SingleGenerate, form: F) => generate(singleGenerateArgs(a, session), form)
-  return { generating, errorMsg, generate: run }
+  const reasonFor = (a: SingleGenerate | null) => generateReason(a && singleGenerateArgs(a, session))
+  return { generating, errorMsg, generate: run, reasonFor }
+}
+
+/** Whether Shift or Alt is held: Pocket's Shift-click asks for something no setting says, so
+ *  it has to get through a button that is otherwise off. */
+export function useForceKeyHeld(): boolean {
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => setHeld(e.shiftKey || e.altKey)
+    const off = () => setHeld(false)
+    window.addEventListener('keydown', on); window.addEventListener('keyup', on); window.addEventListener('blur', off)
+    return () => { window.removeEventListener('keydown', on); window.removeEventListener('keyup', on); window.removeEventListener('blur', off) }
+  }, [])
+  return held
 }
 
 /** The Generate button's words: an edited batch regenerates, a repeat click updates. */

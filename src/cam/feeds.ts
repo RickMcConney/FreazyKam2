@@ -342,11 +342,48 @@ export interface ToolFeeds {
   spindleTooFast: boolean
 }
 
+/** One operation's override of its tool's feeds (`BaseOperation`): percentages, absent = 100. */
+export interface FeedOverride { feedPercent?: number; spindlePercent?: number }
+
+const overrideFactor = (pct: number | undefined): number =>
+  pct !== undefined && Number.isFinite(pct) && pct > 0 ? clamp(pct, 1, 1000) / 100 : 1
+
+/** The spindle overrides this machine can honour for `tool`: its slowest and fastest speeds as
+ *  whole percentages of the speed the tool runs at, rounded inward so neither end is held
+ *  short. Always holds 100, even for a tool whose own rpm is outside the spindle's range. */
+export function spindlePercentRange(tool: Tool): { min: number; max: number } {
+  const { minSpindleRpm, maxSpindleRpm } = useWorkpieceStore.getState()
+  const { rpm } = feedsForTool(tool)
+  if (!(rpm > 0)) return { min: 100, max: 100 }
+  const lo = minSpindleRpm > 0 ? minSpindleRpm : 0.5 * rpm
+  const hi = maxSpindleRpm > 0 ? maxSpindleRpm : 1.5 * rpm
+  return { min: Math.min(100, Math.ceil(lo / rpm * 100 - 1e-9)), max: Math.max(100, Math.floor(hi / rpm * 100 + 1e-9)) }
+}
+
 // Cutting/plunge feed + spindle speed for the current machine/material — used by
-// gcode.ts. Step-down inputs are irrelevant to these outputs.
-export function feedsForTool(tool: Tool): ToolFeeds {
+// gcode.ts. Step-down inputs are irrelevant to these outputs. `over` is the operation they
+// are for: its factors go on LAST, over the automatic figures or the tool's own alike, and
+// the machine's limits still hold — a factor never asks for more than the max feed or Z
+// rate, nor a speed the spindle cannot turn.
+export function feedsForTool(tool: Tool, over?: FeedOverride): ToolFeeds {
   const { xyFeedMmMin, plungeMmMin, rpm, rpmAdjusted, spindleTooFast } = calcForTool(tool, 0, 0)
-  return { xyFeedMmMin, plungeMmMin, rpm, rpmAdjusted, spindleTooFast }
+  const base = { xyFeedMmMin, plungeMmMin, rpm, rpmAdjusted, spindleTooFast }
+  const kF = overrideFactor(over?.feedPercent), kS = overrideFactor(over?.spindlePercent)
+  if (kF === 1 && kS === 1) return base
+  const { material, maxFeedMmMin, maxRateZMmMin, minSpindleRpm, maxSpindleRpm, autoFeedEnabled } = useWorkpieceStore.getState()
+  const maxFeed = maxFeedMmMin > 0 ? maxFeedMmMin : Infinity
+  const maxPlunge = Math.min(maxFeed, maxRateZMmMin && maxRateZMmMin > 0 ? maxRateZMmMin : Infinity)
+  const out = { ...base, xyFeedMmMin: Math.min(xyFeedMmMin * kF, maxFeed), plungeMmMin: Math.min(plungeMmMin * kF, maxPlunge) }
+  if (kS === 1) return out
+  const lo = minSpindleRpm > 0 ? minSpindleRpm : 1
+  out.rpm = Math.round(clamp(rpm * kS, lo, maxSpindleRpm > 0 ? Math.max(maxSpindleRpm, lo) : Infinity))
+  // Auto kept the edge under the material's surface-speed ceiling; an override may not.
+  const vcMax = materialInfo(material).maxSurfaceSpeedMMin
+  const vcDiaMM = 2 * maxCutRadiusMM(tool)
+  if (autoFeedEnabled && vcMax && vcMax > 0 && vcDiaMM > 0) {
+    out.spindleTooFast = out.rpm > Math.floor((vcMax * 1000) / (Math.PI * vcDiaMM))
+  }
+  return out
 }
 
 /** What Auto Feeds would cut `tool` at in `material` on this machine — for the Tool

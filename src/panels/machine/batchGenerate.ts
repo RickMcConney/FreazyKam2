@@ -14,6 +14,10 @@
 // React wrapper.
 
 import { useToolpathStore, beginDerivedBatch, endDerivedBatch, bufferDerived, type AddPayload, type AnyOperation } from '../../store/toolpathStore'
+import { useToolStore } from '../../store/toolStore'
+import { useWorkpieceStore } from '../../store/workpieceStore'
+import { DERIVED_OP_KEYS } from '../../timeline/events'
+import { toolShapesOf } from '../../cam/toolShapes'
 import { useUIStore } from '../../store/uiStore'
 import { isWorkCancelled } from '../../workers/workerClient'
 import { generateOperation, showGenNotes } from '../../cam/opJob'
@@ -59,6 +63,85 @@ export interface BatchGenerateArgs {
   run?: (opId: string) => Promise<void>
   /** Reports a failed op; `useGenerateError`'s `report`. */
   onError: (opId: string, err: unknown) => void
+}
+
+/** What a form hands its Generate; the hook adds the type and the error banner. */
+export type FormGenerateArgs = Omit<BatchGenerateArgs, 'type' | 'onError'>
+
+/**
+ * Why a Generate would change anything: `settings` (the form says something the operation
+ * does not), `paths` (what is cut has changed), `stale` (same settings, but the toolpath is
+ * missing, out of date, or was cut for a bit whose shape has changed since). Null: it would
+ * make the toolpath that is already there, and the button has nothing to do.
+ */
+export type GenerateReason = 'settings' | 'paths' | 'stale' | null
+
+// Not settings: the automatic name, and what a generation works out for itself.
+const NOT_COMPARED = new Set<string>(['name', ...DERIVED_OP_KEYS])
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  // Inches typed back come out of the conversion a few ulps off the mm they went in as.
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-6
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false
+  const x = a as Record<string, unknown>, y = b as Record<string, unknown>
+  // An absent field and an undefined one are the same setting.
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => sameValue(x[k], y[k]))
+}
+
+/**
+ * An operation's settings with the step-downs auto feeds will work out for itself left out.
+ * The number stored behind an auto step-down is only what a manual one would start from, and
+ * it does not come back with the setting: "Auto" clears the flag and leaves the typed value,
+ * and trying another bit reseeds it. The button stayed on after either was put back.
+ */
+function asGenerated(settings: Record<string, unknown>): Record<string, unknown> {
+  const s: Record<string, unknown> = { ...settings, stepDownManual: !!settings.stepDownManual }
+  if (!useWorkpieceStore.getState().autoFeedEnabled) return s
+  const without = (v: unknown) => v && typeof v === 'object' ? { ...v, stepDownMM: undefined } : v
+  if (!s.stepDownManual) {
+    s.stepDownMM = s.roughingStepDownMM = undefined
+    s.clearing = without(s.clearing)
+  }
+  const finishing = s.finishing as { stepDownManual?: boolean } | undefined
+  if (finishing && !finishing.stepDownManual) s.finishing = without(finishing)
+  // Here the number is also the switch: 0 is one pass, anything else auto's own.
+  if (s.carveStepAuto && Number(s.carveStepMM) > 0) s.carveStepMM = 1
+  return s
+}
+
+/** `GenerateReason` for the writes a Generate would make: each operation and its fields. */
+export function writesReason(writes: { opId: string | undefined; fields: Record<string, unknown> }[]): GenerateReason {
+  const byId = new Map(useToolpathStore.getState().operations.map((o) => [o.id, o]))
+  const tools = new Map(useToolStore.getState().tools.map((t) => [t.id, t]))
+  let reason: GenerateReason = null
+  for (const { opId, fields } of writes) {
+    const op = opId === undefined ? undefined : byId.get(opId)
+    if (!op) { reason = 'paths'; continue }
+    const now = asGenerated(op as unknown as Record<string, unknown>), next = asGenerated(fields)
+    const differs = Object.keys(fields).filter((k) => !NOT_COMPARED.has(k) && !sameValue(next[k], now[k]))
+    if (differs.some((k) => !PATH_FIELDS.has(k))) return 'settings'
+    if (differs.length > 0) reason = 'paths'
+    // No stamp: generated before there was one, so nothing says it is still right.
+    else if (op.status !== 'done' || op.generatedWith?.toolShapes !== toolShapesOf(op, tools)) reason ??= 'stale'
+  }
+  return reason
+}
+const PATH_FIELDS = new Set(['pathId', 'pathIds', 'islandIds'])
+
+/**
+ * Compares exactly what `runBatchGenerate` would WRITE with what the operations already say,
+ * rather than watching the form for edits: a value typed and typed back needs nothing, and an
+ * undo behind an open form does. Null arguments (a form not ready) are the caller's to refuse.
+ */
+export function generateReason(a: FormGenerateArgs | null): GenerateReason {
+  if (!a) return 'stale'
+  const reason = writesReason(a.items.map((it) => ({
+    opId: it.op?.id ?? (a.editOp ? undefined : a.session.liveOpId(it.key)),
+    fields: { ...a.settings, ...it.fields },
+  })))
+  if (reason === 'settings') return reason
+  return a.dropIds?.length || a.replace?.length ? 'paths' : reason
 }
 
 const newPayload = (a: BatchGenerateArgs, it: BatchItem): AddPayload =>
@@ -190,7 +273,7 @@ export interface SingleGenerate {
  * remember, generate, report and discard steps by hand and had drifted — so they now run
  * through `runBatchGenerate` like the path forms, and `useSingleGenerate` is the hook.
  */
-export function singleGenerateArgs(a: SingleGenerate, session: BatchSession): Omit<BatchGenerateArgs, 'type' | 'onError'> {
+export function singleGenerateArgs(a: SingleGenerate, session: BatchSession): FormGenerateArgs {
   // The automatic name follows the settings, never over one the user typed. Asked of the live
   // op, not the copy the form opened with: it may have been renamed since, in the form's head
   // or in the Program list.

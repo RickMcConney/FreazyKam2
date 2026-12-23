@@ -1,4 +1,5 @@
 // ─── Trochoidal form ──────────────────────────────────────────────────────────
+import { generateReason, type FormGenerateArgs } from './batchGenerate'
 import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, type SectionValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList, OpSummary } from './shared'
 import { reviseBatch } from './reviseBatch'
 import { useRegionPicking } from './useRegionPicking'
@@ -93,19 +94,25 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
     setForm((f) => ({ ...f, [k]: v }))
   }
 
-  async function handleGenerate() {
-    if (selectedPaths.length === 0 || !selectedTool) return
+  // What Generate would write — also asked on every render, for whether it would change anything.
+  function generateArgs(): FormGenerateArgs | null {
+    if (selectedPaths.length === 0 || !selectedTool) return null
     const tool = selectedTool
     const { toolId, side, depthMM, stepDownMM, stepDownManual, direction, trochStepMM, trochRadiusMM, finishingPass, rampIn } = form
     const item = (path: ImportedPath, op?: TrochoidalOperation) =>
       ({ key: path.id, op, name: `Trochoidal: ${path.name} (${tool.name})`, fields: { pathId: path.id } })
-    await generate({
+    return {
       settings: { toolId, side, depthMM, stepDownMM, stepDownManual, direction, trochStepMM, trochRadiusMM, finishingPass, rampIn },
       items: editOp
         ? [...rev.keep.map(({ op, path }) => item(path, op)), ...rev.add.map((path) => item(path))]
         : selectedPaths.map((path) => item(path)),
       session, editOp, dropIds: rev.drop.map((e) => e.op.id),
-    }, form)
+    }
+  }
+
+  async function handleGenerate() {
+    const args = generateArgs()
+    if (args) await generate(args, form)
   }
 
   const fresh = { ...trochoidalFormDefaults(selectedTool, 0), ...(selectedTool ? trochoidalToolSeeds(selectedTool) : {}) } as TrochoidalFormState
@@ -165,6 +172,7 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
         generating={generating}
         onClick={handleGenerate}
         label={generateLabel(!!editOp, updating)}
+        reason={generateReason(generateArgs())}
       />
     </FormShell>
   )

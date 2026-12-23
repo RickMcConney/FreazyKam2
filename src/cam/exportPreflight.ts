@@ -8,7 +8,7 @@ import { useToolpathStore, nothingToCut, type AnyOperation } from '../store/tool
 import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useWorkpieceStore, fmtLen, zDatumOffsetMM, machineMotionLimits, type Material } from '../store/workpieceStore'
-import { feedsForTool, aimChipLoad, toolChipCeilingMM, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from './feeds'
+import { feedsForTool, type FeedOverride, aimChipLoad, toolChipCeilingMM, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from './feeds'
 import { feedDiameterMM } from './geom'
 import { generateGcodeWithOps, initialToolId, programToolRuns } from './gcode'
 import { movesToDrawing, toMachine } from './machineFrame'
@@ -130,13 +130,23 @@ export function buildExportPreflight(): ExportPreflight {
     addTool(initialToolId(op))
     addTool(op.toolId)
   }
+  // …and every way each is RUN: an operation can override its tool's feed and speed, so one
+  // tool may cut at several. Feeds are judged per use, tools are counted per tool.
+  const toolUses: { id: string; over: FeedOverride }[] = []
+  for (const op of doneOps) {
+    for (const id of new Set([initialToolId(op), op.toolId])) {
+      if (!toolsById[id]) continue
+      const over = { feedPercent: op.feedPercent, spindlePercent: op.spindlePercent }
+      if (!toolUses.some((u) => u.id === id && u.over.feedPercent === over.feedPercent && u.over.spindlePercent === over.spindlePercent)) toolUses.push({ id, over })
+    }
+  }
   const describeTool = (id: string): PreflightTool => {
     const t = toolsById[id]
-    return { name: t.name, diameterMM: t.diameterMM, rpm: feedsForTool(t).rpm }
+    return { name: t.name, diameterMM: t.diameterMM, rpm: feedsForTool(t, toolUses.find((u) => u.id === id)?.over).rpm }
   }
   const toolList: PreflightTool[] = usedToolIds.map(describeTool)
-  const spindleSpeeds = [...new Set(toolList.map((t) => t.rpm))].sort((a, b) => a - b)
-  const tooFastTools = usedToolIds.filter((id) => feedsForTool(toolsById[id]).spindleTooFast)
+  const spindleSpeeds = [...new Set(toolUses.map((u) => feedsForTool(toolsById[u.id], u.over).rpm))].sort((a, b) => a - b)
+  const tooFastTools = usedToolIds.filter((id) => toolUses.some((u) => u.id === id && feedsForTool(toolsById[id], u.over).spindleTooFast))
 
   // Extents in machine coordinates (relative to the work origin, matching the
   // exported G-code). Span is origin-independent so it's used for table checks.
@@ -395,17 +405,19 @@ export function buildExportPreflight(): ExportPreflight {
   // side load, so they're excluded.)
   const heavyTools: string[] = []
   const rubbingTools: string[] = []
-  for (const id of usedToolIds) {
+  for (const { id, over } of toolUses) {
     const t = toolsById[id]
     if (t.type === 'drill') continue
-    const f = feedsForTool(t)
+    const f = feedsForTool(t, over)
+    // Which of its uses, when an operation's override is what put it there.
+    const label = [t.name, over.feedPercent !== undefined && `feed ${over.feedPercent} %`, over.spindlePercent !== undefined && `spindle ${over.spindlePercent} %`].filter(Boolean).join(' · ')
     const flutes = t.fluteCount > 0 ? t.fluteCount : 1
     if (f.rpm <= 0 || f.xyFeedMmMin <= 0) continue
     const aimFz = aimChipLoad(t.type, feedDiameterMM(t), material, machineRigidity, toolChipCeilingMM(t))
     if (aimFz <= 0) continue
     const ratio = (f.xyFeedMmMin / (f.rpm * flutes)) / aimFz
-    if (ratio > CHIP_HEAVY_RATIO) heavyTools.push(t.name)
-    else if (ratio < CHIP_RUBBING_RATIO) rubbingTools.push(t.name)
+    if (ratio > CHIP_HEAVY_RATIO) heavyTools.push(label)
+    else if (ratio < CHIP_RUBBING_RATIO) rubbingTools.push(label)
   }
   if (heavyTools.length > 0) {
     warnings.push({

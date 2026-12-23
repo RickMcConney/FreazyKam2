@@ -1,7 +1,8 @@
 // ─── Pocket form ──────────────────────────────────────────────────────────────
+import { generateReason, type FormGenerateArgs } from './batchGenerate'
 import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
 import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
-import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField, OpSummary } from './shared'
+import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, useForceKeyHeld, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField, OpSummary } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { useState } from 'react'
 import { useToolStore, type CuttingDirection, type Tool } from '../../store/toolStore'
@@ -129,6 +130,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
       finishToolId: base.finishToolId === FINISH_SELF || cutters.some((t) => t.id === base.finishToolId) ? base.finishToolId : NO_FINISH }
   })
   const { generating, errorMsg, generate } = useBatchGenerate('pocket', 'pocket')
+  const forceKeyHeld = useForceKeyHeld()
   // A Generate that SUCCEEDED but not as asked — today, a strategy that declined the shape.
   // Separate from errorMsg: nothing failed, so nothing is discarded and the operation keeps
   // its toolpath; the user just needs to know a different strategy cut it.
@@ -225,46 +227,15 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     setForm((f) => ({ ...f, [k]: v }))
   }
 
-  // Shift-click (or Alt-click) forces the chosen strategy onto a shape it would otherwise decline as a poor
-  // fit (see REDUNDANCY_LIMIT in cam/pocket/fieldSpiral). Deliberately a modifier and not a
-  // setting: it is an override of a measured verdict, and the path it produces is the one
-  // the verdict called not worth cutting. The status warning names the gesture, so it is
-  // discoverable exactly when it is relevant.
-  async function handleGenerate(e?: React.MouseEvent) {
-    setNoticeMsg(null)
-    const forceStrategy = e?.shiftKey === true || e?.altKey === true
-    // The strategies are named for the user here, not in cam/pocket.ts: the toggle shows
-    // hybrid as "auto", and a message naming a word that is not on the button is no help.
-    const noteFallback = (note: PocketNote) => {
-      // Anything else (an area too narrow for the tool) has no banner wording of its
-      // own here — the status bar's short line says it.
-      if (note.kind !== 'strategy-fallback') { useUIStore.getState().showStatus(note.short, 'warn'); return }
-      const name = (id: PocketStrategy) => STRATEGY_LABELS[id] ?? id
-      const chosen = name(form.strategy)
-      setNoticeMsg(
-        `${chosen} declined this shape, so ${name('hybrid')} generated it instead. ` +
-        // Not "shift-click to force" when they just did: a strategy can decline for a reason
-        // the override does not cover (too few rings to nest, a region that collapses), and
-        // telling someone to repeat the gesture that did not work is the worst of the two.
-        (forceStrategy
-          ? `It declined even with Shift held, so the shape is one ${chosen} cannot cut.`
-          : `Shift-click Generate to force ${chosen}.`),
-      )
-      useUIStore.getState().showStatus(note.short, 'warn')
-    }
-    if (groups.length === 0 || !selectedTool) return
+  // What Generate would write — also asked on every render, for whether it would change anything.
+  function generateArgs(): FormGenerateArgs | null {
+    if (groups.length === 0 || !selectedTool) return null
     const tool = selectedTool
     const { toolId, strategy, depthMM, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom } = form
     const finisher = finishTool
-    const store = useToolpathStore.getState
-    const companion = (op: PocketOperation | undefined) => op ? pocketPartner(op, store().operations) : undefined
-    // New mode, finishing switched off after a Generate: this session's finishing halves go.
-    if (!editOp && !finisher) {
-      const stale = groups.flatMap(({ boundary }) => session.liveOpId(finishKey(boundary.id)) ?? [])
-      if (stale.length) { store().deleteOperations(stale); session.forget(groups.map(({ boundary }) => finishKey(boundary.id))) }
-    }
+    const companion = (op: PocketOperation | undefined) => op ? pocketPartner(op, useToolpathStore.getState().operations) : undefined
     const fieldsOf = (boundary: { id: string }, islands: { id: string }[]) => ({ pathId: boundary.id, islandIds: islands.map((p) => p.id) })
-    await generate({
+    return {
       settings: { toolId, strategy, depthMM, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom,
         cornerRelief: form.cornerRelief, reliefShortPct: form.reliefShortPct,
         finishing: finisher ? {
@@ -301,6 +272,47 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
       // Invert Pocket turns every boundary into an island and vice versa, so the whole set
       // is replaced, as a revision of the Generate that made them.
       replace: staleOps.map((e) => ({ opId: e.opId, key: e.key })),
+    }
+  }
+
+  // Shift-click (or Alt-click) forces the chosen strategy onto a shape it would otherwise decline as a poor
+  // fit (see REDUNDANCY_LIMIT in cam/pocket/fieldSpiral). Deliberately a modifier and not a
+  // setting: it is an override of a measured verdict, and the path it produces is the one
+  // the verdict called not worth cutting. The status warning names the gesture, so it is
+  // discoverable exactly when it is relevant.
+  async function handleGenerate(e?: React.MouseEvent) {
+    setNoticeMsg(null)
+    const forceStrategy = e?.shiftKey === true || e?.altKey === true
+    // The strategies are named for the user here, not in cam/pocket.ts: the toggle shows
+    // hybrid as "auto", and a message naming a word that is not on the button is no help.
+    const noteFallback = (note: PocketNote) => {
+      // Anything else (an area too narrow for the tool) has no banner wording of its
+      // own here — the status bar's short line says it.
+      if (note.kind !== 'strategy-fallback') { useUIStore.getState().showStatus(note.short, 'warn'); return }
+      const name = (id: PocketStrategy) => STRATEGY_LABELS[id] ?? id
+      const chosen = name(form.strategy)
+      setNoticeMsg(
+        `${chosen} declined this shape, so ${name('hybrid')} generated it instead. ` +
+        // Not "shift-click to force" when they just did: a strategy can decline for a reason
+        // the override does not cover (too few rings to nest, a region that collapses), and
+        // telling someone to repeat the gesture that did not work is the worst of the two.
+        (forceStrategy
+          ? `It declined even with Shift held, so the shape is one ${chosen} cannot cut.`
+          : `Shift-click Generate to force ${chosen}.`),
+      )
+      useUIStore.getState().showStatus(note.short, 'warn')
+    }
+    const args = generateArgs()
+    if (!args) return
+    const finisher = finishTool
+    const store = useToolpathStore.getState
+    // New mode, finishing switched off after a Generate: this session's finishing halves go.
+    if (!editOp && !finisher) {
+      const stale = groups.flatMap(({ boundary }) => session.liveOpId(finishKey(boundary.id)) ?? [])
+      if (stale.length) { store().deleteOperations(stale); session.forget(groups.map(({ boundary }) => finishKey(boundary.id))) }
+    }
+    await generate({
+      ...args,
       // Generated from the settings just written, like every other op — Shift-click is the
       // one input that is not a setting. A strategy that declined the shape and fell back
       // is reported: the user chose it.
@@ -491,6 +503,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
         generating={generating}
         onClick={handleGenerate}
         label={generateLabel(!!editOp, updating)}
+        reason={forceKeyHeld ? undefined : generateReason(generateArgs())}
         title="Shift-click to force the selected strategy on shapes it would otherwise decline"
       />
     </FormShell>

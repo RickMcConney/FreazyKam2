@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import {
   targetChipLoad, aimChipLoad, minChipLoad, rigidityChipFactor, rigidityFeedCeilingMmMin, toolChipCeilingMM,
   ratedChipInMaterialMM, materialFeedFactor, feedCeilingMmMin,
-  feedsForTool, effectiveStepDownMM, seedStepDownMM, trochoidalEngagementFraction,
+  feedsForTool, spindlePercentRange, effectiveStepDownMM, seedStepDownMM, trochoidalEngagementFraction,
 } from './feeds'
 import { useWorkpieceStore, MATERIAL_INFO } from '../store/workpieceStore'
 import { pocketEngagementFraction } from './pocket/strategyIds'
@@ -509,5 +509,39 @@ describe('trochoidalEngagementFraction', () => {
 
   it('reads a zero-diameter tool as full engagement, the safe answer', () => {
     expect(trochoidalEngagementFraction({ ...EM6, diameterMM: 0 }, 1)).toBe(1)
+  })
+})
+
+describe('feedsForTool — one operation\'s override', () => {
+  it('scales cutting feed and plunge together, and leaves the spindle alone', () => {
+    for (const autoFeedEnabled of [true, false]) {
+      machine({ autoFeedEnabled, maxRateZMmMin: 0 })
+      const plain = feedsForTool(EM6), slow = feedsForTool(EM6, { feedPercent: 70 })
+      expect(slow.xyFeedMmMin).toBeCloseTo(plain.xyFeedMmMin * 0.7, 9)
+      expect(slow.plungeMmMin).toBeCloseTo(plain.plungeMmMin * 0.7, 9)
+      expect(slow.rpm).toBe(plain.rpm)
+    }
+  })
+
+  it('never asks for more than the machine\'s max feed and Z rate', () => {
+    machine({ autoFeedEnabled: false, maxFeedMmMin: 2600, maxRateZMmMin: 520 })
+    expect(feedsForTool(EM6, { feedPercent: 150 })).toMatchObject({ xyFeedMmMin: 2600, plungeMmMin: 520 })
+  })
+
+  it('never asks the spindle for a speed outside its range', () => {
+    machine({ autoFeedEnabled: false, minSpindleRpm: 16000, maxSpindleRpm: 20000 })
+    expect(feedsForTool(EM6, { spindlePercent: 95 }).rpm).toBe(17100)
+    expect(feedsForTool(EM6, { spindlePercent: 50 }).rpm).toBe(16000)
+    expect(feedsForTool(EM6, { spindlePercent: 150 }).rpm).toBe(20000)
+  })
+
+  it('offers the spindle\'s own range as percentages, and every one of them is honoured', () => {
+    machine({ autoFeedEnabled: false, minSpindleRpm: 16000, maxSpindleRpm: 27000 })
+    const r = spindlePercentRange(EM6)   // 18000 rpm
+    expect(r).toEqual({ min: 89, max: 150 })
+    for (const pct of [r.min, r.max]) expect(feedsForTool(EM6, { spindlePercent: pct }).rpm).toBe(Math.round(18000 * pct / 100))
+    // Three times the tool's speed is still reached.
+    machine({ autoFeedEnabled: false, minSpindleRpm: 6000, maxSpindleRpm: 54000 })
+    expect(feedsForTool(EM6, { spindlePercent: spindlePercentRange(EM6).max }).rpm).toBe(54000)
   })
 })

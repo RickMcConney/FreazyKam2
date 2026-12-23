@@ -22,6 +22,7 @@ import { loadImageLuminance } from '../io/imageLuminance'
 import { decodeStlMesh } from '../importers/stlImporter'
 import { placeStlModel } from './stlPlacement'
 import { effectiveStepDownMM, trochoidalEngagementFraction } from './feeds'
+import { toolShapesOf } from './toolShapes'
 import { pocketEngagementFraction } from './pocket/strategyIds'
 import { cornerRadiusMM } from './geom'
 import { resolveStartZForOp } from './startHeight'
@@ -157,7 +158,8 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
     if (!manual) stepDowns.push({ toolId: t.id, userMM, depthMM, ...(engagement !== undefined ? { engagement } : {}), mm })
     return mm
   }
-  const builtWith = { entryHint: op.entryHint, safeHeightMM, startZMM, stepDowns }
+  const toolsById = new Map(tools.map((t) => [t.id, t]))
+  const builtWith = { entryHint: op.entryHint, safeHeightMM, startZMM, stepDowns, toolShapes: toolShapesOf(op, toolsById) }
   // The sheet's bridges (cam/bridges): every profile and trochoidal is held off them, inside
   // cuts too (`withBridges`). Their top stands a fixed height above the STOCK's
   // bottom (`holdTopZ`), and the clamp only raises moves below it — so a cut that never gets
@@ -554,6 +556,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
     const linkedAtStart = op.linkedOpId ? operations.find((o) => o.id === op.linkedOpId) : undefined
     const linkedBuiltWith = {
       entryHint: linkedAtStart?.entryHint, safeHeightMM, stepDowns,
+      ...(linkedAtStart ? { toolShapes: toolShapesOf(linkedAtStart, toolsById) } : {}),
       startZMM: linkedAtStart
         ? resolveStartZForOp(linkedAtStart, operations, paths, { widthMM: stockW, heightMM: stockH }, tools).zMM
         : 0,

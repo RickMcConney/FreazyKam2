@@ -49,6 +49,8 @@ export function opSummary(op: AnyOperation, ctx: ProgramCtx): string {
     default:
       if (d !== undefined) parts.push('maxDepthMM' in op ? `max ${mm(d)}` : mm(d))
   }
+  if (op.feedPercent !== undefined) parts.push(`feed ${op.feedPercent} %`)
+  if (op.spindlePercent !== undefined) parts.push(`spindle ${op.spindlePercent} %`)
   return parts.join(' · ')
 }
 

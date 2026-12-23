@@ -17,9 +17,13 @@ or the box's title line, to edit them; buttons at the top then show each changed
 | **Start** | Where in Z the cut begins: **Auto (from earlier cuts)**, **Stock top**, **Floor of** *operation*, **Custom…** |
 | **Depth** | How far below the **start** to cut |
 | **Step Down** | Depth per pass. Auto-set from tool, material and rigidity when Auto Feeds is on |
+| **Feed** and **Spindle** sliders | Under **Feeds & speeds**, once the toolpath exists: run this toolpath slower or faster than its tool normally would, in %. **Feed** changes the plunge too. The machine's limits still hold. Applies at once, without Regenerate |
 | **Direction** | **climb** or **conventional** |
 | **Stock Allowance** | Material left on the wall. Negative cuts past the line |
 | **Ramp In** | Enters on a slope (2× tool diameter, 50 % feed) instead of plunging |
+
+The button at the foot of the form reads **Toolpath Up to Date** and is off when nothing has
+changed since the toolpath was generated.
 
 ## Which operation
 

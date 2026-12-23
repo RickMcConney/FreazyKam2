@@ -1,4 +1,5 @@
 // ─── Inlay form ───────────────────────────────────────────────────────────────
+import { writesReason } from './batchGenerate'
 import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError, ToggleRow, CheckRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls, StepoverField, OpSummary } from './shared'
 import { FLOOR_STRATEGIES, FLOOR_STRATEGY_LABEL, FLOOR_STRATEGY_NOTES } from './opDefaults'
 import InfoPopover from '../../components/InfoPopover'
@@ -17,7 +18,7 @@ import { includedAngleDeg, isVCutter } from '../../cam/geom'
 import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from './containment'
 import { useRegionPicking } from './useRegionPicking'
 import { DEFAULT_V_FLOOR_STEP_MM, vFloorRidgeMM } from '../../cam/inlay'
-import { runInlayGenerate, inlayEditGroup, type InlaySettings } from '../../tools/inlayRun'
+import { runInlayGenerate, inlayEditGroup, inlaySettingFields, type InlaySettings } from '../../tools/inlayRun'
 import { inlayTools, inlayFormDefaults } from './opDefaults'
 
 type InlayFormState = InlaySettings
@@ -131,6 +132,13 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       onDone: () => { setGenerating(false); save('inlay', form) },
     })
   }
+
+  // Whether a Regenerate would change either half. A male with a cut-out also makes and cuts the
+  // outline's own Profile, which these two do not say, and a new inlay is always worth making:
+  // left undefined, the button stays on.
+  const reason = !editOp || form.cutout ? undefined
+    : editOp.bandId ? 'settings' as const
+    : writesReason([editOp.id, ...(editOp.linkedOpId ? [editOp.linkedOpId] : [])].map((opId) => ({ opId, fields: inlaySettingFields(form, vbitTool) })))
 
   const canGenerate = groups.length > 0 && (!!vbitTool || finishIsNone) && !!pocketTool && !generating && form.pocketDepthMM > 0
   const isMale = editOp ? editOp.role === 'male' : form.role === 'male'
@@ -295,7 +303,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
           </div>
         ))}
       </PathListSection>
-      <GenerateBtn disabled={!canGenerate} generating={generating} onClick={handleGenerate}
+      <GenerateBtn disabled={!canGenerate} generating={generating} onClick={handleGenerate} reason={reason}
         title={groups.length > 1 ? `Creates ${groups.length * (finishIsNone ? 1 : 2)} operations` : undefined}
         label={editOp
           ? `Regenerate ${editOp.role === 'female' ? 'Female' : 'Male'} Toolpath`
