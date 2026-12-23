@@ -14,6 +14,7 @@ import { onCanvas } from './pathHit'
 import { getMultiBBox, type BBox } from './selectionUtils'
 import type { HandleType, LiveTransform } from './types'
 import type { ShapeParams } from '../shapes/shapeGenerators'
+import type { ModeCursor } from './cursors'
 import { useRefState } from './useRefState'
 import { sheetLayoutNow } from './useSheets'
 import { snapPoint, type Viewport } from './viewport'
@@ -100,9 +101,14 @@ export function beginMoveSession(picked: string[]): { ids: string[]; bbox: BBox 
  * preview that outlives its gesture.
  */
 export function useGesture(viewportRef: MutableRefObject<Viewport>) {
-  const spaceHeldRef = useRef(false)
+  // State as well as a ref: the cursor shows a hand the moment Space goes down, and
+  // stops showing it the moment Space comes up.
+  const [spaceHeld, spaceHeldRef, setSpaceHeld] = useRefState(false)
 
   const modeRef = useRef<CanvasMode>({ type: 'idle' })
+  // What the cursor needs of the mode, as state: the ref alone re-rendered nothing, so a
+  // gesture's cursor came late and outlived it (issue #48). Set only when it changes.
+  const [modeCursor, setModeCursor] = useState<ModeCursor>({ type: 'idle' })
   // Ref pair, not plain state: mouseup bakes from liveTransformRef so a mouseup
   // that lands before React commits the last mousemove's render still bakes the
   // final transform, not the previous frame's (bugs.md B6).
@@ -147,6 +153,8 @@ export function useGesture(viewportRef: MutableRefObject<Viewport>) {
 
   const setMode = useCallback((m: CanvasMode) => {
     modeRef.current = m
+    const handle = m.type === 'resize' ? m.handle : undefined
+    setModeCursor((c) => (c.type === m.type && c.handle === handle ? c : { type: m.type, handle }))
   }, [])
 
   // ONE START AND ONE END FOR EVERY POINTER GESTURE (review2 A4). A press
@@ -183,7 +191,7 @@ export function useGesture(viewportRef: MutableRefObject<Viewport>) {
   }, [])
 
   return {
-    modeRef, didDragRef, spaceHeldRef,
+    modeRef, modeCursor, didDragRef, spaceHeld, spaceHeldRef, setSpaceHeld,
     altDown, altDownRef, setAltDown,
     shiftDown, shiftDownRef, setShiftDown,
     setMode, beginGesture, endGesture, snapCNC,

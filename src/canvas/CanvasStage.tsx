@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Stage, Layer, Group, Circle } from 'react-konva'
 import type Konva from 'konva'
 import { useCanvasStore } from '../store/canvasStore'
@@ -64,7 +64,8 @@ import { CanvasControls, CanvasBottomBars } from '../design/CanvasBars'
 import { selectionItems, canvasItems } from '../design/CanvasContextMenu'
 import { openContextMenu } from '../ui/contextMenu'
 import { useTransformGestures } from './useTransformGestures'
-import { screenToCNC } from './viewport'
+import { screenToCNC, type Viewport } from './viewport'
+import { canvasCursor } from './cursors'
 
 export type { Viewport } from './viewport'
 
@@ -89,14 +90,6 @@ function clickOffEverything() {
   usePathsStore.getState().selectPath(null)
 }
 
-// A crosshair with a plus: a click here places something new, on an existing object too.
-// Dark with a light edge, so it shows on either theme and on any material.
-const PLACE_CURSOR = (() => {
-  const d = 'M12 3v18M3 12h18M21 18v8M17 22h8'
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none"><path d="${d}" stroke="white" stroke-width="4"/><path d="${d}" stroke="black" stroke-width="1.5"/></svg>`
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 12 12, crosshair`
-})()
-
 export default function CanvasStage() {
   const selection = useSelectionInfo()
   const { selectionBBox, selectionScaleLocked } = selection
@@ -117,16 +110,27 @@ export default function CanvasStage() {
   }, [viewportRef, setViewport])
   const gesture = useGesture(viewportRef)
   const {
-    modeRef, didDragRef, spaceHeldRef, altDown, shiftDown, setMode, beginGesture, endGesture,
+    modeRef, modeCursor, didDragRef, spaceHeld, spaceHeldRef, altDown, shiftDown, setMode, beginGesture, endGesture,
     liveTransform, constraintPlanRef, followTransforms, pickDrag,
     dragBox, dragBoxRef, setDragBox, snapGuides, setSnapGuides, liveShape, setLiveShape,
   } = gesture
   const getFlat = useFlatCache()
+  // What a press here would take: the nearest visible outline within `reachPx` screen
+  // pixels, or else, when `images`, the image under the point. The press, the context
+  // menu and the hover cursor all ask this, so the cursor promises what a press does.
+  const pathUnder = useCallback((cnc: { x: number; y: number }, vp: Viewport, reachPx: number, images: boolean, skipId?: string | null) => {
+    const candidates = usePathsStore.getState().paths.filter((p) => onCanvas(p) && p.id !== skipId)
+    return closestVisiblePath(cnc.x, cnc.y, candidates, reachPx / vp.scale, (p) => getFlat(p, 0.05))
+      ?? (images ? imageUnder(cnc.x, cnc.y, candidates, (p) => getFlat(p, 0.05)) : null)
+  }, [getFlat])
+  // A part under the pointer that a drag would move: the cursor shows `move` over it.
+  const [overObject, setOverObject] = useState(false)
 
   // Written, never subscribed: the cursor changes on every mouse move, and a subscription
   // here re-ran this whole component each time. Whatever follows the cursor subscribes
   // for itself (ConstraintLayerLive, PenLengthOverlay).
   const setCursorMM = useCanvasStore((s) => s.setCursorMM)
+  const hoverCursor = useCanvasStore((s) => s.hoverCursor)
   const selectPath = usePathsStore((s) => s.selectPath)
   const inSimulate = useUIStore((s) => s.step === 'simulate')
   // Simulate's 2D view: what it shows of the drawing and the toolpaths (SimViewBar).
@@ -248,12 +252,10 @@ export default function CanvasStage() {
     const vp = viewportRef.current
     const cnc = screenToCNC(pointer.x, pointer.y, vp)
     const { paths, selectedIds } = usePathsStore.getState()
-    const candidates = paths.filter((p) => onCanvas(p))
-    const hit = closestVisiblePath(cnc.x, cnc.y, candidates, 8 / vp.scale, (p) => getFlat(p, 0.05))
-      ?? imageUnder(cnc.x, cnc.y, candidates, (p) => getFlat(p, 0.05))
+    const hit = pathUnder(cnc, vp, 8, true)
     if (hit && !selectedIds.includes(hit.id)) usePathsStore.getState().setSelectedIds(expandUserGroups([hit.id], paths))
     openContextMenu(e, hit ? selectionItems() : canvasItems(), hit ? 'Selection' : 'Canvas')
-  }, [stageRef, viewportRef, getFlat])
+  }, [stageRef, viewportRef, pathUnder])
 
   const moveBodyRef = useRef<(e: Konva.KonvaEventObject<PointerEvent>) => void>(() => {})
   const handleStageMouseDown = useCallback((e: Konva.KonvaEventObject<PointerEvent>) => {
@@ -329,10 +331,7 @@ export default function CanvasStage() {
     const cnc = screenToCNC(stagePointer.x, stagePointer.y, vp)
 
     // Find the closest visible path within 8 screen pixels (16 for a finger)
-    const { paths } = usePathsStore.getState()
-    const candidates = paths.filter((p) => onCanvas(p) && p.id !== neid)
-    const hit = closestVisiblePath(cnc.x, cnc.y, candidates, (touch ? 16 : 8) / vp.scale, (p) => getFlat(p, 0.05))
-      ?? (activeTool === 'select' ? imageUnder(cnc.x, cnc.y, candidates, (p) => getFlat(p, 0.05)) : null)
+    const hit = pathUnder(cnc, vp, touch ? 16 : 8, activeTool === 'select', neid)
 
     if (hit) {
       if (neid && neid !== hit.id) exitNodeEdit()
@@ -471,6 +470,14 @@ export default function CanvasStage() {
     if (m.type === 'dragbox')   onMoveDragbox(pointer)
     if (m.type === 'drawshape') onMoveDrawShape(m, cncMouse, pointer, vp)
     if (m.type === 'idle') { onMoveShapeHover(cncMouse); onMoveStampHover(cncMouse) }
+    // Only where a press would start a move: the select tool, no form or point edit taking
+    // the click. The drag lock is left to the render, so the cursor follows it at once.
+    if (m.type === 'idle') {
+      const ui = useUIStore.getState()
+      const movable = ui.activeTool === 'select' && !ui.nodeEditPathId
+        && !ui.cornerPickPathId && !ui.tabsFormActive
+      setOverObject(movable && pathUnder(cncMouse, vp, 8, true) !== null)
+    }
     if (m.type === 'idle' && (useUIStore.getState().activeTool === 'measure' || gapMeasure)) updateGapMeasure(cncMouse, vp)
 
     if (m.type !== 'pendraw') onMovePenHover(cncMouse, pointer, vp)
@@ -488,7 +495,7 @@ export default function CanvasStage() {
   }, [setCursorMM, onMovePan, onMoveTranslate, onMoveResize, onMoveRotate, onMoveDragbox,
       onMoveDrawShape, onMovePenHover, onMoveConnectPreview, onMovePenDraw, onMoveNodeEditDrag,
       onMoveConstrainHover, onMoveRegionHover, onMoveMeasureHover, onMoveShapeHover, onMoveStampHover,
-      updateGapMeasure, gapMeasure, setGapMeasure])
+      updateGapMeasure, gapMeasure, setGapMeasure, pathUnder])
 
   const handleMouseMove = moveBody
   moveBodyRef.current = moveBody
@@ -632,21 +639,12 @@ useNudge(gesture)
     hoverTracks: () => { const t = useUIStore.getState().activeTool; return !NON_SHAPE_TOOLS.has(t) || t === 'stamp' },
   })
 
-  const getCursor = () => {
-    if (nodeEditPathId) return 'default'
-    if (activeTool === 'drill') return 'crosshair'
-    if (activeTool === 'pen') return 'crosshair'
-    if (shapeToolOn) return PLACE_CURSOR
-    if (activeTool !== 'select' && activeTool !== 'region') return 'crosshair'
-    switch (modeRef.current.type) {
-      case 'pan': return 'grabbing'
-      case 'move': return 'move'
-      case 'resize': return 'crosshair'
-      case 'rotate': return 'crosshair'
-      case 'dragbox': return 'crosshair'
-      default: return spaceHeldRef.current ? 'grab' : 'default'
-    }
-  }
+  const cursor = canvasCursor({
+    mode: modeCursor, spaceHeld, hover: hoverCursor,
+    // Read here, not in the hover test: the lock can change with the pointer resting on a part.
+    overObject: overObject && !moveLocked,
+    activeTool, nodeEdit: !!nodeEditPathId, shapeToolOn,
+  })
 
   // dragBox coords are in Konva stage space = container-relative pixels, no offset needed
   const dragBoxStyle = dragBox ? {
@@ -663,7 +661,7 @@ useNudge(gesture)
       className="w-full h-full relative overflow-hidden select-none"
       // touch-action none: a finger on the drawing is ours (useTouchInput), never a page
       // scroll or a browser zoom. The callout is iOS's long-press menu.
-      style={{ cursor: getCursor(), touchAction: 'none', WebkitTouchCallout: 'none' }}
+      style={{ cursor, touchAction: 'none', WebkitTouchCallout: 'none' }}
       // Pointer handlers can't stop the middle button's autoscroll; the mousedown can.
       onMouseDown={(e) => { if (e.button === 1) e.preventDefault() }}
       onDragOver={(e) => e.preventDefault()}
@@ -818,7 +816,7 @@ useNudge(gesture)
               viewport={viewport}
               bbox={selectionBBox}
               liveTransform={liveTransform}
-              noRotate={tabsFormActive || moveLocked || shapeToolOn}
+              noHandles={tabsFormActive || moveLocked || shapeToolOn}
             />
           )}
           {/* A scale-locked shape previews at its designed size — the drag sizes nothing, so there is nothing to dimension. */}

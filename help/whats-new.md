@@ -4,6 +4,12 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 ## December 23, 2026
 
+- Depth can be a percentage of the stock thickness, such as 50%, and follows when the thickness changes.
+- **Align & distribute** in Properties: line parts up with each other or the sheet, and space them evenly or by an exact gap.
+- The checks warn when parts overlap or are too close together, or the same cut is made twice.
+- More routers with their speed charts: Makita RT0702C, Kobalt, Kress and Bosch Colt.
+- The DeWalt's dial speeds now follow its manual.
+- Each toolpath has its own feed and spindle override.
 - New toolpaths, shapes and tools are set up on the left; existing ones are edited on the right.
 - The tool list has a **Draw** / **CAM** switch, and shows tiles or a list.
 - The Toolpaths step is gone: the program is now the **Program** tab in Design, beside **Objects**.
@@ -13,19 +19,13 @@ Newest first. The date at the bottom right of the app is the version you have.
 - **Select all on sheet**, and click a sheet's title to select everything on it.
 - **Ratio** in Properties keeps width and height in proportion.
 - Measure snaps to a shape's points and outline.
-- Each toolpath has its own feed and spindle override.
 - **Regenerate** is only active when it would change something.
 - Toolpaths can be edited in Simulate, beside the carve.
 - Switch sheets inside Simulate.
 - The Machine step shows the job's router speed before you press Start.
 - Keyboard jogging in the Machine step.
 - Your machine can have a name.
-- **Align & distribute** in Properties: line parts up with each other or the sheet, and space them evenly or by an exact gap.
-- More routers with their speed charts: Makita RT0702C, Kobalt, Kress and Bosch Colt.
-- The DeWalt's dial speeds now follow its manual.
 - The shape tile says how many more shapes there are to pick from.
-- Depth can be a percentage of the stock thickness, such as 50%, and follows when the thickness changes.
-- The checks warn when parts overlap or are too close together, or the same cut is made twice.
 - Fixed: AI assistants reporting that the port is in use.
 - Help and guide updated for the new screens.
 

@@ -18,12 +18,17 @@ drawing half of the app. Cutting is chapter 4 onward.
 | Pan | Two-finger swipe on a trackpad, middle-mouse drag, or hold **Space** and drag |
 | Snap to grid | **G** toggles it — **Snap** in the bar over the canvas shows when it's on |
 | Units | The **mm / in** toggle in the top bar |
+| Bigger interface | **Ctrl +** and **Ctrl −** (**⌘ +** / **⌘ −** on a Mac) make everything bigger or smaller together, and the browser remembers it. A pinch zooms only the canvas and the 3D view, never the panels. |
 
 The zoom buttons are at the bottom right of the canvas, and the grid spacing is in the bar at
 its top left. The status bar along the bottom always reports the current mode, the stock, and
 the machine rigidity — so if a click isn't doing what you expect, look at its left end first.
 **Select** means clicks select; **Circle** means the next click places a circle. A drawing
 tool also says what a click does in a hint at the top of the canvas.
+
+The pointer shows what a press will do. Over a part you can drag it shows the move arrows
+(not while dragging is locked). Over a selection handle it shows the direction that handle
+resizes in, or a curved arrow for the rotate handle. Holding **Space** shows a hand.
 
 The **mm / in** toggle changes only what you see and type. Millimetres are what the
 project actually stores, so switching units never moves anything, never introduces
