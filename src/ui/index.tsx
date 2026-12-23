@@ -390,7 +390,17 @@ export function ContextMenu({ x, y, items, onClose, label }: { x: number; y: num
 // ─── Picker tiles ───────────────────────────────────────────────────────────
 // A choice among a few, as square tiles: the pen's curve types.
 
-const PICKER_TILE_CLS = 'aspect-square min-w-0 flex flex-col items-center justify-center gap-1.5 px-0.5 rounded-md border bg-app hover:bg-hover transition-colors'
+// Every tile, here and in the tool list (design/ToolRail), is one: an icon over its name, on a
+// raised block, one size, tall enough for a two-line name, so a row of them lines up: the
+// icon at a fixed height from the top, the name centred in a two-line box under it.
+
+/** A tile's box. 1 px of padding and the 1 px border leave the longest one-word name
+ *  (Escapement) room on its line. */
+export const TILE_CLS = 'h-[64px] min-w-0 flex flex-col items-center justify-start gap-1 px-px pt-2.5 rounded-md border transition-colors'
+/** A tile's look, on (the tool in use, the choice made) or not. */
+export const tileLook = (on: boolean) => on
+  ? 'bg-hover border-default text-primary font-semibold'
+  : 'bg-raised border-subtle text-secondary hover:text-primary hover:bg-hover'
 
 /** A tile's name, over two lines if need be: broken between words, and at a hyphen only in a
  *  word too long for a tile (Double-Sided), so V-Carve stays whole. */
@@ -400,8 +410,18 @@ export function TileName({ name }: { name: string }) {
   ))}</>
 }
 
-/** A square tile: an icon over its name. `color` tints the icon (an
- *  operation's colour); `active` marks the one in use. */
+/** A tile's name under its icon: centred in a two-line box, so a one-line name sits level
+ *  with the middle of a two-line one beside it. */
+export function TileLabel({ name }: { name: ReactNode }) {
+  return (
+    <span className="w-full h-[28px] flex items-center justify-center">
+      <span className="text-center text-label leading-[14px] line-clamp-2">{typeof name === 'string' ? <TileName name={name} /> : name}</span>
+    </span>
+  )
+}
+
+/** A choice as a tile: an icon over its name. `color` tints the icon (an
+ *  operation's colour); `active` marks the one chosen. */
 export function PickerTile({ icon, label, color, active = false, className, ...rest }: {
   icon: ReactNode
   label: ReactNode
@@ -410,12 +430,9 @@ export function PickerTile({ icon, label, color, active = false, className, ...r
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button type="button" {...rest}
-      className={cx(PICKER_TILE_CLS,
-        active ? 'border-tint-select-fg' : 'border-default hover:border-strong',
-        'text-secondary hover:text-primary',
-        className)}>
-      <span className={cx('flex [&_svg]:size-6', !color && 'text-icon')} style={color ? { color } : undefined}>{icon}</span>
-      <span className="text-center text-label leading-[14px] line-clamp-2 max-w-full">{typeof label === 'string' ? <TileName name={label} /> : label}</span>
+      className={cx(TILE_CLS, tileLook(active), className)}>
+      <span className={cx('flex flex-shrink-0 [&_svg]:size-5', !color && 'text-icon')} style={color ? { color } : undefined}>{icon}</span>
+      <TileLabel name={label} />
     </button>
   )
 }
