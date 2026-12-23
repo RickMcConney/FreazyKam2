@@ -13,6 +13,8 @@ import { SURFACE_TOOL_TYPES, surfaceFormDefaults } from './opDefaults'
 interface SurfaceFormState {
   toolId: string
   depthMM: number
+  /** The depth as a % of the stock (BaseOperation.depthPercent); `depthMM` follows it. */
+  depthPercent?: number
   stepDownMM: number
   /** The step-down was typed over the auto one (see BaseOperation.stepDownManual). */
   stepDownManual: boolean
@@ -38,7 +40,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
   const defaultTool = endMills[0]
   const [form, setForm] = useState<SurfaceFormState>(() => {
     const base = editOp ? {
-      toolId: editOp.toolId, depthMM: editOp.depthMM, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
+      toolId: editOp.toolId, depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
       stepoverPercent: editOp.stepoverPercent, passAngleDeg: editOp.passAngleDeg, direction: editOp.direction ?? 'mixed',
     } : mergeWithDefaults(load('surface'), surfaceFormDefaults(defaultTool), tools)
     return { ...base, stepDownManual: editOp ? base.stepDownManual : false, toolId: pickToolId(base.toolId, endMills) }
@@ -64,7 +66,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
       key: 'surface',
       name: `Surface (${selectedTool.name})`,
       settings: {
-        toolId: form.toolId, depthMM: form.depthMM, stepDownMM: form.stepDownMM, stepDownManual: form.stepDownManual,
+        toolId: form.toolId, depthMM: form.depthMM, depthPercent: form.depthPercent, stepDownMM: form.stepDownMM, stepDownManual: form.stepDownManual,
         stepoverPercent: form.stepoverPercent, passAngleDeg: form.passAngleDeg, direction: form.direction,
       },
       editOp,
@@ -84,7 +86,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
       <div className="text-label text-secondary bg-raised rounded px-2 py-1.5">
         Covers stock: {fmtLen(widthMM, units)} × {fmtLen(heightMM, units)}
       </div>
-      <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)} maxDepthMM={selectedTool?.maxDepthMM} />
+      <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))} maxDepthMM={selectedTool?.maxDepthMM} />
       <ToolSection id="surface-tool" title="Tool" pickerId="surface-tool-pick"
         picker={<ToolPicker id="surface-tool-pick" tools={endMills} value={form.toolId} onChange={handleToolChange} />}
         values={!selectedTool ? [] : [

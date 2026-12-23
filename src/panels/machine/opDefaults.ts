@@ -74,6 +74,7 @@ export function profileFormDefaults(defaultTool: Tool | undefined, thicknessMM: 
     // A profile typically cuts the part free, so default to the full stock
     // thickness rather than the tool's max flute depth.
     depthMM: thicknessMM > 0 ? thicknessMM : (defaultTool?.maxDepthMM ?? 10),
+    depthPercent: undefined as number | undefined,
     stepDownMM: seedStepDownMM(defaultTool),
     stepDownManual: false,
     direction: 'climb' as CuttingDirection,
@@ -131,6 +132,7 @@ export function pocketFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
     strategy: 'hybrid' as PocketStrategy,
     // Default to the full stock thickness; the tool's max Z is only a warning.
     depthMM: thicknessMM > 0 ? thicknessMM : (defaultTool?.maxDepthMM ?? 10),
+    depthPercent: undefined as number | undefined,
     stepDownMM: seedStepDownMM(defaultTool),
     stepDownManual: false,
     stepoverPercent: 40,
@@ -179,6 +181,7 @@ export function vcarveFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
     toolId: defaultTool?.id ?? '',
     // Default to the full stock thickness; the tool's max Z is only a warning.
     maxDepthMM: thicknessMM > 0 ? thicknessMM : (defaultTool?.maxDepthMM ?? 10),
+    depthPercent: undefined as number | undefined,
     // No clearing tool: a plain V-carve, as before the option existed. Picking one is
     // remembered with the rest of the form's defaults.
     clearToolId: '',
@@ -217,6 +220,7 @@ export function drillFormDefaults(defaultTool: Tool | undefined, thicknessMM: nu
     startFrom: { mode: 'auto' as const } as StartFrom,
     // Default to the full stock thickness; the tool's max Z is only a warning.
     depthMM: thicknessMM > 0 ? thicknessMM : (defaultTool?.maxDepthMM ?? 10),
+    depthPercent: undefined as number | undefined,
     stepDownMM: seedStepDownMM(defaultTool),
     stepDownManual: false,
   }
@@ -253,6 +257,7 @@ export function trochoidalFormDefaults(defaultTool: Tool | undefined, thicknessM
     side: 'outside' as CutSide,
     // Default to the full stock thickness; the tool's max Z is only a warning.
     depthMM: thicknessMM > 0 ? thicknessMM : (defaultTool?.maxDepthMM ?? 10),
+    depthPercent: undefined as number | undefined,
     stepDownMM: seedStepDownMM(defaultTool),
     stepDownManual: false,
     direction: 'climb' as CuttingDirection,
@@ -293,6 +298,7 @@ export function flutingFormDefaults(defaultTool: Tool | undefined) {
     toolId: defaultTool?.id ?? '',
     // A flute is a decorative groove, not a cut through: a few mm, capped by the bit.
     depthMM: Math.min(3, defaultTool?.maxDepthMM ?? 3),
+    depthPercent: undefined as number | undefined,
     stepDownMM: seedStepDownMM(defaultTool),
     stepDownManual: false,
     profile: DEFAULT_FLUTE_PROFILE,
@@ -309,6 +315,7 @@ export function surfaceFormDefaults(defaultTool: Tool | undefined) {
   return {
     toolId: defaultTool?.id ?? '',
     depthMM: seedStepDownMM(defaultTool),
+    depthPercent: undefined as number | undefined,
     stepDownMM: seedStepDownMM(defaultTool),
     stepDownManual: false,
     stepoverPercent: 40,
@@ -359,6 +366,8 @@ export interface Profile3dSettings {
   modelTopMM: number
   rasterAngleDeg: number
   maxDepthMM: number
+  /** The depth as a % of the stock (BaseOperation.depthPercent); `maxDepthMM` follows it. */
+  depthPercent?: number
   pathId: string
   reliefDepthMM: number         // depth map only
   invertDepth: boolean          // depth map only: dark is high
@@ -394,6 +403,7 @@ export function profile3dFormDefaults(defaultTool: Tool | undefined, thicknessMM
     rasterAngleDeg: 0,
     // Default to the full stock thickness; the tool's max Z is only a warning.
     maxDepthMM: thicknessMM > 0 ? thicknessMM : (defaultTool?.maxDepthMM ?? 10),
+    depthPercent: undefined as number | undefined,
     pathId: firstModelId,
     reliefDepthMM: DEFAULT_RELIEF_MM,
     invertDepth: false,
@@ -426,6 +436,7 @@ export function profile3dSettingsOf(op: Profile3dOperation): Profile3dSettings {
     modelTopMM: op.modelTopMM ?? 0,
     rasterAngleDeg: op.rasterAngleDeg,
     maxDepthMM: op.maxDepthMM,
+    depthPercent: op.depthPercent,
     pathId: op.pathId,
     reliefDepthMM: op.reliefDepthMM ?? DEFAULT_RELIEF_MM,
     invertDepth: !!op.invertDepth,
@@ -468,6 +479,7 @@ export function profile3dOpFields(form: Profile3dSettings, path: ImportedPath, f
     modelTopMM: form.modelTopMM > 0 ? form.modelTopMM : undefined,
     rasterAngleDeg: form.rasterAngleDeg,
     maxDepthMM: form.maxDepthMM,
+    depthPercent: form.depthPercent,
     roughingToolId: hasRoughing ? form.roughingToolId : undefined,
     roughingStepoverPercent: hasRoughing ? form.roughingStepoverPercent : undefined,
     roughingStepDownMM: hasRoughing ? form.roughingStepDownMM : undefined,

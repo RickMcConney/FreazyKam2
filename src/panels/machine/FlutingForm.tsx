@@ -19,6 +19,8 @@ import { FluteProfileEditor } from './FluteProfileEditor'
 interface FlutingFormState {
   toolId: string
   depthMM: number
+  /** The depth as a % of the stock (BaseOperation.depthPercent); `depthMM` follows it. */
+  depthPercent?: number
   stepDownMM: number
   /** The step-down was typed over the auto one (see BaseOperation.stepDownManual). */
   stepDownManual: boolean
@@ -40,7 +42,7 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
   const cutters = toolsOfType(tools, FLUTING_TOOL_TYPES)
   const [form, setForm] = useState<FlutingFormState>(() => {
     const base = editOp ? {
-      toolId: editOp.toolId, depthMM: editOp.depthMM, stepDownMM: editOp.stepDownMM,
+      toolId: editOp.toolId, depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM,
       stepDownManual: editOp.stepDownManual ?? false, profile: editOp.profile,
       smooth: editOp.smooth, reverse: editOp.reverse ?? false,
     } : mergeWithDefaults(load('fluting'), flutingFormDefaults(cutters[0]), tools)
@@ -79,11 +81,11 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
   function generateArgs(): FormGenerateArgs | null {
     if (selectedPaths.length === 0 || !selectedTool) return null
     const tool = selectedTool
-    const { toolId, depthMM, stepDownMM, stepDownManual, profile, smooth, reverse } = form
+    const { toolId, depthMM, depthPercent, stepDownMM, stepDownManual, profile, smooth, reverse } = form
     const item = (path: ImportedPath, op?: FlutingOperation) =>
       ({ key: path.id, op, name: `Fluting: ${path.name} (${tool.name})`, fields: { pathId: path.id } })
     return {
-      settings: { toolId, depthMM, stepDownMM, stepDownManual, profile, smooth, reverse },
+      settings: { toolId, depthMM, depthPercent, stepDownMM, stepDownManual, profile, smooth, reverse },
       items: editOp
         ? [...rev.keep.map(({ op, path }) => item(path, op)), ...rev.add.map((path) => item(path))]
         : selectedPaths.map((path) => item(path)),
@@ -104,7 +106,7 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
   return (
     <FormShell title={editOp ? `Edit Fluting${selectedPaths.length > 1 ? ` — ${selectedPaths.length} paths` : ''}` : 'New Fluting'} onClose={onClose}>
       {selectedPaths.length === 0 && <NoPathBanner editing={!!editOp} />}
-      <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)} maxDepthMM={selectedTool?.maxDepthMM} />
+      <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))} maxDepthMM={selectedTool?.maxDepthMM} />
       <FluteProfileEditor profile={form.profile} smooth={form.smooth} depthMM={form.depthMM}
         onChange={(p) => up('profile', p)} />
       <CheckRow id="flute-smooth" checked={form.smooth} onChange={(v) => up('smooth', v)}

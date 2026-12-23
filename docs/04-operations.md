@@ -37,7 +37,7 @@ toolpath, and closing the form without pressing it leaves things as they were.
 |---|---|
 | **Tool** | Lists only the tool *types* this operation can use (see [chapter 3](03-stock-and-tools.md#type-decides-where-a-tool-can-be-used)), from My Tools and tools you've used lately. **Browse library…** finds the rest — see [below](#choosing-a-tool-from-another-folder) |
 | **Start** | Where in Z the cut begins — see [below](#start-height). Not on Trochoidal, Surface, Inlay or 3D Profile |
-| **Depth** | Total depth of the cut, measured **down from the start height**, not from stock top |
+| **Depth** | Total depth of the cut, measured **down from the start height**, not from stock top. A length, or a [percentage of the stock](#depth-as-a-percentage-of-the-stock) |
 | **Step Down** | How much each pass takes. Left alone it is derived from the tool, material and rigidity, and snapped to a whole division of the depth so the last pass isn't a sliver |
 | **Direction** | **Climb** or **conventional** |
 | **Stock allowance** | Material left on the wall for a finishing pass. Negative cuts *past* the line |
@@ -74,6 +74,19 @@ To use any other tool, pick **Browse library…** at the bottom of the dropdown:
 
 **Esc** or **Cancel** closes the dialog without changing the tool. The dropdown has no
 Browse entry until you've imported a folder.
+
+### Depth as a percentage of the stock
+
+Don't know the final board yet? Type the depth with a percent sign, such as `50%`, or click
+**%** beside the field. The line under it shows what that comes to. Change the stock's thickness
+later and every depth given this way is worked out again, and its toolpath regenerated.
+
+- **100%** cuts right through, whatever the board.
+- It is always a share of the **whole** thickness. A cut that starts on a pocket's floor at 100%
+  goes past the bottom, and the field says by how much.
+- Type a length with its unit, such as `6 mm`, or click **mm** to go back to a fixed depth.
+
+Inlay and Photo V-Carve depths are lengths only.
 
 ### Depth is how far below the start, not a Z position
 

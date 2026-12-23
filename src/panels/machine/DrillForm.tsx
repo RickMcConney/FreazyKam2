@@ -22,6 +22,8 @@ interface DrillFormState {
   toolId: string
   drillMode: 'peck' | 'helical'
   depthMM: number
+  /** The depth as a % of the stock (BaseOperation.depthPercent); `depthMM` follows it. */
+  depthPercent?: number
   stepDownMM: number
   /** The step-down was typed over the auto one (see BaseOperation.stepDownManual). */
   stepDownManual: boolean
@@ -47,7 +49,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
   const defaultTool = tools[0]
   const [form, setForm] = useState<DrillFormState>(() => editOp ? {
     toolId: editOp.toolId, drillMode: editOp.drillMode,
-    depthMM: editOp.depthMM, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
+    depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
     startFrom: editOp.startFrom ?? { mode: 'auto' as const },
   } : { ...mergeWithDefaults(load('drill'), drillFormDefaults(defaultTool, thicknessMM), tools), stepDownManual: false })
   const { generating, errorMsg, generate } = useBatchGenerate('drill', 'drill')
@@ -198,7 +200,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
   function generateArgs(): FormGenerateArgs | null {
     if (!selectedTool) return null
     const tool = selectedTool
-    const { toolId, depthMM, stepDownMM, stepDownManual, startFrom } = form
+    const { toolId, depthMM, depthPercent, stepDownMM, stepDownManual, startFrom } = form
     // The holes of one path, read the way the form's mode reads them — one op per path.
     const pathItem = (path: ImportedPath, holes: CircleInfo[]): BatchItem => drillPathItem(path, holes, tool, form.drillMode)
     // A batch switched to the other mode re-reads each member's holes from its path in the
@@ -239,7 +241,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
       batchSession = { ...session, liveOpId: () => undefined }
     }
     return {
-      settings: { toolId, depthMM, stepDownMM, stepDownManual, startFrom },
+      settings: { toolId, depthMM, depthPercent, stepDownMM, stepDownManual, startFrom },
       items, session: batchSession, editOp, dropIds: rev.drop.map((e) => e.op.id),
     }
   }
@@ -367,7 +369,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
         </div>
       )}
 
-      <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)}
+      <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))}
         maxDepthMM={selectedTool?.maxDepthMM} startZMM={startZ.zMM} />
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <ToolSection id="drill-tool" title="Tool" pickerId="drill-tool-pick"

@@ -1,6 +1,6 @@
 // ─── 3D Profile form ──────────────────────────────────────────────────────────
 import type { SingleGenerate } from './batchGenerate'
-import { FormShell, StepDownField, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, FormError, useSingleGenerate, ToggleRow, CheckRow, ToolSection, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField, OpSummary } from './shared'
+import { FormShell, StepDownField, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, StockDepthInput, FormError, useSingleGenerate, ToggleRow, CheckRow, ToolSection, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField, OpSummary } from './shared'
 import { ToolPicker } from './ToolPicker'
 import InfoPopover from '../../components/InfoPopover'
 import { useState, useEffect, useMemo } from 'react'
@@ -282,9 +282,8 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
 
       {/* Max depth */}
       <div>
-        <label htmlFor="p3d-max-depth" className="block text-section uppercase text-tertiary mb-1">Max Depth</label>
-        <LengthInput id="p3d-max-depth" valueMM={form.maxDepthMM} minMM={0.1} stepMM={0.5}
-          onChangeMM={(v) => up('maxDepthMM', v)} />
+        <StockDepthInput label="Max Depth" depthMM={form.maxDepthMM} percent={form.depthPercent} minMM={0.1}
+          onDepth={(mm, pct) => setForm((f) => ({ ...f, maxDepthMM: mm, depthPercent: pct }))} />
         {nothingReached && (
           <p className="text-label text-warn flex items-center gap-1 mt-0.5">
             <AlertCircle size={10} className="shrink-0" /> {MODEL_BELOW_CUT_MSG}

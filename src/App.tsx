@@ -31,7 +31,7 @@ import { useToolpathStore, pathIdsOf, type AnyOperation } from './store/toolpath
 import { useTabStore } from './store/tabStore'
 import { useToolStore } from './store/toolStore'
 import { useTimelineStore } from './timeline/timelineStore'
-import { regenerateOperation, regenerateMany } from './cam/regenerate'
+import { regenerateMany } from './cam/regenerate'
 import { opsWithStaleStepDown } from './cam/feedDependents'
 import { useMaterialStore, materialInfo, sameMaterial } from './store/materialStore'
 import { useSpindleStore } from './store/spindleStore'
@@ -235,13 +235,17 @@ function useStockDependentSync() {
       // (A 3D Profile is held by its model's tabs only: the strips are for 2D cuts.)
       const isHeld = (op: AnyOperation) => pathIdsOf(op).some((id) => tabbed.has(id))
         || (op.type !== 'profile3d' && !!state.bridges)
-      const stale = opsAffectedByStockChange(useToolpathStore.getState().operations, prev, state, isHeld)
+      // Depths given as a percentage of the thickness first: the rest is judged on the new ones.
+      const moved = new Set(state.thicknessMM !== prev.thicknessMM ? useToolpathStore.getState().followStockThickness() : [])
+      const { operations } = useToolpathStore.getState()
+      const affected = new Set(opsAffectedByStockChange(operations, prev, state, isHeld))
+      const stale = operations.filter((op) => moved.has(op.id) || affected.has(op))
       // The loaded program was cut for the OLD stock, and the 3D view rebuilds its stock on
       // this same change — re-carving that program into it, only to carve again when the
       // regenerate lands. Drop it now (as a path edit does, regenerateAffectedMany) so the
       // simulator carves once, from the new toolpaths; it stays armed to reload them.
       if (stale.length > 0) useSimStore.getState().invalidateSim()
-      for (const op of stale) regenerateOperation(op.id)
+      regenerateMany(stale)
     })
   }, [])
   // …and the auto step-downs: they are worked out from the material's hardness, the

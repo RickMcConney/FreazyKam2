@@ -20,34 +20,36 @@ const tabCount = (op: AnyOperation, ctx: ProgramCtx) => pathIdsOf(op).reduce((n,
 export function opSummary(op: AnyOperation, ctx: ProgramCtx): string {
   const mm = (v: number) => `${lenValue(v, ctx.units)} ${ctx.units}`
   const d = opDepthMM(op)
+  // A depth given as a share of the stock says so: it is the one that moves with it.
+  const deep = (v: number) => mm(v) + (op.depthPercent !== undefined ? ` (${Number(op.depthPercent.toFixed(1))} %)` : '')
   const parts: string[] = []
   switch (op.type) {
     case 'profile':
     case 'trochoidal': {
       if ('side' in op) parts.push(SIDE[op.side] ?? op.side)
-      if (d !== undefined) parts.push(isThroughCut(op, ctx.thicknessMM) ? `${mm(d)} through` : mm(d))
+      if (d !== undefined) parts.push(isThroughCut(op, ctx.thicknessMM) ? `${deep(d)} through` : deep(d))
       const tabs = tabCount(op, ctx)
       if (tabs > 0) parts.push(`${tabs} tab${tabs === 1 ? '' : 's'}`)
       break
     }
     case 'pocket':
       parts.push(op.strategy)
-      if (d !== undefined) parts.push(mm(d))
+      if (d !== undefined) parts.push(deep(d))
       break
     case 'drill': {
       const n = op.drillMode === 'helical' ? (op.helicalHoles?.length ?? 1) : op.points.length
-      parts.push(op.drillMode, mm(op.depthMM), `${n} hole${n === 1 ? '' : 's'}`)
+      parts.push(op.drillMode, deep(op.depthMM), `${n} hole${n === 1 ? '' : 's'}`)
       break
     }
     case 'vcarve':
       parts.push('medial axis')
-      if (d !== undefined) parts.push(`max ${mm(d)}`)
+      if (d !== undefined) parts.push(`max ${deep(d)}`)
       break
     case 'gcode':
       parts.push('imported', op.filename)
       break
     default:
-      if (d !== undefined) parts.push('maxDepthMM' in op ? `max ${mm(d)}` : mm(d))
+      if (d !== undefined) parts.push('maxDepthMM' in op ? `max ${deep(d)}` : deep(d))
   }
   if (op.feedPercent !== undefined) parts.push(`feed ${op.feedPercent} %`)
   if (op.spindlePercent !== undefined) parts.push(`spindle ${op.spindlePercent} %`)

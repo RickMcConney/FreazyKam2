@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { ChevronUp, ChevronDown } from 'lucide-react'
 import { parseNumeric, isPartialFraction, isExpression, shouldCommitDraft } from './parseNumeric'
+import { splitUnit } from '../cam/stockDepth'
 import { UNIT_COL_W } from './UnitColumn'
 
 interface NumericInputProps {
@@ -42,12 +43,15 @@ interface NumericInputProps {
   /** The up/down arrows beside the value (default on). Off for a compact field, where the
    *  arrow keys still step it. */
   steppers?: boolean
+  /** A number typed WITH a unit ('50%', '6 mm'), on Enter or blur: a field that can be given in
+   *  more than one (a depth) takes it here. True when it did. */
+  onTypedUnit?: (value: number, unit: '%' | 'mm' | 'in') => boolean
 }
 
 
 // Numeric input that holds local text state while focused so intermediate
 // states like "-", "3.", or "" don't reset to the last valid value on every keystroke.
-export function NumericInput({ id, value, min, max, step, integer, onChange, className, title, unit, unitCol, placeholder, isEmpty, onEmpty, live = true, steppers = true }: NumericInputProps) {
+export function NumericInput({ id, value, min, max, step, integer, onChange, className, title, unit, unitCol, placeholder, isEmpty, onEmpty, live = true, steppers = true, onTypedUnit }: NumericInputProps) {
   const [draft, setDraft] = useState<string | null>(null)
   const editing = draft !== null
   // What the box opened with, and whether this edit has published anything live: leaving
@@ -78,8 +82,8 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
   // third was fine, the draft having been spent). A draft belongs to the object
   // that was on screen when it was typed, so the handler it commits through is
   // the one captured while the box was idle.
-  const commitTo = useRef({ onChange, onEmpty, min, max, integer })
-  if (!editing) commitTo.current = { onChange, onEmpty, min, max, integer }
+  const commitTo = useRef({ onChange, onEmpty, onTypedUnit, unit, min, max, integer })
+  if (!editing) commitTo.current = { onChange, onEmpty, onTypedUnit, unit, min, max, integer }
 
   function fmt(v: number) {
     return integer ? String(Math.round(v)) : String(+v.toFixed(4))
@@ -90,6 +94,14 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
     // A cleared box is a value of its own only where the caller says so; everywhere
     // else it falls through to the null below and the field keeps what it had.
     if (raw.trim() === '' && target.onEmpty) { target.onEmpty(); return }
+    const typed = splitUnit(raw)
+    if (typed) {
+      const n = parseNumeric(typed.text)
+      if (n !== null && target.onTypedUnit?.(n, typed.unit)) return
+      // A percentage in a length field that has none: read as a plain number, '50%' would be a
+      // 50 mm cut.
+      if (typed.unit === '%' && (target.unit === 'mm' || target.unit === 'in')) return
+    }
     const v = parseNumeric(raw)
     if (v === null) return
     const clamped = target.min !== undefined
@@ -105,7 +117,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
   // a value, and the value is what the formula says.
   function bump(dir: 1 | -1) {
     if (step === undefined) return
-    const current = draft !== null ? (parseNumeric(draft) ?? value) : value
+    const current = draft !== null && !splitUnit(draft) ? (parseNumeric(draft) ?? value) : value
     const raw = fmt(current + dir * step)
     if (draft !== null) setDraft(raw)
     commit(raw)
@@ -141,7 +153,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
           // An expression is held back for its WHOLE length, not just its invalid states:
           // '=25.4' evaluates cleanly on the way to '=25.4/8', so there is no partial
           // state to test for. It lands on Enter or blur.
-          if (!live || isPartialFraction(raw) || isExpression(raw)) return
+          if (!live || isPartialFraction(raw) || isExpression(raw) || splitUnit(raw)) return
           const v = parseNumeric(raw)
           if (v !== null) {
             const inRange = (min === undefined || v >= min) && (max === undefined || v <= max)

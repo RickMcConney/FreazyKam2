@@ -164,6 +164,7 @@ function toolpathSummary(op: AnyOperation, tools: Tool[]) {
     tool: tool ? `${tool.name} (Ø${tool.diameterMM} mm)` : `missing tool ${op.toolId}`,
     pathIds: pathIdsOf(op),
     ...('depthMM' in op && typeof op.depthMM === 'number' ? { depthMM: op.depthMM } : {}),
+    ...(op.depthPercent !== undefined ? { depthPercent: op.depthPercent } : {}),
     ...(op.status === 'done' ? { result: cutStats(op) } : {}),
   }
 }

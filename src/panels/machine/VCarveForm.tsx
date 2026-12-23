@@ -1,6 +1,6 @@
 // ─── V-Carve form ────────────────────────────────────────────────────────────
 import { generateReason, type FormGenerateArgs } from './batchGenerate'
-import { FormShell, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList, StepDownField, CheckRow, ToggleRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls, StepoverField, OpSummary } from './shared'
+import { FormShell, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, StockDepthInput, FormError, FormNotice, useBatchGenerate, generateLabel, NoPathBanner, BatchPathList, StepDownField, CheckRow, ToggleRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls, StepoverField, OpSummary } from './shared'
 import { DEFAULT_V_FLOOR_STEP_MM, type FloorStrategy } from '../../cam/inlay'
 import { ToolPicker } from './ToolPicker'
 import { effectiveStepDownMM } from '../../cam/feeds'
@@ -25,6 +25,8 @@ import { DEFAULT_CARVE_FINISH_MM, VCARVE_TOOL_TYPES, vcarveFormDefaults, FLOOR_S
 interface VCarveFormState {
   toolId: string
   maxDepthMM: number
+  /** The depth as a % of the stock (BaseOperation.depthPercent); `maxDepthMM` follows it. */
+  depthPercent?: number
   startFrom: StartFrom
   /** The end mill that clears the flat floor; '' = none, an ordinary V-carve; 'self' = the
    *  V-bit clears it, so there is no tool change. */
@@ -97,7 +99,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
   const [form, setForm] = useState<VCarveFormState>(() => {
     const base = editOp
       ? {
-          toolId: clearsWithVbit(editOp) ? editOp.toolId : editOp.clearing?.vbitToolId ?? editOp.toolId, maxDepthMM: editOp.maxDepthMM, startFrom: editOp.startFrom ?? { mode: 'stock' as const },
+          toolId: clearsWithVbit(editOp) ? editOp.toolId : editOp.clearing?.vbitToolId ?? editOp.toolId, maxDepthMM: editOp.maxDepthMM, depthPercent: editOp.depthPercent, startFrom: editOp.startFrom ?? { mode: 'stock' as const },
           clearToolId: clearsWithVbit(editOp) ? CLEAR_SELF : editOp.clearing?.toolId ?? NO_CLEAR,
           stepDownMM: editOp.clearing?.stepDownMM ?? seedStepDownMM(endmills[0]), stepDownManual: editOp.stepDownManual ?? false,
           stepoverPercent: editOp.clearing?.stepoverPercent ?? 40,
@@ -259,7 +261,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
     ]
     return {
       settings: {
-        toolId: form.toolId, angleDeg, maxDepthMM: form.maxDepthMM, startFrom: form.startFrom,
+        toolId: form.toolId, angleDeg, maxDepthMM: form.maxDepthMM, depthPercent: form.depthPercent, startFrom: form.startFrom,
         clearing: clearing ? {
           toolId: clearing.id, vbitToolId: form.toolId, stepDownMM: form.stepDownMM, stepoverPercent: form.stepoverPercent,
           vFloorStepMM: form.vFloorStepMM, ...(form.vFloorClear ? {} : { skipVFloor: true }),
@@ -286,9 +288,8 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
           always in view; its settings fold down to a list of their values (ToolSection),
           explanations inside, warnings outside. */}
       <div>
-        <label htmlFor="vcarve-max-depth" className="block text-section uppercase text-tertiary mb-1">Max Depth</label>
-        <LengthInput id="vcarve-max-depth" valueMM={form.maxDepthMM} minMM={0.1} stepMM={0.5}
-          onChangeMM={(v) => up('maxDepthMM', v)} />
+        <StockDepthInput label="Max Depth" depthMM={form.maxDepthMM} percent={form.depthPercent} minMM={0.1}
+          onDepth={(mm, pct) => setForm((f) => ({ ...f, maxDepthMM: mm, depthPercent: pct }))} />
         {/* Reach from stock top: starting on a pocket floor adds that much to the total. */}
         {selectedTool && form.maxDepthMM - startZ.zMM > selectedTool.maxDepthMM && (
           <p className="text-label text-warn flex items-center gap-1 mt-0.5">

@@ -19,10 +19,12 @@ import type { Tool } from '../../store/toolStore'
 import { ToolPicker } from './ToolPicker'
 import { SectionTitle, useOpenSection, ValueList, type SectionValue } from '../sections'
 export type { SectionValue }
-import { useWorkpieceStore, fmtLen, lenValue } from '../../store/workpieceStore'
+import { useWorkpieceStore, fmtLen, lenValue, MM_PER_INCH } from '../../store/workpieceStore'
 import { useGenProgressStore } from '../../store/genProgressStore'
 import { useToolpathStore, batchOf } from '../../store/toolpathStore'
 import { effectiveStepDownMM } from '../../cam/feeds'
+import { depthFromPercent } from '../../cam/stockDepth'
+import { Segmented } from '../../ui'
 import { resolveStartZ, listFlatFloorOps, type StartFrom, type StartZ } from '../../cam/startHeight'
 import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
 import { useFormDefaultsStore } from '../../store/formDefaultsStore'
@@ -733,10 +735,74 @@ export function useAutoStepDownMM(tool: Tool | undefined, stepDownMM: number, de
   return autoFeedEnabled && tool ? effectiveStepDownMM(tool, stepDownMM, depthMM, engagementFraction) : null
 }
 
-/** How deep a cut goes, with its two warnings. The step-down is the tool's: see ToolSection. */
-export function DepthField({ depthMM, onDepth, maxDepthMM, startZMM = 0 }: {
+/**
+ * A depth, in mm (or inches) or as a PERCENTAGE OF THE STOCK's thickness (cam/stockDepth). A
+ * number typed with its unit — 50%, 6 mm — switches to it, as the buttons do; a bare one stays
+ * in the unit the field shows. The percentage is the setting and the mm follow the stock, in an
+ * open form too, so a Generate after the thickness changed writes the depth the board has now.
+ */
+export function StockDepthInput({ label, depthMM, percent, onDepth, minMM = 0.01 }: {
+  label: string
   depthMM: number
-  onDepth: (v: number) => void
+  /** Set: the depth is this % of the stock's thickness, and `depthMM` is what that comes to. */
+  percent: number | undefined
+  onDepth: (mm: number, percent: number | undefined) => void
+  minMM?: number
+}) {
+  const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
+  const units = useWorkpieceStore((s) => s.units)
+  const id = useId()
+  const setPercent = (p: number) => {
+    const held = Math.min(MAX_DEPTH_PERCENT, Math.max(MIN_DEPTH_PERCENT, p))
+    onDepth(depthFromPercent(held, thicknessMM), held)
+  }
+  const setMM = (mm: number) => onDepth(Math.max(minMM, mm), undefined)
+  useEffect(() => {
+    if (percent !== undefined && thicknessMM > 0 && Math.abs(depthMM - depthFromPercent(percent, thicknessMM)) > 1e-6) {
+      onDepth(depthFromPercent(percent, thicknessMM), percent)
+    }
+  }, [percent, thicknessMM, depthMM]) // eslint-disable-line react-hooks/exhaustive-deps
+  const typedUnit = (v: number, unit: '%' | 'mm' | 'in') => {
+    if (unit !== '%') setMM(unit === 'in' ? v * MM_PER_INCH : v)
+    else if (thicknessMM > 0) setPercent(v)
+    return true
+  }
+  const title = 'Type a depth, or a percentage of the stock thickness: 50%'
+  return (
+    <div>
+      <div className="flex items-end justify-between mb-1">
+        <label className="block text-section uppercase text-tertiary" htmlFor={id}>{label}</label>
+        {thicknessMM > 0 && (
+          <Segmented size="sm" value={percent === undefined ? 'length' : 'percent'}
+            onChange={(v) => {
+              if (v === 'length') onDepth(depthMM, undefined)
+              else if (percent === undefined) setPercent((depthMM / thicknessMM) * 100)
+            }}
+            options={[
+              { value: 'length', label: units, title: 'A fixed depth' },
+              { value: 'percent', label: '%', title: 'A percentage of the stock thickness: follows it when it changes' },
+            ]} />
+        )}
+      </div>
+      {percent === undefined
+        ? <LengthField id={id} valueMM={depthMM} onChangeMM={setMM} minMM={minMM} stepMM={0.5} className={FIELD_CLS} title={title} onTypedUnit={typedUnit} />
+        : <NumericInput id={id} value={percent} onChange={setPercent} min={MIN_DEPTH_PERCENT} max={MAX_DEPTH_PERCENT} step={5} unit="%"
+            className={FIELD_CLS} title={title} onTypedUnit={typedUnit} />}
+      {percent !== undefined && (
+        <p className="text-label text-secondary mt-0.5">{fmtLen(depthMM, units)} in the {fmtLen(thicknessMM, units)} stock</p>
+      )}
+    </div>
+  )
+}
+const MIN_DEPTH_PERCENT = 0.1
+// Past 100 for a cut a little into the spoilboard, which the field then warns about.
+const MAX_DEPTH_PERCENT = 200
+
+/** How deep a cut goes, with its two warnings. The step-down is the tool's: see ToolSection. */
+export function DepthField({ depthMM, percent, onDepth, maxDepthMM, startZMM = 0 }: {
+  depthMM: number
+  percent: number | undefined
+  onDepth: (mm: number, percent: number | undefined) => void
   maxDepthMM?: number
   // Surface the cut starts from. Depth is measured from there, so both warnings below
   // have to test the TOTAL reach from stock top, not the depth field alone.
@@ -751,11 +817,9 @@ export function DepthField({ depthMM, onDepth, maxDepthMM, startZMM = 0 }: {
   // Guard against plunging past the bottom of the stock into the spoilboard.
   const pastStockMM = thicknessMM > 0 ? totalDepthMM - thicknessMM : 0
   const cutsPastStock = pastStockMM > 0.001
-  const depthId = useId()
   return (
     <div>
-      <label className="block text-section uppercase text-tertiary mb-1" htmlFor={depthId}>Depth</label>
-      <LengthInput id={depthId} valueMM={depthMM} minMM={0.01} stepMM={0.5} onChangeMM={onDepth} />
+      <StockDepthInput label="Depth" depthMM={depthMM} percent={percent} onDepth={onDepth} />
       {depthExceeds && (
         <p className="text-label text-warn flex items-center gap-1 mt-0.5">
           <AlertCircle size={10} className="shrink-0" />

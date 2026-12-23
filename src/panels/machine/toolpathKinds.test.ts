@@ -122,6 +122,36 @@ describe('checkSettings refuses a bad setting by name rather than cutting the de
   })
 })
 
+describe('a depth as a percentage of the stock', () => {
+  // The stock here is 10 mm.
+  const withDepth = Object.values(TOOLPATH_KINDS).filter((k) => 'depthPercent' in k.settings)
+  const mmKey = (k: typeof withDepth[number]) => ('depthMM' in k.settings ? 'depthMM' : 'maxDepthMM')
+
+  it('is offered by every type that cuts to a depth of its own', () => {
+    expect(withDepth.map((k) => k.type).sort()).toEqual(['drill', 'fluting', 'pocket', 'profile', 'profile3d', 'surface', 'trochoidal', 'vcarve'])
+  })
+  it('gives the depth in mm too, over the saved one', () => {
+    for (const k of withDepth) expect(k.plan([], { depthPercent: 40 }, ctx, []).settings, k.type).toMatchObject({ [mmKey(k)]: 4, depthPercent: 40 })
+  })
+  it('saved by the form is worked out on this stock, not the one it was saved on', () => {
+    for (const k of withDepth) {
+      const c: PlanContext = { ...ctx, saved: () => ({ [mmKey(k)]: 9, depthPercent: 50 }) }
+      expect(k.plan([], {}, c, []).settings, k.type).toMatchObject({ [mmKey(k)]: 5, depthPercent: 50 })
+    }
+  })
+  it('saved by the form gives way to a depth asked for in mm', () => {
+    for (const k of withDepth) {
+      const c: PlanContext = { ...ctx, saved: () => ({ [mmKey(k)]: 9, depthPercent: 50 }) }
+      const s = k.plan([], { [mmKey(k)]: 2 }, c, []).settings
+      expect(s[mmKey(k)], k.type).toBe(2)
+      expect(s.depthPercent, k.type).toBeUndefined()
+    }
+  })
+  it('is refused together with a depth in mm', () => {
+    expect(() => checkSettings(TOOLPATH_KINDS.pocket, { depthMM: 3, depthPercent: 50 })).toThrow(/not both/)
+  })
+})
+
 describe('a toolpath type refuses a tool it cannot cut with', () => {
   it('a pocket will not take a V-bit, and names the tools it will take', () => {
     expect(() => TOOLPATH_KINDS.pocket.plan([], { toolId: 'vbit-a' }, ctx, [])).toThrow(/cannot use tool "vbit-a".*endmill-a/)

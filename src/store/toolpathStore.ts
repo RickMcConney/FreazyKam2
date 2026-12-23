@@ -8,6 +8,7 @@ import { useWorkpieceStore } from './workpieceStore'
 import type { CuttingDirection, PassDirection } from './toolStore'
 import type { StartFrom } from '../cam/startHeight'
 import { resolveStartZForOp } from '../cam/startHeight'
+import { depthFieldOf, depthFromPercent, settleDepth } from '../cam/stockDepth'
 import { usePathsStore } from './pathsStore'
 import { useToolStore } from './toolStore'
 import type { FluteBreakpoint } from '../cam/fluting'
@@ -72,6 +73,10 @@ interface BaseOperation {
   // The user typed their own step-down over the auto-calculated one: `stepDownMM` wins even
   // with Auto Feeds on. Absent/false = auto decides whenever Auto Feeds is on, as before.
   stepDownManual?: boolean
+  /** THE DEPTH AS A PERCENTAGE of the stock's thickness, when it was given as one. The mm depth
+   *  beside it is worked out from this and follows the thickness (cam/stockDepth). Absent = the
+   *  depth is a plain one. */
+  depthPercent?: number
   /** FEED OVERRIDE, % of what the tool would run at (cutting feed and plunge together), and
    *  the spindle's own. Factors, not values, so they go on following the material, the tool
    *  and the machine. Absent = 100. Only the G-code writer reads them (cam/feeds
@@ -515,6 +520,10 @@ interface ToolpathState {
   // from — a reorder, a deleted op or an edited depth all move the floor another op
   // sits on, and nothing about THAT op changed. Not recorded: it's derived state.
   revalidateStartHeights: () => void
+  // The stock's thickness changed: put every depth given as a percentage of it right. Returns
+  // the operations it moved, for the caller to regenerate. Not recorded: it is part of the
+  // stock change, which undo takes back with the operations as they were.
+  followStockThickness: () => string[]
 }
 
 /**
@@ -661,8 +670,9 @@ function startZOf(op: AnyOperation, ops: AnyOperation[]): number {
  * batch it is revising and may have to mint one for an op that was created alone.
  */
 function buildOps(add: AddPayload[], batchId: string | undefined): AnyOperation[] {
+  const { thicknessMM } = useWorkpieceStore.getState()
   return add.map((op) => ({
-    ...op, id: uid('op'), status: 'pending', segments: [],
+    ...settleDepth({ type: op.type }, op, thicknessMM), id: uid('op'), status: 'pending', segments: [],
     color: opColor(op), visible: true,
     ...(batchId ? { batchId } : {}),
   } as AnyOperation))
@@ -826,6 +836,11 @@ export const useToolpathStore = create<ToolpathState>()((set, get) => ({
       if (!op || !was || !now || was.id === now.id || !op.name.includes(`(${was.name})`)) return e
       return { ...e, updates: { ...e.updates, name: op.name.replace(`(${was.name})`, `(${now.name})`) } }
     })
+    const { thicknessMM } = useWorkpieceStore.getState()
+    entries = entries.map((e) => {
+      const op = get().operations.find((o) => o.id === e.id)
+      return op ? { ...e, updates: settleDepth(op, e.updates, thicknessMM) } : e
+    })
     const byId = new Map(entries.map((e) => [e.id, e.updates]))
     for (const { id, updates } of entries) if ('status' in updates) supersedeBufferedResult(id)
     const typeOf = new Map(get().operations.filter((o) => byId.has(o.id)).map((o) => [o.id, o.type]))
@@ -859,6 +874,22 @@ export const useToolpathStore = create<ToolpathState>()((set, get) => ({
     // start reference), which is a change to everything sitting ON that floor. Derived
     // writes are skipped above, so this only runs for real edits — once for the lot.
     if (edited) get().revalidateStartHeights()
+  },
+
+  followStockThickness: () => {
+    const { thicknessMM } = useWorkpieceStore.getState()
+    const moved = get().operations.flatMap((op) => {
+      const key = depthFieldOf(op.type)
+      if (!key || op.depthPercent === undefined || !(thicknessMM > 0)) return []
+      const now = (op as unknown as Record<string, number>)[key]
+      return Math.abs(now - depthFromPercent(op.depthPercent, thicknessMM)) < 1e-6 ? []
+        : [{ id: op.id, updates: { depthPercent: op.depthPercent } as Partial<AnyOperation> }]
+    })
+    if (moved.length === 0) return []
+    get().updateOperations(moved, { record: false })
+    // What sits on the floor of a pocket that just got deeper.
+    get().revalidateStartHeights()
+    return moved.map((m) => m.id)
   },
 
   deleteOperation: (id) => {

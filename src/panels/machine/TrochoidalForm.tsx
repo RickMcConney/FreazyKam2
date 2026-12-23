@@ -19,6 +19,8 @@ interface TrochoidalFormState {
   toolId: string
   side: CutSide
   depthMM: number
+  /** The depth as a % of the stock (BaseOperation.depthPercent); `depthMM` follows it. */
+  depthPercent?: number
   stepDownMM: number
   /** The step-down was typed over the auto one (see BaseOperation.stepDownManual). */
   stepDownManual: boolean
@@ -50,7 +52,7 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
   const defaultTool = cutters[0]
   const [form, setForm] = useState<TrochoidalFormState>(() => {
     const base = editOp ? {
-      toolId: editOp.toolId, side: editOp.side, depthMM: editOp.depthMM,
+      toolId: editOp.toolId, side: editOp.side, depthMM: editOp.depthMM, depthPercent: editOp.depthPercent,
       stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false, direction: editOp.direction,
       trochStepMM: editOp.trochStepMM, trochRadiusMM: editOp.trochRadiusMM,
       finishingPass: editOp.finishingPass, rampIn: editOp.rampIn ?? false,
@@ -98,11 +100,11 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
   function generateArgs(): FormGenerateArgs | null {
     if (selectedPaths.length === 0 || !selectedTool) return null
     const tool = selectedTool
-    const { toolId, side, depthMM, stepDownMM, stepDownManual, direction, trochStepMM, trochRadiusMM, finishingPass, rampIn } = form
+    const { toolId, side, depthMM, depthPercent, stepDownMM, stepDownManual, direction, trochStepMM, trochRadiusMM, finishingPass, rampIn } = form
     const item = (path: ImportedPath, op?: TrochoidalOperation) =>
       ({ key: path.id, op, name: `Trochoidal: ${path.name} (${tool.name})`, fields: { pathId: path.id } })
     return {
-      settings: { toolId, side, depthMM, stepDownMM, stepDownManual, direction, trochStepMM, trochRadiusMM, finishingPass, rampIn },
+      settings: { toolId, side, depthMM, depthPercent, stepDownMM, stepDownManual, direction, trochStepMM, trochRadiusMM, finishingPass, rampIn },
       items: editOp
         ? [...rev.keep.map(({ op, path }) => item(path, op)), ...rev.add.map((path) => item(path))]
         : selectedPaths.map((path) => item(path)),
@@ -128,7 +130,7 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
     <FormShell title={editOp ? `Edit Trochoidal${selectedPaths.length > 1 ? ` — ${selectedPaths.length} paths` : ''}` : 'New Trochoidal'} onClose={onClose}>
       {selectedPaths.length === 0 && <NoPathBanner editing={!!editOp} />}
       <ToggleRow label="Cut Side" options={['inside', 'outside', 'centerline'] as CutSide[]} value={form.side} onChange={(v) => up('side', v)} />
-      <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)} maxDepthMM={selectedTool?.maxDepthMM} />
+      <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))} maxDepthMM={selectedTool?.maxDepthMM} />
       <ToolSection id="troch-tool" title="Tool" pickerId="troch-tool-pick"
         picker={<ToolPicker id="troch-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
         values={!selectedTool ? [] : [

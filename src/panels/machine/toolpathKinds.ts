@@ -17,6 +17,7 @@ import type { CutSide, AddPayload, AnyOperation } from '../../store/toolpathStor
 import type { ImportedPath } from '../../importers/svgImporter'
 import type { PocketStrategy } from '../../cam/pocket'
 import { seedStepDownMM } from '../../cam/feeds'
+import { depthFromPercent } from '../../cam/stockDepth'
 import { mergeWithDefaults } from '../../store/formDefaultsStore'
 import { includedAngleDeg } from '../../cam/geom'
 import { extractCircles } from '../../canvas/selectionUtils'
@@ -110,6 +111,7 @@ export interface ToolpathKind {
 
 const TOOL_ID: SettingSpec = { type: 'string', description: 'Tool library id (see list_tools / toolpath_defaults)' }
 const DEPTH: SettingSpec = { type: 'number', exclusiveMinimum: 0, description: 'Total depth of cut, mm below where the cut starts' }
+const DEPTH_PERCENT: SettingSpec = { type: 'number', exclusiveMinimum: 0, maximum: 200, description: 'The depth as a percentage of the stock thickness, instead of in mm: it follows when the thickness is changed. 100 = the thickness' }
 const STEP_DOWN: SettingSpec = { type: 'number', exclusiveMinimum: 0, description: 'Depth per pass, mm. Left out: seeded from the tool, as the form does' }
 const DIRECTION: SettingSpec = { type: 'string', enum: ['climb', 'conventional'], description: 'Cutting direction' }
 const RAMP_IN: SettingSpec = { type: 'boolean', description: 'Ramp into each pass instead of plunging' }
@@ -130,6 +132,14 @@ export function chooseTool(kind: ToolpathKind, tools: Tool[], s: Record<string, 
 const stepDownFor = (s: Record<string, unknown>, tool: Tool, baseToolId: string, base: number) =>
   (s.stepDownMM as number | undefined) ?? (s.toolId !== undefined || tool.id !== baseToolId ? seedStepDownMM(tool) : base)
 
+/** The depth asked for — in mm, or as a percentage of the stock — or the form's saved one, a
+ *  percentage worked out on THIS stock. */
+function depthOf(key: 'depthMM' | 'maxDepthMM', s: Record<string, unknown>, base: Record<string, unknown>, thicknessMM: number) {
+  const percent = (s.depthPercent ?? (s[key] === undefined ? base.depthPercent : undefined)) as number | undefined
+  const mm = percent !== undefined && thicknessMM > 0 ? depthFromPercent(percent, thicknessMM) : (s[key] ?? base[key]) as number
+  return { [key]: mm, depthPercent: percent }
+}
+
 const startFrom = { mode: 'auto' as const }
 
 // ─── The kinds ───────────────────────────────────────────────────────────────────
@@ -145,6 +155,7 @@ const profile: ToolpathKind = {
     toolId: TOOL_ID,
     side: { type: 'string', enum: ['inside', 'outside', 'centerline'], description: 'Which side of the line the tool runs on' },
     depthMM: DEPTH,
+    depthPercent: DEPTH_PERCENT,
     stepDownMM: STEP_DOWN,
     direction: DIRECTION,
     rampIn: RAMP_IN,
@@ -181,7 +192,7 @@ const profile: ToolpathKind = {
     return {
       tool, skipped,
       settings: {
-        toolId: tool.id, side, depthMM: s.depthMM ?? base.depthMM,
+        toolId: tool.id, side, ...depthOf('depthMM', s, base, ctx.thicknessMM),
         stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined,
         direction: (s.direction ?? base.direction) as CuttingDirection, rampIn: s.rampIn ?? base.rampIn,
         allowanceMM: s.allowanceMM ?? base.allowanceMM,
@@ -203,6 +214,7 @@ const pocket: ToolpathKind = {
     toolId: TOOL_ID,
     strategy: { type: 'string', enum: ['hybrid', 'raster', 'contour', 'morph', 'adaptive'], description: 'Clearing pattern; hybrid is "auto" in the app' },
     depthMM: DEPTH,
+    depthPercent: DEPTH_PERCENT,
     stepDownMM: STEP_DOWN,
     stepoverPercent: { type: 'number', exclusiveMinimum: 0, maximum: 100, description: 'Distance between passes, % of the tool diameter' },
     passAngleDeg: { type: 'number', description: 'Raster angle, degrees' },
@@ -224,7 +236,7 @@ const pocket: ToolpathKind = {
       tool,
       skipped: r.skipped ? [`${r.skipped} open path(s) — a pocket needs closed shapes`] : [],
       settings: {
-        toolId: tool.id, strategy: (s.strategy ?? base.strategy) as PocketStrategy, depthMM: s.depthMM ?? base.depthMM,
+        toolId: tool.id, strategy: (s.strategy ?? base.strategy) as PocketStrategy, ...depthOf('depthMM', s, base, ctx.thicknessMM),
         stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined,
         stepoverPercent: s.stepoverPercent ?? base.stepoverPercent, passAngleDeg: s.passAngleDeg ?? base.passAngleDeg,
         autoAngle: s.autoAngle ?? base.autoAngle, direction: s.direction ?? base.direction, rampIn: s.rampIn ?? base.rampIn,
@@ -246,6 +258,7 @@ const vcarve: ToolpathKind = {
   settings: {
     toolId: { ...TOOL_ID, description: 'A V-bit or taper; the carve angle is the bit\'s' },
     maxDepthMM: { type: 'number', exclusiveMinimum: 0, description: 'Deepest the carve may go, mm' },
+    depthPercent: DEPTH_PERCENT,
     carveStepMM: { type: 'number', minimum: 0, description: 'Depth per pass of the V-bit, mm; 0 = the whole depth in one pass' },
     carveFinishMM: { type: 'number', minimum: 0, description: 'Depth the passes leave for one last full-size pass, mm; 0 = no finishing pass' },
   },
@@ -260,7 +273,7 @@ const vcarve: ToolpathKind = {
       tool,
       skipped: r.skipped ? [`${r.skipped} open path(s) — a vcarve needs closed shapes`] : [],
       settings: {
-        toolId: tool.id, angleDeg: includedAngleDeg(tool), maxDepthMM: s.maxDepthMM ?? base.maxDepthMM,
+        toolId: tool.id, angleDeg: includedAngleDeg(tool), ...depthOf('maxDepthMM', s, base, ctx.thicknessMM),
         carveStepMM: s.carveStepMM ?? (base.carveSteps ? (tool.id === base.toolId ? base.carveStepMM : seedStepDownMM(tool)) : 0),
         carveStepAuto: s.carveStepMM === undefined && base.carveSteps,
         carveFinishMM: s.carveFinishMM ?? (base.carveFinish ? base.carveFinishMM : 0),
@@ -283,6 +296,7 @@ const drill: ToolpathKind = {
     toolId: { ...TOOL_ID, description: 'Peck: any tool that plunges (a drill bit is best). Helical: an end mill' },
     drillMode: { type: 'string', enum: ['peck', 'helical'], description: 'peck = plunge at each centre; helical = spiral down to bore the circle to size', createOnly: 'it changes how every hole is cut; delete this drill toolpath and create it again instead' },
     depthMM: DEPTH,
+    depthPercent: DEPTH_PERCENT,
     stepDownMM: STEP_DOWN,
   },
   // A peck drill plunges, so anything goes; a helical bore cuts with the side.
@@ -306,7 +320,7 @@ const drill: ToolpathKind = {
     return {
       tool, skipped, items,
       settings: {
-        toolId: tool.id, depthMM: s.depthMM ?? base.depthMM, drillMode,
+        toolId: tool.id, ...depthOf('depthMM', s, base, ctx.thicknessMM), drillMode,
         stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined, startFrom,
       },
     }
@@ -321,6 +335,7 @@ const trochoidal: ToolpathKind = {
     toolId: TOOL_ID,
     side: { type: 'string', enum: ['inside', 'outside', 'centerline'], description: 'Which side of the line the loops run on; centerline cuts a slot centred on the line' },
     depthMM: DEPTH,
+    depthPercent: DEPTH_PERCENT,
     stepDownMM: STEP_DOWN,
     direction: DIRECTION,
     trochStepMM: { type: 'number', exclusiveMinimum: 0, description: 'Advance per loop, mm. Left out: 15% of the tool diameter' },
@@ -342,7 +357,7 @@ const trochoidal: ToolpathKind = {
       tool,
       skipped: r.skipped ? [`${r.skipped} open path(s) — an ${side} cut needs a closed shape; use side "centerline" to follow a stroke`] : [],
       settings: {
-        toolId: tool.id, side, depthMM: s.depthMM ?? base.depthMM,
+        toolId: tool.id, side, ...depthOf('depthMM', s, base, ctx.thicknessMM),
         stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined,
         direction: (s.direction ?? base.direction) as CuttingDirection,
         trochStepMM: s.trochStepMM ?? seeds.trochStepMM, trochRadiusMM: s.trochRadiusMM ?? seeds.trochRadiusMM,
@@ -360,6 +375,7 @@ const fluting: ToolpathKind = {
   settings: {
     toolId: TOOL_ID,
     depthMM: { ...DEPTH, description: 'The deepest the flute goes, mm below the surface; the profile is fractions of this' },
+    depthPercent: DEPTH_PERCENT,
     stepDownMM: STEP_DOWN,
     smooth: { type: 'boolean', description: 'Smooth curve between the profile\'s breakpoints rather than straight lines' },
     reverse: { type: 'boolean', description: 'Run the profile from each path\'s end instead of its start' },
@@ -371,7 +387,7 @@ const fluting: ToolpathKind = {
     return {
       tool, skipped: [],
       settings: {
-        toolId: tool.id, depthMM: s.depthMM ?? base.depthMM,
+        toolId: tool.id, ...depthOf('depthMM', s, base, ctx.thicknessMM),
         stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined,
         // The profile is drawn in the form; Claude gets the one the user last drew.
         profile: flutingProfileOf(base.profile), smooth: s.smooth ?? base.smooth, reverse: s.reverse ?? base.reverse,
@@ -389,6 +405,7 @@ const surface: ToolpathKind = {
   settings: {
     toolId: { ...TOOL_ID, description: 'An end mill (a flat bottom); a surfacing bit is ideal' },
     depthMM: { ...DEPTH, description: 'How much to take off the top, mm' },
+    depthPercent: DEPTH_PERCENT,
     stepDownMM: STEP_DOWN,
     stepoverPercent: { type: 'number', exclusiveMinimum: 0, maximum: 100, description: 'Distance between passes, % of the tool diameter' },
     passAngleDeg: { type: 'number', description: 'Direction of the passes, degrees' },
@@ -401,7 +418,7 @@ const surface: ToolpathKind = {
     return {
       tool, skipped: [],
       settings: {
-        toolId: tool.id, depthMM: s.depthMM ?? base.depthMM,
+        toolId: tool.id, ...depthOf('depthMM', s, base, ctx.thicknessMM),
         stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined,
         stepoverPercent: s.stepoverPercent ?? base.stepoverPercent, passAngleDeg: s.passAngleDeg ?? base.passAngleDeg,
         direction: (s.direction ?? base.direction) as PassDirection,
@@ -460,6 +477,7 @@ const profile3d: ToolpathKind = {
     modelTopMM: { type: 'number', minimum: 0, description: 'Sink the model\'s top this far below the stock top, mm; 0 = flush' },
     rasterAngleDeg: { type: 'number', description: 'Direction of the finishing passes, degrees' },
     maxDepthMM: { type: 'number', exclusiveMinimum: 0, description: 'Deepest the carve may go, mm' },
+    depthPercent: DEPTH_PERCENT,
     reliefDepthMM: { type: 'number', exclusiveMinimum: 0, description: 'Height of the relief from black to white, mm', onlyWith: DEPTH_MAP },
     invertDepth: { type: 'boolean', description: 'Dark is high instead of low', onlyWith: DEPTH_MAP },
     roughingToolId: { type: 'string', description: 'Roughing tool (a ball nose, bull nose or end mill) to clear most of the stock first; "" for none', toolsFor: profile3dRough },
@@ -485,7 +503,7 @@ const profile3d: ToolpathKind = {
       throw new Error(`A 3D Profile cannot rough with tool "${roughingToolId}". It can use: ${roughs.map((t) => `${t.id} (${t.name})`).join(', ') || 'no tool in the library'}.`)
     }
     const form = {
-      ...base, ...s, toolId: tool.id, roughingToolId,
+      ...base, ...s, ...depthOf('maxDepthMM', s, base, ctx.thicknessMM), toolId: tool.id, roughingToolId,
       // A saved boundary path is an id from the session it was saved in — see Profile3dForm.
       ...(s.boundary === undefined && base.boundary === 'path' ? { boundary: 'model' as const, boundaryPathId: '' } : {}),
       stepDownManual: s.roughingStepDownMM !== undefined,
@@ -512,6 +530,7 @@ const profile3d: ToolpathKind = {
     if (!path) throw new Error('The model this 3D Profile carves no longer exists.')
     // Read back exactly as the form's edit mode reads it — see profile3dSettingsOf.
     const current = profile3dSettingsOf(op as Profile3dOperation)
+    if (s.maxDepthMM !== undefined) current.depthPercent = undefined
     const plan = this.plan([path], { ...current, ...s }, ctx, [])
     const fields = plan.items[0]?.fields
     if (!fields) throw new Error(plan.skipped.join('; '))
@@ -643,5 +662,9 @@ export function checkSettings(kind: ToolpathKind, raw: unknown, update = false):
       }
     }
   }
-  return raw as Record<string, unknown>
+  const s = raw as Record<string, unknown>
+  for (const mm of ['depthMM', 'maxDepthMM']) {
+    if (s.depthPercent !== undefined && s[mm] !== undefined) throw new Error(`Give "${mm}" or "depthPercent", not both.`)
+  }
+  return s
 }

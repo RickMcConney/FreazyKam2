@@ -14,7 +14,7 @@
 import { useWorkpieceStore, fromMM, toMM, displayFieldBounds, type Units } from '../store/workpieceStore'
 import { NumericInput } from './NumericInput'
 
-export function LengthField({ id, valueMM, onChangeMM, minMM, maxMM, stepMM, integer, unitCol, units: unitsProp, title, className, live, steppers }: {
+export function LengthField({ id, valueMM, onChangeMM, minMM, maxMM, stepMM, integer, unitCol, units: unitsProp, title, className, live, steppers, onTypedUnit }: {
   id?: string
   valueMM: number
   onChangeMM: (mm: number) => void
@@ -30,6 +30,8 @@ export function LengthField({ id, valueMM, onChangeMM, minMM, maxMM, stepMM, int
   live?: boolean
   /** See NumericInput: false drops the up/down arrows. */
   steppers?: boolean
+  /** See NumericInput: takes a number typed with its unit. */
+  onTypedUnit?: (value: number, unit: '%' | 'mm' | 'in') => boolean
 }) {
   const storeUnits = useWorkpieceStore((s) => s.units)
   const units = unitsProp ?? storeUnits
@@ -49,6 +51,7 @@ export function LengthField({ id, valueMM, onChangeMM, minMM, maxMM, stepMM, int
       title={title}
       live={live}
       steppers={steppers}
+      onTypedUnit={onTypedUnit}
     />
   )
 }

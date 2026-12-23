@@ -39,6 +39,8 @@ interface PocketFormState {
   toolId: string
   strategy: PocketStrategy
   depthMM: number
+  /** The depth as a % of the stock (BaseOperation.depthPercent); `depthMM` follows it. */
+  depthPercent?: number
   stepDownMM: number
   /** The step-down was typed over the auto one (see BaseOperation.stepDownManual). */
   stepDownManual: boolean
@@ -99,7 +101,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
   const [form, setForm] = useState<PocketFormState>(() => {
     const base = editOp ? {
     toolId: editOp.toolId, strategy: (currentPocketStrategy(editOp.strategy ?? 'raster') as PocketStrategy),
-    depthMM: editOp.depthMM, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
+    depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
     stepoverPercent: editOp.stepoverPercent, passAngleDeg: editOp.passAngleDeg,
     autoAngle: editOp.autoAngle ?? true,
     direction: editOp.direction, rampIn: editOp.rampIn ?? false,
@@ -231,12 +233,12 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
   function generateArgs(): FormGenerateArgs | null {
     if (groups.length === 0 || !selectedTool) return null
     const tool = selectedTool
-    const { toolId, strategy, depthMM, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom } = form
+    const { toolId, strategy, depthMM, depthPercent, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom } = form
     const finisher = finishTool
     const companion = (op: PocketOperation | undefined) => op ? pocketPartner(op, useToolpathStore.getState().operations) : undefined
     const fieldsOf = (boundary: { id: string }, islands: { id: string }[]) => ({ pathId: boundary.id, islandIds: islands.map((p) => p.id) })
     return {
-      settings: { toolId, strategy, depthMM, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom,
+      settings: { toolId, strategy, depthMM, depthPercent, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom,
         cornerRelief: form.cornerRelief, reliefShortPct: form.reliefShortPct,
         finishing: finisher ? {
           toolId: finisher.id, clearToolId: toolId, wallStockMM: form.wallStockMM,
@@ -353,7 +355,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
       {nested && (
         <CheckRow id="pocket-invert" checked={form.invert} onChange={(v) => up('invert', v)} label="Invert Pocket" />
       )}
-      <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)}
+      <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))}
         // Both tools go to the bottom, and the finishing one is usually the shorter.
         maxDepthMM={selectedTool && Math.min(selectedTool.maxDepthMM, finishTool?.maxDepthMM ?? Infinity)} startZMM={startZ.zMM} />
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />

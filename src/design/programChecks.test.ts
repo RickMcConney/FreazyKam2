@@ -20,6 +20,10 @@ describe('programChecks', () => {
     expect(opSummary(profile('a', 1.2, 'centerline'), ctx())).toBe('on line · 1.20 mm')
     expect(opSummary(vcarve('v'), ctx())).toBe('medial axis · max 2.00 mm')
   })
+  it('says so when the depth is a percentage of the stock', () => {
+    const op = { ...profile('a', 1.5), depthPercent: 50 } as AnyOperation
+    expect(opSummary(op, ctx())).toBe('outside · 1.50 mm (50 %)')
+  })
   it('reads the tool change from the post', () => {
     expect(toolChangeHow('M5\nM0').manual).toBe(true)
     expect(toolChangeHow('M6 T{tool}').manual).toBe(false)

@@ -26,6 +26,8 @@ interface ProfileFormState {
   toolId: string
   side: CutSide
   depthMM: number
+  /** The depth as a % of the stock (BaseOperation.depthPercent); `depthMM` follows it. */
+  depthPercent?: number
   stepDownMM: number
   /** The step-down was typed over the auto one (see BaseOperation.stepDownManual). */
   stepDownManual: boolean
@@ -78,7 +80,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
   const defaultTool = cutters[0]
   const [form, setForm] = useState<ProfileFormState>(() => {
     const base = editOp ? {
-      toolId: editOp.toolId, side: editOp.side, depthMM: editOp.depthMM,
+      toolId: editOp.toolId, side: editOp.side, depthMM: editOp.depthMM, depthPercent: editOp.depthPercent,
       stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false, direction: editOp.direction, rampIn: editOp.rampIn ?? false,
       allowanceMM: editOp.allowanceMM ?? 0,
       // A profile saved before the option existed has none, and stays unrounded.
@@ -211,7 +213,8 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     if (!own) { up('side', side); return }
     setForm((f) => {
       const merged = mergeWithDefaults<ProfileFormState & Record<string, unknown>>(own, { ...f }, tools)
-      return { ...merged, side, startFrom: f.startFrom, stepDownManual: false, toolId: pickToolId(merged.toolId, cutters) }
+      // Its own percentage or none: this side's must not ride along with that side's mm.
+      return { ...merged, depthPercent: own.depthPercent as number | undefined, side, startFrom: f.startFrom, stepDownManual: false, toolId: pickToolId(merged.toolId, cutters) }
     })
   }
 
@@ -219,7 +222,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
   function generateArgs(): FormGenerateArgs | null {
     if (selectedPaths.length === 0 || !selectedTool) return null
     const tool = selectedTool
-    const { toolId, side, depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, startFrom } = form
+    const { toolId, side, depthMM, depthPercent, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, startFrom } = form
     const cornerToleranceMM = form.roundCorners && side !== 'centerline' && !sharing ? form.cornerToleranceMM : 0
     const finishPassMM = finishing ? form.finishPassMM : 0
     const springPass = finishing && form.springPass
@@ -230,7 +233,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       const [first, ...rest] = selectedPaths
       const bridgeMaxMM = form.bridgeGaps ? form.bridgeMaxMM : 0
       return {
-        settings: { toolId, side: 'outside', depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM: 0, finishPassMM: 0, springPass: false, sharedLines: true, bridgeMaxMM, cornerRelief: 'none', reliefShortPct, startFrom },
+        settings: { toolId, side: 'outside', depthMM, depthPercent, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM: 0, finishPassMM: 0, springPass: false, sharedLines: true, bridgeMaxMM, cornerRelief: 'none', reliefShortPct, startFrom },
         items: [{
           key: sharedEdit ? editOp!.id : `shared:${selectedPaths.map((p) => p.id).sort().join(',')}`,
           op: sharedEdit ? editOp : undefined,
@@ -245,7 +248,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     const item = (path: ImportedPath, op?: ProfileOperation) =>
       ({ key: path.id, op, name: `Profile: ${path.name} (${tool.name})`, fields: { pathId: path.id } })
     return {
-      settings: { toolId, side, depthMM, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM, finishPassMM, springPass, sharedLines: false, bridgeMaxMM: 0, cornerRelief, reliefShortPct, startFrom },
+      settings: { toolId, side, depthMM, depthPercent, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM, finishPassMM, springPass, sharedLines: false, bridgeMaxMM: 0, cornerRelief, reliefShortPct, startFrom },
       items: converting
         // The sheet becoming one op per part: every part is a new op, and the sheet goes.
         ? selectedPaths.map((path) => item(path))
@@ -294,7 +297,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
           )}
         </div>
       )}
-      <DepthField depthMM={form.depthMM} onDepth={(v) => up('depthMM', v)}
+      <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))}
         maxDepthMM={selectedTool?.maxDepthMM} startZMM={startZ.zMM} />
       {sided && !sharing && (
         <CornerReliefField id="profile-relief-short" value={form.cornerRelief} shortPct={form.reliefShortPct}
