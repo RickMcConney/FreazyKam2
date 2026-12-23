@@ -9,6 +9,7 @@ import { screenToCNC, type Viewport } from '../viewport'
 import { usePathsStore } from '../../store/pathsStore'
 import { useTabStore } from '../../store/tabStore'
 import { useUIStore } from '../../store/uiStore'
+import { useHoverCursor } from '../useHoverCursor'
 import { tabOutline } from '../../cam/stlOutline'
 import { regenerateAffected } from '../../cam/regenerate'
 import type { Pt2 } from '../../cam/pathFlattener'
@@ -205,6 +206,7 @@ export const TabLayer = memo(function TabLayer({ viewport }: Props) {
   const endDragRef = useRef<(() => void) | null>(null)
   useEffect(() => { if (!tabsFormActive) endDragRef.current?.() }, [tabsFormActive])
   useEffect(() => () => endDragRef.current?.(), [])
+  const setHoverCursor = useHoverCursor(tabsFormActive)
 
   // Off the paths and tabs alone, so a pan (the viewport prop) recomputes nothing. Tabs are
   // indexed by path once: filtering the whole tab list per path is paths × tabs.
@@ -259,11 +261,11 @@ export const TabLayer = memo(function TabLayer({ viewport }: Props) {
             rotation={rotDeg}
             onPointerEnter={() => {
               setHoveredTabId(v.id)
-              document.body.style.cursor = 'grab'
+              setHoverCursor('grab')
             }}
             onPointerLeave={() => {
               setHoveredTabId(null)
-              if (!isDragging) document.body.style.cursor = ''
+              if (!isDragging) setHoverCursor(null)
             }}
             onPointerDown={(e) => {
               e.cancelBubble = true
@@ -273,13 +275,13 @@ export const TabLayer = memo(function TabLayer({ viewport }: Props) {
               if (e.evt.shiftKey || e.evt.altKey) {
                 useTabStore.getState().deleteTab(v.id)
                 regenerateAffected(v.pathId)
-                document.body.style.cursor = ''
+                setHoverCursor(null)
                 return
               }
               const stage = e.target.getStage()
               if (!stage) return
               setDraggingTabId(v.id)
-              document.body.style.cursor = 'grabbing'
+              setHoverCursor('grabbing')
 
               const outline = v.outline
               const pathId = v.pathId
@@ -304,7 +306,7 @@ export const TabLayer = memo(function TabLayer({ viewport }: Props) {
                 window.removeEventListener('pointerup', handleUp)
                 setDraggingTabId(null)
                 setHoveredTabId(null)
-                document.body.style.cursor = ''
+                setHoverCursor(null)
                 regenerateAffected(pathId)
               }
 

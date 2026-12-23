@@ -15,6 +15,11 @@ interface CanvasStore {
   // The stamp tool's copy, as an OFFSET from the originals (StampPreview).
   stampOffset: { x: number; y: number } | null
   setStampOffset: (o: { x: number; y: number } | null) => void
+  // The cursor a canvas layer asks for while the pointer is over something of its own (a
+  // selection handle, a tab, a holding strip, a tiling seam). CanvasStage folds it into
+  // the one cursor the canvas shows (see canvasCursor); null when nothing asks.
+  hoverCursor: string | null
+  setHoverCursor: (c: string | null) => void
   setShapeHoverAt: (at: { x: number; y: number } | null) => void
   setCursorMM: (pos: { x: number; y: number } | null) => void
   setZoomPct: (pct: number) => void
@@ -31,6 +36,8 @@ export const useCanvasStore = create<CanvasStore>()((set) => ({
   fitRequest: 0,
   shapeHoverAt: null,
   stampOffset: null,
+  hoverCursor: null,
+  setHoverCursor: (c) => set((s) => (s.hoverCursor === c ? s : { hoverCursor: c })),
   setStampOffset: (o) => set((s) => (s.stampOffset === o || (o && s.stampOffset && o.x === s.stampOffset.x && o.y === s.stampOffset.y) ? s : { stampOffset: o })),
   setShapeHoverAt: (at) => set((s) => (s.shapeHoverAt === at || (at && s.shapeHoverAt && at.x === s.shapeHoverAt.x && at.y === s.shapeHoverAt.y) ? s : { shapeHoverAt: at })),
   setCursorMM: (pos) => set({ cursorMM: pos }),

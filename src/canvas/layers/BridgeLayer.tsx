@@ -16,6 +16,7 @@ import type Konva from 'konva'
 import type { Viewport } from '../viewport'
 import { useWorkpieceStore } from '../../store/workpieceStore'
 import { useUIStore } from '../../store/uiStore'
+import { useHoverCursor } from '../useHoverCursor'
 import { OP_TYPE_COLORS } from '../../colors'
 import type { BridgeLine } from '../../cam/bridges'
 import { stripAt, stripEnds } from '../../cam/bridgePick'
@@ -48,6 +49,7 @@ export const BridgeLayer = memo(function BridgeLayer({ viewport }: { viewport: V
   const endDragRef = useRef<(() => void) | null>(null)
   useEffect(() => { if (!interactive) endDragRef.current?.() }, [interactive])
   useEffect(() => () => endDragRef.current?.(), [])
+  const setHoverCursor = useHoverCursor(interactive)
   // A strip touching only parts that are hidden — or whose every profile is — is not drawn
   // (canvas/holdVisibility). With nothing hidden nothing is asked: the index is a whole nest.
   const paths = usePathsStore((s) => s.paths)
@@ -64,7 +66,7 @@ export const BridgeLayer = memo(function BridgeLayer({ viewport }: { viewport: V
     if (e.evt.button !== 0) return
     e.cancelBubble = true
     // No mouseleave comes from a node that has just gone: clear what it set.
-    if (e.evt.shiftKey || e.evt.altKey) { setHover(null); document.body.style.cursor = ''; removeStrip(i); return }
+    if (e.evt.shiftKey || e.evt.altKey) { setHover(null); setHoverCursor(null); removeStrip(i); return }
     const stage = e.target.getStage()
     const start = bridges.lines[i]
     if (!stage || !start) return
@@ -81,7 +83,7 @@ export const BridgeLayer = memo(function BridgeLayer({ viewport }: { viewport: V
     }
     let line = start
     setDrag({ i, line })
-    document.body.style.cursor = 'grabbing'
+    setHoverCursor('grabbing')
     const onMove = () => {
       const p = stage.getPointerPosition()
       if (!p) return
@@ -97,7 +99,7 @@ export const BridgeLayer = memo(function BridgeLayer({ viewport }: { viewport: V
       stage.off('pointermove.bridgedrag')
       stage.off('pointerup.bridgedrag')
       window.removeEventListener('pointerup', onUp)
-      document.body.style.cursor = ''
+      setHoverCursor(null)
       setDrag(null)
       if (line !== start) moveStrip(i, line)
     }
@@ -125,8 +127,8 @@ export const BridgeLayer = memo(function BridgeLayer({ viewport }: { viewport: V
               <Line points={[l.x1, l.y1, l.x2, l.y2]} stroke="#000" opacity={0} lineCap="round"
                 strokeWidth={Math.max(bridges.widthMM, GRAB_PX / viewport.scale)}
                 onPointerDown={onDown(i)}
-                onPointerEnter={() => { setHover(i); if (!drag) document.body.style.cursor = 'grab' }}
-                onPointerLeave={() => { setHover(null); if (!drag) document.body.style.cursor = '' }} />
+                onPointerEnter={() => { setHover(i); if (!drag) setHoverCursor('grab') }}
+                onPointerLeave={() => { setHover(null); if (!drag) setHoverCursor(null) }} />
             )}
           </Group>
         )

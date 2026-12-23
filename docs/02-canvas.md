@@ -25,6 +25,10 @@ the machine rigidity — so if a click isn't doing what you expect, look at its 
 **Select** means clicks select; **Circle** means the next click places a circle. A drawing
 tool also says what a click does in a hint at the top of the canvas.
 
+The pointer shows what a press will do. Over a part you can drag it shows the move arrows
+(not while dragging is locked). Over a selection handle it shows the direction that handle
+resizes in, or a curved arrow for the rotate handle. Holding **Space** shows a hand.
+
 The **mm / in** toggle changes only what you see and type. Millimetres are what the
 project actually stores, so switching units never moves anything, never introduces
 rounding, and a file saved by someone working in inches opens correctly for someone

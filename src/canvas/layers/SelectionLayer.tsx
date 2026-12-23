@@ -7,6 +7,8 @@ import { transformPoint } from '../selectionUtils'
 import type { BBox } from '../selectionUtils'
 import { useUIStore } from '../../store/uiStore'
 import { canvasTheme } from '../../theme'
+import { useHoverCursor } from '../useHoverCursor'
+import { RESIZE_CURSOR, ROTATE_CURSOR } from '../cursors'
 
 const HANDLE_R = 8
 const ROT_OFFSET_PX = 22
@@ -77,7 +79,14 @@ interface HandleLayerProps extends SharedProps {
 }
 
 export function SelectionHandleLayer({ viewport, bbox, liveTransform, onResizeHandleDown, onRotateHandleDown, scaleLocked }: HandleLayerProps) {
-  const [hoveredId, setHoveredId] = useState<HandleType | 'rot' | null>(null)
+  const [hoveredId, setHoveredIdState] = useState<HandleType | 'rot' | null>(null)
+  // The hovered handle sets the canvas cursor too: a resize arrow along the handle's
+  // axis, or the rotate arrow.
+  const setHoverCursor = useHoverCursor()
+  const setHoveredId = (id: HandleType | 'rot' | null) => {
+    setHoveredIdState(id)
+    setHoverCursor(id === null ? null : id === 'rot' ? ROTATE_CURSOR : RESIZE_CURSOR[id])
+  }
   // Hollow at rest, like the point-edit handles: canvas-coloured fill inside the ring.
   const rest = canvasTheme(useUIStore((st) => st.darkMode)).bg
   const { corners: c, rotHandle } = handlePositions(viewport, bbox, liveTransform)

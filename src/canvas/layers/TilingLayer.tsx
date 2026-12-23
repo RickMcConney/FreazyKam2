@@ -1,11 +1,11 @@
 import { memo, useMemo, useRef, useState } from 'react'
 import { Group, Label, Line, Rect, Tag, Text } from 'react-konva'
-import type Konva from 'konva'
 import type { Viewport } from '../viewport'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { useToolpathStore, type AnyOperation } from '../../store/toolpathStore'
 import { useToolStore } from '../../store/toolStore'
 import { useUIStore } from '../../store/uiStore'
+import { useHoverCursor } from '../useHoverCursor'
 import { opCell, sameCell, STOCK_CELL } from '../../cam/sheets'
 import { maxCutRadiusMM } from '../../cam/geom'
 import { cutSpans, normalizeTiling, seamLimits, spanAt, tileBounds, tileCount } from '../../cam/tiling'
@@ -39,6 +39,7 @@ export const TilingLayer = memo(function TilingLayer({ viewport }: { viewport: V
   const spansRef = useRef<[number, number][]>([])
   // Where the dragged seam is now — read on release, so the commit never sees a stale render.
   const lastU = useRef(0)
+  const setHoverCursor = useHoverCursor()
   if (!t) return null
 
   const stock = { widthMM, heightMM }
@@ -78,10 +79,8 @@ export const TilingLayer = memo(function TilingLayer({ viewport }: { viewport: V
     return { u, clean: spanAt(spans, u) < 0 }
   }
 
-  const setCursor = (e: Konva.KonvaEventObject<MouseEvent>, c: string) => {
-    const el = e.target.getStage()?.container()
-    if (el) el.style.cursor = c
-  }
+  // Through the canvas's one cursor (canvasCursor), not the Konva container's style.
+  const setCursor = (c: string) => setHoverCursor(c || null)
 
   const fg = dark ? '#e5e5e5' : '#111827'
   const tagFill = dark ? '#262626' : '#f3f4f6'
@@ -122,8 +121,8 @@ export const TilingLayer = memo(function TilingLayer({ viewport }: { viewport: V
             <Line points={pts} stroke={lineColor} strokeWidth={dragging ? 2 : 1.5} dash={[8, 5]} listening={false} />
             <Rect {...strip} fill="rgba(0,0,0,0)" draggable
               dragBoundFunc={(pos) => (t.axis === 'y' ? { x: strip.x, y: pos.y } : { x: pos.x, y: strip.y })}
-              onPointerEnter={(e) => setCursor(e, t.axis === 'y' ? 'ns-resize' : 'ew-resize')}
-              onPointerLeave={(e) => { if (!drag) setCursor(e, '') }}
+              onPointerEnter={() => setCursor(t.axis === 'y' ? 'ns-resize' : 'ew-resize')}
+              onPointerLeave={() => { if (!drag) setCursor('') }}
               onPointerDown={(e) => { e.cancelBubble = true }}
               onPointerUp={(e) => { e.cancelBubble = true }}
               onDragStart={(e) => { e.cancelBubble = true; startDrag(); lastU.current = u; setDrag({ i, u, clean: spanAt(spansRef.current, u) < 0 }) }}
@@ -142,7 +141,7 @@ export const TilingLayer = memo(function TilingLayer({ viewport }: { viewport: V
               }}
               onDragEnd={(e) => {
                 e.cancelBubble = true
-                setCursor(e, '')
+                setCursor('')
                 const u2 = lastU.current
                 setDrag(null)
                 if (Math.abs(u2 - t.seamsMM[i]) > 1e-6) {
