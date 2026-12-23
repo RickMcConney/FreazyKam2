@@ -262,11 +262,11 @@ function ProjectLists() {
         </IconButton>
       </div>
       {tab === 'objects'
-        ? <div role="tabpanel" className="flex-1 min-h-0 overflow-y-auto px-3 pt-2 pb-3">
+        ? <div role="tabpanel" className="flex-1 min-h-[7.5rem] overflow-y-auto px-3 pt-2 pb-3">
             {extras.map((c) => <ExtraRow key={c.key} chip={c} />)}
             <PathsPanel embedded />
           </div>
-        : <div role="tabpanel" className="flex-1 min-h-0 flex flex-col"><ToolpathsPanel headless /></div>}
+        : <div role="tabpanel" className="flex-1 min-h-[7.5rem] flex flex-col"><ToolpathsPanel headless /></div>}
     </>
   )
 }
@@ -327,9 +327,11 @@ function Selection() {
   const name = selCount === 1 ? first?.name ?? '' : `${selCount} objects`
   const kind = selCount === 1 && first ? pathVisual(first).label : ''
   return (
-    // At most 55% of the panel, and less on a low screen: the list above gives way first,
-    // then these (they scroll inside), so the preflight under them always stays in view.
-    <div className="flex flex-col min-h-10 max-h-[55%]" aria-label="Properties">
+    // As tall as the Properties are, taking the room the list above does not need: the list
+    // gives way first, down to about three rows (its tab panel's min-height), and only then
+    // do these scroll inside, so the preflight under them always stays in view. A cap of 55%
+    // made them scroll beside a list of three objects and half a panel of empty space.
+    <div className="flex flex-col min-h-10" aria-label="Properties">
       <SectionHeader label="Properties"
         meta={<><span className="text-primary">{name}</span>{kind && !name.startsWith(kind) && <span> · {kind}</span>}</>}
         actions={<IconButton label="Deselect (Esc)" size={28} onClick={() => usePathsStore.getState().selectPath(null)}><X size={16} /></IconButton>} />
