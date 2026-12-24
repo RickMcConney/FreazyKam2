@@ -15,7 +15,7 @@ import { pathVisual } from '../TimelinePanel'
 import { abortGeneration } from '../../workers/abortGeneration'
 import { useUIStore, formMayClose } from '../../store/uiStore'
 import { PanelHeader, HeadTile } from '../../design/PanelHeader'
-import type { Tool } from '../../store/toolStore'
+import type { PassDirection, Tool } from '../../store/toolStore'
 import { ToolPicker } from './ToolPicker'
 import { SectionTitle, useOpenSection, ValueList, type SectionValue } from '../sections'
 export type { SectionValue }
@@ -588,6 +588,9 @@ export function sizedFor<F>(form: F, fresh: F, up: <K extends keyof F>(k: K, v: 
 /** Climb / Conventional as a section lists it. */
 export const directionValue = <V extends string>(v: V, changed: SectionValue['changed']): SectionValue =>
   ({ label: 'Direction', value: v.charAt(0).toUpperCase() + v.slice(1), changed, wide: v === 'conventional' })
+/** The hand of straight passes: Mixed is the zigzag, what every one was before the choice existed. */
+export const PASS_DIRECTIONS: readonly PassDirection[] = ['mixed', 'climb', 'conventional']
+export const PASS_DIRECTION_LABEL: Record<PassDirection, string> = { mixed: 'Mixed', climb: 'Climb', conventional: 'Conventional' }
 export const capital = (v: string) => v.charAt(0).toUpperCase() + v.slice(1)
 /** The explanations inside an open section. */
 export const noteCls = 'text-label text-secondary'

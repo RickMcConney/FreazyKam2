@@ -86,7 +86,8 @@ Slot width (centerline) = 2 × Amplitude + tool diameter.
 | Strategy | **auto** · raster · contour · morph · adaptive |
 | Stepover | % of tool diameter. Called **Engagement** on adaptive |
 | Angle | Raster direction. On auto: tick **Auto (longest passes per area)** to let it choose |
-| Direction | climb · conventional |
+| Direction | climb · conventional, for the walls and every ring |
+| Rows | The straight rows of raster, and of auto where it rasters. **Mixed** (default) zigzags, half of it the other way. **Climb** or **Conventional** cuts every row the same way: the bit goes back over each row to start the next, which takes longer. A finishing tool that rasters the floor has a **Rows** of its own |
 | Stock Allowance | Left on walls; negative grows the pocket |
 | Corner Relief | **None** · **Dogbone** · **Minimal** · **T-Bone**, as Profile. Sized for the finishing tool when there is one |
 | Ramp In | 2× dia, 50 % feed |
@@ -98,7 +99,7 @@ Slot width (centerline) = 2 × Amplitude + tool diameter.
 | Step Down, Stepover | The finishing tool's own |
 | Leave on Walls | Stock the clearing tool leaves for it. Default 0.3 mm |
 | Spring Pass | Goes round the walls twice |
-| Finish Floor | Goes over the whole floor too, after **Leave on Floor** (default 0.2 mm), with its own **Floor Strategy** |
+| Finish Floor | Goes over the whole floor too, after **Leave on Floor** (default 0.2 mm), with its own **Floor Strategy** and, for straight rows, its own **Rows** |
 
 A rest-clearing pass always runs before the wall pass. **Alt**-click Generate to force a
 strategy that declined the shape.

@@ -31,6 +31,7 @@ const OPS: Record<string, (direction: CuttingDirection) => AnyOperation> = {
   profile: (direction) => ({ ...base, type: 'profile', side: 'outside', direction }) as AnyOperation,
   'profile with Optimize Path': (direction) => ({ ...base, type: 'profile', side: 'outside', sharedLines: true, pathIds: [], direction }) as AnyOperation,
   pocket: (direction) => ({ ...base, type: 'pocket', islandIds: [], stepoverPercent: 40, passAngleDeg: 0, strategy: 'contour', direction }) as AnyOperation,
+  'rastered pocket\'s rows': (direction) => ({ ...base, type: 'pocket', islandIds: [], stepoverPercent: 40, passAngleDeg: 0, strategy: 'raster', direction, fillDirection: direction }) as AnyOperation,
   trochoidal: (direction) => ({ ...base, type: 'trochoidal', side: 'outside', direction, trochStepMM: 0.5, trochRadiusMM: 1, finishingPass: false }) as AnyOperation,
   surface: (direction) => ({ ...base, type: 'surface', stepoverPercent: 40, passAngleDeg: 0, direction }) as AnyOperation,
 }

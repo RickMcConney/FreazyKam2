@@ -11,7 +11,7 @@ import { arcLengths, interpPt, ringPerimeter, closestOnRing, ringsBBox, stripClo
 import { toCP, fromCP } from '../clipperAdapters'
 import type { ClearanceField } from './clearance'
 import type { MotionSegment } from '../../store/toolpathStore'
-import type {  CuttingDirection, Tool } from '../../store/toolStore'
+import type { CuttingDirection, PassDirection, Tool } from '../../store/toolStore'
 
 // 'morph' is the field-based curvilinear spiral (Poisson isotherms, helix entry — cf.
 // Fusion's "Morphed Spiral") — best for chunky pockets and islands.
@@ -36,7 +36,11 @@ export interface PocketParams {
   depthMM: number
   stepDownMM: number
   stepoverPercent: number
+  /** The hand of the walls and of every ring. A raster's rows have their own, below. */
   direction: CuttingDirection
+  /** The hand of a raster fill's rows (raster, and hybrid's raster areas), in M3 terms like
+   *  `direction`. Unset or 'mixed': the zigzag, half of it conventional whatever `direction` says. */
+  fillDirection?: PassDirection
   islandDs: string[]
   angle: number
   /**

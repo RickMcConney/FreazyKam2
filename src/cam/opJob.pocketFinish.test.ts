@@ -141,6 +141,19 @@ describe('a depth in percent on the floor of an earlier pocket', () => {
   })
 })
 
+it('cuts the clearing rows and the finished floor\'s rows each by its own setting', async () => {
+  const floorOnly = { ...FINISHING, walls: false, strategy: 'raster' as const }
+  const cut = async (fillDirection?: 'climb', floor?: 'climb') => {
+    await run(...pair({ ...floorOnly, fillDirection: floor }).map((o) => ({ ...o, strategy: 'raster', fillDirection }) as AnyOperation))
+    return [get('c').segments, get('f').segments]
+  }
+  const [c0, f0] = await cut(), [c1, f1] = await cut('climb'), [c2, f2] = await cut(undefined, 'climb')
+  expect([c1, f1]).toEqual([expect.anything(), f0])
+  expect(c1).not.toEqual(c0)
+  expect(c2).toEqual(c0)
+  expect(f2).not.toEqual(f0)
+})
+
 it('says a toolpath\'s tool is gone rather than leave it generating for ever', async () => {
   useToolpathStore.setState({ operations: [pocket('p', { toolId: 'deleted', status: 'generating' })] })
   await expect(generateOperation('p')).rejects.toThrow(/no longer in the Tool Library/)

@@ -139,6 +139,7 @@ export function pocketFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
     passAngleDeg: 0,
     autoAngle: true,
     direction: 'climb' as CuttingDirection,
+    fillDirection: 'mixed' as PassDirection,
     rampIn: true,
     allowanceMM: 0,
     cornerRelief: 'none' as ReliefChoice,
@@ -149,6 +150,7 @@ export function pocketFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
     finishStepDownManual: false,
     finishStepoverPercent: DEFAULT_POCKET_FINISH_STEPOVER,
     finishStrategy: 'hybrid' as PocketStrategy,
+    finishFillDirection: 'mixed' as PassDirection,
     // Corners and walls only. The floor is an extra: with a small tool it is most of the time.
     finishFloor: false,
     finishWalls: true,

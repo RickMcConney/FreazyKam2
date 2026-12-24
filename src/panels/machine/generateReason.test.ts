@@ -59,6 +59,16 @@ describe('the Generate button has nothing to do', () => {
     expect(generateReason(args({ depthPercent: undefined, depthMM: 12 }))).toBe('settings')
   })
 
+  it('when an operation from before a direction could be chosen says nothing, and the form says Mixed', () => {
+    expect(generateReason(args({ fillDirection: 'mixed' }))).toBeNull()
+    expect(generateReason(args({ fillDirection: 'climb' }))).toBe('settings')
+    patch({ finishing: { toolId: 't' } })
+    expect(generateReason(args({ finishing: { toolId: 't', fillDirection: 'mixed' } }))).toBeNull()
+    expect(generateReason(args({ finishing: { toolId: 't', fillDirection: 'climb' } }))).toBe('settings')
+    patch({ finishing: undefined, fillDirection: 'climb' })
+    expect(generateReason(args({ fillDirection: 'mixed' }))).toBe('settings')
+  })
+
   it('when a depth is typed back in inches', () => {
     expect(generateReason(args({ depthMM: 5 + 1e-12 }))).toBeNull()
   })

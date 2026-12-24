@@ -27,4 +27,8 @@ Use **conventional** if:
 
 Pick **climb** or **conventional** in the operation's **Direction** field. The app then
 runs the tool the right way round for you: round a part's outline, inside a hole, or
-across a pocket.
+round a pocket's walls.
+
+Straight rows are the exception. A pocket's **Raster** or **Auto** fill zigzags, so every other
+row is cut the other way. If you can see or hear the difference, set **Rows** to **Climb** (or
+**Conventional**) as well, or use **Contour**.

@@ -25,7 +25,7 @@ import { generatePocket, islandsWithin, landShortOfRidges, resolvePocketRegions 
 import { compoundFinishRings, emitLinkedContourRings, splitAtToolWaist, type PocketStrategy } from './shared'
 import { buildPocketClearance } from './clearance'
 import type { MotionSegment } from '../../store/toolpathStore'
-import type { CuttingDirection, Tool } from '../../store/toolStore'
+import type { CuttingDirection, PassDirection, Tool } from '../../store/toolStore'
 
 export interface PocketFinishParams {
   depthMM: number
@@ -44,6 +44,8 @@ export interface PocketFinishParams {
   stepDownMM: number
   stepoverPercent: number
   direction: CuttingDirection
+  /** The rows of a rastered floor, as a pocket's own. */
+  fillDirection?: PassDirection
   rampIn?: boolean
   /** Go round the walls twice: the second lap takes off what the tool's deflection left. */
   springPass?: boolean
@@ -98,7 +100,7 @@ export function generatePocketFinish(
   const wantCCW = params.direction === 'climb'
   const rampDist = params.rampIn ? 2 * tool.diameterMM : undefined
   const common = {
-    stepoverPercent: params.stepoverPercent, direction: params.direction, islandDs: [], angle: 0,
+    stepoverPercent: params.stepoverPercent, direction: params.direction, fillDirection: params.fillDirection, islandDs: [], angle: 0,
     startNear: params.startNear, rampIn: params.rampIn, safeHeightMM: params.safeHeightMM,
   }
 

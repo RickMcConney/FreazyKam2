@@ -258,7 +258,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
         wallStockMM: finishing.wallStockMM, floorStockMM: finishing.floorStockMM, floor: finishing.floor, walls: finishing.walls,
         strategy: finishing.strategy,
         stepDownMM: stepDown(tool, finishing.stepDownMM, op.depthMM, pocketEngagementFraction(finishing.strategy, finishing.stepoverPercent), finishing.stepDownManual),
-        stepoverPercent: finishing.stepoverPercent, direction: forSpindle(op.direction, spindleReversed),
+        stepoverPercent: finishing.stepoverPercent, direction: forSpindle(op.direction, spindleReversed), fillDirection: forSpindle(finishing.fillDirection, spindleReversed),
         rampIn: op.rampIn, springPass: finishing.springPass, startZMM, safeHeightMM, relief,
       })
       setSegments(opId, result.segments, builtWith)
@@ -269,7 +269,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
         // Short of the floor by what the finishing half takes off it.
         depthMM: op.depthMM - (finishing && pocketFinishesFloor(finishing) ? Math.min(finishing.floorStockMM, op.depthMM) : 0),
         stepDownMM: stepDown(tool, op.stepDownMM, op.depthMM, pocketEngagementFraction(op.strategy, op.stepoverPercent), op.stepDownManual),
-        stepoverPercent: op.stepoverPercent, direction: forSpindle(op.direction, spindleReversed),
+        stepoverPercent: op.stepoverPercent, direction: forSpindle(op.direction, spindleReversed), fillDirection: forSpindle(op.fillDirection, spindleReversed),
         islandDs, angle: op.passAngleDeg, autoAngle: op.autoAngle, startNear: op.entryHint, rampIn: op.rampIn,
         finishAllowanceMM: finishing ? (op.allowanceMM ?? 0) + pocketWallStockMM(finishing) : op.allowanceMM,
         startZMM,
@@ -339,7 +339,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       depthMM: op.depthMM, stepDownMM: stepDown(tool, op.stepDownMM, op.depthMM, undefined, op.stepDownManual),
       stepoverPercent: op.stepoverPercent, passAngleDeg: op.passAngleDeg,
       // In M3 terms, as every cut with a hand; mixed zigzags whichever way the spindle turns.
-      direction: op.direction === 'climb' || op.direction === 'conventional' ? forSpindle(op.direction, spindleReversed) : op.direction,
+      direction: forSpindle(op.direction, spindleReversed),
       safeHeightMM,
     }), builtWith)
 

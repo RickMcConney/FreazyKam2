@@ -12,7 +12,7 @@
 // (`spindleIsReversed`). Changing it changes the toolpaths of every operation with a hand,
 // so App regenerates those (`opsWithSpindleHand`).
 
-import type { CuttingDirection } from '../store/toolStore'
+import type { PassDirection } from '../store/toolStore'
 import type { AnyOperation } from '../store/toolpathStore'
 import { spindleIsReversed, type PostProcessorProfile } from '../store/postProcessorStore'
 
@@ -22,10 +22,11 @@ export function activeSpindleReversed(s: { profiles: PostProcessorProfile[]; act
   return !!p && spindleIsReversed(p.spindleOnTemplate)
 }
 
-/** An operation's direction in the M3 terms the generators read it in. */
-export function forSpindle(dir: CuttingDirection, reversed: boolean): CuttingDirection {
-  if (!reversed) return dir
-  return dir === 'climb' ? 'conventional' : 'climb'
+/** An operation's direction in the M3 terms the generators read it in. Mixed (or unset) has no
+ *  hand to turn. */
+export function forSpindle<D extends PassDirection | undefined>(dir: D, reversed: boolean): D {
+  if (!reversed || dir === undefined || dir === 'mixed') return dir
+  return (dir === 'climb' ? 'conventional' : 'climb') as D
 }
 
 /** The operations whose toolpath turns the other way when the spindle does: every profile,

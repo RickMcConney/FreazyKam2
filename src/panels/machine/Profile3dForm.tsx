@@ -1,6 +1,6 @@
 // ─── 3D Profile form ──────────────────────────────────────────────────────────
 import type { SingleGenerate } from './batchGenerate'
-import { FormShell, StepDownField, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, StockDepthInput, FormError, useSingleGenerate, ToggleRow, CheckRow, ToolSection, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField, OpSummary } from './shared'
+import { FormShell, StepDownField, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, StockDepthInput, FormError, useSingleGenerate, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, CheckRow, ToolSection, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField, OpSummary } from './shared'
 import { ToolPicker } from './ToolPicker'
 import InfoPopover from '../../components/InfoPopover'
 import { useState, useEffect, useMemo } from 'react'
@@ -10,7 +10,7 @@ import { ICON } from '../../theme'
 import { AlertCircle, Spline } from 'lucide-react'
 import { createModelOutline } from '../../tools/pathToolActions'
 import { useUIStore } from '../../store/uiStore'
-import { useToolStore, type PassDirection } from '../../store/toolStore'
+import { useToolStore } from '../../store/toolStore'
 import { type Profile3dOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
 import { usePathsStore } from '../../store/pathsStore'
@@ -26,11 +26,6 @@ import { loadImageLuminance } from '../../io/imageLuminance'
 import { PROFILE3D_FINISH_TOOL_TYPES, PROFILE3D_ROUGH_TOOL_TYPES, profile3dFormDefaults, profile3dOpFields, profile3dSettingsOf, DEFAULT_SKIP_FLAT_TOL_MM, type Profile3dSettings } from './opDefaults'
 
 type Profile3dFormState = Profile3dSettings
-
-// Mixed is the zigzag every 3D Profile was cut with before the setting existed.
-const PASS_DIRECTIONS: readonly PassDirection[] = ['mixed', 'climb', 'conventional']
-
-const DIRECTION_LABEL: Record<PassDirection, string> = { mixed: 'Mixed', climb: 'Climb', conventional: 'Conventional' }
 
 const BOUNDARY_HELP = `How far out the cut goes. Draw a closed shape around the model to clear to it.
 
@@ -179,7 +174,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
   const fresh = profile3dFormDefaults(selectedTool, thicknessMM, form.pathId) as Profile3dFormState
   const toDefault = defaultsFor<Profile3dFormState>(form, fresh, up)
   const directionValue = (k: 'roughingDirection' | 'finishDirection'): SectionValue => ({
-    label: 'Direction', value: DIRECTION_LABEL[form[k]], changed: toDefault(k, (v) => DIRECTION_LABEL[v]), wide: form[k] === 'conventional',
+    label: 'Direction', value: PASS_DIRECTION_LABEL[form[k]], changed: toDefault(k, (v) => PASS_DIRECTION_LABEL[v]), wide: form[k] === 'conventional',
   })
   const autoRoughStepMM = autoFeedEnabled && roughingTool ? effectiveStepDownMM(roughingTool, form.roughingStepDownMM, depthCutMM) : null
 

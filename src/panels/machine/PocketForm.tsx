@@ -2,10 +2,10 @@
 import { generateReason, type FormGenerateArgs } from './batchGenerate'
 import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
 import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
-import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, useForceKeyHeld, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField, OpSummary } from './shared'
+import { FormShell, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, useForceKeyHeld, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField, OpSummary } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { useState } from 'react'
-import { useToolStore, type CuttingDirection, type Tool } from '../../store/toolStore'
+import { useToolStore, type CuttingDirection, type PassDirection, type Tool } from '../../store/toolStore'
 import { useToolpathStore, batchOf, pocketPartner, type PocketOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
 import { useUIStore } from '../../store/uiStore'
@@ -48,6 +48,8 @@ interface PocketFormState {
   passAngleDeg: number
   autoAngle: boolean
   direction: CuttingDirection
+  /** The hand of a raster's rows; `direction` is the walls' and the rings'. */
+  fillDirection: PassDirection
   rampIn: boolean
   allowanceMM: number
   /** CORNER RELIEF — stored on the op as `cornerRelief` (absent = none) and `reliefShortPct`. */
@@ -60,6 +62,8 @@ interface PocketFormState {
   finishStepoverPercent: number
   /** The pattern on the floor, when it is finished too; corners are always cut in rings. */
   finishStrategy: PocketStrategy
+  /** The hand of that pattern's straight rows. */
+  finishFillDirection: PassDirection
   finishFloor: boolean
   /** Off: the floor only — the clearing tool cuts the walls to size. */
   finishWalls: boolean
@@ -104,7 +108,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
     stepoverPercent: editOp.stepoverPercent, passAngleDeg: editOp.passAngleDeg,
     autoAngle: editOp.autoAngle ?? true,
-    direction: editOp.direction, rampIn: editOp.rampIn ?? false,
+    direction: editOp.direction, fillDirection: editOp.fillDirection ?? 'mixed', rampIn: editOp.rampIn ?? false,
     allowanceMM: editOp.allowanceMM ?? 0,
     cornerRelief: (editOp.cornerRelief ?? 'none') as ReliefChoice,
     reliefShortPct: editOp.reliefShortPct ?? DEFAULT_RELIEF_SHORT_PCT,
@@ -113,6 +117,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     finishStepDownManual: editOp.finishing?.stepDownManual ?? false,
     finishStepoverPercent: editOp.finishing?.stepoverPercent ?? DEFAULT_POCKET_FINISH_STEPOVER,
     finishStrategy: (currentPocketStrategy(editOp.finishing?.strategy ?? 'hybrid') as PocketStrategy),
+    finishFillDirection: editOp.finishing?.fillDirection ?? 'mixed',
     finishFloor: (editOp.finishing?.floor || editOp.finishing?.walls === false) ?? false,
     finishWalls: editOp.finishing?.walls ?? true,
     wallStockMM: editOp.finishing?.wallStockMM ?? DEFAULT_FINISH_PASS_MM,
@@ -236,16 +241,17 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
   function generateArgs(): FormGenerateArgs | null {
     if (groups.length === 0 || !selectedTool) return null
     const tool = selectedTool
-    const { toolId, strategy, depthMM, depthPercent, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom } = form
+    const { toolId, strategy, depthMM, depthPercent, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, fillDirection, rampIn, allowanceMM, invert, startFrom } = form
     const finisher = finishTool
     const companion = (op: PocketOperation | undefined) => op ? pocketPartner(op, useToolpathStore.getState().operations) : undefined
     const fieldsOf = (boundary: { id: string }, islands: { id: string }[]) => ({ pathId: boundary.id, islandIds: islands.map((p) => p.id) })
     return {
-      settings: { toolId, strategy, depthMM, depthPercent, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, rampIn, allowanceMM, invert, startFrom,
+      settings: { toolId, strategy, depthMM, depthPercent, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, fillDirection, rampIn, allowanceMM, invert, startFrom,
         cornerRelief: form.cornerRelief, reliefShortPct: form.reliefShortPct,
         finishing: finisher ? {
           toolId: finisher.id, clearToolId: toolId, wallStockMM: form.wallStockMM,
           floor: form.finishFloor || !form.finishWalls, floorStockMM: form.floorStockMM, strategy: form.finishStrategy,
+          fillDirection: form.finishFillDirection,
           ...(form.finishWalls ? {} : { walls: false }),
           stepDownMM: form.finishStepDownMM, stepDownManual: form.finishStepDownManual,
           stepoverPercent: form.finishStepoverPercent, springPass: form.springPass,
@@ -345,7 +351,21 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
   const reachesCorners = !!finishTool && !!selectedTool && finishTool.diameterMM < selectedTool.diameterMM
   const autoStepMM = useAutoStepDownMM(selectedTool, form.stepDownMM, form.depthMM, pocketEngagementFraction(form.strategy, form.stepoverPercent))
   const strategyName = (s: PocketStrategy) => capital(STRATEGY_LABELS[s] ?? s)
-  const hasAngle = form.strategy === 'raster' || form.strategy === 'hybrid'
+  const cutsRows = (s: PocketStrategy) => s === 'raster' || s === 'hybrid'
+  const hasAngle = cutsRows(form.strategy)
+  const finishHasRows = floorOn && cutsRows(form.finishStrategy)
+  const rowsValue = (k: 'fillDirection' | 'finishFillDirection') =>
+    ({ label: 'Rows', value: capital(form[k]), changed: toDefault(k, capital), wide: form[k] === 'conventional' })
+  const rowsField = (k: 'fillDirection' | 'finishFillDirection') => (
+    <div>
+      <ToggleRow label="Rows" options={PASS_DIRECTIONS} value={form[k]} labels={PASS_DIRECTION_LABEL} onChange={(v) => up(k, v)} />
+      <p className={`${noteCls} mt-0.5`}>
+        {form[k] === 'mixed'
+          ? 'The straight rows zigzag, so half of them cut the other way. Direction sets the walls.'
+          : 'Every straight row is cut the same way: the tool goes back over each one to start the next, which takes longer.'}
+      </p>
+    </div>
+  )
 
   return (
     <FormShell title={editOp ? `Edit Pocket${groups.length > 1 ? ` — ${groups.length} paths` : ''}` : 'New Pocket'} onClose={onClose}>
@@ -379,6 +399,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
           { label: 'Allowance', value: fmtLen(form.allowanceMM, units, 2), changed: toDefault('allowanceMM', (v) => fmtLen(v, units, 2)) },
           ...(adaptiveStrategy ? [] : [{ label: 'Ramp In', value: onOff(form.rampIn), changed: toDefault('rampIn', onOff) }]),
           directionValue(form.direction, toDefault('direction', capital)),
+          ...(hasAngle ? [rowsValue('fillDirection')] : []),
         ]}>
         {/* 'hybrid' is shown as "Auto" — it picks per area: raster the open ground, contour
             around islands, adaptive on the junctions between them. Listed first as the one to
@@ -419,6 +440,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
           </div>
         )}
         <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
+        {hasAngle && rowsField('fillDirection')}
         <div>
           <label htmlFor="pocket-stock-allowance" className="block text-section uppercase text-tertiary mb-1">Stock Allowance</label>
           <LengthInput id="pocket-stock-allowance" valueMM={form.allowanceMM} minMM={-5} maxMM={5} stepMM={0.05}
@@ -451,6 +473,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
           stepDownValue({ valueMM: form.finishStepDownMM, manual: form.finishStepDownManual, autoMM: finishStepMM, freshMM: seedStepDownMM(finishTool), units, onManual: (v) => up('finishStepDownManual', v), onStep: (v) => up('finishStepDownMM', v) }),
           ...(form.finishWalls ? [{ label: 'Spring Pass', value: onOff(form.springPass), changed: toDefault('springPass', onOff) }] : []),
           ...(floorOn ? [{ label: 'Strategy', value: strategyName(form.finishStrategy), changed: toDefault('finishStrategy', strategyName) }] : []),
+          ...(finishHasRows ? [rowsValue('finishFillDirection')] : []),
         ]}>
         <p className={noteCls}>
           {!form.finishWalls
@@ -494,6 +517,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
               </div>
               <ToggleRow wrap label="Floor Strategy" options={['hybrid', 'raster', 'contour', 'morph'] as PocketStrategy[]}
                 value={form.finishStrategy} onChange={(v) => up('finishStrategy', v)} labels={STRATEGY_LABELS} />
+              {finishHasRows && rowsField('finishFillDirection')}
             </div>
           )}
         </div>

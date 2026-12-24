@@ -239,6 +239,12 @@ picks the direction that gives the fewest, longest passes — fewer turns, less 
 it to pin an angle, which is what you want when the grain, or a wall you care about,
 says so.
 
+**Rows** sets which way the raster passes are cut. **Direction** sets the walls and every
+ring, but straight rows **zigzag** (*Mixed*), so half of them are conventional even in a climb
+pocket. In hardwood you can see and hear it. **Climb** or **Conventional** cuts every row the
+same way: the bit rides back over the row it has just cut and steps across to the next, so it
+takes longer but hardly lifts more.
+
 ### Rest clearing
 
 Every pocket gets a **rest-clearing pass**. Whatever a strategy's passes couldn't reach

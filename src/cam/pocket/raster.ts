@@ -253,6 +253,110 @@ function walkAlongEdge(rings: WalkRing[], a: Pt2, b: Pt2, obstacles: TravelSafet
 // Most cells a raster level's SweptArea may use (one byte each).
 const SWEPT_MAX_CELLS = 4_000_000
 
+/**
+ * ONE HAND (issue #54): every row cut the same way, for a fill set to Climb or Conventional.
+ *
+ * generateScanlines steps toward +ry, so the uncut stock is on the LEFT of a row run p1 → p2:
+ * conventional. Climb (M3) keeps it on the right, so climb runs p2 → p1. That holds only while
+ * the ground a row overlaps on the row BEFORE it is already cut and the row after it is not,
+ * so a row waits for every row it overlaps below it. It need not wait for the others: beside an
+ * island the rows on one side go on to the top before the other side is begun, and the row
+ * over the island, which overlaps both, comes after both. Strictly row by row, the tool crossed
+ * the island and lifted at every row.
+ *
+ * Between rows the tool rides back over the row it has just cut — cleared ground by
+ * construction, its own groove — to the point nearest the next row's start, and steps across
+ * from there. So an open pocket needs no more lifts than the zigzag. Where the step is long or
+ * not safe it lifts.
+ */
+function buildOneHandPath(
+  scanlines: Scanline[],
+  climb: boolean,
+  travelObstacles: TravelSafetyObstacles,
+  zDepth: number,
+  segs: MotionSegment[],
+  incomingPos: Pt2 | null,
+  rampDistMM: number | undefined,
+  prevZ: number,
+  safeZ: number,
+  toolDiameterMM: number,
+): Pt2 | null {
+  if (scanlines.length === 0) return incomingPos
+  const { p1, p2 } = scanlines.reduce((a, b) =>
+    (Math.hypot(b.p2[0] - b.p1[0], b.p2[1] - b.p1[1]) > Math.hypot(a.p2[0] - a.p1[0], a.p2[1] - a.p1[1]) ? b : a))
+  const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1
+  const ux = (p2[0] - p1[0]) / len, uy = (p2[1] - p1[1]) / len
+  /** Where a point stands along the rows. */
+  const along = (p: Pt2) => p[0] * ux + p[1] * uy
+  const span = scanlines.map((s) => [along(s.p1), along(s.p2)] as const)
+
+  const byRow = new Map<number, number[]>()
+  scanlines.forEach((s, i) => { const r = byRow.get(s.row); if (r) r.push(i); else byRow.set(s.row, [i]) })
+  const above: number[][] = scanlines.map((s, i) =>
+    (byRow.get(s.row + 1) ?? []).filter((k) => span[k][0] < span[i][1] && span[k][1] > span[i][0]))
+  const waitsFor = new Array<number>(scanlines.length).fill(0)
+  for (const list of above) for (const k of list) waitsFor[k]++
+  const ready = new Set<number>()
+  waitsFor.forEach((n, i) => { if (n === 0) ready.add(i) })
+
+  const startOf = (i: number) => (climb ? scanlines[i].p2 : scanlines[i].p1)
+  const endOf = (i: number) => (climb ? scanlines[i].p1 : scanlines[i].p2)
+  let current = incomingPos
+  let last = -1
+  while (ready.size > 0) {
+    // On to the row above, by way of the groove just cut…
+    let next = -1, from: Pt2 | null = null, hop = Infinity
+    if (last >= 0) for (const i of above[last]) {
+      if (!ready.has(i)) continue
+      const start = startOf(i), [lo, hi] = span[last]
+      const t = Math.max(lo, Math.min(hi, along(start))) - lo
+      const o = scanlines[last].p1
+      const at: Pt2 = [o[0] + ux * t, o[1] + uy * t]
+      const d = Math.hypot(start[0] - at[0], start[1] - at[1])
+      if (d < hop && d <= 2 * toolDiameterMM && isTravelSafe(at, start, travelObstacles)) { next = i; from = at; hop = d }
+    }
+    // …or up and over to the nearest row that may be cut.
+    if (next < 0) {
+      let best = Infinity
+      for (const i of ready) {
+        const s = startOf(i)
+        const d = current ? Math.hypot(s[0] - current[0], s[1] - current[1]) : i
+        if (d < best) { best = d; next = i }
+      }
+    }
+    const start = startOf(next), end = endOf(next)
+    if (from && current) {
+      if (Math.hypot(from[0] - current[0], from[1] - current[1]) > 1e-6) emitCutTransition(segs, current, from, zDepth, toolDiameterMM, safeZ)
+      segs.push({ x: start[0], y: start[1], z: zDepth, rapid: false })
+    } else {
+      if (current) segs.push({ x: current[0], y: current[1], z: safeZ, rapid: true })
+      emitRowEntry(segs, start, end, zDepth, prevZ, safeZ, rampDistMM)
+    }
+    segs.push({ x: end[0], y: end[1], z: zDepth, rapid: false })
+    ready.delete(next)
+    for (const k of above[next]) if (--waitsFor[k] === 0) ready.add(k)
+    last = next
+    current = end
+  }
+  return current
+}
+
+/** Down onto a row's start from safe height, on the ramp or straight. */
+function emitRowEntry(segs: MotionSegment[], start: Pt2, end: Pt2, zDepth: number, prevZ: number, safeZ: number, rampDistMM: number | undefined) {
+  if (rampDistMM !== undefined) {
+    // Position rampDist forward along the scanline, then ramp backwards to start.
+    // When the tool reaches start it is at full depth; the forward cut to end
+    // then re-cuts the ramp section, leaving a clean floor.
+    const { touchdown, sampleAt } = rampLeadIn([start, end], true, rampDistMM)
+    segs.push({ x: touchdown[0], y: touchdown[1], z: safeZ, rapid: true })
+    segs.push({ x: touchdown[0], y: touchdown[1], z: prevZ, rapid: true })
+    emitRampDescent(segs, sampleAt, prevZ, zDepth, 12)
+  } else {
+    segs.push({ x: start[0], y: start[1], z: safeZ, rapid: true })
+    segs.push({ x: start[0], y: start[1], z: zDepth, rapid: false })
+  }
+}
+
 function buildRasterPath(
   scanlines: Scanline[],
   travelObstacles: TravelSafetyObstacles,
@@ -361,19 +465,8 @@ function buildRasterPath(
     const end: Pt2   = bestReversed ? seg.p1 : seg.p2
     if (bestNeedsLift) {
       if (current !== null) segs.push({ x: current[0], y: current[1], z: safeZ, rapid: true })
-      if (rampDistMM !== undefined) {
-        // Position rampDist forward along the scanline, then ramp backwards to start.
-        // When the tool reaches start it is at full depth; the forward cut to end
-        // then re-cuts the ramp section, leaving a clean floor.
-        const { touchdown, sampleAt } = rampLeadIn([start, end], true, rampDistMM)
-        segs.push({ x: touchdown[0], y: touchdown[1], z: safeZ, rapid: true })
-        segs.push({ x: touchdown[0], y: touchdown[1], z: prevZ, rapid: true })
-        emitRampDescent(segs, sampleAt, prevZ, zDepth, 12)
-        // Tool is now at (start, zDepth); fall through to cut forward to end
-      } else {
-        segs.push({ x: start[0], y: start[1], z: safeZ, rapid: true })
-        segs.push({ x: start[0], y: start[1], z: zDepth, rapid: false })
-      }
+      emitRowEntry(segs, start, end, zDepth, prevZ, safeZ, rampDistMM)
+      // Tool is now at (start, zDepth); fall through to cut forward to end
     } else if (bestWalk) {
       for (let k = 1; k < bestWalk.length; k++) {
         emitCutTransition(segs, bestWalk[k - 1], bestWalk[k], zDepth, toolDiameterMM, safeZ, cleared)
@@ -536,7 +629,10 @@ export const planRasterPocket: PocketPlanner = (boundary, islands, tool, params)
     finishRings,
     travelObstacles,
     emitCuts: (z: number, prevZ: number, incomingPos: Pt2 | null, segs: MotionSegment[]) =>
-      buildRasterPath(clippedScanlines, rasterTravel, z, segs, incomingPos, rampDist,
-        prevZ, safeZ, tool.diameterMM, params.startNear, finishRings),
+      params.fillDirection === 'climb' || params.fillDirection === 'conventional'
+        ? buildOneHandPath(clippedScanlines, params.fillDirection === 'climb', rasterTravel, z, segs, incomingPos, rampDist,
+          prevZ, safeZ, tool.diameterMM)
+        : buildRasterPath(clippedScanlines, rasterTravel, z, segs, incomingPos, rampDist,
+          prevZ, safeZ, tool.diameterMM, params.startNear, finishRings),
   }
 }

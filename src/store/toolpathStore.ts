@@ -151,6 +151,8 @@ export interface PocketFinishing {
   floorStockMM: number
   /** The pattern on the floor; corners are always cut in rings. */
   strategy: 'raster' | 'contour' | 'morph' | 'adaptive' | 'hybrid'
+  /** The hand of the floor's rows where it is rastered. Unset: 'mixed'. */
+  fillDirection?: PassDirection
   stepDownMM: number
   stepDownManual?: boolean
   stepoverPercent: number
@@ -171,6 +173,10 @@ export interface PocketOperation extends BaseOperation {
   stepoverPercent: number
   passAngleDeg: number
   direction: CuttingDirection
+  /** The hand of the clearing's raster rows (the finishing floor's: `finishing.fillDirection`);
+   *  `direction` is the walls' and the rings', on both halves. Unset: 'mixed', the zigzag —
+   *  every pocket saved before the option. */
+  fillDirection?: PassDirection
   strategy: 'raster' | 'contour' | 'morph' | 'adaptive' | 'hybrid'
   /** Auto pass angle (hybrid only); false pins it to passAngleDeg. */
   autoAngle?: boolean

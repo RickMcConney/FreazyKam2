@@ -13,6 +13,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - Adding a finishing tool to pockets made one at a time no longer cuts one of them twice as deep.
 - An inlay's finishing tool can be added or taken away when editing it, and its wall cut comes and goes with it.
 - Ticking or unticking **Optimize Path** and generating again replaces the earlier profiles instead of cutting the parts twice.
+- Pocket: **Rows** cuts every straight row of a Raster or Auto fill the same way, **Climb** or **Conventional**. **Mixed**, the zigzag, is still the default.
 - A new Drill starts at **Auto**, not at the last drilling's start height.
 - In Simulate, a click on a part selects it and nothing can be moved. The arrow keys only step through the program.
 - **Space** + drag pans in Design after a visit to Simulate too, and leaving Simulate pauses the playback.
