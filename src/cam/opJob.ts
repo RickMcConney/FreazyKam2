@@ -129,7 +129,7 @@ export interface GenerateResult {
  *
  * Throws on failure, cancellation included — the caller decides how to report it and
  * whether an operation it just created should be discarded. Resolves with no notes and
- * writes nothing when the operation or its tool no longer exists.
+ * writes nothing when the operation no longer exists.
  */
 export async function generateOperation(opId: string, overrides: GenerateOverrides = {}): Promise<GenerateResult> {
   const { operations, updateOperation, setSegments: writeSegments } = useToolpathStore.getState()
@@ -150,7 +150,8 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
   if (!found) return { notes }
   const stored = withPending(found)
   const tool = tools.find((t) => t.id === stored.toolId)
-  if (!tool) return { notes }
+  // A form has already marked it generating: said, or it would go on saying so for ever.
+  if (!tool) throw new Error('Its tool is no longer in the Tool Library. Pick another one.')
 
   // Re-resolved rather than stored: the whole point of holding a reference is that a
   // regenerate picks up a changed pocket depth (or a reorder) instead of replaying a

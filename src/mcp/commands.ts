@@ -844,8 +844,9 @@ const toolpathCommands: Record<string, Command> = {
       await kind.update(op, s, planContext())
       await waitForGeneration(GENERATION_WAIT_MS)
       const ops = useToolpathStore.getState().operations
-      const linked = (op as { linkedOpId?: string }).linkedOpId
-      return { updated: ops.filter((o) => o.id === op.id || o.id === linked).map((o) => toolpathSummary(o, useToolStore.getState().tools)) }
+      // Its other half as it is now too: a finishing tool added or taken away makes or drops one.
+      const ids = new Set([op, ops.find((o) => o.id === op.id)].flatMap((o) => o ? [o.id, (o as { linkedOpId?: string }).linkedOpId] : []))
+      return { updated: ops.filter((o) => ids.has(o.id)).map((o) => toolpathSummary(o, useToolStore.getState().tools)) }
     }
     const patch: Record<string, unknown> = { ...s }
     if (s.toolId !== undefined) {

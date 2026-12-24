@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { remapOpsForSplit } from './toolpathStore'
+import { remapOpsForSplit, referencedPathIds, refsPathId } from './toolpathStore'
 import type { AnyOperation } from './toolpathStore'
 
 const base = {
@@ -52,5 +52,42 @@ describe('remapOpsForSplit', () => {
     const after = profile({ id: 'c', pathId: 'another' })
     const { ops } = remapOpsForSplit([before, profile({ id: 'b' }), after], 'gear', SUBS)
     expect(ops.map((o) => o.id)).toEqual(['a', 'c'])
+  })
+
+  const inlay = (over: Record<string, unknown> = {}) => ({ ...base, type: 'inlay', role: 'male', phase: 'endmill', pathId: 'plug',
+    islandIds: ['i0', 'i1'], islandPlugIds: [['p0'], ['p1']], ...over }) as unknown as AnyOperation
+  const split = (op: AnyOperation, id: string) => remapOpsForSplit([op], id, ['s1', 's2']).ops[0] as unknown as Record<string, unknown> | undefined
+
+  it('keeps the plugs of an inlay beside their own islands when one island is split', () => {
+    expect(split(inlay(), 'i0')).toMatchObject({ islandIds: ['s1', 's2', 'i1'], islandPlugIds: [['p0'], ['p0'], ['p1']] })
+  })
+
+  it('follows a split PLUG, which nothing else about the operation names', () => {
+    expect(split(inlay(), 'p1')).toMatchObject({ islandIds: ['i0', 'i1'], islandPlugIds: [['p0'], ['s1', 's2']] })
+    expect(split(inlay({ fieldId: 'f', fieldPlugIds: ['q'] }), 'q')).toMatchObject({ fieldId: 'f', fieldPlugIds: ['s1', 's2'] })
+  })
+
+  it('drops an inlay whose field is split, as one split itself, rather than leave it pointing at nothing', () => {
+    expect(split(inlay({ fieldId: 'f' }), 'f')).toBeUndefined()
+    expect(split(inlay(), 'plug')).toBeUndefined()
+  })
+
+  it('takes a split cut-out off the inlay and asks for it again, as deleting one does', () => {
+    expect(split(inlay({ bandId: 'band' }), 'band')).toMatchObject({ bandId: undefined, status: 'needs-update' })
+  })
+
+  it('leaves an inlay that names none of it as the same object', () => {
+    const op = inlay()
+    expect(remapOpsForSplit([op], 'elsewhere', SUBS)).toEqual({ ops: [op], changed: false })
+  })
+})
+
+describe('referencedPathIds', () => {
+  it('counts what only limits a cut: a drawn boundary in use, an inlay\'s cut-out', () => {
+    const relief = (boundary: string) => ({ ...base, type: 'profile3d', pathId: 'model', boundary, boundaryPathId: 'ring' }) as unknown as AnyOperation
+    expect(referencedPathIds(relief('path'))).toEqual(['model', 'ring'])
+    expect(referencedPathIds(relief('stock'))).toEqual(['model'])
+    expect(refsPathId(relief('path'), 'ring')).toBe(true)
+    expect(refsPathId({ ...base, type: 'inlay', pathId: 'plug', islandIds: [], bandId: 'band' } as unknown as AnyOperation, 'band')).toBe(true)
   })
 })

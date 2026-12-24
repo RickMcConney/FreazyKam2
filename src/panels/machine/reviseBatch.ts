@@ -99,3 +99,30 @@ export function reviseGroupBatch<M extends PathGroup>(
       .filter((p) => !inGroups.has(p.id) && !seen.has(p.id) && (seen.add(p.id), true)),
   }
 }
+
+// ─── A sheet cut as one operation, and its parts cut one by one ────────────────
+/**
+ * What a NEW Profile form has already cut of the paths selected now, when it is about to cut them
+ * the other way: per part, or as one Optimize Path sheet (one operation, `parts` its paths).
+ * Left alone, ticking Optimize Path after a Generate added the sheet to the parts already there,
+ * and every outline was cut twice.
+ *
+ * `replace`: covered whole by the new cut, so it goes. `trim`: a sheet that also has parts not
+ * selected now, which are still wanted: it keeps those (`left`) and loses the rest.
+ */
+export function supersededProfiles(
+  made: { key: string; opId: string; sheet: boolean; parts: string[] }[],
+  selected: ReadonlySet<string>,
+  /** The sheet about to be cut, by the key its operation is remembered by; null: part by part. */
+  sheetKey: string | null,
+): { replace: { key: string; opId: string }[]; trim: { opId: string; left: string[] }[] } {
+  const replace: { key: string; opId: string }[] = [], trim: { opId: string; left: string[] }[] = []
+  for (const { key, opId, sheet, parts } of made) {
+    // The same cut again is an update, not a replacement; so is a part, cut as a part.
+    if (sheet ? key === sheetKey : sheetKey === null) continue
+    const left = parts.filter((id) => !selected.has(id))
+    if (left.length === 0) replace.push({ key, opId })
+    else if (left.length < parts.length) trim.push({ opId, left })
+  }
+  return { replace, trim }
+}

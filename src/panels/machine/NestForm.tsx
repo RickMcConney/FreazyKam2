@@ -10,7 +10,7 @@ import { usePathsStore, useSelectedPaths } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { useUIStore } from '../../store/uiStore'
 import { groupPathsForNesting } from '../../tools/nestOp'
-import { useToolpathStore, pathIdsOf } from '../../store/toolpathStore'
+import { useToolpathStore, referencedPathIds } from '../../store/toolpathStore'
 import { NumericInput } from '../../components/NumericInput'
 import { cancelWork, isWorkCancelled } from '../../workers/workerClient'
 import { runNest, NEST_JOB, NEST_DEFAULTS, ROT_LABEL, rotOptionOf, FINE_ROTATION_MAX_PARTS, type NestFormState, type NestReport, type RotOption } from '../../tools/nestRun'
@@ -109,7 +109,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
     if (!canFill) return []
     const part = new Set(groups[0].ids)
     return operations.filter((op) => {
-      const ids = pathIdsOf(op)
+      const ids = referencedPathIds(op)
       return ids.length > 0 && ids.every((id) => part.has(id))
     })
   }, [canFill, groups, operations])

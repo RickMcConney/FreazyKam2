@@ -67,6 +67,13 @@ describe('copyOperationsForParts', () => {
     expect(r.operations.filter((op) => op.type === 'profile')).toHaveLength(2)
   })
 
+  it('leaves alone a 3D Profile kept inside a boundary that is not the part\'s, and takes one that is', () => {
+    const relief = { ...base, id: 'r', type: 'profile3d', pathId: 'model', boundary: 'path', boundaryPathId: 'ring' } as unknown as AnyOperation
+    expect(copyOperationsForParts([relief], ['model'], [copyOf(['model'], 1)], newId).created).toEqual([])
+    const [, copy] = copyOperationsForParts([relief], ['model', 'ring'], [copyOf(['model', 'ring'], 1)], newId).operations
+    expect(copy).toMatchObject({ pathId: 'model-c1', boundaryPathId: 'ring-c1' })
+  })
+
   it('points a start-from-op reference at the same copy\'s operation, not the original\'s', () => {
     const ops = [pocket('p', 'plate'), profile('o', 'plate', { startFrom: { mode: 'op', opId: 'p' } })]
     const r = copyOperationsForParts(ops, ['plate'], [copyOf(['plate'], 1)], newId)

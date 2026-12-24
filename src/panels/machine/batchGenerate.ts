@@ -203,10 +203,16 @@ export async function runBatchGenerate(a: BatchGenerateArgs): Promise<void> {
       // it is still one decision, and the Objects strip draws one chip per batch — a
       // second addOperations here gave the same five profiles two chips, "×2" and "×3".
       const anchor = existing.find((id) => id !== undefined)
-      const newIds = replace.length > 0
-        ? store().replaceGeneratedOperations({ anchorId: replace[0].opId, deleteIds: replace.map((r) => r.opId), add: payloads })
-        : anchor && payloads.length > 0
-          ? store().reviseBatchPaths({ anchorId: anchor, deleteIds: [], add: payloads })
+      // Ones made by separate clicks become ONE batch with it. The two halves of a pocket or a
+      // V-carve find each other by their batch: left in its own, the second pocket's clearing half
+      // took its new finishing half for a cut before it, started on that one's floor and went
+      // twice as deep.
+      const deleteIds = replace.map((r) => r.opId)
+      const memberIds = existing.filter((id) => id !== undefined)
+      const newIds = anchor && (payloads.length > 0 || replace.length > 0)
+        ? store().reviseBatchPaths({ anchorId: anchor, deleteIds, add: payloads, memberIds })
+        : replace.length > 0
+          ? store().replaceGeneratedOperations({ anchorId: replace[0].opId, deleteIds, add: payloads })
           : store().addOperations(payloads)
       if (replace.length > 0) a.session.forget(replace.map((r) => r.key))
       let next = 0

@@ -90,9 +90,10 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
   const session = useSessionOps()
 
   // Session key includes role and pair/solo structure: a female and male op for the same
-  // shape is a legit paired workflow, and toggling "None — roughing only" changes the op
-  // count, so those combinations create fresh ops instead of updating the counterpart.
-  const keyPrefix = `${form.role}:${finishIsNone ? 'solo' : 'pair'}:`
+  // shape is a legit paired workflow, so each role keeps its own. Toggling "None — roughing
+  // only" changes the op count, so it makes fresh ops — in place of the other kind's.
+  const prefixOf = (solo: boolean) => `${form.role}:${solo ? 'solo' : 'pair'}:`
+  const keyPrefix = prefixOf(finishIsNone), otherPrefix = prefixOf(!finishIsNone)
   const groupKey = (boundaryId: string) => `${keyPrefix}${boundaryId}`
   // Ops this form session made, for the SAME role and pairing, from paths still selected.
   // The role has to match: generating a female and then a male for one shape is the normal
@@ -103,7 +104,12 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
   // Boundaries this session already covers that the current grouping no longer has —
   // inverting turns every boundary into an island and vice versa, so the whole set is
   // replaced rather than left behind as a second, contradictory pair of operations.
-  const staleOps = sessionOps.filter((e) => !groups.some((g) => g.boundary.id === e.key.slice(keyPrefix.length)))
+  // So is the same inlay made with the finishing tool and now without it, or the other way
+  // round: left behind, the shape was cut twice.
+  const staleOps = [
+    ...sessionOps.filter((e) => !groups.some((g) => g.boundary.id === e.key.slice(keyPrefix.length))),
+    ...(editOp ? [] : session.liveEntries().filter((e) => e.key.startsWith(otherPrefix) && selectedIds.has(e.key.slice(otherPrefix.length)))),
+  ]
   // Both phases of a stale pair go: they are one operation to the user.
   const staleDeleteIds = staleOps.flatMap((e) => {
     const op = operations.find((o) => o.id === e.opId) as InlayOperation | undefined

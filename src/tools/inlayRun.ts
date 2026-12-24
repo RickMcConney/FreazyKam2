@@ -10,6 +10,7 @@ import type { Tool } from '../store/toolStore'
 import { useToolpathStore, type AnyOperation, type InlayOperation } from '../store/toolpathStore'
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
+import { useUIStore } from '../store/uiStore'
 import { isWorkCancelled } from '../workers/workerClient'
 import { generateOperation, showGenNotes } from '../cam/opJob'
 import { seedStepDownMM } from '../cam/feeds'
@@ -131,7 +132,7 @@ export function inlaySettingFields(form: InlaySettings, vbitTool: Tool | null | 
 export function runInlayGenerate(args: InlayRunArgs): Promise<void> {
   const { form, groups, selPaths, editOp, editBoundary, vbitTool, pocketTool, finishIsNone, session, groupKey, staleOps, staleDeleteIds, reportError } = args
   const operations = useToolpathStore.getState().operations
-  const { addOperations, updateOperations, replaceGeneratedOperations } = useToolpathStore.getState()
+  const { addOperations, updateOperations, replaceGeneratedOperations, reviseBatchPaths } = useToolpathStore.getState()
   // Every write below that covers several ops goes in ONE updateOperations call, which is
   // one undo step — a call per op recorded a step per op (see `linked` in timeline/events).
   type OpWrite = { id: string; updates: Partial<AnyOperation> }
@@ -257,31 +258,49 @@ export function runInlayGenerate(args: InlayRunArgs): Promise<void> {
       const linkedOp = editOp.linkedOpId
         ? (operations.find((o) => o.id === editOp.linkedOpId) as InlayOperation | undefined)
         : undefined
-      const sharedUpdate = {
-        ...sharedOpFields, ...bandOf(editBoundary.id),
-        toolId: editOp.phase === 'vbit' ? form.vbitToolId : form.pocketToolId,
-        status: 'generating' as const,
+      const written = (phase: InlayOperation['phase'], linkedOpId: string | undefined) => ({
+        ...sharedOpFields, ...bandOf(editBoundary.id), phase, linkedOpId,
+        toolId: phase === 'vbit' ? form.vbitToolId : form.pocketToolId, status: 'generating',
+      }) as Partial<AnyOperation>
+      // THE FINISHING TOOL ADDED OR TAKEN AWAY changes how many operations the inlay is. The end
+      // mill's stays, whichever row the form was opened on; the wall pass is made beside it, or
+      // goes. Only rewriting the ones there left an end mill holding back for walls nothing cut,
+      // or a wall pass with no tool, generating for ever.
+      const endmillOp = editOp.phase === 'endmill' ? editOp : linkedOp?.phase === 'endmill' ? linkedOp : undefined
+      const wallOp = editOp.phase === 'vbit' ? editOp : linkedOp?.phase === 'vbit' ? linkedOp : undefined
+      let ids = [editOp.id, ...(linkedOp ? [linkedOp.id] : [])]
+      if (endmillOp && finishIsNone && wallOp) {
+        // One undo step: the delete is what is recorded, with the rest already written.
+        updateOperations([{ id: endmillOp.id, updates: written('endmill', undefined) }], { record: false })
+        reviseBatchPaths({ anchorId: endmillOp.id, deleteIds: [wallOp.id], add: [] })
+        ids = [endmillOp.id]
+        if (editOp.id === wallOp.id) useUIStore.getState().setRequestEditOpId(endmillOp.id)
+      } else if (endmillOp && !finishIsNone && !wallOp) {
+        const { role, pathId, islandIds, islandPlugIds, fieldId, fieldPlugIds, startFrom } = endmillOp
+        const [wallId] = reviseBatchPaths({ anchorId: endmillOp.id, deleteIds: [], add: [{
+          type: 'inlay', role, pathId, islandIds, islandPlugIds, fieldId, fieldPlugIds, startFrom,
+          ...sharedOpFields, ...bandOf(editBoundary.id), phase: 'vbit', toolId: form.vbitToolId,
+          name: `Inlay ${role === 'female' ? 'Female' : 'Male'} (V-bit): ${editBoundary.name}`,
+        }] })
+        updateOperations([
+          { id: endmillOp.id, updates: written('endmill', wallId) }, { id: wallId, updates: written('vbit', endmillOp.id) },
+        ], { record: false })
+        ids = [endmillOp.id, wallId]
+      } else {
+        updateOperations([
+          { id: editOp.id, updates: written(editOp.phase, editOp.linkedOpId) },
+          ...(linkedOp ? [{ id: linkedOp.id, updates: written(linkedOp.phase, linkedOp.linkedOpId) }] : []),
+        ])
       }
-      updateOperations([
-        { id: editOp.id, updates: sharedUpdate as Partial<AnyOperation> },
-        ...(linkedOp ? [{ id: linkedOp.id, updates: {
-          ...sharedOpFields, ...bandOf(editBoundary.id),
-          toolId: linkedOp.phase === 'vbit' ? form.vbitToolId : form.pocketToolId,
-          status: 'generating',
-        } as Partial<AnyOperation> }] : []),
-      ])
       const cutoutIds = addCutoutProfiles()
       setTimeout(async () => {
         try {
           // Generated from the settings just written — the same call an automatic
           // regenerate makes (cam/opJob), which also writes the linked half.
-          showGenNotes((await generateOperation(editOp.id)).notes)
+          showGenNotes((await generateOperation(ids[0])).notes)
         } catch (err) {
-          if (!isWorkCancelled(err)) {
-            reportError(editOp.id, err)
-            // The two halves of an inlay fail together — one plug, one socket.
-            if (linkedOp) reportError(linkedOp.id, err)
-          }
+          // The two halves of an inlay fail together — one plug, one socket.
+          if (!isWorkCancelled(err)) for (const id of ids) reportError(id, err)
         }
         await runCutouts(cutoutIds)
         done()

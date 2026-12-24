@@ -211,7 +211,10 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
 
   function handleToolChange(toolId: string) {
     const t = tools.find((x) => x.id === toolId)
-    if (t) setForm((f) => ({ ...f, toolId, stepDownMM: seedStepDownMM(t), stepDownManual: false }))
+    // The finishing half's too when it is cut with the same tool: a step-down chosen for one
+    // cutter is not one for another.
+    if (t) setForm((f) => ({ ...f, toolId, stepDownMM: seedStepDownMM(t), stepDownManual: false,
+      ...(f.finishToolId === FINISH_SELF ? { finishStepDownMM: seedStepDownMM(t), finishStepDownManual: false } : {}) }))
   }
 
   function handleStrategyChange(strategy: PocketStrategy) {

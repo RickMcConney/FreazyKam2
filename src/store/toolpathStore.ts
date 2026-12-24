@@ -504,7 +504,9 @@ interface ToolpathState {
   // the list, so adding a hole that was missed does not move that drilling to the end of
   // the job. Amends the op.add that defined the batch, for the same reason a depth edit
   // does: it is an argument to the call already made, not a second call.
-  reviseBatchPaths: (args: { anchorId: string; deleteIds: string[]; add: AddPayload[] }) => string[]
+  // `memberIds`: operations made by SEPARATE Generates that this one covers together; their
+  // batches become one with the anchor's.
+  reviseBatchPaths: (args: { anchorId: string; deleteIds: string[]; add: AddPayload[]; memberIds?: string[] }) => string[]
   setSegments: (id: string, segments: MotionSegment[], builtWith?: GeneratedWith) => void
   setError: (id: string, error: string) => void
   // Settles operations whose generation was abandoned (see workers/abortGeneration).
@@ -569,22 +571,25 @@ export function refsPathId(op: AnyOperation, pathId: string): boolean {
 /** Does `op` reference any path id `has` accepts? refsPathId over a whole set at once —
  *  deleting thousands of paths asks this once per op instead of once per op per id. */
 export function refsAnyPath(op: AnyOperation, has: (id: string) => boolean): boolean {
-  const is = (id: string | undefined) => id !== undefined && has(id)
-  if (op.type === 'profile') return is(op.pathId) || !!op.pathIds?.some(has)
-  if (op.type === 'trochoidal') return is(op.pathId)
-  if (op.type === 'fluting') return is(op.pathId)
-  if (op.type === 'pocket') return is(op.pathId) || op.islandIds.some(has)
-  if (op.type === 'drill') return is(op.pathId)
-  if (op.type === 'vcarve') return is(op.pathId) || op.islandIds.some(has)
-  if (op.type === 'photovcarve') return is(op.pathId)
-  // The male's field is geometry it machines (its background clearance), so it counts as a
-  // source path like any island: edit it and the op is stale, delete it and the op goes.
-  if (op.type === 'inlay') return is(op.pathId) || op.islandIds.some(has) ||
-    is(op.fieldId) || !!op.fieldPlugIds?.some(has) || is(op.bandId)
-  // A boundary path is geometry the op machines to, like an inlay's field: edit it and the
-  // op is stale, delete it and the op goes.
-  if (op.type === 'profile3d') return is(op.pathId) || (op.boundary === 'path' && is(op.boundaryPathId))
-  return false
+  return referencedPathIds(op).some(has)
+}
+
+/** An inlay that named the split path as anything but its own outline or field (below). */
+function splitInInlay(op: InlayOperation, oldId: string, newIds: string[]): InlayOperation {
+  const named = [...op.islandIds, ...(op.islandPlugIds ?? []).flat(), ...(op.fieldPlugIds ?? []), op.bandId].includes(oldId)
+  if (!named) return op
+  const split = (ids: string[]) => ids.flatMap((id) => (id === oldId ? newIds : [id]))
+  return {
+    ...op,
+    islandIds: split(op.islandIds),
+    // Read beside `islandIds`, entry by entry: each piece of a split island keeps its plugs, or
+    // the next island gets them and the male cuts away one it should leave standing.
+    ...(op.islandPlugIds ? { islandPlugIds: op.islandIds.flatMap((id, i) => (id === oldId ? newIds : [id]).map(() => split(op.islandPlugIds![i] ?? []))) } : {}),
+    ...(op.fieldPlugIds ? { fieldPlugIds: split(op.fieldPlugIds) } : {}),
+    // A cut-out that is no longer one outline goes, as when it is deleted: the plug is cut free
+    // round itself again.
+    ...(op.bandId === oldId ? { bandId: undefined, status: op.status === 'done' ? 'needs-update' : op.status } : {}),
+  }
 }
 
 /**
@@ -612,9 +617,14 @@ export function remapOpsForSplit(
 ): { ops: AnyOperation[]; changed: boolean } {
   let changed = false
   const out = ops.flatMap((op): AnyOperation[] => {
+    if (op.type === 'inlay' && op.pathId !== oldId && op.fieldId !== oldId) {
+      const next = splitInInlay(op, oldId, newIds)
+      if (next !== op) changed = true
+      return [next]
+    }
     if (!refsPathId(op, oldId)) return [op]
     changed = true
-    if ((op.type === 'pocket' || op.type === 'vcarve' || op.type === 'inlay') && op.pathId !== oldId) {
+    if ((op.type === 'pocket' || op.type === 'vcarve') && op.pathId !== oldId) {
       return [{ ...op, islandIds: op.islandIds.flatMap((iid) => (iid === oldId ? newIds : [iid])) }]
     }
     return []
@@ -642,6 +652,16 @@ export function pathIdsOf(op: AnyOperation | SerializedOperation): string[] {
   // Inlay male: the background outline it clears, and the sibling plugs standing in it.
   if ('fieldId' in op && op.fieldId) ids.push(op.fieldId)
   if ('fieldPlugIds' in op && op.fieldPlugIds) ids.push(...op.fieldPlugIds)
+  return ids
+}
+
+/** Every path an operation DEPENDS on: what it cuts (`pathIdsOf`), and what only limits it — a 3D
+ *  Profile's drawn boundary, an inlay's cut-out. Edit one and the op is stale; an op is about one
+ *  part only when all of these are that part's. */
+export function referencedPathIds(op: AnyOperation | SerializedOperation): string[] {
+  const ids = pathIdsOf(op)
+  if (op.type === 'profile3d' && op.boundary === 'path' && op.boundaryPathId) ids.push(op.boundaryPathId)
+  if (op.type === 'inlay' && op.bandId) ids.push(op.bandId)
   return ids
 }
 
@@ -938,11 +958,13 @@ export const useToolpathStore = create<ToolpathState>()((set, get) => ({
     return created.map((o) => o.id)
   },
 
-  reviseBatchPaths: ({ anchorId, deleteIds, add }) => {
-    const anchor = get().operations.find((o) => o.id === anchorId)
+  reviseBatchPaths: ({ anchorId, deleteIds, add, memberIds = [] }) => {
+    const all = get().operations
+    const anchor = all.find((o) => o.id === anchorId)
     if (!anchor) return []
     const remove = new Set(deleteIds)
-    const kept = batchOf(anchor, get().operations).filter((o) => !remove.has(o.id))
+    const members = [anchor, ...all.filter((o) => memberIds.includes(o.id))].flatMap((o) => batchOf(o, all))
+    const kept = [...new Set(members)].filter((o) => !remove.has(o.id))
     const keptIds = new Set(kept.map((o) => o.id))
     // A batchId only exists once there is something to be batched WITH: an operation
     // created alone has none, and a second path joining it is the moment one is needed.

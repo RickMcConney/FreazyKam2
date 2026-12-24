@@ -50,8 +50,9 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
   const [form, setForm] = useState<DrillFormState>(() => editOp ? {
     toolId: editOp.toolId, drillMode: editOp.drillMode,
     depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
-    startFrom: editOp.startFrom ?? { mode: 'auto' as const },
-  } : { ...mergeWithDefaults(load('drill'), drillFormDefaults(defaultTool, thicknessMM), tools), stepDownManual: false })
+    // Legacy ops stay on stock top — see PocketForm.
+    startFrom: editOp.startFrom ?? { mode: 'stock' as const },
+  } : { ...mergeWithDefaults(load('drill'), drillFormDefaults(defaultTool, thicknessMM), tools), startFrom: { mode: 'auto' as const }, stepDownManual: false })
   const { generating, errorMsg, generate } = useBatchGenerate('drill', 'drill')
   const session = useSessionOps()
 

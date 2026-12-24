@@ -3,7 +3,7 @@ import { generateReason, type FormGenerateArgs } from './batchGenerate'
 import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, sizedFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList, OpSummary } from './shared'
 import { ToolPicker } from './ToolPicker'
 import InfoPopover from '../../components/InfoPopover'
-import { reviseBatch } from './reviseBatch'
+import { reviseBatch, supersededProfiles } from './reviseBatch'
 import { ProfileTabs } from './ProfileTabs'
 import { useRegionPicking } from './useRegionPicking'
 import { skipOpenPaths, skippedOpenMsg } from './containment'
@@ -11,12 +11,13 @@ import { outermostPaths } from './selectionKinds'
 import { type StartFrom, profileCutMarginMM } from '../../cam/startHeight'
 import { useState } from 'react'
 import { useToolStore, type CuttingDirection } from '../../store/toolStore'
-import { useToolpathStore, batchOf, type CutSide, type ProfileOperation } from '../../store/toolpathStore'
+import { useToolpathStore, batchOf, pathIdsOf, type AnyOperation, type CutSide, type ProfileOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
 import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
 import { useSelectedPathsInOrder } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { seedStepDownMM } from '../../cam/feeds'
+import { regenerateMany } from '../../cam/regenerate'
 import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
 import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
 import { DEFAULT_BRIDGE_MAX_MM, DEFAULT_CORNER_TOLERANCE_MM, DEFAULT_FINISH_PASS_MM, PROFILE_TOOL_TYPES, profileFormDefaults, profileSaveKeys, savedProfileFor } from './opDefaults'
@@ -183,7 +184,6 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     : a > 0
       ? `${fmtLen(a, units)} left on the wall — the ${thing} comes out ${fmtLen(2 * a, units)} ${opening ? 'under' : 'over'}size until a second profile at 0 takes it off.${finishNote}`
       : `Cuts ${fmtLen(-a, units)} past the line — the ${thing} comes out ${fmtLen(-2 * a, units)} ${opening ? 'over' : 'under'}size.`
-  const updating = !editOp && selectedPaths.length > 0 && selectedPaths.every((p) => session.liveOpId(p.id))
   // Optimize Path routes the outside cuts of several parts as one network. Corner rounding
   // is off and hidden while it is on: it moves a corner of one part's cut path off the line
   // its neighbour shares. Stock allowance stays — it moves every cut path alike.
@@ -193,6 +193,15 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
   // one per part, or one for the whole sheet — so a Regenerate then replaces the batch with
   // the other kind, in the same program slot and as one step (reviseBatchPaths).
   const converting = !!editOp && sharing !== sharedEdit
+  // In a new form, what it has already made the other way — see supersededProfiles.
+  const sheetKey = `shared:${selectedPaths.map((p) => p.id).sort().join(',')}`
+  const superseded = editOp ? { replace: [], trim: [] } : supersededProfiles(
+    session.liveEntries().flatMap(({ key, opId }) => {
+      const op = operations.find((o) => o.id === opId)
+      return op ? [{ key, opId, sheet: key.startsWith('shared:'), parts: pathIdsOf(op) }] : []
+    }), selectedIds, sharing ? sheetKey : null)
+  const updating = !editOp && selectedPaths.length > 0 && (superseded.replace.length > 0
+    || (sharing ? !!session.liveOpId(sheetKey) : selectedPaths.every((p) => session.liveOpId(p.id))))
 
   function handleToolChange(toolId: string) {
     const t = tools.find((x) => x.id === toolId)
@@ -235,7 +244,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       return {
         settings: { toolId, side: 'outside', depthMM, depthPercent, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM: 0, finishPassMM: 0, springPass: false, sharedLines: true, bridgeMaxMM, cornerRelief: 'none', reliefShortPct, startFrom },
         items: [{
-          key: sharedEdit ? editOp!.id : `shared:${selectedPaths.map((p) => p.id).sort().join(',')}`,
+          key: sharedEdit ? editOp!.id : sheetKey,
           op: sharedEdit ? editOp : undefined,
           name: `Profile: ${selectedPaths.length} parts, optimized (${tool.name})`,
           fields: { pathId: first.id, pathIds: rest.map((p) => p.id) },
@@ -243,6 +252,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
         session, editOp,
         // One op per part becoming one for the sheet: every member of the batch goes.
         dropIds: converting ? editBatch.map((o) => o.id) : [],
+        replace: superseded.replace,
       }
     }
     const item = (path: ImportedPath, op?: ProfileOperation) =>
@@ -256,12 +266,26 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
           ? [...rev.keep.map(({ op, path }) => item(path, op)), ...rev.add.map((path) => item(path))]
           : selectedPaths.map((path) => item(path)),
       session, editOp, dropIds: converting ? [editOp!.id] : rev.drop.map((e) => e.op.id),
+      replace: superseded.replace,
     }
   }
 
   async function handleGenerate() {
     const args = generateArgs()
-    if (args) await generate(args, form)
+    if (!args) return
+    // A sheet made earlier that also covers parts not selected now goes on cutting those alone.
+    const { trim } = superseded
+    if (trim.length > 0) {
+      const { updateOperations } = useToolpathStore.getState()
+      updateOperations(trim.map(({ opId, left }) => {
+        const [pathId, ...pathIds] = left
+        const parts = left.length > 1 ? `${left.length} parts, optimized` : usePathsStore.getState().paths.find((p) => p.id === pathId)?.name ?? '1 part'
+        const name = operations.find((o) => o.id === opId)?.name.replace(/\d+ parts, optimized/, () => parts)
+        return { id: opId, updates: { pathId, pathIds, ...(name ? { name } : {}) } as Partial<AnyOperation> }
+      }))
+    }
+    await generate(args, form)
+    if (trim.length > 0) regenerateMany(useToolpathStore.getState().operations.filter((o) => trim.some((t) => t.opId === o.id)))
   }
 
   const fresh = profileFormDefaults(selectedTool, 0) as ProfileFormState

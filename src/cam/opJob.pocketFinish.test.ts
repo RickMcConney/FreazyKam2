@@ -140,3 +140,8 @@ describe('a depth in percent on the floor of an earlier pocket', () => {
     await expect(generateOperation('inner')).rejects.toThrow(/nothing left/)
   })
 })
+
+it('says a toolpath\'s tool is gone rather than leave it generating for ever', async () => {
+  useToolpathStore.setState({ operations: [pocket('p', { toolId: 'deleted', status: 'generating' })] })
+  await expect(generateOperation('p')).rejects.toThrow(/no longer in the Tool Library/)
+})

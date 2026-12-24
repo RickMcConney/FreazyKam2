@@ -11,7 +11,7 @@
 // regenerates what it names.
 
 import { transformPoint, type TransformStep } from '../canvas/selectionUtils'
-import { pathIdsOf, type AnyOperation } from '../store/toolpathStore'
+import { referencedPathIds, type AnyOperation } from '../store/toolpathStore'
 
 /** One copy of the part: which path became which, and how it was moved there. */
 export interface PartCopy {
@@ -71,7 +71,7 @@ export function copyOperationsForParts(
 ): OperationCopies {
   const part = new Set(partIds)
   const ofPart = (op: AnyOperation): boolean => {
-    const ids = pathIdsOf(op)
+    const ids = referencedPathIds(op)
     return ids.length > 0 && ids.every((id) => part.has(id))
   }
   const sources = ops.filter(ofPart)

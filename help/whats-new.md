@@ -10,6 +10,10 @@ Newest first. The date at the bottom right of the app is the version you have.
 - A depth in percent is of the stock under where the cut starts, so 100% on a pocket's floor goes just through instead of a pocket's depth too deep.
 - Changing a bit's angle or size in the tool library updates the toolpaths that use it. V-carves used to keep the old angle.
 - Turning a V-bit into a taper in the library starts at 5° per side, not at the V-bit's 60°.
+- Adding a finishing tool to pockets made one at a time no longer cuts one of them twice as deep.
+- An inlay's finishing tool can be added or taken away when editing it, and its wall cut comes and goes with it.
+- Ticking or unticking **Optimize Path** and generating again replaces the earlier profiles instead of cutting the parts twice.
+- A new Drill starts at **Auto**, not at the last drilling's start height.
 - Post-processors: `{safeZ}` writes the job's safe height in the start, end and tool change G-code. The built-ins go home at it, and the checks warn when your own post goes lower.
 - A tiled job keeps the cuts that run past the two ends of the board.
 - The checks see a part cut free from the floor of a recess, and no longer count a toolpath that failed.

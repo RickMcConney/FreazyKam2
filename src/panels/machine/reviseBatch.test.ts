@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { reviseBatch, reviseGroupBatch } from './reviseBatch'
+import { reviseBatch, reviseGroupBatch, supersededProfiles } from './reviseBatch'
 import type { ImportedPath } from '../../store/pathsStore'
 
 const p = (id: string) => ({ id, name: id, d: '', color: '#fff' } as unknown as ImportedPath)
@@ -125,5 +125,32 @@ describe('reviseGroupBatch under a changed grouping rule', () => {
     const a = p('a'), b = p('b')
     const r = reviseGroupBatch([op(a, [b])], [a, b], inverted, { force: true })
     expect(r.removed.map((x) => x.id)).toEqual(['a'])
+  })
+})
+
+describe('supersededProfiles — what a new Profile form has already cut the other way', () => {
+  const part = (id: string) => ({ key: id, opId: `op-${id}`, sheet: false, parts: [id] })
+  const sheet = (...ids: string[]) => ({ key: `shared:${ids.join(',')}`, opId: `sheet-${ids.join('')}`, sheet: true, parts: ids })
+  const sel = (...ids: string[]) => new Set(ids)
+
+  it('puts a sheet in place of the parts it covers, and leaves the parts it does not', () => {
+    const r = supersededProfiles([part('a'), part('b'), part('z')], sel('a', 'b', 'c'), 'shared:a,b,c')
+    expect(r).toEqual({ replace: [{ key: 'a', opId: 'op-a' }, { key: 'b', opId: 'op-b' }], trim: [] })
+  })
+
+  it('puts the parts in place of the sheet, but updates parts already cut as parts', () => {
+    const r = supersededProfiles([part('a'), sheet('a', 'b')], sel('a', 'b'), null)
+    expect(r).toEqual({ replace: [{ key: 'shared:a,b', opId: 'sheet-ab' }], trim: [] })
+  })
+
+  it('puts a bigger sheet in place of a smaller one, and updates the same sheet', () => {
+    expect(supersededProfiles([sheet('a', 'b')], sel('a', 'b', 'c'), 'shared:a,b,c').replace).toEqual([{ key: 'shared:a,b', opId: 'sheet-ab' }])
+    expect(supersededProfiles([sheet('a', 'b')], sel('a', 'b'), 'shared:a,b')).toEqual({ replace: [], trim: [] })
+  })
+
+  it('never drops a part that was deselected: its sheet goes on cutting it, and it alone', () => {
+    expect(supersededProfiles([sheet('a', 'b', 'c')], sel('a', 'b'), 'shared:a,b')).toEqual({ replace: [], trim: [{ opId: 'sheet-abc', left: ['c'] }] })
+    expect(supersededProfiles([sheet('a', 'b', 'c')], sel('a'), null)).toEqual({ replace: [], trim: [{ opId: 'sheet-abc', left: ['b', 'c'] }] })
+    expect(supersededProfiles([sheet('x', 'y')], sel('a'), null)).toEqual({ replace: [], trim: [] })
   })
 })
