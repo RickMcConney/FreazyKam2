@@ -115,6 +115,32 @@ describe('a pattern follows its source', () => {
     expect(r.refreshedIds).toEqual([])
   })
 
+  it('takes a change that leaves the box as it was: a chamfer, a star’s inner radius', () => {
+    const rect = { id: 'h0', name: 'h0', visible: true, color: '#000', d: 'M0,0 L20,0 L20,10 L0,10 Z' } as ImportedPath
+    const row: PatternParams = { type: 'linear', rows: 1, cols: 3, xGapMM: 5, yGapMM: 0 }
+    const doc = [rect, ...pattern([rect], row)]
+    const cut = { ...rect, d: 'M0,3 L3,0 L17,0 L20,3 L20,7 L17,10 L3,10 L0,7 Z' }
+    const r = followPatternSources(doc, [cut, ...doc.slice(1)], ['h0'])
+    expect(r.paths.slice(1).map((p) => p.d)).toEqual([25, 50].map((dx) => translateD(cut.d, dx, 0)))
+
+    const star = (innerRadius: number) => {
+      const shapeParams = { type: 'star' as const, cx: 0, cy: 0, outerRadius: 20, innerRadius, points: 5 }
+      return { ...rect, d: generateShapeD(shapeParams), shapeParams } as ImportedPath
+    }
+    const stars = [star(8), ...pattern([star(8)], row)]
+    const s = followPatternSources(stars, [star(4), ...stars.slice(1)], ['h0'])
+    expect(s.paths.map((p) => (p.shapeParams as { innerRadius: number }).innerRadius)).toEqual([4, 4, 4])
+  })
+
+  it('does not re-run a pattern one of whose originals was deleted by hand, and says so', () => {
+    const two = [circle('a', 0, 0), circle('b', 20, 0)]
+    const doc = [...two, ...pattern(two, { type: 'linear', rows: 2, cols: 1, xGapMM: 0, yGapMM: 5 })]
+    const left = doc.filter((p) => p.id !== 'b')
+    const r = followPatternSources(left, [circle('a', 0, 0, 5), ...left.slice(1)], ['a'])
+    expect(r.refreshedIds).toEqual([])
+    expect(r.skipped).toEqual(['def1'])
+  })
+
   it('touches nothing in a document with no patterns', () => {
     const lone = [circle('a', 0, 0)]
     const after = [circle('a', 0, 0, 9)]

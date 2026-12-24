@@ -72,10 +72,4 @@ function anchorOf(c: Constraint): string[] {
   return c.from.kind === 'stock' ? [] : [c.from.id]
 }
 
-/** Every constraint with an end on any of `pathIds`. */
-export function constraintsTouching(constraints: Constraint[], pathIds: Iterable<string>): Constraint[] {
-  const ids = new Set(pathIds)
-  return constraints.filter((c) =>
-    (c.from.kind !== 'stock' && ids.has(c.from.id))
-    || (c.to.kind !== 'stock' && ids.has(c.to.id)))
-}
+export { constraintsTouching } from './constraints'

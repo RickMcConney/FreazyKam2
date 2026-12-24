@@ -83,3 +83,27 @@ describe('a circular pattern', () => {
     expect(inst[2].dx).toBeCloseTo(-20)
   })
 })
+
+describe('what a pattern copy takes from its source', () => {
+  const src: ImportedPath = {
+    id: 's', name: 'Plate', d: 'M0,0 L10,0 L10,4 L0,4 Z', visible: true, color: '#888',
+    layer: 'CUT_OUTER', userGroups: ['u1'], groupLabels: { u1: 'Bracket' },
+    sourceGroups: ['b1'], sourceGroupNames: ['Block'], sourceElement: 'e1',
+    copyOf: { sourceId: 'x' }, copyBatch: 'cb', weldBatch: 'wb', registration: 'dowel', hidden: true, stlSrc: 'bytes',
+  }
+  const [copy] = patternCopies([src], computePatternInstances({ type: 'linear', rows: 1, cols: 2, xGapMM: 2, yGapMM: 0 }, box).slice(1))
+
+  it('keeps its layer, and its groups under their names as groups of its own', () => {
+    expect(copy.layer).toBe('CUT_OUTER')
+    expect(copy.sourceGroupNames).toEqual(['Block'])
+    expect(copy.groupLabels).toEqual({ [copy.userGroups![0]]: 'Bracket' })
+    for (const [own, was] of [[copy.userGroups![0], 'u1'], [copy.sourceGroups![0], 'b1'], [copy.sourceElement, 'e1']]) {
+      expect(own).toBeTruthy()
+      expect(own).not.toBe(was)
+    }
+  })
+
+  it('leaves off what is about the source alone, without even an empty field that would clear a rebuilt copy’s own', () => {
+    for (const k of ['copyOf', 'copyBatch', 'weldBatch', 'registration', 'hidden', 'stlSrc', 'definition', 'nest']) expect(copy).not.toHaveProperty(k)
+  })
+})

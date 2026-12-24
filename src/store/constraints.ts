@@ -1835,3 +1835,11 @@ export function refLabel(paths: ImportedPath[], ref: GeomRef): string {
   if (ref.kind === 'pattern') return `${name} pattern centre`
   return ref.anchor === 'center' ? name : `${name} ${ANCHOR_NAMES[ref.anchor]}`
 }
+
+/** Every constraint with an end on any of `pathIds`. */
+export function constraintsTouching(constraints: Constraint[], pathIds: Iterable<string>): Constraint[] {
+  const ids = new Set(pathIds)
+  return constraints.filter((c) =>
+    (c.from.kind !== 'stock' && ids.has(c.from.id))
+    || (c.to.kind !== 'stock' && ids.has(c.to.id)))
+}

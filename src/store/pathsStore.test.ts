@@ -22,6 +22,7 @@ import { computePatternInstances, patternCopies, type PatternParams } from '../t
 import { patternCentreOf } from './patternBodies'
 import { useConstraintsStore as constraintsStore } from './constraintsStore'
 import { linkedOriginalOf } from '../tools/duplicateFollow'
+import { useUIStore } from './uiStore'
 import { applyCorners, cornerSession, createBoolean } from '../tools/pathToolActions'
 import { getMultiBBox } from '../canvas/selectionUtils'
 
@@ -1116,5 +1117,211 @@ describe('a duplicate of a boolean follows a resize of the original', () => {
     expect(box1.minY).toBeCloseTo(box0.minY, 3)
     await undo()
     expect(getBBox(copy().d)!.width).toBeCloseTo(box0.width, 3)
+  })
+})
+
+describe('a copied gear follows its original as ONE shape', () => {
+  // Its parts share one set of parameters. Followed path by path, the copy kept spokes the
+  // original had lost, and its parts disagreed about the bore.
+  const gear = (over: Record<string, unknown> = {}) =>
+    ({ ...shapeParamsFromConfig('gear', 50, 50, DEFAULT_SHAPE_CONFIG), toothLabel: false, ...over } as ShapeParams)
+  const parts = (params: ShapeParams): ImportedPath[] =>
+    generateShapeParts(params)!.map((pt) => path(`g-${pt.part}`, { d: pt.d, shapeParams: params, shapePart: pt.part, groupId: 'gear1', groupName: 'Gear' }))
+  const copy = () => S().paths.filter((p) => p.groupId !== 'gear1')
+  const partsOf = (ps: ImportedPath[]) => ps.map((p) => p.shapePart).sort()
+  const all = (ps: ImportedPath[], key: string) => [...new Set(ps.map((p) => (p.shapeParams as unknown as Record<string, unknown>)[key]))]
+  const width = (p: ImportedPath) => getBBox(p.d)!.width
+  const part = (ps: ImportedPath[], name: string) => ps.find((p) => p.shapePart === name)!
+  /** The copy is the original, part for part, `dy` above it. */
+  const expectCopyOf = (dy: number) => {
+    const orig = S().paths.filter((p) => p.groupId === 'gear1')
+    expect(partsOf(copy())).toEqual(partsOf(orig))
+    for (const p of copy()) {
+      const o = part(orig, p.shapePart!), a = getBBox(o.d)!, b = getBBox(p.d)!
+      expect([b.minX - a.minX, b.minY - a.minY, b.width - a.width].map((n) => +n.toFixed(3) || 0)).toEqual([0, dy, 0])
+      expect(linkedOriginalOf(S().paths, p)?.id).toBe(o.id)
+    }
+  }
+  const start = async (params: ShapeParams) => {
+    await load({ paths: parts(params) })
+    S().duplicatePaths(S().paths.map((p) => p.id), { dx: 0, dy: 200 })
+    await step()
+    S().addPaths([path('later')])   // so an edit below has an undo step of its own
+    await step()
+    S().deletePath('later')
+    await step()
+  }
+
+  it('loses the spokes its original loses, with the operations on them, and one undo brings both back', async () => {
+    await start(gear())
+    const spokes = part(copy(), 'spokes').id
+    useToolpathStore.setState({ operations: [op('onCopySpokes', spokes), op('onCopyTeeth', part(copy(), 'teeth').id)] })
+    S().setSelectedIds([spokes])
+    await step()
+    S().updateShapeParams('g-teeth', gear({ spokes: 0 }))
+    await step()
+    expect(partsOf(copy())).toEqual(['bore', 'teeth'])
+    expect(all(copy(), 'spokes')).toEqual([0])
+    expect(useToolpathStore.getState().operations.map((o) => o.id)).toEqual(['onCopyTeeth'])
+    expect(S().selectedIds).toEqual([])
+    expectCopyOf(200)
+    await undo()
+    expect(partsOf(copy())).toEqual(['bore', 'spokes', 'teeth'])
+    expect(useToolpathStore.getState().operations.map((o) => o.id)).toEqual(['onCopySpokes', 'onCopyTeeth'])
+  })
+
+  it('gains the spokes its original gains, inside its own rim and in its own groups — through a copy of the copy too', async () => {
+    await start(gear({ spokes: 0 }))
+    bakePathsStep(copy().map((p) => p.id), { kind: 'rotate', angle: 90, cx: 0, cy: 0 }, 'transform')
+    await step()
+    const gid = copy()[0].groupId
+    S().duplicatePaths(copy().map((p) => p.id), { dx: 0, dy: 300 })
+    await step()
+    S().updateShapeParams('g-teeth', gear())
+    await step()
+    const made = S().paths.filter((p) => p.groupId === gid)
+    expect(partsOf(made)).toEqual(['bore', 'spokes', 'teeth'])
+    const rim = getBBox(part(made, 'teeth').d)!, sp = getBBox(part(made, 'spokes').d)!
+    expect(sp.minX > rim.minX && sp.maxX < rim.maxX && sp.minY > rim.minY && sp.maxY < rim.maxY).toBe(true)
+    expect(part(made, 'spokes').placement).toEqual(part(made, 'teeth').placement)
+    const second = S().paths.filter((p) => p.groupId !== gid && p.groupId !== 'gear1')
+    expect(partsOf(second)).toEqual(['bore', 'spokes', 'teeth'])
+    expect(all(second, 'spokes')).toEqual([5])
+  })
+
+  it('takes a new bore on every part, so a later edit of the copy does not put the old one back', async () => {
+    await start(gear({ bore: 6 }))
+    S().updateShapeParams('g-teeth', gear({ bore: 12 }))
+    await step()
+    expect(all(copy(), 'bore')).toEqual([12])
+    expectCopyOf(200)
+    const teeth = part(copy(), 'teeth')
+    S().updateShapeParams(teeth.id, { ...teeth.shapeParams!, teeth: 41 } as ShapeParams)
+    await step()
+    expect(width(part(copy(), 'bore'))).toBeCloseTo(12, 0)   // drawn as a polygon
+  })
+
+  it('is unlinked WHOLE once given a tooth count of its own — the untouched bore does not go on following', async () => {
+    await start(gear({ bore: 6 }))
+    const teeth = part(copy(), 'teeth')
+    S().updateShapeParams(teeth.id, { ...teeth.shapeParams!, teeth: 41 } as ShapeParams)
+    await step()
+    expect(copy().every((p) => p.copyOf?.unlinked)).toBe(true)
+    S().updateShapeParams('g-teeth', gear({ bore: 12 }))
+    await step()
+    expect(all(copy(), 'bore')).toEqual([6])
+    expect(all(copy(), 'teeth')).toEqual([41])
+  })
+
+  it('is unlinked when its own spokes are taken off, though what is left still matches', async () => {
+    await start(gear())
+    const teeth = part(copy(), 'teeth')
+    S().updateShapeParams(teeth.id, { ...teeth.shapeParams!, spokes: 0 } as ShapeParams)
+    await step()
+    expect(partsOf(copy())).toEqual(['bore', 'teeth'])
+    expect(copy().every((p) => p.copyOf?.unlinked)).toBe(true)
+  })
+
+  it('puts a new part on the body it belongs to, when the copy’s pinion was moved off on its own', async () => {
+    await start(gear({ toothProfile: 'cycloidal', emitPinion: true }))
+    const onPinion = copy().filter((p) => p.shapePart!.startsWith('pinion'))
+    expect(onPinion.length).toBeGreaterThan(0)
+    bakePathsStep(onPinion.map((p) => p.id), { kind: 'translate', dx: 300, dy: 0 }, 'move')
+    await step()
+    S().updateShapeParams('g-teeth', gear({ toothProfile: 'cycloidal', emitPinion: true, pitchCircle: true }))
+    await step()
+    const cx = (ps: ImportedPath[], name: string) => getBBox(part(ps, name).d)!.cx
+    const orig = S().paths.filter((p) => p.groupId === 'gear1')
+    expect(cx(copy(), 'pitch') - cx(orig, 'pitch')).toBeCloseTo(0, 2)
+    expect(cx(copy(), 'pinionpitch') - cx(orig, 'pinionpitch')).toBeCloseTo(300, 2)
+  })
+
+  it('keeps a part of the copy when the original’s is deleted by hand', async () => {
+    await start(gear())
+    S().deletePath('g-spokes')
+    await step()
+    expect(partsOf(copy())).toEqual(['bore', 'spokes', 'teeth'])
+  })
+
+  it('stays linked with its marking deleted, and does not get it back', async () => {
+    await start(gear({ pitchCircle: true }))
+    S().deletePath(part(copy(), 'pitch').id)
+    await step()
+    S().updateShapeParams('g-teeth', gear({ pitchCircle: true, bore: 12 }))
+    await step()
+    expect(partsOf(copy())).toEqual(['bore', 'spokes', 'teeth'])
+    expect(all(copy(), 'bore')).toEqual([12])
+    expect(all(copy(), 'pitchCircle')).toEqual([false])
+  })
+
+  it('does not give a copy of the teeth alone the rest of the gear', async () => {
+    await load({ paths: parts(gear({ spokes: 0 })) })
+    S().duplicatePaths(['g-teeth'], { dx: 0, dy: 200 })
+    await step()
+    S().updateShapeParams('g-teeth', gear())
+    await step()
+    expect(partsOf(copy())).toEqual(['teeth'])
+  })
+
+  it('and so does a patterned gear: parts come and go in every copy, and it goes on following after', async () => {
+    const params: PatternParams = { type: 'linear', rows: 1, cols: 3, xGapMM: 5, yGapMM: 0 }
+    const src = parts(gear())
+    const made = patternCopies(src, computePatternInstances(params, getMultiBBox(src.map((p) => p.d))).slice(1))
+      .map((c, i) => ({ ...c, id: `c${i}`, definition: { id: 'def1', kind: 'pattern' as const, sourceIds: src.map((p) => p.id), params } }) as ImportedPath)
+    await load({ paths: [...src, ...made] })
+    const groups = () => [...new Set(copy().map((p) => p.groupId))]
+    const were = groups()
+    S().updateShapeParams('g-teeth', gear({ spokes: 0 }))
+    await step()
+    expect(partsOf(copy())).toEqual(['bore', 'bore', 'teeth', 'teeth'])
+    S().updateShapeParams('g-teeth', gear())
+    await step()
+    expect(partsOf(copy())).toEqual(['bore', 'bore', 'spokes', 'spokes', 'teeth', 'teeth'])
+    expect(groups()).toEqual(were)
+    S().updateShapeParams('g-teeth', gear({ module: 4 }))
+    await step()
+    const orig = S().paths.filter((p) => p.groupId === 'gear1')
+    for (const g of were) {
+      const c = S().paths.filter((p) => p.groupId === g)
+      for (const name of ['teeth', 'bore', 'spokes']) expect(width(part(c, name))).toBeCloseTo(width(part(orig, name)), 3)
+    }
+  })
+})
+
+describe('a duplicate of a pattern’s copy', () => {
+  const circ = (radius: number) => ({ type: 'circle' as const, cx: 20, cy: 20, radius })
+  const params: PatternParams = { type: 'linear', rows: 1, cols: 2, xGapMM: 5, yGapMM: 0 }
+  const patternOf = (src: ImportedPath, defId: string) =>
+    patternCopies([src], computePatternInstances(params, getMultiBBox([src.d])).slice(1))
+      .map((c) => ({ ...c, id: `${defId}-c`, definition: { id: defId, kind: 'pattern' as const, sourceIds: [src.id], params } }) as ImportedPath)
+  const widths = () => S().paths.map((p) => +getBBox(p.d)!.width.toFixed(3))
+
+  it('follows when the pattern’s original is resized, and so does a pattern made of the duplicate', async () => {
+    const src = path('h0', { d: generateShapeD(circ(5)), shapeParams: circ(5) })
+    await load({ paths: [src, ...patternOf(src, 'def1')] })
+    S().duplicatePaths(['def1-c'], { dx: 0, dy: 50 })
+    await step()
+    const dup = S().paths[2]
+    S().addPaths(patternOf(dup, 'def2'))
+    await step()
+    S().updateShapeParams('h0', circ(8))
+    await step()
+    expect(widths()).toEqual([16, 16, 16, 16])
+    expect(linkedOriginalOf(S().paths, S().paths[2])?.id).toBe('def1-c')
+    await undo()
+    expect(widths()).toEqual([10, 10, 10, 10])
+  })
+
+  it('is told of a pattern that cannot follow once, not on every step of a drag', async () => {
+    const src = path('h0', { d: generateShapeD(circ(5)), shapeParams: circ(5) })
+    const three = { ...params, cols: 3 }
+    const [one] = patternOf(src, 'gappy')
+    await load({ paths: [src, { ...one, definition: { ...one.definition!, params: three } as ImportedPath['definition'] }] })
+    const said = vi.spyOn(useUIStore.getState(), 'showStatus')
+    S().updateShapeParams('h0', circ(6))
+    S().updateShapeParams('h0', circ(7))
+    await step()
+    expect(said.mock.calls.filter((c) => /pattern was not updated/.test(c[0]))).toHaveLength(1)
+    said.mockRestore()
   })
 })

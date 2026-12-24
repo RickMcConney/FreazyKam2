@@ -1,69 +1,31 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import type { ImportedPath, PathDefinition, NestStamp } from '../importers/svgImporter'
+import type { ImportedPath, PathDefinition } from '../importers/svgImporter'
 import type { ClockSpec } from '../shapes/clockTrain'
-import { applyPlacementD, placementMat, foldPlacement, isPlacementOnly, getBBox, applyTransformStep, applyTransformSteps, isIdentityStep, type TransformStep } from '../canvas/selectionUtils'
+import { applyPlacementD, getBBox, applyTransformStep, isIdentityStep, type TransformStep } from '../canvas/selectionUtils'
 import { generateShapeD, generateShapeParts, shapeDisplayName, ANNOTATION_SWITCH, type ShapeParams } from '../shapes/shapeGenerators'
 import { useToolpathStore, refsAnyPath, remapOpsForSplit, type AnyOperation } from './toolpathStore'
 import { useTabStore } from './tabStore'
 import { useTimelineStore } from '../timeline/timelineStore'
 import { serializeOp, type PathsAddSource, type PathEditGesture } from '../timeline/events'
-import type { CornerTreatmentType } from '../tools/cornerTreatment'
 import { inGroup, outerGroupOf } from './pathGroups'
 import { useConstraintsStore, constraintsTouching } from './constraintsStore'
 import type { Constraint } from './constraints'
 import { copyPaths, withHiddenSources } from './copyPaths'
-import { bodyKeyOf, solveConstraints, solveInnerConstraints, type ConstraintSolution } from './constraints'
+import { bodyKeyOf } from './constraints'
 import { useWorkpieceStore } from './workpieceStore'
 import { useUIStore } from './uiStore'
 import { uid } from '../uid'
 import { refitBridges } from '../tools/bridgeRefit'
-import { followPatternSources } from '../tools/patternFollow'
-import { followDuplicates } from '../tools/duplicateFollow'
+import { applyUpdateToPath, type PathUpdate } from './pathUpdate'
+import { derivePaths } from './derivePaths'
 
 export type { ImportedPath }
+export type { PathUpdate } from './pathUpdate'
+export { transformPathBy } from './pathUpdate'
 // User-group helpers live in their own module (pure, no store), and are
 // re-exported here so call sites have one place to import path things from.
 export { groupKeyOf, inGroup, outerGroupOf, expandUserGroups, transformObjects } from './pathGroups'
-
-// `transforms`: the geometric-transform recipe that produced `d`/`shapeParams`
-// (move/scale/rotate/skew/mirror only) — see selectionUtils.ts's
-// applyTransformStep. `corner`: the per-corner treatment recipe (gesture
-// 'corner' only) — see tools/cornerTreatment.ts's applyCornerTreatments.
-// `d`/`shapeParams` remain the immediately-applied baked value for live
-// editing and for gestures with no recipe concept (points/join/weld/trim/
-// text/boolean); timeline replay prefers a recipe when present so it
-// recomposes against the CURRENT geometry at that point in history instead
-// of stamping back a stale absolute value.
-export type PathUpdate = {
-  id: string
-  d: string
-  shapeParams?: ShapeParams | null
-  name?: string
-  hidden?: boolean
-  transforms?: TransformStep[]
-  corner?: { idx: number; type: CornerTreatmentType; radiusMM: number }[]
-  // The untreated outline `corner` was cut from. Stored with it so the
-  // treatment stays a recipe rather than baked geometry — see
-  // ImportedPath.corners.
-  cornerBaseD?: string
-  fromCenter?: boolean
-  // Group membership, outermost first (see ImportedPath.userGroups). An empty
-  // array clears it; `undefined` (omitted) leaves it alone, the same convention
-  // shapeParams uses.
-  userGroups?: string[]
-  // Renames from the Paths list: an import folder's name, and the names given to user
-  // groups (ImportedPath.groupLabels). Omitted leaves them alone.
-  groupName?: string
-  groupLabels?: Record<string, string>
-  nameIsCustom?: boolean
-  // The nest this part was arranged by (ImportedPath.nest); null takes it off.
-  nest?: NestStamp | null
-  // Provenance, replaced whole.
-  definition?: PathDefinition
-  // A duplicate's link to its original (tools/duplicateFollow) — the Unlink button.
-  copyOf?: { sourceId: string; unlinked?: boolean }
-}
 
 export type PathsAddMeta = { source?: PathsAddSource; label?: string }
 
@@ -272,145 +234,6 @@ function dropConstraintsTouching(ids: string[]): Constraint[] {
   return kept
 }
 
-// The factor the UNIFORM scales in `steps` multiply a size by. A stretch (sx ≠ sy)
-// has no single percentage, so it leaves the record alone rather than inventing one.
-export function uniformScaleOf(steps: TransformStep[]): number {
-  let f = 1
-  for (const s of steps) {
-    if (s.kind === 'scale' && Math.abs(Math.abs(s.sx) - Math.abs(s.sy)) < 1e-9) f *= Math.abs(s.sx)
-  }
-  return f
-}
-
-/**
- * One path, with one update applied.
- *
- * Lifted out of `applyPathEdit`'s map so the CONSTRAINT SOLVE can go through it
- * too. A constraint moves a part by emitting a translate — and, when it holds
- * the angle between two parts, a rotate before it — exactly as a drag does, and
- * it must land the same way: folded into `placement` when the path has
- * parameters that cannot absorb it, absorbed into those parameters when they
- * can, carrying the corner recipe either way. A second copy of these rules would
- * be a second set of them to keep in step. It matters more for the rotate than
- * for the translate: `placement` is where a part's ANGLE is recorded, and the
- * angle is what the next solve reads back to work out the frame it measures in.
- */
-function applyUpdateToPath(p: ImportedPath, upd: PathUpdate): ImportedPath {
-  const newPath = { ...p, d: upd.d }
-  // Repositioning one part of a multi-part shape is recorded as that
-  // part's PLACEMENT. Its params are the whole GROUP's definition, so
-  // translating them here made the group's copies disagree and the next
-  // parameter step regenerated everything from one of them, throwing the
-  // arrangement away — and a rotate cleared them outright, which took the
-  // part out of the group for good. Neither now happens: the definition
-  // is untouched and the offset from it is remembered.
-  //
-  // A SINGLE parametric shape takes the same road, and the rule for it is
-  // that PARAMETERS ARE NEVER LOST TO A GESTURE. `shapeParams: null` used
-  // to mean "throw them away"; it now means only "the parameters could
-  // not absorb this step" — a rotate, a skew, a mirror, or a stretch of
-  // something with no aspect ratio to stretch — and the step SPILLS into
-  // the placement recipe instead. The definition goes on regenerating
-  // from the parameters and the recipe carries it back out to where the
-  // shape actually sits, so a spirograph that has been turned, stretched
-  // and dragged still opens with its loop count and still has it applied.
-  //
-  // Absorbing is preferred wherever it works, because it is what keeps
-  // the panel's own fields live: a plain drag moves x/y, and a scale a
-  // shape CAN express changes its size (a gear's module, a rectangle's
-  // W/H). Once a placement exists, repositioning must fold into it rather
-  // than splitting across the two — leaving the recipe's pivots in
-  // coordinates the parameters had since moved out of would throw the
-  // shape across the stock on the next parameter edit.
-  //
-  // A path with NO parameters — a pen path, an imported outline — records
-  // its transforms here too, and that is the whole of what makes the
-  // properties panel's Transform section work the same way for every
-  // path. Nothing regenerates such a path (there is no definition to
-  // regenerate FROM, so `d` stays baked and `applyPlacementD` is never
-  // called on it), which makes this a RECORD rather than a recipe. It is
-  // still the only place the answer to "how far is this turned?" exists:
-  // without it a rotated pen path reports 0°, because a rotation baked
-  // into a polyline is unrecoverable from the polyline.
-  const spilled = upd.shapeParams === null && p.shapeParams !== undefined
-  const reposition = (upd.transforms?.length ?? 0) > 0 && (
-    spilled
-    || p.shapeParams === undefined
-    || (isPlacementOnly(upd.transforms) &&
-        (p.shapePart !== undefined || (p.placement?.length ?? 0) > 0))
-  )
-  if (reposition) {
-    newPath.placement = foldPlacement(p, upd.transforms!)
-  } else if (upd.shapeParams !== undefined) {
-    newPath.shapeParams = upd.shapeParams ?? undefined
-    // The PLACEMENT IS NOT CLEARED WITH THEM. It was, on the reasoning
-    // that a recipe with no definition left to carry is dead weight —
-    // true while only a parametric shape had one, and wrong now that a
-    // path without parameters keeps its placement as the RECORD of how far
-    // it has been turned. Chamfering a rotated rectangle is exactly that
-    // case: `d` is rewritten and the parameters go (a chamfered rectangle
-    // is no longer {x,y,w,h}), but the rectangle is still standing at 37°
-    // and the record is the only place that number exists — cleared, the
-    // panel read 0° under a visibly rotated shape. Nothing re-applies it,
-    // so a `d` rewrite cannot put it out of step with the geometry; only a
-    // gesture that actually turns the path changes what it says.
-  }
-  // Corner treatments are a recipe over an untreated outline, so they
-  // survive exactly as long as that outline still describes this path:
-  //  - an edit carrying a `corner` recipe REPLACES them (the form always
-  //    sends the full cumulative map, never a delta);
-  //  - a pure transform CARRIES them, base outline and radii together, so
-  //    moving a treated path does not cost it its chip;
-  //  - anything else that rewrites `d` — node edits, weld, trim, boolean —
-  //    DROPS them, because `treatments` is keyed by corner index into the
-  //    base outline and those indices now point at different corners.
-  if (upd.corner) {
-    const baseD = upd.cornerBaseD ?? p.corners?.baseD
-    newPath.corners = baseD && upd.corner.length > 0
-      ? { baseD, treatments: upd.corner.map((c) => [c.idx, { type: c.type, radiusMM: c.radiusMM }]) }
-      : undefined
-  } else if (p.corners && upd.transforms?.length) {
-    // Still moved with the path, even though the transform is now ALSO
-    // recorded in the placement. Nothing applies a non-parametric path's
-    // placement (see above — it is a record, not a recipe), so the corner
-    // form re-cuts straight from this base and writes `d` itself; leaving
-    // the base behind would put a re-chamfered rectangle back where it was
-    // first drawn. Pinned by `a move carries the base outline with it` in
-    // scripts/corner-recipe-check.mts.
-    newPath.corners = transformCorners(p.corners, upd.transforms)
-  } else if (p.corners && upd.d !== p.d) {
-    newPath.corners = undefined
-  }
-  // Every gesture that scales comes through here — the Scale field, a typed W/H,
-  // a corner drag — so the record of how big the object stands is kept here too.
-  if (upd.transforms?.length) {
-    const f = uniformScaleOf(upd.transforms)
-    if (f !== 1) {
-      const pct = (p.scalePct ?? 100) * f
-      newPath.scalePct = Math.abs(pct - 100) < 1e-6 ? undefined : pct
-    }
-  }
-  if (upd.name !== undefined) {
-    newPath.name = upd.name
-  }
-  if (upd.groupName !== undefined) newPath.groupName = upd.groupName
-  if (upd.nameIsCustom !== undefined) newPath.nameIsCustom = upd.nameIsCustom
-  if (upd.nest !== undefined) newPath.nest = upd.nest ?? undefined
-  if (upd.definition !== undefined) newPath.definition = upd.definition
-  if (upd.copyOf !== undefined) newPath.copyOf = upd.copyOf
-  if (upd.groupLabels !== undefined) newPath.groupLabels = upd.groupLabels
-  if (upd.hidden !== undefined) {
-    newPath.hidden = upd.hidden
-  }
-  if (upd.fromCenter !== undefined) {
-    newPath.fromCenter = upd.fromCenter
-  }
-  if (upd.userGroups !== undefined) {
-    newPath.userGroups = upd.userGroups.length > 0 ? upd.userGroups : undefined
-  }
-  return newPath
-}
-
 /**
  * Whether `upd` would leave `p` exactly as it is.
  *
@@ -441,101 +264,36 @@ function isNoOpUpdate(p: ImportedPath, upd: PathUpdate): boolean {
 // succeeds, so the next genuine failure is announced again.
 let lastConstraintError: string | null = null
 
-/**
- * Drop the constraints a delete has orphaned, then move whatever the surviving
- * ones say has to move.
- *
- * Runs inside the caller's atomic edit, on the paths as they will BE, and
- * returns the paths as they will FINALLY be. Both halves matter: dropping the
- * constraints here means the snapshot taken by the caller's `record` already has
- * them gone, so one undo brings back the path AND the constraints that named it;
- * and applying the moves here means the constrained part moves in the same
- * timeline entry as the part that drove it, rather than appearing as a second
- * mysterious Move chip the user did not make.
- *
- * A solve is IDEMPOTENT (see solveConstraints), so running it on every edit —
- * including the edits it itself caused, on the next gesture — costs nothing and
- * changes nothing once everything sits where it belongs.
- */
-function enforceConstraints(
+/** Patterns already reported as not following, so a parameter being dragged says it once. */
+const toldSkipped = new Set<string>()
+
+/** The pre-pass every geometry edit runs (store/derivePaths), with what it asks of the
+ *  other stores written: constraints dropped, messages shown, and the operations and tabs
+ *  of any part a copy lost with its original. `opIds` are the operations that lost an
+ *  island with one, owed a regeneration (`dropDependentsOf`). */
+function derive(
+  before: ImportedPath[],
   paths: ImportedPath[],
   deleteIds: string[],
-  anchorIds: string[] = [],
-): { paths: ImportedPath[]; movedIds: string[] } {
+  edited: string[],
+  anchors: string[] = edited,
+): { paths: ImportedPath[]; movedIds: string[]; deletedIds: string[]; opIds: string[] } {
   const cs = useConstraintsStore.getState()
-  let constraints = cs.constraints
-  if (constraints.length === 0) return { paths, movedIds: [] }
-  if (deleteIds.length > 0) constraints = dropConstraintsTouching(deleteIds)
-  if (constraints.length === 0) return { paths, movedIds: [] }
   const { widthMM, heightMM } = useWorkpieceStore.getState()
-  // THE PARTS THIS EDIT TOUCHED ARE THE ANCHORS. There is no root in the
-  // constraint graph — the walk starts from whatever the user just moved and
-  // everything else follows it — so a chain can be dragged by any of its parts.
-  const sol = solveConstraints(paths, constraints, { widthMM, heightMM }, anchorIds)
-  if (sol.error) {
-    // Refused, not half-applied: a loop or a contradiction has no answer, and
-    // moving the parts anyway would be worse than leaving them where they are.
-    if (sol.error !== lastConstraintError) {
-      lastConstraintError = sol.error
-      useUIStore.getState().showStatus(sol.error, 'warn')
-    }
-    return { paths, movedIds: [] }
+  const r = derivePaths(before, paths, deleteIds, edited, anchors, { constraints: cs.constraints, stock: { widthMM, heightMM } })
+  if (r.constraints !== cs.constraints) cs.replaceConstraints(r.constraints)
+  r.reranPatterns.forEach((id) => toldSkipped.delete(id))
+  if (r.skippedPatterns.some((id) => !toldSkipped.has(id))) {
+    r.skippedPatterns.forEach((id) => toldSkipped.add(id))
+    useUIStore.getState().showStatus(
+      'A pattern was not updated to match its original: one of its originals or copies has been deleted. Reopen the pattern and apply it to rebuild it.',
+      'warn')
   }
-  lastConstraintError = null
-  // A SECOND PASS FOR THE CONSTRAINTS THAT LIVE INSIDE ONE BODY — a pair of
-  // shapes the user has since grouped. The first pass could not move them (a
-  // body is rigid), and its moves and this one's name overlapping paths, so
-  // this runs over the geometry the first pass leaves behind rather than being
-  // merged into its list: going through the paths composes the two exactly,
-  // rotations included. See `solveInnerConstraints`.
-  const first = applyMoves(paths, sol)
-  const inner = solveInnerConstraints(first.paths, constraints, { widthMM, heightMM }, anchorIds)
-  if (inner.error) {
-    if (inner.error !== lastConstraintError) {
-      lastConstraintError = inner.error
-      useUIStore.getState().showStatus(inner.error, 'warn')
-    }
-    return first
+  if (r.constraintError !== undefined) {
+    if (r.constraintError && r.constraintError !== lastConstraintError) useUIStore.getState().showStatus(r.constraintError, 'warn')
+    lastConstraintError = r.constraintError
   }
-  if (inner.moves.length === 0) return first
-  const second = applyMoves(first.paths, inner)
-  return {
-    paths: second.paths,
-    movedIds: [...new Set([...first.movedIds, ...second.movedIds])],
-  }
-}
-
-/** Rewrite the paths one solve's moves name, leaving the rest untouched. */
-function applyMoves(
-  paths: ImportedPath[],
-  sol: ConstraintSolution,
-): { paths: ImportedPath[]; movedIds: string[] } {
-  if (sol.moves.length === 0) return { paths, movedIds: [] }
-  const byId = new Map<string, PathUpdate>()
-  for (const mv of sol.moves) {
-    // A TURN FIRST, THEN THE SLIDE, and the turn is about the very point the
-    // constraint measures to — so the slide is the same number whether or not
-    // the body also turned, which is what lets `runPlan` work them out
-    // independently. A constraint that holds no angle between the parts emits
-    // the pure translate it always did, and the geometry is byte-identical.
-    const steps: TransformStep[] = []
-    if (mv.rotDeg !== undefined && mv.pivot) {
-      steps.push({ kind: 'rotate', angle: mv.rotDeg, cx: mv.pivot.x, cy: mv.pivot.y })
-    }
-    if (mv.dx !== 0 || mv.dy !== 0) steps.push({ kind: 'translate', dx: mv.dx, dy: mv.dy })
-    if (steps.length === 0) continue
-    for (const id of mv.pathIds) {
-      const p = paths.find((q) => q.id === id)
-      if (!p) continue
-      const r = applyTransformSteps(p, steps)
-      byId.set(id, { id, d: r.d, shapeParams: r.shapeParams, transforms: steps })
-    }
-  }
-  if (byId.size === 0) return { paths, movedIds: [] }
-  return {
-    paths: paths.map((p) => { const u = byId.get(p.id); return u ? applyUpdateToPath(p, u) : p }),
-    movedIds: [...byId.keys()],
-  }
+  return { paths: r.paths, movedIds: r.movedIds, deletedIds: r.deletedIds, opIds: dropDependentsOf(r.deletedIds) }
 }
 
 /**
@@ -552,60 +310,21 @@ function applyMoves(
  * second press of undo to get back. So this writes the paths and leaves the
  * history to the caller, which records afterwards so its snapshot holds both.
  */
-/**
- * THE PRE-PASS EVERY GEOMETRY EDIT RUNS, over the paths as they will be: the
- * patterns a reshaped source feeds are re-run (`followPatternSources`), then the
- * constraints are solved over the result — in that order, so the solve sees the
- * pattern as it now stands. `edited` is what the edit itself wrote; `anchors` is
- * what the solve holds still, which is usually the same and is not for a pattern
- * re-run (see `holdOthers`).
- */
-/** A path put through transform steps exactly as a gesture puts it — `applyMoves`'s road. */
-export function transformPathBy(p: ImportedPath, steps: TransformStep[]): ImportedPath {
-  const r = applyTransformSteps(p, steps)
-  return applyUpdateToPath(p, { id: p.id, d: r.d, shapeParams: r.shapeParams, transforms: steps })
-}
-
-function derive(
-  before: ImportedPath[],
-  paths: ImportedPath[],
-  deleteIds: string[],
-  edited: string[],
-  anchors: string[] = edited,
-): { paths: ImportedPath[]; movedIds: string[] } {
-  // Copies first: a duplicate of a reshaped original takes the new shape (and a copy
-  // the user reshaped is unlinked), and a pattern built on either then follows it.
-  const dups = followDuplicates(before, paths, edited, transformPathBy)
-  const followed0 = followPatternSources(before, dups.paths, [...edited, ...dups.refreshedIds])
-  const followed = { ...followed0, refreshedIds: [...dups.refreshedIds, ...dups.unlinkedIds, ...followed0.refreshedIds] }
-  if (followed.skipped.length > 0) {
-    useUIStore.getState().showStatus(
-      'A pattern was not updated to match its original: one of its copies has been deleted. Reopen the pattern and apply it to rebuild it.',
-      'warn')
-  }
-  const solved = enforceConstraints(followed.paths, deleteIds, anchors)
-  // …and again from what the SOLVE moved: a pattern made of several bodies (a
-  // plate and the bolt circle held to it) has its sources moved by its own inner
-  // constraints, and its copies are copies of that assembly. A pattern whose copies
-  // the solve moved with it (they are one body) is left alone, as an edit that
-  // writes the copies always is.
-  const after = solved.movedIds.length > 0
-    ? followPatternSources(followed.paths, solved.paths, solved.movedIds, { anyChange: true })
-    : { paths: solved.paths, refreshedIds: [] as string[] }
-  return {
-    paths: after.paths,
-    movedIds: [...new Set([...followed.refreshedIds, ...solved.movedIds, ...after.refreshedIds])],
-  }
-}
-
 export function applyConstraintSolve(anchorIds: string[] = []): void {
   const before = usePathsStore.getState().paths
   // Nothing was edited; the solve's own moves can still re-run a pattern.
   const solved = derive(before, before, [], [], anchorIds)
-  if (solved.movedIds.length === 0) return
+  if (solved.movedIds.length === 0 && solved.deletedIds.length === 0) return
   const touched = refitBridgesTo(before, solved.paths)
-  usePathsStore.setState({ paths: solved.paths })
-  regenerateEdited([...new Set([...solved.movedIds, ...touched])])
+  usePathsStore.setState((s) => ({ paths: solved.paths, ...withoutSelected(s.selectedIds, solved.deletedIds) }))
+  regenerateEdited([...new Set([...solved.movedIds, ...touched])], solved.opIds)
+}
+
+/** The selection without `gone`, as a store patch — empty when nothing went, since a fresh
+ *  array re-renders every subscriber. */
+function withoutSelected(selectedIds: string[], gone: readonly string[]): { selectedIds?: string[] } {
+  const out = new Set(gone)
+  return out.size > 0 ? { selectedIds: selectedIds.filter((id) => !out.has(id)) } : {}
 }
 
 /**
@@ -820,11 +539,9 @@ export const usePathsStore = create<PathsState>()((set, get) => ({
     const touched = refitBridgesTo(s.paths, solved.paths)
     set({
       paths: solved.paths,
-      ...(deleteIds.length > 0
-        ? { selectedIds: s.selectedIds.filter((sid) => !gone.has(sid)) }
-        : {}),
+      ...withoutSelected(s.selectedIds, [...deleteIds, ...solved.deletedIds]),
     })
-    regenerateEdited([...new Set([...solved.movedIds, ...touched])], reshaped)
+    regenerateEdited([...new Set([...solved.movedIds, ...touched])], [...reshaped, ...solved.opIds])
   },
 
   applyPathEdit: ({ updates = [], add = [], deleteIds = [], label, gesture, selectAfter, regenerate = true }) => {
@@ -877,9 +594,7 @@ export const usePathsStore = create<PathsState>()((set, get) => ({
       // every selectedIds subscriber on plain batch updates.
       ...(selectAfter
         ? { selectedIds: selectAfter }
-        : deleteIds.length > 0
-          ? { selectedIds: s.selectedIds.filter((sid) => !gone.has(sid)) }
-          : {}),
+        : withoutSelected(s.selectedIds, [...deleteIds, ...solved.deletedIds])),
     })
     useTimelineStore.getState().record(
       {
@@ -897,7 +612,7 @@ export const usePathsStore = create<PathsState>()((set, get) => ({
     const own = regenerate ? changedIds(s.paths, updates) : []
     // The cuts of every part a re-fitted strip leaves or reaches, as well as the edit's own.
     const owed = [...new Set([...own, ...solved.movedIds, ...touched])]
-    regenerateEdited(owed, reshaped)
+    regenerateEdited(owed, [...reshaped, ...solved.opIds])
   },
 
   updateShapeParams: (id, params) => {
@@ -1037,8 +752,8 @@ export const usePathsStore = create<PathsState>()((set, get) => ({
     const solved = derive(
       s0.paths, s0.paths.map((p) => p.id === id ? { ...p, d, shapeParams: params } : p), [], [id])
     const touched = refitBridgesTo(s0.paths, solved.paths)
-    set({ paths: solved.paths })
-    regenerateEdited([...new Set([...solved.movedIds, ...touched])])
+    set({ paths: solved.paths, ...withoutSelected(s0.selectedIds, solved.deletedIds) })
+    regenerateEdited([...new Set([...solved.movedIds, ...touched])], solved.opIds)
     // Parameter edits join the step that created/last defined the shape when it is the
     // latest step — changing text or a star's point count is an argument edit to that
     // call. Otherwise (an older definer, or none) this records a shape.params step, which
@@ -1188,24 +903,6 @@ export function setClockSpec(clockId: string, spec: ClockSpec): void {
   usePathsStore.getState().rewriteGeneratedRaw({
     updates: paths.map((p) => ({ id: p.id, d: p.d, clockSpec: spec })),
   })
-}
-
-// Carry a corner recipe through a transform: the base outline moves with the
-// path and the radii scale with it. √|det| is the uniform scale factor — exact
-// for move/rotate/mirror/uniform-scale, which is every transform that leaves a
-// corner recognisably the same corner. Under skew or a non-uniform scale it is
-// only the best available answer, and NodeEditForm's own validity check
-// (does the recipe still reproduce `d`?) is the authority when the form reopens.
-function transformCorners(
-  corners: NonNullable<ImportedPath['corners']>,
-  steps: TransformStep[],
-): NonNullable<ImportedPath['corners']> {
-  const m = placementMat(steps)
-  const scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1
-  return {
-    baseD: applyPlacementD(corners.baseD, steps),
-    treatments: corners.treatments.map(([i, t]) => [i, { ...t, radiusMM: t.radiusMM * scale }]),
-  }
 }
 
 /**

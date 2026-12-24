@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { copyPaths, withHiddenSources, ingredientsOf } from './copyPaths'
 import type { ImportedPath } from '../importers/svgImporter'
+import { isRegistrationPath } from '../canvas/selectionUtils'
 import type { Tab } from './tabStore'
 import type { Constraint } from './constraints'
 
@@ -33,6 +34,14 @@ describe('withHiddenSources', () => {
     const orig = path({ id: 'orig', hidden: true })
     const dup = path({ id: 'dup', definition: { id: 'd', kind: 'duplicate', sourceId: 'orig', offsetMM: 5 } })
     expect(withHiddenSources(['dup'], [orig, dup]).map((p) => p.id)).toEqual(['dup'])
+  })
+})
+
+describe('a copy of a registration path', () => {
+  it('is plain holes: neither marked nor named as the job’s own', () => {
+    for (const p of [path({ id: 'a', name: 'Tile Pins 1', registration: 'tile-pins' }), path({ id: 'b', name: 'Dowel Holes', registration: 'dowel' }), path({ id: 'c', name: 'Tile Pins 2' })]) {
+      for (const opts of [DUPLICATE, PASTE]) expect(isRegistrationPath(copyPaths([p], [], [], opts).paths[0])).toBe(false)
+    }
   })
 })
 

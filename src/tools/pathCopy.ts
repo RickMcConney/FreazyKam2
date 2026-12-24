@@ -9,7 +9,7 @@ import {
   applyTransformStep, foldPlacement, isPlacementOnly, type TransformStep,
 } from '../canvas/selectionUtils'
 import type { ImportedPath } from '../importers/svgImporter'
-import { uid } from '../uid'
+import { ownIdentity, reissuer } from '../store/copyPaths'
 
 /**
  * Everything a copy inherits from its source, bar its own id and whatever
@@ -25,6 +25,26 @@ import { uid } from '../uid'
  * its module) and their user groups.
  */
 export type PathCopy = Omit<ImportedPath, 'id' | 'definition'>
+
+/**
+ * What becomes of each field of the source. A NEW FIELD ON ImportedPath DOES NOT COMPILE
+ * UNTIL IT IS PUT HERE: the copy used to be a list of the fields somebody had thought of.
+ *  - keep: the copy has the source's.
+ *  - own: worked out for the copy, below.
+ *  - drop: it says something about the source alone — how it was made, what it follows —
+ *    and is left off the copy altogether, so that rebuilding a copy leaves its own be.
+ */
+const FIELDS: Record<keyof ImportedPath, 'keep' | 'own' | 'drop'> = {
+  id: 'drop', definition: 'drop', copyOf: 'drop', copyBatch: 'drop', weldBatch: 'drop',
+  nest: 'drop', registration: 'drop', hidden: 'drop', nameIsCustom: 'drop',
+  // A picture's or a model's bytes would be saved once per copy; the copy is its outline.
+  imageSrc: 'drop', stlSrc: 'drop', stlModelBounds: 'drop',
+  name: 'own', d: 'own', visible: 'own', shapeParams: 'own', placement: 'own', corners: 'own',
+  groupId: 'own', clockId: 'own', userGroups: 'own', groupLabels: 'own', sourceGroups: 'own', sourceElement: 'own',
+  color: 'keep', shapePart: 'keep', groupName: 'keep', clockPart: 'keep', clockSpec: 'keep',
+  fromCenter: 'keep', scalePct: 'keep', layer: 'keep', sourceGroupNames: 'keep',
+}
+const KEPT = (Object.keys(FIELDS) as (keyof ImportedPath)[]).filter((k) => FIELDS[k] === 'keep')
 
 const stepsAppliedToD = (d: string, steps: TransformStep[]): string =>
   steps.reduce((acc, step) => applyTransformStep({ d: acc }, step).d, d)
@@ -47,15 +67,7 @@ export function copyPathsUnderSteps(
   steps: TransformStep[],
   nameSuffix: string,
 ): PathCopy[] {
-  const remap = new Map<string, string>()
-  const remapped = (old: string | undefined, prefix: string): string | undefined => {
-    if (!old) return undefined
-    const found = remap.get(old)
-    if (found) return found
-    const made = uid(prefix)
-    remap.set(old, made)
-    return made
-  }
+  const reissue = reissuer()
   return sources.map((src) => {
     // The same three-way choice batchUpdatePaths makes for a live drag, and for
     // the same reason: parameters are never lost to a gesture. A rotation they
@@ -75,21 +87,13 @@ export function copyPathsUnderSteps(
       || src.shapeParams === undefined
       || (isPlacementOnly(steps) && (src.shapePart !== undefined || (src.placement?.length ?? 0) > 0))
     return {
+      ...Object.fromEntries(KEPT.map((k) => [k, src[k]])) as Pick<ImportedPath, 'color'>,
+      ...ownIdentity(src, reissue),
       name: `${src.name} ${nameSuffix}`,
       d,
       visible: true,
-      color: src.color,
       shapeParams: reposition ? src.shapeParams : shapeParams,
       placement: reposition ? foldPlacement(src, steps) : src.placement,
-      shapePart: src.shapePart,
-      groupId: remapped(src.groupId, src.shapePart !== undefined ? 'shape-group' : 'group'),
-      groupName: src.groupName,
-      userGroups: src.userGroups?.map((g) => remapped(g, 'ugroup')!),
-      clockId: remapped(src.clockId, 'clock'),
-      clockPart: src.clockPart,
-      clockSpec: src.clockSpec,
-      fromCenter: src.fromCenter,
-      scalePct: src.scalePct,
       // Radii ride through untouched: neither caller scales, so every corner is
       // still the corner it was, cut to the same radius, on a base outline that
       // has moved with the copy.

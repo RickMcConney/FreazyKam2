@@ -10,6 +10,8 @@ Newest first. The date at the bottom right of the app is the version you have.
 - V-Carve with the V-bit clearing the floor itself works from the middle of each part outward, and cuts matching parts alike.
 - An inlay's finishing tool can be added or removed when editing it.
 - A depth in percent is of the stock under where the cut starts, so 100% on a pocket's floor goes just through.
+- Linked copies and patterns follow every change to their original: a gear's spokes and bore, chamfered corners, a star's inner radius.
+- Pattern and nest copies keep their layer and group name.
 - Changing a bit's angle or size in the tool library updates the toolpaths that use it.
 - In Simulate, a click selects a part and nothing can be moved.
 - Opening another toolpath or object asks before closing a form you have changed.

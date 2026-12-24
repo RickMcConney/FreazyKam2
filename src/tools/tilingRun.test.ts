@@ -74,6 +74,17 @@ describe('the pin-hole paths of a tiled job', () => {
     expect(tiling().pinPathIds).toEqual(pins().map((p) => p.id))
   })
 
+  it('leave the user’s own copy of one alone when the tiling changes', async () => {
+    await makeTiled()
+    usePathsStore.getState().duplicatePaths([pins()[0].id], { dx: 0, dy: 40 })
+    await step()
+    const copy = usePathsStore.getState().selectedIds[0]
+    applyTiling({ ...tiling(), seamsMM: [120, 300, 450] })
+    await step()
+    expect(usePathsStore.getState().paths.some((p) => p.id === copy)).toBe(true)
+    expect(pins()).toHaveLength(4)
+  })
+
   it('clear a stray pin-hole path the setting lost track of at the next change', async () => {
     await makeTiled()
     usePathsStore.setState({ paths: [...usePathsStore.getState().paths, { id: 'stray', name: 'Tile Pins 2', d: 'M 160 20 L 161 20', visible: true, color: '#000' }] })

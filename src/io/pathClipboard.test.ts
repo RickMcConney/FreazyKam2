@@ -3,6 +3,7 @@ import { parsePaths, remapForPaste, serializePaths, type ClipboardPayload } from
 import type { ImportedPath } from '../importers/svgImporter'
 import { getBBox } from '../canvas/selectionUtils'
 import type { Tab } from '../store/tabStore'
+import { linkedOriginalOf, unlinked } from '../tools/duplicateFollow'
 
 const path = (p: Partial<ImportedPath> & { id: string }): ImportedPath => ({
   name: p.id, d: 'M0,0 L10,0 L10,10 Z', visible: true, color: '#888', ...p,
@@ -83,6 +84,17 @@ describe('the path clipboard', () => {
   // Pasting back into the project it was copied from nudges the copy clear —
   // landing exactly on the original looks like nothing happened. Into ANOTHER
   // project it lands where it was drawn, which is where it belongs on the stock.
+  it('keeps a duplicate linked to an original pasted with it, unless it had been unlinked', () => {
+    const orig = path({ id: 'o' })
+    const dup = path({ id: 'c', copyOf: { sourceId: 'o' }, definition: { id: 'd', kind: 'duplicate', sourceId: 'o', offsetMM: 0 } })
+    const linkAfterPaste = (c: ImportedPath) => {
+      const { paths } = remapForPaste(payloadOf([orig, c]), new Set())
+      return linkedOriginalOf(paths, paths[1])?.id === paths[0].id
+    }
+    expect(linkAfterPaste(dup)).toBe(true)
+    expect(linkAfterPaste(unlinked(dup))).toBe(false)
+  })
+
   it('offsets a paste back into the same project, and only that', () => {
     const p = path({ id: 'a', shapeParams: { type: 'circle', cx: 10, cy: 10, radius: 5 } })
     const same = remapForPaste(payloadOf([p]), new Set(['a'])).paths[0]

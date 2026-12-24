@@ -16,10 +16,10 @@
 //
 // Pure: no stores, so both callers and the tests hand it exactly what it works on.
 // (tools/pathCopy.ts is a different job — a copy moved by a transform recipe for the pattern
-// tool and the nest's fill — and shares only the reissue-by-old-id idea.)
+// tool and the nest's fill — and shares `ownIdentity`.)
 
 import { uid } from '../uid'
-import { translateD } from '../canvas/selectionUtils'
+import { isRegistrationPath, translateD } from '../canvas/selectionUtils'
 import { translateShapeParams } from '../shapes/shapeGenerators'
 import type { ImportedPath, PathDefinition } from '../importers/svgImporter'
 import type { Tab } from './tabStore'
@@ -74,6 +74,42 @@ export function constraintsWithin(constraints: readonly Constraint[], ids: Reado
   return constraints.filter((c) => inSet(c.from) && inSet(c.to))
 }
 
+/** One new id per old id, whatever kind of id it is — issued once and reused, which is
+ *  what keeps a group a group. One reissuer per copy made. */
+export type Reissue = <T extends string | undefined>(old: T, prefix: string) => T
+export function reissuer(): Reissue {
+  const fresh = new Map<string, string>()
+  return ((old: string | undefined, prefix: string) => {
+    if (!old) return undefined
+    let made = fresh.get(old)
+    if (!made) { made = uid(prefix); fresh.set(old, made) }
+    return made
+  }) as Reissue
+}
+
+/**
+ * Every id a path shares with others that say what it belongs TO, reissued for a copy.
+ * The one list, for Duplicate, Paste, the pattern tool and the nest's fill alike: the
+ * pattern's own had drifted, and its copies lost their layer and their group's name.
+ */
+export function ownIdentity(p: ImportedPath, reissue: Reissue) {
+  return {
+    groupId: reissue(p.groupId, 'shape-group'),
+    clockId: reissue(p.clockId, 'clock'),
+    // Every level is remapped, so copies come out nested exactly as the originals are —
+    // and as their OWN groups, or copying a group grew the thing being copied.
+    userGroups: p.userGroups?.map((g) => reissue(g, 'ugroup')),
+    // A group's name rides on its members, keyed by the group's id — so it is re-keyed
+    // with the id, or a copied "Bracket" comes out as a nameless group.
+    groupLabels: p.groupLabels && Object.fromEntries(
+      Object.entries(p.groupLabels).map(([g, label]) => [reissue(g, 'ugroup'), label])),
+    // The same for the drawing's own grouping: a copy is its own part, or the nest would
+    // tie it to the original it was copied from.
+    sourceGroups: p.sourceGroups?.map((g) => reissue(g, 'srcg')),
+    sourceElement: reissue(p.sourceElement, 'srcel'),
+  }
+}
+
 export interface CopyPathsOptions {
   /** How far every copy is nudged, in mm — one number for the same step on both axes, or a
    *  vector (Paste moving a copy that would land off screen into view). 0 leaves the
@@ -113,20 +149,10 @@ export function copyPaths(
   constraints: readonly Constraint[],
   opts: CopyPathsOptions,
 ): CopyPathsResult {
-  // One new id per old id, whatever kind of id it is — issued once and reused, which is
-  // what keeps a group a group.
-  const fresh = new Map<string, string>()
-  const reissue = (old: string | undefined, prefix: string): string | undefined => {
-    if (!old) return undefined
-    const seen = fresh.get(old)
-    if (seen) return seen
-    const made = uid(prefix)
-    fresh.set(old, made)
-    return made
-  }
+  const reissue = reissuer()
 
   // Reserved first: a definition's sources are path ids.
-  const newIdOf = new Map(paths.map((p) => [p.id, reissue(p.id, opts.pathIdPrefix)!]))
+  const newIdOf = new Map(paths.map((p) => [p.id, reissue(p.id, opts.pathIdPrefix)]))
   // Every recipe-less copy of one Copy/Duplicate records the same "copied from" definition
   // id — they were one gesture.
   const copiedFromDefId = uid('def')
@@ -139,25 +165,16 @@ export function copyPaths(
       ...p,
       id: newIdOf.get(p.id)!,
       // A copy keeps its original's name: it reads as what it is a copy OF, in the
-      // paths list as on its chip — no " copy" suffix.
-      name: p.name,
-      groupId: reissue(p.groupId, 'shape-group'),
-      clockId: reissue(p.clockId, 'clock'),
-      // Every level is remapped, so copies come out nested exactly as the originals are —
-      // and as their OWN groups, or copying a group grew the thing being copied.
-      userGroups: p.userGroups?.map((g) => reissue(g, 'ugroup')!),
-      // A group's name rides on its members, keyed by the group's id — so it is re-keyed
-      // with the id, or a copied "Bracket" comes out as a nameless group.
-      groupLabels: p.groupLabels && Object.fromEntries(
-        Object.entries(p.groupLabels).map(([g, label]) => [reissue(g, 'ugroup')!, label])),
+      // paths list as on its chip — no " copy" suffix. Except a job's registration holes,
+      // whose copy is plain holes: the setting owns every path so marked OR so named, and
+      // the next seam moved deleted the copy as a stray of its own.
+      name: isRegistrationPath(p) ? `${p.name} copy` : p.name,
+      registration: undefined,
+      ...ownIdentity(p, reissue),
       // A nest is found through its parts' stamp, so copies keep the settings under a nest
       // id of their OWN — shared, they joined the original's run, and re-running or
       // forgetting that Nest chip reached the copies too.
-      nest: p.nest && { ...p.nest, id: reissue(p.nest.id, 'nest')! },
-      // The same for the drawing's own grouping: a copy is its own part, or the nest would
-      // tie it to the original it was copied from.
-      sourceGroups: p.sourceGroups?.map((g) => reissue(g, 'srcg')!),
-      sourceElement: reissue(p.sourceElement, 'srcel'),
+      nest: p.nest && { ...p.nest, id: reissue(p.nest.id, 'nest') },
       // One click's copies are one chip; a copy never joins the click that made its original.
       copyBatch: opts.copyBatch,
       weldBatch: undefined,
@@ -178,7 +195,7 @@ export function copyPaths(
     if (def && ingredients.length > 0 && ingredients.every((id) => newIdOf.has(id))) {
       copy.definition = {
         ...def,
-        id: reissue(def.id, 'def')!,
+        id: reissue(def.id, 'def'),
         ...(def.kind === 'pattern' || def.kind === 'boolean' || def.kind === 'fill'
           ? { sourceIds: def.sourceIds.map((id) => newIdOf.get(id)!) }
           : { sourceId: newIdOf.get((def as { sourceId: string }).sourceId)! }),
@@ -187,7 +204,12 @@ export function copyPaths(
     } else if (opts.lostRecipe === 'copied-from') {
       copy.definition = { id: copiedFromDefId, kind: 'duplicate', sourceId: p.id, offsetMM: dx }
     } else if (def?.kind === 'duplicate' && newIdOf.has(def.sourceId)) {
-      copy.definition = { ...def, id: reissue(def.id, 'def')!, sourceId: newIdOf.get(def.sourceId)! }
+      copy.definition = {
+        ...def, id: reissue(def.id, 'def'), sourceId: newIdOf.get(def.sourceId)!,
+        // Unlinking is recorded in `copyOf`, which a paste drops: without this the pasted
+        // pair was linked again.
+        ...(p.copyOf?.unlinked ? { unlinked: true } : {}),
+      }
     }
 
     if (dx !== 0 || dy !== 0) {

@@ -2,6 +2,8 @@ import type { ImportedPath } from '../importers/svgImporter'
 import type { TransformStep } from '../canvas/selectionUtils'
 import { pathSimilarityTransform } from './cornerTreatment'
 import { getBBox } from '../canvas/selectionUtils'
+import { byPartGroup, definitionChanged, isAnnotationPart, paramsForCopy, partGroupOf, sameParams } from './shapeGroup'
+import { uid } from '../uid'
 
 // ─── A duplicate follows its original ─────────────────────────────────────────
 //
@@ -51,7 +53,7 @@ export function linkOf(p: ImportedPath): { sourceId: string; unlinked: boolean }
   return def?.kind === 'duplicate' ? { sourceId: def.sourceId, unlinked: !!def.unlinked } : null
 }
 
-/** `p` with its link marked unlinked, in whichever field records it. */
+/** `p` with its link marked unlinked. */
 export function unlinked(p: ImportedPath): ImportedPath {
   const l = linkOf(p)
   if (!l) return p
@@ -91,7 +93,8 @@ export function rigidSteps(a: string, b: string): TransformStep[] | null {
   return steps
 }
 
-const isRigidImage = (a: string, b: string) => {
+/** `b` is `a` moved, turned or mirrored, at the same size. */
+export const isRigidImage = (a: string, b: string) => {
   const sim = pathSimilarityTransform(a, b)
   return !!sim && sameSize(sim.scale, a)
 }
@@ -152,34 +155,90 @@ export function linkHighlights(
   return { originals: [...originals], copies: [...copies] }
 }
 
+export interface FollowResult {
+  paths: ImportedPath[]
+  /** Copies whose outline changed. */
+  refreshedIds: string[]
+  /** Every copy rewritten or made, those that only took new parameters included. */
+  rewrittenIds: string[]
+  /** Copies of parts the original's definition no longer has. */
+  deletedIds: string[]
+}
+
+/** One thing that can be an original: a path, or every part of a multi-part shape. */
+interface Unit { before: ImportedPath[]; after: ImportedPath[] }
+
 /**
  * Bring every linked copy of a reshaped original into line, and unlink a copy the user
  * has reshaped. A copy of a copy follows in turn. Pure but for `transformPath`.
+ *
+ * A MULTI-PART SHAPE FOLLOWS AS ONE SHAPE. Its parts share one set of parameters, and a
+ * change to it can leave a part's outline alone, take a part away or add one. Followed
+ * path by path, a copied gear kept spokes its original had lost, and parts that disagreed
+ * about the bore — so the next edit of the copy put the old bore back.
+ *
+ * `derived`: `editedIds` were rewritten by a pattern's re-run, not by the user, so no
+ * copy among them is unlinked. `hold` are paths the user's own edit wrote, never followed.
  */
 export function followDuplicates(
   before: readonly ImportedPath[],
   after: ImportedPath[],
   editedIds: readonly string[],
   transformPath: TransformPath,
-): { paths: ImportedPath[]; refreshedIds: string[]; unlinkedIds: string[] } {
-  const none = { paths: after, refreshedIds: [] as string[], unlinkedIds: [] as string[] }
+  opts: { derived?: boolean; hold?: ReadonlySet<string> } = {},
+): FollowResult & { unlinkedIds: string[] } {
+  const none = { paths: after, refreshedIds: [] as string[], rewrittenIds: [] as string[], deletedIds: [] as string[], unlinkedIds: [] as string[] }
   if (editedIds.length === 0 || !after.some((p) => linkOf(p))) return none
   const prev = new Map(before.map((p) => [p.id, p]))
   const now = new Map(after.map((p) => [p.id, p]))
-  const edited = new Set(editedIds)
+  const edited = new Set([...editedIds, ...(opts.hold ?? [])])
+  const groupsBefore = byPartGroup(before)
+  const groupsAfter = byPartGroup(after)
   const replace = new Map<string, ImportedPath>()
-  const unlinkedIds: string[] = []
+  const added: ImportedPath[] = []
+  const deleted = new Set<string>()
+
+  const reshaped = (b: ImportedPath, a: ImportedPath) => a.d !== b.d && !isRigidImage(b.d, a.d)
 
   // A copy the user reshaped stops following — unless it still matches its original
   // as the original now stands (the two were resized together).
-  for (const id of editedIds) {
-    const p = now.get(id), was = prev.get(id)
-    const l = p && linkOf(p)
-    if (!p || !was || !l || l.unlinked || was.d === p.d || isRigidImage(was.d, p.d)) continue
-    const orig = now.get(l.sourceId)
-    if (orig && isRigidImage(orig.d, p.d)) continue
-    replace.set(id, unlinked(p))
-    unlinkedIds.push(id)
+  const unlinkedIds: string[] = []
+  const unlink = (p: ImportedPath) => {
+    const l = linkOf(p)
+    if (!l || l.unlinked || replace.has(p.id)) return
+    replace.set(p.id, unlinked(p))
+    unlinkedIds.push(p.id)
+  }
+  if (!opts.derived) {
+    for (const id of editedIds) {
+      const p = now.get(id), was = prev.get(id)
+      const l = p && linkOf(p)
+      if (!p || !was || !l || l.unlinked || !reshaped(was, p)) continue
+      const orig = now.get(l.sourceId)
+      if (orig && isRigidImage(orig.d, p.d)) continue
+      unlink(p)
+    }
+    // A copied gear given parameters of its own is unlinked WHOLE: the bore a new tooth
+    // count left alone would otherwise go on following, and drag the old numbers back in.
+    const groups = new Set(editedIds.flatMap((id) => { const p = now.get(id), g = p && linkOf(p) && partGroupOf(p); return g ? [g] : [] }))
+    for (const g of groups) {
+      const was = groupsBefore.get(g) ?? [], is = groupsAfter.get(g)!
+      if (!definitionChanged(was, is)) continue
+      const cut = (ps: ImportedPath[]) => ps.filter((p) => !isAnnotationPart(p))
+      const kept = new Set(is.map((p) => p.id)), had = new Set(was.map((p) => p.id))
+      const own = is.some((p) => { const b = prev.get(p.id); return !!b && reshaped(b, p) })
+        || cut(was).some((p) => !kept.has(p.id)) || cut(is).some((p) => !had.has(p.id))
+      if (!own) continue
+      // Resized together with its original — part for part, or spokes taken off the copy
+      // alone would leave a teeth and a bore that still match.
+      const origs = cut(is).map((p) => {
+        const l = linkOf(p), orig = l && !l.unlinked ? now.get(l.sourceId) : undefined
+        return orig && isRigidImage(orig.d, p.d) ? orig : null
+      })
+      const og = origs[0] && partGroupOf(origs[0])
+      const matches = !!og && origs.every((o) => o) && cut(groupsAfter.get(og)!).length === origs.length
+      if (!matches) is.forEach(unlink)
+    }
   }
 
   // Copies by original, once.
@@ -193,33 +252,141 @@ export function followDuplicates(
 
   // The originals this edit reshaped, then whatever their copies' reshaping reaches.
   const refreshed: string[] = []
-  const queue: { before: ImportedPath; after: ImportedPath }[] = []
-  for (const id of editedIds) {
-    const a = now.get(id), b = prev.get(id)
-    if (a && b && a.d !== b.d && !isRigidImage(b.d, a.d)) queue.push({ before: b, after: a })
-  }
+  const queue: Unit[] = []
   const seen = new Set<string>()
+  const keyOf = (p: ImportedPath) => partGroupOf(p) ?? p.id
+  for (const id of editedIds) {
+    const a = now.get(id)
+    if (!a || seen.has(keyOf(a))) continue
+    seen.add(keyOf(a))
+    const g = partGroupOf(a), b = prev.get(id)
+    if (g) queue.push({ before: groupsBefore.get(g) ?? [], after: groupsAfter.get(g)! })
+    else if (b) queue.push({ before: [b], after: [a] })
+  }
   while (queue.length > 0) {
-    const { before: ob, after: oa } = queue.shift()!
-    if (seen.has(oa.id)) continue
-    seen.add(oa.id)
-    for (const d0 of copiesOf.get(oa.id) ?? []) {
-      if (edited.has(d0.id)) continue
-      const dupBefore = prev.get(d0.id) ?? d0
-      // R: how the copy stood relative to the original before this edit — or not
-      // linked at all, if it was not the original's shape.
-      const steps = rigidSteps(ob.d, dupBefore.d)
-      if (!steps) continue
-      const shape: Partial<ImportedPath> = {}
-      for (const k of SHAPE_FIELDS) (shape as Record<string, unknown>)[k] = oa[k]
-      const base = { ...d0, ...shape } as ImportedPath
-      const next = steps.length > 0 ? transformPath(base, steps) : base
-      if (next.d === d0.d) continue
-      replace.set(d0.id, next)
-      refreshed.push(d0.id)
-      queue.push({ before: dupBefore, after: next })
+    const unit = queue.shift()!
+    const was = new Map(unit.before.map((p) => [p.id, p]))
+    const is = new Map(unit.after.map((p) => [p.id, p]))
+    const redefined = definitionChanged(unit.before, unit.after) && unit.after.some((p) => partGroupOf(p))
+    const born = redefined ? unit.after.filter((p) => !was.has(p.id)) : []
+    const gone = redefined ? unit.before.filter((p) => !is.has(p.id)) : []
+    const both = unit.after.flatMap((a) => { const b = was.get(a.id); return b ? [{ a, b }] : [] })
+    // New parameters that only put the shape somewhere else are a move, and a move of
+    // the original moves no copy.
+    const fresh = new Set(both.flatMap(({ a, b }) => reshaped(b, a) ? [a.id] : []))
+    if (fresh.size === 0 && born.length === 0 && gone.length === 0
+      && !(redefined && both.every(({ a, b }) => a.d === b.d))) continue
+
+    // Its copies, each a unit of its own.
+    const copyUnits = new Map<string, ImportedPath[]>()
+    for (const id of new Set([...was.keys(), ...is.keys()])) {
+      for (const c of copiesOf.get(id) ?? []) {
+        const list = copyUnits.get(keyOf(c))
+        if (list) list.push(c); else copyUnits.set(keyOf(c), [c])
+      }
+    }
+    for (const [key, copies] of copyUnits) {
+      if (seen.has(key)) continue
+      const g = partGroupOf(copies[0])
+      const members = g ? groupsAfter.get(g)! : copies
+      if (members.some((m) => edited.has(m.id))) continue
+      // Parted from its original while keeping parameters of its own (a project saved
+      // before the whole shape was unlinked): what still matches is not to be redefined.
+      if (g && members.some((m) => linkOf(m)?.unlinked && m.shapeParams)) continue
+      seen.add(key)
+
+      // R, per part: how the copy stood relative to the original before this edit — or
+      // not linked at all, if it was not the original's shape.
+      const stood = copies.flatMap((c) => {
+        const o = was.get(linkOf(c)!.sourceId)
+        const steps = o && rigidSteps(o.d, (prev.get(c.id) ?? c).d)
+        return o && steps ? [{ c, o, steps }] : []
+      })
+      const carried = (o: ImportedPath, steps: TransformStep[], like: ImportedPath, base: ImportedPath, wasParams = o.shapeParams) => {
+        const shape: Partial<ImportedPath> = {}
+        for (const k of SHAPE_FIELDS) (shape as Record<string, unknown>)[k] = o[k]
+        if (redefined) shape.shapeParams = paramsForCopy(wasParams, o.shapeParams, like.shapeParams)
+        const next = { ...base, ...shape } as ImportedPath
+        return steps.length > 0 ? transformPath(next, steps) : next
+      }
+      let changed = false
+      for (const { c, o, steps } of stood) {
+        const a = is.get(o.id)
+        if (!a) {
+          if (redefined) { deleted.add(c.id); changed = true }
+          continue
+        }
+        if (!fresh.has(a.id) && !(redefined && !sameParams(o, a))) continue
+        // An outline the edit left alone stays exactly as it was drawn, and a copy already
+        // stated in its original's parameters only takes the new ones.
+        const next = a.d !== o.d ? carried(a, steps, c, c, o.shapeParams)
+          : sameParams(o, c) ? { ...c, shapeParams: paramsForCopy(o.shapeParams, a.shapeParams, c.shapeParams) }
+          : { ...carried(a, steps, c, c, o.shapeParams), d: c.d }
+        if (next.d === c.d && (!redefined || sameParams(next, c))) continue
+        replace.set(c.id, next)
+        changed = true
+        if (next.d !== c.d) refreshed.push(c.id)
+      }
+      // A part the original gained — for a copy of the whole shape, not of one part of it.
+      const linkedTo = new Set(stood.map((s) => s.o.id))
+      const whole = g !== null && unit.before.every((p) => linkedTo.has(p.id) || isAnnotationPart(p))
+      if (whole) {
+        for (const o of born) {
+          if (members.some((m) => m.shapePart === o.shapePart && !deleted.has(m.id))) continue
+          const by = bodyUnder(o, stood.filter((s) => is.has(s.o.id)).map((s) => ({ ...s, now: is.get(s.o.id)! })))
+          if (!by) continue
+          const { c } = by
+          const made: ImportedPath = {
+            ...carried(o, by.steps, c, o, by.o.shapeParams),
+            // Everything that says WHOSE part it is comes from the copy it joins.
+            id: uid('shape'), color: c.color, visible: c.visible, hidden: c.hidden,
+            groupId: c.groupId, groupName: c.groupName, userGroups: c.userGroups, groupLabels: c.groupLabels,
+            clockId: c.clockId, clockPart: c.clockPart, clockSpec: c.clockSpec,
+            copyBatch: c.copyBatch, nest: c.nest, weldBatch: undefined,
+            sourceGroups: c.sourceGroups, sourceGroupNames: c.sourceGroupNames, layer: c.layer,
+            copyOf: { sourceId: o.id },
+            definition: c.definition?.kind === 'duplicate' ? { ...c.definition, sourceId: o.id } : undefined,
+          }
+          added.push(made)
+          refreshed.push(made.id)
+          changed = true
+        }
+      }
+      if (!changed) continue
+      const own = new Set(added.filter((p) => g !== null && partGroupOf(p) === g))
+      queue.push({
+        before: g ? groupsBefore.get(g) ?? [] : copies.map((c) => prev.get(c.id) ?? c),
+        after: [...members.filter((m) => !deleted.has(m.id)).map((m) => replace.get(m.id) ?? m), ...own],
+      })
     }
   }
-  if (replace.size === 0) return none
-  return { paths: after.map((p) => replace.get(p.id) ?? p), refreshedIds: refreshed, unlinkedIds }
+  if (replace.size === 0 && added.length === 0 && deleted.size === 0) return none
+  const gone = new Set(unlinkedIds)
+  return {
+    paths: [...after.filter((p) => !deleted.has(p.id)).map((p) => replace.get(p.id) ?? p), ...added],
+    refreshedIds: refreshed,
+    rewrittenIds: [...[...replace.keys()].filter((id) => !gone.has(id)), ...added.map((p) => p.id)],
+    deletedIds: [...deleted],
+    unlinkedIds,
+  }
+}
+
+/**
+ * The part a new one is drawn ON, whose copy says where the copy of the new one goes: the
+ * largest whose box holds the new part's centre (a gear's teeth, under its spokes), else
+ * the nearest. A clock wheel's group is a wheel and a pinion apart, each moved on its own.
+ */
+function bodyUnder<T extends { now: ImportedPath }>(part: ImportedPath, others: T[]): T | null {
+  const b = getBBox(part.d)
+  if (!b) return others[0] ?? null
+  let best: T | null = null
+  let score = -Infinity
+  for (const o of others) {
+    const q = getBBox(o.now.d)
+    if (!q) continue
+    const holds = b.cx >= q.minX && b.cx <= q.maxX && b.cy >= q.minY && b.cy <= q.maxY
+    const s = holds ? q.width * q.height : -Math.hypot(q.cx - b.cx, q.cy - b.cy) - 1
+    if (s > score) { score = s; best = o }
+  }
+  return best
 }
