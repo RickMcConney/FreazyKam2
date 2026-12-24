@@ -1,16 +1,15 @@
 import { useUIStore } from '../store/uiStore'
 import { afterSettled } from '../util/settled'
 import { cellKey, sameCell } from '../cam/sheets'
-import { reachesProgram } from '../cam/programOps'
+import { programKey as writtenKey, sameKey, WRITER_INPUTS } from '../cam/programKey'
 import { generateGcodeWithOps } from '../cam/gcode'
 import { buildGcodeInputs } from '../io/gcodeExport'
 import { useProjectStore } from '../store/projectStore'
 import { useSimStore } from '../store/simStore'
-import { useWorkpieceStore, type WorkpieceState } from '../store/workpieceStore'
+import { useWorkpieceStore } from '../store/workpieceStore'
 import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
-import { materialInfo, useMaterialStore } from '../store/materialStore'
-import { spindleInfo } from '../store/spindle'
+import { useMaterialStore } from '../store/materialStore'
 import { useSpindleStore } from '../store/spindleStore'
 import { useToolpathStore, type AnyOperation } from '../store/toolpathStore'
 
@@ -42,58 +41,17 @@ import { useToolpathStore, type AnyOperation } from '../store/toolpathStore'
 // gesture writing several ops in a row costs one rebuild, short enough to feel immediate.
 const SETTLE_MS = 200
 
-// The parts of an operation the emitted G-code is built from — the same ops generateGcode
-// walks, in the same order, including its skip of imported G-code ops. Segments are
-// compared by identity: store updates replace op objects rather than mutating them, so a
-// regenerated op arrives with a fresh array and an untouched one does not.
+/** What the player is showing: the program (cam/programKey), and which one of the job's it is. */
 export function programKey(ops: AnyOperation[]): unknown[] {
-  const key: unknown[] = []
-  // The TOOL, not just its id: a tool's feed, rpm and chip load are written into the
-  // program, and an edit to one replaces its object (toolStore), so identity is enough.
-  const tools = new Map(useToolStore.getState().tools.map((t) => [t.id, t]))
-  for (const op of ops) {
-    if (!reachesProgram(op)) continue
-    key.push(op.id, op.name, op.toolId, tools.get(op.toolId), op.segments, op.feedPercent, op.spindlePercent, op.plungePercent,
-      op.type === 'profile3d' ? op.roughingToolId : undefined,
-      op.type === 'profile3d' && op.roughingToolId ? tools.get(op.roughingToolId) : undefined,
-      op.type === 'profile3d' ? JSON.stringify(op.roughingFeeds) : undefined)
-  }
-  // …and what the WRITER reads from the stock and machine settings rather than from the
-  // operations: the origin and datum every coordinate is stated from, and what the feeds and
-  // speeds are worked out from. Keyed on the ops
-  // alone, changing the material with auto feeds on rebuilt nothing, and the simulator
-  // went on playing the old feeds.
-  if (key.length > 0) {
-    const w = useWorkpieceStore.getState()
-    key.push('writer', ...WRITER_INPUTS.map((k) => w[k]))
-    // The post-processor whole: an edit to a profile replaces its object, as a tool's does.
-    key.push(usePostProcessorStore.getState().getActiveProfile())
-    // The material's and the spindle's numbers as the libraries have them now: an edit
-    // there changes the feeds (and the dial comments) under the same ids.
-    key.push(JSON.stringify(materialInfo(w.material)), JSON.stringify(spindleInfo(w.spindleType)))
-  }
-  // Which sheet is playing is part of the program too, when a nest spread the parts over
-  // several (cam/sheets): choosing another is choosing another program.
-  if (key.length > 0) key.push('sheet', cellKey(useUIStore.getState().activeSheet))
+  const key = writtenKey(ops)
+  if (key.length === 0) return key
+  // Which sheet is playing is part of it too, when a nest spread the parts over several
+  // (cam/sheets): choosing another is choosing another program.
+  key.push('sheet', cellKey(useUIStore.getState().activeSheet))
   // …and which TILE, on a tiled job (cam/tiling), and where the seams are.
   const tiling = useWorkpieceStore.getState().tiling
-  if (key.length > 0 && tiling) key.push('tile', useUIStore.getState().activeTile, tiling)
+  if (tiling) key.push('tile', useUIStore.getState().activeTile, tiling)
   return key
-}
-
-// EVERY stock and machine setting that ends up in the G-code: the ones cam/gcode.ts reads
-// (origin, stock size, Z datum, safe height, axis direction, the machine's name) and the ones
-// cam/feeds.ts works the feeds and speeds out from. A setting read there and missing here
-// leaves the simulator playing the old program: with the origin moved, the 2D trail was drawn
-// half a stock away from the parts.
-const WRITER_INPUTS = [
-  'origin', 'widthMM', 'heightMM', 'thicknessMM', 'zOrigin', 'safeHeightMM', 'machineName', 'maxRateZMmMin',
-  'material', 'machineRigidity', 'autoFeedEnabled', 'maxFeedMmMin', 'minSpindleRpm', 'maxSpindleRpm',
-  'spindleType', 'customDialRpm', 'machineXDir',
-] as const satisfies readonly (keyof WorkpieceState)[]
-
-function sameKey(a: unknown[], b: unknown[]): boolean {
-  return a.length === b.length && a.every((v, i) => v === b[i])
 }
 
 let callOff: (() => void) | null = null

@@ -95,6 +95,14 @@ describe('opRunTimesS — how long each operation runs', () => {
     expect(opStageTimesS([op('a', groove(10, 10, 10))], TOOLS, POST).rough.size).toBe(0)
   })
 
+  it('splits the program into cutting and rapids, which add up to the whole', () => {
+    const t = opStageTimesS([op('a', groove(10, 10, 100)), op('b', groove(150, 80, 5))], TOOLS, POST)
+    const whole = [...t.total.values()].reduce((s, v) => s + v, 0)
+    expect(t.cutS + t.rapidS).toBeCloseTo(whole, 9)
+    expect(t.cutS).toBeGreaterThan(6)
+    expect(t.rapidS).toBeGreaterThan(0)
+  })
+
   it('leaves out what is not in the exported program — hidden, not generated, failed', () => {
     const times = opRunTimesS([
       op('shown', groove(10, 10, 10)),

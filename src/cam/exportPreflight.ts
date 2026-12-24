@@ -7,15 +7,13 @@ import { sheetLayoutNow } from '../canvas/useSheets'
 import { useToolpathStore, nothingToCut, type AnyOperation } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
-import { useWorkpieceStore, fmtLen, zDatumOffsetMM, machineMotionLimits, type Material } from '../store/workpieceStore'
+import { useWorkpieceStore, fmtLen } from '../store/workpieceStore'
 import { feedsForTool, fmtPercent, type FeedOverride, aimChipLoad, toolChipCeilingMM, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from './feeds'
 import { feedDiameterMM, maxCutRadiusMM } from './geom'
-import { generateGcodeWithOps, initialToolId, programToolRuns, endBlockLowTravelMM } from './gcode'
-import { movesToDrawing, toMachine } from './machineFrame'
-import { parseGcode, segTool, toolTypeOf, feedDiameterOf, type ParsedGcode } from '../sim/gcodeParser'
-import { lengthBelowSpeed } from '../sim/motionPlanner'
+import { initialToolId, programToolRuns, endBlockLowTravelMM } from './gcode'
+import { slowedCuts } from './programFacts'
+import { isRead, programOf, readLater, readNow, type Reading } from './programAnalysis'
 import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
-import { findRapidGouges } from '../sim/rapidGouge'
 import { cutsIntoParts, repeatedCuts } from './overlapCheck'
 import { usePathsStore } from '../store/pathsStore'
 import { materialInfo } from '../store/materialStore'
@@ -69,16 +67,8 @@ export interface ExportPreflight {
   warnings: PreflightWarning[]
 }
 
-interface RapidHit { opId: string; depthMM: number; x: number; y: number; sheet: number }
-/** The rapids that cut, of each program last checked. Carving the whole stock is 3 s of a big job's
- *  check, and depends on the moves, the bits and the stock but on no feed or speed: a change of those
- *  takes the answer as it was. By operation, not by line: a speed adds lines to the program. */
-const rapidHits: { key: unknown[]; hits: RapidHit[] }[] = []
-
-// Gather a summary + safety warnings for the toolpaths about to be exported.
-// Mirrors the operation filter used by generateGcode so the report matches the
-// file that will actually be written.
-export function buildExportPreflight(): ExportPreflight {
+/** The job as the export cuts it up: each operation at its own origin, and the programs. */
+function jobNow() {
   // Each operation in the frame it is CUT in — its own sheet's (cam/sheets). Judged where
   // it lies on the canvas, every part below the first sheet reads as off the stock.
   // A TILED job (cam/tiling) is judged tile by tile, each at its own origin, as it will be
@@ -94,6 +84,57 @@ export function buildExportPreflight(): ExportPreflight {
   const operations = tilePrograms ? tilePrograms.flat() : opsAtSheetOrigins(stored, stock)
   const sheets = tilePrograms ? tilePrograms.length : sheetLayoutNow().length
   const sheetsWithCuts = tilePrograms ? tilePrograms.filter((ops) => ops.some(reachesProgram)).length : programSheetCount(stored, stock)
+  // ONE PROGRAM PER SHEET when there is more than one — what the machine is actually sent,
+  // each starting at its sheet's corner. Building a combined program as well put every op
+  // through the writer and the parser twice, and priced a transit between sheets that never
+  // happens.
+  const sheetOps = tilePrograms ?? sheetLayoutNow().map((cell) => opsOnCell(stored, cell, stock))
+  const multi = sheetsWithCuts > 1
+  // A lone program that is the drawing as it stands is the one the run times read too.
+  const asDrawn = operations.length === stored.length && operations.every((op, i) => op === stored[i])
+  const programs = sheetOps.flatMap((ops, k) => (ops.some(reachesProgram)
+    ? [{ sheet: k + 1, program: multi ? programOf(ops, `${tilePrograms ? 'tile' : 'sheet'} ${k}`) : programOf(operations, asDrawn ? '' : 'moved') }] : []))
+  return { stored, stock, tiling, tilePrograms, operations, sheets, sheetsWithCuts, sheetOps, multi, programs }
+}
+
+/**
+ * A summary + safety warnings for the toolpaths about to be exported, at once. Mirrors the
+ * operation filter used by generateGcode so the report matches the file that will actually
+ * be written.
+ */
+export function buildExportPreflight(): ExportPreflight {
+  const job = jobNow()
+  return reportOn(job, job.programs.map((p) => readNow(p.program)))
+}
+
+/**
+ * The same report without holding the page: the programs are written in slices and read in a
+ * worker (cam/programAnalysis). Begun again when the job changes under it; null once
+ * `wanted` says nobody is waiting.
+ */
+export async function checkExport(wanted: () => boolean = () => true): Promise<ExportPreflight | null> {
+  while (wanted()) {
+    const job = jobNow()
+    const readings: Reading[] = []
+    for (const p of job.programs) {
+      const r = await readLater(p.program)
+      if (!r || !wanted()) break
+      readings.push(r)
+    }
+    if (!wanted()) return null
+    // Still the job that was read: an operation added since is in none of the programs.
+    if (readings.length === job.programs.length && useToolpathStore.getState().operations === job.stored
+      && useWorkpieceStore.getState() === job.stock && job.programs.every((p) => isRead(p.program))) return reportOn(job, readings)
+    await new Promise((go) => setTimeout(go, 0))
+  }
+  return null
+}
+
+/** Whether the report needs nothing worked out: only its words have changed, say to inches. */
+export const exportIsRead = (): boolean => jobNow().programs.every((p) => isRead(p.program))
+
+function reportOn(job: ReturnType<typeof jobNow>, readings: readonly Reading[]): ExportPreflight {
+  const { stored, stock, tiling, tilePrograms, operations, sheets, sheetsWithCuts, sheetOps, multi, programs } = job
   const { tools } = useToolStore.getState()
   const toolsById = Object.fromEntries(tools.map((t) => [t.id, t]))
   const profile = usePostProcessorStore.getState().getActiveProfile()
@@ -195,27 +236,9 @@ export function buildExportPreflight(): ExportPreflight {
   const spanX = hasExtents ? maxX - minX : 0
   const spanY = hasExtents ? maxY - minY : 0
 
-  // Run-time estimate: generate the G-code and run it through the same parser the
-  // simulator uses, timed by the machine's planner (acceleration, cornering, max rates).
-  // Tool-change pauses are not in it.
-  //
-  // ONE PROGRAM PER SHEET when there is more than one — what the machine is actually sent,
-  // each starting at its sheet's corner — built and parsed ONCE and used by the estimate,
-  // the slowed-cut check and the rapid check alike. Building a combined program as well
-  // put every op through the writer and the parser twice, and priced a transit between
-  // sheets that never happens.
-  const sheetOps = tilePrograms ?? sheetLayoutNow().map((cell) => opsOnCell(stored, cell, stock))
-  const multi = sheetsWithCuts > 1
-  const program = doneOps.length > 0 && !multi ? generateGcodeWithOps(operations, toolsById, 'estimate', profile) : null
-  const parsed = program ? parseGcode(program.gcode, undefined, machineMotionLimits()) : null
-  const perSheet = doneOps.length > 0 && multi
-    ? sheetOps.map((onCell) => {
-      if (!onCell.some(reachesProgram)) return null
-      const prog = generateGcodeWithOps(onCell, toolsById, 'estimate', profile)
-      return { prog, parsed: parseGcode(prog.gcode, undefined, machineMotionLimits()) }
-    })
-    : null
-  const estimatedTimeS = parsed ? parsed.totalTimeS : (perSheet ?? []).reduce((t, s) => t + (s ? s.parsed.totalTimeS : 0), 0)
+  // Run-time estimate: the G-code run through the same parser the simulator uses, timed by
+  // the machine's planner (acceleration, cornering, max rates). Tool-change pauses are not in it.
+  const estimatedTimeS = readings.reduce((t, r) => t + r.facts.totalTimeS, 0)
 
   // Loads in the order the bits go in, program after program. The next sheet starting with
   // the bit already in the spindle is no change.
@@ -481,11 +504,8 @@ export function buildExportPreflight(): ExportPreflight {
 
   // Chip load lost to the machine SLOWING DOWN: the programmed feed is right, but on a
   // corner-heavy cut the machine never reaches it, and the spindle doesn't slow with it.
-  if ((parsed && program) || perSheet) {
-    const runs = parsed && program
-      ? [{ parsed, opStarts: program.opStarts }]
-      : (perSheet ?? []).flatMap((s) => (s ? [{ parsed: s.parsed, opStarts: s.prog.opStarts }] : []))
-    const slowed = slowedCutsAcross(runs, zDatumOffsetMM(zOrigin, thicknessMM), material, machineRigidity)
+  if (readings.length > 0) {
+    const slowed = slowedCuts(readings.map((r) => r.facts))
     if (slowed.length > 0) {
       const plastic = materialInfo(material).kind === 'plastic'
       const list = slowed.slice(0, 4).map((o) => {
@@ -510,43 +530,13 @@ export function buildExportPreflight(): ExportPreflight {
   // Rapids that cut (sim/rapidGouge.ts). Judged per SHEET: each sheet's program starts at
   // the same corner of fresh stock, so a combined program would judge one sheet's rapids
   // against another sheet's cuts.
-  if (doneOps.length > 0) {
-    const zOff = zDatumOffsetMM(zOrigin, thicknessMM)
-    const org = originWorldXY(origin, widthMM, heightMM)
-    const hits: RapidHit[] = []
-    const moves = new Map(stored.map((o) => [o.id, o.segments]))
-    const library = useToolStore.getState().tools, tilingNow = useWorkpieceStore.getState().tiling
-    // One program per sheet — or per tile, on a tiled job.
-    const programs = sheetOps
-    programs.forEach((onCell, k) => {
-      if (!onCell.some(reachesProgram)) return
-      const built = perSheet ? perSheet[k] : parsed && program ? { prog: program, parsed } : null
-      if (!built) return
-      const { prog, parsed: p } = built
-      const key: unknown[] = [library, profile, tilingNow, widthMM, heightMM, thicknessMM, origin, zOrigin, xDir,
-        ...onCell.filter(reachesProgram).flatMap((op) => [op.id, moves.get(op.id)])]
-      const had = rapidHits[k]
-      if (had && had.key.length === key.length && had.key.every((v, i) => v === key[i])) { hits.push(...had.hits); return }
-      const found: typeof hits = []
-      // The check wants TOP-referenced Z, as the simulator holds it.
-      // ...and on the drawing's axes, which the stock box is in (cam/machineFrame.ts).
-      const segs = zOff || xDir !== 'right' ? p.segments.map((g) => ({ ...g, z: g.z - zOff, prevZ: g.prevZ - zOff })) : p.segments
-      movesToDrawing(segs, xDir)
-      for (const g of findRapidGouges(segs, p.toolStates, { widthMM, heightMM, thicknessMM, orgX: org.x, orgY: org.y })) {
-        let j = 0
-        while (j + 1 < prog.opStarts.length && g.lineIdx >= prog.opStarts[j + 1].line) j++
-        // Reported in the PROGRAM's X/Y, so it can be found in the file and on the machine.
-        const [x, y] = toMachine(g.x, g.y, xDir)
-        found.push({ opId: prog.opStarts[j]?.opId ?? '', depthMM: g.depthMM, x, y, sheet: k + 1 })
-      }
-      rapidHits[k] = { key, hits: found }
-      hits.push(...found)
-    })
+  {
+    const hits = readings.flatMap((r, i) => r.rapids.map((h) => ({ ...h, sheet: programs[i].sheet })))
     if (hits.length > 0) {
       const deepest = [...hits].sort((a, b) => b.depthMM - a.depthMM)
       const where = (h: typeof hits[number]) =>
         `${fmt(h.depthMM)} deep in ${stored.find((o) => o.id === h.opId)?.name ?? 'the program'}` +
-        `${programs.length > 1 ? ` on ${tilePrograms ? 'tile' : 'sheet'} ${h.sheet}` : ''} at X${h.x.toFixed(1)} Y${h.y.toFixed(1)}`
+        `${sheetOps.length > 1 ? ` on ${tilePrograms ? 'tile' : 'sheet'} ${h.sheet}` : ''} at X${h.x.toFixed(1)} Y${h.y.toFixed(1)}`
       warnings.push({
         level: 'warn',
         text: `${hits.length} rapid (G0) move${nS(hits.length)} run${hits.length === 1 ? 's' : ''} into stock at full speed — ` +
@@ -627,74 +617,5 @@ export function buildExportPreflight(): ExportPreflight {
       estimatedTimeS,
     },
     warnings,
-  }
-}
-
-// An operation's cut is reported once this share of it runs too slow for its chip.
-const SLOWED_SHARE = 0.15
-
-/**
- * Operations whose steady side-cutting spends at least SLOWED_SHARE of its length slower
- * than the chip-load gauge's "rubbing" band, BECAUSE THE MACHINE SLOWS DOWN — moves whose
- * programmed feed is already too slow are the plain low-chip warning's business, not this.
- * Judged exactly as the simulator's gauge judges a move: in the material, not descending,
- * not a drill, against CHIP_RUBBING_RATIO × the aimed chip.
- */
-export function slowedCuts(
-  parsed: ParsedGcode,
-  opStarts: { opId: string; line: number }[],
-  zOffMM: number,
-  material: Material,
-  rigidity: number,
-): { opId: string; fraction: number }[] {
-  return slowedCutsAcross([{ parsed, opStarts }], zOffMM, material, rigidity)
-}
-
-/** `slowedCuts` over several programs at once — one per sheet or tile — summing each
- *  operation's judged and slowed length over all of them (a tiled op is cut in pieces). */
-export function slowedCutsAcross(
-  programs: { parsed: ParsedGcode; opStarts: { opId: string; line: number }[] }[],
-  zOffMM: number,
-  material: Material,
-  rigidity: number,
-): { opId: string; fraction: number }[] {
-  const judged = new Map<string, number>()
-  const slow = new Map<string, number>()
-  for (const { parsed, opStarts } of programs) if (opStarts.length > 0) slowedTotals(parsed, opStarts, zOffMM, material, rigidity, judged, slow)
-  const out: { opId: string; fraction: number }[] = []
-  for (const { opStarts } of programs) for (const { opId } of opStarts) {
-    const total = judged.get(opId) ?? 0
-    const fraction = total > 0 ? (slow.get(opId) ?? 0) / total : 0
-    if (fraction >= SLOWED_SHARE && !out.some((o) => o.opId === opId)) out.push({ opId, fraction })
-  }
-  return out
-}
-
-function slowedTotals(
-  parsed: ParsedGcode,
-  opStarts: { opId: string; line: number }[],
-  zOffMM: number,
-  material: Material,
-  rigidity: number,
-  judged: Map<string, number>,
-  slow: Map<string, number>,
-): void {
-  let k = 0
-  for (const seg of parsed.segments) {
-    while (k + 1 < opStarts.length && seg.lineIdx >= opStarts[k + 1].line) k++
-    if (seg.rapid || seg.acc === undefined) continue
-    const z0 = seg.prevZ - zOffMM, z1 = seg.z - zOffMM
-    if (z0 >= -0.001 || z1 >= -0.001 || z1 < z0 - 1e-3) continue
-    const ts = segTool(seg, parsed.toolStates)
-    const type = toolTypeOf(ts)
-    if (type === 'drill' || !(ts.spindleRpm > 0) || !(ts.fluteCount > 0)) continue
-    const perSec = (ts.spindleRpm * ts.fluteCount) / 60
-    const vRub = CHIP_RUBBING_RATIO * aimChipLoad(type, feedDiameterOf(ts), material, rigidity, ts.toolChipCeilingMM) * perSec
-    if (seg.feedRateMmMin / 60 < vRub) continue
-    const L = Math.hypot(seg.x - seg.prevX, seg.y - seg.prevY, seg.z - seg.prevZ)
-    const id = opStarts[k].opId
-    judged.set(id, (judged.get(id) ?? 0) + L)
-    const tr = { v0: seg.v0!, vc: seg.vc!, v1: seg.v1!, acc: seg.acc, durationS: seg.durationS }
-    slow.set(id, (slow.get(id) ?? 0) + lengthBelowSpeed(tr, L, vRub))
   }
 }

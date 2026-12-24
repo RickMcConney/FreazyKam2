@@ -1,14 +1,17 @@
 // The preflight state the left panel and the Simulate checks show before Export is pressed.
-// buildExportPreflight() generates and parses the whole program, so it is not run on every
-// change: a while after the program, the stock, the tools or the post-processor last
-// changed, when the browser is idle. Until then the state is 'checking'.
+// The check reads the whole program back, so it is not begun on every change but a while after
+// the last, and runs beside the page rather than on it (`checkExport`). Until then the state is
+// 'checking' — unless the change is one the program does not depend on, such as mm to inches,
+// when only the words are done again.
 import { useEffect, useState } from 'react'
 import { useToolpathStore } from '../store/toolpathStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
+import { useMaterialStore } from '../store/materialStore'
+import { useSpindleStore } from '../store/spindleStore'
 import { afterSettled } from '../util/settled'
-import { buildExportPreflight, type ExportPreflight } from '../cam/exportPreflight'
+import { checkExport, exportIsRead, type ExportPreflight } from '../cam/exportPreflight'
 
 export type PreflightState =
   | { state: 'empty' }
@@ -16,16 +19,7 @@ export type PreflightState =
   | { state: 'done'; report: ExportPreflight; warnings: number }
 
 const DELAY_MS = 1200
-
-const idle = (fn: () => void): (() => void) => {
-  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void }
-  if (w.requestIdleCallback) {
-    const id = w.requestIdleCallback(fn, { timeout: 2000 })
-    return () => w.cancelIdleCallback?.(id)
-  }
-  const id = setTimeout(fn, 0)
-  return () => clearTimeout(id)
-}
+const REWORD_MS = 100
 
 export function usePreflight(): PreflightState {
   const operations = useToolpathStore((s) => s.operations)
@@ -33,26 +27,24 @@ export function usePreflight(): PreflightState {
   const tools = useToolStore((s) => s.tools)
   const profiles = usePostProcessorStore((s) => s.profiles)
   const activeId = usePostProcessorStore((s) => s.activeId)
+  const materials = useMaterialStore((s) => s)
+  const spindles = useSpindleStore((s) => s)
   const [result, setResult] = useState<PreflightState>({ state: 'checking' })
 
   const busy = operations.some((o) => o.status === 'pending' || o.status === 'generating')
   useEffect(() => {
     if (operations.length === 0) { setResult({ state: 'empty' }); return }
-    setResult((r) => (r.state === 'checking' ? r : { state: 'checking' }))
+    const reword = !busy && exportIsRead()
+    if (!reword) setResult((r) => (r.state === 'checking' ? r : { state: 'checking' }))
     if (busy) return
-    let cancelIdle: (() => void) | null = null
-    const cancel = afterSettled(DELAY_MS, () => {
-      cancelIdle = idle(() => {
-        try {
-          const report = buildExportPreflight()
-          setResult({ state: 'done', report, warnings: report.warnings.filter((w) => w.level !== 'info').length })
-        } catch {
-          setResult({ state: 'empty' })
-        }
-      })
+    let live = true
+    const cancel = afterSettled(reword ? REWORD_MS : DELAY_MS, () => {
+      checkExport(() => live).then((report) => {
+        if (live && report) setResult({ state: 'done', report, warnings: report.warnings.filter((w) => w.level !== 'info').length })
+      }).catch(() => { if (live) setResult({ state: 'empty' }) })
     })
-    return () => { cancel(); cancelIdle?.() }
-  }, [operations, workpiece, tools, profiles, activeId, busy])
+    return () => { live = false; cancel() }
+  }, [operations, workpiece, tools, profiles, activeId, materials, spindles, busy])
 
   return result
 }

@@ -24,6 +24,7 @@ import { generateSurface } from '../cam/surfacing'
 import { generatePeckDrill, generateHelicalDrills } from '../cam/drill'
 import { nest, nestSheets } from '../tools/nestOp'
 import { traceImage } from '../tools/imageTrace'
+import { programFacts, programRapids, type FactsJob, type RapidsJob } from '../cam/programFacts'
 
 // Clear, run, drain: a note left over from a job that threw must not be reported against
 // the next one. Pocket, v-carve and inlay are the generators that can skip part of what
@@ -81,6 +82,10 @@ export const handlers = {
   // dark photograph is a second of thinning, and the Trace form re-runs it after every
   // slider move. Here the form stays live and a stale run is simply cancelled.
   traceImage,
+  // Reading a finished program back (cam/programAnalysis): seconds on a big 3D job, run after
+  // every edit for the run times and the export check on screen.
+  programFacts: (job: FactsJob) => programFacts(job),
+  programRapids: (job: RapidsJob) => programRapids(job),
 } as const
 
 export type WorkerHandlers = typeof handlers

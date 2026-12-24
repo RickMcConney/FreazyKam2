@@ -6,6 +6,7 @@ import type { PostProcessorProfile } from '../store/postProcessorStore'
 import { machineMotionLimits } from '../store/workpieceStore'
 import type { MotionLimits } from '../sim/motionPlanner'
 import { hms } from '../util/time'
+import { stageTimes, type StageTimes } from './programFacts'
 
 /**
  * How long each operation runs, in seconds, keyed by op id (review2 F9).
@@ -32,33 +33,18 @@ export function opRunTimesS(
   return opStageTimesS(operations, toolsById, profile, limits).total
 }
 
-/** The same, with the part of it a two-tool operation (a 3D profile that roughs with
- *  another bit) spends before its tool change, so each tool can be charged its own. */
+/** The same, with the part of it a two-tool operation (a 3D profile that roughs with another
+ *  bit) spends before its tool change, so each tool can be charged its own — and the program
+ *  split into cutting and rapids. The walk is `stageTimes` (cam/programFacts), which the live
+ *  readouts use too. */
 export function opStageTimesS(
   operations: AnyOperation[],
   toolsById: Record<string, Tool>,
   profile: PostProcessorProfile,
   limits: MotionLimits = machineMotionLimits(),
-): { total: Map<string, number>; rough: Map<string, number> } {
-  const out = new Map<string, number>()
-  const rough = new Map<string, number>()
+): StageTimes {
   const { gcode, opStarts } = generateGcodeWithOps(operations, toolsById, 'estimate', profile)
-  if (opStarts.length === 0) return { total: out, rough }
-  const { segments } = parseGcode(gcode, undefined, limits)
-  // Segments come in line order, as do the sections, so one walk assigns every move. A
-  // move in the post's start block (a retract some posts open with) goes to the first op
-  // and one in its end block to the last, as the transit between ops goes to the op it
-  // leads into: every second of the program belongs to exactly one op.
-  let k = 0
-  for (const seg of segments) {
-    while (k + 1 < opStarts.length && seg.lineIdx >= opStarts[k + 1].line) k++
-    const { opId: id, changeLine } = opStarts[k]
-    out.set(id, (out.get(id) ?? 0) + seg.durationS)
-    if (changeLine !== undefined && seg.lineIdx < changeLine) rough.set(id, (rough.get(id) ?? 0) + seg.durationS)
-  }
-  // An op whose section parsed to no motion still ran — as nothing.
-  for (const { opId } of opStarts) if (!out.has(opId)) out.set(opId, 0)
-  return { total: out, rough }
+  return stageTimes(opStarts.length > 0 ? parseGcode(gcode, undefined, limits).segments : [], opStarts)
 }
 
 /** A run time as the app writes it everywhere: `~1h 5m`, `~3m 12s`, `~40s`, or `—`. */

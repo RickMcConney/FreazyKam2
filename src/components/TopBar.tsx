@@ -16,7 +16,7 @@ import { useMachineStore } from '../machine/machineStore'
 import { useMcpBridgeStore } from '../mcp/bridgeClient'
 import { useSaveDialogStore } from '../store/saveDialogStore'
 import { triggerProjectSave, triggerGcodeExport, triggerGcodeExportSplit } from '../io/fileSystem'
-import { buildExportPreflight, type ExportPreflight } from '../cam/exportPreflight'
+import { buildExportPreflight, checkExport, type ExportPreflight } from '../cam/exportPreflight'
 import { importFile, IMPORT_ACCEPT } from '../io/importFile'
 import { openProjectFile, requestNewProject } from '../io/projectLoad'
 import { openPalette } from './CommandPalette'
@@ -200,21 +200,18 @@ export default function TopBar() {
   const exportOpen = useUIStore((s) => s.exportOpen)
   const setExportOpen = useUIStore((s) => s.setExportOpen)
   // Built when the dialog opens, not on every render: it generates, times and carves the
-  // whole program — seconds on a big 3D job (5 s on an 800k-line relief). It used to be built
-  // DURING the render that opened the dialog, so nothing painted until it finished and the
-  // click looked missed. Now the dialog opens at once on a spinner, the check runs after that
-  // frame has painted, and its result is dropped if the dialog was closed meanwhile.
+  // whole program — seconds on a big 3D job, unless the preflight line has just done it. The
+  // dialog opens at once on a spinner, the check runs beside it, and is dropped if the dialog
+  // is closed meanwhile.
   const [preflight, setPreflightState] = useState<ExportPreflight | null>(null)
   useEffect(() => {
     if (!exportOpen) { setPreflightState(null); return }
     let live = true
-    // Two frames: the first paints the spinner, the timeout runs after it is on screen.
-    const raf = requestAnimationFrame(() => setTimeout(() => {
-      if (!live) return
-      const report = buildExportPreflight()
-      if (live) setPreflightState(report)
-    }, 0))
-    return () => { live = false; cancelAnimationFrame(raf) }
+    checkExport(() => live)
+      // No worker to be had: better a held page than a review that never comes.
+      .catch(() => (live ? buildExportPreflight() : null))
+      .then((report) => { if (live && report) setPreflightState(report) })
+    return () => { live = false }
   }, [exportOpen])
   const setPreflight = (_: null) => setExportOpen(false)
   const [mcpOpen, setMcpOpen] = useState(false)

@@ -57,6 +57,9 @@ interface Job {
   fn: string
   args: unknown[]
   key?: string
+  /** Not a generation: a reading of the finished program (cam/programAnalysis). It reports no
+   *  progress, and nothing that stops generation stops it. */
+  background?: boolean
   resolve: (v: unknown) => void
   reject: (e: Error) => void
 }
@@ -111,10 +114,10 @@ function spawn(): Slot {
     const job = slot.job
     if (!job || job.id !== id) return
     if (progress !== undefined) {
-      emitProgress({ opId: job.key, fn: job.fn, frac: progress, label, done: false })
+      if (!job.background) emitProgress({ opId: job.key, fn: job.fn, frac: progress, label, done: false })
       return   // a progress tick, not a completion — the slot stays busy
     }
-    emitProgress({ opId: job.key, fn: job.fn, frac: 1, done: true })
+    if (!job.background) emitProgress({ opId: job.key, fn: job.fn, frac: 1, done: true })
     finish(slot)
     if (error !== undefined) job.reject(errorFromWorker(error))
     else job.resolve(result)
@@ -123,7 +126,7 @@ function spawn(): Slot {
 
   worker.onerror = (ev) => {
     const job = slot.job
-    if (job) emitProgress({ opId: job.key, fn: job.fn, frac: 1, done: true })
+    if (job && !job.background) emitProgress({ opId: job.key, fn: job.fn, frac: 1, done: true })
     finish(slot)
     // Replace the slot: a crashed worker still holds its thread and (after a big
     // adaptive/vcarve run) a large heap, and it can't be trusted for more work.
@@ -206,15 +209,16 @@ export function isWorkCancelled(e: unknown): boolean {
  * microtask later. Returns how many jobs were stopped.
  */
 export function cancelAllWork(): number {
-  const cancelled: Job[] = queue.splice(0)
+  const cancelled: Job[] = []
+  for (let i = queue.length - 1; i >= 0; i--) if (!queue[i].background) cancelled.unshift(...queue.splice(i, 1))
   for (let i = slots.length - 1; i >= 0; i--) {
     const slot = slots[i]
-    if (!slot.job) continue
+    if (!slot.job || slot.job.background) continue
     cancelled.push(slot.job)
+    if (slot.job.key !== undefined) activeKeys.delete(slot.job.key)
     slot.worker.terminate()
     slots.splice(i, 1)
   }
-  activeKeys.clear()
   for (const job of cancelled) {
     emitProgress({ opId: job.key, fn: job.fn, frac: 1, done: true })
     job.reject(new Error(WORK_CANCELLED))
@@ -252,7 +256,7 @@ export function cancelWork(key: string): number {
   return cancelled.length
 }
 
-function submit(key: string | undefined, fn: string, args: unknown[]): Promise<unknown> {
+function submit(key: string | undefined, fn: string, args: unknown[], background = false): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const t0 = performance.now()
     queue.push({
@@ -260,6 +264,7 @@ function submit(key: string | undefined, fn: string, args: unknown[]): Promise<u
       fn,
       args,
       key,
+      background,
       resolve: (v) => {
         perfLog(`[perf] worker ${fn}: ${(performance.now() - t0).toFixed(0)}ms`)
         resolve(v)
@@ -282,4 +287,12 @@ export function runInWorkerFor<K extends keyof WorkerHandlers>(
   ...args: Parameters<WorkerHandlers[K]>
 ): Promise<Awaited<ReturnType<WorkerHandlers[K]>>> {
   return submit(opId, fn, args) as Promise<Awaited<ReturnType<WorkerHandlers[K]>>>
+}
+
+/** Work that is not a generation, one job at a time: it leaves the rest of the pool to those. */
+export function runInBackground<K extends keyof WorkerHandlers>(
+  fn: K,
+  ...args: Parameters<WorkerHandlers[K]>
+): Promise<Awaited<ReturnType<WorkerHandlers[K]>>> {
+  return submit('background', fn, args, true) as Promise<Awaited<ReturnType<WorkerHandlers[K]>>>
 }

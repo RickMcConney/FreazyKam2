@@ -21,6 +21,7 @@
 // real size. The slim carve lies inside the real one, so the stock comes out the same.
 import { Heightfield, type HeightfieldGrid } from './heightfield'
 import { segTool, type SimSegment, type ToolState } from './gcodeParser'
+import { runInSlices, runToEnd } from '../util/slices'
 
 /** A G0 that went into stock: the move, its line, how deep (mm) and where it ends (program X/Y, mm). */
 export interface RapidGouge {
@@ -48,31 +49,18 @@ type Stock = { widthMM: number; heightMM: number; thicknessMM: number; orgX: num
 export function findRapidGouges(
   segments: SimSegment[], toolStates: ToolState[], stock: Stock, cellMM?: number,
 ): RapidGouge[] {
-  const scan = scanRapidGouges(segments, toolStates, stock, cellMM)
-  for (;;) { const r = scan.next(); if (r.done) return r.value }
+  return runToEnd(scanRapidGouges(segments, toolStates, stock, cellMM))
 }
-
-/** How much of the main thread one slice of the check may hold. */
-const SLICE_MS = 8
 
 /**
  * `findRapidGouges` a slice at a time, for a check that runs beside something on screen: in
  * one go it is seconds on a long program, and it froze the 3D view part way through carving
  * the very program just loaded. Null once `stale` says nobody wants the answer any more.
  */
-export async function findRapidGougesInSlices(
+export function findRapidGougesInSlices(
   segments: SimSegment[], toolStates: ToolState[], stock: Stock, stale: () => boolean, cellMM?: number,
 ): Promise<RapidGouge[] | null> {
-  const scan = scanRapidGouges(segments, toolStates, stock, cellMM)
-  for (;;) {
-    const until = performance.now() + SLICE_MS
-    do {
-      const r = scan.next()
-      if (r.done) return r.value
-    } while (performance.now() < until)
-    await new Promise((go) => setTimeout(go, 0))
-    if (stale()) return null
-  }
+  return runInSlices(scanRapidGouges(segments, toolStates, stock, cellMM), stale)
 }
 
 /** The check itself, pausing every SCAN_BLOCK moves. */

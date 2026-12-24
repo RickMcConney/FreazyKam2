@@ -17,6 +17,7 @@ import { reachesProgram, overrideFor } from './programOps'
 import { toMachine, type MachineXDir } from './machineFrame'
 import { thumbnailLines } from './thumbnail'
 import { wordMatcher, codeOf } from '../sim/gcodeWords'
+import { runToEnd } from '../util/slices'
 
 
 function f(n: number, decimals = 3) { return n.toFixed(decimals) }
@@ -417,10 +418,10 @@ const TRAVEL_FEED_FACTOR = 2.5
  *  the program is written again for every readout after a change of feed. A toolpath is replaced, never
  *  edited in place, so its array stands for it, and what is remembered goes when it does. */
 const fittedArcs = new WeakMap<MotionSegment[], { fit: ArcFit; segs: MotionSegment[] }>()
-function arcsOf(segments: MotionSegment[], fit: ArcFit): MotionSegment[] {
+function* arcsOf(segments: MotionSegment[], fit: ArcFit): Generator<void, MotionSegment[]> {
   const had = fittedArcs.get(segments)
   if (had?.fit === fit) return had.segs
-  const segs = reconstructArcs(segments, fit)
+  const segs = yield* arcFitting(segments, fit)
   fittedArcs.set(segments, { fit, segs })
   return segs
 }
@@ -446,12 +447,20 @@ function arcsOf(segments: MotionSegment[], fit: ArcFit): MotionSegment[] {
 // finer tolerance than this one: re-thinning them at 0.1 mm undid a profile's rounded
 // corners, merging a small corner arc back into the kink it was made to remove.
 export function reconstructArcs(segments: MotionSegment[], fit: ArcFit = DEFAULT_ARC_FIT): MotionSegment[] {
+  return runToEnd(arcFitting(segments, fit))
+}
+
+/** Moves between pauses, here and in `writeProgram` (util/slices). */
+const MOVES_PER_PAUSE = 256
+
+function* arcFitting(segments: MotionSegment[], fit: ArcFit): Generator<void, MotionSegment[]> {
   const eligible = (s: MotionSegment) =>
     !s.rapid && !s.travel && !s.arc && !s.exact && !s.toolChange && (s.feedScale ?? 1) === 1
   const out: MotionSegment[] = []
   const n = segments.length
-  let i = 0
+  let i = 0, paused = 0
   while (i < n) {
+    if (i - paused >= MOVES_PER_PAUSE) { paused = i; yield }
     const s = segments[i]
     // A pure vertical move (plunge/lift) shares XY with the prior point; an XY
     // simplifier would drop it and turn the descent into an angled cut. Keep it,
@@ -526,7 +535,22 @@ export function generateGcodeWithOps(
   projectName: string,
   profile: PostProcessorProfile,
   opts: GcodeOptions = {},
-): { gcode: string; opStarts: OpStart[] } {
+): WrittenProgram {
+  return runToEnd(writeProgram(operations, toolsById, projectName, profile, opts))
+}
+
+export interface WrittenProgram { gcode: string; opStarts: OpStart[] }
+
+/** The writer itself, pausing every few hundred moves: a big job is a second of it, which the
+ *  live readouts spread out (cam/programAnalysis). It reads the stores as it goes, so what is
+ *  written across a change of them is to be thrown away. */
+export function* writeProgram(
+  operations: AnyOperation[],
+  toolsById: Record<string, Tool>,
+  projectName: string,
+  profile: PostProcessorProfile,
+  opts: GcodeOptions = {},
+): Generator<void, WrittenProgram> {
   const opStarts: OpStart[] = []
   const _tStart = performance.now()
   let _arcMs = 0
@@ -718,13 +742,14 @@ export function generateGcodeWithOps(
     // can't output arcs — they'd just be expanded straight back to lines).
     const _ta = performance.now()
     const segs = profile.outputArcs
-      ? arcsOf(op.segments, op.type === 'profile3d' ? SURFACE_ARC_FIT : DEFAULT_ARC_FIT)
+      ? yield* arcsOf(op.segments, op.type === 'profile3d' ? SURFACE_ARC_FIT : DEFAULT_ARC_FIT)
       : op.segments
     _arcMs += performance.now() - _ta
     _segIn += op.segments.length
     _segOut += segs.length
 
     for (let i = 0; i < segs.length; i++) {
+      if (i % MOVES_PER_PAUSE === MOVES_PER_PAUSE - 1) yield
       const seg = segs[i]
 
       // Tool-change marker: emit tool-change gcode, update current tool, no movement

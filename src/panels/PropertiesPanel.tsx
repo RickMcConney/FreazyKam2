@@ -1000,12 +1000,14 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
  *    copies too), with Select to pick them out.
  * Reshaping a copy unlinks it as well (tools/duplicateFollow).
  */
-function DuplicateLink({ selected }: { selected: ImportedPath[] }) {
+const DuplicateLink = memo(function DuplicateLink({ selected }: { selected: ImportedPath[] }) {
   const paths = usePathsStore((s) => s.paths)
-  const linked = selected.flatMap((p) => {
+  // Kept, and the component with it: the panel renders on every frame of a drag, and matching
+  // the outlines of twenty copied gears is 20 ms.
+  const linked = useMemo(() => selected.flatMap((p) => {
     const orig = linkedOriginalOf(paths, p)
     return orig ? [{ p, orig }] : []
-  })
+  }), [paths, selected])
   const copies = useMemo(() => linkHighlights(paths, selected.map((p) => p.id)).copies, [paths, selected])
   if (linked.length === 0 && copies.length === 0) return null
   const select = (ids: string[]) => usePathsStore.getState().setSelectedIds(ids)
@@ -1049,7 +1051,7 @@ function DuplicateLink({ selected }: { selected: ImportedPath[] }) {
       )}
     </div>
   )
-}
+})
 
 export default function PropertiesPanel() {
   const constraining = useUIStore((s) => s.activeTool === 'constrain')

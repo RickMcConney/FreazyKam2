@@ -158,8 +158,20 @@ export function cutsIntoParts(
   return [...worst.values()].sort((a, b) => b.depthMM - a.depthMM)
 }
 
+type Trace = { ends: number[]; length: number; mid: number[] } | null
+/** Kept with the toolpath, which is replaced and never edited in place: the check runs after every
+ *  edit, and walking 800 000 moves again for each held the page a sixteenth of a second. */
+const traces = new WeakMap<AnyOperation['segments'], Trace>()
+function traceOf(op: AnyOperation): Trace {
+  const had = traces.get(op.segments)
+  if (had !== undefined) return had
+  const t = traceMoves(op)
+  traces.set(op.segments, t)
+  return t
+}
+
 /** What an operation cuts, whatever order it cuts it in and wherever it starts. */
-function traceOf(op: AnyOperation) {
+function traceMoves(op: AnyOperation): Trace {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity
   let length = 0, sx = 0, sy = 0
   for (let i = 1; i < op.segments.length; i++) {
