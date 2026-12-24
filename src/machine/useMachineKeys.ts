@@ -3,7 +3,8 @@
 //
 // One step per press: a held key's auto-repeat is ignored, so letting go never leaves a
 // queue of jogs still to run. No jog from a text field (the console's ↑ / ↓ are its
-// history), with a modifier held, or with a dialog open. The controller refuses a jog
+// history), with a modifier held, or with anything open over the
+// step (a sheet, a dialog, a menu — ui/layers). The controller refuses a jog
 // outside Idle and Jog anyway; the pad's `canJog` rule is applied here too.
 //
 // Esc while the machine moves (a job, a jog, a go-to, a probe) is STOP, the feed hold, and
@@ -14,6 +15,7 @@ import { useEffect } from 'react'
 import { useMachineStore } from './machineStore'
 import { JOG_STEPS_MM, JOG_STEPS_Z_MM, type JogMove } from './fluidnc/jog'
 import { useWorkpieceStore } from '../store/workpieceStore'
+import { layerOpen } from '../ui/layers'
 import { screenDirToWork, type MapRotation } from './mapRotation'
 
 const MOVING = new Set(['Run', 'Jog'])
@@ -61,7 +63,7 @@ export function useMachineKeys() {
         return
       }
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || inField(e.target)) return
-      if (document.querySelector('[role="dialog"], [role="menu"]')) return
+      if (layerOpen()) return
       const units = useWorkpieceStore.getState().units
       const steps = JOG_STEPS_MM[units], stepsZ = JOG_STEPS_Z_MM[units]
       const move = jogForKey(e.key, steps[Math.min(m.jogStepIndex, steps.length - 1)], stepsZ[Math.min(m.jogStepIndexZ, stepsZ.length - 1)], m.mapRotation)

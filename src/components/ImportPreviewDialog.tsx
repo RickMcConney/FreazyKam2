@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useUIStore } from '../store/uiStore'
 import { applySettings, libraryPlan, planSummary, type LibrarySection } from '../io/settingsFile'
 import type { SettingsFile } from '../io/settingsMerge'
+import { Modal } from '../ui'
 
 // The check before a tool set, post-processors or materials come in from their own tab: what the
 // import WOULD add, worked out by the same merge it then runs, with OK and Cancel. A
@@ -23,14 +24,6 @@ export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
   const left = [...edited]
   const fresh = plan.added.filter((n) => { const i = left.indexOf(n); if (i < 0) return true; left.splice(i, 1); return false })
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
-
   const doImport = () => {
     const [line] = applySettings(file, [sectionKey])
     useUIStore.getState().showStatus(line ? `Imported — ${line}.` : 'Nothing imported.', 'info')
@@ -44,9 +37,7 @@ export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
   )
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-panel rounded-lg shadow-2xl border border-subtle w-[420px] flex flex-col"
-        onClick={(e) => e.stopPropagation()}>
+    <Modal label="Import" onClose={onClose} className="w-[420px] flex flex-col">
         <div className="px-5 py-3 border-b border-subtle">
           <h2 className="text-base font-semibold text-primary">
             {adds ? `Import ${plural(adds)}?` : `Nothing new to import`}
@@ -85,7 +76,6 @@ export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
             </button>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

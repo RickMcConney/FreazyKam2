@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { fmtDuration } from '../cam/opTime'
 import { AlertTriangle, Info, CheckCircle2, Loader2, X } from 'lucide-react'
 import { ICON } from '../theme'
@@ -7,6 +7,7 @@ import { useProjectStore } from '../store/projectStore'
 import { useUIStore } from '../store/uiStore'
 import type { ExportPreflight } from '../cam/exportPreflight'
 import { fmtLen, fmtFeed, useWorkpieceStore } from '../store/workpieceStore'
+import { Modal } from '../ui'
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -20,14 +21,8 @@ function Row({ label, value }: { label: string; value: string }) {
 /** What the dialog shows while the review is worked out (TopBar): open at once, so the click
  *  is seen to have landed. The check runs on this thread, so Cancel is read once it ends. */
 export function ExportPreflightChecking({ onCancel }: { onCancel: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onCancel() } }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onCancel])
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onCancel}>
-      <div className="bg-panel rounded-lg shadow-2xl border border-subtle w-[460px] flex flex-col" onClick={(e) => e.stopPropagation()}>
+    <Modal label="G-code review" onClose={onCancel} className="w-[460px] flex flex-col">
         <div className="flex items-center justify-between px-5 py-3 border-b border-subtle">
           <h2 className="text-base font-semibold text-primary">G-code review</h2>
           <button onClick={onCancel} className="text-secondary hover:text-primary transition-colors"><X size={18} /></button>
@@ -36,8 +31,7 @@ export function ExportPreflightChecking({ onCancel }: { onCancel: () => void }) 
           <Loader2 size={20} className="animate-spin text-primary flex-shrink-0" />
           <span>Checking the program — writing it, timing it and looking for rapids into stock. A big job takes a few seconds.</span>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -73,20 +67,8 @@ export default function ExportPreflightDialog({
   // dialog instead, so it gets no field here.
   const [prefix, setPrefix] = useState(() => (projectName === 'Untitled Project' ? '' : projectName))
 
-  // Esc closes the dialog. (Enter is intentionally not bound — Export should be a
-  // deliberate click in a review dialog.)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onCancel() } }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onCancel])
-
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onCancel}>
-      <div
-        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[460px] max-h-[85vh] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal label="G-code review" onClose={onCancel} className="w-[460px] max-h-[85vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-subtle flex-shrink-0">
           <h2 className="text-base font-semibold text-primary flex items-center gap-2.5">
@@ -98,7 +80,7 @@ export default function ExportPreflightDialog({
           </button>
         </div>
 
-        {/* Body */}
+        {/* Body. Enter is not bound: Export should be a deliberate click in a review. */}
         <div className="overflow-y-auto px-5 py-4 flex flex-col gap-4 text-[13px]">
           {!report.hasToolpaths ? (
             <p className="text-warn">
@@ -257,7 +239,6 @@ export default function ExportPreflightDialog({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

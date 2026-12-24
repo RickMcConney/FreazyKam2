@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { X, ChevronDown, Check } from 'lucide-react'
+import { useLayer } from './layers'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -214,6 +215,30 @@ export function TitleField({ value, onCommit, label, placeholder }: {
   )
 }
 
+/** A question over everything: a dimmed page and a panel in its middle. EVERY dialog is one of
+ *  these, because it is what tells the key handlers that the keyboard is taken (ui/layers): Esc
+ *  closes it, and nothing typed reaches the drawing or the machine behind. Not on the page:
+ *  floating panels that are meant to be worked beside (the readouts, Restart the job). */
+export function Modal({ label, onClose, className, backdropCloses = true, children }: {
+  label: string; onClose: () => void; className?: string; children: ReactNode
+  /** Off where a stray click must not throw away the question. */
+  backdropCloses?: boolean
+}) {
+  const panel = useRef<HTMLDivElement>(null)
+  useLayer(true, 'dialog', onClose)
+  // Off the button that opened it, or Space and Enter would press that one again.
+  useEffect(() => { if (!panel.current?.contains(document.activeElement)) panel.current?.focus() }, [])
+  return (
+    <div role="dialog" aria-modal aria-label={label} onClick={backdropCloses ? onClose : undefined}
+      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+      <div ref={panel} tabIndex={-1} onClick={(e) => e.stopPropagation()}
+        className={cx('bg-panel rounded-lg shadow-2xl border border-subtle focus:outline-none', className)}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 export function Sheet({ open, onClose, title, subtitle, children, footer, actions, tabs, width = 1040 }: {
   open: boolean; onClose: () => void; title: ReactNode; subtitle?: ReactNode
   children: ReactNode; footer?: ReactNode; width?: number
@@ -222,12 +247,7 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, action
   /** Beside the close button: a search, the sheet's own commands. */
   actions?: ReactNode
 }) {
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [open, onClose])
+  useLayer(open, 'sheet', onClose)
   if (!open) return null
   return createPortal(
     <div className="fixed inset-0 z-40 flex items-center justify-center p-6" role="dialog" aria-modal>
@@ -290,15 +310,12 @@ export function Menu({ trigger, items, align = 'left', className, buttonClassNam
     const x = align === 'left' ? { left: r.left } : { right: window.innerWidth - r.right }
     setPos({ ...x, ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }), maxHeight: up ? above : below })
   }, [open, align])
+  useLayer(open, 'popover', () => setOpen(false))
   useEffect(() => {
     if (!open) return
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent && e.key !== 'Escape') return
-      setOpen(false)
-    }
-    window.addEventListener('keydown', close)
+    const close = () => setOpen(false)
     window.addEventListener('resize', close)
-    return () => { window.removeEventListener('keydown', close); window.removeEventListener('resize', close) }
+    return () => window.removeEventListener('resize', close)
   }, [open])
   return (
     <div className={cx('relative', className)}>
@@ -371,12 +388,11 @@ export function ContextMenu({ x, y, items, onClose, label }: { x: number; y: num
     const top = y + h + 8 <= window.innerHeight ? y : Math.max(8, y - h)
     setPos({ left, top, maxHeight: window.innerHeight - 16 })
   }, [x, y, items.length])
+  useLayer(true, 'popover', onClose)
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
-    window.addEventListener('keydown', key, true)
     window.addEventListener('resize', onClose)
     window.addEventListener('wheel', onClose, { passive: true })
-    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('resize', onClose); window.removeEventListener('wheel', onClose) }
+    return () => { window.removeEventListener('resize', onClose); window.removeEventListener('wheel', onClose) }
   }, [onClose])
   return createPortal(
     <>

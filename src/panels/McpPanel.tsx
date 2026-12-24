@@ -9,6 +9,7 @@ import {
   useMcpBridgeStore, setMcpBridgeEnabled, reconnectMcpBridge, setMcpBridgePort, type BridgeState,
 } from '../mcp/bridgeClient'
 import { DEFAULT_PORT } from '../mcp/protocol'
+import { Modal } from '../ui'
 
 export const DOT: Record<BridgeState, string> = {
   off: 'bg-gray-400 bg-hover',
@@ -97,11 +98,7 @@ export function McpDialog({ onClose }: { onClose: () => void }) {
     : `claude mcp add freazykam -e FREAZYKAM_MCP_PORT=${port} -- npx -y ${SERVER_PKG}`
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
-      <div
-        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[560px] max-h-[90vh] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal label="Connect an AI assistant" onClose={onClose} className="w-[560px] max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-3 border-b border-subtle">
           <h2 className="text-base font-semibold text-primary">Connect an AI assistant (MCP)</h2>
           <button onClick={onClose} className="text-secondary hover:text-primary transition-colors">
@@ -188,7 +185,6 @@ export function McpDialog({ onClose }: { onClose: () => void }) {
             </div>
           </details>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

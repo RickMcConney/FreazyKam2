@@ -1,6 +1,7 @@
 import { useUIStore } from '../store/uiStore'
 import { completeDxfImport } from '../io/importFile'
 import type { DxfUnitsChoice } from '../importers/dxfImporter'
+import { Modal } from '../ui'
 
 // Units prompt for DXF files with no $INSUNITS header. Driven by
 // uiStore.pendingDxfImport so any import entry point (toolbar button, canvas
@@ -11,8 +12,7 @@ export default function DxfUnitsDialog() {
   if (!pending) return null
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
-      <div className="bg-panel rounded-lg p-6 shadow-2xl w-80 border border-subtle">
+    <Modal label="DXF units" onClose={() => setPending(null)} backdropCloses={false} className="p-6 w-80">
         <h3 className="text-base font-semibold text-primary mb-1">DXF Units</h3>
         <p className="text-body text-tertiary mb-4">
           This DXF file has no unit information. Select the drawing units:
@@ -34,7 +34,6 @@ export default function DxfUnitsDialog() {
         >
           Cancel
         </button>
-      </div>
-    </div>
+    </Modal>
   )
 }

@@ -14,6 +14,7 @@ import { Download, ExternalLink, X } from 'lucide-react'
 import relayHtml from '../../controller/relay.html?raw'
 import { downloadText } from '../io/download'
 import { controllerOrigin, RELAY_FILE_NAME, RELAY_LEGACY_FILE_NAME, RELAY_PATH } from '../machine/relayClient'
+import { Modal } from '../ui'
 
 interface Props {
   address: string
@@ -38,11 +39,7 @@ export default function RelaySetupDialog({ address, onClose }: Props) {
   const code = (t: string) => <code className={codeCls}>{t}</code>
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
-      <div
-        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[540px] max-h-[90vh] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal label="Set up the controller link" onClose={onClose} className="w-[540px] max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-3 border-b border-subtle">
           <h2 className="text-base font-semibold text-primary">Set up the controller link</h2>
           <button onClick={onClose} className="text-secondary hover:text-primary transition-colors">
@@ -142,7 +139,6 @@ export default function RelaySetupDialog({ address, onClose }: Props) {
             Done
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

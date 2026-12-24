@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { modalOpen } from '../ui/layers'
 import { runPlan, type ConstraintPlan } from '../store/constraints'
 import { bakePathsStep, usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
@@ -67,6 +68,7 @@ export function useNudge({ modeRef, setLiveTransform, setFollowTransforms, setSn
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable) return
       if (e.ctrlKey || e.metaKey) return
       if (modeRef.current.type !== 'idle') return
+      if (modalOpen()) return   // the arrows are the dialog's, not the parts' behind it
       const ui = useUIStore.getState()
       if ((ui.activeTool !== 'select' && ui.activeTool !== 'region') || ui.nodeEditPathId) return
       // An operation's form open: the selection is what it cuts, and ← / → step through the

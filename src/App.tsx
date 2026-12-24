@@ -48,6 +48,7 @@ import { installAutosave, armAutosave, readSnapshot, clearSnapshot, applySnapsho
 import { token } from './tokens'
 import { matchShortcut } from './shortcuts'
 import { ContextMenuHost } from './ui/contextMenu'
+import { dialogOpen, modalOpen } from './ui/layers'
 import { stepProgram } from './design/stepProgram'
 import { CommandPalette, togglePalette } from './components/CommandPalette'
 import { setActiveTheme } from './colors'
@@ -149,8 +150,15 @@ function useKeyboardShortcuts() {
       if (inInput && !e.ctrlKey && !e.metaKey) return
 
       const ui = useUIStore.getState()
-      const sc = matchShortcut(e, { step: ui.step, canvas: showsCanvas(ui) && !ui.sheet })
+      const sc = matchShortcut(e, { step: ui.step, canvas: showsCanvas(ui) && !modalOpen() })
       if (!sc) return
+      // A dialog takes every key until it is answered. The file shortcuts are still kept from
+      // the browser, whose own ⌘S and ⌘O would open over it.
+      if (dialogOpen()) {
+        if (['save', 'open', 'new', 'palette'].includes(sc.id)) e.preventDefault()
+        if (sc.id === 'palette') togglePalette()
+        return
+      }
       // In a field only the file shortcuts work; undo there is the field's own.
       if (inInput && !['save', 'open', 'new', 'palette'].includes(sc.id)) return
 

@@ -31,12 +31,14 @@ import { pathVisual } from '../panels/TimelinePanel'
 import { compactOpName } from '../design/format'
 import { shortcutLabel } from '../shortcuts'
 import { cx } from '../ui'
+import { useLayer, dialogOpen } from '../ui/layers'
 
 type Item = { id: string; label: string; group: string; icon?: ReactNode; hint?: string; keywords?: string; run: () => void }
 
 const usePalette = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({ open: false, set: (open) => set({ open }) }))
 export const openPalette = () => usePalette.getState().set(true)
-export const togglePalette = () => usePalette.getState().set(!usePalette.getState().open)
+/** Closes it, or opens it — not over a dialog, whose question comes first. */
+export const togglePalette = () => { const { open, set } = usePalette.getState(); if (open || !dialogOpen()) set(!open) }
 
 const I = (C: typeof Search) => <C size={15} />
 const inDesign = (f: () => void) => () => { const ui = useUIStore.getState(); if (ui.step !== 'design') ui.setStep('design'); f() }
@@ -149,6 +151,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
   const list = useRef<HTMLDivElement>(null)
+  useLayer(true, 'dialog', onClose)
   // Built once per opening: what the drawing and the program hold right now.
   const all = useMemo(() => [...commands(), ...things()], [])
   const cmds = useMemo(() => all.filter((i) => !['Object', 'Operation', 'Tool library'].includes(i.group)), [all])
@@ -158,7 +161,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   const run = (it: Item | undefined) => { if (!it) return; onClose(); it.run() }
   return createPortal(
     <div className="fixed inset-0 z-[60] bg-black/30 flex justify-center items-start pt-[12vh]" onPointerDown={onClose}>
-      <div role="dialog" aria-label="Search" onPointerDown={(e) => e.stopPropagation()}
+      <div role="dialog" aria-modal aria-label="Search" onPointerDown={(e) => e.stopPropagation()}
         className="w-[560px] max-w-[calc(100vw-32px)] rounded-xl bg-raised border border-default shadow-[0_16px_48px_rgb(0_0_0/0.45)] overflow-hidden">
         <div className="flex items-center gap-2.5 h-12 px-4 border-b border-subtle">
           <Search size={16} className="text-icon flex-shrink-0" />
@@ -169,7 +172,6 @@ function Palette({ onClose }: { onClose: () => void }) {
               if (e.key === 'ArrowDown') { e.preventDefault(); setAt((a) => Math.min(shown.length - 1, a + 1)) }
               else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((a) => Math.max(0, a - 1)) }
               else if (e.key === 'Enter') { e.preventDefault(); run(shown[at]) }
-              else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() }
             }}
             className="flex-1 min-w-0 bg-transparent text-body text-primary placeholder:text-tertiary focus:outline-none" />
           <kbd className="text-label text-tertiary font-mono">Esc</kbd>

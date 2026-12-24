@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useSimStore } from '../store/simStore'
 import { useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
+import { modalOpen } from '../ui/layers'
 import type { Gesture } from './useGesture'
 
 interface KeyActions {
@@ -35,6 +36,8 @@ export function useCanvasKeys({ setSpaceHeld, setAltDown, setShiftDown }: Gestur
     const onDown = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return
+      // A sheet or a dialog covers the canvas: the keyboard is its. (Its Esc never gets here.)
+      if (modalOpen()) return
       if (e.code === 'Space' && !useSimStore.getState().gcode) { e.preventDefault(); setSpaceHeld(true) }
       if (e.shiftKey) setShiftDown(true)
       if (e.key === 'Alt') {
@@ -68,9 +71,8 @@ export function useCanvasKeys({ setSpaceHeld, setAltDown, setShiftDown }: Gestur
         } else {
           // No tool to leave: Escape puts away what is open, one thing a press — an open
           // form (and what it was given to cut) — and drops
-          // the selection. Not while a dialog or a sheet has the keyboard: Escape is theirs.
+          // the selection.
           const ui = useUIStore.getState()
-          if (ui.sheet || document.querySelector('[role="dialog"]')) return
           if (ui.machineFormActive) ui.setMachineFormActive(false)
           usePathsStore.getState().selectPath(null)
         }

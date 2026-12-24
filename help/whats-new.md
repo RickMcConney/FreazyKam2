@@ -5,6 +5,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 ## December 24, 2026
 
 - **Machine Axes**, with its Rotate button, is always in view in the Machine profile, no longer inside Machine Motion.
+- With a dialog open, keys no longer jog the machine or change the drawing behind it, and Esc closes only the dialog. Esc still stops a moving machine.
 
 ## December 23, 2026
 

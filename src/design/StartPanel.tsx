@@ -102,7 +102,7 @@ function ShapePicker() {
   const close = () => useUIStore.getState().setShapePickerOpen(false)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role="dialog"], [role="menu"]')) close()
+      if (e.key === 'Escape' && !e.defaultPrevented) close()   // (anything open over it takes Esc first: ui/layers)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

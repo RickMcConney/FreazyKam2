@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Eye } from 'lucide-react'
 import { useUIStore, type ToolpathView } from '../store/uiStore'
 import { cx } from '../ui'
+import { useLayer } from '../ui/layers'
 
 const LAYERS: [keyof ToolpathView, string, string][] = [
   ['rapids', 'Rapids', 'Moves in the air between cuts, dashed red'],
@@ -36,13 +37,12 @@ export function ToolpathViewButton({ compact = false }: { compact?: boolean }) {
   const set = useUIStore((s) => s.setTpView)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  useLayer(open, 'popover', () => setOpen(false))
   useEffect(() => {
     if (!open) return
     const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }
     window.addEventListener('pointerdown', away, true)
-    window.addEventListener('keydown', esc, true)
-    return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', esc, true) }
+    return () => window.removeEventListener('pointerdown', away, true)
   }, [open])
   const plain = view.rapids && !view.width && !view.direction
   return (

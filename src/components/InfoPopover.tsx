@@ -1,17 +1,19 @@
 import { useRef, useState } from 'react'
 import { Info } from 'lucide-react'
 import { ICON } from '../theme'
+import { useLayer } from '../ui/layers'
 
 const POPOVER_WIDTH = 400
 
 // A clickable “i” icon that opens a small panel with the given text in larger,
-// easy-to-read type. Closes via the X button or by clicking anywhere outside.
+// easy-to-read type. Closes with Esc or by clicking anywhere.
 // Positioned at click time (fixed coords) so it isn't clipped by the scrolling
 // sidebar it usually lives in.
 export default function InfoPopover({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
+  useLayer(open, 'popover', () => setOpen(false))
 
   function toggle() {
     if (open) { setOpen(false); return }

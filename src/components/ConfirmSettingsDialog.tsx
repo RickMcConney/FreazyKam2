@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
 import { exportSettings } from '../io/settingsFile'
+import { Modal } from '../ui'
 
 export interface ChangeGroup {
   heading: string
@@ -28,18 +28,8 @@ export default function ConfirmSettingsDialog({ title, intro, groups, confirmLab
   const shown = groups.filter((g) => g.items.length)
   const changes = shown.some((g) => g.tone !== 'keep')
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
-
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-panel rounded-lg shadow-2xl border border-subtle w-[460px] flex flex-col"
-        onClick={(e) => e.stopPropagation()}>
+    <Modal label={title} onClose={onClose} className="w-[460px] flex flex-col">
         <div className="px-5 py-3 border-b border-subtle">
           <h2 className="text-base font-semibold text-primary">{changes ? title : 'Nothing to change'}</h2>
         </div>
@@ -77,7 +67,6 @@ export default function ConfirmSettingsDialog({ title, intro, groups, confirmLab
             </button>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

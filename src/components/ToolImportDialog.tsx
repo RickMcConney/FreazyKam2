@@ -1,7 +1,8 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useUIStore } from '../store/uiStore'
 import { useToolStore, folderNames, MY_TOOLS } from '../store/toolStore'
 import { applyToolFolderImport, planSummary, planToolFolderImport, type ToolFileImport } from '../io/settingsFile'
+import { Modal } from '../ui'
 
 // The Tool Library's import: a tool set lands in a NAMED FOLDER, never loose among the
 // user's own tools. The folder starts as the vendor's name (or the file's) and can be
@@ -15,14 +16,6 @@ export default function ToolImportDialog({ file, onClose }: { file: ToolFileImpo
   const listId = useId()
   const named = folder.trim() !== ''
   const exists = folder.trim() === MY_TOOLS || folderNames(tools).includes(folder.trim())
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
 
   const doImport = () => {
     const r = applyToolFolderImport(file.tools, folder)
@@ -39,9 +32,7 @@ export default function ToolImportDialog({ file, onClose }: { file: ToolFileImpo
   const plural = (n: number) => `${n} tool${n === 1 ? '' : 's'}`
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-panel rounded-lg shadow-2xl border border-subtle w-[460px] flex flex-col"
-        onClick={(e) => e.stopPropagation()}>
+    <Modal label="Import tools" onClose={onClose} className="w-[460px] flex flex-col">
         <div className="px-5 py-3 border-b border-subtle">
           <h2 className="text-base font-semibold text-primary">
             Import {plural(file.tools.length)} from {file.format === 'Fusion 360' ? 'a Fusion 360 library' : 'a tool set'}
@@ -95,7 +86,6 @@ export default function ToolImportDialog({ file, onClose }: { file: ToolFileImpo
             {adds ? `Import ${plural(adds)}` : 'Nothing new'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

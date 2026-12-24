@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useUIStore } from '../store/uiStore'
 import { applySettings, describeReplace, describeSection, exportSettings, sectionAddsAnything, type MergeMode } from '../io/settingsFile'
 import { SETTINGS_SECTIONS, type SectionKey, type SettingsFile } from '../io/settingsMerge'
+import { Modal } from '../ui'
 
 // What a settings file holds, one checkbox a section, before anything changes. The tool
 // library and post-processors can be ADDED to (the default — they start ticked when that
@@ -17,14 +18,6 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
   const [chosen, setChosen] = useState<Set<SectionKey>>(() => new Set(present
     .filter((s) => s.mode === 'merge' && sectionAddsAnything(file, s.key as 'tools' | 'postProcessors' | 'materials' | 'spindles'))
     .map((s) => s.key)))
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
 
   const [modes, setModes] = useState<Record<'tools' | 'postProcessors', MergeMode>>({ tools: 'merge', postProcessors: 'merge' })
   const setMode = (k: 'tools' | 'postProcessors', m: MergeMode) => {
@@ -42,9 +35,7 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
   const saved = file.savedAt ? new Date(file.savedAt).toLocaleString() : null
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-panel rounded-lg shadow-2xl border border-subtle w-[460px] flex flex-col"
-        onClick={(e) => e.stopPropagation()}>
+    <Modal label="Import settings" onClose={onClose} className="w-[460px] flex flex-col">
         <div className="px-5 py-3 border-b border-subtle">
           <h2 className="text-base font-semibold text-primary">Import Settings</h2>
           {saved && <p className="text-xs text-tertiary mt-0.5">Exported {saved}{file.build ? ` · FreazyKam build ${file.build}` : ''}</p>}
@@ -113,7 +104,6 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
             {replacing ? 'Import and replace' : 'Import'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

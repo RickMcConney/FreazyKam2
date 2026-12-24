@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { useUIStore } from '../store/uiStore'
 import { useWorkpieceStore, fmtLen } from '../store/workpieceStore'
 import { LengthInput } from '../panels/machine/shared'
 import { CARD_MM, NOMINAL_PX_PER_MM, displayKey, useRealScale, useScreenScaleStore } from '../canvas/screenScale'
 import { ICON } from '../theme'
+import { Modal } from '../ui'
 
 // Calibrate screen: match a card (or a ruler) held against the display, so the canvas's
 // 1:1 button can show parts at their real size. See canvas/screenScale.ts for why a
@@ -35,16 +36,6 @@ function CalibrationBody({ close }: { close: () => void }) {
   const [refMM, setRefMM] = useState(CARD_MM)
   const card = Math.abs(refMM - CARD_MM) < 1e-6
 
-  // Escape cancels, in the capture phase so App's own key handler does not read it as
-  // "leave the current tool" — as ConfirmNewProjectDialog does.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [close])
-
   const clamp = (v: number) => Math.min(MAX_PX, Math.max(MIN_PX, v))
   const save = () => {
     setCalibration(displayKey(display), { pxPerMM: px, dpr: display.dpr })
@@ -59,11 +50,7 @@ function CalibrationBody({ close }: { close: () => void }) {
   const fineBtn = 'p-1.5 rounded border border-default text-secondary hover:bg-hover'
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={close}>
-      <div
-        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[760px] max-w-[95vw] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal label="Calibrate screen" onClose={close} className="w-[760px] max-w-[95vw] flex flex-col">
         <div className="px-5 py-3 border-b border-subtle">
           <h2 className="text-base font-semibold text-primary">Calibrate Screen</h2>
         </div>
@@ -132,7 +119,6 @@ function CalibrationBody({ close }: { close: () => void }) {
             Save
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

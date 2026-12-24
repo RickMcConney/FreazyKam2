@@ -7,6 +7,7 @@ import { exportGcode } from '../io/gcodeExport'
 import { sanitizeFileName } from '../io/filename'
 import { exportDrawing, DRAWING_FORMATS, type DrawingFormat } from '../io/drawingExport'
 import { pathsForExport } from '../io/svgExport'
+import { Modal } from '../ui'
 
 const META = {
   project: { title: 'Save Project', ext: '.fkam', verb: 'Save' },
@@ -51,18 +52,10 @@ export default function SaveDialog() {
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'Enter') { e.preventDefault(); confirm() }
-    if (e.key === 'Escape') { e.preventDefault(); closeSaveDialog() }
   }
 
   return (
-    <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50"
-      onClick={closeSaveDialog}
-    >
-      <div
-        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[420px] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal label={meta.title} onClose={closeSaveDialog} className="w-[420px] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-subtle">
           <h2 className="text-base font-semibold text-primary">{meta.title}</h2>
@@ -137,7 +130,6 @@ export default function SaveDialog() {
             {meta.verb}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

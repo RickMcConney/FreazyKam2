@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useUIStore } from '../store/uiStore'
 import { SHORTCUTS as TABLE, shortcutLabel } from '../shortcuts'
 import { HELP_HOME } from '../help/helpTopics'
+import { Modal } from '../ui'
 
 type Section = {
   title: string
@@ -118,14 +119,7 @@ export default function HelpPanel() {
   if (!helpOpen) return null
 
   return (
-    <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50"
-      onClick={() => setHelpOpen(false)}
-    >
-      <div
-        className="bg-panel rounded-lg shadow-2xl border border-subtle w-[680px] max-h-[80vh] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal label="FreazyKam help" onClose={() => setHelpOpen(false)} className="w-[680px] max-h-[80vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-subtle flex-shrink-0">
           <h2 className="text-base font-semibold text-primary">FreazyKam Help</h2>
@@ -209,7 +203,6 @@ export default function HelpPanel() {
             </p>
           </section>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
