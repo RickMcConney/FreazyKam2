@@ -4,29 +4,18 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 ## December 24, 2026
 
-- **Machine Axes**, with its Rotate button, is always in view in the Machine profile, no longer inside Machine Motion.
-- With a dialog open, keys no longer jog the machine or change the drawing behind it, and Esc closes only the dialog. Esc still stops a moving machine.
-- Changing the safe height updates every toolpath at once, 3D Profile, Surface and Inlay included, with no regenerating.
-- A depth in percent is of the stock under where the cut starts, so 100% on a pocket's floor goes just through instead of a pocket's depth too deep.
-- Changing a bit's angle or size in the tool library updates the toolpaths that use it. V-carves used to keep the old angle.
-- Turning a V-bit into a taper in the library starts at 5° per side, not at the V-bit's 60°.
-- Adding a finishing tool to pockets made one at a time no longer cuts one of them twice as deep.
-- An inlay's finishing tool can be added or taken away when editing it, and its wall cut comes and goes with it.
-- Ticking or unticking **Optimize Path** and generating again replaces the earlier profiles instead of cutting the parts twice.
-- Pocket: **Rows** cuts every straight row of a Raster or Auto fill the same way, **Climb** or **Conventional**. **Mixed**, the zigzag, is still the default.
-- Toolpath forms are shorter: with two tools, one box is open at a time and the other sums itself up, with anything not at its default in blue. Each tool's feeds and speeds are in its own box, both halves of an inlay included.
-- The feed and spindle sliders follow the mouse on large 3D jobs, and the time estimate and checks catch up sooner after a change.
-- V-Carve with the V-bit clearing the floor itself: each part of the shape is cleared from its widest middle out, and like parts are cut alike. It used to start in a corner by the wall in places, and to cut a slot from one middle to the next.
-- 3D Profile: the roughing bit has a feed, plunge and spindle override of its own.
-- A new Drill starts at **Auto**, not at the last drilling's start height.
-- In Simulate, a click on a part selects it and nothing can be moved. The arrow keys only step through the program.
-- **Space** + drag pans in Design after a visit to Simulate too, and leaving Simulate pauses the playback.
-- Opening another toolpath or object asks before closing a form you have changed. Corners, Tiling and Double-Sided no longer ask about changes already made.
-- Importing a file or opening a project from the Machine step shows the drawing.
-- Post-processors: `{safeZ}` writes the job's safe height in the start, end and tool change G-code. The built-ins go home at it, and the checks warn when your own post goes lower.
-- A tiled job keeps the cuts that run past the two ends of the board.
-- The checks see a part cut free from the floor of a recess, and no longer count a toolpath that failed.
-- After an error the app shows a crash screen with Continue, where it could go blank.
+- Toolpath forms are shorter: with two tools, one box is open at a time and the other shows a summary, with anything you changed in blue.
+- Feeds and speeds are in each tool's own box. 3D Profile's roughing bit now has its own.
+- Pocket: **Rows** cuts every straight row the same way, **Climb** or **Conventional**. **Mixed** zigzags as before.
+- V-Carve with the V-bit clearing the floor itself works from the middle of each part outward, and cuts matching parts alike.
+- An inlay's finishing tool can be added or removed when editing it.
+- A depth in percent is of the stock under where the cut starts, so 100% on a pocket's floor goes just through.
+- Changing a bit's angle or size in the tool library updates the toolpaths that use it.
+- In Simulate, a click selects a part and nothing can be moved.
+- Opening another toolpath or object asks before closing a form you have changed.
+- The feed and spindle sliders keep up with the mouse on large 3D jobs.
+- **Machine Axes**, with its Rotate button, is always in view in the Machine profile.
+- Post-processors: `{safeZ}` writes the job's safe height in your start, end and tool change G-code.
 
 ## December 23, 2026
 
