@@ -1,4 +1,5 @@
 import type { ReliefSetting } from '../cam/cornerRelief'
+import { atSafeHeight, safeHeightDrifted, segmentsAtSafeHeight } from '../cam/programOps'
 import { create } from 'zustand'
 import { opColor } from '../colors'
 import { uid } from '../uid'
@@ -522,6 +523,9 @@ interface ToolpathState {
   // from — a reorder, a deleted op or an edited depth all move the floor another op
   // sits on, and nothing about THAT op changed. Not recorded: it's derived state.
   revalidateStartHeights: () => void
+  // Puts every finished toolpath at the job's safe height, by moving its travel moves
+  // (cam/programOps). Returns the few it cannot, for the caller to regenerate. Not recorded.
+  restateSafeHeight: () => AnyOperation[]
   // The stock's thickness changed: put every depth given as a percentage of it right. Returns
   // the operations it moved, for the caller to regenerate. Not recorded: it is part of the
   // stock change, which undo takes back with the operations as they were.
@@ -985,11 +989,17 @@ export const useToolpathStore = create<ToolpathState>()((set, get) => ({
     // OTHER operations: reorder them, or change the depth of one, and this op's start
     // height silently becomes something else. Comparing the two is the only way to know.
     const startZNow = cur ? startZOf(cur, get().operations) : 0
-    const generatedWith: GeneratedWith = builtWith ?? {
+    const stamp: GeneratedWith = builtWith ?? {
       entryHint: cur?.entryHint,
       safeHeightMM: useWorkpieceStore.getState().safeHeightMM,
       startZMM: startZNow,
     }
+    // The safe height moved while this was generating: restated on the way in, or the change
+    // would never reach it (restateSafeHeight touches finished toolpaths only).
+    const { safeHeightMM } = useWorkpieceStore.getState()
+    const restated = Math.abs(stamp.safeHeightMM - safeHeightMM) > 1e-9 ? segmentsAtSafeHeight(segments, stamp.safeHeightMM, safeHeightMM) : null
+    if (restated) segments = restated
+    const generatedWith = restated ? { ...stamp, safeHeightMM } : stamp
     const drifted = generatedWith.startZMM !== undefined
       && Math.abs(generatedWith.startZMM - startZNow) >= 1e-9
     if (bufferDerived(id, { segments, status: drifted ? 'needs-update' : 'done', errorMessage: undefined, generatedWith } as Partial<AnyOperation>)) return
@@ -1067,6 +1077,14 @@ export const useToolpathStore = create<ToolpathState>()((set, get) => ({
     // Moving the path that defines a pocket moves the floor of everything sitting in it,
     // and those ops don't reference the path themselves.
     get().revalidateStartHeights()
+  },
+
+  restateSafeHeight: () => {
+    const { safeHeightMM } = useWorkpieceStore.getState()
+    const drifted = get().operations.filter((o) => safeHeightDrifted(o, safeHeightMM))
+    const moved = new Map(drifted.map((o) => [o.id, atSafeHeight(o, safeHeightMM)]))
+    if (drifted.length > 0) set((s) => ({ operations: s.operations.map((o) => moved.get(o.id) ?? o) }))
+    return drifted.filter((o) => !moved.get(o.id))
   },
 
   revalidateStartHeights: () => {

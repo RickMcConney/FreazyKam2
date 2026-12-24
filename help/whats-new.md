@@ -6,6 +6,11 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 - **Machine Axes**, with its Rotate button, is always in view in the Machine profile, no longer inside Machine Motion.
 - With a dialog open, keys no longer jog the machine or change the drawing behind it, and Esc closes only the dialog. Esc still stops a moving machine.
+- Changing the safe height updates every toolpath at once, 3D Profile, Surface and Inlay included, with no regenerating.
+- Post-processors: `{safeZ}` writes the job's safe height in the start, end and tool change G-code. The built-ins go home at it, and the checks warn when your own post goes lower.
+- A tiled job keeps the cuts that run past the two ends of the board.
+- The checks see a part cut free from the floor of a recess, and no longer count a toolpath that failed.
+- After an error the app shows a crash screen with Continue, where it could go blank.
 
 ## December 23, 2026
 

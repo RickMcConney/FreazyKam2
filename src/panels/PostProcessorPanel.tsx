@@ -103,15 +103,15 @@ function ProfileEditor({ profile }: { profile: PostProcessorProfile }) {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Start G-code" hint="Emitted once at job start, after G20/G21" warn={lengthWarning(profile.startGcode, true)}>
+        <Field label="Start G-code" hint="Emitted once at job start, after G20/G21. Placeholder: {safeZ} = the safe height" warn={lengthWarning(profile.startGcode, true)}>
           <textarea value={profile.startGcode} onChange={(e) => up({ startGcode: e.target.value })} className={textareaCls} rows={8} />
         </Field>
-        <Field label="End G-code" hint="Emitted once at job end" warn={lengthWarning(profile.endGcode, true)}>
+        <Field label="End G-code" hint="Emitted once at job end. Placeholder: {safeZ} = the safe height" warn={lengthWarning(profile.endGcode, true)}>
           <textarea value={profile.endGcode} onChange={(e) => up({ endGcode: e.target.value })} className={textareaCls} rows={8} />
         </Field>
       </div>
 
-      <Field label="Tool change G-code" hint="Emitted before each new tool. Placeholder: {tool} = the new bit's number and name" warn={lengthWarning(profile.toolChangeGcode, true)}>
+      <Field label="Tool change G-code" hint="Emitted before each new tool. Placeholders: {tool} = the new bit's number and name, {safeZ} = the safe height" warn={lengthWarning(profile.toolChangeGcode, true)}>
         <textarea value={profile.toolChangeGcode} onChange={(e) => up({ toolChangeGcode: e.target.value })} className={textareaCls} rows={10} />
       </Field>
 

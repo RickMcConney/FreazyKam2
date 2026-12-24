@@ -56,6 +56,33 @@ function sub(template: string, vals: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_, k) => String(vals[k] ?? ''))
 }
 
+/** `{safeZ}` in a start, tool-change or end block: the job's safe height as the program writes Z.
+ *  Only that placeholder — these blocks are free text, and other braces in them are the user's. */
+const fillSafeZ = (block: string, safeZ: string): string => block.replace(/\{safeZ\}/gi, safeZ)
+
+/**
+ * The height (mm over the stock) an end block brings the tool DOWN to before it moves across the
+ * board, or null when it never goes under the safe height first. A fixed `G0 Z10` clears the work
+ * until the safe height is raised past it for a clamp; then the way home is through the clamp.
+ * Read as the machine would, up to where that stops being possible: a homing or machine-coordinate
+ * move leaves the height unknown, and relative moves (G91) end the reading.
+ */
+export function endBlockLowTravelMM(endGcode: string, unitMode: 'mm' | 'in', safeHeightMM: number): number | null {
+  let low: number | null = null
+  for (const raw of endGcode.split('\n')) {
+    const line = raw.replace(/\([^)]*\)?/g, ' ').replace(/;.*/, '').toUpperCase()
+    if (/G0*91(?![\d.])/.test(line)) return null
+    if (/\$H|G0*(53|28|30)(?!\d)/.test(line)) { low = null; continue }
+    const z = /Z\s*([-+]?(?:\d+\.?\d*|\.\d+))/.exec(line)
+    if (z) {
+      const mm = parseFloat(z[1]) * (unitMode === 'in' ? 25.4 : 1)
+      low = mm < safeHeightMM - 1e-6 ? mm : null
+    } else if (/Z\s*\{SAFEZ\}/.test(line)) low = null
+    if (low !== null && /[XY]\s*[-+.\d]/.test(line)) return low
+  }
+  return null
+}
+
 /** What the controller already holds: the motion mode, the last X/Y/Z written and the
  *  feed. null = not known, so the next word for it is written whatever its value. */
 export interface ModalWords { g: number | null; x: number | null; y: number | null; z: number | null; f: number | null }
@@ -499,7 +526,7 @@ export function generateGcodeWithOps(
 
   // Segments are stored in workpiece-local coords (0→W, 0→H).
   // G-code must be relative to the machine zero (the origin point the user set on the workpiece).
-  const { widthMM, heightMM, thicknessMM, origin, zOrigin, spindleType, customDialRpm, machineXDir, machineName } = useWorkpieceStore.getState()
+  const { widthMM, heightMM, thicknessMM, origin, zOrigin, safeHeightMM, spindleType, customDialRpm, machineXDir, machineName } = useWorkpieceStore.getState()
   const xDir: MachineXDir = machineXDir ?? 'right'
   const org = originWorldXY(origin, widthMM, heightMM)
   // A drawing point → machine X/Y in mm: relative to the work origin, then turned to the
@@ -509,6 +536,7 @@ export function generateGcodeWithOps(
   // Z datum offset: segment Z is top-referenced (Z=0 at top surface). For a bottom-of-stock
   // origin, shift the emitted Z up by the stock thickness so Z=0 lands at the stock bottom.
   const zOff = zDatumOffsetMM(zOrigin, thicknessMM)
+  const safeZ = f(toOut(safeHeightMM + zOff, profile), profile.unitMode === 'in' ? 4 : 3)
 
   // Comment telling the operator which dial detent to set on a fixed-speed trim
   // router (DeWalt/Makita/custom) for the given RPM. Empty for VFD/manual spindles.
@@ -545,7 +573,7 @@ export function generateGcodeWithOps(
   // Every tool the program runs, in the order it runs them (ToolDef N is entry N).
   const toolSeq: Tool[] = []
   const toolChangeLines = (tool: Tool) =>
-    profile.toolChangeGcode.split('\n').map((l) => tagToolChangeM0(l, toolSeq.length, tool, profile.commentStyle))
+    fillSafeZ(profile.toolChangeGcode, safeZ).split('\n').map((l) => tagToolChangeM0(l, toolSeq.length, tool, profile.commentStyle))
   // The unit word is emitted from `profile.unitMode`, which is the ONLY thing that decides
   // whether the coordinates below are inches or mm (see `fmtCoord`). It used to come from
   // the start-block template, which every built-in gets right — but a user profile copied
@@ -555,7 +583,7 @@ export function generateGcodeWithOps(
   // cannot express "inch output" on its own anyway, so nothing is lost by overriding it.
   lines.push(profile.unitMode === 'in' ? 'G20' : 'G21')
   if (profile.startGcode.trim()) {
-    const startLines = profile.startGcode.split('\n').flatMap((line) => {
+    const startLines = fillSafeZ(profile.startGcode, safeZ).split('\n').flatMap((line) => {
       if (!/\bG2[01]\b/.test(line)) return [line]   // nothing to do — leave it alone
       const stripped = line.replace(/\bG2[01]\b\s*/g, '').trimEnd()
       // If the unit word was the only code on the line, drop the line whole — otherwise
@@ -849,7 +877,8 @@ export function generateGcodeWithOps(
           return profile.endGcode.split('\n').map((line) => shiftEndBlockZ(line, zOffOut, decs)).join('\n')
         })()
       : profile.endGcode
-    lines.push(...endBlock.split('\n'))
+    // {safeZ} after the shift: it already counts the datum.
+    lines.push(...fillSafeZ(endBlock, safeZ).split('\n'))
   }
 
   const simHeader = stockSimHeader(toolSeq, profile, {
@@ -995,7 +1024,7 @@ export function downloadGcode(content: string, filename: string) {
 // sign (inch posts write 4 places), a 5-digit feed or spindle speed.
 const WORST_CASE_PLACEHOLDER: Record<string, string> = {
   x: '-1234.5678', y: '-1234.5678', z: '-1234.5678', i: '-1234.5678', j: '-1234.5678',
-  f: '99999', s: '99999',
+  f: '99999', s: '99999', safeZ: '-1234.5678',
 }
 
 /**

@@ -204,6 +204,11 @@ export function loadProject(data: ProjectData | unknown, fileName?: string) {
 
 function installProject(project: ParsedProject, fileName?: string) {
   leaveDocument()
+  // The old document goes BEFORE the new one's stock and safe height arrive, as New Project has
+  // it: App regenerates what those change, and would set about rebuilding toolpaths that are
+  // about to be thrown away.
+  usePathsStore.getState().replacePaths([])
+  useToolpathStore.getState().replaceOperations([])
   const wp = project.workpiece
   // A number the file actually holds, or the default — a hand-edited "300" or null must not
   // reach the stock size.

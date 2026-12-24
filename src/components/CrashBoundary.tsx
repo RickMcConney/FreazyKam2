@@ -8,14 +8,21 @@ import { recordCrash, type CrashEntry } from '../util/crashLog'
 // so it survives the unmount: CONTINUE mounts the app again over the same drawing.
 // The error is shown, and kept (util/crashLog), so the cause can be found.
 
-interface State { entry: CrashEntry | null }
+interface State {
+  /** Wrapped, since anything can be thrown, null included. */
+  thrown: { error: unknown } | null
+  entry: CrashEntry | null
+}
 
 export class CrashBoundary extends Component<{ children: ReactNode }, State> {
-  state: State = { entry: null }
+  state: State = { thrown: null, entry: null }
 
-  static getDerivedStateFromError(): Partial<State> {
-    // The entry itself is written in componentDidCatch, which has the component stack.
-    return {}
+  // What is drawn NEXT is decided here, before componentDidCatch runs. Left out, the same tree
+  // was drawn again, and an error that repeats (most do: the document that broke it is still
+  // there) then went past this boundary and unmounted the app: the white page this is here to
+  // prevent. The log entry comes a moment later, with the component stack.
+  static getDerivedStateFromError(error: unknown): Partial<State> {
+    return { thrown: { error } }
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
@@ -23,8 +30,8 @@ export class CrashBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   render() {
-    const { entry } = this.state
-    if (!entry) return this.props.children
+    const { thrown, entry } = this.state
+    if (!thrown) return this.props.children
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-raised text-primary p-6">
         <div className="max-w-2xl w-full space-y-3">
@@ -34,7 +41,7 @@ export class CrashBoundary extends Component<{ children: ReactNode }, State> {
             Continue puts the app back over it. If that fails, Reload offers the last autosave.
           </p>
           <div className="flex gap-2">
-            <button onClick={() => this.setState({ entry: null })}
+            <button onClick={() => this.setState({ thrown: null, entry: null })}
               className="flex items-center gap-1.5 px-3 py-1 rounded bg-inverse text-on-inverse hover:bg-inverse">
               <Play size={14} /> Continue
             </button>
@@ -44,10 +51,10 @@ export class CrashBoundary extends Component<{ children: ReactNode }, State> {
             </button>
           </div>
           <pre className="text-xs whitespace-pre-wrap break-words max-h-[50vh] overflow-auto rounded border border-default p-2 bg-panel select-text">
-            {entry.message}
-            {entry.hiddenForS !== null ? `\n\nPage had been hidden ${entry.hiddenForS} s, visible again ${entry.sinceVisibleS} s before this.` : ''}
-            {entry.stack ? `\n\n${entry.stack}` : ''}
-            {entry.componentStack ? `\n\nComponents:${entry.componentStack}` : ''}
+            {entry?.message ?? String(thrown.error)}
+            {entry && entry.hiddenForS !== null ? `\n\nPage had been hidden ${entry.hiddenForS} s, visible again ${entry.sinceVisibleS} s before this.` : ''}
+            {entry?.stack ? `\n\n${entry.stack}` : ''}
+            {entry?.componentStack ? `\n\nComponents:${entry.componentStack}` : ''}
           </pre>
         </div>
       </div>

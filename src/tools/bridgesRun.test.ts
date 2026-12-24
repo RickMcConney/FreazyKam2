@@ -36,6 +36,12 @@ const ops = [
 const ids = (ps: ImportedPath[]) => ps.map((p) => p.id)
 
 describe('holdableParts — strips join the PARTS, not what a drag box caught with them', () => {
+  it('counts a cut from the floor of a recess by where it ends, not by its own depth', () => {
+    const cut = (depthMM: number) => [{ id: 'o', type: 'profile', side: 'outside', pathId: 'groove', depthMM, generatedWith: { safeHeightMM: 5, startZMM: -12 } }] as unknown as AnyOperation[]
+    expect(holdableParts([part, groove], cut(6), 18, 2).map((p) => p.id)).toEqual(['part', 'groove'])
+    expect(holdableParts([part, groove], cut(3), 18, 2).map((p) => p.id)).toEqual(['part'])
+  })
+
   // The reported sheet: every outline, label stroke and hole selected, and every stroke and
   // hole given joins out to its own part's edge — dozens of tabs on a part that needed two.
   it('leaves out labels, holes and outlines only engraved shallower than the stock', () => {

@@ -240,6 +240,19 @@ describe('replacing and revising a generated set', () => {
   })
 })
 
+describe('setSegments and the safe height', () => {
+  it('puts a toolpath whose generation began before the height changed at the new one', () => {
+    const id = T().addOperation({ type: 'surface', name: 'S', toolId: 't', status: 'generating', segments: [], color: '#fff', visible: true } as never)
+    const was = useWorkpieceStore.getState().safeHeightMM
+    useWorkpieceStore.setState({ safeHeightMM: 25 })
+    T().setSegments(id, [{ x: 0, y: 0, z: 5, rapid: true }, { x: 0, y: 0, z: -3, rapid: false }], { safeHeightMM: 5 })
+    const o = T().operations.find((x) => x.id === id)!
+    expect(o.segments.map((s) => s.z)).toEqual([25, -3])
+    expect(o.generatedWith?.safeHeightMM).toBe(25)
+    useWorkpieceStore.setState({ safeHeightMM: was })
+  })
+})
+
 describe('setSegments and start heights', () => {
   // A 100 mm pocket 3 deep, and a smaller pocket inside it that starts on its floor.
   const outer = path('outer', rectD(0, 0, 100, 100))

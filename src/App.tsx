@@ -33,6 +33,7 @@ import { useToolStore } from './store/toolStore'
 import { useTimelineStore } from './timeline/timelineStore'
 import { regenerateMany } from './cam/regenerate'
 import { opsWithStaleStepDown } from './cam/feedDependents'
+import { safeHeightDrifted } from './cam/programOps'
 import { useMaterialStore, materialInfo, sameMaterial } from './store/materialStore'
 import { useSpindleStore } from './store/spindleStore'
 import { migrateCustomSpindle, syncActiveSpindleRange } from './store/spindleMigrate'
@@ -256,6 +257,16 @@ function useStockDependentSync() {
       regenerateMany(stale)
     })
   }, [])
+  // The safe height is in every toolpath, 3D ones included, but only as the Z of its travel
+  // moves: they are moved, and nothing is generated again (but for a height that cannot be told
+  // from the approach's).
+  useEffect(() => useWorkpieceStore.subscribe((state, prev) => {
+    if (state.safeHeightMM === prev.safeHeightMM) return
+    if (!useToolpathStore.getState().operations.some((op) => safeHeightDrifted(op, state.safeHeightMM))) return
+    useSimStore.getState().invalidateSim()
+    const left = useToolpathStore.getState().restateSafeHeight()
+    if (left.length > 0) regenerateMany(left)
+  }), [])
   // …and the auto step-downs: they are worked out from the material's hardness, the
   // machine's rigidity and the Auto Feeds switch, and baked into the toolpath — so a change
   // to any of them regenerates the toolpaths whose step-down it actually moves.

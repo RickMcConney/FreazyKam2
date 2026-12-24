@@ -37,6 +37,7 @@ the current built-in and take future updates again.
 | `{f}` | Feed rate |
 | `{s}` | Spindle speed |
 | `{tool}` | The new bit's number and name, as `T2 1/4" End Mill`. Tool change G-code only |
+| `{safeZ}` | The job's safe height, in the file's units. Start, end and tool change G-code only |
 | `{i}` `{j}` | Arc centre offset |
 
 ## Buttons

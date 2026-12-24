@@ -122,7 +122,7 @@ duplicate a profile and edit the copy.
 | **Unit mode** | Sets the coordinates *and* emits G20/G21 |
 | **Comment style** | `; semicolon`, `( parenthesis )` or none |
 | **Start G-code** | Once at job start, after G20/G21 |
-| **End G-code** | Once at job end |
+| **End G-code** | Once at job end. `{safeZ}` is the job's safe height |
 | **Tool change G-code** | Before each new tool. `{tool}` is its number and name |
 | **Spindle on / off** | `{s}` is the speed |
 | **Rapid / Cut move** | `{x} {y} {z} {f}` |
@@ -137,6 +137,11 @@ axes run the other way round, set **Machine profile → Machine Axes** ([Machine
 axes](03-stock-and-tools.md#machine-axes)) rather than swapping them here: a swap mirrors
 the part and runs every arc backwards, and the move and arc fields say so in amber if a
 template does it.
+
+**Go home at the safe height** — write the retract in the end block as `G0 Z{safeZ}`, as the
+built-ins do. A fixed `G0 Z10` brings the tool *down* to 10 mm when the safe height is higher,
+and the move back to X0 Y0 then crosses the board, clamps and all, at that height. The export
+review warns when a post does it.
 
 **Compact G-code** leaves out of each move whatever the controller already holds. G0/G1,
 the axes and the feed are all *modal* — they stay in force until changed — so after

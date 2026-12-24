@@ -143,11 +143,34 @@ describe('optimizeStartPoints — rebuilding exactly the operations the chain in
     ])
   })
 
-  it('regenerates everything after the safe height changes', async () => {
-    setOps(upToDate(op('a', { x: 40, y: 30 }), undefined), upToDate(op('b', { x: 70, y: 10 }), { x: 40, y: 30 }))
-    useWorkpieceStore.setState({ safeHeightMM: 10 })
+  // Every kind travels at the safe height, the ones that ignore the entry hint too: they were
+  // skipped, and a 3D Profile exported after raising it for a clamp still rapided at the old one.
+  for (const over of [{ type: 'pocket' }, { type: 'surface' }, { type: 'inlay' }, { type: 'profile3d' }, { type: 'vcarve', clearing: { toolId: 't' } }, { type: 'pocket', finishHalf: true }]) {
+    it(`puts ${over.type}${'clearing' in over ? ' with clearing' : 'finishHalf' in over ? ' finishing half' : ''} at a new safe height without generating it again`, async () => {
+      setOps(upToDate(op('x', { x: 40, y: 30 }, over), undefined))
+      useWorkpieceStore.setState({ safeHeightMM: 25 })
+      await optimizeStartPoints()
+      expect(regenerated).toEqual([])
+      expect(get('x').segments.map((s) => s.z)).toEqual([-3, 25])
+      expect(get('x').generatedWith?.safeHeightMM).toBe(25)
+    })
+  }
+
+  it('generates again what was made at a safe height as low as the approach, which cannot be told from it', async () => {
+    useWorkpieceStore.setState({ safeHeightMM: 25 })
+    const low = (type: string) => ({ ...op(type, { x: 40, y: 30 }, { type }), generatedWith: { safeHeightMM: 1, startZMM: 0 } }) as AnyOperation
+    setOps(low('surface'), low('pocket'))
     await optimizeStartPoints()
-    expect(regenerated.map((r) => r.id)).toEqual(['a', 'b'])
+    expect(regenerated.map((r) => r.id)).toEqual(['surface', 'pocket'])
+  })
+
+  it('reads the safe height off the rapids of a toolpath from a file too old to say, and leaves imported G-code alone', async () => {
+    useWorkpieceStore.setState({ safeHeightMM: 25 })
+    setOps(op('old', { x: 40, y: 30 }, { type: 'surface' }), op('g', { x: 1, y: 1 }, { type: 'gcode' }))
+    await optimizeStartPoints()
+    expect(regenerated).toEqual([])
+    expect(get('old').segments.map((s) => s.z)).toEqual([-3, 25])
+    expect(get('g').segments.map((s) => s.z)).toEqual([-3, 5])
   })
 
   it('regenerates an operation whose start height drifted since it was generated', async () => {

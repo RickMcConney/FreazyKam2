@@ -5,6 +5,7 @@ import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolStore } from '../store/toolStore'
 import { resolveStartZForOp } from './startHeight'
+import { safeHeightDrifted } from './programOps'
 import { cellKey, cellOffset, opCell, type Cell } from './sheets'
 import { pathCell } from '../canvas/useSheets'
 
@@ -122,6 +123,8 @@ const sameHint = (a: XY | undefined, b: XY | undefined): boolean =>
 
 export async function optimizeStartPoints(): Promise<void> {
   const { widthMM, heightMM, safeHeightMM } = useWorkpieceStore.getState()
+  // An undo or an old file can bring back a toolpath made at another safe height.
+  useToolpathStore.getState().restateSafeHeight()
   const chain = chainWalker()
 
   const operations = useToolpathStore.getState().operations
@@ -143,9 +146,12 @@ export async function optimizeStartPoints(): Promise<void> {
     // (a raster field starts at a corner of the image, wherever the tool came from), and a
     // flute starts where its profile does.
     // Regenerating them for a hint would cost their full generation and change nothing,
-    // so they only move the cursor along — unless they are stale anyway.
+    // so they only move the cursor along — unless they are stale anyway, or are still at
+    // another SAFE HEIGHT (restateSafeHeight could not move them): one left at the old height
+    // rapids through the clamp the new one was raised to clear.
     if (op.type === 'surface' || op.type === 'inlay' || (op.type === 'vcarve' && !!op.clearing) || (op.type === 'pocket' && !!op.finishHalf) || op.type === 'profile3d' || op.type === 'photovcarve' || op.type === 'fluting' || op.type === 'gcode') {
-      if (stale) await regenerateOperation(op.id)
+      const now = useToolpathStore.getState().operations.find((o) => o.id === op.id)
+      if (stale || (now && safeHeightDrifted(now, safeHeightMM))) await regenerateOperation(op.id)
       const updated = useToolpathStore.getState().operations.find((o) => o.id === op.id)
       if (updated?.status !== 'done') continue
       chain.pass(updated)

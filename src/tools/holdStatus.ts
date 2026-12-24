@@ -3,7 +3,7 @@
 // the panel and the export check never disagree about a part.
 //
 // A part is CUT FREE when an outside or on-the-line profile or trochoidal cut goes right through
-// the stock round it — the depth read as holdableParts reads it (tools/bridgeParts). An onion
+// the stock round it — the depth read off the stock's top, wherever the cut starts (cam/programOps). An onion
 // skin is not: the skin holds it. A hidden operation is not cut, so it frees nothing. An INSIDE
 // cut through the stock frees the piece inside the line — a hole's slug, or a part cut to the
 // inside of its line — and that counts too once it is MIN_SLUG_MM across: as big as the
@@ -17,6 +17,7 @@ import { useTabStore, type Tab } from '../store/tabStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { isOpenPath } from '../panels/machine/containment'
 import { stripEnds } from '../cam/bridgePick'
+import { reachesThrough } from '../cam/programOps'
 import { holdIndexNow } from './bridgesRun'
 import { MIN_SLUG_MM, type BridgeSet } from '../cam/bridges'
 import { getBBox } from '../canvas/selectionUtils'
@@ -29,7 +30,7 @@ export function cutFreeIds(ops: readonly AnyOperation[], thicknessMM: number): S
   const ids = new Set<string>()
   for (const op of ops) {
     if (!op.visible || (op.type !== 'profile' && op.type !== 'trochoidal') || op.side === 'inside') continue
-    if (op.depthMM < thicknessMM - 1e-6) continue
+    if (!reachesThrough(op, thicknessMM)) continue
     for (const id of pathIdsOf(op)) ids.add(id)
   }
   return ids
@@ -40,7 +41,7 @@ export function insideFreeIds(ops: readonly AnyOperation[], thicknessMM: number)
   const ids = new Set<string>()
   for (const op of ops) {
     if (!op.visible || (op.type !== 'profile' && op.type !== 'trochoidal') || op.side !== 'inside') continue
-    if (op.depthMM < thicknessMM - 1e-6) continue
+    if (!reachesThrough(op, thicknessMM)) continue
     for (const id of pathIdsOf(op)) ids.add(id)
   }
   return ids
@@ -82,9 +83,10 @@ export function stripHeldIds(bridges: BridgeSet | null): Set<string> {
   return out
 }
 
-/** `holdStatus` of the document as it stands. */
-export function holdStatusNow(): PartHold[] {
+/** `holdStatus` of the document as it stands; `counts` leaves out operations the asker knows
+ *  will not be cut (the export check, a failed one). */
+export function holdStatusNow(counts: (op: AnyOperation) => boolean = () => true): PartHold[] {
   const wp = useWorkpieceStore.getState()
-  return holdStatus(usePathsStore.getState().paths, useToolpathStore.getState().operations, wp.thicknessMM,
+  return holdStatus(usePathsStore.getState().paths, useToolpathStore.getState().operations.filter(counts), wp.thicknessMM,
     useTabStore.getState().tabs, stripHeldIds(wp.bridges))
 }

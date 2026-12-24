@@ -1,6 +1,13 @@
-import { describe, it, expect } from 'vitest'
-import { parseProject, ProjectFileError } from './projectLoad'
+import { describe, it, expect, vi } from 'vitest'
+import { parseProject, loadProject, ProjectFileError } from './projectLoad'
 import { PROJECT_VERSION } from './projectSave'
+import { useToolpathStore, type AnyOperation } from '../store/toolpathStore'
+import { useWorkpieceStore } from '../store/workpieceStore'
+
+vi.mock('../cam/regenerate', () => ({
+  regenerateAffectedMany: vi.fn(), regenerateAffected: vi.fn(), regenerateMany: vi.fn(),
+  regenerateOperation: vi.fn(), regenerateAll: vi.fn(),
+}))
 
 // A minimal project as buildProjectData writes one.
 const good = () => ({
@@ -92,5 +99,20 @@ describe('parseProject — reads what it can', () => {
   it('reads a v4 X-distance constraint as a polar one', () => {
     const data = { ...good(), constraints: [{ id: 'c1', kind: 'distX', from: { kind: 'stock' }, to: { kind: 'path', id: 'p1' }, valueMM: -40 }] }
     expect(parseProject(data).constraints[0]).toMatchObject({ distanceMM: 40, angleDeg: 180 })
+  })
+})
+
+describe('loadProject — puts the old document away first', () => {
+  it('has no old toolpath in place when the new stock and safe height arrive, for App to regenerate', () => {
+    useWorkpieceStore.setState({ thicknessMM: 12, safeHeightMM: 5 })
+    useToolpathStore.setState({ operations: [{ id: 'old', type: 'pocket', status: 'done', segments: [] } as unknown as AnyOperation] })
+    const there: string[][] = []
+    const off = useWorkpieceStore.subscribe(() => { there.push(useToolpathStore.getState().operations.map((o) => o.id)) })
+    loadProject({ ...good(), workpiece: { ...good().workpiece, safeHeightMM: 25 } })
+    off()
+    expect(there.length).toBeGreaterThan(0)
+    expect(there.flat()).not.toContain('old')
+    expect(useWorkpieceStore.getState().safeHeightMM).toBe(25)
+    expect(useToolpathStore.getState().operations.map((o) => o.id)).toEqual(['o1'])
   })
 })

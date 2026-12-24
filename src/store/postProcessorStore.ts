@@ -64,7 +64,7 @@ const GRBL_MM: PostProcessorProfile = {
   // tool by hand (resume on cycle-start); the next op re-issues M3 with its own
   // RPM. Without the pause a multi-tool file would plough on with the wrong bit.
   toolChangeGcode: 'M5\nM0',
-  endGcode: 'M5 (spindle off)\nG0 Z10.000 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
+  endGcode: 'M5 (spindle off)\nG0 Z{safeZ} (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
   builtin: true,
   ...RS274_MOTION,
 }
@@ -77,7 +77,7 @@ const GRBL_IN: PostProcessorProfile = {
   commentStyle: 'parenthesis',
   startGcode: 'G90 (absolute positioning)\nG17 (XY plane)',
   toolChangeGcode: 'M5\nM0',
-  endGcode: 'M5 (spindle off)\nG0 Z0.400 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
+  endGcode: 'M5 (spindle off)\nG0 Z{safeZ} (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
   builtin: true,
   ...RS274_MOTION,
 }
@@ -98,7 +98,7 @@ const FLUIDNC_MM: PostProcessorProfile = {
   commentStyle: 'parenthesis',
   startGcode: 'G90 (absolute positioning)\nG94 (feed in units per minute)\nG17 (XY plane)',
   toolChangeGcode: 'M5\nM0',
-  endGcode: 'M5 (spindle off)\nG0 Z10.000 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
+  endGcode: 'M5 (spindle off)\nG0 Z{safeZ} (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
   builtin: true,
   ...RS274_MOTION,
 }
@@ -108,7 +108,7 @@ const FLUIDNC_IN: PostProcessorProfile = {
   id: 'fluidnc-in',
   name: 'FluidNC (inches)',
   unitMode: 'in',
-  endGcode: 'M5 (spindle off)\nG0 Z0.400 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
+  endGcode: 'M5 (spindle off)\nG0 Z{safeZ} (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
 }
 
 // A LowRider 4 on FluidNC with the router on a relay, zeroed by probing the top of the stock.
@@ -159,7 +159,7 @@ const GRBLHAL_MM: PostProcessorProfile = {
   commentStyle: 'parenthesis',
   startGcode: 'G90 (absolute positioning)\nG94 (feed in units per minute)\nG17 (XY plane)',
   toolChangeGcode: 'M5\nM0',
-  endGcode: 'M5 (spindle off)\nG0 Z10.000 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
+  endGcode: 'M5 (spindle off)\nG0 Z{safeZ} (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
   builtin: true,
   ...RS274_MOTION,
 }
@@ -173,7 +173,7 @@ const LINUXCNC_MM: PostProcessorProfile = {
   commentStyle: 'parenthesis',
   startGcode: 'G90 (absolute positioning)\nG94 (feed in units per minute)\nG17 (XY plane)\nG54 (work offset 1)\nG64 P0.01 (path blending, 0.01 tolerance)',
   toolChangeGcode: 'M5\nM0',
-  endGcode: 'M5 (spindle off)\nM9 (coolant off)\nG0 Z10.000 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
+  endGcode: 'M5 (spindle off)\nM9 (coolant off)\nG0 Z{safeZ} (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
   builtin: true,
   ...RS274_MOTION,
 }
@@ -187,7 +187,7 @@ const MACH3_MM: PostProcessorProfile = {
   commentStyle: 'parenthesis',
   startGcode: 'G90 (absolute positioning)\nG17 (XY plane)\nG40 (cancel cutter compensation)\nG49 (cancel tool length offset)\nG80 (cancel canned cycle)',
   toolChangeGcode: 'M5\nM0',
-  endGcode: 'M5 (spindle off)\nM9 (coolant off)\nG0 Z10.000 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
+  endGcode: 'M5 (spindle off)\nM9 (coolant off)\nG0 Z{safeZ} (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
   builtin: true,
   ...RS274_MOTION,
 }
@@ -200,7 +200,7 @@ const UCCNC_MM: PostProcessorProfile = {
   commentStyle: 'parenthesis',
   startGcode: 'G90 (absolute positioning)\nG17 (XY plane)\nG40 (cancel cutter compensation)\nG49 (cancel tool length offset)\nG80 (cancel canned cycle)',
   toolChangeGcode: 'M5\nM0',
-  endGcode: 'M5 (spindle off)\nG0 Z10.000 (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
+  endGcode: 'M5 (spindle off)\nG0 Z{safeZ} (retract clear of the work)\nG0 X0 Y0 (return to origin)\nM30 (program end)',
   builtin: true,
   ...RS274_MOTION,
 }

@@ -25,6 +25,7 @@
 
 import type { AnyOperation, MotionSegment } from '../store/toolpathStore'
 import type { Stock } from './sheets'
+import { arcAngles } from './geom'
 
 /** The axis the board slides along between tiles. */
 export type TileAxis = 'x' | 'y'
@@ -204,13 +205,10 @@ interface ArcSweep { cx: number; cy: number; a0: number; d: number; r0: number; 
 
 function arcSweep(p: P3, s: MotionSegment): ArcSweep {
   const { cx, cy, cw } = s.arc!
-  const a0 = Math.atan2(p.y - cy, p.x - cx)
-  const a1 = Math.atan2(s.y - cy, s.x - cx)
-  const full = Math.abs(p.x - s.x) < 1e-9 && Math.abs(p.y - s.y) < 1e-9
-  let d: number
-  if (cw) { d = a0 - a1; while (d <= 1e-12) d += 2 * Math.PI; if (full) d = 2 * Math.PI; d = -d }
-  else { d = a1 - a0; while (d <= 1e-12) d += 2 * Math.PI; if (full) d = 2 * Math.PI }
-  return { cx, cy, a0, d, r0: Math.hypot(p.x - cx, p.y - cy), r1: Math.hypot(s.x - cx, s.y - cy), z0: p.z, z1: s.z }
+  // The G-code writer's own reading, full circles included: a circle whose end is a rounding
+  // error off its start was read here as no move at all, and dropped.
+  const { a0, a1 } = arcAngles(p.x, p.y, s.x, s.y, cx, cy, cw)
+  return { cx, cy, a0, d: a1 - a0, r0: Math.hypot(p.x - cx, p.y - cy), r1: Math.hypot(s.x - cx, s.y - cy), z0: p.z, z1: s.z }
 }
 
 const arcPoint = (a: ArcSweep, t: number): P3 => {
@@ -343,7 +341,10 @@ function shift(segs: MotionSegment[], dx: number, dy: number): MotionSegment[] {
 export function tileOps(ops: AnyOperation[], t: Tiling, s: Stock, k: number, safeZ: (op: AnyOperation) => number): AnyOperation[] {
   const b = tileBounds(t, s)
   const off = tileOffset(t, s, k)
-  const lo = b[k], hi = b[k + 1]
+  // The first tile has everything before its seam, the last everything after: a cut may run past
+  // the board's own ends (an outside profile round a part nearer the end than the tool's radius
+  // does), and stopping the windows AT the ends left that side of the part uncut.
+  const lo = k === 0 ? -Infinity : b[k], hi = k === b.length - 2 ? Infinity : b[k + 1]
   const pinIds = t.pinPathIds ?? []
   const result: AnyOperation[] = []
   for (const op of ops) {

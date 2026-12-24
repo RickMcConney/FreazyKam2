@@ -259,6 +259,43 @@ describe('where the tool goes', () => {
     expect(has(/after a through-cut/)).toBe(false)
   })
 
+  it("warns when the post's own end block goes home below the safe height, and not once it says {safeZ}", () => {
+    const pp = usePostProcessorStore.getState()
+    const mine = { ...pp.getActiveProfile(), id: 'mine', name: 'Mine', builtin: false, endGcode: 'M5\nG0 Z10\nG0 X0 Y0\nM30' }
+    usePostProcessorStore.setState({ profiles: [...pp.profiles, mine], activeId: 'mine' })
+    const home = /end G-code of "Mine" goes down to 10\.0 mm .* below the safe height of 25\.0 mm.*Z\{safeZ\}/
+    useWorkpieceStore.setState({ safeHeightMM: 25 })
+    expect(has(home)).toBe(false)   // nothing to export
+    setOps(op())
+    expect(has(home)).toBe(true)
+    useWorkpieceStore.setState({ safeHeightMM: 5 })
+    expect(has(/goes down to/)).toBe(false)
+    useWorkpieceStore.setState({ safeHeightMM: 25 })
+    usePostProcessorStore.setState({ profiles: [...pp.profiles, { ...mine, endGcode: 'G0 Z{safeZ}\nG0 X0 Y0' }] })
+    expect(has(/goes down to/)).toBe(false)
+    usePostProcessorStore.setState({ profiles: pp.profiles, activeId: pp.activeId })
+  })
+
+  it('sees a through-cut that starts on the floor of a recess', () => {
+    const onFloor = op({ name: 'Cut out', type: 'profile', side: 'outside', depthMM: 6, generatedWith: { safeHeightMM: 5, startZMM: -12 } })
+    setOps(onFloor, op({ name: 'Pocket A' }))
+    expect(has(/after a through-cut — Pocket A/)).toBe(true)
+  })
+
+  it('does not say a FAILED cut-out freed its part, nor that anything runs after it — but an out-of-date one will', () => {
+    usePathsStore.setState({ paths: [{ id: 'part', name: 'Part', d: 'M 10 10 L 60 10 L 60 60 L 10 60 Z', visible: true, color: '#fff' }] })
+    const cut = (status: string, segments = square(5, 5, 65, 65, -18)) => op({ name: 'Cut out', type: 'profile', side: 'outside', depthMM: 18, pathId: 'part', status, segments })
+    setOps(cut('error', []), op({ name: 'Pocket A' }))
+    expect(has(/cut free/)).toBe(false)
+    expect(has(/after a through-cut/)).toBe(false)
+    for (const status of ['done', 'needs-update']) {
+      setOps(cut(status), op({ name: 'Pocket A' }))
+      expect(has(/cut free with nothing holding it \(Part\)/)).toBe(true)
+      expect(has(/after a through-cut/)).toBe(true)
+    }
+    usePathsStore.setState({ paths: [] })
+  })
+
   it('warns when the cut round one part runs into another, naming both, and when one cut is made twice', () => {
     const box = (id: string, x: number) => ({ id, name: id, d: `M${x},20 L${x + 30},20 L${x + 30},50 L${x},50 Z`, visible: true }) as unknown as ImportedPath
     const cut = (pathId: string, x: number) => op({ name: `Cut ${pathId}`, type: 'profile', side: 'outside', pathId, segments: square(x - 3, 17, x + 33, 53) })

@@ -4,6 +4,7 @@
 import { useToolpathStore, pathIdsOf, type AnyOperation } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
 import { maxCutRadiusMM, interiorPoint } from '../cam/geom'
+import { cutBottomMM } from '../cam/programOps'
 import type { ImportedPath } from '../store/pathsStore'
 import { isOpenPath, flattenCached, insideCompound } from '../panels/machine/containment'
 import { outermostPaths } from '../panels/machine/selectionKinds'
@@ -36,7 +37,7 @@ export function holdableParts<P extends ImportedPath>(paths: P[], ops: readonly 
   for (const op of bridgedOps(ops).filter((o) => 'side' in o && o.side !== 'inside')) {
     // Deep enough to reach a strip's top (the stock's bottom + its height, `holdTopZ`): an
     // onion skin is held as well as a cut right through.
-    const deep = 'depthMM' in op && (op as { depthMM: number }).depthMM > thicknessMM - holdHeightMM + 1e-6
+    const deep = (cutBottomMM(op) ?? 0) > thicknessMM - holdHeightMM + 1e-6
     for (const id of pathIdsOf(op)) (deep ? through : shallow).add(id)
   }
   const closed = paths.filter((p) => !isOpenPath(p) && (through.has(p.id) || !shallow.has(p.id)))
@@ -58,7 +59,7 @@ export function holdableHoles<P extends ImportedPath>(paths: P[], parts: Importe
   for (const op of ops) {
     for (const id of pathIdsOf(op)) cut.add(id)
     if ((op.type === 'profile' || op.type === 'trochoidal') && op.side === 'inside'
-      && op.depthMM > thicknessMM - holdHeightMM + 1e-6) for (const id of pathIdsOf(op)) deepInside.add(id)
+      && (cutBottomMM(op) ?? 0) > thicknessMM - holdHeightMM + 1e-6) for (const id of pathIdsOf(op)) deepInside.add(id)
   }
   const partIds = new Set(parts.map((p) => p.id))
   const candidates = paths.filter((p) => !partIds.has(p.id) && !isOpenPath(p) && (deepInside.has(p.id) || !cut.has(p.id)))

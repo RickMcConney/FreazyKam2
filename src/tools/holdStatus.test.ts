@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { cutFreeIds, holdStatus } from './holdStatus'
+import { cutFreeIds, insideFreeIds, holdStatus } from './holdStatus'
 import type { AnyOperation } from '../store/toolpathStore'
 import type { ImportedPath } from '../store/pathsStore'
 import type { Tab } from '../store/tabStore'
@@ -36,6 +36,14 @@ describe('cutFreeIds — the paths a visible cut goes right through the stock ro
       op({ type: 'pocket', pathId: 'a', depthMM: 18 }),
     ]
     expect(cutFreeIds(ops, 18).size).toBe(0)
+  })
+
+  it('reads the depth from the stock\'s top: a cut on the floor of a recess goes through at less', () => {
+    const inRecess = (depthMM: number, side = 'outside') => op({ side, pathId: 'a', depthMM, generatedWith: { safeHeightMM: 5, startZMM: -6 } })
+    expect([...cutFreeIds([inRecess(6)], 12)]).toEqual(['a'])
+    expect([...insideFreeIds([inRecess(6, 'inside')], 12)]).toEqual(['a'])
+    expect(cutFreeIds([inRecess(5)], 12).size).toBe(0)
+    expect(cutFreeIds([op({ side: 'outside', pathId: 'a', depthMM: 6 })], 12).size).toBe(0)
   })
 
   it('counts every part of an Optimize Path profile', () => {

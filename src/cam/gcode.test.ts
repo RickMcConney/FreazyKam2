@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { generateGcode, generateGcodePerTool, commentLines, MAX_GCODE_LINE, templateLongLines, templateSwapsAxes } from './gcode'
+import { generateGcode, generateGcodePerTool, commentLines, MAX_GCODE_LINE, templateLongLines, templateSwapsAxes, endBlockLowTravelMM } from './gcode'
 import { parseGcode } from '../sim/gcodeParser'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { usePostProcessorStore, BUILTIN_PROFILES, linksAsRapids, type PostProcessorProfile } from '../store/postProcessorStore'
@@ -286,6 +286,31 @@ describe('generateGcode — origin and Z datum', () => {
     expect(end).toContain('g0 z17.000 (lift to Z3)\n')
     expect(end).toContain('G1 Z14.000 ; Z7 here\n')
     expect(end).toContain('G53 G0 Z-5\n')
+  })
+
+  it("{safeZ} in the start, tool-change and end blocks is the job's safe height, in the post's units and off its datum", () => {
+    const post = { ...POST, startGcode: 'G90\nG0 Z{safeZ} (start)', toolChangeGcode: 'M0 {tool}\nG0 Z{safeZ} (change)', endGcode: 'G0 Z{safeZ} (home)\nG0 X0 Y0 {note}\nM30' }
+    const ops = [makeOp([rapid(0, 0, 25), cut(0, 0, -1)]), makeOp([rapid(0, 0, 25), cut(0, 0, -1)], { id: 'op2', toolId: 't2' })]
+    const at = (g: string) => [...g.matchAll(/G0 Z(\S+) \((start|change|home)\)/g)].map((m) => `${m[2]} ${m[1]}`)
+    useWorkpieceStore.setState({ safeHeightMM: 25 })
+    expect(at(gen(ops, post))).toEqual(['start 25.000', 'change 25.000', 'home 25.000'])
+    // Any other braces in these blocks are the user's own text.
+    expect(gen(ops, post)).toContain('G0 X0 Y0 {note}')
+    expect(at(gen(ops, { ...post, unitMode: 'in' }))).toEqual(['start 0.9843', 'change 0.9843', 'home 0.9843'])
+    useWorkpieceStore.setState({ zOrigin: 'bottom' }) // thickness 12: counted once
+    expect(at(gen(ops, post))).toEqual(['start 37.000', 'change 37.000', 'home 37.000'])
+    useWorkpieceStore.setState({ safeHeightMM: 5 })
+  })
+
+  it('every built-in goes home at the safe height, however high, and never below it', () => {
+    useWorkpieceStore.setState({ safeHeightMM: 25 })
+    for (const p of BUILTIN_PROFILES) {
+      expect(endBlockLowTravelMM(p.endGcode, p.unitMode, 25), p.name).toBeNull()
+      const end = gen([makeOp([rapid(0, 0, 25), cut(0, 0, -1)])], p).split('\n').slice(-6).join('\n')
+      expect(end, p.name).not.toMatch(/\{safeZ\}/i)
+      if (/X0 Y0/.test(p.endGcode)) expect(end, p.name).toContain(p.unitMode === 'in' ? 'G0 Z0.9843' : 'G0 Z25.000')
+    }
+    useWorkpieceStore.setState({ safeHeightMM: 5 })
   })
 
   it('bottom-of-stock Z origin lifts an arc that is expanded to lines, not just plain moves', () => {
@@ -925,6 +950,31 @@ describe('comment lines — no line longer than any controller accepts', () => {
     const g = generateGcode([makeOp([rapid(0, 0, 5), cut(0, 0, -1), cut(10, 0, -1)], { name: 'Profile '.repeat(15) })],
       longTools, 'a project name that goes on and on '.repeat(4), { ...POST, commentStyle: 'parenthesis' })
     for (const l of g.split('\n')) expect(l.length).toBeLessThanOrEqual(MAX_GCODE_LINE)
+  })
+})
+
+describe('endBlockLowTravelMM — an end block that comes down before it goes home', () => {
+  const low = (block: string, safe = 25, unit: 'mm' | 'in' = 'mm') => endBlockLowTravelMM(block, unit, safe)
+
+  it('finds a fixed height under the safe height, before or on the move across', () => {
+    expect(low('M5\nG0 Z10.000 (retract)\nG0 X0 Y0\nM30')).toBe(10)
+    expect(low('G0Z10\ng0x0y0')).toBe(10)
+    expect(low('G0 X0 Y0 Z10')).toBe(10)
+    expect(low('G0 Z0.4\nG0 X0 Y0', 25, 'in')).toBeCloseTo(10.16, 9)
+  })
+
+  it('says nothing when the height is the safe height or above, or is {safeZ}', () => {
+    expect(low('G0 Z10\nG0 X0 Y0', 10)).toBeNull()
+    expect(low('G0 Z40\nG0 X0 Y0')).toBeNull()
+    expect(low('G0 Z10\nG0 Z{safeZ}\nG0 X0 Y0')).toBeNull()
+  })
+
+  it('leaves alone a descent AFTER the move, a comment, and what it cannot follow', () => {
+    expect(low('G0 X0 Y0\nG0 Z5\nM30')).toBeNull()
+    expect(low('M5 (was Z10)\nG0 X0 Y0 ; not Z3')).toBeNull()
+    expect(low('G0 Z10\n$HZ\nG0 X0 Y0')).toBeNull()
+    expect(low('G53 G0 Z-5\nG0 X0 Y0')).toBeNull()
+    expect(low('G91\nG0 Z10\nG0 X5')).toBeNull()
   })
 })
 

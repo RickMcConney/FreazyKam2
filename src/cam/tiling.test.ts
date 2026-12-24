@@ -180,6 +180,25 @@ describe("a tile's program", () => {
     }
   })
 
+  it('loses nothing of a cut that runs past the ends of the board: the first and last tiles have all of it', () => {
+    // An outside profile round a part 1 mm in from each end: the tool's centre runs 2 mm off both.
+    const loop: MotionSegment[] = [{ x: -2, y: 10, z: SAFE, rapid: true }, { x: -2, y: 10, z: -3, rapid: false },
+      { x: 602, y: 10, z: -3, rapid: false }, { x: 602, y: 110, z: -3, rapid: false }, { x: -2, y: 110, z: -3, rapid: false }, { x: -2, y: 10, z: -3, rapid: false }]
+    const cutLength = (segs: MotionSegment[]) => segs.reduce((sum, g, i) => sum + (i > 0 && !g.rapid && g.z < 0 ? Math.hypot(g.x - segs[i - 1].x, g.y - segs[i - 1].y) : 0), 0)
+    const o = { id: 'o', type: 'profile', segments: loop } as unknown as AnyOperation
+    const tiles = [0, 1, 2, 3].map((k) => tileOps([o], t, stock, k, () => SAFE)[0].segments)
+    expect(cutLength(loop)).toBe(2 * 604 + 2 * 100)
+    expect(tiles.reduce((sum, segs) => sum + cutLength(segs), 0)).toBeCloseTo(cutLength(loop), 6)
+  })
+
+  it('keeps a full circle whose end is a rounding error off its start, as the G-code writer does', () => {
+    for (const off of [0, 1e-7, -1e-7]) {
+      const circle: MotionSegment[] = [{ x: 150, y: 130, z: -2, rapid: false }, { x: 150 + off, y: 130, z: -2, rapid: false, arc: { cx: 150, cy: 150, cw: true } }]
+      const left = clipToWindow(circle, 0, 150, 'x', SAFE)
+      expect(Math.min(...left.map((g) => g.x))).toBeCloseTo(130, 1)
+    }
+  })
+
   it('drills the pin holes for the NEXT tile whole, outside its own window, and no other tile drills them', () => {
     const ops = [0, 1, 2, 3].map(pinOp)
     for (let k = 0; k < 4; k++) {

@@ -2,7 +2,7 @@ import { opCell, opsAtSheetOrigins, opsOnCell, programSheetCount, sameCell, STOC
 import { holdStatusNow } from '../tools/holdStatus'
 import { dowelDepthMM } from './doubleSided'
 import { tileCount, tileOps, tilingProblem } from './tiling'
-import { reachesProgram, isThroughCut } from './programOps'
+import { reachesProgram, willReachProgram, isThroughCut } from './programOps'
 import { sheetLayoutNow } from '../canvas/useSheets'
 import { useToolpathStore, nothingToCut, type AnyOperation } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
@@ -10,7 +10,7 @@ import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useWorkpieceStore, fmtLen, zDatumOffsetMM, machineMotionLimits, type Material } from '../store/workpieceStore'
 import { feedsForTool, fmtPercent, type FeedOverride, aimChipLoad, toolChipCeilingMM, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from './feeds'
 import { feedDiameterMM } from './geom'
-import { generateGcodeWithOps, initialToolId, programToolRuns } from './gcode'
+import { generateGcodeWithOps, initialToolId, programToolRuns, endBlockLowTravelMM } from './gcode'
 import { movesToDrawing, toMachine } from './machineFrame'
 import { parseGcode, segTool, toolTypeOf, feedDiameterOf, type ParsedGcode } from '../sim/gcodeParser'
 import { lengthBelowSpeed } from '../sim/motionPlanner'
@@ -328,10 +328,21 @@ export function buildExportPreflight(): ExportPreflight {
     })
   }
 
+  // The way home after the last cut, if the post brings the tool down first (its text is the
+  // user's, so it is said rather than rewritten).
+  const homeZ = doneOps.length > 0 ? endBlockLowTravelMM(profile.endGcode, profile.unitMode, safeHeightMM) : null
+  if (homeZ !== null) {
+    warnings.push({
+      level: 'warn',
+      text: `The end G-code of "${profile.name}" goes down to ${fmt(homeZ)} and then moves across the board, below the safe height of ${fmt(safeHeightMM)}: ` +
+        `it can hit a clamp the job itself clears. In the post-processor's End G-code, write Z{safeZ} for that height.`,
+    })
+  }
+
   // A PART CUT FREE WITH NOTHING HOLDING IT (tools/holdStatus — the rule Hold-down's list
   // uses): on the last pass the cutter throws it, or it shifts into the bit and breaks it.
   // Easy to miss on the canvas, so it is said by name.
-  const loose = holdStatusNow().filter((h) => h.heldBy === 'none')
+  const loose = holdStatusNow(willReachProgram).filter((h) => h.heldBy === 'none')
   if (loose.length > 0) {
     const names = loose.slice(0, 4).map((h) => h.path.name).join(', ') + (loose.length > 4 ? `, +${loose.length - 4} more` : '')
     warnings.push({
@@ -345,7 +356,7 @@ export function buildExportPreflight(): ExportPreflight {
   // comes after it is cut in a part that may have shifted (held or not, tabs give a little).
   // Another through-cut is fine there: that is the order the parts come free in.
   const cutAfterFree = sheetOps.flatMap((ops) => {
-    const live = ops.filter((o) => o.visible && o.type !== 'gcode')
+    const live = ops.filter(willReachProgram)
     const first = live.findIndex((o) => isThroughCut(o, thicknessMM))
     return first < 0 ? [] : live.slice(first + 1).filter((o) => !isThroughCut(o, thicknessMM))
   })
