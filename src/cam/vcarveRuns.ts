@@ -247,8 +247,12 @@ export function linkTest(moves: [MotionSegment, MotionSegment][], tan: number, t
  * at Z0, all moves straight; tan/tipR are the cutter's (cam/geom); outline is the drawn shape —
  * its outer rings and its holes and islands — which the order measures distance from. Returned
  * untouched if it holds anything else.
+ *
+ * loopsInOrder: the floor loops (the runs of `exact` moves) are cut in the order they come. For a
+ * V-bit that clears the whole floor, they come from cam/inlay as a walk from each middle out, widest
+ * middle first; taken nearest first after a lift, the next lobe was begun in a pocket beside its wall.
  */
-export function joinVCarveRuns(segs: MotionSegment[], tan: number, tipR: number, safeZ: number, outline: Pt2[][], alsoCut: [MotionSegment, MotionSegment][] = []): MotionSegment[] {
+export function joinVCarveRuns(segs: MotionSegment[], tan: number, tipR: number, safeZ: number, outline: Pt2[][], alsoCut: [MotionSegment, MotionSegment][] = [], loopsInOrder = false): MotionSegment[] {
   if (segs.some((s) => s.arc || s.toolChange || s.travel)) return segs
   const all: Run[] = []
   let open: Pt[] | null = null
@@ -274,6 +278,9 @@ export function joinVCarveRuns(segs: MotionSegment[], tan: number, tipR: number,
     if (cut.covers(r.pts, DROP_TOL_MM)) continue
     kept.push(r); cut.add(r.pts)
   }
+  // The loops, in the order they came: `kept` has the long runs first.
+  const cameAt = new Map(all.map((r, i) => [r, i]))
+  const chained = kept.map((r) => loopsInOrder && r.pts.length > 1 && r.pts.slice(1).every((p) => p.exact))
   const linkable = (a: Pt, b: Pt) => dist3(a, b) < 1e-3 || cut.covers([a, b], LINK_TOL_MM)
 
   // ── The pieces, each ranked by how near the outline it comes, and what each waits for.
@@ -322,7 +329,7 @@ export function joinVCarveRuns(segs: MotionSegment[], tan: number, tipR: number,
         for (const [run, ids] of footGrid.get(cx + ',' + cy) ?? []) if (run !== q.run) for (const m of ids) near.add(m)
     for (const m of near) {
       const p = pieces[m], a = box[m]
-      if (p.run === q.run || !(p.rank > q.rank + RANK_TOL_MM)) continue
+      if (p.run === q.run || (chained[p.run] && chained[q.run]) || !(p.rank > q.rank + RANK_TOL_MM)) continue
       if (a.x1 < b.x0 || b.x1 < a.x0 || a.y1 < b.y0 || b.y1 < a.y0) continue
       if (overlaps(p, q)) { q.after.push(m); waitsOn[m].push(k) }
     }
@@ -334,9 +341,14 @@ export function joinVCarveRuns(segs: MotionSegment[], tan: number, tipR: number,
   // (Not a run that is shallow at both ends, as a band's skeleton is — spur, middle, spur.)
   const firstOf = new Map<number, number>(), lastOf = new Map<number, number>()
   pieces.forEach((p, k) => { if (!firstOf.has(p.run)) firstOf.set(p.run, k); lastOf.set(p.run, k) })
+  const wait = (k: number, on: number) => { pieces[k].after.push(on); waitsOn[on].push(k) }
+  let prevEnd = -1
+  for (const run of kept.map((_, i) => i).filter((i) => chained[i] && firstOf.has(i)).sort((i, j) => cameAt.get(kept[i])! - cameAt.get(kept[j])!)) {
+    for (let k = firstOf.get(run)!; k <= lastOf.get(run)!; k++) { if (prevEnd >= 0) wait(k, prevEnd); prevEnd = k }
+  }
   for (const [run, a] of firstOf) {
     const b = lastOf.get(run)!, n = b - a + 1
-    if (n < 3) continue
+    if (n < 3 || chained[run]) continue
     const q = Math.max(1, Math.floor(n / 4))
     const mean = (from: number, to: number) => { let s = 0; for (let k = from; k < to; k++) s += pieces[k].rank; return s / (to - from) }
     const head = mean(a, a + q), tail = mean(b + 1 - q, b + 1)

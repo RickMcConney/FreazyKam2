@@ -838,7 +838,9 @@ function vFloorFinish(
     // The loops level by level, each knowing the loop it lies inside. An inset of a
     // non-convex piece SPLITS — a letter's arm into its two ends — so one level can be
     // several loops, and they are cut branch by branch (depth first), not level by level.
-    type Node = { ring: Pt2[]; kids: Node[] }
+    // `round`: a loop round a hole. It has nothing inside it but is no middle: the ground it stands
+    // in is open by the time it is cut, the loops farther out from the hole being cut before it.
+    type Node = { ring: Pt2[]; kids: Node[]; round?: boolean }
     const root: Node = { ring: pieceRing, kids: [] }
     let prev: Node[] = [root]
     // Ends when the inset is empty; the bound only has to outlast the widest floor a V-bit
@@ -852,7 +854,7 @@ function vFloorFinish(
       const next: Node[] = []
       for (const r of live) {
         const ring = loopPts(r)
-        const node: Node = { ring, kids: [] }
+        const node: Node = { ring, kids: [], round: area(r) < 0 }
         const [px, py] = ring[0]
         ;(prev.find((n) => pointInPolygon(px, py, n.ring)) ?? prev[0]).kids.push(node)
         next.push(node)
@@ -866,7 +868,7 @@ function vFloorFinish(
     // Each loop now starts at its point nearest the tool, and the move there is fed at
     // depth only when it lies wholly inside the piece; otherwise the tool lifts and rapids.
     let at: Pt2 | null = null
-    const emit = (ring: Pt2[]) => {
+    const emit = (ring: Pt2[], within: Pt2[] | null) => {
       let i0 = 0
       if (at) {
         let best = Infinity
@@ -874,7 +876,12 @@ function vFloorFinish(
       }
       const loop = [...ring.slice(i0), ...ring.slice(0, i0)]
       const start = loop[0]
-      if (!at || !linkInPiece(at, start)) {
+      // A loop with none inside it OPENS a middle of its own, and the way there is solid wood. The tool
+      // stays down across it only for a short hop inside the loop round both middles (`within`), all
+      // of it farther from the wall than anything left to cut. A long one is a slot of its own, and
+      // which middles got one was chance: three lobes of one rotor were cut three ways.
+      if (!at || !linkInPiece(at, start) || (within
+        && (Math.hypot(start[0] - at[0], start[1] - at[1]) > 4 * halfWidthMM || !segmentInRing(at, start, within)))) {
         if (at) segs.push({ x: at[0], y: at[1], z: safeZ, rapid: true })
         segs.push({ x: start[0], y: start[1], z: safeZ, rapid: true })
         segs.push({ x: start[0], y: start[1], z, rapid: false })
@@ -886,8 +893,25 @@ function vFloorFinish(
       for (const [x, y] of douglasPeucker([...loop, loop[0]], LOOP_FIT_TOL_MM)) segs.push({ x, y, z, rapid: false, exact: true })
       at = start
     }
-    const walk = (n: Node) => { for (const c of n.kids) walk(c); emit(n.ring) }
-    walk(root)
+    // THE WIDEST MIDDLE FIRST. A piece has several — the two humps of a lobe, and a pocket in every
+    // corner wide enough for a loop. Taken as Clipper listed them, a rotor's carve began in a corner
+    // pocket, beside the wall, with the lobe still solid, and each of its three lobes went another way.
+    const height = new Map<Node, number>()
+    const measure = (n: Node): number => { let h = 0; for (const c of n.kids) h = Math.max(h, measure(c) + 1); height.set(n, h); return h }
+    measure(root)
+    const walk = (n: Node, parent: Node | null) => {
+      const left = [...n.kids]
+      while (left.length) {
+        // Of middles about as wide as each other (three like lobes), the nearest.
+        const most = Math.max(...left.map((c) => height.get(c)!))
+        const away = (c: Node) => (at ? c.ring.reduce((m, [x, y]) => Math.min(m, Math.hypot(x - at![0], y - at![1])), Infinity) : -Math.abs(signedArea(c.ring)))
+        const next = left.filter((c) => height.get(c)! >= 0.8 * most).reduce((a, b) => (away(b) < away(a) ? b : a))
+        left.splice(left.indexOf(next), 1)
+        walk(next, n)
+      }
+      emit(n.ring, n.kids.length === 0 && !n.round && parent ? parent.ring : null)
+    }
+    walk(root, null)
     if (at) segs.push({ x: at[0], y: at[1], z: safeZ, rapid: true })
   }
   return { loops: segs, lap }
@@ -1698,7 +1722,7 @@ export async function generateFlatVCarve(
     // a heart's curved lap fell to the clearing and its wall came out in pieces.
     const dist = outlineDistance(outline)
     const { clearing, wall } = separateWall(out, wg.tanHalf, wg.tipR, safe, dist)
-    const cleared = clearing.some((s) => !s.rapid) ? joinVCarveRuns(clearing, wg.tanHalf, wg.tipR, safe, outline, wall) : []
+    const cleared = clearing.some((s) => !s.rapid) ? joinVCarveRuns(clearing, wg.tanHalf, wg.tipR, safe, outline, wall, !endmill) : []
     // The clearing ends with a lift; the wall may carry straight on from where it stood instead.
     if (cleared.length && cleared[cleared.length - 1].rapid) cleared.pop()
     const end = cleared.length ? cleared[cleared.length - 1] : null

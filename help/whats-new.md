@@ -16,6 +16,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - Pocket: **Rows** cuts every straight row of a Raster or Auto fill the same way, **Climb** or **Conventional**. **Mixed**, the zigzag, is still the default.
 - Toolpath forms are shorter: with two tools, one box is open at a time and the other sums itself up, with anything not at its default in blue. Each tool's feeds and speeds are in its own box, both halves of an inlay included.
 - The feed and spindle sliders follow the mouse on large 3D jobs, and the time estimate and checks catch up sooner after a change.
+- V-Carve with the V-bit clearing the floor itself: each part of the shape is cleared from its widest middle out, and like parts are cut alike. It used to start in a corner by the wall in places, and to cut a slot from one middle to the next.
 - 3D Profile: the roughing bit has a feed, plunge and spindle override of its own.
 - A new Drill starts at **Auto**, not at the last drilling's start height.
 - In Simulate, a click on a part selects it and nothing can be moved. The arrow keys only step through the program.

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { generateFlatVCarve, generateInlayFemale } from './inlay'
 import { generateVCarve } from './vcarve'
 import { LETTER_G } from './letterG.fixture'
-import { flattenPath } from './pathFlattener'
+import { flattenPath, ptSegDist } from './pathFlattener'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
 
@@ -321,5 +321,55 @@ describe('a V-bit clearing its own floor, at corners tighter than its wall band'
     const segs = await run('M 0 0 L 40 0 L 40 30 L 0 30 Z')
     for (const [x, y] of [[0, 0], [40, 0], [40, 30], [0, 30]])
       expect(segs.some((s) => !s.rapid && Math.hypot(s.x - x, s.y - y) < 0.05 && s.z > -0.05)).toBe(true)
+  })
+})
+
+describe('a symmetric shape cleared by the V-bit alone', () => {
+  // A rotor: a hexagon of three long and three short sides round a three-armed island, so three
+  // like lobes, each with a wide middle and a pocket in either corner.
+  const turn = (r: number, deg: number): [number, number] => [60 + r * Math.cos((deg * Math.PI) / 180), 60 + r * Math.sin((deg * Math.PI) / 180)]
+  const toD = (p: [number, number][]) => `M ${p.map((q) => q.join(' ')).join(' L ')} Z`
+  const ROTOR = toD([0, 120, 240].flatMap((a) => [turn(34, a - 13), turn(34, a + 13)]))
+  const ARMS = toD([0, 120, 240].flatMap((a) => [turn(26, a - 7), turn(26, a + 7), turn(9, a + 60)]))
+  const rings = [ROTOR, ARMS].map((d) => d.slice(2, -2).split(' L ').map((q) => q.split(' ').map(Number) as [number, number]))
+  const fromWall = (x: number, y: number) => Math.min(...rings.flatMap((r) => r.map((a, i) => { const b = r[(i + 1) % r.length]; return ptSegDist(x, y, a[0], a[1], b[0], b[1]) })))
+  const lobeOf = (x: number, y: number) => Math.floor((((Math.atan2(y - 60, x - 60) * 180) / Math.PI + 360) % 360) / 120)
+  const lobes = async () => {
+    const vb = await generateFlatVCarve(ROTOR, null, VB, { ...P, maxDepthMM: 2, islandDs: [ARMS], vFloorStepMM: 0.4 }, 'vbit')
+    return [0, 1, 2].map((k) => {
+      const cuts = vb.filter((s) => !s.rapid && s.z <= -2 + 1e-6 && lobeOf(s.x, s.y) === k)
+      const deep = cuts.map((s) => fromWall(s.x, s.y))
+      return { starts: deep[0], widest: Math.max(...deep), lifts: vb.filter((s, i) => s.rapid && i > 0 && !vb[i - 1].rapid && lobeOf(s.x, s.y) === k).length }
+    })
+  }
+
+  it('begins every lobe in its widest middle, never in a pocket beside the wall', async () => {
+    for (const l of await lobes()) expect(l.starts).toBeGreaterThan(0.85 * l.widest)
+  })
+  it('goes down into a second middle from above, not along a slot from the first', async () => {
+    // Two squares with a waist between them that a straight move fits through: a middle in each, 40 mm apart.
+    const BONE = toD([[0, 0], [20, 0], [24, 2], [36, 2], [40, 0], [60, 0], [60, 20], [40, 20], [36, 18], [24, 18], [20, 20], [0, 20]])
+    const vb = await generateFlatVCarve(BONE, null, VB, { ...P, maxDepthMM: 2, islandDs: [], vFloorStepMM: 0.4 }, 'vbit')
+    const inMiddle = (s: MotionSegment) => (s.x < 22 ? 0 : s.x > 38 ? 1 : -1)
+    for (const k of [0, 1]) {
+      const first = vb.findIndex((s) => !s.rapid && s.z <= -2 + 1e-6 && inMiddle(s) === k)
+      expect(first).toBeGreaterThan(0)
+      expect(vb[first - 1].rapid, `middle ${k}`).toBe(true)
+    }
+  })
+  it('never ploughs from one middle to another at depth: whichever ground a long move crosses is open', async () => {
+    const vb = await generateFlatVCarve(ROTOR, null, VB, { ...P, maxDepthMM: 2, islandDs: [ARMS], vFloorStepMM: 0.4 }, 'vbit')
+    const cut: [number, number][] = []
+    let slots = 0
+    for (let i = 1; i < vb.length; i++) {
+      const a = vb[i - 1], b = vb[i], len = Math.hypot(b.x - a.x, b.y - a.y)
+      if (b.rapid || a.z > -2 + 1e-6 || b.z > -2 + 1e-6) continue
+      const pts = Array.from({ length: Math.ceil(len / 0.5) }, (_, k): [number, number] => [a.x + ((b.x - a.x) * k * 0.5) / len, a.y + ((b.y - a.y) * k * 0.5) / len])
+      // A loop runs along the walls, all of it as far from them; a slot between middles does not.
+      const far = pts.map(([x, y]) => fromWall(x, y)), solid = pts.filter(([x, y]) => !cut.some(([u, v]) => Math.hypot(u - x, v - y) < 0.6)).length
+      if (len > 6 && Math.max(...far) - Math.min(...far) > 1 && solid > pts.length / 2) slots++
+      cut.push(...pts)
+    }
+    expect(slots).toBe(0)
   })
 })
