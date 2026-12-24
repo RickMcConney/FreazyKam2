@@ -7,6 +7,8 @@ import { parseSettings } from './settingsMerge'
 import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
+import { PERSISTED_UI_KEYS, useUIStore } from '../store/uiStore'
+import { PERSISTED_MACHINE_KEYS, useMachineStore } from '../machine/machineStore'
 
 describe('settings file round trip', () => {
   it('brings back replaced machine settings exactly as they were exported', () => {
@@ -77,5 +79,69 @@ describe('settings file round trip', () => {
     const file = parseSettings(JSON.stringify({ format: 'freazykam-settings', version: 1, sections: { postProcessors: { profiles: [broken] } } }))
     applySettings(file, ['postProcessors'])
     expect(usePostProcessorStore.getState().profiles.some((p) => p.name === 'Broken')).toBe(false)
+  })
+})
+
+describe('the Machine tab and the interface travel whole', () => {
+  const sections = () => parseSettings(buildSettings()).sections as Record<string, Record<string, unknown>>
+  const imported = (key: 'machineTab' | 'interface', value: Record<string, unknown>) =>
+    applySettings(parseSettings(JSON.stringify({ format: 'freazykam-settings', version: 1, sections: { [key]: value } })), [key])
+
+  it('carries everything either store keeps, but for a named few', () => {
+    const left = (keys: readonly string[], section: Record<string, unknown>) => keys.filter((k) => !(k in section))
+    expect(left(PERSISTED_MACHINE_KEYS, sections().machineTab)).toEqual(['cmdHistory'])
+    expect(left(PERSISTED_UI_KEYS, sections().interface)).toEqual(['railMode', 'projectTab', 'moveLockedBeforeCam'])
+  })
+
+  it('brings back the touch plate and probe speeds: a default plate sets Z zero wrong by the difference', () => {
+    const mine = { probePlateMM: 19.05, probeSearchMM: 40, probeFeedMmMin: 80, probeSlowMmMin: 15 }
+    useMachineStore.setState(mine)
+    const file = parseSettings(buildSettings())
+    useMachineStore.setState({ probePlateMM: 10, probeSearchMM: 25, probeFeedMmMin: 100, probeSlowMmMin: 25 })
+    applySettings(file, ['machineTab'])
+    expect(useMachineStore.getState()).toMatchObject(mine)
+  })
+
+  it('brings back every interface preference', () => {
+    const mine = { railView: 'list', railCollapsed: true, programOpen: false, projectCollapsed: true, aspectLocked: true, moveLocked: true,
+      alignTo: 'sheet', alignAsBlock: true, distributeGapMM: 12, sheetMarginMM: 25, darkMode: false, shapeFromCenter: true, penCurveType: 'arc-fit', lastShapeType: 'gear' } as const
+    useUIStore.setState({ ...mine, moveLockedBeforeCam: null })
+    useWorkpieceStore.setState({ feedTime: 's' })
+    const file = parseSettings(buildSettings())
+    useUIStore.setState(useUIStore.getInitialState())
+    useWorkpieceStore.setState({ feedTime: 'min' })
+    applySettings(file, ['interface'])
+    expect(useUIStore.getState()).toMatchObject(mine)
+    expect(useWorkpieceStore.getState().feedTime).toBe('s')
+    // Null is a gap of its own kind, spread evenly, and replaces a figure.
+    imported('interface', { distributeGapMM: null })
+    expect(useUIStore.getState().distributeGapMM).toBeNull()
+  })
+
+  it('leaves alone a choice this build does not have, and a number that cannot be', () => {
+    useUIStore.setState(useUIStore.getInitialState())
+    useMachineStore.setState({ probePlateMM: 10, probeSearchMM: 25, jogStepIndex: 2 })
+    imported('interface', { railView: 'carousel', alignTo: 'moon', lastShapeType: 'dodecahedron', penCurveType: 'wavy', distributeGapMM: 'wide', sheetMarginMM: -4, darkMode: false })
+    expect(useUIStore.getState()).toMatchObject({ railView: 'tiles', alignTo: 'selection', lastShapeType: 'rectangle', penCurveType: 'catmull-rom', distributeGapMM: null, sheetMarginMM: 10, darkMode: false })
+    imported('machineTab', { probePlateMM: -3, probeSearchMM: 0, jogStepIndex: 99, jogFeedXY: 1234 })
+    expect(useMachineStore.getState()).toMatchObject({ probePlateMM: 10, probeSearchMM: 25, jogStepIndex: 2, jogFeedXY: 1234 })
+  })
+
+  it('takes the drag lock as the user has it, not as CAM holds it', () => {
+    const ui = () => useUIStore.getState()
+    useUIStore.setState(useUIStore.getInitialState())
+    // Their own lock is off; CAM has it on.
+    ui().setRailMode('cam')
+    expect(ui().moveLocked).toBe(true)
+    expect(sections().interface.moveLocked).toBe(false)
+    // Brought in while in CAM, it is theirs again on the way out, and CAM's still holds meanwhile.
+    imported('interface', { moveLocked: true })
+    expect([ui().moveLocked, ui().moveLockedBeforeCam]).toEqual([true, true])
+    imported('interface', { moveLocked: false })
+    expect(ui().moveLocked).toBe(true)
+    ui().setRailMode('draw')
+    expect(ui().moveLocked).toBe(false)
+    imported('interface', { moveLocked: true })
+    expect([ui().moveLocked, ui().moveLockedBeforeCam]).toEqual([true, null])
   })
 })

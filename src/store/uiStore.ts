@@ -4,6 +4,7 @@ import { persist } from 'zustand/middleware'
 import { DEFAULT_SHAPE_CONFIG, type ShapeToolConfig, type ShapeType } from '../shapes/shapeGenerators'
 import type { PenCurveType } from '../cam/penCurves'
 import type { ClockSpec } from '../shapes/clockTrain'
+import { pick } from '../util/pick'
 
 
 type StatusKind = 'info' | 'warn' | 'error'
@@ -274,7 +275,6 @@ interface UIState {
   // while its settings differ from what was last traced; withdrawn on Trace / Update and
   // when it closes. `groupId` is the trace being re-done, hidden on the canvas meanwhile.
   tracePreview: { ds: string[]; colors: string[]; groupId?: string } | null
-  timelineOpen: boolean
   // The two lists of Design's project panel, each on its tab. The Program tab, open, also
   // brings its canvas bars (the toolpath filters and the cut order: design/useProgramShown).
   /** Which list the right panel shows under Stock and Job, each on its own tab. Remembered. */
@@ -287,10 +287,6 @@ interface UIState {
   /** The whole right panel folded to a strip at the window's edge. Remembered. */
   projectCollapsed: boolean
   setProjectCollapsed: (collapsed: boolean) => void
-  // Which list the sidebar's Paths tab shows: the document's paths, or the program —
-  // every toolpath in the order the machine runs it (ToolpathsPanel). Different
-  // orderings of different things, so two views rather than one mixed list.
-  pathsView: 'paths' | 'toolpaths'
   // Ask MachinePanel to open an operation's edit form (set by TimelinePanel
   // when an op chip is clicked, consumed + cleared by MachinePanel).
   requestEditOpId: string | null
@@ -376,8 +372,6 @@ interface UIState {
   setClockInfoOpen: (open: boolean) => void
   setClockDraft: (spec: ClockSpec | null) => void
   setTracePreview: (preview: UIState['tracePreview']) => void
-  setTimelineOpen: (open: boolean) => void
-  setPathsView: (v: 'paths' | 'toolpaths') => void
   setRequestEditOpId: (id: string | null) => void
   setHoverOpIds: (ids: string[]) => void
   setHoverPathIds: (ids: string[]) => void
@@ -460,6 +454,18 @@ export function migrateUI(persisted: unknown, version: number): UIState {
   return s as unknown as UIState
 }
 
+/** What is kept between visits — a deliberate whitelist: most of this store is session state, and
+ *  some of it is functions (the node-edit undo/redo callbacks) that must not be serialised. A
+ *  preference the user sets explicitly belongs here; darkMode was missing, so every reload
+ *  snapped back to its default. The settings file is built from this list too (io/settingsFile),
+ *  so a new one here travels, or is named there as one that should not. */
+export const PERSISTED_UI_KEYS = [
+  'penCurveType', 'lastShapeType', 'shapeFromCenter', 'darkMode',
+  'railCollapsed', 'railMode', 'railView', 'projectTab', 'programOpen', 'projectCollapsed',
+  'moveLocked', 'moveLockedBeforeCam', 'aspectLocked',
+  'alignTo', 'alignAsBlock', 'distributeGapMM', 'sheetMarginMM',
+] as const satisfies readonly (keyof UIState)[]
+
 export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
@@ -534,12 +540,10 @@ export const useUIStore = create<UIState>()(
   clockInfoOpen: false,
   clockDraft: null,
   tracePreview: null,
-  timelineOpen: true,
   // The tab that goes with the tool list's half: Draw, the default, works on the Objects.
   projectTab: 'objects',
   programOpen: true,
   projectCollapsed: false,
-  pathsView: 'paths' as const,
   requestEditOpId: null,
   hoverOpIds: [],
   hoverPathIds: [],
@@ -611,11 +615,9 @@ export const useUIStore = create<UIState>()(
   setClockInfoOpen: (open) => set({ clockInfoOpen: open }),
   setClockDraft: (spec) => set({ clockDraft: spec }),
   setTracePreview: (preview) => set({ tracePreview: preview }),
-  setTimelineOpen: (open) => set({ timelineOpen: open }),
   setProjectTab: (projectTab) => set({ projectTab }),
   setProgramOpen: (open) => set({ programOpen: open }),
   setProjectCollapsed: (projectCollapsed) => set({ projectCollapsed }),
-  setPathsView: (v) => set({ pathsView: v }),
   setRequestEditOpId: (id) => set(id ? { requestEditOpId: id, formSide: 'right' } : { requestEditOpId: id }),
   setHoverOpIds: (ids) => set((s) => (ids.length === 0 && s.hoverOpIds.length === 0 ? s : { hoverOpIds: ids })),
   setHoverPathIds: (ids) => set((s) => (ids.length === 0 && s.hoverPathIds.length === 0 ? s : { hoverPathIds: ids })),
@@ -698,11 +700,7 @@ export const useUIStore = create<UIState>()(
       // 6: the tool list's groups are always open; which ones were is dropped.
       version: 6,
       migrate: migrateUI,
-      // Deliberate whitelist — most of this store is session state, and some of it is
-      // functions (the node-edit undo/redo callbacks) that must not be serialised.
-      // A preference the user sets explicitly belongs here; darkMode was missing, so
-      // every reload snapped back to the `darkMode: true` default.
-      partialize: (s) => ({ penCurveType: s.penCurveType, lastShapeType: s.lastShapeType, railCollapsed: s.railCollapsed, railMode: s.railMode, moveLockedBeforeCam: s.moveLockedBeforeCam, railView: s.railView, timelineOpen: s.timelineOpen, projectTab: s.projectTab, programOpen: s.programOpen, projectCollapsed: s.projectCollapsed, pathsView: s.pathsView, darkMode: s.darkMode, shapeFromCenter: s.shapeFromCenter, moveLocked: s.moveLocked, aspectLocked: s.aspectLocked, alignTo: s.alignTo, alignAsBlock: s.alignAsBlock, distributeGapMM: s.distributeGapMM, sheetMarginMM: s.sheetMarginMM }),
+      partialize: (s) => pick(s, PERSISTED_UI_KEYS),
     }
   )
 )

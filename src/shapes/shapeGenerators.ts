@@ -967,14 +967,18 @@ export function shapeParamsFromConfig(
  *  arbor pins). Optional keys a saved config may lack are named outright. */
 export function defaultsFromParams(config: ShapeToolConfig, params: ShapeParams): ShapeToolConfig {
   const type = params.type
+  // Absent means AUTOMATIC in these, not "does not say", as it does in a key an older shape
+  // lacks: left standing, one gear's pinned widths went on to every gear after it.
+  const auto = type === 'gear' ? ['spokeWidth', 'rimWidth'] : []
   const keys = new Set([
     ...Object.keys(DEFAULT_SHAPE_CONFIG[type]),
     ...Object.keys(config[type] ?? {}),
-    ...(type === 'gear' ? ['spokeWidth', 'rimWidth'] : []),
+    ...auto,
   ])
   const src = params as unknown as Record<string, unknown>
   const next: Record<string, unknown> = { ...(config[type] ?? DEFAULT_SHAPE_CONFIG[type]) }
   for (const k of keys) if (src[k] !== undefined) next[k] = src[k]
+  for (const k of auto) if (src[k] === undefined) delete next[k]
   return { ...config, [type]: next }
 }
 

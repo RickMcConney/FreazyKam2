@@ -14,6 +14,9 @@ Newest first. The date at the bottom right of the app is the version you have.
 - A second pocket with corner relief or a negative allowance starts at the stock top where it cuts into the first one's wall.
 - A pocket finished with the ball nose that cleared it goes round the walls once, not four extra times at every depth.
 - A pocket shallower than its floor stock is cut by the finishing tool alone.
+- The settings file now carries your touch plate and probe speeds, and all your interface preferences. Export a new backup.
+- A new gear no longer keeps the last gear's fixed spoke and rim widths.
+- Shapes Claude draws no longer change your shape tool's defaults.
 - Large 3D jobs no longer freeze the page for a moment after each change; run times and checks are worked out in the background.
 - Run times follow the machine's acceleration and rapid rate.
 - Linked copies and patterns follow every change to their original: a gear's spokes and bore, chamfered corners, a star's inner radius.

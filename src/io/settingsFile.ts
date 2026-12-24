@@ -10,7 +10,7 @@
 // unticked. The pure half lives in settingsMerge.ts.
 
 import { materialExists, materialLibrarySection, planMaterialMerge, useMaterialStore } from '../store/materialStore'
-import { useWorkpieceStore } from '../store/workpieceStore'
+import { useWorkpieceStore, type FeedTime } from '../store/workpieceStore'
 import { normalizeCustomDial, clampToChartedRange, isBuiltinSpindle, spindleInfo } from '../store/spindle'
 import { librarySpindle, planSpindleMerge, useSpindleStore } from '../store/spindleStore'
 import { migrateCustomSpindle } from '../store/spindleMigrate'
@@ -19,8 +19,11 @@ import { usePostProcessorStore, BUILTIN_PROFILES, type PostProcessorProfile } fr
 import { useToolpathStore } from '../store/toolpathStore'
 import { toolIdsOf } from './toolMerge'
 import { useFormDefaultsStore } from '../store/formDefaultsStore'
-import { useMachineStore } from '../machine/machineStore'
-import { useUIStore } from '../store/uiStore'
+import { PERSISTED_MACHINE_KEYS, useMachineStore } from '../machine/machineStore'
+import { JOG_STEPS_MM, JOG_STEPS_Z_MM } from '../machine/fluidnc/jog'
+import { PERSISTED_UI_KEYS, useUIStore } from '../store/uiStore'
+import { DEFAULT_SHAPE_CONFIG } from '../shapes/shapeGenerators'
+import { pick } from '../util/pick'
 import { BUILD_DATE } from '../version'
 import { uid } from '../uid'
 import { downloadText } from './download'
@@ -39,12 +42,50 @@ const MACHINE_KEYS = [
   'accelXYMmS2', 'accelZMmS2', 'rapidRateXYMmMin', 'maxRateZMmMin', 'junctionDeviationMM', 'machineXDir',
 ] as const
 const STOCK_KEYS = ['widthMM', 'heightMM', 'thicknessMM', 'units', 'origin', 'zOrigin', 'material', 'safeHeightMM'] as const
-const MACHINE_TAB_KEYS = ['address', 'jogStepIndex', 'jogStepIndexZ', 'jogFeedXY', 'jogFeedZ', 'hasHoming', 'macros', 'mapRotation'] as const
-// What uiStore persists (its partialize), and nothing it does not.
-const INTERFACE_KEYS = ['penCurveType', 'lastShapeType', 'timelineOpen', 'pathsView', 'darkMode', 'shapeFromCenter'] as const
+// Everything the Machine tab and the interface keep between visits, by the stores' own lists,
+// but for what is this browser's alone. A key added to a store travels unless it is named here.
+/** Commands typed at the console: a record of this machine's sessions, not a setting. */
+const MACHINE_TAB_STAYS = ['cmdHistory'] as const
+/** Where the user is, not what they prefer: Draw or CAM, the tab that goes with it, and the
+ *  bookkeeping of the drag lock CAM puts on (`railModeChange`). */
+const INTERFACE_STAYS = ['railMode', 'projectTab', 'moveLockedBeforeCam'] as const
+const without = <K extends string, X extends K>(keys: readonly K[], out: readonly X[]) =>
+  keys.filter((k): k is Exclude<K, X> => !(out as readonly string[]).includes(k))
+const MACHINE_TAB_KEYS = without(PERSISTED_MACHINE_KEYS, MACHINE_TAB_STAYS)
+const INTERFACE_KEYS = without(PERSISTED_UI_KEYS, INTERFACE_STAYS)
 
-const pick = (state: object, keys: readonly string[]) =>
-  Object.fromEntries(keys.map((k) => [k, (state as Record<string, unknown>)[k]]))
+const oneOf = (...values: unknown[]) => (v: unknown) => values.includes(v)
+const above = (min: number) => (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > min
+const atLeast = (min: number) => (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= min
+const stepOf = (n: number) => (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < n
+/** Values `pickKnown` cannot judge by type alone: a choice a newer build may have added to, a
+ *  number that has to be one of a list or more than nothing. One that fails is left as it is here. */
+const CHECKS: Partial<Record<typeof MACHINE_TAB_KEYS[number] | typeof INTERFACE_KEYS[number] | 'feedTime', (v: unknown) => boolean>> = {
+  probePlateMM: atLeast(0), probeSearchMM: above(0), probeFeedMmMin: above(0), probeSlowMmMin: above(0),
+  jogStepIndex: stepOf(JOG_STEPS_MM.mm.length), jogStepIndexZ: stepOf(JOG_STEPS_Z_MM.mm.length),
+  penCurveType: oneOf('linear', 'bezier', 'catmull-rom', 'cubic-spline', 'arc-fit'),
+  lastShapeType: oneOf(...Object.keys(DEFAULT_SHAPE_CONFIG)),
+  railView: oneOf('list', 'tiles'), alignTo: oneOf('selection', 'sheet'),
+  // Null is a setting of its own (spread evenly), so its type is not the one it has now.
+  distributeGapMM: (v) => v === null || atLeast(0)(v),
+  sheetMarginMM: atLeast(0), feedTime: oneOf('min', 's'),
+}
+function settingsIn(now: Record<string, unknown>, incoming: unknown): Record<string, unknown> {
+  const out = pickKnown(now, incoming)
+  for (const [k, ok] of Object.entries(CHECKS)) {
+    if (!(k in now) || !incoming || typeof incoming !== 'object' || !(k in incoming)) continue
+    const v = (incoming as Record<string, unknown>)[k]
+    if (ok(v)) out[k] = v; else delete out[k]
+  }
+  return out
+}
+
+/** The interface's preferences. The drag lock as the USER has it: in CAM it is on whatever they
+ *  chose, and theirs is put by. */
+function interfaceNow(): Record<string, unknown> {
+  const ui = useUIStore.getState()
+  return { ...pick(ui, INTERFACE_KEYS), moveLocked: ui.moveLockedBeforeCam ?? ui.moveLocked, feedTime: useWorkpieceStore.getState().feedTime }
+}
 
 function fileOf(sections: SettingsFile['sections']): string {
   const file: SettingsFile = { format: SETTINGS_FORMAT, version: SETTINGS_VERSION, savedAt: new Date().toISOString(), build: BUILD_DATE, sections }
@@ -63,7 +104,7 @@ export function buildSettings(): string {
     stock: pick(useWorkpieceStore.getState(), STOCK_KEYS),
     formDefaults: useFormDefaultsStore.getState().defaults,
     machineTab: pick(useMachineStore.getState(), MACHINE_TAB_KEYS),
-    interface: pick(useUIStore.getState(), INTERFACE_KEYS),
+    interface: interfaceNow(),
   })
 }
 
@@ -456,11 +497,16 @@ export function applySettings(file: SettingsFile, keys: SectionKey[], modes: Par
       }
       case 'machineTab':
         // Never mid-connection: the address of a live link is not this file's to change.
-        useMachineStore.setState(pickKnown(pick(useMachineStore.getState(), MACHINE_TAB_KEYS.filter((k) => k !== 'address' || useMachineStore.getState().link === 'disconnected')), s.machineTab))
+        useMachineStore.setState(settingsIn(pick(useMachineStore.getState(), MACHINE_TAB_KEYS.filter((k) => k !== 'address' || useMachineStore.getState().link === 'disconnected')), s.machineTab))
         out.push('Machine tab settings replaced')
         break
       case 'interface':
-        useUIStore.setState(pickKnown(pick(useUIStore.getState(), INTERFACE_KEYS), s.interface))
+        {
+          const { feedTime, moveLocked, ...ui } = settingsIn(interfaceNow(), s.interface)
+          if (feedTime !== undefined) useWorkpieceStore.setState({ feedTime: feedTime as FeedTime })
+          useUIStore.setState((now) => ({ ...ui,
+            ...(moveLocked === undefined ? {} : now.moveLockedBeforeCam === null ? { moveLocked } : { moveLockedBeforeCam: moveLocked }) }))
+        }
         out.push('Interface settings replaced')
         break
     }

@@ -33,6 +33,7 @@ import { generateGcode } from '../cam/gcode'
 import { asciiFileName } from '../io/filename'
 import { useProjectStore } from '../store/projectStore'
 import { uid } from '../uid'
+import { pick } from '../util/pick'
 
 export type LinkState = 'disconnected' | 'connecting' | 'connected'
 
@@ -319,6 +320,14 @@ const failProbeWait = (why: string) => {
   probeWait = null
   w?.reject(new Error(why))
 }
+
+/** What is kept between visits. The settings file is built from this list too (io/settingsFile):
+ *  its own had left out the probe's, so a restored machine probed with a touch plate of the
+ *  default thickness and set Z zero wrong by the difference. */
+export const PERSISTED_MACHINE_KEYS = [
+  'address', 'jogStepIndex', 'jogStepIndexZ', 'jogFeedXY', 'jogFeedZ', 'hasHoming', 'cmdHistory', 'macros', 'mapRotation',
+  'probePlateMM', 'probeSearchMM', 'probeFeedMmMin', 'probeSlowMmMin',
+] as const satisfies readonly (keyof MachineState)[]
 
 export const useMachineStore = create<MachineState>()(
   persist(
@@ -1137,7 +1146,7 @@ export const useMachineStore = create<MachineState>()(
     },
     {
       name: 'freazykam-machine',
-      partialize: (s) => ({ address: s.address, jogStepIndex: s.jogStepIndex, jogStepIndexZ: s.jogStepIndexZ, jogFeedXY: s.jogFeedXY, jogFeedZ: s.jogFeedZ, hasHoming: s.hasHoming, cmdHistory: s.cmdHistory, macros: s.macros, mapRotation: s.mapRotation, probePlateMM: s.probePlateMM, probeSearchMM: s.probeSearchMM, probeFeedMmMin: s.probeFeedMmMin, probeSlowMmMin: s.probeSlowMmMin }),
+      partialize: (s) => pick(s, PERSISTED_MACHINE_KEYS),
     },
   ),
 )

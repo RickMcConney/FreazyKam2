@@ -55,6 +55,16 @@ export function holdShapeDefaults(): void {
   window.addEventListener('pointercancel', release)
 }
 
+// CLAUDE'S SHAPES ARE NOT THE USER'S PREFERENCE. An MCP command draws, edits and selects as the
+// user's own gestures do, so the shapes it leaves selected would become their defaults, and one
+// command's figures the next one's. While one runs, what changes is taken as seen and nothing
+// is written; the user editing or selecting a shape afterwards sets the defaults as ever.
+let ignoring = 0
+export async function withoutShapeDefaults<T>(run: () => T | Promise<T>): Promise<T> {
+  ignoring++
+  try { return await run() } finally { ignoring-- }
+}
+
 /** Keep the tool defaults following the selected shape (see above). Returns the unsubscribe. */
 export function startShapeDefaultsSync(): () => void {
   let lastParams: ShapeParams | undefined
@@ -70,6 +80,7 @@ export function startShapeDefaultsSync(): () => void {
     const fromCenter = !!shape.fromCenter
     if (params === lastParams && fromCenter === lastFromCenter && ui.activeTool === lastTool) return
     lastParams = params; lastFromCenter = fromCenter; lastTool = ui.activeTool
+    if (ignoring > 0) return
     const next = defaultsFromParams(ui.shapeToolConfig, params)
     if (JSON.stringify(next[params.type]) !== JSON.stringify(ui.shapeToolConfig[params.type])) ui.setShapeToolConfig(next)
     if (ui.activeTool === params.type && ui.shapeFromCenter !== fromCenter) ui.setShapeFromCenter(fromCenter)

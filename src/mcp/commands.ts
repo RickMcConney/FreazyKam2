@@ -34,6 +34,7 @@ import { useTimelineStore } from '../timeline/timelineStore'
 import { getMultiBBox, type TransformStep } from '../canvas/selectionUtils'
 import { shapeParamsFromConfig, generateShapeD, generateShapeParts, SCALE_LOCKED_SHAPES, type ShapeParams, type ShapeToolConfig, type ShapeType } from '../shapes/shapeGenerators'
 import { placeShape } from '../shapes/placeShape'
+import { withoutShapeDefaults } from '../shapes/shapeDefaults'
 import { BUILTIN_MATERIALS, type Material } from '../store/workpieceStore'
 import { materialExists, useMaterialStore } from '../store/materialStore'
 import { batchOf } from '../store/toolpathStore'
@@ -1172,5 +1173,5 @@ export async function runCommand(method: string, params: unknown): Promise<unkno
   const cmd = Object.prototype.hasOwnProperty.call(commands, method) ? commands[method] : undefined
   if (!cmd) throw new Error(`FreazyKam has no command "${method}" — this page may be older than the MCP server; reload it.`)
   const p = params && typeof params === 'object' && !Array.isArray(params) ? params as Record<string, unknown> : {}
-  return await cmd(p)
+  return await withoutShapeDefaults(() => cmd(p))
 }
