@@ -206,10 +206,68 @@ describe('update_tool', () => {
     await expect(commands.update_tool({ id: 'cat', rpm: 20000 })).rejects.toThrow(/catalogue/)
   })
 
+  it('counts a toolpath that cuts with it as its SECOND tool', async () => {
+    const op = (id: string, over: Record<string, unknown>) => ({ id, name: id, type: 'pocket', status: 'done', segments: [], visible: true, pathId: 'p', toolId: 'cat', ...over }) as unknown as AnyOperation
+    useToolpathStore.setState({ operations: [
+      op('finish', { finishing: { toolId: 'cat', clearToolId: 'mine' }, finishHalf: true }),
+      op('walls', { type: 'vcarve', clearing: { toolId: 'mine', vbitToolId: 'cat' } }),
+      op('relief', { type: 'profile3d', roughingToolId: 'mine' }),
+      op('none', {}),
+    ] })
+    await run('update_tool', { id: 'mine', diameterMM: 6.35 })
+    expect(vi.mocked(regenerateMany).mock.lastCall![0].map((o: AnyOperation) => o.id)).toEqual(['finish', 'walls', 'relief'])
+  })
+
+  it('starts a tool turned from a V-bit into a taper at a taper\'s angle, not at a 120° cone', async () => {
+    useToolStore.setState({ tools: [tool('v', { type: 'vbit', vbitAngleDeg: 60 })] })
+    const angle = () => useToolStore.getState().tools[0].vbitAngleDeg
+    await run('update_tool', { id: 'v', type: 'taper' })
+    expect(angle()).toBe(5)
+    await run('update_tool', { id: 'v', type: 'vbit', angleDeg: 30 })
+    expect(angle()).toBe(30)
+  })
+
   it('regenerates every toolpath that cuts with the tool, and only those', async () => {
     const op = (id: string, toolId: string) => ({ id, name: id, type: 'profile', toolId, status: 'done', segments: [], visible: true, pathId: 'p' }) as unknown as AnyOperation
     useToolpathStore.setState({ operations: [op('a', 'mine'), op('b', 'cat'), op('c', 'mine')] })
     await run('update_tool', { id: 'mine', diameterMM: 6.35 })
     expect(vi.mocked(regenerateMany).mock.lastCall![0].map((o: AnyOperation) => o.id)).toEqual(['a', 'c'])
+  })
+})
+
+describe('update_toolpath — a new bit for a V-carve', () => {
+  const V60 = tool('v60', { name: '60 V', type: 'vbit', vbitAngleDeg: 60 }), V30 = tool('v30', { name: '30 V', type: 'vbit', vbitAngleDeg: 30 })
+  const half = (id: string, over: Record<string, unknown>) => ({ id, type: 'vcarve', batchId: 'b', status: 'done', segments: [], visible: true, pathId: 'p', islandIds: [], angleDeg: 60, maxDepthMM: 3, ...over }) as unknown as AnyOperation
+  type Row = { id: string; name: string; toolId: string; angleDeg: number; clearing?: { toolId: string; vbitToolId: string; stepoverPercent: number } }
+  const rows = () => useToolpathStore.getState().operations as unknown as Row[]
+  beforeEach(() => { useToolStore.setState({ tools: [tool('em', { name: '1/4 EM' }), V60, V30] }) })
+
+  it('goes to the V-bit\'s half; the end mill keeps its floor, and both know the new bit', async () => {
+    const clearing = { toolId: 'em', vbitToolId: 'v60', stepDownMM: 2, stepoverPercent: 40 }
+    for (const asked of ['walls', 'floor']) {
+      useToolpathStore.setState({ operations: [
+        half('floor', { name: 'V-Carve Clear: Rect (1/4 EM)', toolId: 'em', clearPass: true, clearing }),
+        half('walls', { name: 'V-Carve: Rect (60 V)', toolId: 'v60', clearing }),
+      ] })
+      await run('update_toolpath', { id: asked, settings: { toolId: 'v30' } })
+      expect(rows().map((o) => [o.toolId, o.name, o.angleDeg])).toEqual([['em', 'V-Carve Clear: Rect (1/4 EM)', 30], ['v30', 'V-Carve: Rect (30 V)', 30]])
+      for (const o of rows()) expect(o.clearing).toEqual({ ...clearing, vbitToolId: 'v30' })
+    }
+  })
+
+  it('is both of its tools where the V-bit clears the floor itself, and just the tool where nothing is cleared', async () => {
+    useToolpathStore.setState({ operations: [half('self', { name: 'S (60 V)', toolId: 'v60', clearing: { toolId: 'v60', vbitToolId: 'v60', stepoverPercent: 40 } })] })
+    await run('update_toolpath', { id: 'self', settings: { toolId: 'v30' } })
+    expect([rows()[0].toolId, rows()[0].clearing]).toEqual(['v30', { toolId: 'v30', vbitToolId: 'v30', stepoverPercent: 40 }])
+    useToolpathStore.setState({ operations: [half('plain', { name: 'P (60 V)', toolId: 'v60' })] })
+    await run('update_toolpath', { id: 'plain', settings: { toolId: 'v30' } })
+    expect([rows()[0].toolId, rows()[0].clearing]).toEqual(['v30', undefined])
+  })
+
+  it('leaves the tools alone when only another setting changes', async () => {
+    const clearing = { toolId: 'em', vbitToolId: 'v60', stepoverPercent: 40 }
+    useToolpathStore.setState({ operations: [half('floor', { name: 'F', toolId: 'em', clearPass: true, clearing }), half('walls', { name: 'W', toolId: 'v60', clearing })] })
+    await run('update_toolpath', { id: 'walls', settings: { maxDepthMM: 5 } })
+    expect(rows().map((o) => [o.toolId, o.clearing])).toEqual([['em', clearing], ['v60', clearing]])
   })
 })

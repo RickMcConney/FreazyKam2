@@ -1,4 +1,7 @@
-// A DEPTH GIVEN AS A PERCENTAGE OF THE STOCK (issue #49). The percentage is the setting
+// A DEPTH GIVEN AS A PERCENTAGE OF THE STOCK (issue #49): of the stock LEFT UNDER WHERE THE CUT
+// STARTS, since a depth is measured from there. So 100 % just goes through, from the top or from a
+// pocket's floor — taken of the whole thickness it went on by the pocket's depth into the
+// spoilboard. The percentage is the setting
 // (`BaseOperation.depthPercent`); the depth in mm is worked out from it and stored beside it,
 // because everything that cuts, checks or draws a depth reads mm. So a project made before the
 // board is measured needs only its thickness typed: `followStockThickness` (toolpathStore)
@@ -18,20 +21,29 @@ export function depthFieldOf(type: AnyOperation['type']): 'depthMM' | 'maxDepthM
   }
 }
 
-/** 100 % is the thickness itself, to the last digit: "right through" is tested against it. */
-export const depthFromPercent = (percent: number, thicknessMM: number): number =>
-  percent === 100 ? thicknessMM : Math.round(thicknessMM * percent * 1e4) / 1e6
+/** The stock under a surface at `startZMM` (0 the top, negative a floor): what a percentage is of. */
+export const stockLeftMM = (thicknessMM: number, startZMM: number): number => Math.max(0, thicknessMM + Math.min(0, startZMM))
+
+/** 100 % is what is left itself, to the last digit: "right through" is tested against it. */
+export const depthFromPercent = (percent: number, leftMM: number): number =>
+  percent === 100 ? leftMM : Math.round(leftMM * percent * 1e4) / 1e6
 
 /**
  * `updates` for `op` with its depth and its percentage agreeing, whoever wrote them: a
  * percentage sets the mm, and a new depth in mm alone ends the percentage — or the next change
- * of stock would put the old depth back over it.
+ * of stock would put the old depth back over it. `leftMM` is asked only for a percentage: the
+ * stock under the operation's start (`stockLeftMM`), which takes working out.
  */
-export function settleDepth<T extends object>(op: { type: AnyOperation['type']; depthPercent?: number }, updates: T, thicknessMM: number): T {
+export function settleDepth<T extends object>(op: { type: AnyOperation['type']; depthPercent?: number }, updates: T, leftMM: () => number): T {
   const key = depthFieldOf(op.type)
   if (!key) return updates
   const u = updates as Record<string, unknown>
-  if (typeof u.depthPercent === 'number') return thicknessMM > 0 ? { ...updates, [key]: depthFromPercent(u.depthPercent, thicknessMM) } : updates
+  // A new start under the same percentage is a new depth as well.
+  const percent = 'depthPercent' in u ? u.depthPercent : 'startFrom' in u && !(key in u) ? op.depthPercent : undefined
+  if (typeof percent === 'number') {
+    const left = leftMM()
+    return left > 0 ? { ...updates, [key]: depthFromPercent(percent, left) } : updates
+  }
   if (key in u && !('depthPercent' in u) && op.depthPercent !== undefined && u[key] !== (op as Record<string, unknown>)[key]) {
     return { ...updates, depthPercent: undefined }
   }

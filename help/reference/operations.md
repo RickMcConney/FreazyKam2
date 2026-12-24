@@ -15,7 +15,7 @@ or the box's title line, to edit them; buttons at the top then show each changed
 |---|---|
 | **Tool** | Only tool types that suit the operation are listed. **Browse library…** finds others |
 | **Start** | Where in Z the cut begins: **Auto (from earlier cuts)**, **Stock top**, **Floor of** *operation*, **Custom…** |
-| **Depth** | How far below the **start** to cut. Type a length, or a percentage of the stock thickness such as `50%` (or click **%**): it then follows when you change the thickness |
+| **Depth** | How far below the **start** to cut. Type a length, or a percentage such as `50%` (or click **%**) of the stock under the **start**: 100% goes just through, from the top or from a pocket's floor, and it follows when you change the thickness |
 | **Step Down** | Depth per pass. Auto-set from tool, material and rigidity when Auto Feeds is on |
 | **Feed**, **Plunge** and **Spindle** | Under **Feeds & speeds**, once the toolpath exists: run this toolpath slower or faster than its tool normally would. Type a value, or drag a slider in %. **Feed** changes the plunge too, until you type a plunge of its own; the arrow beside its slider puts it back. The machine's limits still hold. Applies at once, without Regenerate |
 | **Direction** | **climb** or **conventional** |

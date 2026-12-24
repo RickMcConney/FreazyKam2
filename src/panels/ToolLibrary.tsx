@@ -20,7 +20,7 @@ import { applyDeleteFolder, exportToolFolder, pickToolFile, planDeleteFolder, ty
 import { toolIdsOf } from '../io/toolMerge'
 import { useUIStore } from '../store/uiStore'
 import { useToolpathStore } from '../store/toolpathStore'
-import { useToolStore, folderNames, folderOf, MY_TOOLS, type Tool, type ToolType, type ToolSortKey } from '../store/toolStore'
+import { useToolStore, asToolType, folderNames, folderOf, MY_TOOLS, type Tool, type ToolType, type ToolSortKey } from '../store/toolStore'
 import { useWorkpieceStore, toMM, fromMM, feedFromMM, feedToMM, feedStep, feedUnit as feedUnitOf, type Material, type Units } from '../store/workpieceStore'
 import { spindleInfo, spindleDialSetting, spindleHasDial } from '../store/spindle'
 import { aimChipLoad, autoFeedsIn, feedsForTool, toolChipCeilingMM, CHIP_HEAVY_RATIO, CHIP_RUBBING_RATIO } from '../cam/feeds'
@@ -426,17 +426,7 @@ function ToolDetail({ tool, units, usedBy, folders, canDelete, onNewFolder, onCo
       <div className="grid grid-cols-2 gap-3">
         <Labeled label="Type">
           <select value={tool.type} className={fieldCls + ' font-sans'}
-            onChange={(e) => {
-              const type = e.target.value as ToolType
-              // Seed the angle in the convention the new type is READ in — 60° included for a
-              // V-bit, 5° per side for a taper; 60 on a taper would make a 120° cone.
-              const seed = type === 'vbit' ? 60 : type === 'taper' ? 5 : undefined
-              // A bull nose starts with a quarter of its diameter as corner radius.
-              if (type === 'bullnose' && !(tool.cornerRadiusMM && tool.cornerRadiusMM > 0)) {
-                up({ type, cornerRadiusMM: Math.round(tool.diameterMM / 4 * 1000) / 1000 }); return
-              }
-              up(seed !== undefined && !tool.vbitAngleDeg ? { type, vbitAngleDeg: seed } : { type })
-            }}>
+            onChange={(e) => up(asToolType(tool, e.target.value as ToolType))}>
             {TYPE_ORDER.map((ty) => <option key={ty} value={ty}>{TOOL_TYPE_LABEL[ty]}</option>)}
           </select>
         </Labeled>

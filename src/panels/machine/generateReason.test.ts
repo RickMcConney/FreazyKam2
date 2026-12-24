@@ -52,6 +52,13 @@ describe('the Generate button has nothing to do', () => {
     expect(generateReason(args({ carveStepMM: 0, carveStepAuto: false }))).toBe('settings')
   })
 
+  it('when a depth is the same percentage, though it comes to other mm from this operation\'s own start', () => {
+    patch({ depthPercent: 100, depthMM: 6 })
+    expect(generateReason(args({ depthPercent: 100, depthMM: 12 }))).toBeNull()
+    expect(generateReason(args({ depthPercent: 50, depthMM: 12 }))).toBe('settings')
+    expect(generateReason(args({ depthPercent: undefined, depthMM: 12 }))).toBe('settings')
+  })
+
   it('when a depth is typed back in inches', () => {
     expect(generateReason(args({ depthMM: 5 + 1e-12 }))).toBeNull()
   })

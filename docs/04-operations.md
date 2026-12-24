@@ -81,9 +81,10 @@ Don't know the final board yet? Type the depth with a percent sign, such as `50%
 **%** beside the field. The line under it shows what that comes to. Change the stock's thickness
 later and every depth given this way is worked out again, and its toolpath regenerated.
 
-- **100%** cuts right through, whatever the board.
-- It is always a share of the **whole** thickness. A cut that starts on a pocket's floor at 100%
-  goes past the bottom, and the field says by how much.
+- **100%** goes just through, whatever the board.
+- It is a share of the stock **under where the cut starts**. From the stock's top that is the whole
+  thickness; on the floor of a 6 mm pocket in a 12 mm board it is the 6 mm that is left, so 100%
+  still goes just through and 50% is 3 mm. It follows when the pocket's depth changes, too.
 - Type a length with its unit, such as `6 mm`, or click **mm** to go back to a fixed depth.
 
 Inlay and Photo V-Carve depths are lengths only.

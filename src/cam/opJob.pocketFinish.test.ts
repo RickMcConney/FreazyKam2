@@ -97,3 +97,46 @@ describe('a pocket with a finishing tool', () => {
     expect(levelAbove).toEqual([])
   })
 })
+
+describe('a depth in percent on the floor of an earlier pocket', () => {
+  const under = (depthPercent: number, over: Partial<PocketOperation> = {}) => pocket('inner', { depthPercent, depthMM: 20, ...over })
+
+  it('is of what is left under the floor: 100 % stops at the bottom of the stock, not a pocket deeper', async () => {
+    await run(pocket('first', { pathId: 'around', depthMM: 8 }), under(100))
+    expect(bottom('inner')).toBe(-20)
+    expect((get('inner') as PocketOperation).depthMM).toBe(12)
+    await run(pocket('first', { pathId: 'around', depthMM: 8 }), under(50))
+    expect(bottom('inner')).toBe(-14)
+  })
+
+  it('follows the pocket under it when that is made deeper', async () => {
+    await run(pocket('first', { pathId: 'around', depthMM: 8 }), under(100))
+    useToolpathStore.getState().updateOperation('first', { depthMM: 5 } as Partial<AnyOperation>)
+    for (const id of ['first', 'inner']) await generateOperation(id)
+    expect(bottom('inner')).toBe(-20)
+    expect((get('inner') as PocketOperation).depthMM).toBe(15)
+  })
+
+  it('moves what stands on ITS floor, and says so', async () => {
+    await run(pocket('first', { pathId: 'around', depthMM: 8 }), under(50), pocket('top', { pathId: 'box', depthMM: 1 }))
+    expect([startOf('inner'), startOf('top')]).toEqual([-8, -14])
+    useToolpathStore.getState().updateOperation('first', { depthMM: 4 } as Partial<AnyOperation>)
+    // Rebuilt out of turn, off the floor `inner` had before its own depth was settled.
+    for (const id of ['first', 'top', 'inner']) await generateOperation(id)
+    expect([bottom('inner'), get('top').status]).toEqual([-12, 'needs-update'])
+    await generateOperation('top')
+    expect([bottom('top'), get('top').status]).toEqual([-13, 'done'])
+  })
+
+  it('goes for both halves of a pocket with a finishing tool', async () => {
+    const [c, f] = pair({ ...FINISHING, floor: false }).map((o) => ({ ...o, depthPercent: 100 }) as AnyOperation)
+    await run(pocket('first', { pathId: 'around', depthMM: 8 }), c, f)
+    expect([bottom('c'), bottom('f')]).toEqual([-20, -20])
+  })
+
+  it('refuses when an earlier cut has left nothing to take a share of', async () => {
+    useToolpathStore.setState({ operations: [pocket('first', { pathId: 'around', depthMM: 20 }), under(100)] })
+    await generateOperation('first')
+    await expect(generateOperation('inner')).rejects.toThrow(/nothing left/)
+  })
+})

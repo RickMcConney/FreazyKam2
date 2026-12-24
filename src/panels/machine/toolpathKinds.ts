@@ -32,7 +32,7 @@ import {
   PHOTO_VCARVE_TOOL_TYPES, PROFILE3D_FINISH_TOOL_TYPES, PROFILE3D_ROUGH_TOOL_TYPES, type Profile3dSettings,
   PROFILE_KEY, savedProfileFor,
 } from './opDefaults'
-import { useToolpathStore, INLAY_NO_FINISH, type InlayOperation, type Profile3dOperation } from '../../store/toolpathStore'
+import { useToolpathStore, clearsWithVbit, INLAY_NO_FINISH, type InlayOperation, type Profile3dOperation } from '../../store/toolpathStore'
 import { runInlayGenerate, inlayEditGroup, type InlaySettings } from '../../tools/inlayRun'
 
 export interface SettingSpec {
@@ -99,6 +99,9 @@ export interface ToolpathKind {
   /** Fields an existing operation re-seeds from a new tool (beyond the step-down every type
    *  reseeds) — unless the same call sets them. */
   followTool?: (tool: Tool) => Record<string, unknown>
+  /** A new `toolId` for a two-tool operation: what THIS one of its halves takes from `patch`.
+   *  Left out: every operation takes the patch as it is. */
+  withTool?: (op: AnyOperation, patch: Record<string, unknown>) => Record<string, unknown>
   /** A type whose operations are not one batch item per path (an inlay's linked pairs and
    *  cut-outs) makes them itself, the way its form does. Plain types leave this out and are
    *  made by runBatchGenerate from `plan`. */
@@ -111,7 +114,7 @@ export interface ToolpathKind {
 
 const TOOL_ID: SettingSpec = { type: 'string', description: 'Tool library id (see list_tools / toolpath_defaults)' }
 const DEPTH: SettingSpec = { type: 'number', exclusiveMinimum: 0, description: 'Total depth of cut, mm below where the cut starts' }
-const DEPTH_PERCENT: SettingSpec = { type: 'number', exclusiveMinimum: 0, maximum: 200, description: 'The depth as a percentage of the stock thickness, instead of in mm: it follows when the thickness is changed. 100 = the thickness' }
+const DEPTH_PERCENT: SettingSpec = { type: 'number', exclusiveMinimum: 0, maximum: 200, description: 'The depth as a percentage of the stock left under where the cut starts (the whole thickness, unless it starts on an earlier pocket\'s floor), instead of in mm: it follows when the thickness is changed. 100 = just through' }
 const STEP_DOWN: SettingSpec = { type: 'number', exclusiveMinimum: 0, description: 'Depth per pass, mm. Left out: seeded from the tool, as the form does' }
 const DIRECTION: SettingSpec = { type: 'string', enum: ['climb', 'conventional'], description: 'Cutting direction' }
 const RAMP_IN: SettingSpec = { type: 'boolean', description: 'Ramp into each pass instead of plunging' }
@@ -227,6 +230,9 @@ const pocket: ToolpathKind = {
     invert: { type: 'boolean', description: 'Read nested outlines the other way round: boundaries become islands', createOnly: 'it changes which paths are boundaries and which are islands; delete this pocket and create it again instead' },
   },
   allowedTools: (tools) => toolsOfType(tools, POCKET_TOOL_TYPES),
+  // These settings are the clearing half's: the finishing half has to know its tool, not take it.
+  withTool: (op, { toolId, ...rest }) => op.type !== 'pocket' || !op.finishing ? { toolId, ...rest }
+    : { ...rest, ...(op.finishHalf ? {} : { toolId }), finishing: { ...op.finishing, clearToolId: toolId } },
   plan(paths, s, ctx) {
     const base = mergeWithDefaults(ctx.saved('pocket'), pocketFormDefaults(this.allowedTools(ctx.tools, s)[0], ctx.thicknessMM), ctx.tools)
     const tool = chooseTool(this, ctx.tools, s, base.toolId)
@@ -265,6 +271,10 @@ const vcarve: ToolpathKind = {
   allowedTools: (tools) => toolsOfType(tools, VCARVE_TOOL_TYPES),
   // The angle is the bit's, never the op's — see VCarveForm.
   followTool: (tool) => ({ angleDeg: includedAngleDeg(tool) }),
+  // The tool is the V-BIT. On a flat-bottomed carve the end mill's half keeps the end mill, both
+  // halves name the new bit, and a bit that clears for itself is named as both.
+  withTool: (op, { toolId, ...rest }) => op.type !== 'vcarve' || !op.clearing ? { toolId, ...rest }
+    : { ...rest, ...(op.clearPass ? {} : { toolId }), clearing: { ...op.clearing, vbitToolId: toolId, ...(clearsWithVbit(op) ? { toolId } : {}) } },
   plan(paths, s, ctx) {
     const base = mergeWithDefaults(ctx.saved('vcarve'), vcarveFormDefaults(this.allowedTools(ctx.tools, s)[0], ctx.thicknessMM), ctx.tools)
     const tool = chooseTool(this, ctx.tools, s, base.toolId)

@@ -5,6 +5,7 @@ import { useToolpathStore, type AnyOperation, type VCarveOperation, type VCarveC
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
+import { useTimelineStore } from '../timeline/timelineStore'
 
 vi.mock('../workers/workerClient', async () => {
   const { handlers } = await import('../workers/handlers')
@@ -68,4 +69,57 @@ describe.each([
 it('the end mill half keeps its own step down, whatever the V-bit\'s passes are', async () => {
   const em = { clearing: clearing('em'), clearPass: true, toolId: 'em' }
   expect((await cut({ ...em, carveStepMM: 0.5, carveFinishMM: 0.4 })).segments).toEqual((await cut(em)).segments)
+})
+
+// The library's 60° bit was ground to 90° after the op was made: nothing but a regenerate runs.
+describe('the carve angle is the bit\'s, not the copy on the operation', () => {
+  const wide: Tool = { ...V, vbitAngleDeg: 90 }
+  const deepest = (op: AnyOperation) => Math.min(...op.segments.map((s) => s.z))
+
+  it.each([
+    ['a plain V-carve', undefined, {}],
+    ['a V-carve the V-bit clears', clearing('v'), {}],
+    ['the V-bit half of one an end mill clears', clearing('em'), {}],
+    ['the end mill half', clearing('em'), { clearPass: true, toolId: 'em' }],
+  ])('%s is cut as one made with the new angle, and says so', async (_, c, over) => {
+    useToolStore.setState({ tools: [wide, EM] })
+    const made = await cut({ clearing: c, ...over, angleDeg: 90 })
+    const old = await cut({ clearing: c, ...over, angleDeg: 60 })
+    expect(old.segments).toEqual(made.segments)
+    expect((old as VCarveOperation).angleDeg).toBe(90)
+    useToolStore.setState({ tools: [V, EM] })
+    expect((await cut({ clearing: c, ...over })).segments).not.toEqual(made.segments)
+  })
+
+  it('takes the depth of the middle of a 20 mm stroke from it: 10 mm at 90°, where 60° went to 17', async () => {
+    const uncapped = { maxDepthMM: 40 }
+    expect(deepest(await cut(uncapped))).toBeCloseTo(-10 / Math.tan(Math.PI / 6), 1)
+    useToolStore.setState({ tools: [wide, EM] })
+    expect(deepest(await cut(uncapped))).toBeCloseTo(-10, 1)
+  })
+
+  it('reads a taper\'s angle per side', async () => {
+    useToolStore.setState({ tools: [{ ...V, type: 'taper', diameterMM: 1, vbitAngleDeg: 5 }, EM] })
+    expect((await cut({}) as VCarveOperation).angleDeg).toBe(10)
+  })
+
+  it('records nothing: the angle is not an edit to undo', async () => {
+    useToolStore.setState({ tools: [wide, EM] })
+    const record = vi.spyOn(useTimelineStore.getState(), 'record')
+    const op = await cut({})
+    expect((op as VCarveOperation).angleDeg).toBe(90)
+    expect(record).not.toHaveBeenCalled()
+    record.mockRestore()
+  })
+
+  it('puts both halves of an inlay on it', async () => {
+    useToolStore.setState({ tools: [wide, EM] })
+    const half = (id: string, linkedOpId: string, phase: string, toolId: string) => ({
+      id, name: id, type: 'inlay', role: 'female', phase, linkedOpId, toolId, vbitToolId: 'v', pocketToolId: 'em', pathId: 'sq', islandIds: [],
+      angleDeg: 60, pocketDepthMM: 3, stepDownMM: 2, stepoverPercent: 40, glueLineMM: 0, clearanceMM: 0, status: 'needs-update', segments: [], color: '#fff', visible: true, stepDownManual: true,
+    }) as unknown as AnyOperation
+    useToolpathStore.setState({ operations: [half('a', 'b', 'endmill', 'em'), half('b', 'a', 'vbit', 'v')] })
+    await generateOperation('a')
+    expect(useToolpathStore.getState().operations.map((o) => [o.status, (o as VCarveOperation).angleDeg])).toEqual([['done', 90], ['done', 90]])
+  })
 })

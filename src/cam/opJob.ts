@@ -3,7 +3,7 @@ import { GeometryTooSmallError } from './errors'
 import type { HoleSpec } from './drill'
 import { perfLog } from '../debug'
 import { runInWorkerFor, WORK_CANCELLED } from '../workers/workerClient'
-import { clearsWithVbit, pocketFinishesFloor, pocketWallStockMM, useToolpathStore, withPending, type StepDownStamp } from '../store/toolpathStore'
+import { clearsWithVbit, pocketFinishesFloor, pocketWallStockMM, useToolpathStore, withPending, type AnyOperation, type StepDownStamp } from '../store/toolpathStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { useWorkpieceStore, rapidRateMmMin } from '../store/workpieceStore'
@@ -23,8 +23,9 @@ import { decodeStlMesh } from '../importers/stlImporter'
 import { placeStlModel } from './stlPlacement'
 import { effectiveStepDownMM, trochoidalEngagementFraction } from './feeds'
 import { toolShapesOf } from './toolShapes'
+import { depthFieldOf, depthFromPercent, stockLeftMM } from './stockDepth'
 import { pocketEngagementFraction } from './pocket/strategyIds'
-import { cornerRadiusMM } from './geom'
+import { cornerRadiusMM, includedAngleDeg, isVCutter } from './geom'
 import { resolveStartZForOp } from './startHeight'
 import type { DepthPasses } from './depthPasses'
 import type { GenNote } from './notes'
@@ -89,6 +90,20 @@ function sameHoles(a: HoleSpec[], b: HoleSpec[] | undefined): boolean {
     && a.every((h, i) => h.cx === b[i].cx && h.cy === b[i].cy && h.radiusMM === b[i].radiusMM)
 }
 
+/** `op` with its depth worked out from its percentage, if it has one, for the start it has now. */
+function withPercentDepth(op: AnyOperation, startZMM: number): AnyOperation {
+  const key = depthFieldOf(op.type)
+  if (!key || op.depthPercent === undefined) return op
+  const left = stockLeftMM(useWorkpieceStore.getState().thicknessMM, startZMM)
+  if (!(left > 0)) throw new Error('This starts at the bottom of the stock, so there is nothing left for a depth in percent. Give the depth as a length, or start it higher.')
+  const mm = depthFromPercent(op.depthPercent, left)
+  if (Math.abs((op as unknown as Record<string, number>)[key] - mm) < 1e-6) return op
+  const { updateOperation, revalidateStartHeights } = useToolpathStore.getState()
+  updateOperation(op.id, { [key]: mm, depthPercent: op.depthPercent } as Partial<AnyOperation>, { record: false })
+  revalidateStartHeights()   // whatever stands on the floor this leaves
+  return { ...op, [key]: mm } as AnyOperation
+}
+
 export interface GenerateOverrides {
   /** Shift-click on PocketForm: run the chosen strategy on a shape it would decline. Not a
    *  setting — an override of a measured verdict for this one Generate. */
@@ -133,8 +148,8 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
   // just worked out for this op (see derived batches in toolpathStore).
   const found = operations.find((o) => o.id === opId)
   if (!found) return { notes }
-  const op = withPending(found)
-  const tool = tools.find((t) => t.id === op.toolId)
+  const stored = withPending(found)
+  const tool = tools.find((t) => t.id === stored.toolId)
   if (!tool) return { notes }
 
   // Re-resolved rather than stored: the whole point of holding a reference is that a
@@ -143,8 +158,11 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
   // this is the same value setSegments stamps and revalidateStartHeights compares against
   // — those three cannot disagree about what an op starts from.
   const startZMM = resolveStartZForOp(
-    op, operations, paths, { widthMM: stockW, heightMM: stockH }, tools,
+    stored, operations, paths, { widthMM: stockW, heightMM: stockH }, tools,
   ).zMM
+  // A depth in percent is of the stock left under that surface, which moves with the cuts before
+  // this one: settled here, where the surface is known, and written back unrecorded.
+  const op = withPercentDepth(stored, startZMM)
   // What these segments are built from, captured NOW — before the worker is awaited — and
   // handed to setSegments as the stamp. Stamping at write time instead recorded whatever
   // the other operations said by then, so a floor that moved during the generation was
@@ -157,6 +175,17 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
     const mm = effectiveStepDownMM(t, userMM, depthMM, engagement, manual)
     if (!manual) stepDowns.push({ toolId: t.id, userMM, depthMM, ...(engagement !== undefined ? { engagement } : {}), mm })
     return mm
+  }
+  // THE CARVE ANGLE IS THE BIT'S, read here every time. The operation's `angleDeg` is a copy for
+  // the summaries and the G-code comment, and only a form's Generate used to refresh it: with the
+  // bit changed from 60° to 90° in the library, every regenerate went on carving for 60°, up to
+  // 1.7 times too wide — and wrote 60° in the G-code, so the simulator showed it as right.
+  const bitAngle = (bit: Tool | null | undefined, ...ids: (string | undefined)[]): number => {
+    const { angleDeg: was } = op as { angleDeg: number }
+    const angleDeg = bit && isVCutter(bit) ? includedAngleDeg(bit) : was
+    const stale = operations.filter((o) => ids.includes(o.id) && (o as { angleDeg?: number }).angleDeg !== angleDeg)
+    for (const o of stale) updateOperation(o.id, { angleDeg } as Partial<AnyOperation>, { record: false })
+    return angleDeg
   }
   const toolsById = new Map(tools.map((t) => [t.id, t]))
   const builtWith = { entryHint: op.entryHint, safeHeightMM, startZMM, stepDowns, toolShapes: toolShapesOf(op, toolsById) }
@@ -333,7 +362,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       // FLAT-BOTTOMED BY THE V-BIT ALONE: one op, one tool, no end mill. The bit is the op's
       // own tool — the ids inside `clearing` only say that it clears for itself.
       const result = await runInWorkerFor(opId, 'generateFlatVCarve', path.d, null, tool, {
-        angleDeg: op.angleDeg, maxDepthMM: op.maxDepthMM, islandDs,
+        angleDeg: bitAngle(tool, opId), maxDepthMM: op.maxDepthMM, islandDs,
         stepDownMM: op.maxDepthMM, stepoverPercent: op.clearing.stepoverPercent,
         safeHeightMM, startZMM, vFloorStepMM: op.clearing.vFloorStepMM, passes: carvePasses(tool),
       }, 'vbit')
@@ -349,7 +378,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       if (!vbit) throw new Error('V-bit tool not found')
       const clear = !!op.clearPass
       const result = await runInWorkerFor(opId, 'generateFlatVCarve', path.d, endmill, vbit, {
-        angleDeg: op.angleDeg, maxDepthMM: op.maxDepthMM, islandDs,
+        angleDeg: bitAngle(vbit, opId), maxDepthMM: op.maxDepthMM, islandDs,
         // The end mill's. The V-bit's walls are worked out at full depth, and `passes` steps them.
         stepDownMM: clear ? stepDown(endmill, clearing.stepDownMM, op.maxDepthMM, undefined, op.stepDownManual) : op.maxDepthMM,
         stepoverPercent: clearing.stepoverPercent, rampIn: clearing.rampIn ?? true,
@@ -361,7 +390,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       notes.push(...result.notes)
     } else {
       const vcarve = await runInWorkerFor(opId, 'generateVCarve', path.d, tool, {
-        angleDeg: op.angleDeg, maxDepthMM: op.maxDepthMM + zStartMM, zStartMM, islandDs,
+        angleDeg: bitAngle(tool, opId), maxDepthMM: op.maxDepthMM + zStartMM, zStartMM, islandDs,
         startNear: op.entryHint, safeHeightMM, passes: carvePasses(tool),
       })
       setSegments(opId, vcarve.segments, builtWith)
@@ -378,7 +407,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
     // loader caches by data URL so a regenerate sweep decodes each photo once.
     const image = await loadImageLuminance(imgPath.imageSrc)
     setSegments(opId, await runInWorkerFor(opId, 'generatePhotoVCarve', image, rect, tool, {
-      angleDeg: op.angleDeg, passAngleDeg: op.passAngleDeg,
+      angleDeg: bitAngle(tool, opId), passAngleDeg: op.passAngleDeg,
       // Depths are relative to the surface the photo is carved into, so a picture in a
       // pocket floor cuts the same greyscale band there that it would on bare stock.
       minDepthMM: op.minDepthMM, maxDepthMM: op.maxDepthMM, zStartMM: startZMM, safeHeightMM,
@@ -534,7 +563,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       return [{ d: p.d, plugs }]
     })
     const inlayParams = {
-      angleDeg: op.angleDeg, pocketDepthMM: op.pocketDepthMM,
+      angleDeg: bitAngle(vbitTool, opId, op.linkedOpId), pocketDepthMM: op.pocketDepthMM,
       stepDownMM: stepDown(pocketTool, op.stepDownMM, op.pocketDepthMM, undefined, op.stepDownManual), stepoverPercent: op.stepoverPercent,
       glueLineMM: op.glueLineMM, clearanceMM: op.clearanceMM,
       rampIn: op.rampIn, mirrorX: op.mirrorX, mirrorAxisX: op.mirrorAxisX, vFloorStepMM: op.vFloorStepMM,

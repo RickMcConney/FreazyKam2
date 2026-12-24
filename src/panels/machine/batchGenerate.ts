@@ -97,6 +97,8 @@ function sameValue(a: unknown, b: unknown): boolean {
  */
 function asGenerated(settings: Record<string, unknown>): Record<string, unknown> {
   const s: Record<string, unknown> = { ...settings, stepDownManual: !!settings.stepDownManual }
+  // A percentage is the setting; its mm follow each operation's own start.
+  if (s.depthPercent !== undefined) s.depthMM = s.maxDepthMM = undefined
   if (!useWorkpieceStore.getState().autoFeedEnabled) return s
   const without = (v: unknown) => v && typeof v === 'object' ? { ...v, stepDownMM: undefined } : v
   if (!s.stepDownManual) {

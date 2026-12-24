@@ -33,6 +33,7 @@ import { useToolStore } from './store/toolStore'
 import { useTimelineStore } from './timeline/timelineStore'
 import { regenerateMany } from './cam/regenerate'
 import { opsWithStaleStepDown } from './cam/feedDependents'
+import { opsWithOldToolShape, reshapedTools } from './cam/toolShapes'
 import { safeHeightDrifted } from './cam/programOps'
 import { useMaterialStore, materialInfo, sameMaterial } from './store/materialStore'
 import { useSpindleStore } from './store/spindleStore'
@@ -290,6 +291,32 @@ function useStockDependentSync() {
   }, [])
 }
 
+// …and the bits themselves. A toolpath is made for the shape of its cutter, so a new angle,
+// diameter or corner in the tool library regenerates what cuts with it (its feed and speed do
+// not: the G-code writer reads those). After a pause: the library's fields write as they are typed.
+const TOOL_EDIT_SETTLE_MS = 800
+function useToolShapeSync() {
+  useEffect(() => {
+    const reshaped = new Set<string>()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const off = useToolStore.subscribe((state, prev) => {
+      if (state.tools === prev.tools) return
+      const ids = reshapedTools(prev.tools, state.tools)
+      if (ids.length === 0) return
+      for (const id of ids) reshaped.add(id)
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        const old = opsWithOldToolShape(useToolpathStore.getState().operations, useToolStore.getState().tools, reshaped)
+        reshaped.clear()
+        if (old.length === 0) return
+        useSimStore.getState().invalidateSim()
+        regenerateMany(old)
+      }, TOOL_EDIT_SETTLE_MS)
+    })
+    return () => { off(); clearTimeout(timer) }
+  }, [])
+}
+
 // …and the spindle's sense. Every profile, pocket and trochoidal (and a one-hand 3D Profile)
 // is generated for the way the spindle turns, read off the active post's spindle-on line
 // (cam/spindleHand.ts): switch to a post that says M4, or edit M3 to M4, and their climb is
@@ -431,6 +458,7 @@ export default function App() {
   useSimClock()
   useKeyboardShortcuts()
   useStockDependentSync()
+  useToolShapeSync()
   useSpindleHandSync()
   useSpindleLibrarySync()
   useSimAutoReload()

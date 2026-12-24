@@ -132,6 +132,19 @@ export function withFolder(tool: Tool, folder: string): Tool {
   return folder ? { ...rest, folder } : rest
 }
 
+/**
+ * What changes with a tool's type. The two cones store their angle differently (a V-bit's is
+ * INCLUDED, a taper's PER SIDE), so an angle never carries over: a V-bit's 60 read as a taper's is
+ * a 120° cone. Each starts at its own usual one.
+ */
+export function asToolType(tool: Pick<Tool, 'diameterMM' | 'cornerRadiusMM'>, type: ToolType): Partial<Tool> {
+  if (type === 'vbit') return { type, vbitAngleDeg: 60 }
+  if (type === 'taper') return { type, vbitAngleDeg: 5 }
+  // A bull nose starts with a quarter of its diameter as corner radius.
+  if (type === 'bullnose' && !((tool.cornerRadiusMM ?? 0) > 0)) return { type, cornerRadiusMM: Math.round(tool.diameterMM / 4 * 1000) / 1000 }
+  return { type }
+}
+
 export const useToolStore = create<ToolState>()(
   persist(
     (set) => ({

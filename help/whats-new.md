@@ -7,6 +7,9 @@ Newest first. The date at the bottom right of the app is the version you have.
 - **Machine Axes**, with its Rotate button, is always in view in the Machine profile, no longer inside Machine Motion.
 - With a dialog open, keys no longer jog the machine or change the drawing behind it, and Esc closes only the dialog. Esc still stops a moving machine.
 - Changing the safe height updates every toolpath at once, 3D Profile, Surface and Inlay included, with no regenerating.
+- A depth in percent is of the stock under where the cut starts, so 100% on a pocket's floor goes just through instead of a pocket's depth too deep.
+- Changing a bit's angle or size in the tool library updates the toolpaths that use it. V-carves used to keep the old angle.
+- Turning a V-bit into a taper in the library starts at 5° per side, not at the V-bit's 60°.
 - Post-processors: `{safeZ}` writes the job's safe height in the start, end and tool change G-code. The built-ins go home at it, and the checks warn when your own post goes lower.
 - A tiled job keeps the cuts that run past the two ends of the board.
 - The checks see a part cut free from the floor of a recess, and no longer count a toolpath that failed.

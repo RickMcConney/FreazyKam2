@@ -9,7 +9,7 @@ import { useWorkpieceStore } from './workpieceStore'
 import type { CuttingDirection, PassDirection } from './toolStore'
 import type { StartFrom } from '../cam/startHeight'
 import { resolveStartZForOp } from '../cam/startHeight'
-import { depthFieldOf, depthFromPercent, settleDepth } from '../cam/stockDepth'
+import { depthFieldOf, depthFromPercent, settleDepth, stockLeftMM } from '../cam/stockDepth'
 import { usePathsStore } from './pathsStore'
 import { useToolStore } from './toolStore'
 import type { FluteBreakpoint } from '../cam/fluting'
@@ -655,6 +655,12 @@ function startZOf(op: AnyOperation, ops: AnyOperation[]): number {
   ).zMM
 }
 
+/** The stock under where `op` starts: what a depth in percent is a share of (cam/stockDepth). */
+const stockLeftUnder = (op: AnyOperation, ops: AnyOperation[]): number => {
+  const { thicknessMM } = useWorkpieceStore.getState()
+  return thicknessMM > 0 ? stockLeftMM(thicknessMM, startZOf(op, ops)) : 0
+}
+
 // Record a Generate that REPLACED some of an op set: join the step that defined the set
 // when it is the tip one (see joinsTip in timelineStore), else record ONE step. One gesture
 // is one undo step — this used to record an op.delete and then an op.add, and since both
@@ -676,9 +682,10 @@ function startZOf(op: AnyOperation, ops: AnyOperation[]): number {
  * batch it is revising and may have to mint one for an op that was created alone.
  */
 function buildOps(add: AddPayload[], batchId: string | undefined): AnyOperation[] {
-  const { thicknessMM } = useWorkpieceStore.getState()
+  // (Its start as the program stands; generating settles it again, once its place in it is known.)
+  const ops = useToolpathStore.getState().operations
   return add.map((op) => ({
-    ...settleDepth({ type: op.type }, op, thicknessMM), id: uid('op'), status: 'pending', segments: [],
+    ...settleDepth({ type: op.type }, op, () => stockLeftUnder({ ...op, id: '' } as AnyOperation, ops)), id: uid('op'), status: 'pending', segments: [],
     color: opColor(op), visible: true,
     ...(batchId ? { batchId } : {}),
   } as AnyOperation))
@@ -842,10 +849,9 @@ export const useToolpathStore = create<ToolpathState>()((set, get) => ({
       if (!op || !was || !now || was.id === now.id || !op.name.includes(`(${was.name})`)) return e
       return { ...e, updates: { ...e.updates, name: op.name.replace(`(${was.name})`, `(${now.name})`) } }
     })
-    const { thicknessMM } = useWorkpieceStore.getState()
     entries = entries.map((e) => {
       const op = get().operations.find((o) => o.id === e.id)
-      return op ? { ...e, updates: settleDepth(op, e.updates, thicknessMM) } : e
+      return op ? { ...e, updates: settleDepth(op, e.updates, () => stockLeftUnder({ ...op, ...e.updates } as AnyOperation, get().operations)) } : e
     })
     const byId = new Map(entries.map((e) => [e.id, e.updates]))
     for (const { id, updates } of entries) if ('status' in updates) supersedeBufferedResult(id)
@@ -888,7 +894,8 @@ export const useToolpathStore = create<ToolpathState>()((set, get) => ({
       const key = depthFieldOf(op.type)
       if (!key || op.depthPercent === undefined || !(thicknessMM > 0)) return []
       const now = (op as unknown as Record<string, number>)[key]
-      return Math.abs(now - depthFromPercent(op.depthPercent, thicknessMM)) < 1e-6 ? []
+      const left = stockLeftUnder(op, get().operations)
+      return !(left > 0) || Math.abs(now - depthFromPercent(op.depthPercent, left)) < 1e-6 ? []
         : [{ id: op.id, updates: { depthPercent: op.depthPercent } as Partial<AnyOperation> }]
     })
     if (moved.length === 0) return []

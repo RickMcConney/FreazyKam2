@@ -9,7 +9,7 @@
 
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore, pathIdsOf, type AnyOperation } from '../store/toolpathStore'
-import { useToolStore, withRatedChip, type Tool, type ToolType } from '../store/toolStore'
+import { useToolStore, withRatedChip, asToolType, type Tool, type ToolType } from '../store/toolStore'
 import { uid } from '../uid'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useProjectStore } from '../store/projectStore'
@@ -21,6 +21,7 @@ import { generateGcode } from '../cam/gcode'
 import { buildExportPreflight } from '../cam/exportPreflight'
 import { buildGcodeInputs } from '../io/gcodeExport'
 import { buildProjectData } from '../io/projectSave'
+import { toolIdsOf } from '../io/toolMerge'
 import { hasUnsavedWork, loadProject, newProject } from '../io/projectLoad'
 import { importSvgText, completeDxfImport, importImageDataUrl, parseDxfForImport } from '../io/importFile'
 import { reorderedFor, groupedByTool, sameOrder } from '../panels/operationsOrder'
@@ -614,15 +615,17 @@ const editCommands: Record<string, Command> = {
     if (tool.folder !== undefined) throw new Error(`${tool.name} is in the "${tool.folder}" catalogue, not My Tools — add_tool a copy to My Tools and change that.`)
     const type = p.type === undefined ? tool.type : str(p, 'type') as ToolType
     if (!TOOL_TYPES.includes(type)) throw new Error(`"type" must be one of ${TOOL_TYPES.join(', ')}.`)
-    const f = { ...toolFields(p, type), ...(type !== tool.type ? { type } : {}) }
+    // (Another type's angle is stored another way: it starts at that type's own, as in the library.)
+    const f = { ...(type !== tool.type ? asToolType(tool, type) : {}), ...toolFields(p, type) }
     if (Object.keys(f).length === 0) throw new Error('Name at least one field to change.')
     if (f.name && myTools().some((t) => t.id !== id && t.name.toLowerCase() === f.name!.toLowerCase())) {
       throw new Error(`My Tools already has a tool named "${f.name}".`)
     }
     useToolStore.getState().updateTool(id, f)
-    // The library panel leaves toolpaths as they are; here nobody is watching the canvas, and a
-    // step-down or a wall width can follow from the tool — so whatever cuts with it regenerates.
-    const users = useToolpathStore.getState().operations.filter((o) => o.toolId === id)
+    // App regenerates what a new SHAPE changes, after a pause; here at once, so the answer can say
+    // what came of it, and for a feed or speed too, since a step-down can follow from those.
+    // Its second cutter too: a flat V-carve's bit, a pocket's clearing tool, a 3D Profile's rougher.
+    const users = useToolpathStore.getState().operations.filter((o) => toolIdsOf(o).includes(id))
     if (users.length) {
       regenerateMany(users)
       await waitForGeneration(GENERATION_WAIT_MS)
@@ -857,13 +860,9 @@ const toolpathCommands: Record<string, Command> = {
     // The form edits every operation one Generate click made, so this does too.
     const batch = batchOf(op, operations)
     // A new tool renames each op that carries the old one's name (toolpathStore.updateOperations).
-    useToolpathStore.getState().updateOperations(batch.map((o) => {
-      // A pocket with a finishing tool: these settings are its clearing half's, whose tool the
-      // finishing half has to know but must not take.
-      if (o.type !== 'pocket' || !o.finishing || s.toolId === undefined) return { id: o.id, updates: patch as Partial<AnyOperation> }
-      const { toolId, ...rest } = patch
-      return { id: o.id, updates: { ...rest, ...(o.finishHalf ? {} : { toolId }), finishing: { ...o.finishing, clearToolId: toolId } } as Partial<AnyOperation> }
-    }))
+    useToolpathStore.getState().updateOperations(batch.map((o) => ({
+      id: o.id, updates: (s.toolId !== undefined && kind.withTool ? kind.withTool(o, patch) : patch) as Partial<AnyOperation>,
+    })))
     regenerateMany(useToolpathStore.getState().operations.filter((o) => batch.some((b) => b.id === o.id)))
     await waitForGeneration(GENERATION_WAIT_MS)
     const tools = useToolStore.getState().tools

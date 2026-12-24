@@ -288,7 +288,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
           always in view; its settings fold down to a list of their values (ToolSection),
           explanations inside, warnings outside. */}
       <div>
-        <StockDepthInput label="Max Depth" depthMM={form.maxDepthMM} percent={form.depthPercent} minMM={0.1}
+        <StockDepthInput label="Max Depth" depthMM={form.maxDepthMM} percent={form.depthPercent} minMM={0.1} startZMM={startZ.zMM}
           onDepth={(mm, pct) => setForm((f) => ({ ...f, maxDepthMM: mm, depthPercent: pct }))} />
         {/* Reach from stock top: starting on a pocket floor adds that much to the total. */}
         {selectedTool && form.maxDepthMM - startZ.zMM > selectedTool.maxDepthMM && (

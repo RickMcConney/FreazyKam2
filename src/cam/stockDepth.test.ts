@@ -2,7 +2,7 @@
 // thickness — after an edit, an undo, a depth typed over it — or a project made before the
 // board is measured quietly cuts the wrong depth.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { depthFieldOf, depthFromPercent, splitUnit } from './stockDepth'
+import { depthFieldOf, depthFromPercent, splitUnit, stockLeftMM } from './stockDepth'
 import { useToolpathStore, type AddPayload, type AnyOperation } from '../store/toolpathStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -26,6 +26,7 @@ const pocket = (over: Record<string, unknown> = {}): AddPayload => ({
   name: 'Pocket', type: 'pocket', toolId: 't', pathId: 'p', islandIds: [], depthMM: 3, stepDownMM: 3,
   stepoverPercent: 40, passAngleDeg: 0, direction: 'climb', strategy: 'raster', rampIn: false, ...over,
 } as AddPayload)
+const BOUNDARY = [{ id: 'p', name: 'p', d: 'M 0 0 L 50 0 L 50 50 L 0 50 Z', visible: true, color: '#fff' }]
 const setThickness = (mm: number) => useWorkpieceStore.getState().setThickness(mm)
 
 // As App does (useStockDependentSync): in the same store write as the thickness.
@@ -71,6 +72,25 @@ describe('a depth as a percentage of the stock', () => {
       const id = TP().addOperation({ ...pocket(), type, depthMM: undefined, maxDepthMM: 1, depthPercent: 25 } as unknown as AddPayload)
       expect(op(id).maxDepthMM).toBe(4.5)
     }
+  })
+
+  it('is of the stock left under where the cut starts, so 100 % on a pocket floor just goes through', () => {
+    usePathsStore.setState({ paths: BOUNDARY })
+    const onFloor = (depthPercent: number) => op(TP().addOperation(pocket({ depthPercent, startFrom: { mode: 'manual', zMM: -6 } })))
+    expect(onFloor(100).depthMM).toBe(12)
+    expect(onFloor(50).depthMM).toBe(6)
+    expect(stockLeftMM(18, 0)).toBe(18)
+    expect(stockLeftMM(18, -20)).toBe(0)
+  })
+
+  it('is worked out again when the start is changed under it, and when the thickness is', () => {
+    usePathsStore.setState({ paths: BOUNDARY })
+    const id = TP().addOperation(pocket({ depthPercent: 50 }))
+    TP().updateOperation(id, { startFrom: { mode: 'manual', zMM: -6 } } as Partial<AnyOperation>)
+    expect(op(id)).toMatchObject({ depthMM: 6, depthPercent: 50 })
+    setThickness(12)
+    expect(op(id).depthMM).toBe(3)
+    expect(TP().followStockThickness()).toEqual([])
   })
 
   it('is not taken by an inlay, whose halves are cut to fit each other', () => {
