@@ -23,9 +23,10 @@
 // that bottom rather than from stock top.
 import polygonClipping, { type MultiPolygon, type Ring } from 'polygon-clipping'
 import { inflatePathsD, JoinType, EndType } from 'clipper2-ts'
-import { classifySubpaths, interiorPoint, pointInPolygon, maxCutRadiusMM, ringsBBox } from './geom'
+import { classifySubpaths, interiorPoint, pointInPolygon, maxCutRadiusMM, ringsBBox, toolRadiusAtHeight } from './geom'
+import { reliefFor, reliefReachMM, type ReliefSetting } from './cornerRelief'
 import { flattenPath, splitSelfIntersecting, ensureWinding, signedArea, type Pt2 } from './pathFlattener'
-import type { AnyOperation, CutSide } from '../store/toolpathStore'
+import type { AnyOperation, CutSide, PocketOperation } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
 import type { ImportedPath } from '../store/pathsStore'
 
@@ -137,6 +138,19 @@ export interface Floor {
 const pocketPairKey = (op: AnyOperation): string | undefined =>
   op.type === 'pocket' && op.finishing ? `${op.batchId ?? ''}/${op.pathId}` : undefined
 
+/**
+ * How deep a pocket's own tool goes: all the way, unless it is the clearing half of one whose
+ * floor is finished too, which stops the floor stock short — at nothing when the pocket is no
+ * deeper than that stock. The one definition, for generation and for the floor it leaves: the
+ * two had drifted, and a 0.2 mm recess with 0.5 mm of floor stock read as a floor 0.3 mm deep.
+ */
+export function clearingDepthMM(op: Pick<PocketOperation, 'depthMM' | 'finishing' | 'finishHalf'>): number {
+  const f = op.finishing
+  if (!f || op.finishHalf || !(f.floor || f.walls === false)) return op.depthMM
+  const left = op.depthMM - f.floorStockMM
+  return left > 1e-6 ? left : 0
+}
+
 /** The floors `op` may start from: all but its own clearing half's. */
 const withoutOwnClearing = (op: AnyOperation, floors: Floor[]): Floor[] => {
   const key = op.type === 'pocket' && op.finishHalf ? pocketPairKey(op) : undefined
@@ -200,16 +214,15 @@ function floorLeftBy(
   preceding: Floor[],
   pathById: Map<string, ImportedPath>,
   stock: Stock,
+  tools: Tool[],
 ): FloorRow {
   const common = { opId: op.id, opName: op.name }
 
   if (op.type === 'pocket' || (op.type === 'inlay' && op.role === 'female' && op.phase === 'endmill')) {
     const boundary = pathById.get(op.pathId)
     if (!boundary) return { floor: null }
-    // A clearing half stops short of the floor when the finishing half goes over it.
     const clears = op.type === 'pocket' && op.finishing && !op.finishHalf
-    // (A floor-only finish — walls off — always goes over the floor: `pocketFinishesFloor`.)
-    const depth = op.type === 'pocket' ? op.depthMM - (clears && (op.finishing!.floor || op.finishing!.walls === false) ? op.finishing!.floorStockMM : 0) : op.pocketDepthMM
+    const depth = op.type === 'pocket' ? clearingDepthMM(op) : op.pocketDepthMM
     let area = areaOfD(boundary.d)
     if (area.length === 0) return { floor: null }
     const islands = op.islandIds.flatMap((id) => { const p = pathById.get(id); return p ? areaOfD(p.d) : [] })
@@ -218,15 +231,16 @@ function floorLeftBy(
       if (!cut) return { floor: null }
       area = cut
     }
-    // Same inputs the op's own generation used (margin 0, its own boundary) — so the
-    // floor reported here is the Z its G-code actually reaches. Keep the answer, not just the number: this is the same question generation asks
-    // about the op (its own boundary, margin 0, its own reference), and answering it is
+    // Same inputs the op's own generation used (its own boundary and margin) — so the floor
+    // reported here is the Z its G-code actually reaches. Keep the answer, not just the
+    // number: this is the same question generation asks about the op, and answering it is
     // the expensive half of building the table. Handing it back instead of recomputing it
     // halves the start-height cost of a Generate over a whole drawing.
-    const own = queryStartZ({ startFrom: op.startFrom, footprintD: boundary.d, cutMarginMM: 0 }, withoutOwnClearing(op, preceding))
+    const cutMarginMM = op.type === 'pocket' ? pocketMarginOf(op, boundary.d, tools) : 0
+    const own = queryStartZ({ startFrom: op.startFrom, footprintD: boundary.d, cutMarginMM }, withoutOwnClearing(op, preceding))
     return {
-      floor: { ...common, z: own.zMM - Math.abs(depth), area, ...(clears ? { clearingOf: pocketPairKey(op) } : {}) },
-      own: { startZ: own, footprintD: boundary.d, sfKey: startFromKey(op.startFrom) },
+      floor: depth === 0 ? null : { ...common, z: own.zMM - Math.abs(depth), area, ...(clears ? { clearingOf: pocketPairKey(op) } : {}) },
+      own: { startZ: own, footprintD: boundary.d, cutMarginMM, sfKey: startFromKey(op.startFrom) },
     }
   }
 
@@ -248,7 +262,7 @@ function floorLeftBy(
     const own = queryStartZ({ startFrom: op.startFrom, footprintD: boundary.d, cutMarginMM: 0 }, preceding)
     return {
       floor: { ...common, z: own.zMM - Math.abs(op.depthMM), area },
-      own: { startZ: own, footprintD: boundary.d, sfKey: startFromKey(op.startFrom) },
+      own: { startZ: own, footprintD: boundary.d, cutMarginMM: 0, sfKey: startFromKey(op.startFrom) },
     }
   }
 
@@ -264,7 +278,7 @@ function floorLeftBy(
  *  leave one — the start height it was itself resolved to on the way there. */
 interface FloorRow {
   floor: Floor | null
-  own?: { startZ: StartZ; footprintD: string; sfKey: string }
+  own?: { startZ: StartZ; footprintD: string; cutMarginMM: number; sfKey: string }
 }
 
 /**
@@ -272,11 +286,11 @@ interface FloorRow {
  * leaves none. Built in one forward pass: op i is resolved against floors 0…i-1, which are
  * already final by the time it is reached.
  */
-function buildFloors(ops: AnyOperation[], pathById: Map<string, ImportedPath>, stock: Stock): FloorRow[] {
+function buildFloors(ops: AnyOperation[], pathById: Map<string, ImportedPath>, stock: Stock, tools: Tool[]): FloorRow[] {
   const rows: FloorRow[] = []
   const soFar: Floor[] = []
   for (const op of ops) {
-    const row = leavesFlatFloor(op) ? floorLeftBy(op, soFar, pathById, stock) : { floor: null }
+    const row = leavesFlatFloor(op) ? floorLeftBy(op, soFar, pathById, stock, tools) : { floor: null }
     rows.push(row)
     if (row.floor) soFar.push(row.floor)
   }
@@ -315,12 +329,16 @@ const startFromKey = (sf: StartFrom | undefined): string =>
   sf === undefined ? '-' : sf.mode === 'op' ? `o${sf.opId}` : sf.mode === 'manual' ? `m${sf.zMM}` : sf.mode[0]
 
 /** Everything about one op that its floor — and therefore any later op's — depends on. */
-function floorSig(op: AnyOperation, pathById: Map<string, ImportedPath>): string {
+function floorSig(op: AnyOperation, pathById: Map<string, ImportedPath>, tools: Tool[]): string {
   if (op.type === 'pocket' || (op.type === 'inlay' && op.role === 'female' && op.phase === 'endmill')) {
-    const depth = op.type === 'pocket' ? op.depthMM : op.pocketDepthMM
+    const depth = op.type === 'pocket' ? clearingDepthMM(op) : op.pocketDepthMM
     const islands = op.islandIds.map((id) => pathSerial(pathById.get(id))).join('.')
-    const pair = op.type === 'pocket' && op.finishing ? `/${op.finishHalf ? 'f' : `c${op.finishing.floor || op.finishing.walls === false ? op.finishing.floorStockMM : 0}`}${pocketPairKey(op)}` : ''
-    return `${op.id}p${pathSerial(pathById.get(op.pathId))}/${islands}/${depth}/${startFromKey(op.startFrom)}${pair}`
+    const pair = op.type === 'pocket' && op.finishing ? `/${op.finishHalf ? 'f' : 'c'}${pocketPairKey(op)}` : ''
+    // What takes the cut past its outline, and so can lift its own start (`pocketMarginOf`).
+    const past = op.type !== 'pocket' ? ''
+      : (op.allowanceMM ? `/a${op.allowanceMM}` : '')
+        + (op.cornerRelief && op.cornerRelief !== 'none' ? `/${op.cornerRelief}${op.reliefShortPct ?? ''}/${wallToolOf(op, tools)?.diameterMM ?? 0}` : '')
+    return `${op.id}p${pathSerial(pathById.get(op.pathId))}/${islands}/${depth}/${startFromKey(op.startFrom)}${pair}${past}`
   }
   if (op.type === 'surface') return `${op.id}s${op.depthMM}`
   if (op.type === 'drill' && op.drillMode === 'helical') {
@@ -357,27 +375,29 @@ let memoAnswerCount = 0
 let lastOps: AnyOperation[] | null = null
 let lastPaths: ImportedPath[] | null = null
 let lastStock = ''
+let lastTools: Tool[] | null = null
 
 /** The floor table for this exact (ops, paths, stock) state, rebuilt when any of it moves. */
-function tableFor(ops: AnyOperation[], paths: ImportedPath[], stock: Stock): FloorTable {
+function tableFor(ops: AnyOperation[], paths: ImportedPath[], stock: Stock, tools: Tool[]): FloorTable {
   const stockKey = `${stock.widthMM}x${stock.heightMM}`
-  if (memoKey !== null && ops === lastOps && paths === lastPaths && stockKey === lastStock) return memoTable
-  const table = sharedTable(ops, new Map(paths.map((p) => [p.id, p])), stock)
+  if (memoKey !== null && ops === lastOps && paths === lastPaths && tools === lastTools && stockKey === lastStock) return memoTable
+  const table = sharedTable(ops, new Map(paths.map((p) => [p.id, p])), stock, tools)
   lastOps = ops
   lastPaths = paths
   lastStock = stockKey
+  lastTools = tools
   return table
 }
 
-function sharedTable(ops: AnyOperation[], pathById: Map<string, ImportedPath>, stock: Stock): FloorTable {
+function sharedTable(ops: AnyOperation[], pathById: Map<string, ImportedPath>, stock: Stock, tools: Tool[]): FloorTable {
   let key = `${stock.widthMM}x${stock.heightMM}`
-  for (const op of ops) key += '|' + floorSig(op, pathById)
+  for (const op of ops) key += '|' + floorSig(op, pathById, tools)
   if (key !== memoKey) {
     memoKey = key
     memoAnswers = new Map()
     memoAnswerCount = 0
     memoTable = {
-      floors: buildFloors(ops, pathById, stock),
+      floors: buildFloors(ops, pathById, stock, tools),
       indexById: new Map(ops.map((op, i) => [op.id, i])),
     }
   }
@@ -393,6 +413,7 @@ export function __resetStartZMemo(): void {
   lastOps = null
   lastPaths = null
   lastStock = ''
+  lastTools = null
 }
 
 // ─── Resolution ───────────────────────────────────────────────────────────────
@@ -404,9 +425,10 @@ export function listFlatFloorOps(
   ops: AnyOperation[],
   paths: ImportedPath[],
   stock: Stock,
+  tools: Tool[],
   opId?: string,
 ): { opId: string; name: string; zMM: number }[] {
-  return precedingFloors(ops, paths, stock, opId)
+  return precedingFloors(ops, paths, stock, tools, opId)
     .filter((f) => f.z < 0)
     .map((f) => ({ opId: f.opId, name: f.opName, zMM: f.z }))
 }
@@ -415,8 +437,8 @@ export function listFlatFloorOps(
  * Floors of the ops strictly before `opId`, in program order. An unknown (or omitted) id
  * means every op counts — a form asking about an operation that does not exist yet.
  */
-function precedingFloors(ops: AnyOperation[], paths: ImportedPath[], stock: Stock, opId?: string): Floor[] {
-  const table = tableFor(ops, paths, stock)
+function precedingFloors(ops: AnyOperation[], paths: ImportedPath[], stock: Stock, tools: Tool[], opId?: string): Floor[] {
+  const table = tableFor(ops, paths, stock, tools)
   return floorsBefore(table, opId !== undefined ? table.indexById.get(opId) : undefined)
 }
 
@@ -432,8 +454,8 @@ export interface ResolveInput {
   /** Boundary path of the operation being generated. */
   footprintD: string
   /**
-   * How far the cut reaches BEYOND that path — 0 for a pocket or a v-carve (both stay
-   * inside their outline), the tool diameter for an outside profile, the radius for a
+   * How far the cut reaches BEYOND that path — 0 for a v-carve (it stays inside its
+   * outline) and most pockets (`pocketCutMarginMM`), the tool diameter for an outside profile, the radius for a
    * centerline one. It grows the footprint polygon, so it must be the real overhang and
    * not just "the tool radius": every mm here is a mm of extra ground that has to be
    * covered before auto will start below stock top.
@@ -452,6 +474,7 @@ export function resolveStartZ(
   ops: AnyOperation[],
   paths: ImportedPath[],
   stock: Stock,
+  tools: Tool[],
 ): StartZ {
   // No reference at all = stock top, NOT auto. Operations saved before start heights
   // existed have no `startFrom`, and a project must emit the same G-code it always did;
@@ -461,13 +484,13 @@ export function resolveStartZ(
   if (mode.mode === 'stock') return STOCK_TOP
   if (mode.mode === 'manual') return { zMM: Math.min(0, mode.zMM), label: 'Custom' }
 
-  const table = tableFor(ops, paths, stock)
+  const table = tableFor(ops, paths, stock, tools)
   const idx = input.opId !== undefined ? table.indexById.get(input.opId) : undefined
   // The forward pass already answered this exact question on its way to building this op's
-  // floor — same boundary, same reference, no overhang. Generation then asks it again, and
+  // floor — same boundary, same overhang, same reference. Generation then asks it again, and
   // that second ask was half the start-height cost of a Generate over a whole drawing.
   const own = idx !== undefined ? table.floors[idx].own : undefined
-  if (own && input.cutMarginMM === 0 && input.footprintD === own.footprintD &&
+  if (own && input.cutMarginMM === own.cutMarginMM && input.footprintD === own.footprintD &&
       startFromKey(input.startFrom) === own.sfKey) return own.startZ
 
   const preceding = floorsBefore(table, idx)
@@ -616,6 +639,44 @@ function discsD(points: { x: number; y: number }[], r: number): string {
     `M ${x - r} ${y} A ${r} ${r} 0 1 0 ${x + r} ${y} A ${r} ${r} 0 1 0 ${x - r} ${y} Z`).join(' ')
 }
 
+/** What a corner relief and a stock allowance do to how far an INSIDE cut reaches past its line:
+ *  a bone bites past it, stock left on the wall pulls that back, a negative allowance adds. */
+function insideReachMM(
+  op: { allowanceMM?: number; cornerRelief?: ReliefSetting; reliefShortPct?: number }, wallToolRadiusMM: number, d: string,
+): number {
+  const relief = reliefFor(op, wallToolRadiusMM)
+  const bone = relief ? reliefReachMM(splitSelfIntersecting(flattenPath(d, 0.05)), relief) : 0
+  return Math.max(0, bone - (op.allowanceMM ?? 0))
+}
+
+/**
+ * How far past its outline a pocket cuts — the margin its footprint is grown by. A pocket stays
+ * inside its line, except with a NEGATIVE allowance or a corner relief: a second pocket on the
+ * outline of a 5 mm deep one started on its floor, with a millimetre of the wall still standing
+ * full height in front of the cutter. `wallTool` is the one that cuts the finished wall — the
+ * finishing tool, when there is one — as the bones are sized for it.
+ */
+export function pocketCutMarginMM(
+  op: { allowanceMM?: number; cornerRelief?: ReliefSetting; reliefShortPct?: number }, wallTool: Tool | undefined, d: string,
+): number {
+  return insideReachMM(op, (wallTool?.diameterMM ?? 0) / 2, d)
+}
+
+const wallToolOf = (op: PocketOperation, tools: Tool[]): Tool | undefined => {
+  const byId = (id: string | undefined) => tools.find((t) => t.id === id)
+  return byId(op.finishing?.toolId) ?? byId(op.toolId)
+}
+const pocketMarginOf = (op: PocketOperation, d: string, tools: Tool[]) => pocketCutMarginMM(op, wallToolOf(op, tools), d)
+
+/** The same for an INSIDE profile's corner relief, which `profileCutMarginMM` cannot see: it
+ *  depends on the corners drawn. 0 for the other sides, whose margin already covers it. */
+export function profileReliefMarginMM(
+  op: { side: CutSide; depthMM: number; allowanceMM?: number; cornerRelief?: ReliefSetting; reliefShortPct?: number },
+  tool: Tool | undefined, d: string,
+): number {
+  return op.side === 'inside' && tool ? insideReachMM(op, toolRadiusAtHeight(tool, op.depthMM), d) : 0
+}
+
 /**
  * How far past its outline a profile's TOOL reaches — the margin its footprint is grown by
  * when working out what surface it starts on. The one definition: ProfileForm previews the
@@ -660,11 +721,15 @@ export function startInputForOp(
     if (r <= 0) return null
     return { startFrom: op.startFrom, footprintD: discsD(op.points, r), cutMarginMM: 0, opId: op.id }
   }
-  // Pocket, v-carve and photo v-carve stay inside their outline (the photo's own rectangle,
-  // which is where its raster lines are clipped); a profile swings the tool outside it.
+  // V-carve and photo v-carve stay inside their outline (the photo's own rectangle, which is
+  // where its raster lines are clipped), and so does a pocket but for its allowance and corner
+  // relief; a profile swings the tool outside it.
   // A drill stays inside its own circle: the bore's wall IS the path.
   const cutMarginMM = op.type === 'profile'
-    ? profileCutMarginMM(op.side, tools.find((t) => t.id === op.toolId), op.allowanceMM ?? 0, op.sharedLines ? 0 : op.finishPassMM ?? 0)
+    ? Math.max(
+      profileCutMarginMM(op.side, tools.find((t) => t.id === op.toolId), op.allowanceMM ?? 0, op.sharedLines ? 0 : op.finishPassMM ?? 0),
+      profileReliefMarginMM(op, tools.find((t) => t.id === op.toolId), path.d))
+    : op.type === 'pocket' ? pocketMarginOf(op, path.d, tools)
     : 0
   // A shared-line profile cuts round every part of its sheet.
   const footprintD = op.type === 'profile' && op.pathIds?.length
@@ -683,5 +748,5 @@ export function resolveStartZForOp(
 ): StartZ {
   const input = startInputForOp(op, paths, tools)
   if (!input) return STOCK_TOP
-  return resolveStartZ(input, ops, paths, stock)
+  return resolveStartZ(input, ops, paths, stock, tools)
 }

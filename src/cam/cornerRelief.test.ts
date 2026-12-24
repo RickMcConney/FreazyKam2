@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { findCorners, relieveRing, reliefFor, RELIEF_CLEAR_MM, type ReliefParams } from './cornerRelief'
+import { findCorners, relieveRing, reliefFor, reliefReachMM, RELIEF_CLEAR_MM, type ReliefParams } from './cornerRelief'
 import { generatePocket } from './pocket'
 import { generatePocketFinish } from './pocket/finish'
 import { generateProfile, type ProfileParams } from './profile'
 import { pointInPolygon } from './geom'
 import { reconstructArcs } from './gcode'
-import { signedArea, type Pt2 } from './pathFlattener'
+import { ptSegDist, signedArea, type Pt2 } from './pathFlattener'
 import type { Tool } from '../store/toolStore'
 import type { MotionSegment } from '../store/toolpathStore'
 
@@ -240,3 +240,38 @@ function flattenRoundRect(x: number, y: number, w: number, h: number, r: number)
   arc(x + r, y + r, Math.PI)
   return out
 }
+
+describe('how far past the walls a bone reaches', () => {
+  // A start height is read with it, so it may be a little over but never under.
+  const poly = (...p: [number, number][]) => p
+  const arc = (cx: number, cy: number, r: number, from: number, to: number): [number, number][] =>
+    Array.from({ length: 25 }, (_, i) => { const a = from + ((to - from) * i) / 24; return [cx + r * Math.cos(a), cy + r * Math.sin(a)] })
+  const H = Math.PI / 2
+  const shapes: Record<string, [number, number][]> = {
+    square: poly([0, 0], [60, 0], [60, 60], [0, 60]),
+    'thin triangle': poly([0, 0], [80, 0], [0, 40]),
+    'a corner past square': poly([0, 0], [60, 0], [80, 50], [0, 60]),
+    'rounded just tighter than the tool': [...arc(57.1, 2.9, 2.9, -H, 0), ...arc(57.1, 57.1, 2.9, 0, H), ...arc(2.9, 57.1, 2.9, H, 2 * H), ...arc(2.9, 2.9, 2.9, 2 * H, 3 * H)],
+  }
+  const outside = (ring: [number, number][], [x, y]: number[]) =>
+    pointInPolygon(x, y, ring) ? 0 : Math.min(...ring.map((a, i) => { const b = ring[(i + 1) % ring.length]; return ptSegDist(x, y, a[0], a[1], b[0], b[1]) }))
+
+  for (const [name, ring] of Object.entries(shapes)) {
+    for (const style of ['dogbone', 'minimal', 'tbone'] as const) {
+      it(`${name}, ${style}: no less than the bone cut there, and not much more`, () => {
+        const p: ReliefParams = { style, toolRadiusMM: 3, shortMM: 0.6 }
+        const [cut] = relieveRing(ring, 'in', p)
+        const real = Math.max(...cut.map((q) => outside(ring, q)))
+        const said = reliefReachMM([ring], p)
+        expect(real).toBeGreaterThan(0.2)
+        expect(said).toBeGreaterThanOrEqual(real - 0.01)
+        expect(said).toBeLessThan(real + 1.1)
+      })
+    }
+  }
+
+  it('is nothing where no corner gets one', () => {
+    expect(reliefReachMM([arc(0, 0, 30, 0, 2 * Math.PI)], { style: 'dogbone', toolRadiusMM: 3 })).toBe(0)
+    expect(reliefReachMM([shapes.square], undefined)).toBe(0)
+  })
+})

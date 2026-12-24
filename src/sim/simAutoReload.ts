@@ -8,6 +8,7 @@ import { useProjectStore } from '../store/projectStore'
 import { useSimStore } from '../store/simStore'
 import { useWorkpieceStore, type WorkpieceState } from '../store/workpieceStore'
 import { useToolStore } from '../store/toolStore'
+import { usePostProcessorStore } from '../store/postProcessorStore'
 import { materialInfo, useMaterialStore } from '../store/materialStore'
 import { spindleInfo } from '../store/spindle'
 import { useSpindleStore } from '../store/spindleStore'
@@ -57,13 +58,16 @@ export function programKey(ops: AnyOperation[]): unknown[] {
       op.type === 'profile3d' && op.roughingToolId ? tools.get(op.roughingToolId) : undefined,
       op.type === 'profile3d' ? JSON.stringify(op.roughingFeeds) : undefined)
   }
-  // …and what the FEEDS AND SPEEDS are worked out from, which the G-code writer reads
-  // from the stock and machine settings rather than from the operations. Keyed on the ops
+  // …and what the WRITER reads from the stock and machine settings rather than from the
+  // operations: the origin and datum every coordinate is stated from, and what the feeds and
+  // speeds are worked out from. Keyed on the ops
   // alone, changing the material with auto feeds on rebuilt nothing, and the simulator
   // went on playing the old feeds.
   if (key.length > 0) {
     const w = useWorkpieceStore.getState()
-    key.push('feeds', ...FEED_INPUTS.map((k) => w[k]))
+    key.push('writer', ...WRITER_INPUTS.map((k) => w[k]))
+    // The post-processor whole: an edit to a profile replaces its object, as a tool's does.
+    key.push(usePostProcessorStore.getState().getActiveProfile())
     // The material's and the spindle's numbers as the libraries have them now: an edit
     // there changes the feeds (and the dial comments) under the same ids.
     key.push(JSON.stringify(materialInfo(w.material)), JSON.stringify(spindleInfo(w.spindleType)))
@@ -77,11 +81,13 @@ export function programKey(ops: AnyOperation[]): unknown[] {
   return key
 }
 
-// The stock and machine settings the G-code's feeds and speeds read (cam/feeds.ts
-// `calcForTool`, and the spindle dial comment in cam/gcode.ts) — and the machine's axis
-// direction, which turns every coordinate in the file (the trail lands in the same place,
-// but the program in the viewer would be the old one).
-const FEED_INPUTS = [
+// EVERY stock and machine setting that ends up in the G-code: the ones cam/gcode.ts reads
+// (origin, stock size, Z datum, safe height, axis direction, the machine's name) and the ones
+// cam/feeds.ts works the feeds and speeds out from. A setting read there and missing here
+// leaves the simulator playing the old program: with the origin moved, the 2D trail was drawn
+// half a stock away from the parts.
+const WRITER_INPUTS = [
+  'origin', 'widthMM', 'heightMM', 'thicknessMM', 'zOrigin', 'safeHeightMM', 'machineName', 'maxRateZMmMin',
   'material', 'machineRigidity', 'autoFeedEnabled', 'maxFeedMmMin', 'minSpindleRpm', 'maxSpindleRpm',
   'spindleType', 'customDialRpm', 'machineXDir',
 ] as const satisfies readonly (keyof WorkpieceState)[]
@@ -145,7 +151,8 @@ export function installSimAutoReload(): () => void {
   const unsubOps = useToolpathStore.subscribe(schedule)
   // A tool edit, or a change to what the feeds are worked out from, is a different program.
   const unsubTools = useToolStore.subscribe((t, p) => { if (t.tools !== p.tools) schedule() })
-  const unsubFeeds = useWorkpieceStore.subscribe((w, p) => { if (FEED_INPUTS.some((k) => w[k] !== p[k])) schedule() })
+  const unsubFeeds = useWorkpieceStore.subscribe((w, p) => { if (WRITER_INPUTS.some((k) => w[k] !== p[k])) schedule() })
+  const unsubPost = usePostProcessorStore.subscribe(schedule)
   const unsubMaterials = useMaterialStore.subscribe(schedule)
   const unsubSpindles = useSpindleStore.subscribe(schedule)
   const unsubSheet = useUIStore.subscribe((u, p) => { if (!sameCell(u.activeSheet, p.activeSheet) || u.activeTile !== p.activeTile) schedule() })
@@ -177,6 +184,7 @@ export function installSimAutoReload(): () => void {
     unsubOps()
     unsubTools()
     unsubFeeds()
+    unsubPost()
     unsubMaterials()
     unsubSpindles()
     unsubSheet()

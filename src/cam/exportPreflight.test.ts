@@ -215,6 +215,15 @@ describe('where the tool goes', () => {
     }
   })
 
+  it('reads a taper by the widest it cuts, not the tip it stores', () => {
+    // 1 mm tip, 5° a side, 25 mm long: 2.7 mm out from its centre at the top.
+    useToolStore.setState({ tools: [toolAtChipLoad(1, { type: 'taper', diameterMM: 1, vbitAngleDeg: 5, maxDepthMM: 25 })] })
+    setOps(op({ type: 'profile', side: 'outside', segments: square(-1.4, 10, 20, 20) }))
+    expect(has(/outside the stock/)).toBe(false)
+    setOps(op({ type: 'profile', side: 'outside', segments: square(-3.2, 10, 20, 20) }))
+    expect(has(/outside the stock/)).toBe(true)
+  })
+
   it('does not warn about rapids off the stock, or moves above its top', () => {
     setOps(op({ segments: [...square(10, 10, 20, 20), { x: -50, y: -50, z: 5, rapid: true }, ...square(-20, 10, -10, 20, 0.5)] }))
     expect(has(/outside the stock/)).toBe(false)

@@ -126,8 +126,9 @@ function opTitle(op: AnyOperation, noCut: boolean, timeS: number | undefined, sh
     op.status === 'needs-update' ? '⚠ Needs regenerating — excluded from the exported G-code until you do.' : null,
     !op.visible ? 'Hidden — excluded from the exported G-code.' : null,
     // Not a failure, and it must not read as one: thin shapes leave the end mill nothing
-    // the V-bit has not already cut, so the op is empty by design.
-    noCut ? 'Nothing to cut — the V-bit clears this completely, so it is left out of the G-code and its tool is never called for.' : null,
+    // the V-bit has not already cut (a pocket's clearing half, nothing its finishing tool
+    // does not), so the op is empty by design.
+    noCut ? `Nothing to cut — the ${op.type === 'pocket' ? 'finishing tool' : 'V-bit'} clears this completely, so it is left out of the G-code and its tool is never called for.` : null,
     op.name,
     gcodeDetail(op),
     // Timed like the export dialog's total it adds up to — by the machine's planner

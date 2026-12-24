@@ -29,7 +29,7 @@
 // the tool can follow gets nothing.
 
 import { differenceD, unionD, FillRule } from 'clipper2-ts'
-import { signedArea, type Pt2 } from './pathFlattener'
+import { ptSegDist, signedArea, type Pt2 } from './pathFlattener'
 
 export type CornerRelief = 'dogbone' | 'minimal' | 'tbone'
 /** What an operation stores: a relief, or 'none' (as absent, which every older one reads as). */
@@ -151,6 +151,34 @@ function reliefCentre(c: Corner, R: number, p: ReliefParams): Pt2 | null {
   const d = R + (p.style === 'minimal' ? Math.max(0, p.shortMM ?? 0) : 0)
   if (d >= reach - 1e-6) return null
   return [c.at[0] + bis[0] * d, c.at[1] + bis[1] * d]
+}
+
+/**
+ * How far past the drawn walls the bones of `rings` reach, at most: 0 when no corner gets
+ * one. A bone sits in a corner whichever way the ring turns there (a hole's corners are cut
+ * from outside it), so both hands are looked at. Never less than the true reach — the start
+ * height is read with it (cam/startHeight), and too little starts a cut inside solid stock.
+ */
+export function reliefReachMM(rings: Pt2[][], p: ReliefParams | undefined): number {
+  if (!p || p.toolRadiusMM <= 0) return 0
+  const R = p.toolRadiusMM + RELIEF_CLEAR_MM
+  let reach = 0
+  for (const ring of rings) {
+    const base = dropClosingDuplicate(ring)
+    if (base.length < 3) continue
+    const ccw = signedArea(base) >= 0 ? base : [...base].reverse()
+    for (const c of [...findCorners(ccw, 1, p.toolRadiusMM), ...findCorners(ccw, -1, p.toolRadiusMM)]) {
+      const ctr = reliefCentre(c, R, p)
+      if (!ctr) continue
+      // How deep the bone's centre stands inside the nearer of the two walls…
+      const d = Math.hypot(ctr[0] - c.at[0], ctr[1] - c.at[1])
+      const inside = p.style === 'tbone' ? 0 : d * Math.cos(c.turn / 2)
+      // …and, at a rounded corner, how far its sharp point is from the curve drawn there.
+      const off = Math.min(...ccw.map((a, i) => { const b = ccw[(i + 1) % ccw.length]; return ptSegDist(c.at[0], c.at[1], a[0], a[1], b[0], b[1]) }))
+      reach = Math.max(reach, R - inside + off)
+    }
+  }
+  return reach
 }
 
 /**

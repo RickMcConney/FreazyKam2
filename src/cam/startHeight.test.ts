@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { resolveStartZ, listFlatFloorOps, startInputForOp, resolveStartZForOp, profileCutMarginMM } from './startHeight'
+import { resolveStartZ, listFlatFloorOps, clearingDepthMM, startInputForOp, resolveStartZForOp, profileCutMarginMM } from './startHeight'
 import { maxCutRadiusMM } from './geom'
 import type { Tool } from '../store/toolStore'
 import type { AnyOperation } from '../store/toolpathStore'
@@ -15,6 +15,7 @@ const tool = (over: Partial<Tool> = {}): Tool => ({
   rpm: 18000, xyFeedMmMin: 1000, zFeedMmMin: 300, maxDepthMM: 20, ...over,
 })
 // A 5°-per-side taper with a 1 mm tip ball: it STORES 1 mm and cuts about 3.6 mm wide.
+const TOOLS = [tool()]
 const TAPER = tool({ type: 'taper', diameterMM: 1, vbitAngleDeg: 5, maxDepthMM: 20 })
 
 const rect = (x: number, y: number, w: number, h: number) =>
@@ -47,7 +48,7 @@ describe('resolveStartZ — auto', () => {
   it('starts on the floor of a pocket the footprint sits inside', () => {
     const paths = [path('outer', rect(0, 0, 50, 50)), path('inner', rect(5, 5, 40, 40))]
     const ops = [pocket('op1', 'outer', 2)]
-    const r = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK)
+    const r = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(-2)
     expect(r.sourceOpId).toBe('op1')
   })
@@ -58,7 +59,7 @@ describe('resolveStartZ — auto', () => {
   it('handles a square footprint inside a ROUND pocket', () => {
     const paths = [path('outer', circle(50, 50, 30)), path('inner', rect(35, 35, 30, 30))]
     const ops = [pocket('op1', 'outer', 2)]
-    const r = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK)
+    const r = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(-2)
   })
 
@@ -69,7 +70,7 @@ describe('resolveStartZ — auto', () => {
       path('inner', rect(15, 15, 10, 10)),
     ]
     const ops = [pocket('op1', 'outer', 2), pocket('op2', 'middle', 2, { startFrom: auto })]
-    const r = resolveStartZ({ startFrom: auto, footprintD: paths[2].d, cutMarginMM: 0 }, ops, paths, STOCK)
+    const r = resolveStartZ({ startFrom: auto, footprintD: paths[2].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(-4)
     expect(r.sourceOpId).toBe('op2')
   })
@@ -82,14 +83,14 @@ describe('resolveStartZ — auto', () => {
     ]
     // op2 explicitly starts at stock top, so its floor is -2 — the same as op1's.
     const ops = [pocket('op1', 'outer', 2), pocket('op2', 'middle', 2, { startFrom: { mode: 'stock' } })]
-    const r = resolveStartZ({ startFrom: auto, footprintD: paths[2].d, cutMarginMM: 0 }, ops, paths, STOCK)
+    const r = resolveStartZ({ startFrom: auto, footprintD: paths[2].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(-2)
   })
 
   it('falls back to stock top when part of the footprint is over uncut stock', () => {
     const paths = [path('outer', rect(0, 0, 50, 50)), path('inner', rect(40, 40, 30, 30))]
     const ops = [pocket('op1', 'outer', 2)]
-    const r = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK)
+    const r = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(0)
     expect(r.label).toMatch(/uncut stock/)
   })
@@ -97,7 +98,7 @@ describe('resolveStartZ — auto', () => {
   it('falls back to stock top when nothing was cut there at all', () => {
     const paths = [path('outer', rect(0, 0, 50, 50)), path('far', rect(100, 100, 10, 10))]
     const ops = [pocket('op1', 'outer', 2)]
-    const r = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK)
+    const r = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(0)
     expect(r.label).toMatch(/nothing cut here yet/)
   })
@@ -107,8 +108,8 @@ describe('resolveStartZ — auto', () => {
   it('the cut margin can push a footprint past the pocket wall', () => {
     const paths = [path('outer', rect(0, 0, 50, 50)), path('inner', rect(2, 2, 46, 46))]
     const ops = [pocket('op1', 'outer', 2)]
-    const inside = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK)
-    const outside = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 6 }, ops, paths, STOCK)
+    const inside = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
+    const outside = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 6 }, ops, paths, STOCK, TOOLS)
     expect(inside.zMM).toBe(-2)
     expect(outside.zMM).toBe(0)
   })
@@ -120,7 +121,7 @@ describe('resolveStartZ — auto', () => {
       path('inner', rect(24, 24, 12, 12)),
     ]
     const ops = [pocket('op1', 'outer', 2, { islandIds: ['island'] } as Partial<AnyOperation>)]
-    const r = resolveStartZ({ startFrom: auto, footprintD: paths[2].d, cutMarginMM: 0 }, ops, paths, STOCK)
+    const r = resolveStartZ({ startFrom: auto, footprintD: paths[2].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(0)
   })
 
@@ -129,7 +130,7 @@ describe('resolveStartZ — auto', () => {
   it('a deeper pocket overlapping a shallower one wins', () => {
     const paths = [path('a', rect(0, 0, 50, 50)), path('b', rect(0, 0, 50, 50)), path('inner', rect(10, 10, 10, 10))]
     const ops = [pocket('op1', 'a', 2), pocket('op2', 'b', 3)]
-    const r = resolveStartZ({ startFrom: auto, footprintD: paths[2].d, cutMarginMM: 0 }, ops, paths, STOCK)
+    const r = resolveStartZ({ startFrom: auto, footprintD: paths[2].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(-3)
   })
 
@@ -140,7 +141,7 @@ describe('resolveStartZ — auto', () => {
       path('inner', rect(20, 20, 20, 10)),  // straddles the seam
     ]
     const ops = [pocket('op1', 'a', 2), pocket('op2', 'b', 5)]
-    const r = resolveStartZ({ startFrom: auto, footprintD: paths[2].d, cutMarginMM: 0 }, ops, paths, STOCK)
+    const r = resolveStartZ({ startFrom: auto, footprintD: paths[2].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(-2)
   })
 
@@ -148,7 +149,7 @@ describe('resolveStartZ — auto', () => {
     const paths = [path('outer', rect(0, 0, 50, 50)), path('inner', rect(5, 5, 40, 40))]
     // The pocket is listed AFTER the op being resolved, so it hasn't run yet.
     const ops = [pocket('me', 'inner', 1, { startFrom: auto }), pocket('op1', 'outer', 2)]
-    const r = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0, opId: 'me' }, ops, paths, STOCK)
+    const r = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0, opId: 'me' }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(0)
   })
 
@@ -158,7 +159,7 @@ describe('resolveStartZ — auto', () => {
       id: 'v1', name: 'V-Carve', type: 'vcarve', toolId: 't', status: 'done', segments: [],
       color: '#0f0', visible: true, pathId: 'outer', islandIds: [], maxDepthMM: 2, angleDeg: 90,
     } as AnyOperation
-    const r = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 }, [vcarve], paths, STOCK)
+    const r = resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 }, [vcarve], paths, STOCK, TOOLS)
     expect(r.zMM).toBe(0)
   })
 })
@@ -172,29 +173,29 @@ describe('resolveStartZ — explicit modes', () => {
   // Operations saved before start heights existed have no `startFrom`; they must keep
   // emitting exactly the G-code they always did.
   it('a missing startFrom means stock top, not auto', () => {
-    const r = resolveStartZ({ footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK)
+    const r = resolveStartZ({ footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(0)
   })
 
   it('stock pins the start at 0 even when a floor is available', () => {
-    const r = resolveStartZ({ startFrom: { mode: 'stock' }, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK)
+    const r = resolveStartZ({ startFrom: { mode: 'stock' }, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(0)
   })
 
   it('op takes the named operation floor without any coverage test', () => {
     const away = [path('outer', rect(0, 0, 50, 50)), path('far', rect(100, 100, 10, 10))]
-    const r = resolveStartZ({ startFrom: { mode: 'op', opId: 'op1' }, footprintD: away[1].d, cutMarginMM: 0 }, ops, away, STOCK)
+    const r = resolveStartZ({ startFrom: { mode: 'op', opId: 'op1' }, footprintD: away[1].d, cutMarginMM: 0 }, ops, away, STOCK, TOOLS)
     expect(r.zMM).toBe(-2)
   })
 
   it('op pointing at a deleted operation falls back to stock top', () => {
-    const r = resolveStartZ({ startFrom: { mode: 'op', opId: 'gone' }, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK)
+    const r = resolveStartZ({ startFrom: { mode: 'op', opId: 'gone' }, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS)
     expect(r.zMM).toBe(0)
   })
 
   it('manual is taken as given, clamped to at most stock top', () => {
-    expect(resolveStartZ({ startFrom: { mode: 'manual', zMM: -7 }, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK).zMM).toBe(-7)
-    expect(resolveStartZ({ startFrom: { mode: 'manual', zMM: 3 }, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK).zMM).toBe(0)
+    expect(resolveStartZ({ startFrom: { mode: 'manual', zMM: -7 }, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS).zMM).toBe(-7)
+    expect(resolveStartZ({ startFrom: { mode: 'manual', zMM: 3 }, footprintD: paths[1].d, cutMarginMM: 0 }, ops, paths, STOCK, TOOLS).zMM).toBe(0)
   })
 })
 
@@ -204,7 +205,7 @@ describe('listFlatFloorOps', () => {
   it('reports each floor at the depth it actually reaches', () => {
     const paths = [path('outer', rect(0, 0, 50, 50)), path('middle', rect(5, 5, 40, 40))]
     const ops = [pocket('op1', 'outer', 2), pocket('op2', 'middle', 2, { startFrom: auto })]
-    expect(listFlatFloorOps(ops, paths, STOCK)).toEqual([
+    expect(listFlatFloorOps(ops, paths, STOCK, TOOLS)).toEqual([
       { opId: 'op1', name: 'Pocket op1', zMM: -2 },
       { opId: 'op2', name: 'Pocket op2', zMM: -4 },
     ])
@@ -213,7 +214,7 @@ describe('listFlatFloorOps', () => {
   it('excludes the operation being edited and everything after it', () => {
     const paths = [path('outer', rect(0, 0, 50, 50)), path('middle', rect(5, 5, 40, 40))]
     const ops = [pocket('op1', 'outer', 2), pocket('op2', 'middle', 2)]
-    expect(listFlatFloorOps(ops, paths, STOCK, 'op2').map((c) => c.opId)).toEqual(['op1'])
+    expect(listFlatFloorOps(ops, paths, STOCK, TOOLS, 'op2').map((c) => c.opId)).toEqual(['op1'])
   })
 })
 
@@ -439,7 +440,7 @@ describe('resolveStartZForOp', () => {
     const drillPaths = [path('big', circle(50, 50, 12)), path('small', circle(50, 50, 4))]
     const big = helical('b1', 'big', 3, [{ cx: 50, cy: 50, radiusMM: 12 }])
     const small = helical('b2', 'small', 5, [{ cx: 50, cy: 50, radiusMM: 4 }], { startFrom: auto })
-    expect(listFlatFloorOps([big, small], drillPaths, STOCK, 'b2'))
+    expect(listFlatFloorOps([big, small], drillPaths, STOCK, TOOLS, 'b2'))
       .toEqual([{ opId: 'b1', name: 'Bore b1', zMM: -3 }])
   })
 
@@ -465,20 +466,20 @@ describe('resolveStartZ — floor memo invalidation', () => {
 
   it('sees a changed depth on the operation underneath', () => {
     expect(resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 },
-      [pocket('op1', 'outer', 2)], paths, STOCK).zMM).toBe(-2)
+      [pocket('op1', 'outer', 2)], paths, STOCK, TOOLS).zMM).toBe(-2)
     expect(resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 },
-      [pocket('op1', 'outer', 5)], paths, STOCK).zMM).toBe(-5)
+      [pocket('op1', 'outer', 5)], paths, STOCK, TOOLS).zMM).toBe(-5)
   })
 
   it('sees a changed path under an unchanged operation', () => {
     const ops = [pocket('op1', 'outer', 2)]
     expect(resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 },
-      ops, paths, STOCK).zMM).toBe(-2)
+      ops, paths, STOCK, TOOLS).zMM).toBe(-2)
     // Same op, same depth — but its boundary no longer reaches the footprint, so the
     // footprint is back over uncut stock.
     const moved = [paths[0] && path('outer', rect(100, 100, 20, 20)), paths[1]] as ImportedPath[]
     expect(resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 },
-      ops, moved, STOCK).zMM).toBe(0)
+      ops, moved, STOCK, TOOLS).zMM).toBe(0)
   })
 
   it('sees a changed island list', () => {
@@ -486,11 +487,11 @@ describe('resolveStartZ — floor memo invalidation', () => {
       path('isl', rect(5, 5, 40, 40))]
     const ops = [pocket('op1', 'outer', 2)]
     expect(resolveStartZ({ startFrom: auto, footprintD: withIsland[1].d, cutMarginMM: 0 },
-      ops, withIsland, STOCK).zMM).toBe(-2)
+      ops, withIsland, STOCK, TOOLS).zMM).toBe(-2)
     // The island swallows the ground the footprint sits on, so nothing is cut there.
     const ops2 = [pocket('op1', 'outer', 2, { islandIds: ['isl'] })]
     expect(resolveStartZ({ startFrom: auto, footprintD: withIsland[1].d, cutMarginMM: 0 },
-      ops2, withIsland, STOCK).zMM).toBe(0)
+      ops2, withIsland, STOCK, TOOLS).zMM).toBe(0)
   })
 
   it('sees a changed stock size (surfacing covers the whole blank)', () => {
@@ -500,21 +501,109 @@ describe('resolveStartZ — floor memo invalidation', () => {
     } as AnyOperation
     const foot = rect(100, 100, 20, 20)
     expect(resolveStartZ({ startFrom: auto, footprintD: foot, cutMarginMM: 0 },
-      [surface], paths, { widthMM: 200, heightMM: 200 }).zMM).toBe(-1)
+      [surface], paths, { widthMM: 200, heightMM: 200 }, TOOLS).zMM).toBe(-1)
     // A blank too small to reach the footprint leaves it over uncut stock.
     expect(resolveStartZ({ startFrom: auto, footprintD: foot, cutMarginMM: 0 },
-      [surface], paths, { widthMM: 60, heightMM: 60 }).zMM).toBe(0)
+      [surface], paths, { widthMM: 60, heightMM: 60 }, TOOLS).zMM).toBe(0)
   })
 
   it('keeps the memo across segment and status writes', () => {
     const before = pocket('op1', 'outer', 2)
     expect(resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 },
-      [before], paths, STOCK).zMM).toBe(-2)
+      [before], paths, STOCK, TOOLS).zMM).toBe(-2)
     // Same floor-defining settings, different segments/status — the answer must not move.
     const after = pocket('op1', 'outer', 2, {
       status: 'needs-update', segments: [{ x: 1, y: 2, z: -2, rapid: false }],
     })
     expect(resolveStartZ({ startFrom: auto, footprintD: paths[1].d, cutMarginMM: 0 },
-      [after], paths, STOCK).zMM).toBe(-2)
+      [after], paths, STOCK, TOOLS).zMM).toBe(-2)
+  })
+})
+
+describe('a cut that reaches past its own outline', () => {
+  // The same square twice: 5 mm deep, then 3 more. Wherever the second one bites past the line
+  // it meets the wall the first left, standing full height.
+  const same = [path('a', rect(20, 20, 60, 60))]
+  const second = (extra: Partial<AnyOperation>, tools = TOOLS) => {
+    const ops = [pocket('p1', 'a', 5), pocket('p2', 'a', 3, { startFrom: auto, ...extra })]
+    return resolveStartZForOp(ops[1], ops, same, STOCK, tools).zMM
+  }
+
+  it('starts at the stock top when a negative allowance or a corner relief takes it into the wall', () => {
+    expect(second({})).toBe(-5)
+    expect(second({ allowanceMM: 0.5 } as Partial<AnyOperation>)).toBe(-5)
+    expect(second({ allowanceMM: -1 } as Partial<AnyOperation>)).toBe(0)
+    for (const cornerRelief of ['dogbone', 'minimal', 'tbone']) expect(second({ cornerRelief } as Partial<AnyOperation>)).toBe(0)
+  })
+
+  it('reaches as far as the bone of the tool that cuts the WALL, which the finishing tool is', () => {
+    const op = (over: Partial<AnyOperation>) => pocket('p', 'a', 3, { cornerRelief: 'dogbone', ...over } as Partial<AnyOperation>)
+    const margin = (over: Partial<AnyOperation>) => startInputForOp(op(over), same, [tool(), tool({ id: 'small', diameterMM: 2 })])!.cutMarginMM
+    const bone = (r: number) => (r + 0.2) * (1 - Math.SQRT1_2)
+    expect(margin({})).toBeCloseTo(bone(3), 3)
+    expect(margin({ finishing: { toolId: 'small', clearToolId: 't' } } as Partial<AnyOperation>)).toBeCloseTo(bone(1), 3)
+    expect(margin({ cornerRelief: 'tbone' } as Partial<AnyOperation>)).toBeCloseTo(3.2, 3)
+    // Stock left on the wall holds the bone back; a negative allowance sends it further.
+    expect(margin({ allowanceMM: 0.5 } as Partial<AnyOperation>)).toBeCloseTo(bone(3) - 0.5, 3)
+    expect(margin({ allowanceMM: -1 } as Partial<AnyOperation>)).toBeCloseTo(bone(3) + 1, 3)
+  })
+
+  it('stays on the floor when the bones fall inside it, or the shape has no corner to relieve', () => {
+    const paths = [...same, path('in', rect(25, 25, 50, 50)), path('round', circle(50, 50, 30))]
+    const on = (id: string, under: string) => {
+      const ops = [pocket('p1', under, 5), pocket('p2', id, 3, { startFrom: auto, cornerRelief: 'dogbone' } as Partial<AnyOperation>)]
+      return resolveStartZForOp(ops[1], ops, paths, STOCK, TOOLS).zMM
+    }
+    expect(on('in', 'a')).toBe(-5)
+    expect(on('round', 'round')).toBe(-5)
+  })
+
+  it('goes for an inside profile\'s corner relief too', () => {
+    const profile = (extra: object) => ({
+      id: 'pr', name: 'Profile', type: 'profile', toolId: 't', status: 'done', segments: [], color: '#00f', visible: true,
+      pathId: 'a', side: 'inside', depthMM: 3, stepDownMM: 1, direction: 'climb', rampIn: false, startFrom: auto, ...extra,
+    } as AnyOperation)
+    const start = (extra: object) => { const pr = profile(extra); return resolveStartZForOp(pr, [pocket('p1', 'a', 5), pr], same, STOCK, TOOLS).zMM }
+    expect(start({})).toBe(-5)
+    expect(start({ cornerRelief: 'dogbone' })).toBe(0)
+  })
+
+  it('is asked with the form’s margin while an edit is not applied yet, not answered with the saved one', () => {
+    const ops = [pocket('p1', 'a', 5), pocket('p2', 'a', 3, { startFrom: auto })]
+    const ask = (cutMarginMM: number) => resolveStartZ({ startFrom: auto, footprintD: same[0].d, cutMarginMM, opId: 'p2' }, ops, same, STOCK, TOOLS).zMM
+    expect([ask(0), ask(1)]).toEqual([-5, 0])
+  })
+
+  it('puts its floor where it really cut from, for whatever stands on that', () => {
+    const paths = [...same, path('in', rect(40, 40, 10, 10))]
+    const third = (cornerRelief: string, tools = TOOLS) => {
+      const ops = [pocket('p1', 'a', 5), pocket('p2', 'a', 3, { startFrom: auto, cornerRelief } as Partial<AnyOperation>), pocket('p3', 'in', 1, { startFrom: auto })]
+      return resolveStartZForOp(ops[2], ops, paths, STOCK, tools).zMM
+    }
+    // Without the bones the second starts on the first's floor; with them, at the stock top —
+    // so the deepest thing cut is still the first's 5 mm. Asked in turn: the memo must see it.
+    expect([third('none'), third('dogbone'), third('none')]).toEqual([-8, -5, -8])
+  })
+})
+
+describe('a pocket no deeper than the stock left on its floor', () => {
+  const finishing = { toolId: 't', clearToolId: 't', wallStockMM: 0.3, floor: true, floorStockMM: 0.5 }
+  const paths = [path('a', rect(20, 20, 60, 60)), path('in', rect(40, 40, 10, 10))]
+
+  it('leaves its clearing half nothing to do, never a depth below zero', () => {
+    const depth = (depthMM: number, f: object = {}) => clearingDepthMM({ depthMM, finishing: { ...finishing, ...f } } as Parameters<typeof clearingDepthMM>[0])
+    expect([depth(0.2), depth(0.5), depth(2)]).toEqual([0, 0, 1.5])
+    expect(depth(0.2, { floor: false })).toBe(0.2)
+    expect(depth(2, { floor: false, walls: false })).toBe(1.5)
+  })
+
+  it('reports the floor the finishing half cut, not one deeper', () => {
+    const half = (id: string, extra: object) => pocket(id, 'a', 0.2, { batchId: 'b', finishing, startFrom: auto, ...extra } as Partial<AnyOperation>)
+    const ops = [half('c', {}), half('f', { finishHalf: true }), pocket('n', 'in', 1, { startFrom: auto })]
+    expect(resolveStartZForOp(ops[2], ops, paths, STOCK, TOOLS).zMM).toBe(-0.2)
+    expect(listFlatFloorOps(ops, paths, STOCK, TOOLS, 'n').map((f) => f.opId)).toEqual(['f'])
+    // …and on another pocket's floor, where a depth of nothing would still list as one.
+    const under = [pocket('p1', 'a', 5), ...ops]
+    expect(listFlatFloorOps(under, paths, STOCK, TOOLS, 'n').map((f) => [f.opId, f.zMM])).toEqual([['p1', -5], ['f', -5.2]])
   })
 })

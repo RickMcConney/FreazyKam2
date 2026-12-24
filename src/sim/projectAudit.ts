@@ -12,7 +12,7 @@ import { loadProject, type ProjectData } from '../io/projectLoad'
 import { regenerateOperation } from '../cam/regenerate'
 import { __setWorkerFactoryForTests } from '../workers/workerClient'
 import { handlers } from '../workers/handlers'
-import { resolveStartZ } from '../cam/startHeight'
+import { resolveStartZForOp } from '../cam/startHeight'
 import { generateGcode } from '../cam/gcode'
 import { useToolpathStore, nothingToCut } from '../store/toolpathStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -65,10 +65,7 @@ function intentFor(op: AnyOperation): OpIntent | null {
     // depthMM here is total reach from stock top, so an op that starts on an earlier
     // floor is expected to leave its own floor that much deeper.
     const { widthMM, heightMM } = useWorkpieceStore.getState()
-    const startZ = resolveStartZ(
-      { startFrom: op.startFrom, footprintD: boundary.d, cutMarginMM: 0, opId: op.id },
-      useToolpathStore.getState().operations, paths, { widthMM, heightMM },
-    ).zMM
+    const startZ = resolveStartZForOp(op, useToolpathStore.getState().operations, paths, { widthMM, heightMM }, tools).zMM
     return {
       ...base,
       region: allowance !== 0 ? offsetRegion(raw, -allowance) : raw,

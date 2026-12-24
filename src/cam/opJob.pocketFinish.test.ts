@@ -65,7 +65,7 @@ describe('a pocket with a finishing tool', () => {
   it('leaves the finished floor for whatever comes after it', async () => {
     await run(...pair())
     const z = resolveStartZ({ startFrom: { mode: 'auto' }, footprintD: 'M 30 20 L 50 20 L 50 40 L 30 40 Z', cutMarginMM: 0 },
-      useToolpathStore.getState().operations, usePathsStore.getState().paths, STOCK).zMM
+      useToolpathStore.getState().operations, usePathsStore.getState().paths, STOCK, useToolStore.getState().tools).zMM
     expect(z).toBe(-6)
   })
 
@@ -79,6 +79,15 @@ describe('a pocket with a finishing tool', () => {
     expect([get('c').status, get('c').segments.length]).toEqual(['done', 0])
     expect(get('f').segments.length).toBeGreaterThan(0)
     expect(nothingToCut(get('c'), useToolpathStore.getState().operations)).toBe(true)
+  })
+
+  it('no deeper than its floor stock, is cut by the finishing tool alone — the clearing tool has no air to run over', async () => {
+    for (const depthMM of [0.2, 0.5]) {
+      await run(...pair().map((o) => ({ ...o, depthMM }) as AnyOperation))
+      expect([get('c').status, get('c').segments.length]).toEqual(['done', 0])
+      expect(nothingToCut(get('c'), useToolpathStore.getState().operations)).toBe(true)
+      expect(bottom('f')).toBeCloseTo(-depthMM, 6)
+    }
   })
 
   it('with the walls off, finishes the floor only: the clearing tool cuts the walls to size', async () => {

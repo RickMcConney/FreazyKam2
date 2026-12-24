@@ -3,8 +3,8 @@ import { generateReason, type FormGenerateArgs } from './batchGenerate'
 import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
 import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
 import { FormShell, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, DepthField, StepDownField, ToolSection, inSteps, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, useForceKeyHeld, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField, OpSummary } from './shared'
-import { type StartFrom } from '../../cam/startHeight'
-import { useState } from 'react'
+import { type StartFrom, pocketCutMarginMM } from '../../cam/startHeight'
+import { useMemo, useState } from 'react'
 import { useToolStore, type CuttingDirection, type PassDirection, type Tool } from '../../store/toolStore'
 import { useToolpathStore, batchOf, pocketPartner, type PocketOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
@@ -189,13 +189,16 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
   // One resolve per form render, shared by the Start row and every group generated below.
   // Multi-group selections all share the first group's footprint here; each group re-resolves
   // for real at generation time.
-  // Margin 0: a pocket's cutter stays a full radius INSIDE its boundary, so the cleared
-  // area never reaches past the path.
   // The ops this form already made are about to be REPLACED by the next Generate, so
   // they must not count as cuts preceding themselves — otherwise a lone 5 mm pocket
   // reads its own floor and the Start row shows Z −5 instead of stock top.
   const selfOpId = editOp?.id ?? session.firstLiveOpId()
-  const startZ = useStartZ(form.startFrom, groups[0]?.boundary.d ?? '', 0, selfOpId)
+  // How far the cut reaches past the path (a bone, a negative allowance): the same definition
+  // generation uses, so the height shown is the one cut from.
+  const footprintD = groups[0]?.boundary.d ?? ''
+  const cutMarginMM = useMemo(() => pocketCutMarginMM(form, finishTool ?? selectedTool, footprintD),
+    [form, finishTool, selectedTool, footprintD])
+  const startZ = useStartZ(form.startFrom, footprintD, cutMarginMM, selfOpId)
   // Ops this session made from paths that are STILL selected. Scoped to the selection on
   // purpose: re-reading the same paths a different way (Invert Pocket) should replace what
   // it made, but selecting different paths and generating again is a new operation, not a

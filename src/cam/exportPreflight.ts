@@ -9,7 +9,7 @@ import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useWorkpieceStore, fmtLen, zDatumOffsetMM, machineMotionLimits, type Material } from '../store/workpieceStore'
 import { feedsForTool, fmtPercent, type FeedOverride, aimChipLoad, toolChipCeilingMM, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from './feeds'
-import { feedDiameterMM } from './geom'
+import { feedDiameterMM, maxCutRadiusMM } from './geom'
 import { generateGcodeWithOps, initialToolId, programToolRuns, endBlockLowTravelMM } from './gcode'
 import { movesToDrawing, toMachine } from './machineFrame'
 import { parseGcode, segTool, toolTypeOf, feedDiameterOf, type ParsedGcode } from '../sim/gcodeParser'
@@ -169,7 +169,8 @@ export function buildExportPreflight(): ExportPreflight {
   // the geometry is somewhere it should not be.
   let offStockMM = 0
   for (const op of doneOps) {
-    const r = Math.max(toolsById[op.toolId]?.diameterMM ?? 0, toolsById[initialToolId(op)]?.diameterMM ?? 0) / 2
+    // The WIDEST each cuts: a taper stores its tip.
+    const r = Math.max(...[op.toolId, initialToolId(op)].map((id) => toolsById[id] ? maxCutRadiusMM(toolsById[id]) : 0))
     for (const s of op.segments) {
       if (s.rapid || s.z >= 0) continue
       const past = Math.max(-s.x, s.x - widthMM, -s.y, s.y - heightMM) - r

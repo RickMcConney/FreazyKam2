@@ -15,7 +15,7 @@ import { pathVisual } from '../TimelinePanel'
 import { abortGeneration } from '../../workers/abortGeneration'
 import { useUIStore, formMayClose } from '../../store/uiStore'
 import { PanelHeader, HeadTile } from '../../design/PanelHeader'
-import type { PassDirection, Tool } from '../../store/toolStore'
+import { useToolStore, type PassDirection, type Tool } from '../../store/toolStore'
 import { ToolPicker } from './ToolPicker'
 import { SectionTitle, useOpenSection, ValueList, ValueSummary, type SectionValue } from '../sections'
 export type { SectionValue }
@@ -449,9 +449,10 @@ export function useStartZ(
   const paths = usePathsStore((s) => s.paths)
   const widthMM = useWorkpieceStore((s) => s.widthMM)
   const heightMM = useWorkpieceStore((s) => s.heightMM)
+  const tools = useToolStore((s) => s.tools)
   return useMemo(
-    () => resolveStartZ({ startFrom, footprintD, cutMarginMM, opId }, operations, paths, { widthMM, heightMM }),
-    [startFrom, footprintD, cutMarginMM, opId, operations, paths, widthMM, heightMM],
+    () => resolveStartZ({ startFrom, footprintD, cutMarginMM, opId }, operations, paths, { widthMM, heightMM }, tools),
+    [startFrom, footprintD, cutMarginMM, opId, operations, paths, widthMM, heightMM, tools],
   )
 }
 
@@ -471,9 +472,10 @@ export function StartRow({ value, onChange, resolved, opId, brief = false }: {
   const widthMM = useWorkpieceStore((s) => s.widthMM)
   const heightMM = useWorkpieceStore((s) => s.heightMM)
   const units = useWorkpieceStore((s) => s.units)
+  const tools = useToolStore((s) => s.tools)
   const candidates = useMemo(
-    () => listFlatFloorOps(operations, paths, { widthMM, heightMM }, opId),
-    [operations, paths, widthMM, heightMM, opId],
+    () => listFlatFloorOps(operations, paths, { widthMM, heightMM }, tools, opId),
+    [operations, paths, widthMM, heightMM, tools, opId],
   )
 
   const mode = value ?? { mode: 'auto' as const }

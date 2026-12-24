@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useToolStore, type Tool } from '../store/toolStore'
+import { usePostProcessorStore } from '../store/postProcessorStore'
 import type { AnyOperation } from '../store/toolpathStore'
 
 vi.mock('../cam/regenerate', () => ({
@@ -44,6 +45,29 @@ describe('the simulator rebuilds when the program it plays would come out differ
     expect(same(before, programKey([op]))).toBe(false)
     before = programKey([op])
     useWorkpieceStore.getState().setMachineRigidity(useWorkpieceStore.getState().machineRigidity === 5 ? 4 : 5)
+    expect(same(before, programKey([op]))).toBe(false)
+  })
+
+  it('rebuilds when anything else the G-code writer reads changes: origin, stock, datum, safe height, Z rate, machine name', () => {
+    const w = useWorkpieceStore.getState()
+    for (const patch of [
+      { origin: w.origin === 'center' ? 'bottom-left' : 'center' }, { widthMM: w.widthMM + 10 }, { heightMM: w.heightMM + 10 },
+      { thicknessMM: w.thicknessMM + 1 }, { zOrigin: w.zOrigin === 'top' ? 'bottom' : 'top' }, { safeHeightMM: w.safeHeightMM + 1 },
+      { maxRateZMmMin: w.maxRateZMmMin + 50 }, { machineName: 'Another' },
+    ] as Partial<typeof w>[]) {
+      const before = programKey([op])
+      useWorkpieceStore.setState(patch)
+      expect(same(before, programKey([op])), Object.keys(patch)[0]).toBe(false)
+    }
+  })
+
+  it('rebuilds when another post-processor is chosen, or the one in use is edited', () => {
+    const post = () => usePostProcessorStore.getState()
+    let before = programKey([op])
+    post().setActiveId(post().profiles.find((p) => p.id !== post().activeId)!.id)
+    expect(same(before, programKey([op]))).toBe(false)
+    before = programKey([op])
+    post().updateProfile(post().activeId, { endGcode: 'M30 ; mine' })
     expect(same(before, programKey([op]))).toBe(false)
   })
 

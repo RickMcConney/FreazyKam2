@@ -8,8 +8,8 @@ import { ProfileTabs } from './ProfileTabs'
 import { useRegionPicking } from './useRegionPicking'
 import { skipOpenPaths, skippedOpenMsg } from './containment'
 import { outermostPaths } from './selectionKinds'
-import { type StartFrom, profileCutMarginMM } from '../../cam/startHeight'
-import { useState } from 'react'
+import { type StartFrom, profileCutMarginMM, profileReliefMarginMM } from '../../cam/startHeight'
+import { useMemo, useState } from 'react'
 import { useToolStore, type CuttingDirection } from '../../store/toolStore'
 import { useToolpathStore, batchOf, pathIdsOf, type AnyOperation, type CutSide, type ProfileOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
@@ -150,10 +150,12 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     && !(form.side === 'outside' && selectedPaths.length > 1 && form.sharedLines)
   // How far the tool reaches past the path — the same definition the stamp and the
   // staleness check use, so the start height previewed here is the one generated.
-  const cutMarginMM = profileCutMarginMM(form.side, selectedTool, form.allowanceMM, finishing ? form.finishPassMM : 0)
+  const footprintD = selectedPaths[0]?.d ?? ''
+  const reliefMarginMM = useMemo(() => profileReliefMarginMM(form, selectedTool, footprintD), [form, selectedTool, footprintD])
+  const cutMarginMM = Math.max(reliefMarginMM, profileCutMarginMM(form.side, selectedTool, form.allowanceMM, finishing ? form.finishPassMM : 0))
   // See PocketForm: ops this session already generated are not cuts preceding themselves.
   const selfOpId = editOp?.id ?? session.firstLiveOpId()
-  const startZ = useStartZ(form.startFrom, selectedPaths[0]?.d ?? '', cutMarginMM, selfOpId)
+  const startZ = useStartZ(form.startFrom, footprintD, cutMarginMM, selfOpId)
   // A tapered/round tool that never reaches full diameter at this depth offsets by less
   // than its radius, so the wall it leaves is a taper that meets the path at the surface.
   // Say so — otherwise the toolpath just looks like it's in the wrong place.

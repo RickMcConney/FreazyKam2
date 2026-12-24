@@ -3,7 +3,7 @@ import { GeometryTooSmallError } from './errors'
 import type { HoleSpec } from './drill'
 import { perfLog } from '../debug'
 import { runInWorkerFor, WORK_CANCELLED } from '../workers/workerClient'
-import { clearsWithVbit, pocketFinishesFloor, pocketWallStockMM, useToolpathStore, withPending, type AnyOperation, type StepDownStamp } from '../store/toolpathStore'
+import { clearsWithVbit, pocketWallStockMM, useToolpathStore, withPending, type AnyOperation, type StepDownStamp } from '../store/toolpathStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { useWorkpieceStore, rapidRateMmMin } from '../store/workpieceStore'
@@ -26,7 +26,7 @@ import { toolShapesOf } from './toolShapes'
 import { depthFieldOf, depthFromPercent, stockLeftMM } from './stockDepth'
 import { pocketEngagementFraction } from './pocket/strategyIds'
 import { cornerRadiusMM, includedAngleDeg, isVCutter } from './geom'
-import { resolveStartZForOp } from './startHeight'
+import { clearingDepthMM, resolveStartZForOp } from './startHeight'
 import type { DepthPasses } from './depthPasses'
 import type { GenNote } from './notes'
 import type { MachineRates } from './sharedLineProfile'
@@ -264,10 +264,14 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       setSegments(opId, result.segments, builtWith)
       notes.push(...result.notes)
     } else {
-      const job = runInWorkerFor(opId, 'generatePocket', boundary.d, tool, {
+      const depthMM = clearingDepthMM(op)
+      const job = depthMM === 0
+        // No deeper than the floor stock: the finishing tool takes all of it, as below.
+        ? Promise.resolve({ segments: [], notes: [] })
+        : runInWorkerFor(opId, 'generatePocket', boundary.d, tool, {
         strategy: op.strategy ?? 'raster',
         // Short of the floor by what the finishing half takes off it.
-        depthMM: op.depthMM - (finishing && pocketFinishesFloor(finishing) ? Math.min(finishing.floorStockMM, op.depthMM) : 0),
+        depthMM,
         stepDownMM: stepDown(tool, op.stepDownMM, op.depthMM, pocketEngagementFraction(op.strategy, op.stepoverPercent), op.stepDownManual),
         stepoverPercent: op.stepoverPercent, direction: forSpindle(op.direction, spindleReversed), fillDirection: forSpindle(op.fillDirection, spindleReversed),
         islandDs, angle: op.passAngleDeg, autoAngle: op.autoAngle, startNear: op.entryHint, rampIn: op.rampIn,
