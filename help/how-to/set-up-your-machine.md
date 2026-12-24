@@ -14,7 +14,8 @@ Open it from any of these:
 |---|---|
 | **Spindle & Rigidity** | Machine rigidity, the spindle or router, its speed range and dial |
 | **Machine Limits** | Table width and height, and Z travel |
-| **Machine Motion** | Which way the machine's axes run, max feed, rapid rate, accelerations, Z max rate, junction deviation |
+| **Machine Axes** | Which way the machine's axes run: press **Rotate** until the picture matches |
+| **Machine Motion** | Max feed, rapid rate, accelerations, Z max rate, junction deviation |
 | **Settings File** | Export or import everything this browser keeps, or restore the machine defaults |
 
 **Post-processor…**, top right, opens the post-processor.

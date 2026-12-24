@@ -58,7 +58,7 @@ the stock. Some run the other way round — X along the table's length, away fro
 across it. On those the drawing and the machine don't agree, and a part drawn landscape is
 cut portrait.
 
-Tell the app which way your machine's axes run under **Machine profile → Machine Motion →
+Tell the app which way your machine's axes run under **Machine profile →
 Machine Axes**. The small picture shows your machine's X (red) and Y (green) as they lie on the
 drawing; **Rotate** turns them a quarter-turn at a time, and the line under the button says
 it in words:

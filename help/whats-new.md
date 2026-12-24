@@ -2,6 +2,10 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 24, 2026
+
+- **Machine Axes**, with its Rotate button, is always in view in the Machine profile, no longer inside Machine Motion.
+
 ## December 23, 2026
 
 - Depth can be a percentage of the stock thickness, such as 50%, and follows when the thickness changes.
