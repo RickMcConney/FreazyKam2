@@ -28,6 +28,13 @@ function selectImported(paths: { id: string }[]) {
   if (paths.length > 0) usePathsStore.getState().setSelectedIds(paths.map((p) => p.id))
 }
 
+/** A file the user opened or dropped is in: show it, from whatever step or sheet they were on.
+ *  Not part of the imports below, which the MCP bridge shares: Claude adding a part must not take
+ *  the Machine step off the screen under a running job. */
+export function showImported(r: TextImportResult): void {
+  if (r.pathIds.length > 0) showDrawing()
+}
+
 /** What a text import added, or why it added nothing — for a caller that is not a person
  *  watching the status bar (the MCP bridge). The status bar is told either way. */
 export interface TextImportResult { pathIds: string[]; problem?: string }
@@ -249,7 +256,7 @@ export function importFile(file: File): void {
 
   if (file.name.toLowerCase().endsWith('.svg') || file.type === 'image/svg+xml') {
     const reader = new FileReader()
-    reader.onload = (ev) => { importSvgText(ev.target?.result as string, file.name) }
+    reader.onload = (ev) => { showImported(importSvgText(ev.target?.result as string, file.name)) }
     reader.onerror = readFailed
     reader.readAsText(file)
     return
@@ -266,7 +273,7 @@ export function importFile(file: File): void {
       if (result.needsUnitsPrompt) {
         useUIStore.getState().setPendingDxfImport({ text, name: fileName })
       } else {
-        completeDxfImport(text, fileName, undefined, result)
+        showImported(completeDxfImport(text, fileName, undefined, result))
       }
     }
     reader.onerror = readFailed
@@ -285,6 +292,7 @@ export function importFile(file: File): void {
         store.addPaths([path], { source: 'import', label: `Import STL (${file.name})` })
         store.selectPath(path.id)
         useUIStore.setState({ activeTool: 'select' })
+        showDrawing()
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'unknown error'
         useUIStore.getState().showStatus(`STL import failed — ${msg}`, 'error')
@@ -297,7 +305,7 @@ export function importFile(file: File): void {
 
   if (/\.(png|jpe?g|webp)$/i.test(file.name) || file.type.startsWith('image/')) {
     const reader = new FileReader()
-    reader.onload = (ev) => { void importImageDataUrl(ev.target?.result as string, file.name) }
+    reader.onload = (ev) => { void importImageDataUrl(ev.target?.result as string, file.name).then(showImported) }
     reader.onerror = readFailed
     reader.readAsDataURL(file)
     return

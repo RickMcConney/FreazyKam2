@@ -22,7 +22,7 @@ Also listed in the app under the **?** button.
 | Ctrl+Shift+G | Ungroup |
 | Delete, Backspace | Delete selected |
 | Ctrl+A / Ctrl+Shift+A | Select all on the sheet / Deselect all |
-| Arrow keys | Nudge 1 mm (0.1"). Shift ×10, Alt ÷10. Not while an operation's form is open |
+| Arrow keys | Nudge 1 mm (0.1"). Shift ×10, Alt ÷10. In Design, and not while an operation's form is open |
 | Esc | Cancel the current tool; with none, close the open form and deselect |
 
 ## View

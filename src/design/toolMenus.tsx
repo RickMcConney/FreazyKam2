@@ -13,7 +13,7 @@ import type { ReactNode } from 'react'
 import { Clock } from 'lucide-react'
 import { type MenuItem } from '../ui'
 import { lastMenuPoint, openMenuAt } from '../ui/contextMenu'
-import { useUIStore, openForm, closeStarted } from '../store/uiStore'
+import { useUIStore, openForm, closeStarted, goDesign } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { clientPointOf, visibleRectMM } from '../store/canvasStore'
 import { getBBox } from '../canvas/selectionUtils'
@@ -87,8 +87,7 @@ export function openGroupMenuHere(g: MenuGroup) {
 /** The group as a menu from the keyboard: beside the selection (its right edge, halfway up),
  *  or in the middle of the canvas when nothing is selected. */
 export function openGroupMenuAtSelection(g: MenuGroup, side: Side = 'left') {
-  const ui = useUIStore.getState()
-  if (ui.step !== 'design') { ui.setStep('design'); if (useUIStore.getState().step !== 'design') return }
+  if (!goDesign(true)) return
   const { paths, selectedIds } = usePathsStore.getState()
   const boxes = paths.filter((p) => selectedIds.includes(p.id)).map((p) => getBBox(p.d)).filter((b): b is NonNullable<typeof b> => !!b)
   let at: { x: number; y: number } | null = null
@@ -109,9 +108,7 @@ export function openGroupMenuAtSelection(g: MenuGroup, side: Side = 'left') {
  *  parts in their picker, which takes the list's place (design/StartPanel). What was
  *  being set up in the list's place is put away first (a changed form asks). */
 export function showToolGroup(key: ToolGroup) {
-  const ui = useUIStore.getState()
-  if (ui.step !== 'design') { ui.setStep('design'); if (useUIStore.getState().step !== 'design') return }
-  if (!closeStarted()) return
+  if (!goDesign() || !closeStarted()) return
   if (makesNew(useUIStore.getState().activeTool)) useUIStore.getState().setActiveTool('select')
   const picker = key === 'shapes' || key === 'parts'
   useUIStore.getState().showRailGroup(picker ? 'draw' : key)

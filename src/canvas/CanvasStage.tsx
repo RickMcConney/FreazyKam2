@@ -3,7 +3,7 @@ import { Stage, Layer, Group, Circle } from 'react-konva'
 import type Konva from 'konva'
 import { useCanvasStore } from '../store/canvasStore'
 import { usePathsStore, expandUserGroups } from '../store/pathsStore'
-import { formMayClose, useUIStore } from '../store/uiStore'
+import { formMayClose, partsMayMove, useUIStore } from '../store/uiStore'
 import { importFile } from '../io/importFile'
 import SimulationPlayer from '../sim/SimulationPlayer'
 import { CanvasHints } from './CanvasHints'
@@ -50,7 +50,7 @@ import { useClockLinkage } from './useClockLinkage'
 import { useConstrainTool } from './useConstrainTool'
 import { useDrillTool } from './useDrillTool'
 import { useTabPlaceTool } from './useTabPlaceTool'
-import { beginMoveSession, EMPTY_BBOX, MOVE_THRESHOLD_PX, useGesture } from './useGesture'
+import { beginMoveSession, EMPTY_BBOX, MOVE_THRESHOLD_PX, useGesture, type PartClick } from './useGesture'
 import { useMeasureTool } from './useMeasureTool'
 import { useNodeEditGestures } from './useNodeEditGestures'
 import { useNodeEditSession } from './useNodeEditSession'
@@ -88,6 +88,20 @@ function clickOffEverything() {
     ui.setMachineFormActive(false)
   }
   usePathsStore.getState().selectPath(null)
+}
+
+/** A press on a part that never became a drag: what it does to the selection. */
+function finishPartClick({ narrowTo, toggleOutOnClick, addOnClick }: PartClick) {
+  const ps = usePathsStore.getState()
+  // The second click on a group: down to the one path under it.
+  if (narrowTo) ps.setSelectedIds([narrowTo])
+  // A Shift click on a part not selected: it joins the selection.
+  else if (addOnClick) ps.setSelectedIds(addOnClick)
+  // …and on one already selected: out of it, now that it is known not to have been a drag.
+  else if (toggleOutOnClick) {
+    const out = new Set(toggleOutOnClick)
+    ps.setSelectedIds(ps.selectedIds.filter((id) => !out.has(id)))
+  }
 }
 
 export default function CanvasStage() {
@@ -269,11 +283,14 @@ export default function CanvasStage() {
       }
       clearConnectState()
     }
-    if (e.evt.button === 1 || spaceHeldRef.current) {
-      e.evt.preventDefault()
+    const startPan = () => {
       const vp = viewportRef.current
       panStartRef.current = { mouseX: e.evt.clientX, mouseY: e.evt.clientY, vpX: vp.x, vpY: vp.y }
       setMode({ type: 'pan' })
+    }
+    if (e.evt.button === 1 || spaceHeldRef.current) {
+      e.evt.preventDefault()
+      startPan()
       return
     }
     if (e.evt.button !== 0) return
@@ -327,6 +344,9 @@ export default function CanvasStage() {
 
     const stagePointer = stageRef.current?.getPointerPosition()
     if (!stagePointer) return
+    // Simulate with its shapes hidden: nothing drawn to pick, so a drag moves the view.
+    const uiNow = useUIStore.getState()
+    if (uiNow.step === 'simulate' && !uiNow.sim2d.shapes) { startPan(); return }
     const vp = viewportRef.current
     const cnc = screenToCNC(stagePointer.x, stagePointer.y, vp)
 
@@ -347,6 +367,19 @@ export default function CanvasStage() {
         && hitIds.length > 1 && currentIds.length === hitIds.length
         && hitIds.every((id) => currentIds.includes(id))
         ? hit.id : undefined
+      // SIMULATE: a click selects and nothing moves, Shift or not. A drag draws a box, as it
+      // does from empty canvas: adding, or with Shift taking out.
+      if (!partsMayMove(uiNow)) {
+        const allIn = hitIds.every((id) => currentIds.includes(id))
+        const onPath: PartClick = !e.evt.shiftKey ? { narrowTo }
+          : allIn ? { toggleOutOnClick: hitIds }
+            : { addOnClick: [...currentIds, ...hitIds.filter((id) => !currentIds.includes(id))] }
+        if (!e.evt.shiftKey && !currentIds.includes(hit.id)) usePathsStore.getState().setSelectedIds(hitIds)
+        const op = activeTool === 'region' ? 'replace' : e.evt.shiftKey ? 'remove' : 'add'
+        beginGesture({ type: 'dragbox', startScreen: { x: stagePointer.x, y: stagePointer.y }, onPath })
+        setDragBox({ sx: stagePointer.x, sy: stagePointer.y, ex: stagePointer.x, ey: stagePointer.y, op })
+        return
+      }
       // Shift-drag MOVES (it is the drag lock's override), so a Shift press on a part that
       // is already selected must not take it out of the selection on the way: the rest
       // would be dragged without it. Taking it out waits for a release that never became
@@ -540,17 +573,7 @@ export default function CanvasStage() {
       // moved is the ordinary second click, and takes the point where it is.
       endGesture()
       if (m.pick) onConstrainClick()
-      // The second click on a group: down to the one path under it.
-      else if (m.narrowTo) usePathsStore.getState().setSelectedIds([m.narrowTo])
-      // A Shift click on a part already selected: out of the selection, now that it is
-      // known not to have been a drag.
-      // A Shift click on a part not selected: it joins the selection after all.
-      else if (m.addOnClick) usePathsStore.getState().setSelectedIds(m.addOnClick)
-      else if (m.toggleOutOnClick) {
-        const out = new Set(m.toggleOutOnClick)
-        const ps = usePathsStore.getState()
-        ps.setSelectedIds(ps.selectedIds.filter((id) => !out.has(id)))
-      }
+      else finishPartClick(m)
       return
     }
 
@@ -561,8 +584,8 @@ export default function CanvasStage() {
         if (Math.hypot(ex - sx, ey - sy) > MOVE_THRESHOLD_PX) {
           applyDragBox(box, vp)
         } else if (m.onPath) {
-          // A click on a part with dragging locked: the press already selected it.
-          if (m.onPath.narrowTo) usePathsStore.getState().setSelectedIds([m.onPath.narrowTo])
+          // A click on a part that does not drag: a plain press already selected it.
+          finishPartClick(m.onPath)
         } else if (box.op === 'add') {
           // A plain click on empty canvas: deselect, and put an open form away.
           clickOffEverything()
@@ -642,7 +665,7 @@ useNudge(gesture)
   const cursor = canvasCursor({
     mode: modeCursor, spaceHeld, hover: hoverCursor,
     // Read here, not in the hover test: the lock can change with the pointer resting on a part.
-    overObject: overObject && !moveLocked,
+    overObject: overObject && !moveLocked && inDesign,
     activeTool, nodeEdit: !!nodeEditPathId, shapeToolOn,
   })
 
@@ -683,7 +706,7 @@ useNudge(gesture)
           setPenSnapCursor(null)
           if (modeRef.current.type === 'idle') setSnapGuides(null)
         }}
-        onPointerDblClick={handleStageDblClick}
+        onPointerDblClick={inDesign ? handleStageDblClick : undefined}
       >
         {/* Layer 1: All CNC-space content (Y-flipped). Groups render in z-order within this single canvas. */}
         <Layer x={viewport.x} y={viewport.y} scaleX={viewport.scale} scaleY={-viewport.scale}>
@@ -811,12 +834,12 @@ useNudge(gesture)
               is. */}
           <ConstraintLayerLive viewport={viewport} hideCommitted={!!liveTransform} held={pickHeld} hot={pickHot} drag={pickDrag}
             partsDrag={liveTransform ? { live: liveTransform, follow: followTransforms } : undefined} />
-          {!nodeEditPathId && !cornerPickPathId && activeTool !== 'constrain' && selectionBBox && (
+          {showShapes && !nodeEditPathId && !cornerPickPathId && activeTool !== 'constrain' && selectionBBox && (
             <SelectionLayer
               viewport={viewport}
               bbox={selectionBBox}
               liveTransform={liveTransform}
-              noHandles={tabsFormActive || moveLocked || shapeToolOn}
+              noHandles={tabsFormActive || moveLocked || shapeToolOn || !inDesign}
             />
           )}
           {/* A scale-locked shape previews at its designed size — the drag sizes nothing, so there is nothing to dimension. */}
@@ -841,12 +864,13 @@ useNudge(gesture)
             job's seams (dragged along the slide axis). */}
         <Layer>
           <TilingLayer viewport={viewport} />
-          {/* Not while dragging is locked: the lock is against changing a part by mistake,
+          {/* Only in Design: in Simulate a click selects and nothing moves.
+              Not while dragging is locked: the lock is against changing a part by mistake,
               and a resize or rotate handle grabbed by accident does that as surely as a drag.
               Not while a SHAPE tool is on either: the selected shape is then the template
               being stamped out, and a handle under the click swallowed the press, so a copy
               could not be placed on or beside it. The outline stays, to show which it is. */}
-          {!nodeEditPathId && !cornerPickPathId && !tabsFormActive && !moveLocked && activeTool !== 'constrain' && !shapeToolOn && selectionBBox && (
+          {inDesign && !nodeEditPathId && !cornerPickPathId && !tabsFormActive && !moveLocked && activeTool !== 'constrain' && !shapeToolOn && selectionBBox && (
             <SelectionHandleLayer
               viewport={viewport}
               bbox={selectionBBox}

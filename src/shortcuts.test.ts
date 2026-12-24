@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { SHORTCUTS, matchShortcut, applies, withShortcut } from './shortcuts'
 
-const where = ['anywhere', 'canvas', 'design', 'edit'] as const
+const where = ['anywhere', 'canvas', 'design', 'edit', 'simulate'] as const
 const steps = ['design', 'simulate', 'machine'] as const
 
 describe('shortcut table', () => {
@@ -41,6 +41,13 @@ describe('shortcut table', () => {
     expect(matchShortcut(key('g'), { step: 'simulate', canvas: true })?.id).toBe('snap')
     expect(matchShortcut(key('Delete'), { step: 'machine', canvas: false })).toBeNull()
     expect(matchShortcut(key('Delete'), { step: 'design', canvas: true })?.id).toBe('delete')
+  })
+
+  it('Space plays only in Simulate: in Design it is held to pan', () => {
+    expect(matchShortcut(key(' '), { step: 'design', canvas: true })).toBeNull()
+    expect(matchShortcut(key(' '), { step: 'machine', canvas: false })).toBeNull()
+    expect(matchShortcut(key(' '), { step: 'simulate', canvas: true })?.id).toBe('play')
+    expect(matchShortcut(key(' '), { step: 'simulate', canvas: false })?.id).toBe('play')
   })
 
   it('tooltips carry the key', () => {

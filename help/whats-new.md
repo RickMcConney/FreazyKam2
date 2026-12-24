@@ -14,6 +14,10 @@ Newest first. The date at the bottom right of the app is the version you have.
 - An inlay's finishing tool can be added or taken away when editing it, and its wall cut comes and goes with it.
 - Ticking or unticking **Optimize Path** and generating again replaces the earlier profiles instead of cutting the parts twice.
 - A new Drill starts at **Auto**, not at the last drilling's start height.
+- In Simulate, a click on a part selects it and nothing can be moved. The arrow keys only step through the program.
+- **Space** + drag pans in Design after a visit to Simulate too, and leaving Simulate pauses the playback.
+- Opening another toolpath or object asks before closing a form you have changed. Corners, Tiling and Double-Sided no longer ask about changes already made.
+- Importing a file or opening a project from the Machine step shows the drawing.
 - Post-processors: `{safeZ}` writes the job's safe height in the start, end and tool change G-code. The built-ins go home at it, and the checks warn when your own post goes lower.
 - A tiled job keeps the cuts that run past the two ends of the board.
 - The checks see a part cut free from the floor of a recess, and no longer count a toolpath that failed.

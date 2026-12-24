@@ -2,7 +2,7 @@
 // open the one before or after it in the cut order. In Simulate they move the playhead to
 // the start of the operation before or after the one playing — as the player's step
 // buttons do between tool changes. Anywhere else they are not theirs (in Design they nudge).
-import { useUIStore, formMayClose } from '../store/uiStore'
+import { useUIStore } from '../store/uiStore'
 import { useToolpathStore, type AnyOperation } from '../store/toolpathStore'
 import { useSimStore } from '../store/simStore'
 import { opRanges } from '../sim/simOps'
@@ -35,7 +35,7 @@ export function stepProgram(dir: 1 | -1): boolean {
   }
   if (ui.step === 'design' && ui.machineFormActive && ui.editOpId) {
     const next = neighbourOp(useToolpathStore.getState().operations, ui.editOpId, dir)
-    if (next && formMayClose()) openOperation(next)
+    if (next) openOperation(next)
     return true
   }
   return false

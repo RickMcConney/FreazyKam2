@@ -10,7 +10,7 @@ import {
   ClipboardList, Play, Compass,
 } from 'lucide-react'
 import { create } from 'zustand'
-import { useUIStore, openForm } from '../store/uiStore'
+import { useUIStore, openForm, goDesign } from '../store/uiStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { showToolGroup } from '../design/toolMenus'
 import { usePathsStore } from '../store/pathsStore'
@@ -41,7 +41,7 @@ export const openPalette = () => usePalette.getState().set(true)
 export const togglePalette = () => { const { open, set } = usePalette.getState(); if (open || !dialogOpen()) set(!open) }
 
 const I = (C: typeof Search) => <C size={15} />
-const inDesign = (f: () => void) => () => { const ui = useUIStore.getState(); if (ui.step !== 'design') ui.setStep('design'); f() }
+const inDesign = (f: () => void, carryForm = false) => () => { if (goDesign(carryForm)) f() }
 
 function commands(): Item[] {
   const ui = useUIStore.getState()
@@ -86,7 +86,7 @@ function commands(): Item[] {
     { id: 'post', label: 'Post-processor', group: 'Workshop', icon: I(FileCode2), keywords: 'grbl fluidnc mach3 dialect', run: () => ui.setSheet('post') },
     { id: 'snap', label: ui.snapEnabled ? 'Snap to grid: turn off' : 'Snap to grid: turn on', group: 'Canvas', icon: I(Magnet), hint: shortcutLabel('snap'), run: () => ui.toggleSnap() },
     { id: 'lock', label: ui.moveLocked ? 'Lock dragging: turn off' : 'Lock dragging: turn on', group: 'Canvas', icon: I(Lock), hint: shortcutLabel('lock'), run: () => ui.toggleMoveLock() },
-    { id: 'fit', label: 'Zoom to fit', group: 'Canvas', icon: I(Maximize), run: inDesign(() => useCanvasStore.getState().requestFit()) },
+    { id: 'fit', label: 'Zoom to fit', group: 'Canvas', icon: I(Maximize), run: inDesign(() => useCanvasStore.getState().requestFit(), true) },
     { id: 'theme', label: ui.darkMode ? 'Light theme' : 'Dark theme', group: 'View', icon: I(Moon), run: () => ui.toggleDarkMode() },
     { id: 'help', label: 'Help mode', group: 'View', icon: I(CircleHelp), keywords: 'explain what is this', run: () => ui.setHelpMode(true) },
   ]

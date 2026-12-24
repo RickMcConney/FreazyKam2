@@ -5,7 +5,7 @@ import { useMemo } from 'react'
 import { useToolpathStore, batchOf, pathIdsOf, type AnyOperation } from '../store/toolpathStore'
 import { useTabStore } from '../store/tabStore'
 import { usePathsStore } from '../store/pathsStore'
-import { useUIStore } from '../store/uiStore'
+import { useUIStore, formMayClose } from '../store/uiStore'
 import { opColor, OP_TYPE_COLORS } from '../colors'
 import { HOLD_DOWN_ICONS, OpGlyph } from '../icons/registry'
 import { openHoldDown } from './openHoldDown'
@@ -32,8 +32,10 @@ export function useOpsByPath(): Map<string, AnyOperation[]> {
   }, [operations])
 }
 
-/** Open an operation in the panel on the right, with what it cuts selected (as a program row does). */
+/** Open an operation in the panel on the right, with what it cuts selected (as a program row does).
+ *  A changed form asks first; kept, nothing changes, the selection it works on included. */
 export function openOperation(op: AnyOperation) {
+  if (!formMayClose()) return
   const ui = useUIStore.getState()
   // Simulate has a form host too (beside the player), so the form opens where you are.
   if (ui.step === 'machine') ui.setStep('design')

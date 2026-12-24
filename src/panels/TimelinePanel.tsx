@@ -14,7 +14,7 @@ import { useConstraintsStore } from '../store/constraintsStore'
 import { constraintChains, constraintName, bodyKeyOf, type Constraint } from '../store/constraints'
 import { useWorkpieceStore, fmtLen } from '../store/workpieceStore'
 import { shapeDisplayName } from '../shapes/shapeGenerators'
-import { useUIStore } from '../store/uiStore'
+import { useUIStore, formMayClose } from '../store/uiStore'
 import { OP_TYPE_COLORS, PATH_COLOR } from '../colors'
 import { OP_ICONS, PATH_TOOL_ICONS } from '../icons/registry'
 import { regenerateAffectedMany } from '../cam/regenerate'
@@ -536,6 +536,7 @@ function attachedChips(p: ImportedPath, tabs: TabChipIndex, paths: readonly Impo
 }
 
 export function activateChip(chip: ObjectChip) {
+  if (!formMayClose()) return
   const ui = useUIStore.getState()
   // Clear the draw tab first, whatever the chip turns out to be — then exactly
   // one branch below opens what that chip edits. Closing them one at a time at

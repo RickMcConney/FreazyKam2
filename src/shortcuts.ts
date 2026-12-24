@@ -7,9 +7,10 @@
 //   canvas   — while the 2D canvas is on screen (Design, Toolpaths, Simulate in 2D)
 //   design   — the drawing tools, only in the Design step, which is where the tool rail is
 //   edit     — Design and Toolpaths, where the selection is something to delete or group
+//   simulate — the Simulate step, where the player is
 // Single-key shortcuts never fire while typing in a field.
 
-export type ShortcutWhere = 'anywhere' | 'canvas' | 'design' | 'edit'
+export type ShortcutWhere = 'anywhere' | 'canvas' | 'design' | 'edit' | 'simulate'
 
 export interface Shortcut {
   id: string
@@ -50,7 +51,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'snap', keys: ['g'], where: 'canvas', label: 'Snap to grid on / off', group: 'Canvas' },
   { id: 'lock', keys: ['l'], where: 'canvas', label: 'Lock dragging — parts move only by Shift-drag, arrows or typed values', group: 'Canvas' },
 
-  { id: 'play', keys: [' '], where: 'anywhere', label: 'Play / pause the simulation', group: 'Simulate' },
+  { id: 'play', keys: [' '], where: 'simulate', label: 'Play / pause the simulation', group: 'Simulate' },
   // The program, one operation at a time (issue #17). In Design they act only while an
   // operation's form is open (and the arrows then do not nudge what it cuts); in Simulate
   // they move the playhead.
@@ -104,5 +105,6 @@ export function applies(where: ShortcutWhere, ctx: { step: string; canvas: boole
     case 'canvas': return ctx.canvas
     case 'design': return ctx.canvas && ctx.step === 'design'
     case 'edit': return ctx.canvas && ctx.step === 'design'
+    case 'simulate': return ctx.step === 'simulate'
   }
 }

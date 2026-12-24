@@ -12,7 +12,7 @@ import type { AlongEditCtx } from './machine/AlongPathForm'
 import { OP_TYPE_COLORS, PATH_COLOR } from '../colors'
 import { ICON } from '../theme'
 import { OP_ICONS, PATH_TOOL_ICONS } from '../icons/registry'
-import { useUIStore } from '../store/uiStore'
+import { useUIStore, markFormDirty } from '../store/uiStore'
 import { SelectionKindsBar } from './machine/SelectionKindsBar'
 import { helpAttr } from '../help/helpTopics'
 
@@ -86,8 +86,6 @@ function AddOperationMenu({ onSelect }: { onSelect: (t: OpType) => void }) {
 /** The form host. In Design's panel it stays mounted (so the rail, Add toolpath and the lists
  *  can open a form through uiStore's requests) and shows nothing until a form is open: the
  *  menu it used to show is the tool rail and its Add toolpath flyout now (`menu={false}`). */
-const markFormDirty = () => { if (!useUIStore.getState().formDirty) useUIStore.setState({ formDirty: true }) }
-
 export default function MachinePanel({ fill = false, menu = true }: { fill?: boolean; menu?: boolean }) {
   const { machineFormActive, setMachineFormActive, setActiveTool, setTabsFormActive } = useUIStore(useShallow((s) => ({ machineFormActive: s.machineFormActive, setMachineFormActive: s.setMachineFormActive, setActiveTool: s.setActiveTool, setTabsFormActive: s.setTabsFormActive })))
   const [activeForm, setActiveForm] = useState<FormState>('menu')

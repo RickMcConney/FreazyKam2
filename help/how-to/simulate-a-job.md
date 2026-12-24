@@ -24,7 +24,8 @@ Move around the 3D view:
 It zooms towards the pointer.
 
 In **2D** it plays flat, with a trail coloured by chip load behind the tool —
-the quicker read for travel moves and the order of the cuts.
+the quicker read for travel moves and the order of the cuts. Click a part to select it; parts
+are moved in **Design** only.
 
 ![The 2D simulation, the trail coloured by chip load](../../docs/images/10-sim-2d.png)
 

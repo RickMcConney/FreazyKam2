@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useSimStore } from '../store/simStore'
+import { useUIStore } from '../store/uiStore'
 
 /**
  * THE playback clock: advances the simulation while it plays, one requestAnimationFrame
@@ -9,6 +10,11 @@ import { useSimStore } from '../store/simStore'
  */
 export function useSimClock(): void {
   const playing = useSimStore((s) => s.playing)
+  // The player is in Simulate only: left, it stops, rather than run on with nothing to stop it.
+  const inSimulate = useUIStore((s) => s.step === 'simulate')
+  useEffect(() => {
+    if (!inSimulate && useSimStore.getState().playing) useSimStore.getState().pause()
+  }, [inSimulate])
   useEffect(() => {
     if (!playing) return
     let rafId = 0

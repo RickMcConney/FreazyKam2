@@ -19,6 +19,9 @@ import { useRefState } from './useRefState'
 import { sheetLayoutNow } from './useSheets'
 import { snapPoint, type Viewport } from './viewport'
 
+/** What a press on a part does to the selection if it never becomes a drag. */
+export interface PartClick { narrowTo?: string; toggleOutOnClick?: string[]; addOnClick?: string[] }
+
 export type CanvasMode =
   | { type: 'idle' }
   | { type: 'pan' }
@@ -29,13 +32,14 @@ export type CanvasMode =
   // the select tool Shift is the drag lock's override) and the live preview
   // of the part's OWN constraints for nothing — and so the two kinds of drag
   // cannot bake differently.
-  | { type: 'move'; pathIds: string[]; startCNC: { x: number; y: number }; initBbox: BBox; snapTargets: SnapTargets; pick?: { held: AnchorCandidate; hot: AnchorCandidate }; narrowTo?: string; toggleOutOnClick?: string[]; addOnClick?: string[] }
+  | { type: 'move'; pathIds: string[]; startCNC: { x: number; y: number }; initBbox: BBox; snapTargets: SnapTargets; pick?: { held: AnchorCandidate; hot: AnchorCandidate } } & PartClick
   | { type: 'resize'; pathIds: string[]; handle: HandleType; anchor: { x: number; y: number }; initHandle: { x: number; y: number }; startCNC: { x: number; y: number }; initBbox: BBox; shiftHeld: boolean; snapTargets: SnapTargets }
   | { type: 'rotate'; pathIds: string[]; center: { x: number; y: number }; initAngle: number }
-  // `onPath`: the box began on a part while dragging was locked. A click that never
+  // `onPath`: the box began on a part while dragging was locked, or in Simulate, where parts do
+  // not move. A click that never
   // became a drag then keeps the selection the press made (and narrows a group on a
   // second click, as the move gesture would) instead of clearing it.
-  | { type: 'dragbox'; startScreen: { x: number; y: number }; onPath?: { narrowTo?: string } }
+  | { type: 'dragbox'; startScreen: { x: number; y: number }; onPath?: PartClick }
   | { type: 'drawshape'; startCNC: { x: number; y: number }; currentCNC: { x: number; y: number } }
   | { type: 'pendraw'; anchorCNC: { x: number; y: number }; closing: boolean }
   | { type: 'nodedit-drag'; nodeIdx: number; kind: 'anchor' | 'handle-in' | 'handle-out' }

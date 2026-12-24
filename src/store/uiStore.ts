@@ -387,7 +387,7 @@ interface UIState {
   setRequestMachineForm: (form: string | null) => void
   setRequestTabsMode: (mode: 'tabs' | 'bridges' | null) => void
   flashProperties: () => void
-  setStep: (step: Step) => void
+  setStep: (step: Step, carryForm?: boolean) => void
   setSimView: (view: SimView) => void
   /** Opens a sheet; opened from another, closing it goes back there (closeSheet). Null puts
    *  every sheet away, as opening a form does. */
@@ -631,12 +631,13 @@ export const useUIStore = create<UIState>()(
   // regenerating reloads the simulation (sim/simAutoReload). Simulate and Machine have no
   // drawing panels: those are put away too, so no canvas mode (tabs, region picking) stays
   // armed behind them.
-  setStep: (step) => {
+  // `carryForm` false: something else is about to open there, which it would cover (goDesign).
+  setStep: (step, carryForm = true) => {
     const ui = useUIStore.getState()
     if (step === ui.step || !formMayClose()) return
-    const carry = step !== 'machine' && ui.machineFormActive ? ui.editOpId : null
+    const carry = carryForm && step !== 'machine' && ui.machineFormActive ? ui.editOpId : null
     set({ step, machineFormActive: false, formDirty: false, formOrigin: null, formSide: 'right', requestEditOpId: carry,
-      ...(step === 'design' ? {} : { shapePickerOpen: false, clockPanelOpen: false, clockEditId: null, activeTool: 'select', nodeEditPathId: null }) })
+      ...(step === 'design' ? {} : { shapePickerOpen: false, clockPanelOpen: false, clockEditId: null, activeTool: 'select', nodeEditPathId: null, clockLinkPathId: null }) })
   },
   setSimView: (simView) => set({ simView }),
   setSheet: (sheet) => set((s) => ({ sheet, sheetBack: sheet && s.sheet && s.sheet !== sheet ? s.sheet : null })),
@@ -711,6 +712,27 @@ export function showsCanvas(s: { step: Step; simView: SimView }): boolean {
   return s.step === 'design' || (s.step === 'simulate' && s.simView === '2d')
 }
 
+/** May a part (or a tile's seam) be moved on the canvas, by mouse or keys? Only in Design: the 2D
+ *  view in Simulate is for looking at the carve, and a press there selects, no more. */
+export const partsMayMove = (s: { step: Step }): boolean => s.step === 'design'
+
+/** Go to Design to open something there. False when the user kept a changed form: then nothing
+ *  may open. An unchanged operation form is left behind, or it would open over the new thing;
+ *  `carryForm` takes it along, for a visit that opens nothing. */
+export function goDesign(carryForm = false): boolean {
+  const ui = useUIStore.getState()
+  if (ui.step !== 'design') ui.setStep('design', carryForm)
+  return useUIStore.getState().step === 'design'
+}
+
+/** Forms whose every field applies as it is typed: they have nothing to lose. */
+const LIVE_FORMS: ReadonlySet<string | null> = new Set(['doublesided', 'tiling'])
+/** Something in the open form was changed: closing it asks first, until it is applied. */
+export function markFormDirty(): void {
+  const ui = useUIStore.getState()
+  if (!ui.formDirty && !LIVE_FORMS.has(ui.openFormId)) ui.setFormDirty(true)
+}
+
 /** Back to a step that shows the drawing, from the Machine step — what an import or a
  *  project load does so the new paths are on screen. Design and Simulate stay. */
 export function showDrawing() {
@@ -722,9 +744,10 @@ export function showDrawing() {
 /** Open a path tool's or an operation's form (tool list, selection bar, program): on the
  *  left when started from the tool list, else in the right panel. */
 export function openForm(form: string, from?: PickerPanel, side: 'left' | 'right' = 'right') {
+  if (!goDesign()) return
   const ui = useUIStore.getState()
-  if (ui.step !== 'design') ui.setStep('design')
-  if (ui.machineFormActive && ui.openFormId !== form && !formMayClose()) return
+  // The same form again is left as it is, unless it is an operation's, which a new one replaces.
+  if (ui.machineFormActive && (ui.openFormId !== form || ui.editOpId) && !formMayClose()) return
   // Over a sheet (the project settings' Tabs… or Tiling…), the sheet goes: the form is under it.
   useUIStore.setState({ shapePickerOpen: false, clockPanelOpen: false, clockEditId: null, formOrigin: from ?? null, formSide: side, sheet: null, sheetBack: null })
   ui.setRequestMachineForm(form)

@@ -1,5 +1,5 @@
 import { useUIStore } from '../store/uiStore'
-import { completeDxfImport } from '../io/importFile'
+import { completeDxfImport, showImported } from '../io/importFile'
 import type { DxfUnitsChoice } from '../importers/dxfImporter'
 import { Modal } from '../ui'
 
@@ -21,7 +21,7 @@ export default function DxfUnitsDialog() {
           {(['mm', 'cm', 'in', 'ft', 'm'] as DxfUnitsChoice[]).map((u) => (
             <button
               key={u}
-              onClick={() => completeDxfImport(pending.text, pending.name, u)}
+              onClick={() => showImported(completeDxfImport(pending.text, pending.name, u))}
               className="px-3 py-2 rounded bg-raised hover:bg-tint-select-bg text-body font-medium text-primary transition-colors"
             >
               {u}

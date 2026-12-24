@@ -1,14 +1,28 @@
 import { useEffect } from 'react'
-import { modalOpen } from '../ui/layers'
+import { layerOpen } from '../ui/layers'
 import { runPlan, type ConstraintPlan } from '../store/constraints'
 import { bakePathsStep, usePathsStore } from '../store/pathsStore'
-import { useUIStore } from '../store/uiStore'
+import { partsMayMove, useUIStore } from '../store/uiStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { originWorldXY } from './layers/WorkpieceLayer'
 import { nextStepPoint, nudgeStopDelta, snapAxisDelta, type SnapTargets } from './objectSnap'
 import type { BBox } from './selectionUtils'
 import { beginMoveSession, type Gesture } from './useGesture'
 import { idSet } from './idSet'
+
+type NudgeUI = Pick<ReturnType<typeof useUIStore.getState>, 'step' | 'activeTool' | 'nodeEditPathId' | 'machineFormActive' | 'editOpId'>
+
+/** Are the arrow keys the selection's here? Not where parts do not move (Simulate, whose arrows
+ *  step the program), nor where what has the focus uses them itself. Pure, for testing. */
+export function mayNudge(ui: NudgeUI, target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  if (el?.isContentEditable || el?.closest?.('input, textarea, select, [role="slider"], [role="menu"], [role="listbox"]')) return false
+  if (!partsMayMove(ui)) return false
+  if ((ui.activeTool !== 'select' && ui.activeTool !== 'region') || ui.nodeEditPathId) return false
+  // An operation's form open: the selection is what it cuts, and ← / → step through the
+  // program (design/stepProgram) — the arrows do not move the parts under a form.
+  return !(ui.machineFormActive && ui.editOpId)
+}
 
 export function useNudge({ modeRef, setLiveTransform, setFollowTransforms, setSnapGuides, setLiveBBox }: Gesture) {
   // ARROW KEYS NUDGE THE SELECTION — 1 mm (0.1" in inch mode), Shift ×10, Alt ÷10.
@@ -64,16 +78,10 @@ export function useNudge({ modeRef, setLiveTransform, setFollowTransforms, setSn
       if (e.key === 'Shift' || e.key === 'Alt' || e.key === 'Control' || e.key === 'Meta') return
       const dir = DIRS[e.key]
       if (!dir) { flush(); clearGuides(); return }
-      const t = e.target as HTMLElement
-      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable) return
       if (e.ctrlKey || e.metaKey) return
       if (modeRef.current.type !== 'idle') return
-      if (modalOpen()) return   // the arrows are the dialog's, not the parts' behind it
-      const ui = useUIStore.getState()
-      if ((ui.activeTool !== 'select' && ui.activeTool !== 'region') || ui.nodeEditPathId) return
-      // An operation's form open: the selection is what it cuts, and ← / → step through the
-      // program (design/stepProgram) — the arrows do not move the parts under a form.
-      if (ui.machineFormActive && ui.editOpId) return
+      if (layerOpen()) return   // the arrows are the dialog's or the menu's, not the parts' behind it
+      if (!mayNudge(useUIStore.getState(), e.target)) return
       const { selectedIds } = usePathsStore.getState()
       if (selectedIds.length === 0) return
       e.preventDefault()

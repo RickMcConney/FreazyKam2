@@ -1,5 +1,5 @@
 // ─── Node Edit / Corner Treatment form ───────────────────────────────────────
-import { FormShell, PathChip, LengthInput } from './shared'
+import { FormShell, PathChip, LengthInput, GenerateBtn } from './shared'
 import { useState, useEffect, useRef } from 'react'
 import { ICON } from '../../theme'
 import { AlertCircle } from 'lucide-react'
@@ -194,15 +194,10 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      <button
-        disabled={!activePath}
-        onClick={handleApply}
-        className="w-full py-1.5 rounded text-body font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-inverse hover:bg-inverse text-on-inverse"
-      >
-        {selectedCorners.length > 0
+      <GenerateBtn disabled={!activePath} generating={false} onClick={handleApply}
+        label={selectedCorners.length > 0
           ? `Apply to ${selectedCorners.length} Selected Corner${selectedCorners.length === 1 ? '' : 's'}`
-          : 'Apply to All Corners'}
-      </button>
+          : 'Apply to All Corners'} />
     </FormShell>
   )
 }

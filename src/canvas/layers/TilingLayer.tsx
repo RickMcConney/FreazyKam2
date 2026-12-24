@@ -4,7 +4,7 @@ import type { Viewport } from '../viewport'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { useToolpathStore, type AnyOperation } from '../../store/toolpathStore'
 import { useToolStore } from '../../store/toolStore'
-import { useUIStore } from '../../store/uiStore'
+import { partsMayMove, useUIStore } from '../../store/uiStore'
 import { useHoverCursor } from '../useHoverCursor'
 import { opCell, sameCell, STOCK_CELL } from '../../cam/sheets'
 import { maxCutRadiusMM } from '../../cam/geom'
@@ -35,6 +35,7 @@ export const TilingLayer = memo(function TilingLayer({ viewport }: { viewport: V
   const units = useWorkpieceStore((s) => s.units)
   const dark = useUIStore((s) => s.darkMode)
   const activeTile = useUIStore((s) => s.activeTile)
+  const canDrag = useUIStore(partsMayMove)
   const [drag, setDrag] = useState<{ i: number; u: number; clean: boolean } | null>(null)
   const spansRef = useRef<[number, number][]>([])
   // Where the dragged seam is now — read on release, so the commit never sees a stale render.
@@ -119,7 +120,7 @@ export const TilingLayer = memo(function TilingLayer({ viewport }: { viewport: V
         return (
           <Group key={`s${i}`}>
             <Line points={pts} stroke={lineColor} strokeWidth={dragging ? 2 : 1.5} dash={[8, 5]} listening={false} />
-            <Rect {...strip} fill="rgba(0,0,0,0)" draggable
+            <Rect {...strip} fill="rgba(0,0,0,0)" draggable={canDrag} listening={canDrag}
               dragBoundFunc={(pos) => (t.axis === 'y' ? { x: strip.x, y: pos.y } : { x: pos.x, y: strip.y })}
               onPointerEnter={() => setCursor(t.axis === 'y' ? 'ns-resize' : 'ew-resize')}
               onPointerLeave={() => { if (!drag) setCursor('') }}

@@ -523,17 +523,14 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
       // "the other four were taken away".
       const ops = useToolpathStore.getState().operations
       const op = ops.find((o) => o.id === d.ids[0])
-      if (op) {
-        const wasSelected = opSelected(op, usePathsStore.getState().selectedIds)
+      if (!op) return
+      if (pointerKindRef.current === 'touch' && !opSelected(op, usePathsStore.getState().selectedIds)) {
         const live = new Set(usePathsStore.getState().paths.map((p) => p.id))
         const ids = [...new Set(batchOf(op, ops).flatMap(pathIdsOf))].filter((id) => live.has(id))
-        if (ids.length > 0) usePathsStore.getState().setSelectedIds(ids)
-        if (pointerKindRef.current === 'touch' && !wasSelected && ids.length > 0) return
+        if (ids.length > 0) { usePathsStore.getState().setSelectedIds(ids); return }
       }
       // The form opens in this panel's place; its × comes back to the list.
-      const ui = useUIStore.getState()
-      ui.closeDrawPanels()
-      ui.setRequestEditOpId(d.ids[0])
+      openOperation(op)
     }
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)

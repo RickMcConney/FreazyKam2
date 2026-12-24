@@ -10,7 +10,7 @@ import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import type { PostProcessorProfile } from '../store/postProcessorStore'
 import { useSimStore } from '../store/simStore'
-import { useUIStore } from '../store/uiStore'
+import { showDrawing, useUIStore } from '../store/uiStore'
 import { useCanvasStore } from '../store/canvasStore'
 import { useTabStore, type Tab } from '../store/tabStore'
 import { PROJECT_VERSION } from './projectSave'
@@ -452,6 +452,8 @@ export function openProjectFile(): Promise<void> {
         }
         if (isSettingsData(data)) throw new ProjectFileError('this is a settings file (.fkset) — import it from Machine profile → Settings File')
         loadProject(data, file.name)
+        // Here, not in the load: opened by Claude, it leaves the Machine step on screen.
+        showDrawing()
       } catch (err) {
         console.error('Project load failed:', err)
         const why = err instanceof ProjectFileError ? err.message : 'it could not be read'

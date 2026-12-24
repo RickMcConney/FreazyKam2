@@ -38,7 +38,8 @@ export function useCanvasKeys({ setSpaceHeld, setAltDown, setShiftDown }: Gestur
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return
       // A sheet or a dialog covers the canvas: the keyboard is its. (Its Esc never gets here.)
       if (modalOpen()) return
-      if (e.code === 'Space' && !useSimStore.getState().gcode) { e.preventDefault(); setSpaceHeld(true) }
+      // In Simulate, Space is the player's once a program is loaded (shortcuts.ts, 'play').
+      if (e.code === 'Space' && (useUIStore.getState().step !== 'simulate' || !useSimStore.getState().gcode)) { e.preventDefault(); setSpaceHeld(true) }
       if (e.shiftKey) setShiftDown(true)
       if (e.key === 'Alt') {
         if (useUIStore.getState().activeTool === 'pen') e.preventDefault()
