@@ -9,7 +9,7 @@ import { AlertCircle, AlertTriangle, Loader2, Pencil, Play, RotateCcw, Square } 
 import { goSimulate } from '../../sim/startSimulation'
 import { OP_ICONS, PATH_TOOL_ICONS } from '../../icons/registry'
 import { opColor, PATH_COLOR } from '../../colors'
-import OpReadouts from '../../design/OpReadouts'
+import OpReadouts, { FeedsLine, FeedsSection } from '../../design/OpReadouts'
 import { openGroupMenuAtSelection, showToolGroup } from '../../design/toolMenus'
 import { pathVisual } from '../TimelinePanel'
 import { abortGeneration } from '../../workers/abortGeneration'
@@ -17,11 +17,11 @@ import { useUIStore, formMayClose } from '../../store/uiStore'
 import { PanelHeader, HeadTile } from '../../design/PanelHeader'
 import type { PassDirection, Tool } from '../../store/toolStore'
 import { ToolPicker } from './ToolPicker'
-import { SectionTitle, useOpenSection, ValueList, type SectionValue } from '../sections'
+import { SectionTitle, useOpenSection, ValueList, ValueSummary, type SectionValue } from '../sections'
 export type { SectionValue }
 import { useWorkpieceStore, fmtLen, lenValue, MM_PER_INCH } from '../../store/workpieceStore'
 import { useGenProgressStore } from '../../store/genProgressStore'
-import { useToolpathStore, batchOf } from '../../store/toolpathStore'
+import { useToolpathStore, batchOf, type AnyOperation } from '../../store/toolpathStore'
 import { effectiveStepDownMM } from '../../cam/feeds'
 import { depthFromPercent, stockLeftMM } from '../../cam/stockDepth'
 import { Segmented } from '../../ui'
@@ -155,8 +155,8 @@ export function FormShell({ title, onClose, children }: { title: string; onClose
   )
 }
 
-/** What the operation being edited will do (design/OpReadouts): its feeds and speeds and the
- *  estimate. In an operation's form above its path list, so the Generate button stays the
+/** What the operation being edited will do (design/OpReadouts): the
+ *  estimate — its feeds are in its tools' boxes. In an operation's form above its path list, so the Generate button stays the
  *  last thing in the form; nothing while a new one is set up. */
 export function OpSummary() {
   const editOpId = useUIStore((s) => s.editOpId)
@@ -594,6 +594,8 @@ export const PASS_DIRECTION_LABEL: Record<PassDirection, string> = { mixed: 'Mix
 export const capital = (v: string) => v.charAt(0).toUpperCase() + v.slice(1)
 /** The explanations inside an open section. */
 export const noteCls = 'text-label text-secondary'
+/** A step-down as a closed box's summary words it. */
+export const inSteps = (v: SectionValue): SectionValue => ({ ...v, short: `${v.value} steps` })
 export const onOff = (v: boolean) => (v ? 'On' : 'Off')
 
 /** A step-down as a section lists it: the auto value unless one was typed over it. */
@@ -611,6 +613,9 @@ export function stepDownValue({ valueMM, manual, autoMM, freshMM, units, onManua
   }
 }
 
+/** The form's head, which stays at the top over what scrolls (FormShell), and a little room. */
+const FORM_HEAD_PX = 64
+
 /**
  * A TOOL AND EVERYTHING THAT BELONGS TO IT, whose settings fold away without hiding what they
  * are. The tool's dropdown never folds: it is what people change most. Closed, the settings
@@ -620,39 +625,59 @@ export function stepDownValue({ valueMM, manual, autoMM, freshMM, units, onManua
  * has its entry in `values`, and a WARNING goes outside or in `picker`, never in `children`,
  * where a closed section would hide it. No `values`: just the tool, nothing to open (no
  * clearing tool picked). Open or closed is remembered per section.
+ *
+ * `oneOf`: the ids of the form's boxes, in order, of which ONE is open at a time (two tools' worth
+ * of fields is too long a form). Closed, such a box is a summary of a line or two instead of the
+ * list, which still names everything that is not its default.
  */
-export function ToolSection({ id, title, pickerId, picker, values, children }: {
+export function ToolSection({ id, title, pickerId, picker, values, oneOf, feedsOf, children }: {
   id: string
   title: string
   /** The dropdown's own id, which the title is the label of. */
   pickerId: string
   picker: React.ReactNode
   values: SectionValue[]
+  oneOf?: readonly string[]
+  /** The operation this tool cuts, once there is one, and the tool picked for it: its feeds and
+   *  speeds stand in the box, and in a line of the closed one. `roughing`, `follows`: see FeedsSection. */
+  feedsOf?: { op: AnyOperation; tool: Tool; roughing?: boolean; follows?: string }
   children?: React.ReactNode
 }) {
-  const [open, toggle] = useOpenSection(id)
+  const [open, flip] = useOpenSection(id, false, oneOf)
+  // Something to open: its settings, or only the feeds of the operation it cuts.
+  const opens = values.length > 0 || !!feedsOf
+  const box = useRef<HTMLDivElement>(null)
+  const toggle = () => {
+    flip()
+    // The box above folding up can carry this one off the top, under the form's head.
+    if (!open && oneOf) requestAnimationFrame(() => {
+      const el = box.current, scroller = el?.closest('.overflow-y-auto')
+      if (el && scroller && el.getBoundingClientRect().top < scroller.getBoundingClientRect().top + FORM_HEAD_PX) el.scrollIntoView({ block: 'start' })
+    })
+  }
   const bodyId = useId()
   const changed = values.flatMap((v) => (v.changed ? [{ label: v.label, ...v.changed }] : []))
   return (
-    <div className="border border-default rounded-md">
+    <div ref={box} className="border border-default rounded-md" style={{ scrollMarginTop: FORM_HEAD_PX }}>
       {/* The title line opens and closes the settings; with none to open it is only a title.
           The whole line is the target, not just its arrow. */}
-      {values.length > 0 ? (
+      {opens ? (
         <button type="button" onClick={toggle} aria-expanded={open} aria-controls={bodyId} aria-label={`${title} settings`}
           className="group w-full text-left px-2 pt-1.5 pb-1 rounded-t-md hover:bg-hover transition-colors">
           <SectionTitle title={title} open={open} />
         </button>
       ) : <div className="px-2 pt-1.5 pb-1"><SectionTitle title={title} /></div>}
       <label htmlFor={pickerId} className="sr-only">{title} tool</label>
-      <div className={`px-2 ${values.length > 0 && !open ? 'pb-1' : 'pb-2'}`}>{picker}</div>
+      <div className={`px-2 ${opens && !open ? 'pb-1' : 'pb-2'}`}>{picker}</div>
       {/* The closed list opens them too: a value is what one clicks to change it. */}
-      {values.length > 0 && !open && (
+      {opens && !open && (
         <button type="button" onClick={toggle} aria-label={`Edit ${title} settings`}
           className="w-full text-left px-2 pt-0.5 pb-1.5 rounded-b-md hover:bg-hover transition-colors">
-          <ValueList values={values} />
+          {oneOf ? <ValueSummary values={values} /> : <ValueList values={values} />}
+          {feedsOf && <FeedsLine {...feedsOf} />}
         </button>
       )}
-      {open && values.length > 0 && <div id={bodyId} className="px-2 pb-2 space-y-2.5">
+      {open && opens && <div id={bodyId} className="px-2 pb-2 space-y-2.5">
         {/* What has been changed, and the way back: one button each, so a default can be read
             without giving up the value (a tablet has no hover to read it from). */}
         {changed.length > 0 && (
@@ -670,6 +695,7 @@ export function ToolSection({ id, title, pickerId, picker, values, children }: {
           </div>
         )}
         {children}
+        {feedsOf && <FeedsSection {...feedsOf} />}
       </div>}
     </div>
   )

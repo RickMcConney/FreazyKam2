@@ -14,6 +14,9 @@ Newest first. The date at the bottom right of the app is the version you have.
 - An inlay's finishing tool can be added or taken away when editing it, and its wall cut comes and goes with it.
 - Ticking or unticking **Optimize Path** and generating again replaces the earlier profiles instead of cutting the parts twice.
 - Pocket: **Rows** cuts every straight row of a Raster or Auto fill the same way, **Climb** or **Conventional**. **Mixed**, the zigzag, is still the default.
+- Toolpath forms are shorter: with two tools, one box is open at a time and the other sums itself up, with anything not at its default in blue. Each tool's feeds and speeds are in its own box, both halves of an inlay included.
+- The feed and spindle sliders follow the mouse on large 3D jobs, and the time estimate and checks catch up sooner after a change.
+- 3D Profile: the roughing bit has a feed, plunge and spindle override of its own.
 - A new Drill starts at **Auto**, not at the last drilling's start height.
 - In Simulate, a click on a part selects it and nothing can be moved. The arrow keys only step through the program.
 - **Space** + drag pans in Design after a visit to Simulate too, and leaving Simulate pauses the playback.

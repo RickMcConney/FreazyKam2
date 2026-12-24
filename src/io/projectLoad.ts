@@ -155,6 +155,12 @@ export function parseProject(data: unknown): ParsedProject {
   // adaptive (2026-10, plus the interim 'adaptiveFC' id of its replacement); rewrite the
   // stored id so the operation form shows a valid selection instead of an empty one.
   const operations = known.map((op) => {
+    // Before v6 one feed override covered both bits of a 3D Profile: it goes on cutting as it did.
+    if (op.type === 'profile3d' && version < 6 && op.roughingToolId && !op.roughingFeeds) {
+      const { feedPercent, spindlePercent, plungePercent } = op
+      return feedPercent === undefined && spindlePercent === undefined && plungePercent === undefined ? op
+        : { ...op, roughingFeeds: { feedPercent, spindlePercent, plungePercent } }
+    }
     if (op.type !== 'pocket') return op
     const s = op.strategy as string
     const now = currentPocketStrategy(s)

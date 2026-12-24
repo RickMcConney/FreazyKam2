@@ -4,10 +4,12 @@ Field names are as they appear in each form.
 
 A new operation's form opens on the left, in place of the tool list; one you open from the
 **Program** or an object's tag opens on the right. Every form has the same layout: what to cut,
-then the depth, then a box for each tool, then the feeds and speeds, the chip load and an
-estimate of the time. A box
-lists the tool's settings and their values, with any you have changed in blue. Click the list,
-or the box's title line, to edit them; buttons at the top then show each changed setting's default and reset it.
+then the depth, then a box for each tool, then an estimate of the time.
+
+A closed box sums the tool's settings up, with any you have changed in blue, and says what feed
+and speed it runs at. Click it, or its title line, to edit them; buttons at the top then show each
+changed setting's default and reset it. The feeds and speeds and the chip load are at the end of the
+box. Where a form has two tools, opening one box closes the other.
 
 ## Common fields
 
@@ -17,7 +19,7 @@ or the box's title line, to edit them; buttons at the top then show each changed
 | **Start** | Where in Z the cut begins: **Auto (from earlier cuts)**, **Stock top**, **Floor of** *operation*, **Custom…** |
 | **Depth** | How far below the **start** to cut. Type a length, or a percentage such as `50%` (or click **%**) of the stock under the **start**: 100% goes just through, from the top or from a pocket's floor, and it follows when you change the thickness |
 | **Step Down** | Depth per pass. Auto-set from tool, material and rigidity when Auto Feeds is on |
-| **Feed**, **Plunge** and **Spindle** | Under **Feeds & speeds**, once the toolpath exists: run this toolpath slower or faster than its tool normally would. Type a value, or drag a slider in %. **Feed** changes the plunge too, until you type a plunge of its own; the arrow beside its slider puts it back. The machine's limits still hold. Applies at once, without Regenerate |
+| **Feed**, **Plunge** and **Spindle** | Under **Feeds & speeds** in the tool's box, once the toolpath exists: run this toolpath slower or faster than its tool normally would. Type a value, or drag a slider in %. **Feed** changes the plunge too, until you type a plunge of its own; the arrow beside its slider puts it back. The machine's limits still hold. Applies at once, without Regenerate. With two tools, each has its own |
 | **Direction** | **climb** or **conventional** |
 | **Stock Allowance** | Material left on the wall. Negative cuts past the line |
 | **Ramp In** | Enters on a slope (2× tool diameter, 50 % feed) instead of plunging |

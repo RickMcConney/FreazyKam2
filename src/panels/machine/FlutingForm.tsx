@@ -113,7 +113,7 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
         label="Smooth" hint="curve through the points, never past them" />
       <CheckRow id="flute-reverse" checked={form.reverse} onChange={(v) => up('reverse', v)}
         label="Reverse" hint="profile starts at the path's end" />
-      <ToolSection id="flute-tool" title="Tool" pickerId="flute-tool-pick"
+      <ToolSection id="flute-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="flute-tool-pick"
         picker={<ToolPicker id="flute-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
         values={!selectedTool ? [] : [
           stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),

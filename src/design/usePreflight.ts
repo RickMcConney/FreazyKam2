@@ -7,6 +7,7 @@ import { useToolpathStore } from '../store/toolpathStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
+import { afterSettled } from '../util/settled'
 import { buildExportPreflight, type ExportPreflight } from '../cam/exportPreflight'
 
 export type PreflightState =
@@ -40,7 +41,7 @@ export function usePreflight(): PreflightState {
     setResult((r) => (r.state === 'checking' ? r : { state: 'checking' }))
     if (busy) return
     let cancelIdle: (() => void) | null = null
-    const t = setTimeout(() => {
+    const cancel = afterSettled(DELAY_MS, () => {
       cancelIdle = idle(() => {
         try {
           const report = buildExportPreflight()
@@ -49,8 +50,8 @@ export function usePreflight(): PreflightState {
           setResult({ state: 'empty' })
         }
       })
-    }, DELAY_MS)
-    return () => { clearTimeout(t); cancelIdle?.() }
+    })
+    return () => { cancel(); cancelIdle?.() }
   }, [operations, workpiece, tools, profiles, activeId, busy])
 
   return result

@@ -52,6 +52,8 @@ describe('the simulator rebuilds when the program it plays would come out differ
     for (const over of [{ feedPercent: 80 }, { plungePercent: 80 }, { spindlePercent: 80 }]) {
       expect(same(before, programKey([{ ...op, ...over }]))).toBe(false)
     }
+    const p3d = { ...op, type: 'profile3d', roughingToolId: 'em' } as unknown as typeof op
+    expect(same(programKey([p3d]), programKey([{ ...p3d, roughingFeeds: { feedPercent: 80 } } as typeof op]))).toBe(false)
   })
 
   it('rebuilds when the tool an operation uses is edited — its feed and rpm are in the program', () => {

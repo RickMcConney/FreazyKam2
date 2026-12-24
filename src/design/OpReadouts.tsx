@@ -5,10 +5,12 @@
 // figure itself: one on the feed (the plunge goes with it), one on the spindle, and one on the
 // plunge alone once a plunge has been typed. The step down is not repeated: the form's own field is where it is
 // read and typed, and a second copy here showed the stored value, not the one being cut.
+// A tool's feeds stand IN its box in the form (ToolSection `feedsOf`): one after the other at
+// the foot, two tools' worth said nothing about which was which. The estimate is the foot's.
 import { thousands } from '../thousands'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { batchOf, isSecondHalf, pocketPartner, useToolpathStore, vcarvePartner, type AnyOperation, type MotionSegment } from '../store/toolpathStore'
+import { batchOf, isSecondHalf, useToolpathStore, type AnyOperation, type MotionSegment } from '../store/toolpathStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { NumericInput } from '../components/NumericInput'
 import { useWorkpieceStore, feedValue, feedUnit, feedToMM, feedStep, lenValue } from '../store/workpieceStore'
@@ -20,8 +22,8 @@ import { fmtMinSec } from './format'
 import { cx } from '../ui'
 import { materialInfo, useMaterialLibrary } from '../store/materialStore'
 
-const Section = ({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) => (
-  <section className="px-4 py-3.5 border-t border-subtle flex flex-col gap-2.5">
+const Section = ({ title, aside, boxed, children }: { title: string; aside?: React.ReactNode; boxed?: boolean; children: React.ReactNode }) => (
+  <section className={cx('border-t border-subtle flex flex-col gap-2.5', boxed ? '-mx-2 px-2 pt-2.5' : 'px-4 py-3.5')}>
     <div className="flex items-center gap-1.5">
       <h3 className="text-section uppercase text-tertiary">{title}</h3>
       <span className="flex-1" />{aside}
@@ -56,13 +58,18 @@ function RateField({ label, value, unit, step, integer, title, onValue, onPercen
 // The gauge's four bands, as the design draws them: a scale of its own, not status colours.
 const GAUGE = { rubbing: '#7F1D1D', light: '#C2410C', sweet: '#16A34A', heavy: '#1D4ED8' }
 
+/** The gauge's word for a chip, and its band. */
+function chipVerdict(chipMM: number, aimMM: number): [string, string] {
+  return chipMM < aimMM * CHIP_RUBBING_RATIO ? ['rubbing', GAUGE.rubbing] : chipMM < aimMM * 0.9 ? ['light', GAUGE.light]
+    : chipMM <= aimMM * CHIP_HEAVY_RATIO ? ['sweet spot', GAUGE.sweet] : ['heavy', GAUGE.heavy]
+}
+
 /** Where the chip sits between rubbing and overloading the bit: four bands and a marker. */
 function ChipGauge({ chipMM, aimMM, minMM, ratedMM, units }: { chipMM: number; aimMM: number; minMM: number; ratedMM?: number; units: 'mm' | 'in' }) {
   const lo = aimMM * CHIP_RUBBING_RATIO, hi = aimMM * CHIP_HEAVY_RATIO
   const top = Math.max(hi * 1.35, chipMM * 1.1)
   const at = (v: number) => `${Math.max(0, Math.min(100, (v / top) * 100))}%`
-  const verdict = chipMM < lo ? ['rubbing', GAUGE.rubbing] : chipMM < aimMM * 0.9 ? ['light', GAUGE.light]
-    : chipMM <= hi ? ['sweet spot', GAUGE.sweet] : ['heavy', GAUGE.heavy]
+  const verdict = chipVerdict(chipMM, aimMM)
   const fmt = (mm: number) => units === 'in' ? (mm / 25.4).toFixed(4) : mm.toFixed(3)
   return (
     <div className="flex flex-col gap-2 p-2.5 rounded-lg bg-raised">
@@ -142,40 +149,23 @@ function OverrideSlider({ label, pct, range, onDraft, onCommit, onReset, resetTi
 
 type Draft = { feedPercent?: number; spindlePercent?: number; plungePercent?: number }
 
-/** One tool's feeds, with this operation's override of them. A two-tool operation has two. */
-function FeedsSection({ op, tool, named }: { op: AnyOperation; tool: Tool; named: boolean }) {
-  const wp = useWorkpieceStore()
-  const [draft, setDraft] = useState<Draft>({})
-  useEffect(() => setDraft({}), [op.id])
-  const u = wp.units, ft = wp.feedTime
-  const fu = feedUnit(u, ft)
-  const feedPercent = draft.feedPercent ?? op.feedPercent ?? 100
-  const spindlePercent = draft.spindlePercent ?? op.spindlePercent ?? 100
-  // Absent: the plunge goes with the feed.
-  const plungePercent = draft.plungePercent ?? op.plungePercent
+/** The operations an override set on `op` is written to: those its Generate made that cut the
+ *  same half with the same tool. By half too: both halves of a pocket or an inlay may be cut
+ *  with one bit, and slowing the finish must not slow the clearing. */
+export function overrideReaches(op: AnyOperation, operations: AnyOperation[]): AnyOperation[] {
+  const half = (o: AnyOperation) => (o.type === 'inlay' ? o.phase : isSecondHalf(o))
+  return batchOf(op, operations).filter((o) => o.toolId === op.toolId && half(o) === half(op))
+}
+
+/** What a tool runs at under an override, the chip that makes, and where a limit cuts it short. */
+function feedsOf(tool: Tool, over: Draft, wp: ReturnType<typeof useWorkpieceStore.getState>) {
+  const { feedPercent = 100, spindlePercent = 100, plungePercent } = over
   const plain = feedsForTool(tool)
   const feeds = feedsForTool(tool, { feedPercent, spindlePercent, plungePercent })
-  const isDrill = op.type === 'drill'
   const chip = feeds.rpm > 0 && tool.fluteCount > 0 ? feeds.xyFeedMmMin / (feeds.rpm * tool.fluteCount) : 0
   const ceiling = toolChipCeilingMM(tool)
   const aim = aimChipLoad(tool.type, tool.diameterMM, wp.material, wp.machineRigidity, ceiling)
-  const minChip = minChipLoad(tool.type, tool.diameterMM, wp.material, ceiling)
   const overridden = feedPercent !== 100 || spindlePercent !== 100 || plungePercent !== undefined
-
-  // Written to every operation this Generate made that cuts with this half's tool, as the
-  // form's own settings are. 100 is stored as nothing: no override.
-  // (A plunge kept at 100 while the feed is overridden is not the same as going with it.)
-  const commit = (key: keyof Draft, pct: number | undefined) => {
-    setDraft((d) => ({ ...d, [key]: undefined }))
-    const value = pct === 100 && (key !== 'plungePercent' || feedPercent === 100) ? undefined : pct
-    const { operations, updateOperations } = useToolpathStore.getState()
-    const live = operations.find((o) => o.id === op.id)
-    if (!live) return
-    const same = batchOf(live, operations).filter((o) => o.toolId === live.toolId && isSecondHalf(o) === isSecondHalf(live))
-    if (same.every((o) => o[key] === value)) return
-    updateOperations(same.map((o) => ({ id: o.id, updates: { [key]: value } as Partial<AnyOperation> })))
-  }
-
   // Where the machine stops the factor short, say so: the slider alone would claim it. The
   // spindle's slider ends at its limits, so that one shows only for a speed typed past them, or
   // when they (or the speed 100 % stands for) have changed since the override was set.
@@ -186,6 +176,65 @@ function FeedsSection({ op, tool, named }: { op: AnyOperation; tool: Tool; named
   }
   if (plain.xyFeedMmMin * feedPercent / 100 - feeds.xyFeedMmMin > 1) limits.push("Feed held at the machine's max feed rate.")
   if (plain.plungeMmMin * (plungePercent ?? feedPercent) / 100 - feeds.plungeMmMin > 1) limits.push("Plunge held at the machine's Z max rate.")
+  return { plain, feeds, chip, ceiling, aim, overridden, limits }
+}
+
+/** A closed tool box's line of them: the feed and the speed, blue when overridden, and a word
+ *  when the chip rubs or overloads the bit or a limit holds them, which closing must not hide. */
+export function FeedsLine({ op, tool, roughing }: { op: AnyOperation; tool: Tool; roughing?: boolean }) {
+  useMaterialLibrary()
+  usePostProcessorStore((s) => s.activeId)
+  const wp = useWorkpieceStore()
+  const { feeds, chip, aim, overridden, limits } = feedsOf(tool, overrideIn(op, roughing), wp)
+  const word = chip > 0 && op.type !== 'drill' ? chipVerdict(chip, aim)[0] : ''
+  const warn = [word === 'rubbing' || word === 'heavy' ? `${word} chip` : '', limits.length ? 'held by the machine' : ''].filter(Boolean).join(', ')
+  return (
+    <span className="block text-body leading-snug text-secondary" title={limits.join(' ') || undefined}>
+      <span className={overridden ? 'text-tint-select-fg' : ''}>
+        {feedValue(feeds.xyFeedMmMin, wp.units, wp.feedTime)} {feedUnit(wp.units, wp.feedTime)} · {thousands(feeds.rpm)} rpm
+      </span>
+      {warn && <span className="text-warn"> · {warn}</span>}
+    </span>
+  )
+}
+
+/** The override the box edits: a 3D Profile's roughing bit has one of its own. */
+const overrideIn = (op: AnyOperation, roughing?: boolean): Draft => (roughing && op.type === 'profile3d' ? op.roughingFeeds ?? {} : op)
+
+/** One tool's feeds, with this operation's override of them, inside that tool's box.
+ *  `roughing`: a 3D Profile's roughing bit. `follows`: the box the override is set in, when the
+ *  SAME bit does both passes: one override covers both, so here it is only shown. */
+export function FeedsSection({ op, tool, roughing, follows }: { op: AnyOperation; tool: Tool; roughing?: boolean; follows?: string }) {
+  useMaterialLibrary()   // the aim follows the material's numbers
+  usePostProcessorStore((s) => s.activeId)   // feeds follow the machine's limits
+  const wp = useWorkpieceStore()
+  const [draft, setDraft] = useState<Draft>({})
+  useEffect(() => setDraft({}), [op.id])
+  const u = wp.units, ft = wp.feedTime
+  const fu = feedUnit(u, ft)
+  const set = overrideIn(op, roughing)
+  const feedPercent = draft.feedPercent ?? set.feedPercent ?? 100
+  const spindlePercent = draft.spindlePercent ?? set.spindlePercent ?? 100
+  // Absent: the plunge goes with the feed.
+  const plungePercent = draft.plungePercent ?? set.plungePercent
+  const { plain, feeds, chip, ceiling, aim, overridden, limits } = feedsOf(tool, { feedPercent, spindlePercent, plungePercent }, wp)
+  const isDrill = op.type === 'drill'
+  const minChip = minChipLoad(tool.type, tool.diameterMM, wp.material, ceiling)
+
+  // Written to every operation this Generate made that cuts with this half's tool, as the
+  // form's own settings are. 100 is stored as nothing: no override.
+  // (A plunge kept at 100 while the feed is overridden is not the same as going with it.)
+  const commit = (key: keyof Draft, pct: number | undefined) => {
+    setDraft((d) => ({ ...d, [key]: undefined }))
+    const value = pct === 100 && (key !== 'plungePercent' || feedPercent === 100) ? undefined : pct
+    const { operations, updateOperations } = useToolpathStore.getState()
+    const live = operations.find((o) => o.id === op.id)
+    if (!live) return
+    const same = overrideReaches(live, operations)
+    if (same.every((o) => overrideIn(o, roughing)[key] === value)) return
+    updateOperations(same.map((o) => ({ id: o.id, updates: (roughing
+      ? { roughingFeeds: { ...overrideIn(o, true), [key]: value } } : { [key]: value }) as Partial<AnyOperation> })))
+  }
 
   // How far off the plain figure a typed one may be and still be the number that is on screen.
   const shownMM = (mm: number) => Math.abs(feedToMM(Number(feedValue(mm, u, ft)), u, ft) - mm) + 1e-6
@@ -196,9 +245,26 @@ function FeedsSection({ op, tool, named }: { op: AnyOperation; tool: Tool; named
       {overridden ? 'Overridden' : wp.autoFeedEnabled ? `Auto · ${materialInfo(wp.material).label}` : 'From the tool'}
     </span>
   )
+  const gauge = !isDrill && chip > 0 && <ChipGauge chipMM={chip} aimMM={aim} minMM={minChip} ratedMM={ceiling} units={u} />
+  if (follows) return (
+    <Section title="Feeds & speeds" aside={badge} boxed>
+      <div className="flex gap-2">
+        {([['Feed', fu, feedValue(feeds.xyFeedMmMin, u, ft)], ['Plunge', fu, feedValue(feeds.plungeMmMin, u, ft)], ['Spindle', 'rpm', thousands(feeds.rpm)]]).map(([label, unit, v]) => (
+          <div key={label} className="flex-1 min-w-0 flex flex-col gap-0.5">
+            <span className="text-[11px] text-secondary whitespace-nowrap">{label} <span className="text-[10px] text-tertiary">{unit}</span></span>
+            <span className="font-mono text-[12px] text-primary tabular">{v}</span>
+          </div>
+        ))}
+      </div>
+      {limits.map((l) => <p key={l} className="text-[11px] text-warn">{l}</p>)}
+      {gauge}
+      <p className="text-[11px] text-tertiary">
+        The same bit cuts both passes, at one feed and speed. Change them under {follows}.
+      </p>
+    </Section>
+  )
   return (
-    <Section title="Feeds & speeds" aside={badge}>
-      {named && <p className="text-[11px] text-secondary truncate">{tool.name}</p>}
+    <Section title="Feeds & speeds" aside={badge} boxed>
       <div className="flex gap-2">
         <RateField label="Feed" unit={fu} value={Number(feedValue(feeds.xyFeedMmMin, u, ft))} step={feedStep(50, u, ft)}
           title={`Type a feed for this toolpath. The plunge goes with it. Without an override: ${feedValue(plain.xyFeedMmMin, u, ft)} ${fu}`}
@@ -225,7 +291,7 @@ function FeedsSection({ op, tool, named }: { op: AnyOperation; tool: Tool; named
           onDraft={(v) => setDraft((d) => ({ ...d, spindlePercent: v }))} onCommit={(v) => commit('spindlePercent', v)} />
       </div>
       {limits.map((l) => <p key={l} className="text-[11px] text-warn">{l}</p>)}
-      {!isDrill && chip > 0 && <ChipGauge chipMM={chip} aimMM={aim} minMM={minChip} ratedMM={ceiling} units={u} />}
+      {gauge}
       <p className="text-[11px] text-tertiary">
         These change this toolpath only. 100 % is worked out from the{' '}
         <button type="button" className="underline hover:text-primary" onClick={() => useUIStore.getState().openLibrary('tools')}>tool</button>, the stock and the{' '}
@@ -235,41 +301,32 @@ function FeedsSection({ op, tool, named }: { op: AnyOperation; tool: Tool; named
   )
 }
 
+/** The foot of the form: how long and how deep the cut is. */
 export default function OpReadouts({ opId }: { opId: string }) {
-  useMaterialLibrary()   // the aim follows the material's numbers
   const op = useToolpathStore((s) => s.operations.find((o) => o.id === opId)) as AnyOperation | undefined
   const operations = useToolpathStore((s) => s.operations)
   const tools = useToolStore((s) => s.tools)
   const tool = tools.find((t) => t.id === op?.toolId)
   const wp = useWorkpieceStore()
-  usePostProcessorStore((s) => s.activeId)   // feeds follow the machine's limits
   const times = useOpRunTimes(operations, tools)
   const geo = useMemo(() => measure(op?.segments ?? []), [op?.segments])
   if (!op || !tool) return null
 
   const u = wp.units
-  // The other half of a two-tool cut has no form of its own (formOpOf), so its feeds are here
-  // too — a pocket's finishing pass is the one most often slowed down.
-  const partner = op.type === 'pocket' ? pocketPartner(op, operations) : op.type === 'vcarve' ? vcarvePartner(op, operations) : undefined
-  const partnerTool = partner && tools.find((t) => t.id === partner.toolId)
   const time = times.total.get(op.id)
 
   return (
-    <>
-      <FeedsSection op={op} tool={tool} named={!!partnerTool} />
-      {partner && partnerTool && <FeedsSection op={partner} tool={partnerTool} named />}
-      <Section title="Estimate">
-        {[
-          ['Cut time', time !== undefined ? fmtMinSec(time) : '—'],
-          ['Path length', geo.lengthMM >= 1000 ? `${(geo.lengthMM / 1000).toFixed(2)} m` : `${lenValue(geo.lengthMM, u, 0)} ${u}`],
-          ['Deepest cut', `${lenValue(geo.deepestMM, u)} ${u}`],
-        ].map(([k, v]) => (
-          <div key={k} className="flex items-center">
-            <span className="text-label text-secondary">{k}</span><span className="flex-1" />
-            <span className="font-mono text-[12px] text-primary tabular">{v}</span>
-          </div>
-        ))}
-      </Section>
-    </>
+    <Section title="Estimate">
+      {[
+        ['Cut time', time !== undefined ? fmtMinSec(time) : '—'],
+        ['Path length', geo.lengthMM >= 1000 ? `${(geo.lengthMM / 1000).toFixed(2)} m` : `${lenValue(geo.lengthMM, u, 0)} ${u}`],
+        ['Deepest cut', `${lenValue(geo.deepestMM, u)} ${u}`],
+      ].map(([k, v]) => (
+        <div key={k} className="flex items-center">
+          <span className="text-label text-secondary">{k}</span><span className="flex-1" />
+          <span className="font-mono text-[12px] text-primary tabular">{v}</span>
+        </div>
+      ))}
+    </Section>
   )
 }

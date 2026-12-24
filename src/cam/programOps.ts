@@ -90,3 +90,12 @@ export function isThroughCut(op: AnyOperation, thicknessMM: number): boolean {
   if ('side' in op && op.side === 'inside') return false
   return reachesThrough(op, thicknessMM)
 }
+
+/** The feed override `op` runs `toolId` at. A 3D Profile's roughing bit has its own; with ONE bit
+ *  for both passes there is no change between them, and the operation's covers both. Everything that
+ *  asks what a tool runs at in an operation goes through this. */
+export const overrideFor = (op: AnyOperation, toolId: string): Pick<AnyOperation, 'feedPercent' | 'spindlePercent' | 'plungePercent'> => {
+  const { feedPercent, spindlePercent, plungePercent } =
+    op.type === 'profile3d' && toolId === op.roughingToolId && toolId !== op.toolId ? op.roughingFeeds ?? {} : op
+  return { feedPercent, spindlePercent, plungePercent }
+}

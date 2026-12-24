@@ -1,6 +1,6 @@
 // ─── 3D Profile form ──────────────────────────────────────────────────────────
 import type { SingleGenerate } from './batchGenerate'
-import { FormShell, StepDownField, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, StockDepthInput, FormError, useSingleGenerate, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, CheckRow, ToolSection, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField, OpSummary } from './shared'
+import { FormShell, StepDownField, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, StockDepthInput, FormError, useSingleGenerate, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, CheckRow, ToolSection, inSteps, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField, OpSummary } from './shared'
 import { ToolPicker } from './ToolPicker'
 import InfoPopover from '../../components/InfoPopover'
 import { useState, useEffect, useMemo } from 'react'
@@ -45,6 +45,9 @@ const ONE_HAND_NOTE = 'Every pass is cut the same way, lifting and rapiding back
 const SKIP_TOP_HELP = `Surface at the stock top is never cut. Tick this to also skip a face that a mesh puts a hair below it: anything within the tolerance counts as done.`
 
 const RAMP_HELP = `Enters each cut on a slope along the cut, at 50% feed. Off, the tool plunges straight down — fine for a thin taper, hard on a wide end mill or ball nose, which hardly cuts at its tip.`
+
+/** The two boxes, one open at a time (ToolSection `oneOf`). */
+const TOOL_BOXES = ['p3d-finishing', 'p3d-roughing'] as const
 
 export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp?: Profile3dOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
@@ -316,7 +319,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
 
       {/* ── A box per tool: the carving tool first, since the operation cannot run without it;
           roughing is optional and says it cuts first ─────────────────────────────── */}
-      <ToolSection id="p3d-finishing" title="Carving" pickerId="p3d-f7"
+      <ToolSection id="p3d-finishing" oneOf={TOOL_BOXES} feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Carving" pickerId="p3d-f7"
         picker={<>
           <ToolPicker id="p3d-f7"
             tools={finishTools}
@@ -331,8 +334,8 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
           )}
         </>}
         values={!selectedTool ? [] : [
-          { label: 'Strategy', value: strategy === 'raster' ? 'Raster' : 'Waterline', changed: !isDepthMap && toDefault('finishStrategy', () => 'Raster') },
-          { label: 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
+          { label: 'Strategy', value: strategy === 'raster' ? 'Raster' : 'Waterline', short: strategy === 'raster' ? 'Raster' : 'Waterline', changed: !isDepthMap && toDefault('finishStrategy', () => 'Raster') },
+          { label: 'Stepover', value: `${form.stepoverPercent}%`, short: `${form.stepoverPercent}% stepover`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
           ...(strategy === 'raster' ? [{ label: 'Angle', value: `${form.rasterAngleDeg}°`, changed: toDefault('rasterAngleDeg', (v) => `${v}°`) }] : []),
           directionValue('finishDirection'),
           { label: 'Ramp In', value: form.rampIn ? 'On' : 'Off', changed: toDefault('rampIn', (v) => v ? 'On' : 'Off') },
@@ -389,16 +392,16 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
           <InfoPopover text={RAMP_HELP} />
         </div>
       </ToolSection>
-      <ToolSection id="p3d-roughing" title={hasRoughing ? 'Roughing — cuts first' : 'Roughing'} pickerId="p3d-roughing-tool-optional"
+      <ToolSection id="p3d-roughing" oneOf={TOOL_BOXES} feedsOf={editOp && roughingTool && { op: editOp, tool: roughingTool, ...(roughingTool === selectedTool ? { follows: 'Carving' } : { roughing: true }) }} title={hasRoughing ? 'Roughing — cuts first' : 'Roughing'} pickerId="p3d-roughing-tool-optional"
         picker={<ToolPicker id="p3d-roughing-tool-optional"
           tools={roughTools}
           value={form.roughingToolId}
           onChange={(id) => { up('roughingToolId', id); up('stepDownManual', false) }}
           none={{ value: '', label: 'None — single pass' }} />}
         values={!hasRoughing ? [] : [
-          { label: 'Stepover', value: `${form.roughingStepoverPercent}%`, changed: toDefault('roughingStepoverPercent', (v) => `${v}%`) },
-          stepDownValue({ valueMM: form.roughingStepDownMM, manual: form.stepDownManual, autoMM: autoRoughStepMM, freshMM: fresh.roughingStepDownMM, units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('roughingStepDownMM', v) }),
-          { label: 'Allowance', value: fmtLen(form.roughingStockAllowanceMM, units, 2), changed: toDefault('roughingStockAllowanceMM', (v) => fmtLen(v, units, 2)) },
+          { label: 'Stepover', value: `${form.roughingStepoverPercent}%`, short: `${form.roughingStepoverPercent}% stepover`, changed: toDefault('roughingStepoverPercent', (v) => `${v}%`) },
+          inSteps(stepDownValue({ valueMM: form.roughingStepDownMM, manual: form.stepDownManual, autoMM: autoRoughStepMM, freshMM: fresh.roughingStepDownMM, units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('roughingStepDownMM', v) })),
+          { label: 'Allowance', value: fmtLen(form.roughingStockAllowanceMM, units, 2), short: `Allowance ${fmtLen(form.roughingStockAllowanceMM, units, 2)}`, changed: toDefault('roughingStockAllowanceMM', (v) => fmtLen(v, units, 2)) },
           { label: 'Angle', value: `${form.roughingRasterAngleDeg === '' ? form.rasterAngleDeg + 90 : form.roughingRasterAngleDeg}°`, changed: toDefault('roughingRasterAngleDeg', () => `Auto (${form.rasterAngleDeg + 90}°)`) },
           directionValue('roughingDirection'),
           { label: 'Ramp In', value: form.roughingRampIn ? 'On' : 'Off', changed: toDefault('roughingRampIn', (v) => v ? 'On' : 'Off') },

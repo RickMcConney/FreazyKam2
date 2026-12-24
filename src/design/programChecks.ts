@@ -55,6 +55,12 @@ export function opSummary(op: AnyOperation, ctx: ProgramCtx): string {
   if (op.feedPercent !== undefined) parts.push(`feed ${fmtPercent(op.feedPercent)}`)
   if (op.plungePercent !== undefined) parts.push(`plunge ${fmtPercent(op.plungePercent)}`)
   if (op.spindlePercent !== undefined) parts.push(`spindle ${fmtPercent(op.spindlePercent)}`)
+  if (op.type === 'profile3d' && op.roughingToolId && op.roughingToolId !== op.toolId) {
+    const r = op.roughingFeeds
+    if (r?.feedPercent !== undefined) parts.push(`roughing feed ${fmtPercent(r.feedPercent)}`)
+    if (r?.plungePercent !== undefined) parts.push(`roughing plunge ${fmtPercent(r.plungePercent)}`)
+    if (r?.spindlePercent !== undefined) parts.push(`roughing spindle ${fmtPercent(r.spindlePercent)}`)
+  }
   return parts.join(' · ')
 }
 

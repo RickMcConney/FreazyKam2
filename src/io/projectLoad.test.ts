@@ -79,6 +79,16 @@ describe('parseProject — reads what it can', () => {
     expect(p.operations.map((o) => o.id)).toEqual(['o1'])
   })
 
+  it('gives a 3D Profile\'s roughing bit the override that covered both before it had its own', () => {
+    const p3d = (over: object) => ({ id: 'o1', type: 'profile3d', toolId: 't1', roughingToolId: 't2', pathId: 'p1', ...over })
+    const read = (version: number, over: object) => (parseProject({ ...good(), version, operations: [p3d(over)] }).operations[0] as { roughingFeeds?: object }).roughingFeeds
+    expect(read(5, { feedPercent: 70, spindlePercent: 90 })).toEqual({ feedPercent: 70, spindlePercent: 90 })
+    expect(read(5, {})).toBeUndefined()
+    expect(read(5, { feedPercent: 70, roughingToolId: undefined })).toBeUndefined()
+    // Saved since: no roughing override means none.
+    expect(read(6, { feedPercent: 70 })).toBeUndefined()
+  })
+
   it('still rewrites the dropped spiral pocket strategy to morph', () => {
     const data = { ...good(), operations: [{ ...good().operations[0], strategy: 'spiralOffset' }] }
     expect((parseProject(data).operations[0] as { strategy: string }).strategy).toBe('morph')

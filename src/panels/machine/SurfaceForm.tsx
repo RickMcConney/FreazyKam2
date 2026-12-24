@@ -84,7 +84,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
         Covers stock: {fmtLen(widthMM, units)} × {fmtLen(heightMM, units)}
       </div>
       <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))} maxDepthMM={selectedTool?.maxDepthMM} />
-      <ToolSection id="surface-tool" title="Tool" pickerId="surface-tool-pick"
+      <ToolSection id="surface-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="surface-tool-pick"
         picker={<ToolPicker id="surface-tool-pick" tools={endMills} value={form.toolId} onChange={handleToolChange} />}
         values={!selectedTool ? [] : [
           { label: 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },

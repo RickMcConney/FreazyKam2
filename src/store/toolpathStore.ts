@@ -420,6 +420,9 @@ export interface Profile3dOperation extends BaseOperation {
   rampIn?: boolean
   /** The roughing does. Unset: as `rampIn`, which set both passes before this existed. */
   roughingRampIn?: boolean
+  /** The roughing bit's own feed override; `feedPercent` and its fellows are the finishing bit's
+   *  (cam/programOps `overrideFor`). Unset: none. */
+  roughingFeeds?: { feedPercent?: number; spindlePercent?: number; plungePercent?: number }
 }
 
 export interface TrochoidalOperation extends BaseOperation {

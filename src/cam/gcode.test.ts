@@ -1177,6 +1177,45 @@ describe('modal output — a move writes only the words the controller does not 
 describe('generateGcode — an operation\'s feed override', () => {
   const segs = () => [rapid(0, 0, 5), cut(0, 0, -1), cut(10, 0, -1), rapid(10, 0, 5)]
 
+  // Plunge and cut of the roughing bit (300 / 1000), then of the finishing one (200 / 600).
+  const feedsIn = (g: string) => g.split('\n').filter((l) => /^G1 /.test(l)).flatMap((l) => l.match(/F(\d+)/)?.[1] ?? [])
+  const speedsIn = (g: string) => g.split('\n').flatMap((l) => l.match(/^M3 S(\d+)/)?.[1] ?? [])
+  const BOTH = { feedPercent: 50, spindlePercent: 75, roughingFeeds: { feedPercent: 80, plungePercent: 40, spindlePercent: 90 } } as Partial<AnyOperation>
+
+  it('runs a 3D Profile\'s roughing bit at its own, and the finishing bit at the operation\'s', () => {
+    useWorkpieceStore.setState({ minSpindleRpm: 8000, maxSpindleRpm: 24000 })
+    const g = generateGcode([make3d(BOTH)], SPLIT_TOOLS, 'p', POST)
+    expect(feedsIn(g)).toEqual(['120', '800', '100', '300'])
+    expect(speedsIn(g)).toEqual(['16200', '18000'])
+    // Slowing the finish leaves the roughing alone, and the other way round.
+    expect(feedsIn(generateGcode([make3d({ feedPercent: 50 })], SPLIT_TOOLS, 'p', POST))).toEqual(['300', '1000', '100', '300'])
+    expect(feedsIn(generateGcode([make3d({ roughingFeeds: { feedPercent: 50 } } as Partial<AnyOperation>)], SPLIT_TOOLS, 'p', POST))).toEqual(['150', '500', '200', '600'])
+  })
+
+  it('writes each bit\'s own in one file per tool, and names its speed', () => {
+    useWorkpieceStore.setState({ minSpindleRpm: 8000, maxSpindleRpm: 24000 })
+    const files = split([make3d(BOTH)])
+    expect(files.map((f) => feedsIn(f.gcode))).toEqual([['120', '800'], ['100', '300']])
+    expect(files.map((f) => f.rpm)).toEqual([16200, 18000])
+  })
+
+  it('fits the arcs of the toolpath it is given, not of the one before it', () => {
+    const ring = (r: number) => [rapid(r, 0, 5), ...Array.from({ length: 73 }, (_, i) => cut(r * Math.cos((i * Math.PI) / 36), r * Math.sin((i * Math.PI) / 36), -1))]
+    const noDate = (g: string) => g.split('\n').slice(2).join('\n')
+    const op = makeOp(ring(20))
+    const first = noDate(gen([op]))
+    expect(first).toMatch(/^G[23] /m)
+    // Written again for a new feed: the same moves, another F.
+    const slow = noDate(gen([{ ...op, feedPercent: 50 } as AnyOperation]))
+    expect(slow).not.toBe(first)
+    expect(slow.replace(/ F\d+/g, '')).toBe(first.replace(/ F\d+/g, ''))
+    expect(noDate(gen([op]))).toBe(first)
+    expect(noDate(gen([{ ...op, segments: ring(30) } as AnyOperation]))).toBe(noDate(gen([makeOp(ring(30))])))
+    // A 3D Profile's are fitted more finely, from the very same moves.
+    const surface = { ...op, type: 'profile3d', stepoverPercent: 40, rasterAngleDeg: 0, maxDepthMM: 10 } as unknown as AnyOperation
+    expect(noDate(gen([surface]))).toBe(noDate(gen([{ ...surface, segments: ring(20) } as AnyOperation])))
+  })
+
   it('slows that operation only', () => {
     const g = gen([makeOp(segs()), makeOp(segs(), { id: 'op2', name: 'Profile 2', feedPercent: 50 })])
     expect(g.split('\n').filter((l) => /^G1 /.test(l)).map((l) => l.match(/F(\d+)/)![1])).toEqual(['300', '1000', '150', '500'])

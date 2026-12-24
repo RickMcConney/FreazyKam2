@@ -345,6 +345,34 @@ describe('tools, speeds and feeds', () => {
     expect(has(/uses 2 tools — 2 tool changes required/)).toBe(true)
   })
 
+  it('goes on naming a rapid that cuts after a change of feed, and only until the moves or the stock change', () => {
+    const into = [{ x: 10, y: 10, z: 5, rapid: true }, { x: 10, y: 10, z: -3, rapid: false }, { x: 60, y: 10, z: -3, rapid: true }, { x: 60, y: 10, z: 5, rapid: true }]
+    const found = /1 rapid \(G0\) move runs into stock/
+    setOps(op({ id: 'one', segments: into }))
+    expect(has(found)).toBe(true)
+    setOps(op({ id: 'one', segments: into, feedPercent: 60, spindlePercent: 90 }))
+    expect(has(found)).toBe(true)
+    setOps(op({ id: 'one', segments: into.map((s) => ({ ...s, z: Math.max(s.z, 1) })) }))
+    expect(has(found)).toBe(false)
+    setOps(op({ id: 'one', segments: into }))
+    expect(has(found)).toBe(true)
+    // The same moves in a board that has none of its wood there.
+    useWorkpieceStore.setState({ widthMM: 5, heightMM: 5 })
+    expect(has(found)).toBe(false)
+  })
+
+  it('judges a 3D Profile\'s two bits each at its own feed override', () => {
+    useToolStore.setState({ tools: [toolAtChipLoad(1), toolAtChipLoad(1, { id: 'fin', name: 'Finisher' })] })
+    const seg = square(10, 10, 50, 40)
+    const p3d = { type: 'profile3d', toolId: 'fin', roughingToolId: 'em', segments: [...seg, { x: 10, y: 10, z: 5, rapid: true, toolChange: 'fin' }, ...seg] }
+    setOps(op({ ...p3d, roughingFeeds: { feedPercent: 30 } }))
+    expect(has(/Endmill 6 · feed 30 %/)).toBe(true)
+    expect(has(/Finisher · feed/)).toBe(false)
+    setOps(op({ ...p3d, feedPercent: 30 }))
+    expect(has(/Finisher · feed 30 %/)).toBe(true)
+    expect(has(/Endmill 6 · feed/)).toBe(false)
+  })
+
   it('says how many tool changes the job needs, and how many spindle speeds', () => {
     useToolStore.setState({ tools: [toolAtChipLoad(1), toolAtChipLoad(1, { id: 'b', name: 'B', rpm: 12000 })] })
     setOps(op(), op({ toolId: 'b' }))

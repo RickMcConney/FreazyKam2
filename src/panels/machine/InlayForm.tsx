@@ -1,13 +1,13 @@
 // ─── Inlay form ───────────────────────────────────────────────────────────────
 import { writesReason } from './batchGenerate'
-import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError, ToggleRow, CheckRow, ToolSection, defaultsFor, onOff, stepDownValue, noteCls, StepoverField, OpSummary } from './shared'
+import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError, ToggleRow, CheckRow, ToolSection, inSteps, defaultsFor, onOff, stepDownValue, noteCls, StepoverField, OpSummary } from './shared'
 import { FLOOR_STRATEGIES, FLOOR_STRATEGY_LABEL, FLOOR_STRATEGY_NOTES } from './opDefaults'
 import InfoPopover from '../../components/InfoPopover'
 import { ToolPicker } from './ToolPicker'
 import { useState } from 'react'
 import { ICON } from '../../theme'
 import { AlertCircle } from 'lucide-react'
-import { useToolStore } from '../../store/toolStore'
+import { useToolStore, type Tool } from '../../store/toolStore'
 import { useToolpathStore, INLAY_NO_FINISH, type InlayOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
 import { usePathsStore } from '../../store/pathsStore'
@@ -27,6 +27,9 @@ type InlayFormState = InlaySettings
 const CUTOUT_HELP = `Draws a path round the plug — its own outline for one shape, a band round all of them for lettering — clears everything inside it to the plug depth, and adds an outside Profile on it right through the stock to cut the piece free.
 
 That profile is an ordinary operation: open it to add tabs or change its depth. The path is redrawn on every Generate. For a boundary of your own, draw it round the plug, select both and use Invert.`
+
+/** The two boxes, one open at a time (ToolSection `oneOf`). */
+const TOOL_BOXES = ['inlay-clearing', 'inlay-finishing'] as const
 
 export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: InlayOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
@@ -158,8 +161,14 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
   const vFloor = vWalls && !isMale
   const ridgeMM = vFloor ? vFloorRidgeMM(form.vFloorStepMM, Math.tan((includedAngleDeg(vbitTool) / 2) * Math.PI / 180)) : 0
 
+  // Either half's row opens this form, and it shows both halves' feeds.
+  const feedsOf = (phase: InlayOperation['phase'], tool: Tool | null | undefined) => {
+    const op = editOp?.phase === phase ? editOp : operations.find((o) => o.id === editOp?.linkedOpId)
+    return op?.type === 'inlay' && op.phase === phase && tool ? { op, tool } : undefined
+  }
+
   const clearing = (
-    <ToolSection id="inlay-clearing" title="Clearing" pickerId="inlay-clearing-tool"
+    <ToolSection id="inlay-clearing" oneOf={TOOL_BOXES} feedsOf={feedsOf('endmill', pocketTool)} title="Clearing" pickerId="inlay-clearing-tool"
       picker={<ToolPicker id="inlay-clearing-tool"
         tools={endmills}
         value={form.pocketToolId}
@@ -170,9 +179,9 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
         }}
         emptyText="No end mill — add one in the Tool Library" />}
       values={!pocketTool ? [] : [
-        { label: 'Strategy', value: FLOOR_STRATEGY_LABEL[form.floorStrategy], changed: toDefault('floorStrategy', (v) => FLOOR_STRATEGY_LABEL[v]) },
-        { label: 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
-        stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: fresh.stepDownMM, units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
+        { label: 'Strategy', value: FLOOR_STRATEGY_LABEL[form.floorStrategy], short: FLOOR_STRATEGY_LABEL[form.floorStrategy], changed: toDefault('floorStrategy', (v) => FLOOR_STRATEGY_LABEL[v]) },
+        { label: 'Stepover', value: `${form.stepoverPercent}%`, short: `${form.stepoverPercent}% stepover`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
+        inSteps(stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: fresh.stepDownMM, units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) })),
         { label: 'Ramp In', value: onOff(form.rampIn), changed: toDefault('rampIn', onOff) },
       ]}>
       {/* How the end mill clears: the socket floor (female) or the background, counters and
@@ -194,7 +203,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
   )
 
   const finishing = (
-    <ToolSection id="inlay-finishing" title="Finishing" pickerId="inlay-finishing-tool"
+    <ToolSection id="inlay-finishing" oneOf={TOOL_BOXES} feedsOf={feedsOf('vbit', vbitTool)} title="Finishing" pickerId="inlay-finishing-tool"
       picker={<>
         {/* None skips the wall pass — the clearing bit alone forms the socket / plug walls. */}
         <ToolPicker id="inlay-finishing-tool"
@@ -214,7 +223,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
       </>}
       values={[
         ...(vFloor ? [{ label: 'Stepover', value: fmtLen(form.vFloorStepMM, units, 2), changed: toDefault('vFloorStepMM', (v) => fmtLen(v, units, 2)) }] : []),
-        vWalls ? { label: 'Slope', value: `${includedAngleDeg(vbitTool)}°` } : { label: 'Shape', value: 'Flat' },
+        vWalls ? { label: 'Slope', value: `${includedAngleDeg(vbitTool)}°`, short: `${includedAngleDeg(vbitTool)}° walls` } : { label: 'Shape', value: 'Flat', short: 'Flat walls' },
       ]}>
       <p className={noteCls}>
         {!vbitTool ? 'No wall pass: flat walls left by the clearing tool, corners at its radius.'

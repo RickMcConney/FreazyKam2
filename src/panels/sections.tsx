@@ -11,14 +11,35 @@ export interface SectionValue {
   changed?: false | { to: string; reset: () => void }
   /** Too long for half the width. */
   wide?: boolean
+  /** How a one-line summary words it. Left out: only named there when it is not the default. */
+  short?: string
+}
+
+type OpenSections = Record<string, unknown> | null | undefined
+/** Is it open? Of sections that open ONE AT A TIME (`oneOf`, in order), the first left open:
+ *  what is remembered may be from when they opened together. */
+export function sectionOpen(open: OpenSections, id: string, defaultOpen: boolean, oneOf?: readonly string[]): boolean {
+  const is = (s: string) => (open?.[s] as boolean | undefined) ?? defaultOpen
+  return is(id) && !oneOf?.slice(0, oneOf.indexOf(id)).some(is)
+}
+/** What to remember once it is opened or closed: opening one closes the others of its set. */
+export function sectionsAfter(open: OpenSections, id: string, nowOpen: boolean, oneOf?: readonly string[]): Record<string, unknown> {
+  return { ...open, ...(nowOpen ? Object.fromEntries((oneOf ?? []).map((s) => [s, false])) : {}), [id]: nowOpen }
+}
+
+/** A closed section in a line or two: the settings that say what the cut is (`short`), and every
+ *  other one that is NOT its default, by name — so nothing left from the last job is hidden. */
+export function summaryOf(values: SectionValue[]): { label: string; text: string; to?: string }[] {
+  return values.flatMap(({ label, value, short, changed }) =>
+    (short || changed ? [{ label, text: short ?? `${label} ${value}`, ...(changed ? { to: changed.to } : {}) }] : []))
 }
 
 /** Open or closed, remembered per section id. */
-export function useOpenSection(id: string, defaultOpen = false): [boolean, () => void] {
-  const open = useFormDefaultsStore((s) => (s.defaults.openSections?.[id] as boolean | undefined) ?? defaultOpen)
+export function useOpenSection(id: string, defaultOpen = false, oneOf?: readonly string[]): [boolean, () => void] {
+  const open = useFormDefaultsStore((s) => sectionOpen(s.defaults.openSections, id, defaultOpen, oneOf))
   const toggle = () => {
     const { load, save } = useFormDefaultsStore.getState()
-    save('openSections', { ...load('openSections'), [id]: !open })
+    save('openSections', sectionsAfter(load('openSections'), id, !open, oneOf))
   }
   return [open, toggle]
 }
@@ -40,6 +61,21 @@ export function SectionTitle({ title, open }: { title: string; open?: boolean })
         <path d="M2 0.8 L9 5 L2 9.2 Z" />
       </svg>
       <span className={SECTION_TITLE_CLS}>{title}</span>
+    </span>
+  )
+}
+
+/** A closed section as `summaryOf` words it, blue where it is not the default. */
+export function ValueSummary({ values }: { values: SectionValue[] }) {
+  return (
+    <span className="block text-body leading-snug text-secondary">
+      {summaryOf(values).map((v, i) => (
+        <span key={v.label}>
+          {i > 0 && <span className="text-tertiary"> · </span>}
+          <span title={v.to === undefined ? v.label : `${v.label}. Default: ${v.to}`}
+            className={`whitespace-nowrap ${v.to === undefined ? '' : 'text-tint-select-fg'}`}>{v.text}</span>
+        </span>
+      ))}
     </span>
   )
 }

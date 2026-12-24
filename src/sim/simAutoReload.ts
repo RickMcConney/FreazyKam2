@@ -1,4 +1,5 @@
 import { useUIStore } from '../store/uiStore'
+import { afterSettled } from '../util/settled'
 import { cellKey, sameCell } from '../cam/sheets'
 import { reachesProgram } from '../cam/programOps'
 import { generateGcodeWithOps } from '../cam/gcode'
@@ -53,7 +54,8 @@ export function programKey(ops: AnyOperation[]): unknown[] {
     if (!reachesProgram(op)) continue
     key.push(op.id, op.name, op.toolId, tools.get(op.toolId), op.segments, op.feedPercent, op.spindlePercent, op.plungePercent,
       op.type === 'profile3d' ? op.roughingToolId : undefined,
-      op.type === 'profile3d' && op.roughingToolId ? tools.get(op.roughingToolId) : undefined)
+      op.type === 'profile3d' && op.roughingToolId ? tools.get(op.roughingToolId) : undefined,
+      op.type === 'profile3d' ? JSON.stringify(op.roughingFeeds) : undefined)
   }
   // …and what the FEEDS AND SPEEDS are worked out from, which the G-code writer reads
   // from the stock and machine settings rather than from the operations. Keyed on the ops
@@ -88,7 +90,7 @@ function sameKey(a: unknown[], b: unknown[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i])
 }
 
-let timer: ReturnType<typeof setTimeout> | null = null
+let callOff: (() => void) | null = null
 let building = false
 let dirty = false
 let lastKey: unknown[] = []
@@ -97,8 +99,8 @@ function schedule() {
   // Armed only while the player is showing a generated program — an imported one, or none
   // at all, means leave the simulator alone.
   if (!useSimStore.getState().autoReload) return
-  if (timer) clearTimeout(timer)
-  timer = setTimeout(() => { timer = null; void rebuild() }, SETTLE_MS)
+  callOff?.()
+  callOff = afterSettled(SETTLE_MS, () => { callOff = null; void rebuild() })
 }
 
 async function rebuild(): Promise<void> {
@@ -181,6 +183,6 @@ export function installSimAutoReload(): () => void {
     unsubSim()
     unsubMotion()
     if (retimer) clearTimeout(retimer)
-    if (timer) { clearTimeout(timer); timer = null }
+    callOff?.(); callOff = null
   }
 }

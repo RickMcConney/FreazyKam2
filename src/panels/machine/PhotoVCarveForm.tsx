@@ -171,7 +171,7 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
       )}
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
 
-      <ToolSection id="photov-tool" title="Tool" pickerId="photov-tool-pick"
+      <ToolSection id="photov-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="photov-tool-pick"
         picker={<>
           <ToolPicker id="photov-tool-pick" tools={vbits} value={form.toolId} onChange={(id) => up('toolId', id)} />
           {selectedTool && selectedTool.type !== 'vbit' && (

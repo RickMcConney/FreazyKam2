@@ -2,7 +2,7 @@
 import { generateReason, type FormGenerateArgs } from './batchGenerate'
 import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
 import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
-import { FormShell, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, useForceKeyHeld, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField, OpSummary } from './shared'
+import { FormShell, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, DepthField, StepDownField, ToolSection, inSteps, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, useForceKeyHeld, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField, OpSummary } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { useState } from 'react'
 import { useToolStore, type CuttingDirection, type PassDirection, type Tool } from '../../store/toolStore'
@@ -34,6 +34,9 @@ const FINISH_SELF = 'self'
 /** A finishing half's session key, beside its boundary's own. */
 const finishKey = (boundaryId: string) => `${boundaryId}#finish`
 const boundaryOfKey = (key: string) => key.replace(/#finish$/, '')
+
+/** The two boxes, one open at a time (ToolSection `oneOf`). */
+const TOOL_BOXES = ['pocket-tool', 'pocket-finishing'] as const
 
 interface PocketFormState {
   toolId: string
@@ -340,6 +343,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     }
   }
 
+  const finishOp = editOp && pocketPartner(editOp, operations)
   const units = useWorkpieceStore((s) => s.units)
   const fresh = pocketFormDefaults(selectedTool, 0) as PocketFormState
   const toDefault = defaultsFor<PocketFormState>(form, fresh, up)
@@ -386,19 +390,19 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
       <CornerReliefField id="pocket-relief-short" value={form.cornerRelief} shortPct={form.reliefShortPct}
         toolDiaMM={(finishTool ?? selectedTool)?.diameterMM} onChange={(v) => up('cornerRelief', v)} onShortPct={(v) => up('reliefShortPct', v)} />
       {/* A box per tool, in cutting order — see VCarveForm. */}
-      <ToolSection id="pocket-tool" title="Clearing" pickerId="pocket-tool-pick"
+      <ToolSection id="pocket-tool" oneOf={TOOL_BOXES} feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Clearing" pickerId="pocket-tool-pick"
         picker={<ToolPicker id="pocket-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
         values={!selectedTool ? [] : [
-          { label: 'Strategy', value: strategyName(form.strategy), changed: form.strategy !== fresh.strategy && { to: strategyName(fresh.strategy), reset: () => handleStrategyChange(fresh.strategy) } },
-          { label: adaptiveStrategy ? 'Engagement' : 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
-          stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
+          { label: 'Strategy', value: strategyName(form.strategy), short: strategyName(form.strategy), changed: form.strategy !== fresh.strategy && { to: strategyName(fresh.strategy), reset: () => handleStrategyChange(fresh.strategy) } },
+          { label: adaptiveStrategy ? 'Engagement' : 'Stepover', value: `${form.stepoverPercent}%`, short: `${form.stepoverPercent}% ${adaptiveStrategy ? 'engagement' : 'stepover'}`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
+          inSteps(stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) })),
           ...(hasAngle ? [{
             label: 'Angle', value: autoPassAngle ? 'Auto' : `${form.passAngleDeg}°`,
             changed: form.strategy === 'hybrid' ? toDefault('autoAngle', () => 'Auto') : toDefault('passAngleDeg', (v) => `${v}°`),
           }] : []),
           { label: 'Allowance', value: fmtLen(form.allowanceMM, units, 2), changed: toDefault('allowanceMM', (v) => fmtLen(v, units, 2)) },
           ...(adaptiveStrategy ? [] : [{ label: 'Ramp In', value: onOff(form.rampIn), changed: toDefault('rampIn', onOff) }]),
-          directionValue(form.direction, toDefault('direction', capital)),
+          { ...directionValue(form.direction, toDefault('direction', capital)), short: capital(form.direction) },
           ...(hasAngle ? [rowsValue('fillDirection')] : []),
         ]}>
         {/* 'hybrid' is shown as "Auto" — it picks per area: raster the open ground, contour
@@ -454,7 +458,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
             label="Ramp In" hint="2× dia, 50% feed" />
         )}
       </ToolSection>
-      <ToolSection id="pocket-finishing" title="Finishing" pickerId="pocket-finish-pick"
+      <ToolSection id="pocket-finishing" oneOf={TOOL_BOXES} feedsOf={finishOp && finishTool && { op: finishOp, tool: finishTool }} title="Finishing" pickerId="pocket-finish-pick"
         picker={<ToolPicker id="pocket-finish-pick" tools={cutters} value={form.finishToolId}
           onChange={(id) => {
             const t = id === FINISH_SELF ? selectedTool : tools.find((x) => x.id === id)
@@ -466,11 +470,11 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
             { value: FINISH_SELF, label: 'Same tool — no tool change' },
           ]} />}
         values={!finishTool ? [] : [
-          { label: 'Floor', value: floorOn ? mm2(form.floorStockMM) : 'Off', changed: form.finishFloor && form.finishWalls && { to: 'Off', reset: () => { up('finishFloor', false); up('floorStockMM', fresh.floorStockMM) } } },
-          { label: 'Walls', value: form.finishWalls ? mm2(form.wallStockMM) : 'Off',
+          { label: 'Floor', value: floorOn ? mm2(form.floorStockMM) : 'Off', short: `Floor ${floorOn ? mm2(form.floorStockMM) : 'off'}`, changed: form.finishFloor && form.finishWalls && { to: 'Off', reset: () => { up('finishFloor', false); up('floorStockMM', fresh.floorStockMM) } } },
+          { label: 'Walls', value: form.finishWalls ? mm2(form.wallStockMM) : 'Off', short: `Walls ${form.finishWalls ? mm2(form.wallStockMM) : 'off'}`,
             changed: !form.finishWalls ? { to: mm2(fresh.wallStockMM), reset: () => { up('finishWalls', true); up('wallStockMM', fresh.wallStockMM) } } : toDefault('wallStockMM', mm2) },
-          { label: 'Stepover', value: `${form.finishStepoverPercent}%`, changed: toDefault('finishStepoverPercent', (v) => `${v}%`) },
-          stepDownValue({ valueMM: form.finishStepDownMM, manual: form.finishStepDownManual, autoMM: finishStepMM, freshMM: seedStepDownMM(finishTool), units, onManual: (v) => up('finishStepDownManual', v), onStep: (v) => up('finishStepDownMM', v) }),
+          { label: 'Stepover', value: `${form.finishStepoverPercent}%`, short: `${form.finishStepoverPercent}% stepover`, changed: toDefault('finishStepoverPercent', (v) => `${v}%`) },
+          inSteps(stepDownValue({ valueMM: form.finishStepDownMM, manual: form.finishStepDownManual, autoMM: finishStepMM, freshMM: seedStepDownMM(finishTool), units, onManual: (v) => up('finishStepDownManual', v), onStep: (v) => up('finishStepDownMM', v) })),
           ...(form.finishWalls ? [{ label: 'Spring Pass', value: onOff(form.springPass), changed: toDefault('springPass', onOff) }] : []),
           ...(floorOn ? [{ label: 'Strategy', value: strategyName(form.finishStrategy), changed: toDefault('finishStrategy', strategyName) }] : []),
           ...(finishHasRows ? [rowsValue('finishFillDirection')] : []),

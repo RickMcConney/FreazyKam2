@@ -131,7 +131,7 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
       {selectedPaths.length === 0 && <NoPathBanner editing={!!editOp} />}
       <ToggleRow label="Cut Side" options={['inside', 'outside', 'centerline'] as CutSide[]} value={form.side} onChange={(v) => up('side', v)} />
       <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))} maxDepthMM={selectedTool?.maxDepthMM} />
-      <ToolSection id="troch-tool" title="Tool" pickerId="troch-tool-pick"
+      <ToolSection id="troch-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="troch-tool-pick"
         picker={<ToolPicker id="troch-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
         values={!selectedTool ? [] : [
           loopSize('Amplitude', 'trochRadiusMM'),

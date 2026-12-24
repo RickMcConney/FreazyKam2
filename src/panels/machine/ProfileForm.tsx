@@ -328,7 +328,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
           toolDiaMM={selectedTool?.diameterMM} onChange={(v) => up('cornerRelief', v)} onShortPct={(v) => up('reliefShortPct', v)} />
       )}
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
-      <ToolSection id="profile-tool" title="Tool" pickerId="profile-tool-pick"
+      <ToolSection id="profile-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="profile-tool-pick"
         picker={<ToolPicker id="profile-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
         values={!selectedTool ? [] : [
           stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),

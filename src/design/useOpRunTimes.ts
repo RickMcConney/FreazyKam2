@@ -3,8 +3,11 @@ import type { AnyOperation } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
 import { usePostProcessorStore, type PostProcessorProfile } from '../store/postProcessorStore'
 import { useWorkpieceStore, machineMotionLimits } from '../store/workpieceStore'
+import { useMaterialStore } from '../store/materialStore'
+import { useSpindleStore } from '../store/spindleStore'
 import { generateGcodeWithOps } from '../cam/gcode'
 import { parseGcode } from '../sim/gcodeParser'
+import { afterSettled } from '../util/settled'
 
 export interface RunTimes {
   /** Seconds per operation id, as cam/opTime's opStageTimesS works them out. */
@@ -43,6 +46,19 @@ export function programTimes(operations: AnyOperation[], toolsById: Record<strin
   return { total, rough, cutS, rapidS }
 }
 
+/** Several readouts are on screen at once (the program beside an open form, the form's estimate):
+ *  the first to ask works the times out and the rest are given the same answer. */
+let last: { key: unknown[]; times: RunTimes } | null = null
+export function sharedProgramTimes(operations: AnyOperation[], tools: Tool[]): RunTimes {
+  const profile = usePostProcessorStore.getState().getActiveProfile()
+  // Every store is replaced whole on a change, so what they hold now is the key.
+  const key: unknown[] = [operations, tools, profile, useWorkpieceStore.getState(), useMaterialStore.getState(), useSpindleStore.getState()]
+  if (!last || key.some((k, i) => k !== last!.key[i])) {
+    last = { key, times: programTimes(operations, Object.fromEntries(tools.map((t) => [t.id, t])), profile) }
+  }
+  return last.times
+}
+
 /** Each operation's run time (and its roughing part), worked out a moment after the program
  *  or anything its feeds depend on last changed. Shared by the Program list, the compact
  *  program in the Design step and the inspector's estimate. */
@@ -55,12 +71,6 @@ export function useOpRunTimes(operations: AnyOperation[], tools: Tool[]): RunTim
   const maxRpm = useWorkpieceStore((s) => s.maxSpindleRpm)
   const autoFeed = useWorkpieceStore((s) => s.autoFeedEnabled)
   const [times, setTimes] = useState<RunTimes>(EMPTY)
-  useEffect(() => {
-    const t = setTimeout(() => {
-      const toolsById = Object.fromEntries(tools.map((x) => [x.id, x]))
-      setTimes(programTimes(operations, toolsById, usePostProcessorStore.getState().getActiveProfile()))
-    }, 300)
-    return () => clearTimeout(t)
-  }, [operations, tools, profile, material, rigidity, maxFeed, minRpm, maxRpm, autoFeed])
+  useEffect(() => afterSettled(300, () => setTimes(sharedProgramTimes(operations, tools))), [operations, tools, profile, material, rigidity, maxFeed, minRpm, maxRpm, autoFeed])
   return times
 }

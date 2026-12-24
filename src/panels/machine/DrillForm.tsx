@@ -373,7 +373,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
       <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))}
         maxDepthMM={selectedTool?.maxDepthMM} startZMM={startZ.zMM} />
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
-      <ToolSection id="drill-tool" title="Tool" pickerId="drill-tool-pick"
+      <ToolSection id="drill-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="drill-tool-pick"
         picker={<ToolPicker id="drill-tool-pick" tools={drillTools} value={form.toolId} onChange={handleToolChange} />}
         values={!selectedTool ? [] : [
           stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
