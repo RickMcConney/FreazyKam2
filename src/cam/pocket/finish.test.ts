@@ -16,6 +16,8 @@ import type { Tool } from '../../store/toolStore'
 const base = { fluteCount: 2, rpm: 18000, xyFeedMmMin: 1000, zFeedMmMin: 300, maxDepthMM: 25 }
 const mill = (diameterMM: number): Tool => ({ ...base, id: `em${diameterMM}`, name: `em${diameterMM}`, type: 'endmill', diameterMM })
 const BIG = mill(8), SMALL = mill(3)
+const ball = (diameterMM: number): Tool => ({ ...mill(diameterMM), id: `bn${diameterMM}`, type: 'ballnose' })
+const bull = (diameterMM: number, cornerRadiusMM: number): Tool => ({ ...mill(diameterMM), id: `bull${diameterMM}`, type: 'bullnose', cornerRadiusMM })
 const toD = (pts: Pt2[]) => `M ${pts.map((p) => p.join(' ')).join(' L ')} Z`
 const oval = (cx: number, cy: number, rx: number, ry: number, n = 96) =>
   toD(Array.from({ length: n }, (_, k) => [cx + rx * Math.cos((k / n) * 2 * Math.PI), cy + ry * Math.sin((k / n) * 2 * Math.PI)]))
@@ -105,12 +107,35 @@ describe('a pocket cleared with one tool and finished with another', () => {
     expect(Math.min(...both(BOX, BIG, SMALL, { floor: true }).clear.map((s) => s.z))).toBeCloseTo(-5.7, 6)
   })
 
-  it('with the same tool is one lap of the walls, and nothing else', () => {
-    const { finish } = both(BOX, SMALL, SMALL)
+  // Its rounded tip leaves the foot of the wall round, which the same tool cannot square off: read
+  // as stock left there, it was gone round four times a level, cutting air.
+  for (const [name, tool] of [['an end mill', SMALL], ['a ball nose', ball(3)], ['a bull nose', bull(3, 0.5)]] as const) it(`with the same tool is one lap of the walls, and nothing else: ${name}`, () => {
+    const { finish } = both(BOX, tool, tool)
     expect(finish.filter((s) => !s.rapid).every((s) => Math.min(s.x - 20, 100 - s.x, s.y - 20, 80 - s.y) < 1.5 + 0.01)).toBe(true)
     const len = (segs: MotionSegment[]) => segs.reduce((n, s, i) => (i && s.z === -DEPTH && segs[i - 1].z === -DEPTH ? n + Math.hypot(s.x - segs[i - 1].x, s.y - segs[i - 1].y) : n), 0)
     expect(len(finish)).toBeCloseTo(2 * (77 + 57), 0)
-    expect(len(both(BOX, SMALL, SMALL, { springPass: true }).finish) / len(finish)).toBeCloseTo(2, 1)
+    expect(len(both(BOX, tool, tool, { springPass: true }).finish) / len(finish)).toBeCloseTo(2, 1)
+  })
+
+  it('squares off the foot of the wall a round tip left, when it is flatter — and only as far as it is', () => {
+    // A cut beside the wall's middle, clear of the lap itself, on the floor.
+    const beside = (clearTool: Tool, tool: Tool) => both(BOX, clearTool, tool).finish.some((s, i, all) => {
+      const q = all[i - 1]
+      return !!q && !s.rapid && !s.travel && s.z === -DEPTH && q.z === -DEPTH && Math.min(s.x, q.x) < 50 && Math.max(s.x, q.x) > 70
+        && Math.abs(s.y - q.y) < 0.01 && Math.abs(s.y - (20 + tool.diameterMM / 2)) > 0.2 && s.y < 30
+    })
+    expect(beside(ball(8), SMALL)).toBe(true)
+    expect(beside(ball(8), ball(3))).toBe(true)
+    expect(beside(bull(8, 1), SMALL)).toBe(true)
+    expect(beside(BIG, ball(3))).toBe(false)
+    expect(beside(ball(3), ball(3))).toBe(false)
+  })
+
+  it('still takes the corners a bigger round-tipped tool could not reach, level by level', () => {
+    for (const [c, t] of [[ball(8), ball(3)], [BIG, ball(3)], [bull(8, 1), bull(3, 0.5)]]) {
+      const z = new Set(both(BOX, c, t).finish.filter((s) => !s.rapid && !s.travel && s.x < 23 && s.y < 23).map((s) => +s.z.toFixed(3)))
+      expect([-2, -4, -6].every((d) => z.has(d)), `${c.id} then ${t.id}`).toBe(true)
+    }
   })
 
   // 3.4 mm wide: the 3 mm tool fits, but not once it holds 0.3 mm off both walls. Left to the

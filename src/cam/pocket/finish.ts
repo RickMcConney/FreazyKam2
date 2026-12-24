@@ -16,7 +16,7 @@
 // distance is measured all the way round (`lapIsSkim`). A passage the tool only just fits fails
 // it: that area is cut right up to its walls in step 1 instead, level by level, and gets no lap.
 import type { ReliefParams } from '../cornerRelief'
-import { inflatePathsD, differenceD, intersectD, JoinType, EndType, FillRule, type PathsD } from 'clipper2-ts'
+import { inflatePathsD, differenceD, intersectD, unionD, JoinType, EndType, FillRule, type PathsD } from 'clipper2-ts'
 import { GeometryTooSmallError } from '../errors'
 import { addNote, takeNotes } from '../notes'
 import { toCP, fromCP } from '../clipperAdapters'
@@ -142,11 +142,19 @@ export function generatePocketFinish(
     const skim = lapIsSkim(lapRings, standable, wall, r)
 
     // ── Corners ──
-    // What this tool can reach short of the walls' stock, less what the clearing tool took.
+    // What this tool can reach short of the walls' stock, less what the clearing tool took —
+    // each asked twice, of both alike: of the whole cutter, and of the flat under it. A ball or
+    // a bull nose leaves the foot of every wall rounded, which a tool with a flatter tip can
+    // square off and one like it cannot: measured against this tool's whole width, a ball nose
+    // finishing its own pocket went round every wall four times a level, cutting air.
     const target = skim ? grow(area, -wall, JoinType.Miter) : area
-    const reachable = grow(grow(target, -r), r)
-    const cleared = grow(grow(area, -(wall + clearTool.diameterMM / 2)), flatRadiusMM(clearTool))
-    const left = grow(grow(differenceD(reachable, cleared, FillRule.NonZero, 6), -SLIVER_MM / 2), SLIVER_MM / 2)
+    const stood = grow(target, -r), clearStood = grow(area, -(wall + clearTool.diameterMM / 2))
+    const leftBy = (reach: number, clearReach: number) =>
+      differenceD(grow(stood, reach), grow(clearStood, clearReach), FillRule.NonZero, 6)
+    const missed = leftBy(r, clearTool.diameterMM / 2)
+    const rounded = tool.type === 'endmill' && clearTool.type === 'endmill' ? []
+      : leftBy(flatRadiusMM(tool), flatRadiusMM(clearTool))
+    const left = grow(grow(rounded.length === 0 ? missed : unionD(missed, rounded, FillRule.NonZero, 6), -SLIVER_MM / 2), SLIVER_MM / 2)
     // Room for the tool to stand beside each piece, on ground already cleared.
     const patches = left.length === 0 ? [] : intersectD(target, grow(left, 2 * r + 2 * SLIVER_MM), FillRule.NonZero, 6)
     // What this tool is asked to cut must never read as an error or a note of its own: a patch
