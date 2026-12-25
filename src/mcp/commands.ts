@@ -24,8 +24,8 @@ import { buildProjectData } from '../io/projectSave'
 import { toolIdsOf } from '../io/toolMerge'
 import { hasUnsavedWork, loadProject, newProject } from '../io/projectLoad'
 import { importSvgText, completeDxfImport, importImageDataUrl, parseDxfForImport, unitsPerInch } from '../io/importFile'
-import { reorderedFor, groupedByTool, sameOrder } from '../panels/operationsOrder'
-import { isOpenPath } from '../panels/machine/containment'
+import { reorderedFor, groupedByTool, sameOrder } from '../ops/operationsOrder'
+import { isOpenPath } from '../ops/containment'
 import type { ImportedPath } from '../importers/svgImporter'
 import { BUILD_DATE } from '../version'
 import { useUIStore } from '../store/uiStore'
@@ -37,12 +37,13 @@ import { placeShape } from '../shapes/placeShape'
 import { withoutShapeDefaults } from '../shapes/shapeDefaults'
 import { BUILTIN_MATERIALS, type Material } from '../store/workpieceStore'
 import { materialExists, useMaterialStore } from '../store/materialStore'
-import { batchOf } from '../store/toolpathStore'
+import { batchOf, clearsWithVbit } from '../store/toolpathStore'
 import { useFormDefaultsStore } from '../store/formDefaultsStore'
 import { seedStepDownMM } from '../cam/feeds'
 import { generateOperation } from '../cam/opJob'
-import { runBatchGenerate } from '../panels/machine/batchGenerate'
-import { toolpathKind, checkSettings, chooseTool, type PlanContext } from '../panels/machine/toolpathKinds'
+import { runBatchGenerate } from '../ops/batchGenerate'
+import { toolpathKind, checkSettings, chooseTool, splitFeeds, startAsked, markFailed, type PlanContext, type ToolpathKind } from '../ops/toolpathKinds'
+import { overrideReaches, setFeedOverride } from '../ops/feedOverride'
 import { useTabStore } from '../store/tabStore'
 import { expandUserGroups, outerGroupOf } from '../store/pathsStore'
 import {
@@ -51,7 +52,7 @@ import {
 } from '../tools/pathToolActions'
 import { runNest, NEST_DEFAULTS, ROT_STEP, FINE_ROTATION_MAX_PARTS, type NestFormState, type RotOption } from '../tools/nestRun'
 import { groupPathsForNesting } from '../tools/nestOp'
-import { toolsOfType, pickToolId } from '../panels/machine/opDefaults'
+import { toolsOfType, pickToolId } from '../ops/opDefaults'
 import type { BooleanOpType } from '../tools/booleanOps'
 import type { CornerTreatmentType } from '../tools/cornerTreatment'
 import type { TraceParams } from '../tools/imageTrace'
@@ -154,6 +155,17 @@ function cutStats(op: AnyOperation) {
   }
 }
 
+/** A two-tool cut's other tool, and which of its two toolpaths this is. */
+function otherTools(op: AnyOperation, tools: Tool[]) {
+  const others = [...new Set(toolIdsOf(op))].filter((id) => id !== op.toolId && id !== 'none')
+  const half = op.type === 'pocket' && op.finishing ? (op.finishHalf ? 'finishing' : 'clearing')
+    : op.type === 'vcarve' && op.clearing ? (op.clearPass ? 'clearing' : clearsWithVbit(op) ? undefined : 'V-bit') : undefined
+  return {
+    ...(half ? { half } : {}),
+    ...(others.length ? { otherTool: others.map((id) => tools.find((t) => t.id === id)?.name ?? `missing tool ${id}`).join(', ') } : {}),
+  }
+}
+
 function toolpathSummary(op: AnyOperation, tools: Tool[]) {
   const tool = tools.find((t) => t.id === op.toolId)
   return {
@@ -164,9 +176,14 @@ function toolpathSummary(op: AnyOperation, tools: Tool[]) {
     ...(op.errorMessage ? { error: op.errorMessage } : {}),
     visible: op.visible,
     tool: tool ? `${tool.name} (Ø${tool.diameterMM} mm)` : `missing tool ${op.toolId}`,
+    ...otherTools(op, tools),
     pathIds: pathIdsOf(op),
     ...('depthMM' in op && typeof op.depthMM === 'number' ? { depthMM: op.depthMM } : {}),
     ...(op.depthPercent !== undefined ? { depthPercent: op.depthPercent } : {}),
+    ...(op.feedPercent !== undefined ? { feedPercent: op.feedPercent } : {}),
+    ...(op.plungePercent !== undefined ? { plungePercent: op.plungePercent } : {}),
+    ...(op.spindlePercent !== undefined ? { spindlePercent: op.spindlePercent } : {}),
+    ...(op.type === 'profile3d' && op.roughingFeeds ? { roughingFeeds: op.roughingFeeds } : {}),
     ...(op.status === 'done' ? { result: cutStats(op) } : {}),
   }
 }
@@ -742,7 +759,7 @@ const editCommands: Record<string, Command> = {
 Object.assign(commands, editCommands)
 
 // ─── Toolpaths ─────────────────────────────────────────────────────────────────────
-// Every toolpath type comes from the registry (panels/machine/toolpathKinds.ts): its
+// Every toolpath type comes from the registry (ops/toolpathKinds.ts): its
 // settings, its tools, and how paths become operations — which is what its form's
 // Generate would make. Made through the forms' own Generate (runBatchGenerate), so it is
 // one undo step and one chip, and an operation that fails is not left behind. The form's
@@ -766,6 +783,44 @@ function drillPoints(v: unknown): { x: number; y: number }[] {
   return v.map((q) => ({ x: q.x, y: q.y }))
 }
 
+/** Change `op`'s settings and regenerate: the operations it changed, by id. */
+async function changeSettings(op: AnyOperation, kind: ToolpathKind, s: Record<string, unknown>): Promise<string[]> {
+  const { operations } = useToolpathStore.getState()
+  // The form edits every operation one Generate click made, so this does too.
+  const batch = batchOf(op, operations)
+  // A type whose edit is more than a settings write (an inlay's pair, a 3D Profile's two-tool name, a
+  // pocket's finishing tool) edits the way its form does.
+  if (kind.update && await kind.update(op, s, planContext()) !== false) {
+    await waitForGeneration(GENERATION_WAIT_MS)
+    const ops = useToolpathStore.getState().operations
+    // Its other half as it is now too: a second tool added or taken away makes or drops one.
+    const still = ops.filter((o) => batch.some((b) => b.id === o.id))
+    return [...new Set([op, ...ops.filter((o) => o.id === op.id)].flatMap((o) => [o.id, (o as { linkedOpId?: string }).linkedOpId ?? ''])
+      .concat(op.type === 'pocket' || op.type === 'vcarve' ? still.flatMap((o) => batchOf(o, ops).map((b) => b.id)) : []))]
+  }
+  const { startDepthMM: _depth, startFrom: _from, ...plain } = s
+  const patch: Record<string, unknown> = { ...plain }
+  const start = startAsked(s, batch[0].id)
+  if (start) patch.startFrom = start
+  if (s.toolId !== undefined) {
+    // Judged with the op's own settings (a helical drill still needs an end mill).
+    const tool = chooseTool(kind, useToolStore.getState().tools, { ...(op as unknown as Record<string, unknown>), ...s }, '')
+    // A depth chosen for one cutter is not one for another — see StepDownField.
+    if ('stepDownMM' in kind.settings && s.stepDownMM === undefined) { patch.stepDownMM = seedStepDownMM(tool); patch.stepDownManual = false }
+    for (const [k, v] of Object.entries(kind.followTool?.(tool) ?? {})) if (!(k in s)) patch[k] = v
+  }
+  if (s.stepDownMM !== undefined) patch.stepDownManual = true
+  if (s.carveStepMM !== undefined) patch.carveStepAuto = false
+  // A new tool renames each op that carries the old one's name (toolpathStore.updateOperations).
+  const tools = useToolStore.getState().tools
+  useToolpathStore.getState().updateOperations(batch.map((o) => ({
+    id: o.id, updates: (kind.patchFor ? kind.patchFor(o, patch, tools) : patch) as Partial<AnyOperation>,
+  })))
+  regenerateMany(useToolpathStore.getState().operations.filter((o) => batch.some((b) => b.id === o.id)))
+  await waitForGeneration(GENERATION_WAIT_MS)
+  return batch.map((o) => o.id)
+}
+
 const toolpathCommands: Record<string, Command> = {
   /** What create_toolpath would use for a type if given no settings — the form's starting values. */
   toolpath_defaults: (p) => {
@@ -773,7 +828,8 @@ const toolpathCommands: Record<string, Command> = {
     const ctx = planContext()
     const plan = kind.plan([], {}, ctx, [])
     // Only what a caller can set; the rest is bookkeeping the plan adds.
-    const settings = Object.fromEntries(Object.keys(kind.settings).flatMap((k) => k in plan.settings ? [[k, plan.settings[k]]] : []))
+    const shown = plan.shown ?? plan.settings
+    const settings = Object.fromEntries(Object.keys(kind.settings).flatMap((k) => k === 'startFrom' ? [[k, 'auto']] : k in shown ? [[k, shown[k]]] : []))
     const list = (s: Record<string, unknown>) => kind.allowedTools(ctx.tools, s).map((t) => `${t.id} (${t.name})`)
     return {
       type: kind.type,
@@ -821,6 +877,7 @@ const toolpathCommands: Record<string, Command> = {
         notes.push(...n.map((x) => x.short))
       },
       onError: (opId, err) => {
+        markFailed(opId, err)
         const name = useToolpathStore.getState().operations.find((o) => o.id === opId)?.name ?? opId
         errors.push({ toolpath: name, error: err instanceof Error ? err.message : String(err) })
       },
@@ -838,44 +895,27 @@ const toolpathCommands: Record<string, Command> = {
 
   update_toolpath: async (p) => {
     const id = str(p, 'id')
-    const { operations } = useToolpathStore.getState()
-    const op = operations.find((o) => o.id === id)
+    const op = useToolpathStore.getState().operations.find((o) => o.id === id)
     if (!op) throw new Error(`No toolpath with id ${id}.`)
     const kind = toolpathKind(op.type)
-    const s = checkSettings(kind, p.settings, true)
-    if (Object.keys(s).length === 0) throw new Error('"settings" names nothing to change.')
-    if (kind.update) {
-      // A type whose edit is more than a settings write (an inlay's pair, a 3D Profile's
-      // two-tool name) edits the way its form does.
-      await kind.update(op, s, planContext())
-      await waitForGeneration(GENERATION_WAIT_MS)
-      const ops = useToolpathStore.getState().operations
-      // Its other half as it is now too: a finishing tool added or taken away makes or drops one.
-      const ids = new Set([op, ops.find((o) => o.id === op.id)].flatMap((o) => o ? [o.id, (o as { linkedOpId?: string }).linkedOpId] : []))
-      return { updated: ops.filter((o) => ids.has(o.id)).map((o) => toolpathSummary(o, useToolStore.getState().tools)) }
+    const given = checkSettings(kind, p.settings, true)
+    if (Object.keys(given).length === 0) throw new Error('"settings" names nothing to change.')
+    const { main, roughing, rest } = splitFeeds(given)
+    const setsRoughing = Object.keys(roughing).length > 0
+    if (setsRoughing) {
+      const { toolId, roughingToolId } = { ...op, ...rest } as { toolId?: string; roughingToolId?: string }
+      if (!roughingToolId) throw new Error('This 3D Profile has no roughing tool to set feeds for.')
+      if (roughingToolId === toolId) throw new Error('This 3D Profile roughs with its finishing tool: feedPercent and its fellows cover both passes.')
     }
-    const patch: Record<string, unknown> = { ...s }
-    if (s.toolId !== undefined) {
-      // Judged with the op's own settings (a helical drill still needs an end mill).
-      const tool = chooseTool(kind, useToolStore.getState().tools, { ...(op as unknown as Record<string, unknown>), ...s }, '')
-      // A depth chosen for one cutter is not one for another — see StepDownField.
-      if ('stepDownMM' in kind.settings && s.stepDownMM === undefined) { patch.stepDownMM = seedStepDownMM(tool); patch.stepDownManual = false }
-      for (const [k, v] of Object.entries(kind.followTool?.(tool) ?? {})) if (!(k in s)) patch[k] = v
-    }
-    if (s.stepDownMM !== undefined) patch.stepDownManual = true
-    if (s.carveStepMM !== undefined) patch.carveStepAuto = false
-    // The form edits every operation one Generate click made, so this does too.
-    const batch = batchOf(op, operations)
-    // A new tool renames each op that carries the old one's name (toolpathStore.updateOperations).
-    useToolpathStore.getState().updateOperations(batch.map((o) => ({
-      id: o.id, updates: (s.toolId !== undefined && kind.withTool ? kind.withTool(o, patch) : patch) as Partial<AnyOperation>,
-    })))
-    regenerateMany(useToolpathStore.getState().operations.filter((o) => batch.some((b) => b.id === o.id)))
-    await waitForGeneration(GENERATION_WAIT_MS)
+    const touched = new Set(Object.keys(rest).length ? await changeSettings(op, kind, rest) : [])
+    const { operations } = useToolpathStore.getState()
+    // The half asked about may have gone with its tool; its batch is still there.
+    const live = operations.find((o) => o.id === id) ?? operations.find((o) => touched.has(o.id))
+    if (live && Object.keys(main).length) setFeedOverride(live.id, main)
+    if (live && setsRoughing) setFeedOverride(live.id, roughing, true)
+    if (live && (setsRoughing || Object.keys(main).length)) for (const o of overrideReaches(live, operations)) touched.add(o.id)
     const tools = useToolStore.getState().tools
-    return {
-      updated: useToolpathStore.getState().operations.filter((o) => batch.some((b) => b.id === o.id)).map((o) => toolpathSummary(o, tools)),
-    }
+    return { updated: useToolpathStore.getState().operations.filter((o) => touched.has(o.id)).map((o) => toolpathSummary(o, tools)) }
   },
 
   // The program order IS the cut order (generateGcode walks it), so this is how holes get

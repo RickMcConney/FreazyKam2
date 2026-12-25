@@ -48,7 +48,7 @@ Everything marked **undo** is one ordinary step in the project's history.
 | Tool | Does |
 |---|---|
 | `create_toolpath` | Profile, pocket, V-carve, drill, trochoidal, surface, photo V-carve, 3D profile, inlay |
-| `update_toolpath` | Change a toolpath's settings (and the rest of the toolpaths made with it, as its form does) |
+| `update_toolpath` | Change a toolpath's settings (and the rest of the toolpaths made with it, as its form does), add or remove a second tool, or override its feeds and speeds |
 | `regenerate` | Regenerate toolpaths and report how each came out |
 | `reorder_toolpaths` | Change the cut order |
 | `set_toolpath_visible` | Show or hide (a hidden toolpath is left out of the G-code) |

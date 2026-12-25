@@ -19,11 +19,10 @@
 
 import type { SimSegment, ToolState } from './gcodeParser'
 import { parseGcode } from './gcodeParser'
-import { movesToDrawing } from '../cam/machineFrame'
+import { originWorldXY, movesToDrawing } from '../cam/machineFrame'
 import { generateGcode } from '../cam/gcode'
 import { programForSheet } from '../io/gcodeExport'
 import { sheetLayoutNow, sheetIndex } from '../canvas/useSheets'
-import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
 import { sameCell, opCell, STOCK_CELL, type Cell } from '../cam/sheets'
 import { reachesProgram } from '../cam/programOps'
 import { backCell, type FlipDirection } from '../cam/doubleSided'

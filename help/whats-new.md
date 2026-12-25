@@ -24,6 +24,8 @@ Newest first. The date at the bottom right of the app is the version you have.
 - A pocket shallower than its floor stock is cut by the finishing tool alone.
 - The settings file now carries your touch plate and probe speeds, and all your interface preferences. Export a new backup.
 - A new gear no longer keeps the last gear's fixed spoke and rim widths.
+- Claude can make and edit two-tool cuts (a pocket with a finishing tool, a flat-bottomed V-carve), and set where a cut starts and its feeds and speeds.
+- A toolpath that fails when Claude makes it no longer stays in the list as "generating".
 - Shapes Claude draws no longer change your shape tool's defaults.
 - Large 3D jobs no longer freeze the page for a moment after each change; run times and checks are worked out in the background.
 - Run times follow the machine's acceleration and rapid rate.

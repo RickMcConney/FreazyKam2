@@ -22,7 +22,7 @@ vi.mock('../cam/regenerate', () => ({
   regenerateAll: vi.fn(), regenerateMany: vi.fn(), regenerateEdited: vi.fn(),
 }))
 const { runInlayGenerate, inlayEditGroup } = await import('./inlayRun')
-const { groupPathsByContainment } = await import('../panels/machine/containment')
+const { groupPathsByContainment } = await import('../ops/containment')
 
 const EM: Tool = { id: 'em', name: 'EM', type: 'endmill', diameterMM: 3, fluteCount: 2, rpm: 18000, xyFeedMmMin: 1000, zFeedMmMin: 300, maxDepthMM: 25 }
 const V: Tool = { ...EM, id: 'v', name: 'V', type: 'vbit', diameterMM: 12, vbitAngleDeg: 60 }

@@ -1,7 +1,7 @@
 // ─── Inlay form ───────────────────────────────────────────────────────────────
-import { writesReason } from './batchGenerate'
+import { writesReason } from '../../ops/batchGenerate'
 import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError, ToggleRow, CheckRow, ToolSection, inSteps, defaultsFor, onOff, stepDownValue, noteCls, StepoverField, OpSummary } from './shared'
-import { FLOOR_STRATEGIES, FLOOR_STRATEGY_LABEL, FLOOR_STRATEGY_NOTES, newOpForm } from './opDefaults'
+import { FLOOR_STRATEGIES, FLOOR_STRATEGY_LABEL, FLOOR_STRATEGY_NOTES, newOpForm } from '../../ops/opDefaults'
 import InfoPopover from '../../components/InfoPopover'
 import { ToolPicker } from './ToolPicker'
 import { useState } from 'react'
@@ -15,11 +15,11 @@ import { useSelectedPaths } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { effectiveStepDownMM, seedStepDownMM } from '../../cam/feeds'
 import { includedAngleDeg, isVCutter } from '../../cam/geom'
-import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from './containment'
+import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from '../../ops/containment'
 import { useRegionPicking } from './useRegionPicking'
 import { DEFAULT_V_FLOOR_STEP_MM, vFloorRidgeMM } from '../../cam/inlay'
 import { runInlayGenerate, inlayEditGroup, inlaySettingFields, type InlaySettings } from '../../tools/inlayRun'
-import { inlayTools, inlayFormDefaults } from './opDefaults'
+import { inlayTools, inlayFormDefaults } from '../../ops/opDefaults'
 
 type InlayFormState = InlaySettings
 

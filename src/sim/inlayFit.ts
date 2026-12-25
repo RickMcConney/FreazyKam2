@@ -66,13 +66,12 @@ import { generateInlayFemale, generateInlayMale, type InlayParams } from '../cam
 import { generateGcode } from '../cam/gcode'
 import { flattenPath } from '../cam/pathFlattener'
 import { parseGcode } from './gcodeParser'
-import { movesToDrawing } from '../cam/machineFrame'
+import { originWorldXY, movesToDrawing } from '../cam/machineFrame'
 import { Heightfield, type HeightfieldGrid } from './heightfield'
 import {
   AUDIT_POST, regionFromPaths, offsetRegion, rasterizeRegion, clusterMask, type AuditCluster,
 } from './toolpathAudit'
 import { useWorkpieceStore, zDatumOffsetMM } from '../store/workpieceStore'
-import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
 import type { AnyOperation, MotionSegment } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
 

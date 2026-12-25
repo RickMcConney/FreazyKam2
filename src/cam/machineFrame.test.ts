@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { toMachine, fromMachine, movesToDrawing, MACHINE_X_DIRS, nextMachineXDir, turnedOrigin, type MachineXDir } from './machineFrame'
+import { toMachine, fromMachine, movesToDrawing, MACHINE_X_DIRS, nextMachineXDir, turnedOrigin, type MachineXDir, originWorldXY } from './machineFrame'
 import { generateGcode } from './gcode'
 import { parseGcode } from '../sim/gcodeParser'
 import { useWorkpieceStore, type OriginPosition } from '../store/workpieceStore'
@@ -168,5 +168,14 @@ describe('turning the whole setup (Rotate on an empty drawing)', () => {
     const s = useWorkpieceStore.getState()
     expect([s.widthMM, s.heightMM, s.origin, s.machineXDir, s.tableLimitWidthMM, s.tableLimitHeightMM])
       .toEqual([2440, 1220, 'bottom-right', 'up', 2500, 1300])
+  })
+})
+
+describe('where the work origin lies on the drawing', () => {
+  it('is the point of the stock its name says, top being the far edge', () => {
+    const at = (o: Parameters<typeof originWorldXY>[0]) => { const { x, y } = originWorldXY(o, 100, 60); return [x, y] }
+    expect([at('top-left'), at('top-center'), at('top-right')]).toEqual([[0, 60], [50, 60], [100, 60]])
+    expect([at('mid-left'), at('center'), at('mid-right')]).toEqual([[0, 30], [50, 30], [100, 30]])
+    expect([at('bottom-left'), at('bottom-center'), at('bottom-right')]).toEqual([[0, 0], [50, 0], [100, 0]])
   })
 })

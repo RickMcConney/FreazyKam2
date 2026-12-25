@@ -10,13 +10,14 @@
 import { thousands } from '../thousands'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { batchOf, isSecondHalf, useToolpathStore, type AnyOperation, type MotionSegment } from '../store/toolpathStore'
+import { useToolpathStore, type AnyOperation, type MotionSegment } from '../store/toolpathStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { NumericInput } from '../components/NumericInput'
 import { useWorkpieceStore, feedValue, feedUnit, feedToMM, feedStep, lenValue } from '../store/workpieceStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useUIStore } from '../store/uiStore'
 import { feedsForTool, percentFor, fmtPercent, spindlePercentRange, aimChipLoad, toolChipCeilingMM, minChipLoad, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from '../cam/feeds'
+import { overrideIn, setFeedOverride } from '../ops/feedOverride'
 import { useOpRunTimes } from './useOpRunTimes'
 import { fmtMinSec } from './format'
 import { cx } from '../ui'
@@ -149,14 +150,6 @@ function OverrideSlider({ label, pct, range, onDraft, onCommit, onReset, resetTi
 
 type Draft = { feedPercent?: number; spindlePercent?: number; plungePercent?: number }
 
-/** The operations an override set on `op` is written to: those its Generate made that cut the
- *  same half with the same tool. By half too: both halves of a pocket or an inlay may be cut
- *  with one bit, and slowing the finish must not slow the clearing. */
-export function overrideReaches(op: AnyOperation, operations: AnyOperation[]): AnyOperation[] {
-  const half = (o: AnyOperation) => (o.type === 'inlay' ? o.phase : isSecondHalf(o))
-  return batchOf(op, operations).filter((o) => o.toolId === op.toolId && half(o) === half(op))
-}
-
 /** What a tool runs at under an override, the chip that makes, and where a limit cuts it short. */
 function feedsOf(tool: Tool, over: Draft, wp: ReturnType<typeof useWorkpieceStore.getState>) {
   const { feedPercent = 100, spindlePercent = 100, plungePercent } = over
@@ -198,9 +191,6 @@ export function FeedsLine({ op, tool, roughing }: { op: AnyOperation; tool: Tool
   )
 }
 
-/** The override the box edits: a 3D Profile's roughing bit has one of its own. */
-const overrideIn = (op: AnyOperation, roughing?: boolean): Draft => (roughing && op.type === 'profile3d' ? op.roughingFeeds ?? {} : op)
-
 /** One tool's feeds, with this operation's override of them, inside that tool's box.
  *  `roughing`: a 3D Profile's roughing bit. `follows`: the box the override is set in, when the
  *  SAME bit does both passes: one override covers both, so here it is only shown. */
@@ -221,19 +211,9 @@ export function FeedsSection({ op, tool, roughing, follows }: { op: AnyOperation
   const isDrill = op.type === 'drill'
   const minChip = minChipLoad(tool.type, tool.diameterMM, wp.material, ceiling)
 
-  // Written to every operation this Generate made that cuts with this half's tool, as the
-  // form's own settings are. 100 is stored as nothing: no override.
-  // (A plunge kept at 100 while the feed is overridden is not the same as going with it.)
   const commit = (key: keyof Draft, pct: number | undefined) => {
     setDraft((d) => ({ ...d, [key]: undefined }))
-    const value = pct === 100 && (key !== 'plungePercent' || feedPercent === 100) ? undefined : pct
-    const { operations, updateOperations } = useToolpathStore.getState()
-    const live = operations.find((o) => o.id === op.id)
-    if (!live) return
-    const same = overrideReaches(live, operations)
-    if (same.every((o) => overrideIn(o, roughing)[key] === value)) return
-    updateOperations(same.map((o) => ({ id: o.id, updates: (roughing
-      ? { roughingFeeds: { ...overrideIn(o, true), [key]: value } } : { [key]: value }) as Partial<AnyOperation> })))
+    setFeedOverride(op.id, { [key]: pct }, roughing)
   }
 
   // How far off the plain figure a typed one may be and still be the number that is on screen.

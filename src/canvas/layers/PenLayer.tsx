@@ -7,7 +7,7 @@ import { useCanvasStore } from '../../store/canvasStore'
 import { useUIStore } from '../../store/uiStore'
 import { useWorkpieceStore } from '../../store/workpieceStore'
 import { majorStepMM, minorStepMM } from '../gridUtils'
-import { originWorldXY } from './WorkpieceLayer'
+import { originWorldXY } from '../../cam/machineFrame'
 
 
 interface Props {

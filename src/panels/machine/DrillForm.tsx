@@ -1,9 +1,9 @@
 // ─── Drill form ───────────────────────────────────────────────────────────────
 import { useOpForm, usePathBatch, OpFormFooter } from './opForm'
-import { type FormGenerateArgs } from './batchGenerate'
+import { type FormGenerateArgs } from '../../ops/batchGenerate'
 import { FormShell, PathChip, PathListSection, PathRevisionHint, usePathToggle, ExcludedAfter, useExcludedPathIds, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, StartRow, useStartZ, toolsOfType, pickToolId } from './shared'
 import { ToolPicker } from './ToolPicker'
-import type { BatchItem } from './batchGenerate'
+import type { BatchItem } from '../../ops/batchGenerate'
 import { useEffect, useRef, useMemo } from 'react'
 import { ICON } from '../../theme'
 import { AlertCircle, X } from 'lucide-react'
@@ -16,7 +16,7 @@ import { useUIStore } from '../../store/uiStore'
 import { seedStepDownMM } from '../../cam/feeds'
 import { extractCircles, locationOrder, type CircleInfo } from '../../canvas/selectionUtils'
 import { type StartFrom } from '../../cam/startHeight'
-import { drillFormDefaults, drillPathItem, HELICAL_TOOL_TYPES, newOpForm } from './opDefaults'
+import { drillFormDefaults, drillPathItem, HELICAL_TOOL_TYPES, newOpForm } from '../../ops/opDefaults'
 
 interface DrillFormState {
   toolId: string

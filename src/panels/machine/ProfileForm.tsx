@@ -1,14 +1,14 @@
 // ─── Profile form ─────────────────────────────────────────────────────────────
 import { useOpForm, usePathBatch, OpFormFooter } from './opForm'
-import { type FormGenerateArgs } from './batchGenerate'
+import { type FormGenerateArgs } from '../../ops/batchGenerate'
 import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, sizedFor, stepDownValue, directionValue, capital, noteCls, onOff, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, NoPathBanner, CheckRow, BatchPathList } from './shared'
 import { ToolPicker } from './ToolPicker'
 import InfoPopover from '../../components/InfoPopover'
-import { supersededProfiles } from './reviseBatch'
+import { supersededProfiles } from '../../ops/reviseBatch'
 import { ProfileTabs } from './ProfileTabs'
 import { useRegionPicking } from './useRegionPicking'
-import { skipOpenPaths, skippedOpenMsg } from './containment'
-import { outermostPaths } from './selectionKinds'
+import { skipOpenPaths, skippedOpenMsg } from '../../ops/containment'
+import { outermostPaths } from '../../ops/selectionKinds'
 import { type StartFrom, profileCutMarginMM, profileReliefMarginMM } from '../../cam/startHeight'
 import { useMemo } from 'react'
 import { useToolStore, type CuttingDirection } from '../../store/toolStore'
@@ -19,9 +19,9 @@ import { useSelectedPathsInOrder } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { seedStepDownMM } from '../../cam/feeds'
 import { regenerateMany } from '../../cam/regenerate'
-import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
-import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
-import { DEFAULT_BRIDGE_MAX_MM, DEFAULT_CORNER_TOLERANCE_MM, DEFAULT_FINISH_PASS_MM, PROFILE_TOOL_TYPES, profileFormDefaults, profileSaveKeys, savedProfileFor, newOpForm } from './opDefaults'
+import { CornerReliefField } from './CornerReliefField'
+import { DEFAULT_RELIEF_SHORT_PCT, type ReliefSetting } from '../../cam/cornerRelief'
+import { DEFAULT_BRIDGE_MAX_MM, DEFAULT_CORNER_TOLERANCE_MM, DEFAULT_FINISH_PASS_MM, PROFILE_TOOL_TYPES, profileFormDefaults, profileSaveKeys, savedProfileFor, newOpForm } from '../../ops/opDefaults'
 import { maxCutRadiusMM, toolRadiusAtHeight } from '../../cam/geom'
 
 interface ProfileFormState {
@@ -39,7 +39,7 @@ interface ProfileFormState {
   roundCorners: boolean
   cornerToleranceMM: number
   /** CORNER RELIEF — stored on the op as `cornerRelief` (absent = none) and `reliefShortPct`. */
-  cornerRelief: ReliefChoice
+  cornerRelief: ReliefSetting
   reliefShortPct: number
   /** FINISHING PASS — stored on the op as `finishPassMM` (0 = off) and `springPass`. */
   finishPass: boolean
@@ -87,7 +87,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       // A profile saved before the option existed has none, and stays unrounded.
       roundCorners: (editOp.cornerToleranceMM ?? 0) > 0,
       cornerToleranceMM: (editOp.cornerToleranceMM ?? 0) > 0 ? editOp.cornerToleranceMM! : DEFAULT_CORNER_TOLERANCE_MM,
-      cornerRelief: (editOp.cornerRelief ?? 'none') as ReliefChoice,
+      cornerRelief: (editOp.cornerRelief ?? 'none') as ReliefSetting,
       reliefShortPct: editOp.reliefShortPct ?? DEFAULT_RELIEF_SHORT_PCT,
       finishPass: (editOp.finishPassMM ?? 0) > 0,
       finishPassMM: (editOp.finishPassMM ?? 0) > 0 ? editOp.finishPassMM! : DEFAULT_FINISH_PASS_MM,
@@ -213,7 +213,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     const finishPassMM = finishing ? form.finishPassMM : 0
     const springPass = finishing && form.springPass
     // Not with Optimize Path, whose routed network has no loop of its own to relieve.
-    const cornerRelief: ReliefChoice = side !== 'centerline' && !sharing ? form.cornerRelief : 'none'
+    const cornerRelief: ReliefSetting = side !== 'centerline' && !sharing ? form.cornerRelief : 'none'
     const { reliefShortPct } = form
     if (sharing) {
       const [first, ...rest] = selectedPaths

@@ -30,7 +30,8 @@ import { SelectionLayer, SelectionHandleLayer } from './layers/SelectionLayer'
 import { ShapePreviewLayer } from './layers/ShapePreviewLayer'
 import { ShapeDimLayer } from './layers/ShapeDimLayer'
 import { TransformDimLayer } from './layers/TransformDimLayer'
-import { NON_SHAPE_TOOLS, ShapeHoverPreview } from './layers/ShapeHoverPreview'
+import { ShapeHoverPreview } from './layers/ShapeHoverPreview'
+import { NON_SHAPE_TOOLS } from './originShape'
 import { StampPreview } from './layers/StampPreview'
 import { useStampTool } from './useStampTool'
 import { SCALE_LOCKED_SHAPES } from '../shapes/shapeGenerators'
@@ -825,7 +826,7 @@ useNudge(gesture)
           <HoverHighlightLayer viewport={viewport} />
           <HoldPreviewLayer viewport={viewport} />
           <ShapeHoverPreview viewport={viewport} />
-          <StampPreview viewport={viewport} />
+          <StampPreview />
         </Layer>
 
         {/* Layer 3: Screen-space overlay — origin indicator, selection outline, rulers. */}

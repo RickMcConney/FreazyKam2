@@ -20,8 +20,8 @@ import { plugCutoutD, cutoutIsOwnOutline, type FloorStrategy } from '../cam/inla
 import { flattenPath, signedArea } from '../cam/pathFlattener'
 import { nextPathColor } from '../importers/svgImporter'
 import { uid } from '../uid'
-import { discardFailedOps } from '../panels/machine/batchGenerate'
-import type { groupPathsByContainment } from '../panels/machine/containment'
+import { discardFailedOps } from '../ops/batchGenerate'
+import type { groupPathsByContainment } from '../ops/containment'
 
 export interface InlaySettings {
   vbitToolId: string

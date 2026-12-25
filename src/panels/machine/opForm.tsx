@@ -7,9 +7,9 @@ import { useToolStore, type Tool } from '../../store/toolStore'
 import { useToolpathStore, batchOf, type AnyOperation, type PocketOperation, type VCarveOperation } from '../../store/toolpathStore'
 import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
 import { seedStepDownMM } from '../../cam/feeds'
-import { generateReason, type BatchItem, type FormGenerateArgs, type GenerateReason } from './batchGenerate'
-import { reviseBatch, reviseGroupBatch, halfKeyOf, staleGroupOps, type Half, type PathGroup } from './reviseBatch'
-import { clearingFirst } from '../operationsOrder'
+import { generateReason, type BatchItem, type FormGenerateArgs, type GenerateReason } from '../../ops/batchGenerate'
+import { reviseBatch, reviseGroupBatch, halfKeyOf, staleGroupOps, type Half, type PathGroup } from '../../ops/reviseBatch'
+import { clearingFirst } from '../../ops/operationsOrder'
 import { useSessionOps, useBatchGenerate, pathIndex, generateLabel, FormError, FormNotice, OpSummary, GenerateBtn } from './shared'
 
 /** A step-down chosen for one cutter is not one for another (src/panels/CLAUDE.md). */

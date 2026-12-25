@@ -4,9 +4,9 @@
 // Keyed by path id, invalidated when the path's d changes. (Keying on the full
 // d string never evicted, so the module-level map grew with every transform
 // bake for the app's lifetime — tofix.md H2.) Size cap covers deleted paths.
-import { pointInPolygon, interiorPoint } from '../../cam/geom'
-import { flattenPath, isOpenSubpath } from '../../cam/pathFlattener'
-import type { ImportedPath } from '../../store/pathsStore'
+import { pointInPolygon, interiorPoint } from '../cam/geom'
+import { flattenPath, isOpenSubpath } from '../cam/pathFlattener'
+import type { ImportedPath } from '../store/pathsStore'
 
 // ALL subpaths are kept, not just the first: a compound path (text, a glyph with
 // counters, a multi-loop import) was previously represented by whichever subpath

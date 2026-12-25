@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { MotionLimits } from '../sim/motionPlanner'
-import { nextMachineXDir, turnedOrigin, type MachineXDir } from '../cam/machineFrame'
+import { nextMachineXDir, turnedOrigin, type MachineXDir, type OriginPosition } from '../cam/machineFrame'
 import { useTimelineStore } from '../timeline/timelineStore'
 import type { WorkpieceEventChanges } from '../timeline/events'
 import { DEFAULT_CUSTOM_DIAL_RPM, normalizeCustomDial, spindleRpmRange, clampToChartedRange, type SpindleType } from './spindle'
@@ -11,10 +11,7 @@ import { normalizeBridges, type BridgeSet } from '../cam/bridges'
 
 export type Units = 'mm' | 'in'
 
-export type OriginPosition =
-  | 'top-left' | 'top-center' | 'top-right'
-  | 'mid-left' | 'center' | 'mid-right'
-  | 'bottom-left' | 'bottom-center' | 'bottom-right'
+export type { OriginPosition }
 
 export const ORIGIN_NAME: Record<OriginPosition, string> = {
   'top-left': 'Top left', 'top-center': 'Top centre', 'top-right': 'Top right',

@@ -5,7 +5,7 @@
 // so the stock spans from −origin to size − origin on each axis.
 
 import type { OriginPosition } from '../store/workpieceStore'
-import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
+import { originWorldXY } from '../cam/machineFrame'
 
 export interface Rect { minX: number; minY: number; maxX: number; maxY: number }
 

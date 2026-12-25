@@ -1,6 +1,6 @@
 // ─── Photo V-Carve form ───────────────────────────────────────────────────────
 import { OpFormFooter } from './opForm'
-import type { SingleGenerate } from './batchGenerate'
+import type { SingleGenerate } from '../../ops/batchGenerate'
 import { FormShell, ToolSection, defaultsFor, noteCls, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, useSingleGenerate } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { ToolPicker } from './ToolPicker'
@@ -15,7 +15,7 @@ import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { extractRectInfo } from '../../canvas/selectionUtils'
 import { grooveWidthMM, lineSpacingMM } from '../../cam/photoVcarve'
 import { includedAngleDeg } from '../../cam/geom'
-import { PHOTO_VCARVE_TOOL_TYPES, photoVcarveFormDefaults, norm180, newOpForm } from './opDefaults'
+import { PHOTO_VCARVE_TOOL_TYPES, photoVcarveFormDefaults, norm180, newOpForm } from '../../ops/opDefaults'
 
 interface PhotoVCarveFormState {
   toolId: string

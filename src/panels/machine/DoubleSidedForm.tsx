@@ -19,7 +19,7 @@ import {
   type DoubleSided, type FlipDirection,
 } from '../../cam/doubleSided'
 import { applyTransformSteps } from '../../canvas/selectionUtils'
-import { HELICAL_TOOL_TYPES, toolsOfType } from './opDefaults'
+import { HELICAL_TOOL_TYPES, toolsOfType } from '../../ops/opDefaults'
 
 const FLIPS = ['left-right', 'top-bottom'] as const
 const FLIP_LABELS: Record<FlipDirection, string> = { 'left-right': 'Left ↔ Right', 'top-bottom': 'Top ↔ Bottom' }

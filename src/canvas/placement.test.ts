@@ -8,7 +8,7 @@ import { useToolpathStore } from '../store/toolpathStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useUIStore } from '../store/uiStore'
 import { placementSnapTargets } from './placementSnap'
-import { originShape } from './layers/ShapeHoverPreview'
+import { originShape } from './originShape'
 import { fontsVersion, isFontLoaded, loadFont, onFontsLanded } from '../shapes/textGenerator'
 
 describe('what a shape or a stamp snaps to', () => {

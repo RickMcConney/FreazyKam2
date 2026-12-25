@@ -1,6 +1,6 @@
 // ─── Surface form ─────────────────────────────────────────────────────────────
 import { useOpForm, OpFormFooter } from './opForm'
-import type { SingleGenerate } from './batchGenerate'
+import type { SingleGenerate } from '../../ops/batchGenerate'
 import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, useSessionOps, toolsOfType, pickToolId, useSingleGenerate, StepoverField, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, noteCls } from './shared'
 import { ToolPicker } from './ToolPicker'
 import { useToolStore, type PassDirection } from '../../store/toolStore'
@@ -8,7 +8,7 @@ import { type SurfaceOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore } from '../../store/formDefaultsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { seedStepDownMM } from '../../cam/feeds'
-import { SURFACE_TOOL_TYPES, surfaceFormDefaults, newOpForm } from './opDefaults'
+import { SURFACE_TOOL_TYPES, surfaceFormDefaults, newOpForm } from '../../ops/opDefaults'
 
 interface SurfaceFormState {
   toolId: string

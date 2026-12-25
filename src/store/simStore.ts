@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { movesToDrawing } from '../cam/machineFrame'
+import { originWorldXY, movesToDrawing } from '../cam/machineFrame'
 import { parseGcode, lineStartsOf, type SimMessage, type SimSegment, type ToolStart, type ToolState } from '../sim/gcodeParser'
 import { useWorkpieceStore, zDatumOffsetMM, machineMotionLimits } from './workpieceStore'
 import { useUIStore } from './uiStore'
@@ -177,10 +177,8 @@ export const useSimStore = create<SimState>()((set, get) => ({
     })
     // The rapid check, once the player is up. A newer load (or a clear) in the meantime
     // replaced `segments`, and this result belongs to the program it was worked out for.
-    // (WorkpieceLayer is imported lazily: it reaches useSheets, which imports this store.)
     const segments = parsed.segments
     setTimeout(async () => {
-      const { originWorldXY } = await import('../canvas/layers/WorkpieceLayer')
       if (get().segments !== segments) return
       const { widthMM, heightMM, origin } = useWorkpieceStore.getState()
       const org = originWorldXY(origin, widthMM, heightMM)

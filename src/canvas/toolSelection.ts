@@ -18,7 +18,7 @@
 //   - a selection emptied.
 import { useUIStore } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
-import { NON_SHAPE_TOOLS } from './layers/ShapeHoverPreview'
+import { NON_SHAPE_TOOLS } from './originShape'
 
 /** Does this tool make a new item, rather than work on the selection? */
 export function makesNew(tool: string): boolean {

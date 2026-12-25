@@ -3,22 +3,21 @@
 // bridge (mcp/commands.ts) creates an operation from exactly what the form would have
 // shown: the same seed values, and the same rules for which tools an op may use.
 
-import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
-import type { ReliefChoice } from './CornerReliefField'
-import type { Tool, ToolType, CuttingDirection, PassDirection } from '../../store/toolStore'
-import type { CutSide } from '../../store/toolpathStore'
-import type { StartFrom } from '../../cam/startHeight'
-import type { PocketStrategy } from '../../cam/pocket'
-import { seedStepDownMM } from '../../cam/feeds'
-import { mergeWithDefaults } from '../../store/formDefaultsStore'
-import type { ImportedPath } from '../../store/pathsStore'
-import type { CircleInfo } from '../../canvas/selectionUtils'
+import { DEFAULT_RELIEF_SHORT_PCT, type ReliefSetting } from '../cam/cornerRelief'
+import type { Tool, ToolType, CuttingDirection, PassDirection } from '../store/toolStore'
+import type { CutSide } from '../store/toolpathStore'
+import type { StartFrom } from '../cam/startHeight'
+import type { PocketStrategy } from '../cam/pocket'
+import { seedStepDownMM } from '../cam/feeds'
+import { mergeWithDefaults } from '../store/formDefaultsStore'
+import type { ImportedPath } from '../store/pathsStore'
+import type { CircleInfo } from '../canvas/selectionUtils'
 import type { BatchItem } from './batchGenerate'
-import type { Profile3dOperation } from '../../store/toolpathStore'
-import { isVCutter } from '../../cam/geom'
-import { DEFAULT_RELIEF_MM } from '../../cam/depthMapMesh'
-import { DEFAULT_V_FLOOR_STEP_MM, type FloorStrategy } from '../../cam/inlay'
-import type { FluteBreakpoint } from '../../cam/fluting'
+import type { Profile3dOperation } from '../store/toolpathStore'
+import { isVCutter } from '../cam/geom'
+import { DEFAULT_RELIEF_MM } from '../cam/depthMapMesh'
+import { DEFAULT_V_FLOOR_STEP_MM, type FloorStrategy } from '../cam/inlay'
+import type { FluteBreakpoint } from '../cam/fluting'
 
 /**
  * A NEW operation's form: what the user last used over the factory `defaults`, except what belonged to
@@ -101,7 +100,7 @@ export function profileFormDefaults(defaultTool: Tool | undefined, thicknessMM: 
     sharedLines: false,
     bridgeGaps: false,
     bridgeMaxMM: DEFAULT_BRIDGE_MAX_MM,
-    cornerRelief: 'none' as ReliefChoice,
+    cornerRelief: 'none' as ReliefSetting,
     reliefShortPct: DEFAULT_RELIEF_SHORT_PCT,
     // Deliberately not carried over from the saved defaults — see PocketForm.
     startFrom: { mode: 'auto' } as StartFrom,
@@ -155,7 +154,7 @@ export function pocketFormDefaults(defaultTool: Tool | undefined, thicknessMM: n
     fillDirection: 'mixed' as PassDirection,
     rampIn: true,
     allowanceMM: 0,
-    cornerRelief: 'none' as ReliefChoice,
+    cornerRelief: 'none' as ReliefSetting,
     reliefShortPct: DEFAULT_RELIEF_SHORT_PCT,
     // No finishing tool: an ordinary one-tool pocket. Picking one is remembered with the rest.
     finishToolId: '',

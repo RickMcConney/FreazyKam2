@@ -6,14 +6,13 @@ import { useWorkpieceStore } from '../store/workpieceStore'
 import { regenerateAffected } from '../cam/regenerate'
 import { stripAt, type StripPick } from '../cam/bridgePick'
 import { cornerClearMM, MAX_JOIN_MM, distToBridgeLine } from '../cam/bridges'
-import { tabTAt, tabPointAt } from '../cam/tabPlacement'
+import { tabTAt, tabPointAt, outsideSide } from '../cam/tabPlacement'
 import { tabOutline } from '../cam/stlOutline'
 import type { ImportedPath } from '../store/pathsStore'
 import { holdIndexNow, cutterRadiusFor, addStrip } from '../tools/bridgesRun'
 import { closestVisiblePath, onCanvas, type FlatOf } from './pathHit'
 import type { CanvasView } from './useCanvasView'
 import { screenToCNC } from './viewport'
-import { outsideSide } from './layers/TabLayer'
 
 // The Tabs form's CLICK TO PLACE (uiStore.tabPlace). It places the kind the form's Hold With
 // toggle is on — never decides for itself:

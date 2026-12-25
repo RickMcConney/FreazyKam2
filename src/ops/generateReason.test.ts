@@ -3,12 +3,12 @@
 // every doubt has to read as a reason.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { generateReason, type FormGenerateArgs } from './batchGenerate'
-import { useToolpathStore, type AnyOperation } from '../../store/toolpathStore'
-import { useToolStore, type Tool } from '../../store/toolStore'
-import { useWorkpieceStore } from '../../store/workpieceStore'
-import { toolShapesOf } from '../../cam/toolShapes'
+import { useToolpathStore, type AnyOperation } from '../store/toolpathStore'
+import { useToolStore, type Tool } from '../store/toolStore'
+import { useWorkpieceStore } from '../store/workpieceStore'
+import { toolShapesOf } from '../cam/toolShapes'
 
-vi.mock('../../cam/regenerate', () => ({
+vi.mock('../cam/regenerate', () => ({
   regenerateAffectedMany: vi.fn(), regenerateAffected: vi.fn(), regenerateMany: vi.fn(),
   regenerateOperation: vi.fn(), regenerateAll: vi.fn(), regenerateEdited: vi.fn(),
 }))

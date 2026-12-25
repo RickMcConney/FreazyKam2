@@ -1,9 +1,9 @@
 // ─── Trochoidal form ──────────────────────────────────────────────────────────
 import { useOpForm, usePathBatch, OpFormFooter } from './opForm'
-import { type FormGenerateArgs } from './batchGenerate'
+import { type FormGenerateArgs } from '../../ops/batchGenerate'
 import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, type SectionValue, toolsOfType, pickToolId, LengthInput, NoPathBanner, CheckRow, BatchPathList } from './shared'
 import { useRegionPicking } from './useRegionPicking'
-import { skipOpenPaths, skippedOpenMsg } from './containment'
+import { skipOpenPaths, skippedOpenMsg } from '../../ops/containment'
 import { ToolPicker } from './ToolPicker'
 import { useToolStore, type CuttingDirection } from '../../store/toolStore'
 import { type CutSide, type TrochoidalOperation } from '../../store/toolpathStore'
@@ -12,7 +12,7 @@ import { type ImportedPath } from '../../store/pathsStore'
 import { useSelectedPathsInOrder } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { trochoidalEngagementFraction, seedStepDownMM } from '../../cam/feeds'
-import { TROCHOIDAL_TOOL_TYPES, trochoidalFormDefaults, trochoidalToolSeeds, newOpForm } from './opDefaults'
+import { TROCHOIDAL_TOOL_TYPES, trochoidalFormDefaults, trochoidalToolSeeds, newOpForm } from '../../ops/opDefaults'
 
 interface TrochoidalFormState {
   toolId: string

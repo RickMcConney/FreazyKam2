@@ -29,7 +29,7 @@ import { Segmented } from '../../ui'
 import { resolveStartZ, listFlatFloorOps, type StartFrom, type StartZ } from '../../cam/startHeight'
 import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
 import { useFormDefaultsStore } from '../../store/formDefaultsStore'
-import { generateReason, runBatchGenerate, singleGenerateArgs, type BatchGenerateArgs, type FormGenerateArgs, type GenerateReason, type SingleGenerate } from './batchGenerate'
+import { generateReason, runBatchGenerate, singleGenerateArgs, type BatchGenerateArgs, type FormGenerateArgs, type GenerateReason, type SingleGenerate } from '../../ops/batchGenerate'
 import { useExcludedPaths, togglePathInSelection, watchSelectionForExclusions, placeExcluded, type ExcludedPath } from './pathExclusion'
 
 // Tracks operations created by this form instance, keyed by target (path/group id), so a
@@ -343,7 +343,7 @@ export function PathListSection({ count, toggle = false, listed, children }: {
 
 
 // Defined beside the forms' new-op defaults so the MCP bridge can use them too.
-export { toolsOfType, pickToolId } from './opDefaults'
+export { toolsOfType, pickToolId } from '../../ops/opDefaults'
 
 /** The bare tool dropdown, for the forms with nothing to list under it (Nest, Tiling, Double-Sided). */
 export function ToolSelector({ tools, value, onChange }: {
@@ -889,7 +889,7 @@ export function FormError({ msg }: { msg: string | null }) {
   )
 }
 
-export { discardFailedOps } from './batchGenerate'
+export { discardFailedOps } from '../../ops/batchGenerate'
 
 /**
  * `[message, report, clear]` for a form's Generate.

@@ -9,7 +9,7 @@ import { materialInfo, materialColors, swatchFill, useMaterialLibrary } from '..
 import { openProjectSettings } from '../design/openProjectSettings'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { rigidityInfo } from '../rigidity'
-import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
+import { originWorldXY } from '../cam/machineFrame'
 import { BUILD_DATE } from '../version'
 import { shapeDisplayName, type ShapeType } from '../shapes/shapeGenerators'
 import { majorStepMM, minorStepMM, formatRulerLabel } from '../canvas/gridUtils'

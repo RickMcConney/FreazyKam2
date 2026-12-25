@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { singleGenerateArgs, type BatchSession } from './batchGenerate'
-import { useToolpathStore, type AnyOperation } from '../../store/toolpathStore'
+import { useToolpathStore, type AnyOperation } from '../store/toolpathStore'
 
 const session: BatchSession = { liveOpId: () => undefined, remember: () => {}, forget: () => {} }
 const opened = { id: 'op1', name: 'Surface (6mm)', type: 'surface' } as unknown as AnyOperation

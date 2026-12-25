@@ -4,7 +4,7 @@ import { Group, Shape } from 'react-konva'
 import type { Viewport } from '../viewport'
 import { useWorkpieceStore } from '../../store/workpieceStore'
 import { useUIStore } from '../../store/uiStore'
-import { originWorldXY } from './WorkpieceLayer'
+import { originWorldXY } from '../../cam/machineFrame'
 import { majorStepMM, minorStepMM, formatRulerLabel } from '../gridUtils'
 import { canvasTheme } from '../../theme'
 

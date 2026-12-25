@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { groupPathsByContainment, skipOpenPaths, isOpenPath } from './containment'
-import type { ImportedPath } from '../../store/pathsStore'
+import type { ImportedPath } from '../store/pathsStore'
 
 const mk = (id: string, d: string): ImportedPath =>
   ({ id, name: id, d, visible: true, color: '#fff' } as ImportedPath)

@@ -4,7 +4,7 @@ vi.mock('../cam/regenerate') // it reaches for the worker pool
 
 const { TOOLS } = await import('./tools')
 const { commands } = await import('./commands')
-const { TOOLPATH_KINDS } = await import('../panels/machine/toolpathKinds')
+const { TOOLPATH_KINDS } = await import('../ops/toolpathKinds')
 
 describe('the tools the tab declares to the MCP server', () => {
   it('every declared tool runs a command of the same name', () => {

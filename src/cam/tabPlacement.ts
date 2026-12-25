@@ -12,7 +12,7 @@
 // drawn on top of each other.
 
 import type { Pt2 } from './pathFlattener'
-import { arcLengths, polylineLength, polylinesLength } from './geom'
+import { arcLengths, pointInPolygon, polylineLength, polylinesLength } from './geom'
 
 // A vertex is a corner when the outline turns by more than this there. A flattened curve
 // turns by only a few degrees per vertex at 0.05 mm, so this finds the drawn corners and
@@ -154,4 +154,13 @@ export function tabPointAt(subpaths: Pt2[][], t: number): { x: number; y: number
     }
   }
   return last
+}
+
+// The left of the tangent is outside when a point a hair that way is in none — or an even
+// number — of the outline's rings.
+export function outsideSide(outline: Pt2[][], x: number, y: number, tx: number, ty: number): 1 | -1 {
+  const e = 0.01
+  let inside = false
+  for (const ring of outline) if (ring.length > 2 && pointInPolygon(x - ty * e, y + tx * e, ring)) inside = !inside
+  return inside ? -1 : 1
 }

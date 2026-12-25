@@ -1,6 +1,6 @@
 // ─── Fluting form ─────────────────────────────────────────────────────────────
 import { useOpForm, usePathBatch, OpFormFooter } from './opForm'
-import { type FormGenerateArgs } from './batchGenerate'
+import { type FormGenerateArgs } from '../../ops/batchGenerate'
 import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, noteCls, toolsOfType, pickToolId, NoPathBanner, CheckRow, BatchPathList, StartRow, useStartZ } from './shared'
 import { ToolPicker } from './ToolPicker'
 import { useMemo } from 'react'
@@ -14,7 +14,7 @@ import { seedStepDownMM } from '../../cam/feeds'
 import { toolRadiusAtHeight } from '../../cam/geom'
 import type { FluteBreakpoint } from '../../cam/fluting'
 import { strokeFootprintD, type StartFrom } from '../../cam/startHeight'
-import { FLUTING_TOOL_TYPES, flutingFormDefaults, flutingProfileOf, newOpForm } from './opDefaults'
+import { FLUTING_TOOL_TYPES, flutingFormDefaults, flutingProfileOf, newOpForm } from '../../ops/opDefaults'
 import { FluteProfileEditor } from './FluteProfileEditor'
 
 interface FlutingFormState {

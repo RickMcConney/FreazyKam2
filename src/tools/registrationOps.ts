@@ -19,7 +19,7 @@ import { useToolpathStore, type AddPayload, type AnyOperation } from '../store/t
 import { useToolStore, type Tool } from '../store/toolStore'
 import { extractCircles } from '../canvas/selectionUtils'
 import { seedStepDownMM } from '../cam/feeds'
-import { drillPathItem, HELICAL_TOOL_TYPES } from '../panels/machine/opDefaults'
+import { drillPathItem, HELICAL_TOOL_TYPES } from '../ops/opDefaults'
 import { dowelDepthMM, normalizeDoubleSided } from '../cam/doubleSided'
 import { normalizeTiling, stationDepthMM, stationTile } from '../cam/tiling'
 import { uid } from '../uid'

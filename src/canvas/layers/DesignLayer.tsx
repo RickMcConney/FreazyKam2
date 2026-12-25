@@ -15,6 +15,7 @@ import { decodeStlMesh } from '../../importers/stlImporter'
 import { placeStlModel } from '../../cam/stlPlacement'
 import { buildHeightMap } from '../../cam/profile3d'
 import { makeBatch, groupInto, strokeBatches, type BatchItem, type StrokeBatch } from '../batchDraw'
+import { pathItem } from '../pathItem'
 
 interface Props {
   viewport: Viewport
@@ -301,15 +302,6 @@ const StlPath = memo(function StlPath({ p, isSelected, liveTransform, followTran
 // transform's attrs — the batch itself is built once per gesture, since what is moving does
 // not change mid-drag.
 
-const itemCache = new WeakMap<ImportedPath, BatchItem | null>()
-function itemOf(p: ImportedPath): BatchItem | null {
-  if (itemCache.has(p)) return itemCache.get(p)!
-  const b = getBBox(p.d)
-  const it = b ? { path: new Path2D(p.d), minX: b.minX, minY: b.minY, maxX: b.maxX, maxY: b.maxY } : null
-  itemCache.set(p, it)
-  return it
-}
-
 const PLAIN_PX = 1.5
 const SELECTED_PX = 2
 // An ORIGINAL is drawn in ORIGINAL_COLOR (colors.ts) — a selected pattern's
@@ -333,7 +325,7 @@ function strokeSets(ps: ImportedPath[], selected: Set<string>, selectedColor: st
   for (const pass of [0, 1, 2]) {
     for (const p of ps) {
       if (rank(p) !== pass) continue
-      const item = itemOf(p)
+      const item = pathItem(p)
       if (!item) continue
       const key = ties.originals.has(p.id) ? `o|${ORIGINAL_COLOR}`
         : selected.has(p.id) ? `s|${selectedColor}`

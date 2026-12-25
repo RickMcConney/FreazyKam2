@@ -18,7 +18,7 @@ import {
 } from '../../cam/tiling'
 import { applyTiling, removeTiling } from '../../tools/tilingRun'
 import { holeTool } from '../../tools/registrationOps'
-import { HELICAL_TOOL_TYPES, toolsOfType } from './opDefaults'
+import { HELICAL_TOOL_TYPES, toolsOfType } from '../../ops/opDefaults'
 
 const AXES = ['y', 'x'] as const
 // A tile axis is a DRAWING axis (x = across the canvas); its label names the MACHINE axis

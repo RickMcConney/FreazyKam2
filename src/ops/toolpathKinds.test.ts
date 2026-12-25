@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { TOOLPATH_KINDS, checkSettings, type PlanContext, type SettingSpec } from './toolpathKinds'
 import { profile3dSettingsOf } from './opDefaults'
-import type { Profile3dOperation } from '../../store/toolpathStore'
-import type { Tool, ToolType } from '../../store/toolStore'
+import type { Profile3dOperation } from '../store/toolpathStore'
+import type { Tool, ToolType } from '../store/toolStore'
 
 const tool = (id: string, type: ToolType, diameterMM = 6): Tool => ({
   id, name: id, type, diameterMM, fluteCount: 2, rpm: 18000, xyFeedMmMin: 1000, zFeedMmMin: 300, maxDepthMM: 20,
@@ -26,14 +26,19 @@ function another(spec: SettingSpec, current: unknown, s: Record<string, unknown>
   return undefined
 }
 
+// Pinned for every type at once, below.
+const START_KEYS = ['startFrom', 'startDepthMM']
+
 describe('the toolpath registry', () => {
   for (const kind of Object.values(TOOLPATH_KINDS)) {
     describe(kind.type, () => {
-      const defaults = kind.plan([], {}, ctx, []).settings
+      // As the caller names them: a second tool's are held one level down on the operation.
+      const shownBy = (s: Record<string, unknown>) => { const p = kind.plan([], s, ctx, []); return p.shown ?? p.settings }
+      const defaults = shownBy({})
 
       // A setting that only means something with another (a roughing tool, a depth map) is
       // pinned with that other below, by name — not skipped silently.
-      for (const [key, spec] of Object.entries(kind.settings).filter(([, sp]) => !sp.onlyWith)) {
+      for (const [key, spec] of Object.entries(kind.settings).filter(([k, sp]) => !sp.onlyWith && !START_KEYS.includes(k))) {
         it(`a "${key}" given to create reaches the operation's settings`, () => {
           let s: Record<string, unknown>
           if (key === 'toolId') {
@@ -41,11 +46,13 @@ describe('the toolpath registry', () => {
             s = { toolId: allowed.find((t) => t.id !== defaults.toolId)!.id }
           } else {
             s = { [key]: another(spec, defaults[key], defaults) }
+            // The clearing tool's own id reads back as "self"; pinned below.
+            if (key === 'finishToolId') s.finishToolId = 'endmill-b'
             // A spring pass is a second finishing pass; with no finishing pass there is nothing to repeat.
             if (key === 'springPass') s.finishPassMM = 0.3
           }
           checkSettings(kind, s) // every value above is one the registry itself calls valid
-          expect(kind.plan([], s, ctx, []).settings[key]).toEqual(s[key])
+          expect(shownBy(s)[key]).toEqual(s[key])
         })
       }
 
@@ -188,5 +195,125 @@ describe('a profile made through create_toolpath uses the saved settings of its 
 
   it('lets a setting given to create override the side\'s saved one', () => {
     expect(plan({ side: 'centerline', depthMM: 0.5 })).toMatchObject({ toolId: 'vbit-a', depthMM: 0.5 })
+  })
+})
+
+describe('where a cut starts', () => {
+  const kinds = Object.values(TOOLPATH_KINDS).filter((k) => 'startFrom' in k.settings)
+  const start = (k: typeof kinds[number], s: Record<string, unknown>) => k.plan([], s, ctx, []).settings.startFrom
+
+  it('can be set on every type whose form has a Start', () => {
+    expect(kinds.map((k) => k.type).sort()).toEqual(['drill', 'fluting', 'photovcarve', 'pocket', 'profile', 'vcarve'])
+  })
+  it('is worked out from the cuts before it unless asked otherwise', () => {
+    for (const k of kinds) expect(start(k, {}), k.type).toEqual({ mode: 'auto' })
+  })
+  it('is the stock top, or a depth below it, as asked', () => {
+    for (const k of kinds) {
+      expect(start(k, { startFrom: 'stock' }), k.type).toEqual({ mode: 'stock' })
+      expect(start(k, { startDepthMM: 2 }), k.type).toEqual({ mode: 'manual', zMM: -2 })
+    }
+  })
+  it('is refused on a toolpath that leaves no floor, rather than quietly the stock top', () => {
+    for (const k of kinds) expect(() => start(k, { startFrom: 'gone' }), k.type).toThrow(/earlier toolpath/)
+  })
+  it('is refused said two ways', () => {
+    expect(() => checkSettings(TOOLPATH_KINDS.pocket, { startFrom: 'stock', startDepthMM: 2 })).toThrow(/not both/)
+  })
+})
+
+const square = (id: string, x: number) => ({ id, name: id, d: `M${x} 0 L${x + 30} 0 L${x + 30} 30 L${x} 30 Z`, visible: true, color: '#000' })
+
+describe('a pocket with a finishing tool', () => {
+  const kind = TOOLPATH_KINDS.pocket
+  const plan = (s: Record<string, unknown>, c = ctx) => kind.plan([square('a', 0), square('b', 50)], s, c, [])
+  const finishing = (s: Record<string, unknown>) => plan({ finishToolId: 'endmill-b', ...s }).settings.finishing as Record<string, unknown>
+
+  it('is two toolpaths per boundary, all the clearing first so there is one tool change', () => {
+    expect(plan({ finishToolId: 'endmill-b' }).items.map((i) => [i.fields.pathId, i.fields.finishHalf, i.fields.toolId])).toEqual([
+      ['a', undefined, undefined], ['b', undefined, undefined], ['a', true, 'endmill-b'], ['b', true, 'endmill-b']])
+    expect(finishing({})).toMatchObject({ toolId: 'endmill-b', clearToolId: 'endmill-a' })
+  })
+  it('finishes each pocket before the next with the same tool again, by "self" or by its id', () => {
+    for (const id of ['self', 'endmill-a']) {
+      expect(plan({ toolId: 'endmill-a', finishToolId: id }).items.map((i) => [i.fields.pathId, !!i.fields.finishHalf])).toEqual([['a', false], ['a', true], ['b', false], ['b', true]])
+    }
+  })
+  it('says "self" for the clearing tool\'s own id, so it follows when that one is changed', () => {
+    expect(plan({ toolId: 'endmill-a', finishToolId: 'endmill-a' }).shown!.finishToolId).toBe('self')
+  })
+  it('is an ordinary one-tool pocket with "none", whatever the form last used', () => {
+    const saved: PlanContext = { ...ctx, saved: () => ({ finishToolId: 'endmill-b' }) }
+    expect(plan({}, saved).items).toHaveLength(4)
+    expect(plan({ finishToolId: 'none' }, saved).items).toHaveLength(2)
+    expect(plan({ finishToolId: 'none' }, saved).settings.finishing).toBeUndefined()
+  })
+  it('will not finish with a tool a pocket cannot be cut with', () => {
+    expect(() => plan({ finishToolId: 'vbit-a' })).toThrow(/"finishToolId" cannot be "vbit-a".*endmill-b/)
+  })
+  for (const [key, field, value] of [
+    ['finishStepDownMM', 'stepDownMM', 1.3], ['finishStepoverPercent', 'stepoverPercent', 11], ['finishFloor', 'floor', true], ['finishWalls', 'walls', false],
+    ['finishStrategy', 'strategy', 'contour'], ['finishFillDirection', 'fillDirection', 'climb'], ['wallStockMM', 'wallStockMM', 0.7], ['floorStockMM', 'floorStockMM', 0.6], ['springPass', 'springPass', true],
+  ] as const) {
+    it(`"${key}" reaches the finishing`, () => {
+      expect(finishing({})[field]).not.toEqual(value)
+      expect(finishing({ [key]: value })[field]).toEqual(value)
+    })
+  }
+  it('every setting of the finishing is pinned above', () => {
+    expect(Object.entries(kind.settings).filter(([, s]) => s.onlyWith).map(([k]) => k).sort()).toEqual(
+      ['finishFillDirection', 'finishFloor', 'finishStepDownMM', 'finishStepoverPercent', 'finishStrategy', 'finishWalls', 'floorStockMM', 'springPass', 'wallStockMM'])
+  })
+  it('keeps a step-down typed for the finishing, and leaves it to auto feeds otherwise', () => {
+    expect(finishing({ finishStepDownMM: 1.3 }).stepDownManual).toBe(true)
+    expect(finishing({}).stepDownManual).toBe(false)
+  })
+})
+
+describe('a V-carve with a flat bottom', () => {
+  const kind = TOOLPATH_KINDS.vcarve
+  const plan = (s: Record<string, unknown>) => kind.plan([square('a', 0), square('b', 50)], s, ctx, [])
+  const clearing = (s: Record<string, unknown>) => plan({ clearToolId: 'endmill-b', ...s }).settings.clearing as Record<string, unknown>
+
+  it('is cleared by the end mill first, then carved by the V-bit', () => {
+    expect(plan({ clearToolId: 'endmill-b' }).items.map((i) => [i.fields.pathId, i.fields.clearPass, i.fields.toolId])).toEqual([
+      ['a', true, 'endmill-b'], ['b', true, 'endmill-b'], ['a', undefined, undefined], ['b', undefined, undefined]])
+    expect(clearing({})).toMatchObject({ toolId: 'endmill-b', vbitToolId: 'vbit-a' })
+  })
+  it('is one toolpath each when the V-bit clears it itself', () => {
+    const p = plan({ clearToolId: 'self' })
+    expect(p.items).toHaveLength(2)
+    expect(p.settings.clearing).toMatchObject({ toolId: 'vbit-a', vbitToolId: 'vbit-a' })
+  })
+  it('clears nothing with "none", and refuses a clearing tool that is not an end mill', () => {
+    expect(plan({ clearToolId: 'none' }).settings.clearing).toBeUndefined()
+    expect(() => plan({ clearToolId: 'ballnose-a' })).toThrow(/"clearToolId" cannot be "ballnose-a"/)
+  })
+  for (const [key, field, value] of [
+    ['clearStepDownMM', 'stepDownMM', 1.3], ['clearStepoverPercent', 'stepoverPercent', 33], ['clearStrategy', 'floorStrategy', 'contour'],
+    ['clearRampIn', 'rampIn', false], ['vFloorClear', 'skipVFloor', true], ['vFloorStepMM', 'vFloorStepMM', 0.77],
+  ] as const) {
+    it(`"${key}" reaches the clearing`, () => {
+      const given = key === 'vFloorClear' ? false : value
+      expect(clearing({})[field]).not.toEqual(value)
+      expect(clearing({ [key]: given })[field]).toEqual(value)
+    })
+  }
+  it('every setting of the clearing is pinned above', () => {
+    expect(Object.entries(kind.settings).filter(([, s]) => s.onlyWith).map(([k]) => k).sort()).toEqual(
+      ['clearRampIn', 'clearStepDownMM', 'clearStepoverPercent', 'clearStrategy', 'vFloorClear', 'vFloorStepMM'])
+  })
+})
+
+describe('feed overrides', () => {
+  it('are set on a toolpath that exists, of any type, not when it is made', () => {
+    for (const k of Object.values(TOOLPATH_KINDS)) {
+      expect(checkSettings(k, { feedPercent: 70 }, true), k.type).toEqual({ feedPercent: 70 })
+      expect(() => checkSettings(k, { feedPercent: 70 }), k.type).toThrow(/update_toolpath/)
+    }
+  })
+  it('a roughing tool has its own, on a 3D Profile only', () => {
+    expect(checkSettings(TOOLPATH_KINDS.profile3d, { roughingFeedPercent: 70 }, true)).toEqual({ roughingFeedPercent: 70 })
+    expect(() => checkSettings(TOOLPATH_KINDS.pocket, { roughingFeedPercent: 70 }, true)).toThrow(/no setting/)
   })
 })

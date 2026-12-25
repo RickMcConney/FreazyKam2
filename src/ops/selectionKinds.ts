@@ -21,9 +21,9 @@
 //    sit to each other. A label made only of closed glyphs with no stroke anywhere (a lone
 //    "D"), or a perfectly round glyph, cannot be told from a hole this way and reads as one.
 
-import { interiorPoint } from '../../cam/geom'
-import { isOpenSubpath } from '../../cam/pathFlattener'
-import type { ImportedPath } from '../../store/pathsStore'
+import { interiorPoint } from '../cam/geom'
+import { isOpenSubpath } from '../cam/pathFlattener'
+import type { ImportedPath } from '../store/pathsStore'
 import { flattenCached, insideCompound } from './containment'
 
 export type PathKind = 'outline' | 'hole' | 'label' | 'other'

@@ -2,10 +2,7 @@ import type { ReliefSetting } from '../../cam/cornerRelief'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { ToggleRow, StepoverField, noteCls } from './shared'
 
-/** What the form holds: an operation's `cornerRelief`, with 'none' for absent. */
-export type ReliefChoice = ReliefSetting
-
-const LABELS: Record<ReliefChoice, string> = { none: 'None', dogbone: 'Dogbone', minimal: 'Minimal', tbone: 'T-bone' }
+const LABELS: Record<ReliefSetting, string> = { none: 'None', dogbone: 'Dogbone', minimal: 'Minimal', tbone: 'T-bone' }
 
 /**
  * CORNER RELIEF for a Pocket or a sided Profile: a dogbone, minimal dogbone or T-bone at every
@@ -14,18 +11,18 @@ const LABELS: Record<ReliefChoice, string> = { none: 'None', dogbone: 'Dogbone',
  */
 export function CornerReliefField({ id, value, shortPct, toolDiaMM, onChange, onShortPct }: {
   id: string
-  value: ReliefChoice
+  value: ReliefSetting
   shortPct: number
   /** The tool that cuts the finished wall — the bones are its size. */
   toolDiaMM?: number
-  onChange: (v: ReliefChoice) => void
+  onChange: (v: ReliefSetting) => void
   onShortPct: (v: number) => void
 }) {
   const units = useWorkpieceStore((s) => s.units)
   const dia = toolDiaMM ?? 0
   return (
     <div>
-      <ToggleRow label="Corner Relief" options={['none', 'dogbone', 'minimal', 'tbone'] as ReliefChoice[]}
+      <ToggleRow label="Corner Relief" options={['none', 'dogbone', 'minimal', 'tbone'] as ReliefSetting[]}
         value={value} onChange={onChange} labels={LABELS} />
       {value === 'minimal' && (
         <div className="mt-1.5">

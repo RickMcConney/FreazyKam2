@@ -11,17 +11,25 @@
 // flow — selection revision, the session that remembers what a Generate made — which is
 // about a person clicking, not about what an operation is.
 
-import type { ReliefChoice } from './CornerReliefField'
-import type { Tool, CuttingDirection, PassDirection } from '../../store/toolStore'
-import type { CutSide, AddPayload, AnyOperation } from '../../store/toolpathStore'
-import type { ImportedPath } from '../../importers/svgImporter'
-import type { PocketStrategy } from '../../cam/pocket'
-import { seedStepDownMM } from '../../cam/feeds'
-import { depthFromPercent } from '../../cam/stockDepth'
-import { mergeWithDefaults } from '../../store/formDefaultsStore'
-import { includedAngleDeg } from '../../cam/geom'
-import { extractCircles } from '../../canvas/selectionUtils'
-import type { BatchItem } from './batchGenerate'
+import type { ReliefSetting } from '../cam/cornerRelief'
+import type { Tool, CuttingDirection, PassDirection } from '../store/toolStore'
+import type { CutSide, AddPayload, AnyOperation } from '../store/toolpathStore'
+import type { ImportedPath } from '../importers/svgImporter'
+import type { PocketStrategy } from '../cam/pocket'
+import { currentPocketStrategy } from '../cam/pocket/strategyIds'
+import { listFlatFloorOps, type StartFrom } from '../cam/startHeight'
+import { seedStepDownMM, type FeedOverride } from '../cam/feeds'
+import { depthFromPercent } from '../cam/stockDepth'
+import { mergeWithDefaults } from '../store/formDefaultsStore'
+import { includedAngleDeg } from '../cam/geom'
+import { extractCircles } from '../canvas/selectionUtils'
+import { runBatchGenerate, type BatchItem } from './batchGenerate'
+import { clearingFirst } from './operationsOrder'
+import type { PathGroup } from './reviseBatch'
+import {
+  pocketFormOf, pocketItems, pocketOpFields, vcarveFormOf, vcarveItems, vcarveOpFields, NO_SECOND_TOOL, SAME_TOOL,
+  type PocketFormState, type VCarveFormState,
+} from './twoToolOps'
 import { groupPathsByContainment, skipOpenPaths } from './containment'
 import { outermostPaths } from './selectionKinds'
 import {
@@ -30,10 +38,16 @@ import {
   photoVcarveFormDefaults, norm180, profile3dFormDefaults, profile3dOpFields, profile3dSettingsOf, inlayTools, inlayFormDefaults,
   PROFILE_TOOL_TYPES, POCKET_TOOL_TYPES, VCARVE_TOOL_TYPES, HELICAL_TOOL_TYPES, TROCHOIDAL_TOOL_TYPES, SURFACE_TOOL_TYPES,
   PHOTO_VCARVE_TOOL_TYPES, PROFILE3D_FINISH_TOOL_TYPES, PROFILE3D_ROUGH_TOOL_TYPES, type Profile3dSettings,
-  PROFILE_KEY, savedProfileFor,
+  PROFILE_KEY, savedProfileFor, newOpForm, FLOOR_STRATEGIES,
 } from './opDefaults'
-import { useToolpathStore, clearsWithVbit, INLAY_NO_FINISH, type InlayOperation, type Profile3dOperation } from '../../store/toolpathStore'
-import { runInlayGenerate, inlayEditGroup, type InlaySettings } from '../../tools/inlayRun'
+import {
+  useToolpathStore, batchOf, clearsWithVbit, formOpOf, isSecondHalf, pocketPartner, vcarvePartner, INLAY_NO_FINISH,
+  type InlayOperation, type PocketOperation, type Profile3dOperation, type VCarveOperation,
+} from '../store/toolpathStore'
+import { usePathsStore } from '../store/pathsStore'
+import { useToolStore } from '../store/toolStore'
+import { useWorkpieceStore } from '../store/workpieceStore'
+import { runInlayGenerate, inlayEditGroup, type InlaySettings } from '../tools/inlayRun'
 
 export interface SettingSpec {
   type: 'number' | 'boolean' | 'string'
@@ -58,6 +72,9 @@ export interface SettingSpec {
 export interface ToolpathPlan {
   /** Written to every operation of the batch. */
   settings: Record<string, unknown>
+  /** The same as the caller names them, where the operations hold them differently (a second tool's, one
+   *  level down). Left out: `settings` is already that. */
+  shown?: Record<string, unknown>
   /** One per operation, in cut order. */
   items: BatchItem[]
   tool: Tool
@@ -99,15 +116,16 @@ export interface ToolpathKind {
   /** Fields an existing operation re-seeds from a new tool (beyond the step-down every type
    *  reseeds) — unless the same call sets them. */
   followTool?: (tool: Tool) => Record<string, unknown>
-  /** A new `toolId` for a two-tool operation: what THIS one of its halves takes from `patch`.
-   *  Left out: every operation takes the patch as it is. */
-  withTool?: (op: AnyOperation, patch: Record<string, unknown>) => Record<string, unknown>
+  /** What THIS operation of the batch takes from `patch`, for a type whose operations are not all alike:
+   *  a two-tool cut's halves. Left out: every one takes it as it is. */
+  patchFor?: (op: AnyOperation, patch: Record<string, unknown>, tools: Tool[]) => Record<string, unknown>
   /** A type whose operations are not one batch item per path (an inlay's linked pairs and
    *  cut-outs) makes them itself, the way its form does. Plain types leave this out and are
    *  made by runBatchGenerate from `plan`. */
   create?: (paths: ImportedPath[], s: Record<string, unknown>, ctx: PlanContext) => Promise<CreateResult>
-  /** Likewise for changing an existing operation's settings; resolves once regenerated. */
-  update?: (op: AnyOperation, s: Record<string, unknown>, ctx: PlanContext) => Promise<void>
+  /** Likewise for changing an existing operation's settings; resolves once regenerated. False: these
+   *  settings are an ordinary write after all. */
+  update?: (op: AnyOperation, s: Record<string, unknown>, ctx: PlanContext) => Promise<void | false>
 }
 
 // ─── Shared setting specs ──────────────────────────────────────────────────────
@@ -143,12 +161,80 @@ function depthOf(key: 'depthMM' | 'maxDepthMM', s: Record<string, unknown>, base
   return { [key]: mm, depthPercent: percent }
 }
 
-const startFrom = { mode: 'auto' as const }
+const START: Record<string, SettingSpec> = {
+  startFrom: { type: 'string', description: 'Where the cut starts: "auto" (the floor earlier toolpaths left under all of it, else the stock top; the default), "stock" (the stock top), or the id of an earlier toolpath, to start on its floor' },
+  startDepthMM: { type: 'number', minimum: 0, description: 'Start this far below the stock top instead, mm. Nothing checks it: over uncut stock the first pass cuts full depth' },
+}
+
+/** The start asked for, if any. `beforeId`: the first operation it is for, which can only stand on the
+ *  floor of one cut before it. Refused by name otherwise: generation would quietly use the stock top. */
+export function startAsked(s: Record<string, unknown>, beforeId?: string): StartFrom | undefined {
+  if (s.startDepthMM !== undefined) return { mode: 'manual', zMM: 0 - (s.startDepthMM as number) }
+  const from = s.startFrom
+  if (from === undefined) return undefined
+  if (from === 'auto' || from === 'stock') return { mode: from }
+  const { widthMM, heightMM } = useWorkpieceStore.getState()
+  const floors = listFlatFloorOps(useToolpathStore.getState().operations, usePathsStore.getState().paths, { widthMM, heightMM }, useToolStore.getState().tools, beforeId)
+  if (!floors.some((f) => f.opId === from)) {
+    throw new Error(`"startFrom" must be "auto", "stock" or an earlier toolpath that leaves a flat floor (got "${from}"). There ${floors.length ? `are: ${floors.map((f) => `${f.opId} (${f.name})`).join(', ')}` : 'is none'}.`)
+  }
+  return { mode: 'op', opId: from as string }
+}
+const startOf = (s: Record<string, unknown>): StartFrom => startAsked(s) ?? { mode: 'auto' }
+
+/** The second tool asked for, or the form's: an id among `allowed`, "none", or "self", the main one again. */
+function secondToolId(key: string, s: Record<string, unknown>, base: string, main: Tool, allowed: Tool[]): string {
+  const asked = s[key]
+  if (asked === undefined) return base === SAME_TOOL || allowed.some((t) => t.id === base) ? base : NO_SECOND_TOOL
+  if (asked === 'none') return NO_SECOND_TOOL
+  if (asked === SAME_TOOL || asked === main.id) return SAME_TOOL
+  if (!allowed.some((t) => t.id === asked)) throw new Error(`"${key}" cannot be "${asked}". It can be "none", "self", or: ${allowed.map((t) => `${t.id} (${t.name})`).join(', ')}.`)
+  return asked as string
+}
+
+/** `patch` split into the settings among `keys` and the rest. */
+function splitKeys(patch: Record<string, unknown>, keys: readonly string[]) {
+  const mine: Record<string, unknown> = {}, rest: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(patch)) (keys.includes(k) ? mine : rest)[k] = v
+  return { mine, rest }
+}
+
+/** A generation that failed, said on its operation, as a form's own banner does: only one marked so is
+ *  taken away again (discardFailedOps). */
+export const markFailed = (opId: string, err: unknown) => useToolpathStore.getState().setError(opId, err instanceof Error ? err.message : String(err))
+
+/**
+ * A two-tool operation whose second tool is put in, taken out or changed: its halves come or go, which is
+ * the form's own Regenerate over the batch, with every clearing half put ahead of the finishing ones after.
+ */
+async function restage<O extends PocketOperation | VCarveOperation>(
+  main: O, ctx: PlanContext, partnerOf: (op: O, ops: AnyOperation[]) => O | undefined,
+  make: (groups: (PathGroup & { op: O })[], partner: (op: O | undefined) => O | undefined) => { settings: Record<string, unknown>; items: BatchItem[]; two: boolean },
+) {
+  const store = useToolpathStore.getState
+  const paths = ctx.allPaths ?? []
+  const groups = (batchOf(main, store().operations) as O[]).filter((o) => !isSecondHalf(o)).flatMap((op) => {
+    const boundary = paths.find((p) => p.id === op.pathId)
+    return boundary ? [{ op, boundary, islands: paths.filter((p) => op.islandIds.includes(p.id)) }] : []
+  })
+  if (groups.length === 0) throw new Error('The paths this toolpath cuts no longer exist.')
+  const partner = (op: O | undefined) => op && partnerOf(op, store().operations)
+  const { settings, items, two } = make(groups, partner)
+  await runBatchGenerate({
+    type: main.type, settings, items, editOp: main,
+    session: { liveOpId: () => undefined, remember: () => {}, forget: () => {} },
+    dropIds: two ? [] : groups.flatMap((g) => partner(g.op)?.id ?? []),
+    onError: markFailed,
+  })
+  if (!two) return
+  const ordered = clearingFirst(store().operations)
+  if (ordered !== store().operations) store().reorderOperations(ordered)
+}
 
 // ─── The kinds ───────────────────────────────────────────────────────────────────
 
 /** An operation's corner relief fields. */
-const reliefSettings = (choice: ReliefChoice, shortPct: number) => ({ cornerRelief: choice, reliefShortPct: shortPct })
+const reliefSettings = (choice: ReliefSetting, shortPct: number) => ({ cornerRelief: choice, reliefShortPct: shortPct })
 
 const profile: ToolpathKind = {
   type: 'profile',
@@ -168,6 +254,7 @@ const profile: ToolpathKind = {
     springPass: { type: 'boolean', description: 'With a finishing pass: cut it twice' },
     cornerRelief: { type: 'string', enum: ['none', 'dogbone', 'minimal', 'tbone'], description: 'Inside and outside cuts: a notch at every corner the tool cannot reach, so a square-cornered part fits: dogbone (equal bite into both walls), minimal (stops reliefShortPct short of the corner), tbone (along the longer wall); sized for the tool. Default none' },
     reliefShortPct: { type: 'number', minimum: 1, maximum: 25, description: 'Minimal dogbone: how far short of the corner it stops, % of the tool diameter' },
+    ...START,
   },
   allowedTools: (tools) => toolsOfType(tools, PROFILE_TOOL_TYPES),
   plan(paths, s, ctx) {
@@ -201,12 +288,36 @@ const profile: ToolpathKind = {
         allowanceMM: s.allowanceMM ?? base.allowanceMM,
         cornerToleranceMM: centerline ? 0 : (s.cornerToleranceMM as number | undefined) ?? (base.roundCorners ? base.cornerToleranceMM : 0),
         finishPassMM, springPass: finishPassMM > 0 && ((s.springPass ?? base.springPass) as boolean),
-        sharedLines: false, bridgeMaxMM: 0, startFrom,
-        ...reliefSettings(centerline ? 'none' : (s.cornerRelief as ReliefChoice | undefined) ?? base.cornerRelief, (s.reliefShortPct as number | undefined) ?? base.reliefShortPct),
+        sharedLines: false, bridgeMaxMM: 0, startFrom: startOf(s),
+        ...reliefSettings(centerline ? 'none' : (s.cornerRelief as ReliefSetting | undefined) ?? base.cornerRelief, (s.reliefShortPct as number | undefined) ?? base.reliefShortPct),
       },
       items: use.map((p) => ({ key: p.id, name: `Profile: ${p.name} (${tool.name})`, fields: { pathId: p.id } })),
     }
   },
+}
+
+const FINISHING = 'finishToolId'
+const FINISH_KEYS = ['finishStepDownMM', 'finishStepoverPercent', 'finishFloor', 'finishWalls', 'finishStrategy', 'finishFillDirection', 'wallStockMM', 'floorStockMM', 'springPass'] as const
+
+/** A pocket's fields: what was asked for over `base`, a new form's or an existing pocket's. */
+function pocketForm(base: PocketFormState, s: Record<string, unknown>, tool: Tool, ctx: PlanContext, beforeId?: string): { form: PocketFormState; finisher: Tool | undefined } {
+  const cutters = toolsOfType(ctx.tools, POCKET_TOOL_TYPES)
+  const sameTool = s.toolId === undefined && tool.id === base.toolId
+  const finishToolId = secondToolId('finishToolId', s, base.finishToolId, tool, cutters)
+  const finisher = finishToolId === SAME_TOOL ? tool : cutters.find((t) => t.id === finishToolId)
+  const sameFinisher = finishToolId === base.finishToolId && (sameTool || finishToolId !== SAME_TOOL)
+  return {
+    finisher,
+    form: {
+      ...base, ...(s as Partial<PocketFormState>), ...depthOf('depthMM', s, base as unknown as Record<string, unknown>, ctx.thicknessMM) as { depthMM: number; depthPercent?: number },
+      toolId: tool.id, strategy: currentPocketStrategy((s.strategy as string | undefined) ?? base.strategy) as PocketStrategy,
+      stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined || (sameTool && base.stepDownManual),
+      startFrom: startAsked(s, beforeId) ?? base.startFrom,
+      finishToolId,
+      finishStepDownMM: (s.finishStepDownMM as number | undefined) ?? (sameFinisher ? base.finishStepDownMM : seedStepDownMM(finisher)),
+      finishStepDownManual: s.finishStepDownMM !== undefined || (sameFinisher && base.finishStepDownManual),
+    },
+  }
 }
 
 const pocket: ToolpathKind = {
@@ -229,33 +340,94 @@ const pocket: ToolpathKind = {
     cornerRelief: { type: 'string', enum: ['none', 'dogbone', 'minimal', 'tbone'], description: 'A notch at every corner the tool cannot reach, so a square-cornered part fits: dogbone (equal bite into both walls), minimal (stops reliefShortPct short of the corner), tbone (along the longer wall); sized for the tool. Default none' },
     reliefShortPct: { type: 'number', minimum: 1, maximum: 25, description: 'Minimal dogbone: how far short of the corner it stops, % of the tool diameter' },
     invert: { type: 'boolean', description: 'Read nested outlines the other way round: boundaries become islands', createOnly: 'it changes which paths are boundaries and which are islands; delete this pocket and create it again instead' },
+    ...START,
+    finishToolId: { type: 'string', description: 'A second tool that finishes what this one leaves: the corners it cannot reach and one lap of the walls, and the floor with finishFloor. "none", a tool id, or "self" for the same tool again. Each pocket is then two toolpaths, clearing and finishing', toolsFor: (tools) => toolsOfType(tools, POCKET_TOOL_TYPES) },
+    finishStepDownMM: { type: 'number', exclusiveMinimum: 0, description: 'Finishing: depth per pass, mm. Left out: seeded from its tool', onlyWith: FINISHING },
+    finishStepoverPercent: { type: 'number', exclusiveMinimum: 0, maximum: 100, description: 'Finishing: distance between passes, % of its diameter', onlyWith: FINISHING },
+    finishFloor: { type: 'boolean', description: 'Finishing: go over the whole floor too', onlyWith: FINISHING },
+    finishWalls: { type: 'boolean', description: 'Finishing: do the walls and corners; false = the floor only', onlyWith: FINISHING },
+    finishStrategy: { type: 'string', enum: ['hybrid', 'raster', 'contour', 'morph'], description: 'Finishing: the pattern on the floor', onlyWith: FINISHING },
+    finishFillDirection: { type: 'string', enum: ['mixed', 'climb', 'conventional'], description: 'Finishing: hand of the floor\'s straight rows, as fillDirection', onlyWith: FINISHING },
+    wallStockMM: { type: 'number', minimum: 0, description: 'What clearing leaves on the walls for the finishing tool, mm', onlyWith: FINISHING },
+    floorStockMM: { type: 'number', minimum: 0, description: 'What clearing leaves on the floor for it, mm (with finishFloor)', onlyWith: FINISHING },
+    springPass: { type: 'boolean', description: 'Finishing: go round the walls twice', onlyWith: FINISHING },
   },
   allowedTools: (tools) => toolsOfType(tools, POCKET_TOOL_TYPES),
-  // These settings are the clearing half's: the finishing half has to know its tool, not take it.
-  withTool: (op, { toolId, ...rest }) => op.type !== 'pocket' || !op.finishing ? { toolId, ...rest }
-    : { ...rest, ...(op.finishHalf ? {} : { toolId }), finishing: { ...op.finishing, clearToolId: toolId } },
+  patchFor(op, patch, tools) {
+    if (op.type !== 'pocket') return patch
+    const { mine, rest } = splitKeys(patch, FINISH_KEYS)
+    const asked = Object.keys(mine)
+    if (!op.finishing) {
+      if (asked.length) throw new Error(`"${asked[0]}" needs a finishing tool, and this pocket has none: give "finishToolId" too.`)
+      return patch
+    }
+    let finishing = op.finishing
+    if (asked.length) {
+      const form = { ...pocketFormOf({ ...op, toolId: op.finishing.clearToolId }, tools), ...mine }
+      if (mine.finishStepDownMM !== undefined) form.finishStepDownManual = true
+      finishing = pocketOpFields(form, { id: op.finishing.toolId }).finishing!
+    }
+    // The tool is the clearing half's: the finishing half has to know it, not take it.
+    const { toolId, ...others } = rest
+    if (toolId !== undefined) finishing = { ...finishing, clearToolId: toolId as string }
+    return { ...others, ...(toolId !== undefined && !op.finishHalf ? { toolId } : {}), ...(finishing !== op.finishing ? { finishing } : {}) }
+  },
   plan(paths, s, ctx) {
-    const base = mergeWithDefaults(ctx.saved('pocket'), pocketFormDefaults(this.allowedTools(ctx.tools, s)[0], ctx.thicknessMM), ctx.tools)
+    const base = newOpForm(ctx.saved('pocket'), pocketFormDefaults(this.allowedTools(ctx.tools, s)[0], ctx.thicknessMM), ctx.tools)
     const tool = chooseTool(this, ctx.tools, s, base.toolId)
+    const { form, finisher } = pocketForm({ ...base, invert: false }, s, tool, ctx)
     const r = skipOpenPaths(paths)
-    const invert = (s.invert as boolean | undefined) ?? false
     return {
       tool,
       skipped: r.skipped ? [`${r.skipped} open path(s) — a pocket needs closed shapes`] : [],
-      settings: {
-        toolId: tool.id, strategy: (s.strategy ?? base.strategy) as PocketStrategy, ...depthOf('depthMM', s, base, ctx.thicknessMM),
-        stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined,
-        stepoverPercent: s.stepoverPercent ?? base.stepoverPercent, passAngleDeg: s.passAngleDeg ?? base.passAngleDeg,
-        autoAngle: s.autoAngle ?? base.autoAngle, direction: s.direction ?? base.direction, fillDirection: s.fillDirection ?? base.fillDirection, rampIn: s.rampIn ?? base.rampIn,
-        allowanceMM: s.allowanceMM ?? base.allowanceMM, invert, startFrom,
-        ...reliefSettings((s.cornerRelief as ReliefChoice | undefined) ?? base.cornerRelief, (s.reliefShortPct as number | undefined) ?? base.reliefShortPct),
-      },
-      items: groupPathsByContainment(r.closed, { invert }).map(({ boundary, islands }) => ({
-        key: boundary.id, name: `Pocket: ${boundary.name} (${tool.name})`,
-        fields: { pathId: boundary.id, islandIds: islands.map((p) => p.id) },
-      })),
+      settings: pocketOpFields(form, finisher),
+      shown: { ...form, finishToolId: form.finishToolId || 'none' },
+      items: pocketItems(groupPathsByContainment(r.closed, { invert: form.invert }), tool, finisher, () => undefined),
     }
   },
+  async update(op, s, ctx) {
+    if (s.finishToolId === undefined) return false
+    const main = formOpOf(op, useToolpathStore.getState().operations) as PocketOperation
+    const base = pocketFormOf(main, ctx.tools)
+    const tool = chooseTool(this, ctx.tools, s, base.toolId)
+    await restage(main, ctx, pocketPartner, (groups, partner) => {
+      const { form, finisher } = pocketForm(base, s, tool, ctx, groups[0].op.id)
+      return { settings: pocketOpFields(form, finisher), items: pocketItems(groups, tool, finisher, partner), two: !!finisher }
+    })
+  },
+}
+
+const CLEARING = 'clearToolId'
+/** The clearing settings, by the form's field each one is. */
+const CLEAR_FIELDS = {
+  clearStepDownMM: 'stepDownMM', clearStepoverPercent: 'stepoverPercent', clearStrategy: 'floorStrategy', clearRampIn: 'rampIn',
+  vFloorClear: 'vFloorClear', vFloorStepMM: 'vFloorStepMM',
+} as const
+const clearFields = (s: Record<string, unknown>) => Object.fromEntries(
+  Object.entries(CLEAR_FIELDS).flatMap(([k, field]) => (s[k] === undefined ? [] : [[field, s[k]]]))) as Partial<VCarveFormState>
+
+/** A V-carve's fields: what was asked for over `base`, a new form's or an existing carve's. */
+function vcarveForm(base: VCarveFormState, s: Record<string, unknown>, tool: Tool, ctx: PlanContext, beforeId?: string): { form: VCarveFormState; clearing: Tool | undefined } {
+  const endmills = toolsOfType(ctx.tools, ['endmill'])
+  const clearToolId = secondToolId('clearToolId', s, base.clearToolId, tool, endmills)
+  const clearing = endmills.find((t) => t.id === clearToolId)
+  const sameClearing = clearToolId === base.clearToolId
+  const sameTool = tool.id === base.toolId
+  const step = s.carveStepMM as number | undefined, finish = s.carveFinishMM as number | undefined
+  return {
+    clearing,
+    form: {
+      ...base, ...depthOf('maxDepthMM', s, base as unknown as Record<string, unknown>, ctx.thicknessMM) as { maxDepthMM: number; depthPercent?: number },
+      toolId: tool.id, clearToolId, startFrom: startAsked(s, beforeId) ?? base.startFrom,
+      ...(sameClearing || !clearing ? {} : { stepDownMM: seedStepDownMM(clearing), stepDownManual: false }),
+      ...clearFields(s), ...(s.clearStepDownMM === undefined ? {} : { stepDownManual: true }),
+      carveSteps: step === undefined ? base.carveSteps : step > 0,
+      carveStepMM: step ?? (sameTool ? base.carveStepMM : seedStepDownMM(tool)),
+      carveStepManual: step === undefined ? sameTool && base.carveStepManual : step > 0,
+      carveFinish: finish === undefined ? base.carveFinish : finish > 0,
+      carveFinishMM: finish ?? base.carveFinishMM,
+    },
+  }
 }
 
 const vcarve: ToolpathKind = {
@@ -268,33 +440,66 @@ const vcarve: ToolpathKind = {
     depthPercent: DEPTH_PERCENT,
     carveStepMM: { type: 'number', minimum: 0, description: 'Depth per pass of the V-bit, mm; 0 = the whole depth in one pass' },
     carveFinishMM: { type: 'number', minimum: 0, description: 'Depth the passes leave for one last full-size pass, mm; 0 = no finishing pass' },
+    ...START,
+    clearToolId: { type: 'string', description: 'Makes a FLAT bottom at maxDepthMM where the shape is wider than the V-bit reaches: an end mill that clears that floor first (each carve is then two toolpaths, clearing and V-bit), "self" for the V-bit clearing it, or "none"', toolsFor: (tools) => toolsOfType(tools, ['endmill']) },
+    clearStepDownMM: { type: 'number', exclusiveMinimum: 0, description: 'Clearing: depth per pass of the end mill, mm. Left out: seeded from it', onlyWith: CLEARING },
+    clearStepoverPercent: { type: 'number', exclusiveMinimum: 0, maximum: 100, description: 'Clearing: the end mill\'s stepover, % of its diameter', onlyWith: CLEARING },
+    clearStrategy: { type: 'string', enum: FLOOR_STRATEGIES, description: 'Clearing: the end mill\'s pattern; auto = the quicker', onlyWith: CLEARING },
+    clearRampIn: { type: 'boolean', description: 'Clearing: the end mill ramps into each pass instead of plunging', onlyWith: CLEARING },
+    vFloorClear: { type: 'boolean', description: 'The V-bit clears the floor the end mill cannot reach', onlyWith: CLEARING },
+    vFloorStepMM: { type: 'number', exclusiveMinimum: 0, description: 'Spacing of the V-bit\'s passes on the floor, mm', onlyWith: CLEARING },
   },
   allowedTools: (tools) => toolsOfType(tools, VCARVE_TOOL_TYPES),
   // The angle is the bit's, never the op's — see VCarveForm.
   followTool: (tool) => ({ angleDeg: includedAngleDeg(tool) }),
-  // The tool is the V-BIT. On a flat-bottomed carve the end mill's half keeps the end mill, both
-  // halves name the new bit, and a bit that clears for itself is named as both.
-  withTool: (op, { toolId, ...rest }) => op.type !== 'vcarve' || !op.clearing ? { toolId, ...rest }
-    : { ...rest, ...(op.clearPass ? {} : { toolId }), clearing: { ...op.clearing, vbitToolId: toolId, ...(clearsWithVbit(op) ? { toolId } : {}) } },
+  patchFor(op, patch, tools) {
+    if (op.type !== 'vcarve') return patch
+    const { mine, rest } = splitKeys(patch, Object.keys(CLEAR_FIELDS))
+    const asked = Object.keys(mine)
+    if (!op.clearing) {
+      if (asked.length) throw new Error(`"${asked[0]}" needs a clearing tool, and this carve has none: give "clearToolId" too.`)
+      return patch
+    }
+    let clearing = op.clearing
+    if (asked.length) {
+      const main = op.clearPass ? { ...op, clearPass: undefined, toolId: op.clearing.vbitToolId } : op
+      const form = { ...vcarveFormOf(main, tools), ...clearFields(mine) }
+      clearing = vcarveOpFields(form, undefined, clearsWithVbit(main) ? undefined : { id: op.clearing.toolId }).clearing!
+      if (mine.clearStepDownMM !== undefined) rest.stepDownManual = true
+    }
+    // The tool is the V-BIT. The end mill's half keeps the end mill, both halves name the new bit, and a
+    // bit that clears for itself is named as both.
+    const { toolId, ...others } = rest
+    if (toolId !== undefined) clearing = { ...clearing, vbitToolId: toolId as string, ...(clearsWithVbit(op) ? { toolId: toolId as string } : {}) }
+    return { ...others, ...(toolId !== undefined && !op.clearPass ? { toolId } : {}), ...(clearing !== op.clearing ? { clearing } : {}) }
+  },
   plan(paths, s, ctx) {
-    const base = mergeWithDefaults(ctx.saved('vcarve'), vcarveFormDefaults(this.allowedTools(ctx.tools, s)[0], ctx.thicknessMM), ctx.tools)
+    const base = newOpForm(ctx.saved('vcarve'), vcarveFormDefaults(this.allowedTools(ctx.tools, s)[0], ctx.thicknessMM, toolsOfType(ctx.tools, ['endmill'])[0]), ctx.tools)
     const tool = chooseTool(this, ctx.tools, s, base.toolId)
+    const { form, clearing } = vcarveForm(base, s, tool, ctx)
     const r = skipOpenPaths(paths)
+    const settings = vcarveOpFields(form, tool, clearing)
     return {
       tool,
       skipped: r.skipped ? [`${r.skipped} open path(s) — a vcarve needs closed shapes`] : [],
-      settings: {
-        toolId: tool.id, angleDeg: includedAngleDeg(tool), ...depthOf('maxDepthMM', s, base, ctx.thicknessMM),
-        carveStepMM: s.carveStepMM ?? (base.carveSteps ? (tool.id === base.toolId ? base.carveStepMM : seedStepDownMM(tool)) : 0),
-        carveStepAuto: s.carveStepMM === undefined && base.carveSteps,
-        carveFinishMM: s.carveFinishMM ?? (base.carveFinish ? base.carveFinishMM : 0),
-        startFrom,
+      settings,
+      shown: {
+        ...settings, clearToolId: form.clearToolId || 'none', vFloorClear: form.vFloorClear, vFloorStepMM: form.vFloorStepMM,
+        clearStepDownMM: form.stepDownMM, clearStepoverPercent: form.stepoverPercent, clearStrategy: form.floorStrategy, clearRampIn: form.rampIn,
       },
-      items: groupPathsByContainment(r.closed).map(({ boundary, islands }) => ({
-        key: boundary.id, name: `V-Carve: ${boundary.name} (${tool.name})`,
-        fields: { pathId: boundary.id, islandIds: islands.map((p) => p.id) },
-      })),
+      items: vcarveItems(groupPathsByContainment(r.closed), tool, clearing, () => undefined),
     }
+  },
+  async update(op, s, ctx) {
+    if (s.clearToolId === undefined) return false
+    const main = formOpOf(op, useToolpathStore.getState().operations) as VCarveOperation
+    const base = vcarveFormOf(main, ctx.tools)
+    const tool = chooseTool(this, ctx.tools, s, base.toolId)
+    await restage(main, ctx, vcarvePartner, (groups, partner) => {
+      // The end mill's half is cut first, where there is one.
+      const { form, clearing } = vcarveForm(base, s, tool, ctx, partner(groups[0].op)?.id ?? groups[0].op.id)
+      return { settings: vcarveOpFields(form, tool, clearing), items: vcarveItems(groups, tool, clearing, partner), two: !!clearing }
+    })
   },
 }
 
@@ -309,6 +514,7 @@ const drill: ToolpathKind = {
     depthMM: DEPTH,
     depthPercent: DEPTH_PERCENT,
     stepDownMM: STEP_DOWN,
+    ...START,
   },
   // A peck drill plunges, so anything goes; a helical bore cuts with the side.
   allowedTools: (tools, s) => s.drillMode === 'helical' ? toolsOfType(tools, HELICAL_TOOL_TYPES) : tools,
@@ -332,7 +538,7 @@ const drill: ToolpathKind = {
       tool, skipped, items,
       settings: {
         toolId: tool.id, ...depthOf('depthMM', s, base, ctx.thicknessMM), drillMode,
-        stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined, startFrom,
+        stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined, startFrom: startOf(s),
       },
     }
   },
@@ -390,6 +596,7 @@ const fluting: ToolpathKind = {
     stepDownMM: STEP_DOWN,
     smooth: { type: 'boolean', description: 'Smooth curve between the profile\'s breakpoints rather than straight lines' },
     reverse: { type: 'boolean', description: 'Run the profile from each path\'s end instead of its start' },
+    ...START,
   },
   allowedTools: (tools) => toolsOfType(tools, FLUTING_TOOL_TYPES),
   plan(paths, s, ctx) {
@@ -401,7 +608,7 @@ const fluting: ToolpathKind = {
         toolId: tool.id, ...depthOf('depthMM', s, base, ctx.thicknessMM),
         stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined,
         // The profile is drawn in the form; Claude gets the one the user last drew.
-        profile: flutingProfileOf(base.profile), smooth: s.smooth ?? base.smooth, reverse: s.reverse ?? base.reverse, startFrom,
+        profile: flutingProfileOf(base.profile), smooth: s.smooth ?? base.smooth, reverse: s.reverse ?? base.reverse, startFrom: startOf(s),
       },
       items: paths.map((p) => ({ key: p.id, name: `Fluting: ${p.name} (${tool.name})`, fields: { pathId: p.id } })),
     }
@@ -448,6 +655,7 @@ const photovcarve: ToolpathKind = {
     passAngleDeg: { type: 'number', minimum: 0, maximum: 175, multipleOf: 5, description: 'Direction of the groove lines, degrees' },
     minDepthMM: { type: 'number', minimum: 0, description: 'Depth for white, mm' },
     maxDepthMM: { type: 'number', exclusiveMinimum: 0, description: 'Depth for black, mm — also sets the line spacing (the deepest groove\'s width), so it is the resolution' },
+    ...START,
   },
   allowedTools: (tools) => toolsOfType(tools, PHOTO_VCARVE_TOOL_TYPES),
   // The angle is a property of the grind, not of the operation — same as V-Carve.
@@ -464,7 +672,7 @@ const photovcarve: ToolpathKind = {
       skipped: paths.filter((p) => !p.imageSrc).map((p) => `"${p.name}" is not an imported picture`),
       settings: {
         toolId: tool.id, angleDeg: tool.vbitAngleDeg ?? 60, passAngleDeg: norm180((s.passAngleDeg as number | undefined) ?? base.passAngleDeg),
-        minDepthMM, maxDepthMM, startFrom,
+        minDepthMM, maxDepthMM, startFrom: startOf(s),
       },
       items: images.map((p) => ({ key: p.id, name: `Photo V-Carve: ${p.name} (${tool.name})`, fields: { pathId: p.id } })),
     }
@@ -547,7 +755,7 @@ const profile3d: ToolpathKind = {
     if (!fields) throw new Error(plan.skipped.join('; '))
     const store = useToolpathStore.getState()
     store.updateOperation(op.id, { ...fields, name: plan.items[0].name, status: 'generating' } as Partial<AnyOperation>)
-    const { regenerateOperation } = await import('../../cam/regenerate')
+    const { regenerateOperation } = await import('../cam/regenerate')
     await regenerateOperation(op.id)
   },
 }
@@ -609,6 +817,7 @@ const inlay: ToolpathKind = {
       session: { liveOpId: () => undefined, remember: () => {}, forget: () => {} },
       groupKey: (id) => id, staleOps: [], staleDeleteIds: [],
       reportError: (opId, err) => {
+        markFailed(opId, err)
         const name = useToolpathStore.getState().operations.find((o) => o.id === opId)?.name ?? opId
         failed.push({ toolpath: name, error: err instanceof Error ? err.message : String(err) })
       },
@@ -634,12 +843,38 @@ const inlay: ToolpathKind = {
       form, groups: [group], selPaths: [], editOp, editBoundary: group.boundary,
       vbitTool: finishIsNone ? null : ctx.tools.find((t) => t.id === form.vbitToolId), pocketTool: plan.tool, finishIsNone,
       session: { liveOpId: () => undefined, remember: () => {}, forget: () => {} },
-      groupKey: (id) => id, staleOps: [], staleDeleteIds: [], reportError: () => {}, onDone: () => {},
+      groupKey: (id) => id, staleOps: [], staleDeleteIds: [], reportError: markFailed, onDone: () => {},
     })
   },
 }
 
 export const TOOLPATH_KINDS: Record<string, ToolpathKind> = { profile, pocket, vcarve, drill, trochoidal, fluting, surface, photovcarve, profile3d, inlay }
+
+const feed = (what: string, extra = ''): SettingSpec => ({ type: 'number', minimum: 1, maximum: 1000, description: `${what}, % of what its tool would run at; 100 = no override${extra}` })
+/** An existing operation's feed overrides, which every type has: set on it as its readout does, and
+ *  regenerating nothing. A two-tool cut's halves each have their own. */
+export const FEED_SETTINGS: Record<string, SettingSpec> = {
+  feedPercent: feed('Cutting feed'),
+  plungePercent: { ...feed('Plunge feed', '. Never set: it goes with the feed; 0 = back to that'), minimum: 0 },
+  spindlePercent: feed('Spindle speed'),
+}
+const ROUGHING_FEEDS = { roughingFeedPercent: 'feedPercent', roughingPlungePercent: 'plungePercent', roughingSpindlePercent: 'spindlePercent' } as const
+/** Everything update_toolpath takes for a type, besides its settings. */
+export const feedSettings = (kind: ToolpathKind): Record<string, SettingSpec> => ({
+  ...FEED_SETTINGS,
+  ...(kind.type === 'profile3d' ? Object.fromEntries(Object.entries(ROUGHING_FEEDS).map(([k, of]) =>
+    [k, { ...FEED_SETTINGS[of], description: `The roughing tool's own ${of}` }])) : {}),
+})
+/** `s` as the overrides in it, by tool, and the settings that are left. */
+export function splitFeeds(s: Record<string, unknown>) {
+  const { mine, rest } = splitKeys(s, [...Object.keys(FEED_SETTINGS), ...Object.keys(ROUGHING_FEEDS)])
+  const main: FeedOverride = {}, roughing: FeedOverride = {}
+  for (const [k, v] of Object.entries(mine)) {
+    const own = ROUGHING_FEEDS[k as keyof typeof ROUGHING_FEEDS]
+    ;(own ? roughing : main)[own ?? (k as keyof FeedOverride)] = v === 0 ? undefined : (v as number)
+  }
+  return { main, roughing, rest }
+}
 
 /** The entry for `type`, or an error listing the ones there are. */
 export function toolpathKind(type: unknown): ToolpathKind {
@@ -656,9 +891,11 @@ export function toolpathKind(type: unknown): ToolpathKind {
 export function checkSettings(kind: ToolpathKind, raw: unknown, update = false): Record<string, unknown> {
   if (raw === undefined || raw === null) return {}
   if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('"settings" must be an object.')
+  const feeds = feedSettings(kind)
   for (const [k, v] of Object.entries(raw)) {
-    const spec = kind.settings[k]
-    if (!spec) throw new Error(`A ${kind.type} has no setting "${k}". Its settings are: ${Object.keys(kind.settings).join(', ')}.`)
+    if (!update && k in feeds) throw new Error(`"${k}" is set on a toolpath that has been made: use update_toolpath.`)
+    const spec = kind.settings[k] ?? feeds[k]
+    if (!spec) throw new Error(`A ${kind.type} has no setting "${k}". Its settings are: ${Object.keys({ ...kind.settings, ...(update ? feeds : {}) }).join(', ')}.`)
     if (update && spec.createOnly) throw new Error(`"${k}" can't be changed: ${spec.createOnly}.`)
     if (typeof v !== spec.type || (spec.type === 'number' && !Number.isFinite(v))) {
       throw new Error(`"${k}" must be a ${spec.type} (got ${JSON.stringify(v)}).`)
@@ -677,5 +914,6 @@ export function checkSettings(kind: ToolpathKind, raw: unknown, update = false):
   for (const mm of ['depthMM', 'maxDepthMM']) {
     if (s.depthPercent !== undefined && s[mm] !== undefined) throw new Error(`Give "${mm}" or "depthPercent", not both.`)
   }
+  if (s.startFrom !== undefined && s.startDepthMM !== undefined) throw new Error('Give "startFrom" or "startDepthMM", not both.')
   return s
 }

@@ -1,6 +1,6 @@
 // ─── Tabs form ────────────────────────────────────────────────────────────────
 import { FormShell, PathChip, PathListSection, GenerateBtn, LengthInput, CheckRow } from './shared'
-import { DEFAULT_TAB_RAMP_DEG } from './opDefaults'
+import { DEFAULT_TAB_RAMP_DEG } from '../../ops/opDefaults'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NumericInput } from '../../components/NumericInput'
 import { ICON } from '../../theme'

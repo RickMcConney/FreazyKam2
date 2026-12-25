@@ -13,16 +13,16 @@
 // (`npx vite-node scripts/batch-generate.mts`); `useBatchGenerate` in shared.tsx is the
 // React wrapper.
 
-import { useToolpathStore, beginDerivedBatch, endDerivedBatch, bufferDerived, type AddPayload, type AnyOperation } from '../../store/toolpathStore'
-import { useToolStore } from '../../store/toolStore'
-import { useWorkpieceStore } from '../../store/workpieceStore'
-import { DERIVED_OP_KEYS } from '../../timeline/events'
-import { toolShapesOf } from '../../cam/toolShapes'
-import { useUIStore } from '../../store/uiStore'
-import { isWorkCancelled } from '../../workers/workerClient'
-import { generateOperation, showGenNotes } from '../../cam/opJob'
-import { stopsSoFar } from '../../workers/abortGeneration'
-import { entryHintAt } from '../../cam/startOptimizer'
+import { useToolpathStore, beginDerivedBatch, endDerivedBatch, bufferDerived, type AddPayload, type AnyOperation } from '../store/toolpathStore'
+import { useToolStore } from '../store/toolStore'
+import { useWorkpieceStore } from '../store/workpieceStore'
+import { DERIVED_OP_KEYS } from '../timeline/events'
+import { toolShapesOf } from '../cam/toolShapes'
+import { useUIStore } from '../store/uiStore'
+import { isWorkCancelled } from '../workers/workerClient'
+import { generateOperation, showGenNotes } from '../cam/opJob'
+import { stopsSoFar } from '../workers/abortGeneration'
+import { entryHintAt } from '../cam/startOptimizer'
 
 /** One thing to cut: a path, or a boundary with its islands. */
 export interface BatchItem {

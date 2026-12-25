@@ -6,8 +6,8 @@ import { useToolStore } from '../store/toolStore'
 import { maxCutRadiusMM, interiorPoint } from '../cam/geom'
 import { cutBottomMM } from '../cam/programOps'
 import type { ImportedPath } from '../store/pathsStore'
-import { isOpenPath, flattenCached, insideCompound } from '../panels/machine/containment'
-import { outermostPaths } from '../panels/machine/selectionKinds'
+import { isOpenPath, flattenCached, insideCompound } from '../ops/containment'
+import { outermostPaths } from '../ops/selectionKinds'
 
 /** The operations a bridge can change: every profile and trochoidal — inside ones too, which
  *  a strip into a hole's slug holds (cam/bridges planSlugStrips). */

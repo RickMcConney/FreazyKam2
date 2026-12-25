@@ -4,9 +4,8 @@ import { Group, Arrow, Circle, Text } from 'react-konva'
 import type { Viewport } from '../viewport'
 import { useWorkpieceStore } from '../../store/workpieceStore'
 import { useUIStore } from '../../store/uiStore'
-import { originWorldXY } from './WorkpieceLayer'
 import { Z_DATUM_COLOR, AXIS_COLORS } from '../../colors'
-import { fromMachine } from '../../cam/machineFrame'
+import { originWorldXY, fromMachine } from '../../cam/machineFrame'
 
 // Draws the XY axis indicator at the origin point in screen coordinates.
 // Being in screen coords means arrows and text are always upright and a

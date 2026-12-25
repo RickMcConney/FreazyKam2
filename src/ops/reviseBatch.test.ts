@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { reviseBatch, reviseGroupBatch, supersededProfiles, halfKeyOf, staleGroupOps } from './reviseBatch'
-import type { ImportedPath } from '../../store/pathsStore'
+import type { ImportedPath } from '../store/pathsStore'
 
 const p = (id: string) => ({ id, name: id, d: '', color: '#fff' } as unknown as ImportedPath)
 // A batch member is anything with a source path — a profile op, a drill op — so the

@@ -19,12 +19,22 @@ export function nextMachineXDir(dir: MachineXDir): MachineXDir {
   return MACHINE_X_DIRS[(MACHINE_X_DIRS.indexOf(dir) + 1) % MACHINE_X_DIRS.length]
 }
 
-type OriginPos =
+/** Which point of the stock, as drawn, is the work origin. */
+export type OriginPosition =
   | 'top-left' | 'top-center' | 'top-right'
   | 'mid-left' | 'center' | 'mid-right'
   | 'bottom-left' | 'bottom-center' | 'bottom-right'
 
-const TURNED_ORIGIN: Record<OriginPos, OriginPos> = {
+/** That point on the drawing, for a stock `w` × `h`: +Y is up, so "top" is the far edge. */
+export function originWorldXY(pos: OriginPosition, w: number, h: number): { x: number; y: number } {
+  const [row, col] = pos === 'center' ? ['mid', 'center'] : pos.split('-')
+  return {
+    x: col === 'left' ? 0 : col === 'right' ? w : w / 2,
+    y: row === 'bottom' ? 0 : row === 'top' ? h : h / 2,
+  }
+}
+
+const TURNED_ORIGIN: Record<OriginPosition, OriginPosition> = {
   'top-left': 'bottom-left', 'top-center': 'mid-left', 'top-right': 'top-left',
   'mid-left': 'bottom-center', 'center': 'center', 'mid-right': 'top-center',
   'bottom-left': 'bottom-right', 'bottom-center': 'mid-right', 'bottom-right': 'top-right',
@@ -38,7 +48,7 @@ const TURNED_ORIGIN: Record<OriginPos, OriginPos> = {
  * machine sees exactly the same table: every stock corner has the same machine
  * coordinates before and after (pinned in machineFrame.test.ts). This is that corner.
  */
-export function turnedOrigin<O extends OriginPos>(o: O): O {
+export function turnedOrigin<O extends OriginPosition>(o: O): O {
   return TURNED_ORIGIN[o] as O
 }
 

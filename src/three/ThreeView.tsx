@@ -26,7 +26,7 @@ import SimulationPlayer from '../sim/SimulationPlayer'
 // M3 (clockwise viewed from above) is negative rotation about three's +Y.
 import { SPINDLE_VIS_RPS } from '../sim/spindleVis'
 import { otherSideKey, otherSideProgram } from '../sim/otherSide'
-import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
+import { originWorldXY } from '../cam/machineFrame'
 import { decodeStlMesh, type StlMesh } from '../importers/stlImporter'
 import { placeStlModel } from '../cam/stlPlacement'
 import type { StlModelBounds } from '../importers/stlImporter'

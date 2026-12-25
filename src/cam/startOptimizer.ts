@@ -1,7 +1,7 @@
 import { regenerateOperation } from './regenerate'
 import { useToolpathStore, withPending, type AnyOperation } from '../store/toolpathStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
-import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
+import { originWorldXY } from './machineFrame'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolStore } from '../store/toolStore'
 import { resolveStartZForOp } from './startHeight'

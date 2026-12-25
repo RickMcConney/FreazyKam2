@@ -19,7 +19,7 @@ import { useWorkpieceStore } from '../../store/workpieceStore'
 import { locationOrder } from '../../canvas/selectionUtils'
 import { ICON } from '../../theme'
 import { layerLabel } from '../../importers/layers'
-import { classifyPaths, narrowingHolds, PATH_KIND_ORDER, type PathKind } from './selectionKinds'
+import { classifyPaths, narrowingHolds, PATH_KIND_ORDER, type PathKind } from '../../ops/selectionKinds'
 import { isListSelection } from './pathExclusion'
 
 const KIND_LABEL: Record<PathKind, string> = { outline: 'Outlines', hole: 'Holes', label: 'Labels', other: 'Other' }

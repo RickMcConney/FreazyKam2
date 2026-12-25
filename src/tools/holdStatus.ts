@@ -15,7 +15,7 @@ import { useToolpathStore, pathIdsOf, type AnyOperation } from '../store/toolpat
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { useTabStore, type Tab } from '../store/tabStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
-import { isOpenPath } from '../panels/machine/containment'
+import { isOpenPath } from '../ops/containment'
 import { stripEnds } from '../cam/bridgePick'
 import { reachesThrough } from '../cam/programOps'
 import { holdIndexNow } from './bridgesRun'

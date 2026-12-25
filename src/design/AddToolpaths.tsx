@@ -10,7 +10,7 @@
 // explains the rest, and a click on the canvas may be what it needs next.
 import { type ImportedPath } from '../store/pathsStore'
 import { type HelpTopic } from '../help/helpTopics'
-import { isOpenPath } from '../panels/machine/containment'
+import { isOpenPath } from '../ops/containment'
 
 export type Entry = { id: string; label: string; desc: string; help?: HelpTopic }
 

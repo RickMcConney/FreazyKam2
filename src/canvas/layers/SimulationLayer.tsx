@@ -9,7 +9,7 @@ import { getCurrentSegIdx, interpolatePos, segTool, segFeedAt, type SimSegment, 
 import { CutTrail, effectiveCutWidthAt, heatPieces, type FrustumSeg, type HeatSpec } from '../../sim/cutTrail'
 import { TrailRaster, cutBBox, type TrailBBox } from '../../sim/trailRaster'
 import { SPINDLE_VIS_RPS } from '../../sim/spindleVis'
-import { originWorldXY } from '../layers/WorkpieceLayer'
+import { originWorldXY } from '../../cam/machineFrame'
 import { cellOffset } from '../../cam/sheets'
 import { useActiveSheet, simProgramIsStale } from '../useSheets'
 import { useUIStore } from '../../store/uiStore'

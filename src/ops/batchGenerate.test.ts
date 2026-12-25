@@ -1,21 +1,21 @@
 // One Generate over things made by separate clicks (batchGenerate.ts), with the real generators:
 // what comes out has to be the toolpaths one click over all of them would have made.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { useToolpathStore, pocketPartner, vcarvePartner, type AnyOperation, type PocketOperation, type VCarveOperation } from '../../store/toolpathStore'
-import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
-import { useToolStore, type Tool } from '../../store/toolStore'
-import { useWorkpieceStore } from '../../store/workpieceStore'
-import { useTimelineStore } from '../../timeline/timelineStore'
+import { useToolpathStore, pocketPartner, vcarvePartner, type AnyOperation, type PocketOperation, type VCarveOperation } from '../store/toolpathStore'
+import { usePathsStore, type ImportedPath } from '../store/pathsStore'
+import { useToolStore, type Tool } from '../store/toolStore'
+import { useWorkpieceStore } from '../store/workpieceStore'
+import { useTimelineStore } from '../timeline/timelineStore'
 
-vi.mock('../../workers/workerClient', async () => {
-  const { handlers } = await import('../../workers/handlers')
+vi.mock('../workers/workerClient', async () => {
+  const { handlers } = await import('../workers/handlers')
   return {
     runInWorkerFor: vi.fn(async (_key: unknown, name: keyof typeof handlers, ...args: unknown[]) =>
       (handlers[name] as (...a: unknown[]) => unknown)(...args)),
     isWorkCancelled: () => false, cancelWork: vi.fn(), cancelAllWork: vi.fn(),
   }
 })
-vi.mock('../../cam/regenerate', () => ({
+vi.mock('../cam/regenerate', () => ({
   regenerateOperation: vi.fn(async () => {}), regenerateAffectedMany: vi.fn(), regenerateAffected: vi.fn(),
   regenerateAll: vi.fn(), regenerateMany: vi.fn(), regenerateEdited: vi.fn(),
 }))

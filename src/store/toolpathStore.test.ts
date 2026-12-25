@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { useToolpathStore, batchOf, nothingToCut, beginDerivedBatch, endDerivedBatch, bufferDerived, withPending, type AnyOperation, type AddPayload } from './toolpathStore'
 import { entryHintAt } from '../cam/startOptimizer'
-import { runBatchGenerate } from '../panels/machine/batchGenerate'
+import { runBatchGenerate } from '../ops/batchGenerate'
 import { abortGeneration } from '../workers/abortGeneration'
 import { usePathsStore, type ImportedPath } from './pathsStore'
 import { useToolStore } from './toolStore'

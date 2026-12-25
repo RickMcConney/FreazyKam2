@@ -1,12 +1,11 @@
 // ─── Pocket form ──────────────────────────────────────────────────────────────
 import { useOpForm, useGroupBatch, OpFormFooter } from './opForm'
-import { type FormGenerateArgs } from './batchGenerate'
-import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
-import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
+import { type FormGenerateArgs } from '../../ops/batchGenerate'
+import { CornerReliefField } from './CornerReliefField'
 import { FormShell, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, DepthField, StepDownField, ToolSection, inSteps, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, useForceKeyHeld, NoPathBanner, CheckRow, BatchPathList, StepoverField } from './shared'
-import { type StartFrom, pocketCutMarginMM } from '../../cam/startHeight'
+import { pocketCutMarginMM } from '../../cam/startHeight'
 import { useMemo, useState } from 'react'
-import { useToolStore, type CuttingDirection, type PassDirection, type Tool } from '../../store/toolStore'
+import { useToolStore, type CuttingDirection } from '../../store/toolStore'
 import { useToolpathStore, pocketPartner, type PocketOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore } from '../../store/formDefaultsStore'
 import { useUIStore } from '../../store/uiStore'
@@ -20,62 +19,15 @@ import type { PocketNote, PocketStrategy } from '../../cam/pocket'
 const STRATEGY_LABELS: Partial<Record<PocketStrategy, string>> = { hybrid: 'auto' }
 import { ToolPicker } from './ToolPicker'
 import { seedStepDownMM } from '../../cam/feeds'
-import { DEFAULT_FINISH_PASS_MM, DEFAULT_FLOOR_STOCK_MM, DEFAULT_POCKET_FINISH_STEPOVER, POCKET_TOOL_TYPES, pocketFormDefaults, newOpForm } from './opDefaults'
+import { POCKET_TOOL_TYPES, pocketFormDefaults, newOpForm } from '../../ops/opDefaults'
 import { currentPocketStrategy, pocketEngagementFraction } from '../../cam/pocket/strategyIds'
-import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from './containment'
+import { pocketFormOf, pocketItems, pocketOpFields, NO_SECOND_TOOL, SAME_TOOL, type PocketFormState } from '../../ops/twoToolOps'
+import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from '../../ops/containment'
 import { useRegionPicking } from './useRegionPicking'
 
-/** The select values for "no finishing tool" and "the clearing tool again" (the second is kept
- *  by mergeWithDefaults). */
-const NO_FINISH = ''
-const FINISH_SELF = 'self'
 
 /** The two boxes, one open at a time (ToolSection `oneOf`). */
 const TOOL_BOXES = ['pocket-tool', 'pocket-finishing'] as const
-
-interface PocketFormState {
-  toolId: string
-  strategy: PocketStrategy
-  depthMM: number
-  /** The depth as a % of the stock (BaseOperation.depthPercent); `depthMM` follows it. */
-  depthPercent?: number
-  stepDownMM: number
-  /** The step-down was typed over the auto one (see BaseOperation.stepDownManual). */
-  stepDownManual: boolean
-  stepoverPercent: number
-  passAngleDeg: number
-  autoAngle: boolean
-  direction: CuttingDirection
-  /** The hand of a raster's rows; `direction` is the walls' and the rings'. */
-  fillDirection: PassDirection
-  rampIn: boolean
-  allowanceMM: number
-  /** CORNER RELIEF — stored on the op as `cornerRelief` (absent = none) and `reliefShortPct`. */
-  cornerRelief: ReliefChoice
-  reliefShortPct: number
-  /** FINISHING, stored on the op as `finishing`. The tool: '' = none, 'self' = the clearing one. */
-  finishToolId: string
-  finishStepDownMM: number
-  finishStepDownManual: boolean
-  finishStepoverPercent: number
-  /** The pattern on the floor, when it is finished too; corners are always cut in rings. */
-  finishStrategy: PocketStrategy
-  /** The hand of that pattern's straight rows. */
-  finishFillDirection: PassDirection
-  finishFloor: boolean
-  /** Off: the floor only — the clearing tool cuts the walls to size. */
-  finishWalls: boolean
-  /** What the clearing tool leaves for it. */
-  wallStockMM: number
-  floorStockMM: number
-  springPass: boolean
-  startFrom: StartFrom
-  // Which half of a nested selection to clear. Grouping only — it decides how many
-  // operations Generate creates, and is not carried on the operations themselves.
-  // Unchecked (the default) clears from the outermost outline inward; checked starts one
-  // level in and clears what the other reading calls holes.
-  invert: boolean
-}
 
 export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void; editOp?: PocketOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
@@ -100,41 +52,14 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
   const cutters = toolsOfType(tools, POCKET_TOOL_TYPES)
   const defaultTool = cutters[0]
   const { form, setForm, up, setTool, selectedTool } = useOpForm<PocketFormState>(() => {
-    const base = editOp ? {
-    toolId: editOp.toolId, strategy: (currentPocketStrategy(editOp.strategy ?? 'raster') as PocketStrategy),
-    depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
-    stepoverPercent: editOp.stepoverPercent, passAngleDeg: editOp.passAngleDeg,
-    autoAngle: editOp.autoAngle ?? true,
-    direction: editOp.direction, fillDirection: editOp.fillDirection ?? 'mixed', rampIn: editOp.rampIn ?? false,
-    allowanceMM: editOp.allowanceMM ?? 0,
-    cornerRelief: (editOp.cornerRelief ?? 'none') as ReliefChoice,
-    reliefShortPct: editOp.reliefShortPct ?? DEFAULT_RELIEF_SHORT_PCT,
-    finishToolId: !editOp.finishing ? NO_FINISH : editOp.finishing.toolId === editOp.toolId ? FINISH_SELF : editOp.finishing.toolId,
-    finishStepDownMM: editOp.finishing?.stepDownMM ?? seedStepDownMM(tools.find((t) => t.id === editOp.toolId)),
-    finishStepDownManual: editOp.finishing?.stepDownManual ?? false,
-    finishStepoverPercent: editOp.finishing?.stepoverPercent ?? DEFAULT_POCKET_FINISH_STEPOVER,
-    finishStrategy: (currentPocketStrategy(editOp.finishing?.strategy ?? 'hybrid') as PocketStrategy),
-    finishFillDirection: editOp.finishing?.fillDirection ?? 'mixed',
-    finishFloor: (editOp.finishing?.floor || editOp.finishing?.walls === false) ?? false,
-    finishWalls: editOp.finishing?.walls ?? true,
-    wallStockMM: editOp.finishing?.wallStockMM ?? DEFAULT_FINISH_PASS_MM,
-    floorStockMM: editOp.finishing?.floorStockMM ?? DEFAULT_FLOOR_STOCK_MM,
-    springPass: editOp.finishing?.springPass ?? false,
-    // Legacy ops (saved before start heights existed) stay on stock top rather than
-    // silently deepening when re-generated; new ops default to auto.
-    startFrom: editOp.startFrom ?? { mode: 'stock' },
-    // The operation records which half of a nested selection it came from, so the
-    // checkbox reopens saying what this pocket actually did. Un-inverted for anything
-    // saved before the field existed, which is what those pockets were.
-    invert: editOp.invert ?? false,
-  } : { ...newOpForm(load('pocket'), pocketFormDefaults(defaultTool, thicknessMM), tools), invert: false }
+    const base = editOp ? pocketFormOf(editOp, tools) : { ...newOpForm(load('pocket'), pocketFormDefaults(defaultTool, thicknessMM), tools), invert: false }
     // Remembered defaults never pass through a project migration, so a retired strategy id
     // can still come back from them.
     return { ...base, strategy: currentPocketStrategy(base.strategy) as PocketStrategy, toolId: pickToolId(base.toolId, cutters),
-      finishToolId: base.finishToolId === FINISH_SELF || cutters.some((t) => t.id === base.finishToolId) ? base.finishToolId : NO_FINISH }
+      finishToolId: base.finishToolId === SAME_TOOL || cutters.some((t) => t.id === base.finishToolId) ? base.finishToolId : NO_SECOND_TOOL }
     // The finishing half's step-down too, when it is cut with the same tool.
   }, (t, f) => ({ stepDownMM: seedStepDownMM(t), stepDownManual: false,
-    ...(f.finishToolId === FINISH_SELF ? { finishStepDownMM: seedStepDownMM(t), finishStepDownManual: false } : {}) }))
+    ...(f.finishToolId === SAME_TOOL ? { finishStepDownMM: seedStepDownMM(t), finishStepDownManual: false } : {}) }))
   const forceKeyHeld = useForceKeyHeld()
   // A Generate that SUCCEEDED but not as asked — today, a strategy that declined the shape.
   // Separate from errorMsg: nothing failed, so nothing is discarded and the operation keeps
@@ -155,7 +80,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
   // (four nested rectangles give a bare middle one), and hiding the row would strand the
   // user with no way to uncheck it.
   const nested = form.invert || groups.some((g) => g.islands.length > 0)
-  const finishTool = form.finishToolId === FINISH_SELF ? selectedTool : tools.find((t) => t.id === form.finishToolId)
+  const finishTool = form.finishToolId === SAME_TOOL ? selectedTool : tools.find((t) => t.id === form.finishToolId)
   // One resolve per form render, shared by the Start row and every group generated below.
   // Multi-group selections all share the first group's footprint here; each group re-resolves
   // for real at generation time.
@@ -187,36 +112,10 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
   // What Generate would write — also asked on every render, for whether it would change anything.
   function generateArgs(): FormGenerateArgs | null {
     if (groups.length === 0 || !selectedTool) return null
-    const tool = selectedTool
-    const { toolId, strategy, depthMM, depthPercent, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, fillDirection, rampIn, allowanceMM, invert, startFrom } = form
-    const finisher = finishTool
     return {
-      settings: { toolId, strategy, depthMM, depthPercent, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, fillDirection, rampIn, allowanceMM, invert, startFrom,
-        cornerRelief: form.cornerRelief, reliefShortPct: form.reliefShortPct,
-        finishing: finisher ? {
-          toolId: finisher.id, clearToolId: toolId, wallStockMM: form.wallStockMM,
-          floor: form.finishFloor || !form.finishWalls, floorStockMM: form.floorStockMM, strategy: form.finishStrategy,
-          fillDirection: form.finishFillDirection,
-          ...(form.finishWalls ? {} : { walls: false }),
-          stepDownMM: form.finishStepDownMM, stepDownManual: form.finishStepDownManual,
-          stepoverPercent: form.finishStepoverPercent, springPass: form.springPass,
-        } : undefined },
-      // Every clearing half before every finishing half: one tool change for the batch. With
-      // the same tool there is no change to save, so each pocket is finished before the next.
-      items: (() => {
-        const clearItem = (g: typeof groups[number]) => ({
-          key: g.boundary.id, op: g.op, name: `Pocket: ${g.boundary.name} (${tool.name})`,
-          fields: { ...batch.fieldsOf(g), finishHalf: undefined },
-        })
-        const finishItem = (g: typeof groups[number], f: Tool) => ({
-          key: batch.halfKey(g.boundary.id), op: companion(g.op), name: `Pocket Finish: ${g.boundary.name} (${f.name})`,
-          fields: { ...batch.fieldsOf(g), finishHalf: true as const, toolId: f.id },
-        })
-        if (!finisher) return groups.map(clearItem)
-        if (finisher.id === toolId) return groups.flatMap((g) => [clearItem(g), finishItem(g, finisher)])
-        return [...groups.map(clearItem), ...groups.map((g) => finishItem(g, finisher))]
-      })(),
-      session: batch.session, editOp, ...batch.outgoing(!!finisher),
+      settings: pocketOpFields(form, finishTool),
+      items: pocketItems(groups, selectedTool, finishTool, companion),
+      session: batch.session, editOp, ...batch.outgoing(!!finishTool),
     }
   }
 
@@ -382,13 +281,13 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
       <ToolSection id="pocket-finishing" oneOf={TOOL_BOXES} feedsOf={finishOp && finishTool && { op: finishOp, tool: finishTool }} title="Finishing" pickerId="pocket-finish-pick"
         picker={<ToolPicker id="pocket-finish-pick" tools={cutters} value={form.finishToolId}
           onChange={(id) => {
-            const t = id === FINISH_SELF ? selectedTool : tools.find((x) => x.id === id)
+            const t = id === SAME_TOOL ? selectedTool : tools.find((x) => x.id === id)
             // A step-down chosen for one cutter is not one for another (src/panels/CLAUDE.md).
             setForm((f) => ({ ...f, finishToolId: id, ...(t ? { finishStepDownMM: seedStepDownMM(t), finishStepDownManual: false } : {}) }))
           }}
           none={[
-            { value: NO_FINISH, label: 'None' },
-            { value: FINISH_SELF, label: 'Same tool — no tool change' },
+            { value: NO_SECOND_TOOL, label: 'None' },
+            { value: SAME_TOOL, label: 'Same tool — no tool change' },
           ]} />}
         values={!finishTool ? [] : [
           { label: 'Floor', value: floorOn ? mm2(form.floorStockMM) : 'Off', short: `Floor ${floorOn ? mm2(form.floorStockMM) : 'off'}`, changed: form.finishFloor && form.finishWalls && { to: 'Off', reset: () => { up('finishFloor', false); up('floorStockMM', fresh.floorStockMM) } } },

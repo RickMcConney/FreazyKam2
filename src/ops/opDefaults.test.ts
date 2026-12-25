@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { savedProfileFor, profileSaveKeys, PROFILE_KEY, profileSideKey, profile3dSettingsOf, profile3dOpFields, profile3dFormDefaults, profileFormDefaults, pocketFormDefaults, vcarveFormDefaults, trochoidalFormDefaults, inlayFormDefaults, newOpForm } from './opDefaults'
-import type { Profile3dOperation } from '../../store/toolpathStore'
-import type { ImportedPath } from '../../store/pathsStore'
-import type { Tool } from '../../store/toolStore'
-import { useFormDefaultsStore } from '../../store/formDefaultsStore'
-import type { CutSide } from '../../store/toolpathStore'
+import type { Profile3dOperation } from '../store/toolpathStore'
+import type { ImportedPath } from '../store/pathsStore'
+import type { Tool } from '../store/toolStore'
+import { useFormDefaultsStore } from '../store/formDefaultsStore'
+import type { CutSide } from '../store/toolpathStore'
 
 // The two jobs the per-side settings exist for: lettering on the centerline with a V-bit
 // 1 mm deep, and cutting the part free on the outside with an end mill at full depth.

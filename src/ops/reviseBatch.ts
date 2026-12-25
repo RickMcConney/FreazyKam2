@@ -1,4 +1,4 @@
-import type { ImportedPath } from '../../store/pathsStore'
+import type { ImportedPath } from '../store/pathsStore'
 
 // ─── Which paths a batch of operations covers ─────────────────────────────────
 // A profile and a drill each hold ONE `pathId`, so the thing that has a set of paths is

@@ -4,13 +4,13 @@
 // server. Each tool runs the command of the same name in commands.ts; `tools.test.ts`
 // holds the two lists to each other.
 //
-// The toolpath tools are BUILT from the registry (panels/machine/toolpathKinds.ts): its
+// The toolpath tools are BUILT from the registry (ops/toolpathKinds.ts): its
 // types, settings, limits and descriptions. Add a type there and these follow.
 //
 // get_status is the server's own (it must answer while no tab is connected); it runs
 // the `status` command here.
 
-import { TOOLPATH_KINDS, type SettingSpec } from '../panels/machine/toolpathKinds'
+import { TOOLPATH_KINDS, FEED_SETTINGS, type SettingSpec } from '../ops/toolpathKinds'
 import { BUILTIN_MATERIALS } from '../store/workpieceStore'
 import type { ToolDef } from './protocol'
 
@@ -54,6 +54,8 @@ const kindNames = kinds.map((k) => k.type)
 const kindDocs = kinds.map((k) =>
   `${k.type} — ${k.summary} ${k.paths}${k.points ? ` points: ${k.points}.` : ''}\n` +
   Object.entries(k.settings).map(([n, s]) => settingLine(n, s)).join('\n')).join('\n')
+
+const feedDocs = Object.entries(FEED_SETTINGS).map(([n, s]) => settingLine(n, s)).join('\n')
 
 // ─── The tools ─────────────────────────────────────────────────────────────────
 
@@ -451,7 +453,12 @@ export const TOOLS: ToolDef[] = [
     description:
       'Change settings of a toolpath and regenerate it. Like editing it in its form, this ' +
       'changes every toolpath made by the same Generate (its batch). Takes the settings ' +
-      'create_toolpath lists for its type, except those marked "set when created only".',
+      'create_toolpath lists for its type, except those marked "set when created only". A pocket\'s ' +
+      'finishToolId or a vcarve\'s clearToolId adds or removes its second toolpath.\n' +
+      'And feed overrides, on every type. They regenerate nothing, and reach the toolpaths of the batch ' +
+      'cut with this one\'s tool: a two-tool cut\'s halves are set separately, each by its own id. A ' +
+      'profile3d\'s roughing tool has its own (roughingFeedPercent, roughingPlungePercent, ' +
+      'roughingSpindlePercent):\n' + feedDocs,
     inputSchema: input({ id: str(), settings: anyObject() }, ['id', 'settings']),
   },
   {

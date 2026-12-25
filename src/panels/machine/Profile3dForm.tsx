@@ -1,6 +1,6 @@
 // ─── 3D Profile form ──────────────────────────────────────────────────────────
 import { OpFormFooter } from './opForm'
-import type { SingleGenerate } from './batchGenerate'
+import type { SingleGenerate } from '../../ops/batchGenerate'
 import { FormShell, StepDownField, useSessionOps, toolsOfType, pickToolId, LengthInput, StockDepthInput, useSingleGenerate, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, CheckRow, ToolSection, inSteps, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField } from './shared'
 import { ToolPicker } from './ToolPicker'
 import InfoPopover from '../../components/InfoPopover'
@@ -24,7 +24,7 @@ import { profile3dDepthMM, modelBelowCut, MODEL_BELOW_CUT_MSG } from '../../cam/
 import { enclosingBoundaries } from '../../cam/boundaryCandidates'
 import { depthMapFloorLevel } from '../../cam/depthMapMesh'
 import { loadImageLuminance } from '../../io/imageLuminance'
-import { PROFILE3D_FINISH_TOOL_TYPES, PROFILE3D_ROUGH_TOOL_TYPES, profile3dFormDefaults, profile3dOpFields, profile3dSettingsOf, DEFAULT_SKIP_FLAT_TOL_MM, type Profile3dSettings, newOpForm } from './opDefaults'
+import { PROFILE3D_FINISH_TOOL_TYPES, PROFILE3D_ROUGH_TOOL_TYPES, profile3dFormDefaults, profile3dOpFields, profile3dSettingsOf, DEFAULT_SKIP_FLAT_TOL_MM, type Profile3dSettings, newOpForm } from '../../ops/opDefaults'
 
 type Profile3dFormState = Profile3dSettings
 

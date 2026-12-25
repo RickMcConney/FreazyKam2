@@ -1,60 +1,23 @@
 // ─── V-Carve form ────────────────────────────────────────────────────────────
 import { useOpForm, useGroupBatch, OpFormFooter } from './opForm'
-import { type FormGenerateArgs } from './batchGenerate'
+import { type FormGenerateArgs } from '../../ops/batchGenerate'
 import { FormShell, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, StockDepthInput, NoPathBanner, BatchPathList, StepDownField, CheckRow, ToggleRow, ToolSection, inSteps, defaultsFor, onOff, stepDownValue, noteCls, StepoverField } from './shared'
-import { DEFAULT_V_FLOOR_STEP_MM, type FloorStrategy } from '../../cam/inlay'
 import { ToolPicker } from './ToolPicker'
 import { effectiveStepDownMM } from '../../cam/feeds'
 import { seedStepDownMM } from '../../cam/feeds'
-import { type StartFrom } from '../../cam/startHeight'
 import { ICON } from '../../theme'
 import { AlertCircle } from 'lucide-react'
 import { useToolStore } from '../../store/toolStore'
-import { useToolpathStore, clearsWithVbit, vcarvePartner, type VCarveOperation } from '../../store/toolpathStore'
+import { useToolpathStore, vcarvePartner, type VCarveOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore } from '../../store/formDefaultsStore'
 import { useSelectedPathsInOrder } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { includedAngleDeg, isVCutter, tipBallRadiusMM, toolProfileHeightMM, toolRadiusAtHeight, zPasses } from '../../cam/geom'
-import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from './containment'
+import { vcarveFormOf, vcarveItems, vcarveOpFields, NO_SECOND_TOOL, SAME_TOOL, type VCarveFormState } from '../../ops/twoToolOps'
+import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from '../../ops/containment'
 import { useRegionPicking } from './useRegionPicking'
-import { DEFAULT_CARVE_FINISH_MM, VCARVE_TOOL_TYPES, vcarveFormDefaults, FLOOR_STRATEGIES, FLOOR_STRATEGY_LABEL, FLOOR_STRATEGY_NOTES, newOpForm } from './opDefaults'
+import { VCARVE_TOOL_TYPES, vcarveFormDefaults, FLOOR_STRATEGIES, FLOOR_STRATEGY_LABEL, FLOOR_STRATEGY_NOTES, newOpForm } from '../../ops/opDefaults'
 
-interface VCarveFormState {
-  toolId: string
-  maxDepthMM: number
-  /** The depth as a % of the stock (BaseOperation.depthPercent); `maxDepthMM` follows it. */
-  depthPercent?: number
-  startFrom: StartFrom
-  /** The end mill that clears the flat floor; '' = none, an ordinary V-carve; 'self' = the
-   *  V-bit clears it, so there is no tool change. */
-  clearToolId: string
-  stepDownMM: number
-  stepDownManual: boolean
-  stepoverPercent: number
-  /** The V-bit clears the floor the end mill cannot reach (narrow parts, inside corners).
-   *  Off: it laps the walls only, and that floor keeps a ridge between them. */
-  vFloorClear: boolean
-  /** The spacing of those V-bit loops, mm. */
-  vFloorStepMM: number
-  /** How the end mill clears the floor; Auto picks the quicker per boundary. */
-  floorStrategy: FloorStrategy
-  /** The end mill ramps into each pass instead of plunging. */
-  rampIn: boolean
-  /** The V-bit steps down instead of taking the whole depth at once. Stored on the op as
-   *  `carveStepMM` (0 = off) and `carveStepAuto`. */
-  carveSteps: boolean
-  carveStepMM: number
-  carveStepManual: boolean
-  /** FINISHING PASS — stored on the op as `carveFinishMM` (0 = off). */
-  carveFinish: boolean
-  carveFinishMM: number
-}
-
-
-/** The select value for "no clearing tool". */
-const NO_CLEAR = ''
-/** The select value for "the V-bit clears the floor itself" (kept by mergeWithDefaults). */
-const CLEAR_SELF = 'self'
 /** The V-bit floor step's range, mm. The top is not fixed: it is the bit's width at the
  *  carve's depth (see vFloorStepMaxMM), never less than this. It was a flat 1 mm, which
  *  ruled out the one-bit job that fills the carve with epoxy and does not care about the
@@ -97,26 +60,10 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
   const defaultTool = vbits[0]
   const { form, setForm, up, setTool, selectedTool } = useOpForm<VCarveFormState>(() => {
     const base = editOp
-      ? {
-          toolId: clearsWithVbit(editOp) ? editOp.toolId : editOp.clearing?.vbitToolId ?? editOp.toolId, maxDepthMM: editOp.maxDepthMM, depthPercent: editOp.depthPercent, startFrom: editOp.startFrom ?? { mode: 'stock' as const },
-          clearToolId: clearsWithVbit(editOp) ? CLEAR_SELF : editOp.clearing?.toolId ?? NO_CLEAR,
-          stepDownMM: editOp.clearing?.stepDownMM ?? seedStepDownMM(endmills[0]), stepDownManual: editOp.stepDownManual ?? false,
-          stepoverPercent: editOp.clearing?.stepoverPercent ?? 40,
-          vFloorClear: !editOp.clearing?.skipVFloor,
-          vFloorStepMM: editOp.clearing?.vFloorStepMM ?? DEFAULT_V_FLOOR_STEP_MM,
-          // Absent on a carve an end mill already clears means raster, what it was cut with.
-          // With no end mill there is no strategy to keep, and adding one starts on Auto.
-          floorStrategy: editOp.clearing?.floorStrategy ?? (editOp.clearing && !clearsWithVbit(editOp) ? 'raster' : 'auto'),
-          rampIn: editOp.clearing?.rampIn ?? true,
-          carveSteps: (editOp.carveStepMM ?? 0) > 0,
-          carveStepMM: (editOp.carveStepMM ?? 0) > 0 ? editOp.carveStepMM! : seedStepDownMM(tools.find((t) => t.id === editOp.toolId)),
-          carveStepManual: (editOp.carveStepMM ?? 0) > 0 && !editOp.carveStepAuto,
-          carveFinish: (editOp.carveFinishMM ?? 0) > 0,
-          carveFinishMM: (editOp.carveFinishMM ?? 0) > 0 ? editOp.carveFinishMM! : DEFAULT_CARVE_FINISH_MM,
-        }
+      ? vcarveFormOf(editOp, tools)
       // A new op starts on the auto step-down, as every form's does (src/panels/CLAUDE.md).
       : newOpForm(load('vcarve'), vcarveFormDefaults(defaultTool, thicknessMM, endmills[0]), tools)
-    const clearToolId = base.clearToolId === CLEAR_SELF ? CLEAR_SELF : base.clearToolId && endmills.some((t) => t.id === base.clearToolId) ? base.clearToolId : NO_CLEAR
+    const clearToolId = base.clearToolId === SAME_TOOL ? SAME_TOOL : base.clearToolId && endmills.some((t) => t.id === base.clearToolId) ? base.clearToolId : NO_SECOND_TOOL
     return { ...base, toolId: pickToolId(base.toolId, vbits), clearToolId }
   }, (t) => ({ carveStepMM: seedStepDownMM(t), carveStepManual: false }))
   // The form is about the V-bit's halves; the clearing halves ride along with them.
@@ -124,7 +71,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
     regroup: (sel) => groupPathsByContainment(sel), isHalf: (op) => !!op.clearPass, partnerOf: vcarvePartner, half: 'clear',
   })
   const { groups, selfOpId, companion } = batch
-  const clearSelf = form.clearToolId === CLEAR_SELF
+  const clearSelf = form.clearToolId === SAME_TOOL
   // The END MILL, and so the second op: undefined when the V-bit clears for itself.
   const clearTool = form.clearToolId && !clearSelf ? tools.find((t) => t.id === form.clearToolId) : undefined
   // Angle always comes from the selected bit — it's a property of the grind, not the op.
@@ -184,35 +131,10 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
   // What Generate would write — also asked on every render, for whether it would change anything.
   function generateArgs(): FormGenerateArgs | null {
     if (groups.length === 0 || !selectedTool) return null
-    const tool = selectedTool
-    const clearing = clearTool
-    // The clearing halves come FIRST: the V-bit finishes the floor's corners with its tip
-    // on the floor, which assumes the end mill has already taken the floor down.
-    const clearItems = clearing ? groups.map((g) => ({
-      key: batch.halfKey(g.boundary.id), op: companion(g.op), name: `V-Carve Clear: ${g.boundary.name} (${clearing.name})`,
-      fields: { ...batch.fieldsOf(g), clearPass: true, toolId: clearing.id },
-    })) : []
-    const vbitItems = groups.map((g) => ({
-      key: g.boundary.id, op: g.op, name: `V-Carve: ${g.boundary.name} (${tool.name})`,
-      fields: { ...batch.fieldsOf(g), clearPass: undefined },
-    }))
     return {
-      settings: {
-        toolId: form.toolId, angleDeg, maxDepthMM: form.maxDepthMM, depthPercent: form.depthPercent, startFrom: form.startFrom,
-        clearing: clearing ? {
-          toolId: clearing.id, vbitToolId: form.toolId, stepDownMM: form.stepDownMM, stepoverPercent: form.stepoverPercent,
-          vFloorStepMM: form.vFloorStepMM, ...(form.vFloorClear ? {} : { skipVFloor: true }),
-          floorStrategy: form.floorStrategy, rampIn: form.rampIn,
-        } : clearSelf ? {
-          toolId: form.toolId, vbitToolId: form.toolId, stepDownMM: form.stepDownMM, stepoverPercent: form.stepoverPercent,
-          vFloorStepMM: form.vFloorStepMM,
-        } : undefined,
-        stepDownManual: form.stepDownManual,
-        carveStepMM: form.carveSteps ? form.carveStepMM : 0, carveStepAuto: form.carveSteps && !form.carveStepManual,
-        carveFinishMM: form.carveFinish ? form.carveFinishMM : 0,
-      },
-      items: [...clearItems, ...vbitItems],
-      session: batch.session, editOp, ...batch.outgoing(!!clearing),
+      settings: vcarveOpFields(form, selectedTool, clearTool),
+      items: vcarveItems(groups, selectedTool, clearTool, companion),
+      session: batch.session, editOp, ...batch.outgoing(!!clearTool),
     }
   }
 
@@ -309,8 +231,8 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
             setForm((f) => ({ ...f, clearToolId: id, ...(t ? { stepDownMM: seedStepDownMM(t), stepDownManual: false } : {}) }))
           }}
           none={[
-            { value: NO_CLEAR, label: 'None — centre line only' },
-            { value: CLEAR_SELF, label: 'Same V-bit — no tool change' },
+            { value: NO_SECOND_TOOL, label: 'None — centre line only' },
+            { value: SAME_TOOL, label: 'Same V-bit — no tool change' },
           ]} />
           {/* A stepover kept from a deeper carve can stand above this one's top. Here, so that the
               closed box shows it too. */}

@@ -1168,6 +1168,32 @@ function planRingLink(
   return span <= ceiling && isTravelSafe(from, to, travelObstacles) ? [to] : null
 }
 
+/** Where each toolpath's straight cuts are, by the depth they end at: which entries of the list, and how
+ *  far it has been read. */
+const cutIndexes = new WeakMap<MotionSegment[], { read: number; last: MotionSegment | undefined; byZ: Map<number, number[]> }>()
+const Z_STEP = 1e-6
+
+/**
+ * The entries of `segs` that may be cuts at depth `z`; the caller checks them exactly. `segs` holds every
+ * level so far, and a link asks on each level: read through each time, the cost grew with the square of
+ * the levels (a third of a 16-level contour pocket's time). So it is read once, on from where the last ask
+ * stopped. Begun again if anything was put in before that point, as `linkLevel` does once a level.
+ */
+function* straightCutsNear(segs: MotionSegment[], z: number): Generator<number> {
+  let ix = cutIndexes.get(segs)
+  if (!ix || ix.read > segs.length || segs[ix.read - 1] !== ix.last) { ix = { read: 0, last: undefined, byZ: new Map() }; cutIndexes.set(segs, ix) }
+  for (let i = Math.max(1, ix.read); i < segs.length; i++) {
+    const b = segs[i]
+    if (b.rapid || b.travel || b.arc) continue
+    const k = Math.round(b.z / Z_STEP), at = ix.byZ.get(k)
+    if (at) at.push(i); else ix.byZ.set(k, [i])
+  }
+  ix.read = segs.length
+  ix.last = segs[segs.length - 1]
+  const k = Math.round(z / Z_STEP)
+  for (const near of [k - 1, k, k + 1]) yield* ix.byZ.get(near) ?? []
+}
+
 /**
  * The link `from` → `to` at depth `z`, ridden over whatever floor is already finished.
  *
@@ -1198,7 +1224,7 @@ function emitRingLink(segs: MotionSegment[], from: Pt2, to: Pt2, z: number, tool
     const x0 = Math.min(from[0], to[0]) - r - cell, x1 = Math.max(from[0], to[0]) + r + cell
     const y0 = Math.min(from[1], to[1]) - r - cell, y1 = Math.max(from[1], to[1]) + r + cell
     const cleared = new SweptArea(x0, y0, x1, y1, cell)
-    for (let i = 1; i < segs.length; i++) {
+    for (const i of straightCutsNear(segs, z)) {
       const a = segs[i - 1], b = segs[i]
       if (b.rapid || b.travel || b.arc || Math.abs(a.z - z) > 1e-6 || Math.abs(b.z - z) > 1e-6) continue
       if (Math.max(a.x, b.x) + r < x0 || Math.min(a.x, b.x) - r > x1 || Math.max(a.y, b.y) + r < y0 || Math.min(a.y, b.y) - r > y1) continue

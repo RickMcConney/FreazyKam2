@@ -14,8 +14,7 @@ import { tabOutline } from '../../cam/stlOutline'
 import { regenerateAffected } from '../../cam/regenerate'
 import type { Pt2 } from '../../cam/pathFlattener'
 import { drawFrame, nativeCtx, overlaps } from '../batchDraw'
-import { pointInPolygon } from '../../cam/geom'
-import { tabPointAt, tabTNearest } from '../../cam/tabPlacement'
+import { tabPointAt, tabTNearest, outsideSide } from '../../cam/tabPlacement'
 
 interface TabVisual {
   id: string
@@ -29,15 +28,6 @@ interface TabVisual {
   /** Which side of the path is OUTSIDE the shape: +1 its left (the tangent turned CCW), −1
    *  its right. The handle points that way, into open stock rather than across the part. */
   outSide: 1 | -1
-}
-
-// The left of the tangent is outside when a point a hair that way is in none — or an even
-// number — of the outline's rings.
-export function outsideSide(outline: Pt2[][], x: number, y: number, tx: number, ty: number): 1 | -1 {
-  const e = 0.01
-  let inside = false
-  for (const ring of outline) if (ring.length > 2 && pointInPolygon(x - ty * e, y + tx * e, ring)) inside = !inside
-  return inside ? -1 : 1
 }
 
 // FLATTENING AT 0.05 mm IS NOT SOMETHING TO DO IN A RENDER — the stage re-renders on every
