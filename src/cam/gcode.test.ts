@@ -493,7 +493,7 @@ describe('generateGcode — operator messages for FluidNC', () => {
 
   it('PRINTs each operation as it starts and the end of the job, in the order they run', () => {
     const prints = job(PAREN).filter((l) => l.startsWith('(PRINT,'))
-    expect(prints).toEqual(['(PRINT, Op 1 of 2: Profile 1)', '(PRINT, Op 2 of 2: Pocket 2 100)', '(PRINT, All operations done)'])
+    expect(prints).toEqual(['(PRINT, Op 1 of 2: Profile 1)', '(PRINT, Op 2 of 2: Pocket 2 100pct)', '(PRINT, All operations done)'])
   })
 
   it('makes the tool-change M0 a MSG naming the tool, which FluidNC shows while it waits', () => {
@@ -559,7 +559,7 @@ describe('generateGcode — operator messages for FluidNC', () => {
     expect(messages.map((m) => `${m.kind}: ${m.text}`)).toEqual([
       'print: Op 1 of 2: Profile 1', 'msg: T1 Test End Mill - start with this tool', 'msg: T2 Small End Mill - change tool',
       // The pocket runs on the first tool again: another change, and the next number.
-      'print: Op 2 of 2: Pocket 2 100', 'msg: T3 Test End Mill - change tool', 'print: All operations done',
+      'print: Op 2 of 2: Pocket 2 100pct', 'msg: T3 Test End Mill - change tool', 'print: All operations done',
     ])
   })
 
@@ -938,6 +938,23 @@ describe('comment lines — no line longer than any controller accepts', () => {
     for (const l of commentLines('a (b) '.repeat(30), 'parenthesis')) {
       expect(l.startsWith('(') && l.endsWith(')')).toBe(true)
       expect(l.slice(1, -1)).not.toMatch(/[()]/)
+    }
+  })
+
+  // FluidNC 3.9.5 to 4.0.1 takes a % anywhere in a parenthesis comment as the end of the file
+  // and drops the rest of an SD job without an error: a pocket's "40% stepover" ended it
+  // right after the tool change.
+  it('writes no % in a parenthesis post, from an operation\'s settings or any name, and stays within the limit', () => {
+    const name = '100% carbide '.repeat(8)
+    const pocket = { ...makeOp([rapid(0, 0, 5), cut(0, 0, -1), cut(10, 0, -1)]), type: 'pocket', stepoverPercent: 40, name: 'Pocket 50%' } as unknown as AnyOperation
+    const second = makeOp([rapid(0, 0, 5), cut(5, 0, -1)], { id: 'op2', toolId: 't2' })
+    for (const toolChangeGcode of ['M5\nM0', 'M0 (MSG, {tool} - change tool)']) {
+      const g = generateGcode([pocket, second], { t1: { ...TOOL, name }, t2: { ...TOOL2, name } }, 'sign 100%',
+        { ...POST, commentStyle: 'parenthesis', toolChangeGcode })
+      expect(g).toContain('40pct')
+      expect(g).toContain('- change tool)')
+      expect(g).not.toContain('%')
+      for (const l of g.split('\n')) expect(l.length).toBeLessThanOrEqual(MAX_GCODE_LINE)
     }
   })
 
