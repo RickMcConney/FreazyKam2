@@ -23,6 +23,9 @@ import { openPalette } from './CommandPalette'
 import { goSimulate } from '../sim/startSimulation'
 import ExportPreflightDialog, { ExportPreflightChecking } from './ExportPreflightDialog'
 import DxfUnitsDialog from './DxfUnitsDialog'
+import SvgUnitsDialog from './SvgUnitsDialog'
+import { optimizeStartPoints } from '../cam/startOptimizer'
+import { willReachProgram } from '../cam/programOps'
 import ConfirmNewProjectDialog from './ConfirmNewProjectDialog'
 import ScreenCalibrationDialog from './ScreenCalibrationDialog'
 import HelpPanel from '../panels/HelpPanel'
@@ -196,7 +199,7 @@ export default function TopBar() {
   const mainRedo = useTimelineStore((s) => s.redo)
   const canUndo = useTimelineStore((s) => s.cursor > 0)
   const canRedo = useTimelineStore((s) => s.cursor < s.events.length)
-  const hasToolpaths = useToolpathStore((s) => s.operations.some((o) => o.status === 'done' && o.visible))
+  const hasToolpaths = useToolpathStore((s) => s.operations.some((o) => (o.status === 'done' && o.visible) || willReachProgram(o)))
   const exportOpen = useUIStore((s) => s.exportOpen)
   const setExportOpen = useUIStore((s) => s.setExportOpen)
   // Built when the dialog opens, not on every render: it generates, times and carves the
@@ -207,7 +210,11 @@ export default function TopBar() {
   useEffect(() => {
     if (!exportOpen) { setPreflightState(null); return }
     let live = true
-    checkExport(() => live)
+    // What is out of date is brought up to date first, as writing the file would: reviewed as it
+    // stood, a job with nothing else in it had no figures and could not be exported at all.
+    const stale = useToolpathStore.getState().operations.some((o) => o.status === 'needs-update' && willReachProgram(o))
+    const ready = stale ? optimizeStartPoints() : Promise.resolve()
+    ready.then(() => checkExport(() => live))
       // No worker to be had: better a held page than a review that never comes.
       .catch(() => (live ? buildExportPreflight() : null))
       .then((report) => { if (live && report) setPreflightState(report) })
@@ -280,6 +287,7 @@ export default function TopBar() {
         />
       )}
       <DxfUnitsDialog />
+      <SvgUnitsDialog />
       <ConfirmNewProjectDialog />
       <ScreenCalibrationDialog />
     </header>

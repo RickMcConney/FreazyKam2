@@ -4,6 +4,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 ## December 24, 2026
 
+- An SVG that doesn't say how big it is now asks, and shows the size each answer gives. It used to be read at 96 to the inch without a word.
 - Toolpath forms are shorter: with two tools, one box is open at a time and the other shows a summary, with anything you changed in blue.
 - Feeds and speeds are in each tool's own box. 3D Profile's roughing bit now has its own.
 - Pocket: **Rows** cuts every straight row the same way, **Climb** or **Conventional**. **Mixed** zigzags as before.
@@ -13,6 +14,11 @@ Newest first. The date at the bottom right of the app is the version you have.
 - The simulator updates when you change the origin, stock size, Z zero, Z max rate or post-processor.
 - A second pocket with corner relief or a negative allowance starts at the stock top where it cuts into the first one's wall.
 - A pocket finished with the ball nose that cleared it goes round the walls once, not four extra times at every depth.
+- Taking the first part out of a batch and pressing Regenerate keeps the form open, with its Stop button and any error.
+- Export, Simulate and Send to card work when every toolpath is out of date; they are regenerated first.
+- Deleting a pattern's folder no longer deletes a clock wheel it was made from.
+- On a tablet: a long press no longer opens the right-click menu, a tile's seam drags without selecting what is under it, and Click to Place shows the tab under your finger.
+- On a Mac, Ctrl+click keeps the whole group selected.
 - A flute drawn across a pocket starts on the pocket's floor, and has a **Start** setting like other cuts.
 - A pocket shallower than its floor stock is cut by the finishing tool alone.
 - The settings file now carries your touch plate and probe speeds, and all your interface preferences. Export a new backup.

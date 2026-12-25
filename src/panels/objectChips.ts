@@ -22,7 +22,7 @@ import { makeSingleSided } from '../tools/doubleSidedRun'
 // clock, every job, nest and chain of constraints — derived from the stores rather than from
 // the event log, so an edit changes a chip instead of adding one and a deleted thing has none.
 // The Objects list is built from them: LeftPanel gives a row to each job, nest and chain, and
-// PathsPanel a folder to each set one click made (operationFolders). What is DONE to a path —
+// PathsPanel a folder to each set one click made (operationFolders, below). What is DONE to a path —
 // its toolpaths and tabs — is a tag on its row instead (design/OpTags), so it has no chip.
 //
 // The chips are a click target for editing, not a record of what happened, so nothing here
@@ -353,6 +353,45 @@ export function buildChips(
 function defGroupId(p: ImportedPath): string | null {
   const def = p.definition
   return def && def.kind !== 'duplicate' ? def.id : null
+}
+
+/**
+ * ONE FOLDER PER USER OPERATION that made several objects, as the old timeline had one chip
+ * per click (buildChips): a Duplicate of a selection, a Pattern, an Offset of
+ * several paths, a Weld, a clock's parts. Without it every copy was a row of its own, and
+ * clearing them away was a delete per row. Pure.
+ */
+export function operationFolders(paths: ImportedPath[]): { key: string; label: string; paths: ImportedPath[]; chip?: ObjectChip; clockChip?: ObjectChip }[] {
+  const byId = new Map(paths.map((p) => [p.id, p]))
+  const out: { key: string; label: string; paths: ImportedPath[]; chip?: ObjectChip; clockChip?: ObjectChip }[] = []
+  const taken = new Set<string>()
+  const chips = buildChips(paths)
+  // A clock is many shapes from one designer: all its parts in one folder.
+  const clocks = new Map<string, ImportedPath[]>()
+  for (const p of paths) if (p.clockId) { const l = clocks.get(p.clockId); if (l) l.push(p); else clocks.set(p.clockId, [p]) }
+  for (const [id, members] of clocks) {
+    if (members.length < 2) continue
+    out.push({ key: `clock:${id}`, label: 'Clock', paths: members, clockChip: chips.find((c) => c.key === `clock:${id}`) })
+    for (const m of members) taken.add(m.id)
+  }
+  for (const c of chips) {
+    if (c.family !== 'path' || !/^(copy:|weld:|def:|tile-pins)/.test(c.key)) continue
+    const members = c.pathIds.filter((id) => !taken.has(id)).map((id) => byId.get(id)).filter((p): p is ImportedPath => !!p)
+    if (members.length < 2) continue
+    // The folder stands for what it SHOWS. A patterned clock wheel is in the Clock's folder, not in
+    // the Pattern's with its copies, and this folder's bin took it all the same. A copied boolean's
+    // hidden operands, which no row shows, still go with it.
+    const shown = members.map((m) => m.id)
+    const chip = { ...c, pathIds: shown }
+    if (c.deleteIds) chip.deleteIds = [...shown, ...c.deleteIds.filter((id) => !c.pathIds.includes(id))]
+    if (shown.length < c.pathIds.length) {
+      const things = new Set(members.filter((m) => !m.hidden).map((m) => outerGroupOf(m) ?? m.groupId ?? m.id)).size
+      chip.label = c.label.replace(/ ×\d+$/, things > 1 ? ` ×${things}` : '')
+    }
+    out.push({ key: c.key, label: chip.label, paths: members, chip })
+    for (const m of members) taken.add(m.id)
+  }
+  return out
 }
 
 export function activateChip(chip: ObjectChip) {

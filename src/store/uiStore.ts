@@ -337,6 +337,9 @@ interface UIState {
   // trigger the dialog; DxfUnitsDialog renders when non-null.
   pendingDxfImport: { text: string; name: string } | null
   setPendingDxfImport: (p: { text: string; name: string } | null) => void
+  /** SVGs that do not say how big they are, waiting on SvgUnitsDialog; the size is the drawing's at
+   *  96 units to the inch. */
+  pendingSvgImports: { text: string; name: string; widthMM: number; heightMM: number }[]
   // New Project waiting on its discard confirmation. Same reason as pendingDxfImport:
   // both entry points (toolbar button, Ctrl+N) go through requestNewProject
   // (io/projectLoad.ts) and ConfirmNewProjectDialog renders when this is true.
@@ -557,6 +560,7 @@ export const useUIStore = create<UIState>()(
     set((s) => ({ statusMessage: { text, kind, seq: (s.statusMessage?.seq ?? 0) + 1 } })),
   clearStatus: () => set({ statusMessage: null }),
   pendingDxfImport: null,
+  pendingSvgImports: [],
   setPendingDxfImport: (p) => set({ pendingDxfImport: p }),
   confirmNewProject: false,
   setConfirmNewProject: (open) => set({ confirmNewProject: open }),

@@ -39,16 +39,22 @@ export function showImported(r: TextImportResult): void {
  *  watching the status bar (the MCP bridge). The status bar is told either way. */
 export interface TextImportResult { pathIds: string[]; problem?: string }
 
-/** Import an SVG's text: centred on the stock, one group, selected. */
-export function importSvgText(text: string, fileName: string): TextImportResult {
+/** Import an SVG's text: centred on the stock, one group, selected. `ppi`: drawing units to the inch,
+ *  for a file that does not state a real size. Without it such a file is not imported but handed to
+ *  `ask`, with how big its drawing comes out at 96 to the inch. */
+export function importSvgText(text: string, fileName: string, ppi: number | undefined, ask: (sizeAt96: { widthMM: number; heightMM: number }) => void): TextImportResult {
   try {
     const { widthMM, heightMM } = useWorkpieceStore.getState()
     const gn = fileName.replace(/\.svg$/i, '')
-    const result = importSvg(text, {}, gn)
+    const result = importSvg(text, { ppi }, gn)
     if (result.paths.length > 0) {
       // Center on workpiece by actual path bbox (handles SVGs where content
       // is smaller than the declared page size, e.g. tiny art on an A4 canvas)
       const bbox = getMultiBBox(result.paths.map(p => p.d))
+      if (result.needsUnits) {
+        ask({ widthMM: bbox?.width ?? 0, heightMM: bbox?.height ?? 0 })
+        return { pathIds: [], problem: 'the file does not say how big it is' }
+      }
       if (bbox) {
         const dx = widthMM / 2 - (bbox.minX + bbox.maxX) / 2
         const dy = heightMM / 2 - (bbox.minY + bbox.maxY) / 2
@@ -180,6 +186,17 @@ export function loadImportedGcode(): GcodeOperation[] {
   return imported
 }
 
+/** The answer for the first SVG waiting on its size (SvgUnitsDialog): units to the inch, or null to
+ *  leave it out. Several dropped at once wait in line, each asked about in turn. */
+export function answerSvgUnits(ppi: number | null): void {
+  const [first, ...rest] = useUIStore.getState().pendingSvgImports
+  useUIStore.setState({ pendingSvgImports: rest })
+  if (first && ppi !== null) showImported(importSvgText(first.text, first.name, ppi, () => {}))
+}
+
+/** Units to the inch for "one drawing unit is one of these". */
+export const unitsPerInch = { mm: 25.4, cm: 2.54, in: 1, ft: 1 / 12, m: 0.0254 } as const
+
 export function importFile(file: File): void {
   const ui = useUIStore.getState()
 
@@ -256,7 +273,11 @@ export function importFile(file: File): void {
 
   if (file.name.toLowerCase().endsWith('.svg') || file.type === 'image/svg+xml') {
     const reader = new FileReader()
-    reader.onload = (ev) => { showImported(importSvgText(ev.target?.result as string, file.name)) }
+    reader.onload = (ev) => {
+      const text = ev.target?.result as string
+      showImported(importSvgText(text, file.name, undefined, (size) =>
+        useUIStore.setState((s) => ({ pendingSvgImports: [...s.pendingSvgImports, { text, name: file.name, ...size }] }))))
+    }
     reader.onerror = readFailed
     reader.readAsText(file)
     return

@@ -1,5 +1,6 @@
-import { memo, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Group, Label, Line, Rect, Tag, Text } from 'react-konva'
+import type Konva from 'konva'
 import type { Viewport } from '../viewport'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { useToolpathStore, type AnyOperation } from '../../store/toolpathStore'
@@ -15,6 +16,7 @@ import { OP_TYPE_COLORS } from '../../colors'
 const HIT_PX = 12          // how thick a seam's grab strip is
 const SNAP_PX = 12         // how near a clean break must be to pull a seam onto it
 const FONT_PX = 12
+const DRAG_PX = 3          // travel before a press on a seam is a drag of it
 
 /**
  * A TILED job's seams (cam/tiling), in SCREEN space on the interactive layer: a line
@@ -38,8 +40,13 @@ export const TilingLayer = memo(function TilingLayer({ viewport }: { viewport: V
   const canDrag = useUIStore(partsMayMove)
   const [drag, setDrag] = useState<{ i: number; u: number; clean: boolean } | null>(null)
   const spansRef = useRef<[number, number][]>([])
-  // Where the dragged seam is now — read on release, so the commit never sees a stale render.
-  const lastU = useRef(0)
+  // The viewport as it is NOW: the wheel zooms mid-drag (see TabLayer).
+  const viewportRef = useRef(viewport)
+  viewportRef.current = viewport
+  // Drops a drag in progress when seams stop being draggable or the layer goes.
+  const cancelDragRef = useRef<(() => void) | null>(null)
+  useEffect(() => { if (!canDrag) cancelDragRef.current?.() }, [canDrag])
+  useEffect(() => () => cancelDragRef.current?.(), [])
   const setHoverCursor = useHoverCursor()
   if (!t) return null
 
@@ -55,7 +62,7 @@ export const TilingLayer = memo(function TilingLayer({ viewport }: { viewport: V
   const sx = (u: number, a: number) => vx + (t.axis === 'y' ? a : u) * scale
   const sy = (u: number, a: number) => vy - (t.axis === 'y' ? u : a) * scale
 
-  const startDrag = () => {
+  const readSpans = () => {
     const tools = new Map(useToolStore.getState().tools.map((x) => [x.id, x]))
     const ops = useToolpathStore.getState().operations.filter((op) => op.visible && sameCell(opCell(op, stock), STOCK_CELL))
     const radius = (op: AnyOperation) => { const tool = tools.get(op.toolId); return tool ? maxCutRadiusMM(tool) : 0 }
@@ -73,7 +80,7 @@ export const TilingLayer = memo(function TilingLayer({ viewport }: { viewport: V
       if (j >= 0) {
         const [e0, e1] = spans[j]
         const near = Math.abs(rawU - e0) <= Math.abs(rawU - e1) ? e0 - 0.5 : e1 + 0.5
-        if (Math.abs(near - rawU) * scale <= SNAP_PX) u = near
+        if (Math.abs(near - rawU) * viewportRef.current.scale <= SNAP_PX) u = near
       }
     }
     u = Math.max(lim.min, Math.min(lim.max, u))
@@ -82,6 +89,52 @@ export const TilingLayer = memo(function TilingLayer({ viewport }: { viewport: V
 
   // Through the canvas's one cursor (canvasCursor), not the Konva container's style.
   const setCursor = (c: string) => setHoverCursor(c || null)
+
+  // POINTER events of the stage and the window, as the tabs and strips are dragged, not Konva's
+  // `draggable`: that starts from touchstart, which the touch shim (useTouchInput) does not hold
+  // back, so a finger dragged the seam AND pressed the canvas where the seam had been, selecting a
+  // part or closing the open form.
+  const onDown = (i: number) => (e: Konva.KonvaEventObject<PointerEvent>) => {
+    e.cancelBubble = true
+    const stage = e.target.getStage()
+    if (e.evt.button !== 0 || !stage) return
+    const along = () => {
+      const p = stage.getPointerPosition(), vp = viewportRef.current
+      return p && (t.axis === 'y' ? { px: p.y, u: (vp.y - p.y) / vp.scale } : { px: p.x, u: (p.x - vp.x) / vp.scale })
+    }
+    const from = along()
+    if (!from) return
+    const grab = from.u - t.seamsMM[i]
+    let u = t.seamsMM[i], moved = false
+    const onMove = (ev: Konva.KonvaEventObject<PointerEvent>) => {
+      const now = along()
+      if (!now || (!moved && Math.abs(now.px - from.px) < DRAG_PX)) return
+      if (!moved) { moved = true; readSpans() }
+      const s = snap(i, now.u - grab, ev.evt.shiftKey || ev.evt.altKey)
+      u = s.u
+      setDrag({ i, u, clean: s.clean })
+    }
+    const end = () => {
+      cancelDragRef.current = null
+      stage.off('pointermove.seamdrag')
+      window.removeEventListener('pointerup', onUp, true)
+      window.removeEventListener('pointercancel', end, true)
+      setCursor('')
+      setDrag(null)
+    }
+    const onUp = () => {
+      end()
+      if (!moved || Math.abs(u - t.seamsMM[i]) <= 1e-6) return
+      const next = [...t.seamsMM]
+      next[i] = Math.round(u * 1000) / 1000
+      applyTiling({ ...t, seamsMM: next })
+    }
+    cancelDragRef.current = end
+    stage.on('pointermove.seamdrag', onMove)
+    // In the capture phase, ahead of the touch shim, and wherever the release is.
+    window.addEventListener('pointerup', onUp, true)
+    window.addEventListener('pointercancel', end, true)
+  }
 
   const fg = dark ? '#e5e5e5' : '#111827'
   const tagFill = dark ? '#262626' : '#f3f4f6'
@@ -120,37 +173,11 @@ export const TilingLayer = memo(function TilingLayer({ viewport }: { viewport: V
         return (
           <Group key={`s${i}`}>
             <Line points={pts} stroke={lineColor} strokeWidth={dragging ? 2 : 1.5} dash={[8, 5]} listening={false} />
-            <Rect {...strip} fill="rgba(0,0,0,0)" draggable={canDrag} listening={canDrag}
-              dragBoundFunc={(pos) => (t.axis === 'y' ? { x: strip.x, y: pos.y } : { x: pos.x, y: strip.y })}
+            <Rect {...strip} fill="rgba(0,0,0,0)" listening={canDrag}
               onPointerEnter={() => setCursor(t.axis === 'y' ? 'ns-resize' : 'ew-resize')}
               onPointerLeave={() => { if (!drag) setCursor('') }}
-              onPointerDown={(e) => { e.cancelBubble = true }}
+              onPointerDown={onDown(i)}
               onPointerUp={(e) => { e.cancelBubble = true }}
-              onDragStart={(e) => { e.cancelBubble = true; startDrag(); lastU.current = u; setDrag({ i, u, clean: spanAt(spansRef.current, u) < 0 }) }}
-              onDragMove={(e) => {
-                e.cancelBubble = true
-                const node = e.target
-                const rawU = t.axis === 'y'
-                  ? (vy - (node.y() + HIT_PX / 2)) / scale
-                  : (node.x() + HIT_PX / 2 - vx) / scale
-                const s = snap(i, rawU, e.evt.shiftKey || e.evt.altKey)
-                // Hold the strip on the snapped seam.
-                if (t.axis === 'y') node.y(sy(s.u, 0) - HIT_PX / 2)
-                else node.x(sx(s.u, 0) - HIT_PX / 2)
-                lastU.current = s.u
-                setDrag({ i, u: s.u, clean: s.clean })
-              }}
-              onDragEnd={(e) => {
-                e.cancelBubble = true
-                setCursor('')
-                const u2 = lastU.current
-                setDrag(null)
-                if (Math.abs(u2 - t.seamsMM[i]) > 1e-6) {
-                  const next = [...t.seamsMM]
-                  next[i] = Math.round(u2 * 1000) / 1000
-                  applyTiling({ ...t, seamsMM: next })
-                }
-              }}
             />
             {dragging && (
               <Label x={sx(u, across) + (t.axis === 'y' ? 8 : 6)} y={sy(u, across) - (t.axis === 'y' ? FONT_PX / 2 + 2 : -6)} listening={false}>

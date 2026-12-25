@@ -53,8 +53,8 @@ const FEATURES = [
     desc: 'Click to select, drag empty area to box-select, which ADDS to the selection (hold Shift to remove from it; click empty canvas to clear) — drag RIGHT and the box takes everything it touches (dashed), drag back LEFT and it takes only what lies wholly inside (solid). Shift-click to toggle membership in a multi-selection. Drag a part to move it, or drag handles to scale or rotate. Turn on Lock Dragging (the lock over the canvas, or L) if parts get moved by mistake: a part then moves only by Shift-drag, the handles, the arrow keys or typed values, and a drag that starts on a part draws a selection box instead. Hold Shift while dragging a middle (edge) handle to skew (shear) instead of scale; Shift on a corner handle scales uniformly.',
   },
   {
-    title: 'Export SVG',
-    desc: 'The toolbar Export SVG button writes the selected paths — or every visible path when nothing is selected — as an SVG in millimetres, with the stock as the page, so a path lands back where it was drawn when the file is imported into a project with the same stock. Path names ride along and come back as names. It carries OUTLINES only: a gear arrives as a shape with no module or tooth count, and images and STL bounding boxes are left out. To move work between two projects of this app, use Ctrl+C / Ctrl+V instead, which keeps the objects.',
+    title: 'Export SVG or DXF',
+    desc: 'File → Export SVG or DXF… writes the selected paths — or every visible path when nothing is selected — in millimetres, an SVG with the stock as the page, so a path lands back where it was drawn when the file is imported into a project with the same stock. Path names ride along and come back as names. It carries OUTLINES only: a gear arrives as a shape with no module or tooth count, and images and STL bounding boxes are left out. To move work between two projects of this app, use Ctrl+C / Ctrl+V instead, which keeps the objects.',
   },
   {
     title: 'Copying between projects',
@@ -62,7 +62,7 @@ const FEATURES = [
   },
   {
     title: 'Groups',
-    desc: 'Select several paths and press Ctrl+G (or Group in the Properties panel) to tie them together: clicking any member then selects the whole group, so they move, scale, rotate and delete as one thing, and the Objects strip shows them as one chip. Ctrl+Shift+G ungroups. To get at a single path inside a group, click it a second time on the canvas (once the group is selected) or click it in the Paths list. Groups nest: group a group with a shape and ungrouping gives back that group and that shape, one level at a time.',
+    desc: 'Select several paths and press Ctrl+G (or Group in the Properties panel) to tie them together: clicking any member then selects the whole group, so they move, scale, rotate and delete as one thing, and the Objects tab shows them as one folder. Ctrl+Shift+G ungroups. To get at a single path inside a group, click it a second time on the canvas (once the group is selected) or click it in the Objects tab. Groups nest: group a group with a shape and ungrouping gives back that group and that shape, one level at a time.',
   },
   {
     title: 'Constraints',
@@ -70,7 +70,7 @@ const FEATURES = [
   },
   {
     title: 'Shape tools',
-    desc: 'Pick a shape from the Draw tab. Click the canvas to place it at the default size, or drag to size it interactively. The tool stays on: keep clicking to stamp out copies — select an existing shape first and its size becomes the default — and press Esc, click the tool again, or pick another tool to finish. Tick From centre and a drag grows outward from where it started instead of running corner to corner — drag repeatedly from one point for concentric shapes. A gear, escapement, pendulum or train track ignores the drag and places at the size its own parameters give it — those are set by module and tooth count, by the beat, or by the piece it has to connect to, not by how far you drag. Edit parameters in the Properties panel.',
+    desc: 'Pick a shape from the tool list on the left, under Draw. Click the canvas to place it at the default size, or drag to size it interactively. The tool stays on: keep clicking to stamp out copies — select an existing shape first and its size becomes the default — and press Esc, click the tool again, or pick another tool to finish. Tick From centre and a drag grows outward from where it started instead of running corner to corner — drag repeatedly from one point for concentric shapes. A gear, escapement, pendulum or train track ignores the drag and places at the size its own parameters give it — those are set by module and tooth count, by the beat, or by the piece it has to connect to, not by how far you drag. Edit parameters in the Properties panel.',
   },
   {
     title: 'Pen tool',
@@ -86,23 +86,23 @@ const FEATURES = [
   },
   {
     title: 'Import',
-    desc: 'Supported formats: SVG, DXF, STL (projected outline), PNG/JPG/WebP (placed as a boundary rectangle), and G-code (for simulation replay).',
+    desc: 'File → Import file…, or drop files on the canvas. Supported formats: SVG, DXF, STL (projected outline), PNG/JPG/WebP (placed as a boundary rectangle), and G-code (for simulation replay).',
   },
   {
     title: 'Toolpaths',
-    desc: 'Select paths, then pick from CAM Operations in the Draw tab: Profile, Trochoidal, Pocket, Drill, Surface, V-Carve, Photo V-Carve, Inlay or 3D Profile. Simulate G-code previews the motion; Export G-code downloads Grbl-compatible output.',
+    desc: 'Select paths, then pick a toolpath from the tool list under CAM: Profile, Pocket, Drill, V-Carve, Surface, Inlay, Trochoidal, Photo V-Carve, 3D Profile or Fluting. The Simulate step previews the motion and the finished part; Export G-code checks the job and writes the file.',
   },
   {
     title: 'Modify',
     desc: 'Under Modify in the tool list, these reshape geometry rather than cutting it: Boolean (union, intersect, subtract), Weld (joins the ends of open paths into closed shapes), Offset (a rectangle, rounded rect, sign, circle, ellipse, polygon, star, heart, slot or shield stays that shape with new parameters; any other outline is offset exactly, or with Keep shape scaled to an average gap), Pattern (linear or circular array), Corners (round, chamfer, dogbone) and Duplicate (copies of the selection follow the mouse and each click places one, snapping corner to corner and edge to edge so copies butt together; Esc to finish, or Ctrl+D).',
   },
   {
-    title: 'Objects strip',
-    desc: 'The strip under the canvas holds one chip per thing in the document — every path, every clock, every operation. Click a chip to select what it stands for and reopen the editor that made it: a gear chip its module and tooth count, a boolean chip its union or subtract, a pocket chip its depth. Editing a thing changes its chip instead of adding another, and hovering a chip and clicking its ✕ deletes the thing itself. A group, a multi-part shape or a whole Generate is one chip; tabs and corner treatments get their own, attached to the path they belong to.',
+    title: 'Objects tab',
+    desc: 'The Objects tab on the right holds one row per thing in the document, oldest first. Click a row to select it and see its Properties; the coloured tags open the toolpaths that cut it. An import, a group, or what one Pattern, Duplicate or clock made is a folder: click it to select everything in it, or the arrow to open it. Hover a row to rename, hide or delete it. A double-sided or tiled job, holding strips, a nest and constraints have a row at the top.',
   },
   {
-    title: 'Toolpaths list',
-    desc: 'Paths → Toolpaths in the sidebar is the program rather than the document: one row per toolpath, in the order the machine will run them, which is the order G-code is written in, each with its run time and share of the job. Operations sharing a tool are drawn as one coloured block with a marker at every tool change; drag a row or a whole block by its header to reorder. When the program visits a tool more than once a Group by tool button appears and gathers that tool\'s operations into one step so you load it once. Hover a row to hide an operation (hidden operations are left out of exported G-code) or to delete it; click it to edit.',
+    title: 'Program tab',
+    desc: 'The Program tab, beside Objects, is the program rather than the document: one row per toolpath, in the order the machine will run them, which is the order G-code is written in, each with its run time and share of the job. Operations sharing a tool are drawn as one coloured block with a marker at every tool change; drag a row or a whole block by its header to reorder. When the program visits a tool more than once a Group by tool button appears and gathers that tool\'s operations into one step so you load it once. Hover a row to hide an operation (hidden operations are left out of exported G-code) or to delete it; click it to edit.',
   },
 ]
 

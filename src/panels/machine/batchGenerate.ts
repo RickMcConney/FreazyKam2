@@ -63,10 +63,12 @@ export interface BatchGenerateArgs {
   run?: (opId: string) => Promise<void>
   /** Reports a failed op; `useGenerateError`'s `report`. */
   onError: (opId: string, err: unknown) => void
+  /** The form is about to be reopened on another of these ops (its own was dropped). */
+  onReanchor?: (opIds: string[]) => void
 }
 
 /** What a form hands its Generate; the hook adds the type and the error banner. */
-export type FormGenerateArgs = Omit<BatchGenerateArgs, 'type' | 'onError'>
+export type FormGenerateArgs = Omit<BatchGenerateArgs, 'type' | 'onError' | 'onReanchor'>
 
 /**
  * Why a Generate would change anything: `settings` (the form says something the operation
@@ -193,6 +195,7 @@ export async function runBatchGenerate(a: BatchGenerateArgs): Promise<void> {
       // that still exists, or the form falls back to "New …" holding a selection it has
       // already cut.
       if (dropIds.includes(a.editOp.id) && jobs.length > 0) {
+        a.onReanchor?.(jobs.map((j) => j.opId))
         useUIStore.getState().setRequestEditOpId(jobs[0].opId)
       }
     } else {
@@ -204,8 +207,8 @@ export async function runBatchGenerate(a: BatchGenerateArgs): Promise<void> {
       const payloads = a.items.flatMap((it, i) => existing[i] ? [] : [newPayload(a, it)])
       const replace = a.replace ?? []
       // Paths ADDED to the selection after this form already generated JOIN that batch:
-      // it is still one decision, and the Objects strip draws one chip per batch — a
-      // second addOperations here gave the same five profiles two chips, "×2" and "×3".
+      // it is still one decision, and the form edits a batch as one — a
+      // second addOperations here split the same five profiles into two batches, of 2 and 3.
       const anchor = existing.find((id) => id !== undefined)
       // Ones made by separate clicks become ONE batch with it. The two halves of a pocket or a
       // V-carve find each other by their batch: left in its own, the second pocket's clearing half

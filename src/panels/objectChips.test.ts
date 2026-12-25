@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildChips, chipDeleter } from './objectChips'
+import { buildChips, chipDeleter, operationFolders } from './objectChips'
 import { removeBridges } from '../tools/bridgesRun'
 import type { ImportedPath } from '../store/pathsStore'
 import { Circle, Group, Link2 } from 'lucide-react'
@@ -345,5 +345,29 @@ describe('a linked copy’s chip', () => {
       circ('loose', 80, 3, { userGroups: ['g'] }),
     ])
     expect(chipOf(chips, 'c').Icon).toBe(Group)
+  })
+})
+
+describe('a folder of what one click made', () => {
+  const params = { type: 'linear' as const, rows: 1, cols: 3, xSpacingMM: 10, ySpacingMM: 0 }
+  const copy = (id: string) => path({ id, definition: { id: 'dp', kind: 'pattern' as const, sourceIds: ['wheel'], params } })
+  const idsOf = (f: ReturnType<typeof operationFolders>[number]) => f.paths.map((p) => p.id)
+
+  it('counts and deletes only what it shows: a patterned clock wheel stays with its clock', () => {
+    const folders = operationFolders([path({ id: 'wheel', clockId: 'k' }), path({ id: 'plate', clockId: 'k' }), copy('c1'), copy('c2')])
+    expect(folders.map((f) => [f.label, idsOf(f)])).toEqual([['Clock', ['wheel', 'plate']], ['Pattern ×2', ['c1', 'c2']]])
+    expect(folders[1].chip!.deleteIds ?? folders[1].chip!.pathIds).toEqual(['c1', 'c2'])
+  })
+
+  it('keeps the original with its copies, count and all, when nothing else holds it', () => {
+    const [f] = operationFolders([path({ id: 'wheel' }), copy('c1'), copy('c2')])
+    expect([f.label, idsOf(f), f.chip!.pathIds]).toEqual(['Pattern ×3', ['wheel', 'c1', 'c2'], ['wheel', 'c1', 'c2']])
+  })
+
+  it('still takes the hidden operands of a copied boolean, which no row shows', () => {
+    // A copied boolean, patterned: its operand is nobody's row, and nobody's but this folder's.
+    const [f] = operationFolders([path({ id: 'op1', hidden: true, copyBatch: 'k1' }), path({ id: 'wheel', copyBatch: 'k1' }), copy('c1'), copy('c2')])
+    expect(idsOf(f)).toEqual(['wheel', 'c1', 'c2'])
+    expect(f.chip!.deleteIds!.slice().sort()).toEqual(['c1', 'c2', 'op1', 'wheel'])
   })
 })

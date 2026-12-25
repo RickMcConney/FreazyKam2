@@ -38,7 +38,7 @@ import { pathCell, sheetName, useActiveSheet } from '../canvas/useSheets'
 // chips shrank to icons and every time was a hover away, so it moved here, where a row
 // has room to say it. The logic is the strip's — only the layout changed.)
 //
-// It is deliberately not the Objects strip. That one is the document — chips sit where the edit
+// It is deliberately not the Objects list. That one is the document — chips sit where the edit
 // happened, and reordering operations appends a new event rather than moving one. This
 // list is the other ordering: `toolpathStore.operations`, which is what generateGcode
 // walks. Dragging here reorders the program and records one `op.reorder` event; the chip

@@ -3,13 +3,13 @@ import { useUIStore } from '../store/uiStore'
 import { useSimStore } from '../store/simStore'
 import { useProjectStore } from '../store/projectStore'
 import { generateGcodeWithOps } from '../cam/gcode'
-import { reachesProgram } from '../cam/programOps'
+import { reachesProgram, willReachProgram } from '../cam/programOps'
 import { buildGcodeInputs } from '../io/gcodeExport'
 import { loadImportedGcode } from '../io/importFile'
 
-/** Is there anything to simulate? A finished, visible toolpath. */
+/** Is there anything to simulate? A visible toolpath, finished or out of date (regenerated first). */
 export function hasSimulatableToolpaths(): boolean {
-  return useToolpathStore.getState().operations.some((o) => o.status === 'done' && o.visible)
+  return useToolpathStore.getState().operations.some((o) => (o.status === 'done' && o.visible) || willReachProgram(o))
 }
 
 /** Load the program into the simulator (what the Simulate step does on the way in). Imported

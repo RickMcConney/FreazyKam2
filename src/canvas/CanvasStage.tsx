@@ -66,6 +66,7 @@ import { openContextMenu } from '../ui/contextMenu'
 import { useTransformGestures } from './useTransformGestures'
 import { screenToCNC, type Viewport } from './viewport'
 import { canvasCursor } from './cursors'
+import { IS_MAC } from '../shortcuts'
 
 export type { Viewport } from './viewport'
 
@@ -261,10 +262,13 @@ export default function CanvasStage() {
     const vp = viewportRef.current
     const cnc = screenToCNC(pointer.x, pointer.y, vp)
     const { paths, selectedIds } = usePathsStore.getState()
+    // A press still held (Ctrl+click on a Mac) must not go on to act on what the menu is about:
+    // its release would narrow a group to one part, or clear the selection, behind the menu.
+    if (modeRef.current.type !== 'idle') endGesture()
     const hit = pathUnder(cnc, vp, 8, true)
     if (hit && !selectedIds.includes(hit.id)) usePathsStore.getState().setSelectedIds(expandUserGroups([hit.id], paths))
     openContextMenu(e, hit ? selectionItems() : canvasItems(), hit ? 'Selection' : 'Canvas')
-  }, [stageRef, viewportRef, pathUnder])
+  }, [stageRef, viewportRef, pathUnder, modeRef, endGesture])
 
   // Presses are POINTER events (mouse, pen and touch alike — Konva's mouse events never
   // fire for a finger). A finger has no hover, and several tools place what their hover
@@ -293,6 +297,8 @@ export default function CanvasStage() {
       return
     }
     if (e.evt.button !== 0) return
+    // On a Mac, Ctrl+click IS the right click: the menu follows (handleContextMenu).
+    if (IS_MAC && e.evt.ctrlKey) return
 
     const { activeTool, nodeEditPathId: neid } = useUIStore.getState()
 
@@ -658,7 +664,16 @@ useNudge(gesture)
 
   const { shiftRing } = useTouchInput({
     containerRef, viewportRef, setViewport, clampScale, abortGesture,
-    hoverTracks: () => { const t = useUIStore.getState().activeTool; return !NON_SHAPE_TOOLS.has(t) || t === 'stamp' },
+    hoverTracks: (press) => {
+      const { activeTool: t, tabPlace, tabsFormActive } = useUIStore.getState()
+      if (!NON_SHAPE_TOOLS.has(t) || t === 'stamp') return true
+      // Click to Place aims a tab the same way, but a press ON a tab or a strip drags that one.
+      const stage = stageRef.current
+      if (!tabPlace || !tabsFormActive || !stage) return false
+      stage.setPointersPositions(press)
+      const at = stage.getPointerPosition()
+      return !!at && !stage.getIntersection(at)
+    },
   })
 
   const cursor = canvasCursor({

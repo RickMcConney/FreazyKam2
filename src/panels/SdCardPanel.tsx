@@ -33,6 +33,7 @@ import { asciiFileName } from '../io/filename'
 import { Button, cx } from '../ui'
 import MacrosSection from './MacrosSection'
 import { useToolpathStore } from '../store/toolpathStore'
+import { willReachProgram } from '../cam/programOps'
 
 const iconBtn = 'p-1 rounded text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-transparent'
 const sectionCls = 'rounded-xl border border-subtle bg-raised'
@@ -74,7 +75,7 @@ export default function SdCardPanel() {
   const listing = m.sdListing
   const isJob = (name: string) => m.job?.dir === m.sdPath && m.job.name === name
   const projectName = useProjectStore((s) => s.name)
-  const hasToolpaths = useToolpathStore((s) => s.operations.some((o) => o.visible && o.status === 'done' && o.segments.length > 0))
+  const hasToolpaths = useToolpathStore((s) => s.operations.some((o) => (o.visible && o.status === 'done' && o.segments.length > 0) || willReachProgram(o)))
   // A click ALWAYS reads the file off the card. Re-showing the loaded copy instead
   // was instant but could be stale: after Send to card or an upload under the same
   // name it kept showing the old program, and only loading another file first

@@ -22,7 +22,7 @@ import { cellKey, sameCell, type Cell } from '../cam/sheets'
 import { pathCell, sheetName, useActiveSheet } from '../canvas/useSheets'
 import { renamePath, renameGroup } from '../tools/renamePaths'
 import { OpTags, useOpsByPath } from '../design/OpTags'
-import { buildChips, activateChip, chipDeleter, type ObjectChip } from './objectChips'
+import { operationFolders, activateChip, chipDeleter } from './objectChips'
 import { pathVisual } from './pathVisual'
 import type { AnyOperation } from '../store/toolpathStore'
 import { sourceTree, type SourceItem } from './sourceTree'
@@ -329,35 +329,6 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
       {!collapsed && <SourceItems items={tree} open={openSource} onToggle={toggleSource} />}
     </li>
   )
-}
-
-/**
- * ONE FOLDER PER USER OPERATION that made several objects, as the old timeline had one chip
- * per click (buildChips): a Duplicate of a selection, a Pattern, an Offset of
- * several paths, a Weld, a clock's parts. Without it every copy was a row of its own, and
- * clearing them away was a delete per row. Pure. From Rick's icon-panel.
- */
-export function operationFolders(paths: ImportedPath[]): { key: string; label: string; paths: ImportedPath[]; chip?: ObjectChip; clockChip?: ObjectChip }[] {
-  const byId = new Map(paths.map((p) => [p.id, p]))
-  const out: { key: string; label: string; paths: ImportedPath[]; chip?: ObjectChip; clockChip?: ObjectChip }[] = []
-  const taken = new Set<string>()
-  const chips = buildChips(paths)
-  // A clock is many shapes from one designer: all its parts in one folder.
-  const clocks = new Map<string, ImportedPath[]>()
-  for (const p of paths) if (p.clockId) { const l = clocks.get(p.clockId); if (l) l.push(p); else clocks.set(p.clockId, [p]) }
-  for (const [id, members] of clocks) {
-    if (members.length < 2) continue
-    out.push({ key: `clock:${id}`, label: 'Clock', paths: members, clockChip: chips.find((c) => c.key === `clock:${id}`) })
-    for (const m of members) taken.add(m.id)
-  }
-  for (const c of chips) {
-    if (c.family !== 'path' || !/^(copy:|weld:|def:|tile-pins)/.test(c.key)) continue
-    const members = c.pathIds.filter((id) => !taken.has(id)).map((id) => byId.get(id)).filter((p): p is ImportedPath => !!p)
-    if (members.length < 2) continue
-    out.push({ key: c.key, label: c.label, paths: members, chip: c })
-    for (const m of members) taken.add(m.id)
-  }
-  return out
 }
 
 /** A folder for one user operation (operationFolders): closed unless opened, one delete for all. */

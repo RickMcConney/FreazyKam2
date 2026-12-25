@@ -1,6 +1,7 @@
 // Shared widgets used by the operation forms (extracted from MachinePanel — tofix.md R1).
 // ─── Shared sub-components ───────────────────────────────────────────────────
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useId } from 'react'
+import { create } from 'zustand'
 import { LengthField } from '../../components/LengthField'
 import { NumericInput } from '../../components/NumericInput'
 import { NUMERIC_HINT } from '../../components/parseNumeric'
@@ -1003,6 +1004,14 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
 // ─── The batch Generate (see batchGenerate.ts) ────────────────────────────────
 
 /**
+ * A Generate whose form was reopened under it. A Regenerate that drops the operation the form was
+ * opened on moves the form to another (`onReanchor`), which mounts it afresh: the progress, the Stop
+ * and any failure belonged to the one that went, so they are kept here for the one that came.
+ */
+const NOT_HANDED = { opIds: [] as string[], generating: false, errorMsg: null as string | null }
+const useHandedOver = create(() => NOT_HANDED)
+
+/**
  * A form's Generate: `generate(args, form)` runs `runBatchGenerate` with the form's own
  * error banner, and saves `form` as the defaults for the next one — under `formKey`, or under
  * every key it returns for this form (Profile keeps a set per cut side, `profileSaveKeys`).
@@ -1010,18 +1019,29 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
 export function useBatchGenerate<F extends object>(type: BatchGenerateArgs['type'], formKey: string | ((form: F) => string[])) {
   const [generating, setGenerating] = useState(false)
   const [errorMsg, reportError, clearError] = useGenerateError()
+  const editOpId = useUIStore((s) => s.editOpId)
+  const handed = useHandedOver((s) => (s.opIds.includes(editOpId ?? '') ? s : null))
+  // What was handed over is said until this form is put away, or generates again.
+  useEffect(() => () => { if (!useHandedOver.getState().generating) useHandedOver.setState(NOT_HANDED) }, [])
   const save = useFormDefaultsStore((s) => s.save)
   const generate = async (args: FormGenerateArgs, form: F) => {
     clearError()
+    useHandedOver.setState(NOT_HANDED)
     setGenerating(true)
+    let handedOver = false
     try {
-      await runBatchGenerate({ ...args, type, onError: reportError })
+      await runBatchGenerate({
+        ...args, type,
+        onError: (opId, err) => { const errorMsg = reportError(opId, err); if (handedOver) useHandedOver.setState({ errorMsg }) },
+        onReanchor: (opIds) => { handedOver = true; useHandedOver.setState({ opIds, generating: true, errorMsg: null }) },
+      })
     } finally {
       setGenerating(false)
+      if (handedOver) useHandedOver.setState({ generating: false })
       for (const key of typeof formKey === 'string' ? [formKey] : formKey(form)) save(key, form)
     }
   }
-  return { generating, errorMsg, generate }
+  return { generating: generating || !!handed?.generating, errorMsg: errorMsg ?? handed?.errorMsg ?? null, generate }
 }
 
 /**

@@ -23,7 +23,7 @@ import { buildGcodeInputs } from '../io/gcodeExport'
 import { buildProjectData } from '../io/projectSave'
 import { toolIdsOf } from '../io/toolMerge'
 import { hasUnsavedWork, loadProject, newProject } from '../io/projectLoad'
-import { importSvgText, completeDxfImport, importImageDataUrl, parseDxfForImport } from '../io/importFile'
+import { importSvgText, completeDxfImport, importImageDataUrl, parseDxfForImport, unitsPerInch } from '../io/importFile'
 import { reorderedFor, groupedByTool, sameOrder } from '../panels/operationsOrder'
 import { isOpenPath } from '../panels/machine/containment'
 import type { ImportedPath } from '../importers/svgImporter'
@@ -315,12 +315,17 @@ export const commands: Record<string, Command> = {
   import_file: (p) => {
     const text = str(p, 'fileText')
     const fileName = str(p, 'fileName')
+    const units = p.units as 'mm' | 'cm' | 'in' | 'ft' | 'm' | undefined
     let r
     if (/\.svg$/i.test(fileName)) {
-      r = importSvgText(text, fileName)
+      // As for a DXF below: ask the caller, not a dialog nobody is watching.
+      const ppi = typeof p.ppi === 'number' && p.ppi > 0 ? p.ppi : units && unitsPerInch[units]
+      r = importSvgText(text, fileName, ppi, ({ widthMM, heightMM }) => {
+        const at = (perInch: number) => `${(widthMM * 96 / perInch).toFixed(1)} × ${(heightMM * 96 / perInch).toFixed(1)} mm`
+        throw new Error(`This SVG does not say how big it is. The drawing is ${at(96)} at ppi 96 (Inkscape, Figma), ${at(72)} at ppi 72 (Illustrator), ${at(unitsPerInch.mm)} if one unit is a mm. Ask the user which, then call again with ppi or units.`)
+      })
     } else {
       const name = fileName.replace(/\.dxf$/i, '')
-      const units = p.units as 'mm' | 'cm' | 'in' | 'ft' | 'm' | undefined
       // A DXF that does not say its units would open the units dialog — with nobody there
       // to answer it. Ask the caller instead.
       const parsed = units ? undefined : parseDxfForImport(text, name)
@@ -373,7 +378,7 @@ export const commands: Record<string, Command> = {
 
 // ─── Editing ─────────────────────────────────────────────────────────────────────
 // Every edit goes through the action the UI's own gesture uses, so it records ONE undo
-// step, regenerates the toolpaths it affects, and shows up in the Objects strip like
+// step, regenerates the toolpaths it affects, and shows up in the Objects list like
 // anything the user did.
 
 /** The paths named by `ids`, all of them, or an error naming the ones that are not there. */

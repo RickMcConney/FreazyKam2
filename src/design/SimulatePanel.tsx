@@ -401,7 +401,7 @@ export default function SimulatePanel() {
               <p className="text-body text-secondary">{autoReload ? 'Rebuilding the program…' : 'Nothing simulated yet'}</p>
               {!autoReload && (hasSimulatableToolpaths()
                 ? <Button icon={<Play size={14} />} onClick={() => void startSimulation()}>Simulate the program</Button>
-                : <p className="text-label text-tertiary">Make a toolpath in Design or Toolpaths first.</p>)}
+                : <p className="text-label text-tertiary">Make a toolpath in Design first.</p>)}
             </div>
           )}
         </div>

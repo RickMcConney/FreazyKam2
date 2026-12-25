@@ -62,7 +62,7 @@ export const SHORTCUTS: Shortcut[] = [
 
 const byId = new Map(SHORTCUTS.map((s) => [s.id, s]))
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
 const ARROWS: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }
 
@@ -72,7 +72,7 @@ export function shortcutLabel(id: string): string {
   if (!s) return ''
   const k = s.keys[0] === ' ' ? 'Space' : s.keys[0].length === 1 ? s.keys[0].toUpperCase() : ARROWS[s.keys[0]] ?? s.keys[0]
   if (!s.mod) return (s.shift ? 'Shift+' : '') + k
-  return isMac ? `${s.shift ? '⇧' : ''}⌘${k}` : `Ctrl+${s.shift ? 'Shift+' : ''}${k}`
+  return IS_MAC ? `${s.shift ? '⇧' : ''}⌘${k}` : `Ctrl+${s.shift ? 'Shift+' : ''}${k}`
 }
 
 /** A tooltip with its shortcut: "Pen (P)". */

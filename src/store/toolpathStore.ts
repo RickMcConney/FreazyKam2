@@ -756,7 +756,7 @@ function recordOpReplacement(anchorId: string, deleteIds: string[], created: Any
 //
 // A Generate over a big selection writes each operation's toolpath as it lands, and every
 // one of those writes re-renders everything that draws the program: the canvas toolpath
-// layer repaints EVERY finished toolpath, the Toolpaths list and the Objects strip rebuild
+// layer repaints EVERY finished toolpath, the Program list and the Objects list rebuild
 // a row per op. Over 577 single-stroke labels that was ~1150 repaints, each bigger than the
 // last — quadratic in the batch, while the CAM work for the lot took 99 ms.
 //

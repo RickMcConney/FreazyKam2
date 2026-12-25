@@ -5,7 +5,7 @@
 
 | File | Comes in as |
 |---|---|
-| **SVG** | Paths |
+| **SVG** | Paths. You'll be asked how big it is if the file doesn't say |
 | **DXF** | Paths. You'll be asked for units if the file has none |
 | **STL** | A rectangle you can move and size. The model shows in 3D when you simulate |
 | **PNG, JPG, WebP** | A picture for 3D carving or photo V-carving |
@@ -15,7 +15,8 @@
 
 - **SVG:** convert text to outlines in your drawing program, then export again.
 - **DXF:** explode blocks first. See [supported DXF entities](../reference/file-formats.md#dxf).
-- **Wrong size from DXF:** you picked the wrong units. Re-import.
+- **Wrong size from DXF or SVG:** you picked the wrong units. Re-import. For an SVG, the question shows the
+  size each answer gives: Inkscape and Figma use 96 to the inch, Illustrator 72.
 
 ## Shapes from SVG won't pocket?
 

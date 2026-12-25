@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseD, stringifyD, applyMat, fitViewBox, svgDisplayNone, svgVisibilityHidden, svgToCncMat, switchChild, type Mat6 } from './svgImporter'
+import { parseD, stringifyD, applyMat, fitViewBox, svgDisplayNone, svgVisibilityHidden, svgToCncMat, switchChild, type Mat6, svgPage } from './svgImporter'
 
 describe('parseD', () => {
   it('parses absolute M/L/Z', () => {
@@ -175,5 +175,33 @@ describe('<switch> — which child is drawn', () => {
   it('passes over a child for a language that is not this one', () => {
     const en = node('g', { systemLanguage: 'en' })
     expect(switchChild(node('switch', {}, [node('g', { systemLanguage: 'xx-zz' }), en]))).toBe(en)
+  })
+})
+
+describe('how big an SVG is', () => {
+  const page = (w: string | null, h: string | null, vb: string | null, ppi?: number) => {
+    const { widthMM, heightMM, needsUnits } = svgPage(w, h, vb, null, ppi)
+    return [+widthMM.toFixed(3), +heightMM.toFixed(3), needsUnits]
+  }
+
+  it('is what it says in real units, whatever is answered', () => {
+    expect(page('120mm', '80mm', '0 0 120 80')).toEqual([120, 80, false])
+    expect(page('2in', '1in', '0 0 200 100', 72)).toEqual([50.8, 25.4, false])
+  })
+
+  it('follows from one real dimension and the shape of the viewBox', () => {
+    expect(page('100mm', null, '0 0 200 50')).toEqual([100, 25, false])
+    expect(page(null, '50mm', '0 0 200 100')).toEqual([100, 50, false])
+  })
+
+  it('has to be asked for when it gives only pixels, bare numbers, a percentage or nothing', () => {
+    for (const [w, h, vb] of [['96px', '48px', null], ['96', '48', '0 0 96 48'], ['100%', '100%', '0 0 96 48'], [null, null, '0 0 96 48']] as const)
+      expect(page(w, h, vb)).toEqual([25.4, 12.7, true])
+    expect(page(null, null, null)[2]).toBe(true)
+  })
+
+  it('comes out by the answer: 72 to the inch is a third bigger than 96, and 25.4 makes a unit a mm', () => {
+    expect(page('96px', '48px', null, 72)).toEqual([33.867, 16.933, false])
+    expect(page(null, null, '0 0 96 48', 25.4)).toEqual([96, 48, false])
   })
 })

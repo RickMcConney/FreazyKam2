@@ -47,6 +47,14 @@ export const DEFAULT_FONT_FAMILY = 'Roboto'
 const fontCache = new Map<string, any>()
 const fontPromises = new Map<string, Promise<void>>()
 
+// What is drawn from a font has to be drawn again when the font arrives: a count that goes up with
+// each one that lands, and a way to hear of it (React's useSyncExternalStore).
+let fontsLanded = 0
+const fontListeners = new Set<() => void>()
+export const fontsVersion = (): number => fontsLanded
+export const onFontsLanded = (f: () => void): (() => void) => { fontListeners.add(f); return () => { fontListeners.delete(f) } }
+function fontLanded() { fontsLanded++; for (const f of fontListeners) f() }
+
 export async function loadFont(family: string): Promise<void> {
   if (fontCache.has(family)) return
   const existing = fontPromises.get(family)
@@ -62,6 +70,7 @@ export async function loadFont(family: string): Promise<void> {
         const shim = await loadSvgStrokeShim(def.svg)
         if (!shim) throw new Error(`SVG stroke font "${def.svg}" not found`)
         fontCache.set(family, shim)
+        fontLanded()
         return
       }
       const res = await fetch(def.url!)
@@ -69,6 +78,7 @@ export async function loadFont(family: string): Promise<void> {
       const buf = await res.arrayBuffer()
       const font = opentype.parse(buf)
       fontCache.set(family, font)
+      fontLanded()
     } catch (err) {
       console.warn(`[textGenerator] Failed to load font "${family}":`, err)
       // Forget the attempt, or every later loadFont returns this settled promise and a

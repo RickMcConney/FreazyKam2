@@ -182,12 +182,14 @@ export const TOOLS: ToolDef[] = [
     file: { param: 'path', mode: 'read', ext: ['.svg', '.dxf'] },
     description:
       'Import a drawing from this computer into the open project, as the toolbar\'s Import does: ' +
-      'centred on the stock, as one group, selected. A DXF that does not state its units is ' +
-      'refused until `units` is given — ask the user rather than guessing. Text in a DXF is not ' +
+      'centred on the stock, as one group, selected. A DXF that does not state its units, or an ' +
+      'SVG that does not state its size, is refused until `units` (or `ppi`, SVG only) is given — ask ' +
+      'the user rather than guessing. Text in a DXF is not ' +
       'imported (it has to be exploded to outlines first); the answer says so.',
     inputSchema: input({
       path: str('Absolute path to a .svg or .dxf file'),
-      units: oneOf(['mm', 'cm', 'in', 'ft', 'm'], 'DXF only: the units its numbers are in, when the file does not say'),
+      units: oneOf(['mm', 'cm', 'in', 'ft', 'm'], 'The units its numbers are in, when the file does not say'),
+      ppi: num('SVG only: drawing units to the inch, when the file does not say (96 Inkscape or Figma, 72 Illustrator)'),
     }, ['path']),
   },
   {

@@ -222,9 +222,8 @@ export interface FillParams {
 
 export interface SvgImportResult {
   paths: ImportedPath[]
-  needsPpiPrompt: boolean
-  svgWidthMM: number
-  svgHeightMM: number
+  /** The file does not say how big it is: its numbers were read at 96 to the inch. */
+  needsUnits: boolean
   groupId: string
 }
 
@@ -517,7 +516,47 @@ function svgGroupName(el: Element): string {
 
 // ── Main export ───────────────────────────────────────────────────────────────
 export interface ImportOptions {
+  /** Drawing units to the inch, for a file that does not state a real size. */
   ppi?: number
+}
+
+/** What a browser, and most drawing programs, take a unit without a size to be. */
+export const DEFAULT_PPI = 96
+
+/**
+ * The page an SVG describes: its size in mm and the drawing units that fill it.
+ *
+ * A width or height in mm, cm, in, pt or pc settles the scale, and one of them is enough when the
+ * viewBox gives the page's shape. Pixels and bare numbers do not: 96 to the inch in Inkscape or a
+ * browser is 72 in older Illustrator files, and "1 unit = 1 mm" in many CAD exports. `needsUnits`
+ * says nobody has settled it (no `ppi` given), so the import should ask.
+ */
+export function svgPage(width: string | null, height: string | null, viewBox: string | null, preserveAspectRatio: string | null, ppi?: number) {
+  let vb = { x: 0, y: 0, w: 0, h: 0 }
+  if (viewBox) { const [x = 0, y = 0, w = 0, h = 0] = parseNums(viewBox); vb = { x, y, w, h } }
+  const w = parseSvgLength(width), h = parseSvgLength(height)
+  const real = (l: typeof w) => l !== null && REAL_WORLD.has(l.unit)
+  const mmPer = 25.4 / (ppi ?? DEFAULT_PPI), realMM = 25.4 / 96
+  let widthMM: number, heightMM: number, needsUnits = false
+  if (w && h) {
+    const stated = real(w) || real(h)
+    needsUnits = !stated && !ppi
+    widthMM = w.px * (stated ? realMM : mmPer)
+    heightMM = h.px * (stated ? realMM : mmPer)
+    if (!viewBox) vb = { ...vb, w: w.px, h: h.px }
+  } else if (vb.w && vb.h && (real(w) || real(h))) {
+    const scale = real(w) ? w!.px * realMM / vb.w : h!.px * realMM / vb.h
+    widthMM = vb.w * scale
+    heightMM = vb.h * scale
+  } else {
+    if (!vb.w || !vb.h) vb = { ...vb, w: 100, h: 100 }
+    needsUnits = !ppi
+    widthMM = vb.w * mmPer
+    heightMM = vb.h * mmPer
+  }
+  // A viewBox whose aspect differs from the page is fitted, not stretched — see fitViewBox.
+  if (viewBox && w && h) vb = fitViewBox(widthMM, heightMM, vb, preserveAspectRatio)
+  return { widthMM, heightMM, vb, needsUnits }
 }
 
 /**
@@ -566,54 +605,19 @@ export function switchChild(el: Element): Element | null {
   return null
 }
 
-export function importSvg(svgText: string, options?: ImportOptions | number, groupName?: string): SvgImportResult {
+export function importSvg(svgText: string, options: ImportOptions = {}, groupName?: string): SvgImportResult {
   const groupId = uid('svg-group')
-  const opts: ImportOptions = typeof options === 'number' ? { ppi: options } : (options ?? {})
   const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml')
   if (doc.querySelector('parsererror')) throw new Error('Invalid SVG file')
   const svg = doc.querySelector('svg')
   if (!svg) throw new Error('No <svg> element found')
 
-  let vbX=0, vbY=0, vbW=0, vbH=0
-  const vbAttr = svg.getAttribute('viewBox')
-  if (vbAttr) { const [a,b,c,d]=parseNums(vbAttr); vbX=a; vbY=b; vbW=c; vbH=d }
-
-  const wParsed = parseSvgLength(svg.getAttribute('width'))
-  const hParsed = parseSvgLength(svg.getAttribute('height'))
-  const ppiOverride = opts.ppi
-
-  let needsPpiPrompt = false
-  let widthMM = 0, heightMM = 0
-
-  if (wParsed && hParsed) {
-    if (REAL_WORLD.has(wParsed.unit) || REAL_WORLD.has(hParsed.unit)) {
-      widthMM  = wParsed.px  / (96/25.4)
-      heightMM = hParsed.px / (96/25.4)
-    } else {
-      const ppi = ppiOverride ?? 96
-      needsPpiPrompt = !ppiOverride
-      widthMM  = wParsed.px  / (ppi/25.4)
-      heightMM = hParsed.px / (ppi/25.4)
-    }
-    if (!vbAttr) { vbW=wParsed.px; vbH=hParsed.px }
-  } else if (vbW && vbH) {
-    const ppi = ppiOverride ?? 96
-    needsPpiPrompt = !ppiOverride
-    widthMM  = vbW / (ppi/25.4)
-    heightMM = vbH / (ppi/25.4)
-  } else {
-    widthMM=100; heightMM=100; vbW=100; vbH=100; needsPpiPrompt=true
-  }
-
-  // A viewBox whose aspect differs from the page is fitted, not stretched — see fitViewBox.
-  if (vbAttr && wParsed && hParsed) {
-    const fit = fitViewBox(widthMM, heightMM, { x: vbX, y: vbY, w: vbW, h: vbH }, svg.getAttribute('preserveAspectRatio'))
-    vbX = fit.x; vbY = fit.y; vbW = fit.w; vbH = fit.h
-  }
+  const attr = (n: string) => svg.getAttribute(n)
+  const { widthMM, heightMM, vb, needsUnits } = svgPage(attr('width'), attr('height'), attr('viewBox'), attr('preserveAspectRatio'), options.ppi)
 
   // Global transform: SVG px → CNC mm (Y-up). See `svgToCncMat` — the exporter
   // has to invert exactly this, so it is stated once.
-  const [gsx, , , gsy, gtx, gty] = svgToCncMat(widthMM, heightMM, vbX, vbY, vbW, vbH)
+  const [gsx, , , gsy, gtx, gty] = svgToCncMat(widthMM, heightMM, vb.x, vb.y, vb.w, vb.h)
 
   const paths: ImportedPath[] = []
 
@@ -734,5 +738,5 @@ export function importSvg(svgText: string, options?: ImportOptions | number, gro
   for (const child of svg.children) processElement(child, svgMat, 0, inkOf(svg, {}))
   colorByLayer(paths)
 
-  return { paths, needsPpiPrompt, svgWidthMM: widthMM, svgHeightMM: heightMM, groupId }
+  return { paths, needsUnits, groupId }
 }

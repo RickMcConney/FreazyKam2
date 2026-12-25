@@ -38,7 +38,7 @@ export function useTouchInput(opts: {
   /** A second finger arrived while a one-finger gesture was live: drop it. */
   abortGesture: () => void
   /** True while a one-finger touch should move the hover preview rather than press. */
-  hoverTracks: () => boolean
+  hoverTracks: (press: PointerEvent) => boolean
 }) {
   const optsRef = useRef(opts)
   optsRef.current = opts
@@ -115,7 +115,7 @@ export function useTouchInput(opts: {
       e.stopPropagation()
       if (touches.size === 1) {
         const id = e.pointerId
-        const track = optsRef.current.hoverTracks()
+        const track = optsRef.current.hoverTracks(e)
         if (track) hover(e.target, e)
         pending = {
           id, down: e, last: e, target: e.target, track,
@@ -191,8 +191,14 @@ export function useTouchInput(opts: {
       }
     }
 
-    // Android raises a context menu on a long press; it would land on top of the Shift press.
-    const onContext = (e: Event) => { if (touches.size > 0) e.preventDefault() }
+    // Android raises a context menu on a long press; it would land on top of the Shift press. The
+    // browser's is prevented and the app's own (a handler further up) never hears of it. Some
+    // platforms raise it after the lift, so the event is asked what made it as well.
+    const onContext = (e: Event) => {
+      if (touches.size === 0 && (e as PointerEvent).pointerType !== 'touch') return
+      e.preventDefault()
+      e.stopPropagation()
+    }
 
     const cap = { capture: true }
     el.addEventListener('pointerdown', onDown, cap)

@@ -1,5 +1,6 @@
 import { usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
+import { useToolpathStore } from '../store/toolpathStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { resolveMoveSnap } from './gestureMath'
 import type { SnapGuides } from './layers/SnapGuideLayer'
@@ -17,14 +18,17 @@ type Pt = { x: number; y: number }
 
 // What a placement snaps to: every visible path's edges, centres and corners, and the
 // stock's. Unlike a drag it EXCLUDES nothing — a copy butted against its own original
-// is the commonest thing a stamp is for. Rebuilt only when the paths or the stock change.
-let cache: { paths: unknown; w: number; h: number; targets: SnapTargets } | null = null
+// is the commonest thing a stamp is for. Rebuilt only when
+// something `snapOptions` or this reads changes: the paths, the stock, the board's other side, and
+// the operations, which can hold a sheet of their own.
+let cache: { key: unknown[]; targets: SnapTargets } | null = null
 export function placementSnapTargets(): SnapTargets {
   const paths = usePathsStore.getState().paths
-  const { widthMM, heightMM } = useWorkpieceStore.getState()
-  if (cache && cache.paths === paths && cache.w === widthMM && cache.h === heightMM) return cache.targets
+  const { widthMM, heightMM, doubleSided } = useWorkpieceStore.getState()
+  const key = [paths, widthMM, heightMM, doubleSided, useToolpathStore.getState().operations]
+  if (cache?.key.every((k, i) => k === key[i])) return cache.targets
   const targets = collectSnapTargets(paths.filter(onCanvas), { widthMM, heightMM }, snapOptions())
-  cache = { paths, w: widthMM, h: heightMM, targets }
+  cache = { key, targets }
   return targets
 }
 

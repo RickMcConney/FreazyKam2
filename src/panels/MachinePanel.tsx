@@ -107,9 +107,10 @@ export default function MachinePanel() {
     startForm(requestMachineForm as FormState)
   }, [requestMachineForm]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The operation being edited was deleted (from a list, by undo): put its form away.
+  // The operation being edited was deleted (from a list, by undo): put its form away. Not when a
+  // Regenerate dropped it and asked, in the same breath, for the form on another of the batch.
   useEffect(() => {
-    if (editOpId && !editOp && activeForm !== 'menu') { clearEditCtx(); setActiveForm('menu'); setMachineFormActive(false) }
+    if (editOpId && !editOp && activeForm !== 'menu' && !requestEditOpId) { clearEditCtx(); setActiveForm('menu'); setMachineFormActive(false) }
   }, [editOpId, editOp]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const closeForm = () => {

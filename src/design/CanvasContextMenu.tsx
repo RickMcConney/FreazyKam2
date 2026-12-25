@@ -15,12 +15,11 @@ import { selectAllOnSheet } from '../canvas/useSheets'
 import { splitCompoundPath } from '../canvas/nodeUtils'
 import { pastePathsFromText } from '../io/pathClipboard'
 import { pathVisual } from '../panels/pathVisual'
-import { shortcutLabel } from '../shortcuts'
+import { IS_MAC, shortcutLabel } from '../shortcuts'
 import { holdMenuItems } from './selectionHold'
 import { RAIL_ICONS } from '../icons/registry'
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-const mod = (k: string) => (isMac ? `⌘${k}` : `Ctrl+${k}`)
+const mod = (k: string) => (IS_MAC ? `⌘${k}` : `Ctrl+${k}`)
 
 /** Cut and Copy go through the document's own clipboard events, so they take exactly what
  *  Ctrl+C and Ctrl+X take (io/pathClipboard). */

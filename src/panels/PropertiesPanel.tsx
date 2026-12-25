@@ -8,7 +8,7 @@ import { splitCompoundPath } from '../canvas/nodeUtils'
 import { regenerateAffectedMany } from '../cam/regenerate'
 import { useCanvasStore } from '../store/canvasStore'
 import { parseNumeric, NUMERIC_HINT, shouldCommitDraft } from '../components/parseNumeric'
-import { useWorkpieceStore, fromMM, type Units } from '../store/workpieceStore'
+import { useWorkpieceStore, fromMM, type Units, lenValue } from '../store/workpieceStore'
 import { getMultiBBox, placedAngleDeg, type TransformStep } from '../canvas/selectionUtils'
 import { originWorldXY } from '../canvas/layers/WorkpieceLayer'
 import { spirographLoops, SPIRO_RATIO_RANGE, scaleShapeParams, isScaleLocked, type ShapeParams } from '../shapes/shapeGenerators'
@@ -1163,7 +1163,6 @@ export default function PropertiesPanel() {
   if (selectedPaths.length === 0) return null
   if (!bbox) return null
 
-  const fmt = (n: number) => n.toFixed(2)
 
   // During a drag, compute the live bbox for display:
   // - translate/scale: CanvasStage pushes the exact bbox into the store
@@ -1342,8 +1341,8 @@ export default function PropertiesPanel() {
             {(params || !statesSize) && <SectionLabel action={!statesSize ? resizeToggles : undefined}>Transform</SectionLabel>}
             <div className="grid grid-cols-2 gap-1.5 space-y-0">
               {live ? (<>
-                <ReadField label="CX" value={fmt(posX - orgWorld.x)} units="mm" />
-                <ReadField label="CY" value={fmt(posY - orgWorld.y)} units="mm" />
+                <ReadField label="CX" value={lenValue(posX - orgWorld.x, units)} units={units} />
+                <ReadField label="CY" value={lenValue(posY - orgWorld.y, units)} units={units} />
               </>) : (<>
                 <EditField label="CX" valueMM={posX - orgWorld.x} units={units} min={-1e6}
                   onChange={(v) => applyTranslate(v + orgWorld.x - posX, 0)} />
@@ -1351,8 +1350,8 @@ export default function PropertiesPanel() {
                   onChange={(v) => applyTranslate(0, v + orgWorld.y - posY)} />
               </>)}
               {!statesSize && (live ? (<>
-                <ReadField label="W" value={fmt(displayBBox!.width)} units="mm" />
-                <ReadField label="H" value={fmt(displayBBox!.height)} units="mm" />
+                <ReadField label="W" value={lenValue(displayBBox!.width, units)} units={units} />
+                <ReadField label="H" value={lenValue(displayBBox!.height, units)} units={units} />
               </>) : (<>
                 <EditField label="W" valueMM={displayBBox!.width} units={units}
                   onChange={(v) => applyResize(v, keepRatio(v, displayBBox!.width, displayBBox!.height))} />

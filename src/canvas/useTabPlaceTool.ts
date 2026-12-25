@@ -114,12 +114,12 @@ export function useTabPlaceTool({ stageRef, viewportRef }: CanvasView, getFlat: 
       })
     }
     const onLeave = () => useUIStore.getState().setHoldPreview(null)
-    stage.on('mousemove.tabplace', onMove)
-    stage.on('mouseleave.tabplace', onLeave)
+    stage.on('pointermove.tabplace', onMove)
+    stage.on('pointerleave.tabplace', onLeave)
     return () => {
       cancelAnimationFrame(frame)
-      stage.off('mousemove.tabplace')
-      stage.off('mouseleave.tabplace')
+      stage.off('pointermove.tabplace')
+      stage.off('pointerleave.tabplace')
       useUIStore.getState().setHoldPreview(null)
     }
   }, [active, stageRef, viewportRef, getFlat])
