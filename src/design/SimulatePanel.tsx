@@ -33,16 +33,9 @@ import { tileCount } from '../cam/tiling'
 import { opCell, sameCell, type Cell } from '../cam/sheets'
 import { useToolpathStore } from '../store/toolpathStore'
 import { reachesProgram } from '../cam/programOps'
+import { fmtClock } from '../util/time'
 import { floatCls } from './CanvasBars'
 import type { Sim2dView, Sim3dView } from '../store/uiStore'
-
-/** m:ss, or h:mm:ss past the hour. */
-function clockOf(s: number): string {
-  const t = Math.max(0, Math.floor(s))
-  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`
-}
-
 
 /** Open an operation's form in this panel's place, as in Design: change it with the carve in
  *  view; regenerating reloads the simulation. Imported G-code has no form. */
@@ -293,7 +286,7 @@ function Checks() {
           className="w-full mb-2 flex items-start gap-2.5 rounded-lg border border-subtle bg-raised p-3 text-left hover:bg-hover">
           <Wrench size={15} className="text-warn flex-shrink-0 mt-0.5" />
           <div className="min-w-0">
-            <div className="text-body font-semibold text-primary">Tool change at {clockOf(next.at)}</div>
+            <div className="text-body font-semibold text-primary">Tool change at {fmtClock(next.at)}</div>
             <div className="text-label text-secondary">
               {how.manual ? `Swap to the ${next.name}: ${how.short}.` : `The machine changes to the ${next.name} itself.`}
             </div>

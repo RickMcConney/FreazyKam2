@@ -1,22 +1,22 @@
 // ─── Drill form ───────────────────────────────────────────────────────────────
-import { generateReason, type FormGenerateArgs } from './batchGenerate'
-import { FormShell, PathChip, PathListSection, PathRevisionHint, usePathToggle, ExcludedAfter, useExcludedPathIds, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, pathIndex, OpSummary } from './shared'
+import { useOpForm, usePathBatch, OpFormFooter } from './opForm'
+import { type FormGenerateArgs } from './batchGenerate'
+import { FormShell, PathChip, PathListSection, PathRevisionHint, usePathToggle, ExcludedAfter, useExcludedPathIds, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, StartRow, useStartZ, toolsOfType, pickToolId } from './shared'
 import { ToolPicker } from './ToolPicker'
 import type { BatchItem } from './batchGenerate'
-import { reviseBatch } from './reviseBatch'
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useEffect, useRef, useMemo } from 'react'
 import { ICON } from '../../theme'
 import { AlertCircle, X } from 'lucide-react'
 import { useToolStore } from '../../store/toolStore'
 import { useToolpathStore, batchOf, type DrillOperation } from '../../store/toolpathStore'
-import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
+import { useFormDefaultsStore } from '../../store/formDefaultsStore'
 import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { useUIStore } from '../../store/uiStore'
 import { seedStepDownMM } from '../../cam/feeds'
 import { extractCircles, locationOrder, type CircleInfo } from '../../canvas/selectionUtils'
 import { type StartFrom } from '../../cam/startHeight'
-import { drillFormDefaults, drillPathItem, HELICAL_TOOL_TYPES } from './opDefaults'
+import { drillFormDefaults, drillPathItem, HELICAL_TOOL_TYPES, newOpForm } from './opDefaults'
 
 interface DrillFormState {
   toolId: string
@@ -47,14 +47,12 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
   const units = useWorkpieceStore((s) => s.units)
 
   const defaultTool = tools[0]
-  const [form, setForm] = useState<DrillFormState>(() => editOp ? {
+  const { form, setForm, up, setTool, selectedTool } = useOpForm<DrillFormState>(() => editOp ? {
     toolId: editOp.toolId, drillMode: editOp.drillMode,
     depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
     // Legacy ops stay on stock top — see PocketForm.
     startFrom: editOp.startFrom ?? { mode: 'stock' as const },
-  } : { ...mergeWithDefaults(load('drill'), drillFormDefaults(defaultTool, thicknessMM), tools), startFrom: { mode: 'auto' as const }, stepDownManual: false })
-  const { generating, errorMsg, generate } = useBatchGenerate('drill', 'drill')
-  const session = useSessionOps()
+  } : newOpForm(load('drill'), drillFormDefaults(defaultTool, thicknessMM), tools))
 
   // Auto-enter/exit drill-placing mode based on selected mode
   useEffect(() => {
@@ -89,8 +87,6 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
     setForm((f) => ({ ...f, toolId: id, ...(t ? { stepDownMM: seedStepDownMM(t), stepDownManual: false } : {}) }))
   }, [form.drillMode]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const selectedTool = tools.find((t) => t.id === form.toolId)
-
   // Every circle in every selected path, kept grouped BY path: one operation per
   // path, boring all of that path's holes. A path is not one hole — a pinion's pin
   // ring is eight circles under one id — and the op stays tied to its path so a hole
@@ -122,11 +118,6 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
   const selectedHoles = editOp ? [] : selectionHoles
   const holeCount = selectedHoles.reduce((n, g) => n + g.holes.length, 0)
 
-  // Editing covers every operation created by the same Generate click — drilling the
-  // holes of five selected paths at once is one decision, so changing the depth or the
-  // tool afterwards is one edit. See ProfileForm; `batchOf` is the shared rule.
-  const editBatch = editOp ? (batchOf(editOp, operations) as DrillOperation[]) : []
-
   // Which paths this batch drills, and which the selection would have it drill instead:
   // shift-click a circle in, shift-click one out, Regenerate to apply. Only paths with
   // circles take part — a selection with nothing round in it has no hole to bore.
@@ -135,12 +126,9 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
   // selection has nothing to say about it: the whole batch has to be path-read before any
   // of this is live, or clicking a path would silently convert hand-placed points into
   // circle-drilling. Adding a point to those is the drill tool's job, not the selection's.
-  const editPairs = editBatch.flatMap((op) => {
-    const path = op.pathId ? pathIndex(paths).get(op.pathId) : undefined
-    return path ? [{ op, path }] : []
-  })
-  const pathBatch = editBatch.length > 0 && editBatch.every((op) => !!op.pathId)
-  const rev = reviseBatch(editPairs, (e) => e.path, pathBatch ? selectionHoles.map((h) => h.path) : [])
+  const pathBatch = !!editOp && (batchOf(editOp, operations) as DrillOperation[]).every((op) => !!op.pathId)
+  const batch = usePathBatch<DrillOperation, DrillFormState>('drill', 'drill', editOp, pathBatch ? selectionHoles.map((h) => h.path) : [])
+  const { batch: editBatch, pairs: editPairs, rev, session, selfOpId } = batch
   const holesByPath = new Map(selectionHoles.map((h) => [h.path.id, h.holes]))
   const holesFor = (pathId: string) => holesByPath.get(pathId) ?? []
   const revisedCount = rev.keep.length + rev.add.length
@@ -171,19 +159,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
   const editHoles = !editOp ? null : switched ? (editCircles.length > 0 ? editCircles : null) : holesOf(editOp)
   const editHoleCount = editBatch.reduce((n, op) => n + (holesOf(op)?.length ?? op.points.length), 0)
 
-  // See PocketForm: ops this session already generated are not cuts preceding themselves.
-  const selfOpId = editOp?.id ?? session.firstLiveOpId()
   const startZ = useStartZ(form.startFrom, selectedHoles[0]?.path.d ?? '', 0, selfOpId)
-
-
-  function handleToolChange(toolId: string) {
-    const t = tools.find((x) => x.id === toolId)
-    if (t) setForm((f) => ({ ...f, toolId, stepDownMM: seedStepDownMM(t), stepDownManual: false }))
-  }
-
-  function up<K extends keyof DrillFormState>(k: K, v: DrillFormState[K]) {
-    setForm((f) => ({ ...f, [k]: v }))
-  }
 
   function handleClose() {
     if (activeTool === 'drill') { setActiveTool('select'); clearDrillPoints() }
@@ -243,14 +219,14 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
     }
     return {
       settings: { toolId, depthMM, depthPercent, stepDownMM, stepDownManual, startFrom },
-      items, session: batchSession, editOp, dropIds: rev.drop.map((e) => e.op.id),
+      items, session: batchSession, editOp, dropIds: batch.dropIds,
     }
   }
 
   async function handleGenerate() {
     const args = generateArgs()
     if (!args) return
-    await generate(args, form)
+    await batch.generate(args, form)
     if (!editOp) clearDrillPoints()
   }
 
@@ -266,7 +242,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
   const peckReady = editOp ? (switched ? pathBatch : editBatch.some((op) => op.points.length > 0))
     : pendingDrillPoints.length > 0 || !!sessionPeckOp || selectedHoles.length > 0
   const helicalReady = editOp ? (switched ? pathBatch : editBatch.some((op) => !!holesOf(op))) : selectedHoles.length > 0
-  const canGenerate = !!selectedTool && !generating && form.depthMM > 0 &&
+  const canGenerate = !!selectedTool && form.depthMM > 0 &&
     ((form.drillMode === 'peck' && peckReady) || (form.drillMode === 'helical' && helicalReady && !isDrillTool))
   const peckFromCircles = form.drillMode === 'peck' && !editOp
     && pendingDrillPoints.length === 0 && !sessionPeckOp && selectedHoles.length > 0
@@ -374,69 +350,64 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
         maxDepthMM={selectedTool?.maxDepthMM} startZMM={startZ.zMM} />
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <ToolSection id="drill-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="drill-tool-pick"
-        picker={<ToolPicker id="drill-tool-pick" tools={drillTools} value={form.toolId} onChange={handleToolChange} />}
+        picker={<ToolPicker id="drill-tool-pick" tools={drillTools} value={form.toolId} onChange={setTool} />}
         values={!selectedTool ? [] : [
           stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
         ]}>
         <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)}
           autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
       </ToolSection>
-      <FormError msg={errorMsg} />
-      <OpSummary />
-      {/* Helical, new: the selected circles, in cut order. */}
-      {!editOp && form.drillMode === 'helical' && (
-        <PathListSection count={selectedHoles.length} toggle>
-          {selectedHoles.map(({ path, holes }, hi) => {
-            // Every subpath of one path is one operation, so the sizes it spans
-            // matter: a set that mixes diameters bores each at its own radius.
-            const dias = [...new Set(holes.map((h) => +(h.radiusMM * 2).toFixed(2)))]
-            const r0 = Math.max(0, holes[0].radiusMM - (selectedTool?.diameterMM ?? 0) / 2)
-            return (
-              <HoleRow key={path.id} pathId={path.id}>
-                <div className="flex items-center gap-1.5">
-                  {/* Cut order — the order the paths were picked in. */}
-                  {selectedHoles.length > 1 && (
-                    <span className="flex-shrink-0 tabular-nums text-tertiary">{hi + 1}.</span>
-                  )}
-                  <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: path.color }} />
-                  {path.name}
-                  {holes.length > 1 && <span className="text-tertiary text-label">×{holes.length}</span>}
-                </div>
-                <div className="text-tertiary text-label mt-0.5">
-                  Hole Ø {dias.length === 1 ? fmtLen(holes[0].radiusMM * 2, units) : dias.map((v) => fmtLen(v, units)).join(', ')}
-                  {r0 > 0 ? ` · Toolpath Ø ${fmtLen(r0 * 2, units)}` : ' · center-drill (tool wider than hole)'}
-                </div>
-              </HoleRow>
-            )
-          })}
-        </PathListSection>
-      )}
-      {/* Which paths this batch bores, and what the selection would change about that.
-          Above the button, where every other form puts its path list. */}
-      {editOp && rev.keep.length + rev.add.length + rev.drop.length > 0 && (
-        <PathListSection count={revisedCount} toggle listed={dropRows.map(({ path }) => path.id)}>
-          {rev.keep.map(({ op, path }, i) => (
-            <PathChip key={path.id} path={path} index={revisedCount > 1 ? i + 1 : undefined}
-              label={`×${holesOf(op)?.length ?? op.points.length}`} />
-          ))}
-          {/* After the kept members, which is where reviseBatchPaths splices them in. */}
-          {rev.add.map((p, i) => (
-            <PathChip key={p.id} path={p} state="added" index={revisedCount > 1 ? rev.keep.length + i + 1 : undefined}
-              label={`×${holesFor(p.id).length}`} />
-          ))}
-          {dropRows.map(({ op, path }) => (
-            <PathChip key={path.id} path={path} state="removed" label={`×${holesOf(op)?.length ?? op.points.length}`} />
-          ))}
-          {pathBatch && <PathRevisionHint added={rev.add.length} removed={rev.drop.length} />}
-        </PathListSection>
-      )}
-      <GenerateBtn
-        disabled={!canGenerate}
-        generating={generating}
-        onClick={handleGenerate}
-        label={generateLabel(!!editOp, updating)}
-        reason={generateReason(generateArgs())}
-      />
+      <OpFormFooter errorMsg={batch.errorMsg} disabled={!canGenerate} generating={batch.generating}
+        onGenerate={handleGenerate} editing={!!editOp} updating={updating} args={generateArgs}
+        list={<>
+          {/* Helical, new: the selected circles, in cut order. */}
+          {!editOp && form.drillMode === 'helical' && (
+            <PathListSection count={selectedHoles.length} toggle>
+              {selectedHoles.map(({ path, holes }, hi) => {
+                // Every subpath of one path is one operation, so the sizes it spans
+                // matter: a set that mixes diameters bores each at its own radius.
+                const dias = [...new Set(holes.map((h) => +(h.radiusMM * 2).toFixed(2)))]
+                const r0 = Math.max(0, holes[0].radiusMM - (selectedTool?.diameterMM ?? 0) / 2)
+                return (
+                  <HoleRow key={path.id} pathId={path.id}>
+                    <div className="flex items-center gap-1.5">
+                      {/* Cut order — the order the paths were picked in. */}
+                      {selectedHoles.length > 1 && (
+                        <span className="flex-shrink-0 tabular-nums text-tertiary">{hi + 1}.</span>
+                      )}
+                      <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: path.color }} />
+                      {path.name}
+                      {holes.length > 1 && <span className="text-tertiary text-label">×{holes.length}</span>}
+                    </div>
+                    <div className="text-tertiary text-label mt-0.5">
+                      Hole Ø {dias.length === 1 ? fmtLen(holes[0].radiusMM * 2, units) : dias.map((v) => fmtLen(v, units)).join(', ')}
+                      {r0 > 0 ? ` · Toolpath Ø ${fmtLen(r0 * 2, units)}` : ' · center-drill (tool wider than hole)'}
+                    </div>
+                  </HoleRow>
+                )
+              })}
+            </PathListSection>
+          )}
+          {/* Which paths this batch bores, and what the selection would change about that.
+              Above the button, where every other form puts its path list. */}
+          {editOp && rev.keep.length + rev.add.length + rev.drop.length > 0 && (
+            <PathListSection count={revisedCount} toggle listed={dropRows.map(({ path }) => path.id)}>
+              {rev.keep.map(({ op, path }, i) => (
+                <PathChip key={path.id} path={path} index={revisedCount > 1 ? i + 1 : undefined}
+                  label={`×${holesOf(op)?.length ?? op.points.length}`} />
+              ))}
+              {/* After the kept members, which is where reviseBatchPaths splices them in. */}
+              {rev.add.map((p, i) => (
+                <PathChip key={p.id} path={p} state="added" index={revisedCount > 1 ? rev.keep.length + i + 1 : undefined}
+                  label={`×${holesFor(p.id).length}`} />
+              ))}
+              {dropRows.map(({ op, path }) => (
+                <PathChip key={path.id} path={path} state="removed" label={`×${holesOf(op)?.length ?? op.points.length}`} />
+              ))}
+              {pathBatch && <PathRevisionHint added={rev.add.length} removed={rev.drop.length} />}
+            </PathListSection>
+          )}
+        </>} />
     </FormShell>
   )
 }

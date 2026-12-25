@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { reviseBatch, reviseGroupBatch, supersededProfiles } from './reviseBatch'
+import { reviseBatch, reviseGroupBatch, supersededProfiles, halfKeyOf, staleGroupOps } from './reviseBatch'
 import type { ImportedPath } from '../../store/pathsStore'
 
 const p = (id: string) => ({ id, name: id, d: '', color: '#fff' } as unknown as ImportedPath)
@@ -152,5 +152,21 @@ describe('supersededProfiles — what a new Profile form has already cut the oth
     expect(supersededProfiles([sheet('a', 'b', 'c')], sel('a', 'b'), 'shared:a,b')).toEqual({ replace: [], trim: [{ opId: 'sheet-abc', left: ['c'] }] })
     expect(supersededProfiles([sheet('a', 'b', 'c')], sel('a'), null)).toEqual({ replace: [], trim: [{ opId: 'sheet-abc', left: ['b', 'c'] }] })
     expect(supersededProfiles([sheet('x', 'y')], sel('a'), null)).toEqual({ replace: [], trim: [] })
+  })
+})
+
+describe('what a new form made of the same paths by another reading', () => {
+  const g = (id: string, ...islands: string[]) => ({ boundary: { id }, islands: islands.map((i) => ({ id: i })) }) as never
+  const sel = (...ids: string[]) => ids.map((id) => ({ id }))
+  const made = [{ key: 'c', opId: 'o1' }, { key: halfKeyOf('c', 'clear'), opId: 'o2' }]
+
+  it('replaces an operation, both halves of it, whose boundary is now an island of an outline round it', () => {
+    expect(staleGroupOps(made, sel('c', 'out'), [g('out', 'c')])).toEqual({ mine: made, stale: made })
+  })
+  it('leaves it alone while it is still a boundary', () => {
+    expect(staleGroupOps(made, sel('c', 'd'), [g('c'), g('d')])).toEqual({ mine: made, stale: [] })
+  })
+  it('leaves one made of paths no longer selected: that was another cut', () => {
+    expect(staleGroupOps(made, sel('d'), [g('d')])).toEqual({ mine: [], stale: [] })
   })
 })

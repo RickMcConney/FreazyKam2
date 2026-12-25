@@ -1,6 +1,7 @@
 // ─── Photo V-Carve form ───────────────────────────────────────────────────────
+import { OpFormFooter } from './opForm'
 import type { SingleGenerate } from './batchGenerate'
-import { FormShell, ToolSection, defaultsFor, noteCls, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, useSingleGenerate, OpSummary } from './shared'
+import { FormShell, ToolSection, defaultsFor, noteCls, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, useSingleGenerate } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { ToolPicker } from './ToolPicker'
 import { useState, useEffect } from 'react'
@@ -8,13 +9,13 @@ import { ICON } from '../../theme'
 import { AlertCircle } from 'lucide-react'
 import { useToolStore } from '../../store/toolStore'
 import { type PhotoVCarveOperation } from '../../store/toolpathStore'
-import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
+import { useFormDefaultsStore } from '../../store/formDefaultsStore'
 import { usePathsStore } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { extractRectInfo } from '../../canvas/selectionUtils'
 import { grooveWidthMM, lineSpacingMM } from '../../cam/photoVcarve'
 import { includedAngleDeg } from '../../cam/geom'
-import { PHOTO_VCARVE_TOOL_TYPES, photoVcarveFormDefaults, norm180 } from './opDefaults'
+import { PHOTO_VCARVE_TOOL_TYPES, photoVcarveFormDefaults, norm180, newOpForm } from './opDefaults'
 
 interface PhotoVCarveFormState {
   toolId: string
@@ -46,14 +47,13 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
       minDepthMM: editOp.minDepthMM,
       maxDepthMM: editOp.maxDepthMM,
       startFrom: editOp.startFrom ?? { mode: 'stock' as const },
-    } : mergeWithDefaults(load('photovcarve'), photoVcarveFormDefaults(defaultTool, imagePaths[0]?.id ?? ''), tools)
+    } : newOpForm(load('photovcarve'), photoVcarveFormDefaults(defaultTool, imagePaths[0]?.id ?? ''), tools)
     // An op or saved default from before the slider can hold any angle in ±180. Fold it into
     // the slider's half turn rather than let the control clamp it to a different raster.
     return {
       ...init,
       toolId: pickToolId(init.toolId, vbits),
       passAngleDeg: norm180(init.passAngleDeg),
-      ...(editOp ? {} : { startFrom: { mode: 'auto' as const } }),
     }
   })
   const session = useSessionOps()
@@ -209,15 +209,8 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
         </div>
       </ToolSection>
 
-      <FormError msg={errorMsg} />
-      <OpSummary />
-      <GenerateBtn
-        disabled={!canGenerate}
-        generating={generating}
-        onClick={handleGenerate}
-        label={editOp ? 'Regenerate Toolpath' : session.liveOpId(form.pathId) ? 'Update Toolpath' : 'Generate Toolpath'}
-        reason={reasonFor(generateArgs())}
-      />
+      <OpFormFooter errorMsg={errorMsg} disabled={!canGenerate} generating={generating}
+        onGenerate={handleGenerate} editing={!!editOp} updating={!!session.liveOpId(form.pathId)} reason={reasonFor(generateArgs())} />
     </FormShell>
   )
 }

@@ -734,6 +734,20 @@ export const vFloorRidgeMM = (stepMM: number, tanHalf: number) => stepMM / (2 * 
 
 type ClipPath = { x: number; y: number }[]
 
+/** Does a → b cross an edge of `ring`? Touching one is not crossing it. One test for both questions
+ *  below, which decide whether the V-bit may link at full depth. */
+function crossesRing(a: Pt2, b: Pt2, ring: Pt2[]): boolean {
+  const [ax, ay] = a, [bx, by] = b
+  const cross = (ox: number, oy: number, px: number, py: number, qx: number, qy: number) => (px - ox) * (qy - oy) - (py - oy) * (qx - ox)
+  for (let i = 0; i < ring.length; i++) {
+    const [cx, cy] = ring[i], [dx, dy] = ring[(i + 1) % ring.length]
+    const d1 = cross(cx, cy, dx, dy, ax, ay), d2 = cross(cx, cy, dx, dy, bx, by)
+    const d3 = cross(ax, ay, bx, by, cx, cy), d4 = cross(ax, ay, bx, by, dx, dy)
+    if (((d1 > 1e-9 && d2 < -1e-9) || (d1 < -1e-9 && d2 > 1e-9)) && ((d3 > 1e-9 && d4 < -1e-9) || (d3 < -1e-9 && d4 > 1e-9))) return true
+  }
+  return false
+}
+
 /**
  * Does the straight move a → b stay inside `ring`? Both ends are taken to be inside (or
  * on) it; the move is refused if it crosses any edge of the ring, or if its middle is
@@ -742,26 +756,14 @@ type ClipPath = { x: number; y: number }[]
 function segmentInRing(a: Pt2, b: Pt2, ring: Pt2[]): boolean {
   const [ax, ay] = a, [bx, by] = b
   if (Math.hypot(bx - ax, by - ay) < 1e-9) return true
-  const cross = (ox: number, oy: number, px: number, py: number, qx: number, qy: number) => (px - ox) * (qy - oy) - (py - oy) * (qx - ox)
-  for (let i = 0; i < ring.length; i++) {
-    const [cx, cy] = ring[i], [dx, dy] = ring[(i + 1) % ring.length]
-    const d1 = cross(cx, cy, dx, dy, ax, ay), d2 = cross(cx, cy, dx, dy, bx, by)
-    const d3 = cross(ax, ay, bx, by, cx, cy), d4 = cross(ax, ay, bx, by, dx, dy)
-    if (((d1 > 1e-9 && d2 < -1e-9) || (d1 < -1e-9 && d2 > 1e-9)) && ((d3 > 1e-9 && d4 < -1e-9) || (d3 < -1e-9 && d4 > 1e-9))) return false
-  }
+  if (crossesRing(a, b, ring)) return false
   return pointInPolygon((ax + bx) / 2, (ay + by) / 2, ring)
 }
 
 /** Does a → b stay out of `hole` — crossing none of its edges, its middle not inside it? */
 function segmentClearOf(a: Pt2, b: Pt2, hole: Pt2[]): boolean {
   if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-9) return !pointInPolygon(a[0], a[1], hole)
-  const cross = (ox: number, oy: number, px: number, py: number, qx: number, qy: number) => (px - ox) * (qy - oy) - (py - oy) * (qx - ox)
-  for (let i = 0; i < hole.length; i++) {
-    const [cx, cy] = hole[i], [dx, dy] = hole[(i + 1) % hole.length]
-    const d1 = cross(cx, cy, dx, dy, a[0], a[1]), d2 = cross(cx, cy, dx, dy, b[0], b[1])
-    const d3 = cross(a[0], a[1], b[0], b[1], cx, cy), d4 = cross(a[0], a[1], b[0], b[1], dx, dy)
-    if (((d1 > 1e-9 && d2 < -1e-9) || (d1 < -1e-9 && d2 > 1e-9)) && ((d3 > 1e-9 && d4 < -1e-9) || (d3 < -1e-9 && d4 > 1e-9))) return false
-  }
+  if (crossesRing(a, b, hole)) return false
   return !pointInPolygon((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, hole)
 }
 

@@ -16,6 +16,12 @@ export type OriginPosition =
   | 'mid-left' | 'center' | 'mid-right'
   | 'bottom-left' | 'bottom-center' | 'bottom-right'
 
+export const ORIGIN_NAME: Record<OriginPosition, string> = {
+  'top-left': 'Top left', 'top-center': 'Top centre', 'top-right': 'Top right',
+  'mid-left': 'Left middle', center: 'Centre', 'mid-right': 'Right middle',
+  'bottom-left': 'Bottom left', 'bottom-center': 'Bottom centre', 'bottom-right': 'Bottom right',
+}
+
 // Where Z=0 sits on the stock. 'top' (default) = Z=0 at the top surface, cuts go
 // negative. 'bottom' = Z=0 at the stock bottom, so the top surface is at +thickness.
 // Internally all toolpath Z stays top-referenced; this only shifts the emitted G-code

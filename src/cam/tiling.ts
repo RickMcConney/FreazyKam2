@@ -24,7 +24,7 @@
 // go back on turned round.
 
 import type { AnyOperation, MotionSegment } from '../store/toolpathStore'
-import type { Stock } from './sheets'
+import { shiftedOp, type Stock } from './sheets'
 import { arcAngles } from './geom'
 
 /** The axis the board slides along between tiles. */
@@ -326,13 +326,6 @@ export function clipToWindow(segs: MotionSegment[], lo: number, hi: number, axis
   return out
 }
 
-function shift(segs: MotionSegment[], dx: number, dy: number): MotionSegment[] {
-  return segs.map((g) => ({
-    ...g, x: g.x + dx, y: g.y + dy,
-    ...(g.arc ? { arc: { ...g.arc, cx: g.arc.cx + dx, cy: g.arc.cy + dy } } : {}),
-  }))
-}
-
 /**
  * Tile k's operations: everything else clipped to its window, the pin holes that tile
  * drills whole, all moved so the window's start is the machine's. Program order is kept,
@@ -358,12 +351,7 @@ export function tileOps(ops: AnyOperation[], t: Tiling, s: Stock, k: number, saf
       segs = clipToWindow(op.segments, lo, hi, t.axis, safeZ(op))
       if (!segs.some((g) => !g.rapid && !g.toolChange)) continue
     }
-    const hint = op.entryHint
-    result.push({
-      ...op,
-      segments: shift(segs, -off.x, -off.y),
-      ...(hint ? { entryHint: { x: hint.x - off.x, y: hint.y - off.y } } : {}),
-    } as AnyOperation)
+    result.push(shiftedOp(op, segs, -off.x, -off.y))
   }
   return result
 }

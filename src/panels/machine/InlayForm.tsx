@@ -1,7 +1,7 @@
 // ─── Inlay form ───────────────────────────────────────────────────────────────
 import { writesReason } from './batchGenerate'
 import { FormShell, PathChip, PathListSection, StepDownField, GenerateBtn, useSessionOps, pickToolId, LengthInput, FormError, FormNotice, useGenerateError, ToggleRow, CheckRow, ToolSection, inSteps, defaultsFor, onOff, stepDownValue, noteCls, StepoverField, OpSummary } from './shared'
-import { FLOOR_STRATEGIES, FLOOR_STRATEGY_LABEL, FLOOR_STRATEGY_NOTES } from './opDefaults'
+import { FLOOR_STRATEGIES, FLOOR_STRATEGY_LABEL, FLOOR_STRATEGY_NOTES, newOpForm } from './opDefaults'
 import InfoPopover from '../../components/InfoPopover'
 import { ToolPicker } from './ToolPicker'
 import { useState } from 'react'
@@ -9,7 +9,7 @@ import { ICON } from '../../theme'
 import { AlertCircle } from 'lucide-react'
 import { useToolStore, type Tool } from '../../store/toolStore'
 import { useToolpathStore, INLAY_NO_FINISH, type InlayOperation } from '../../store/toolpathStore'
-import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
+import { useFormDefaultsStore } from '../../store/formDefaultsStore'
 import { usePathsStore } from '../../store/pathsStore'
 import { useSelectedPaths } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
@@ -67,7 +67,7 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
     role: editOp.role, rampIn: editOp.rampIn ?? false, mirrorX: editOp.mirrorX ?? false,
     invert: false,
     cutout: !!editOp.bandId,
-  } : { ...mergeWithDefaults(load('inlay'), inlayFormDefaults(defaultVbit, defaultEndmill), tools), invert: false, stepDownManual: false }
+  } : { ...newOpForm(load('inlay'), inlayFormDefaults(defaultVbit, defaultEndmill), tools), invert: false }
     // "None" is an explicit choice, not a stale id — never coerce it to a real tool.
     return { ...base,
       pocketToolId: pickToolId(base.pocketToolId, endmills),

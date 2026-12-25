@@ -14,6 +14,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - The simulator updates when you change the origin, stock size, Z zero, Z max rate or post-processor.
 - A second pocket with corner relief or a negative allowance starts at the stock top where it cuts into the first one's wall.
 - A pocket finished with the ball nose that cleared it goes round the walls once, not four extra times at every depth.
+- V-Carve: selecting an outline round a shape you have just carved, and generating again, replaces that carve. It used to be left there and cut twice.
 - Taking the first part out of a batch and pressing Regenerate keeps the form open, with its Stop button and any error.
 - Export, Simulate and Send to card work when every toolpath is out of date; they are regenerated first.
 - Deleting a pattern's folder no longer deletes a clock wheel it was made from.

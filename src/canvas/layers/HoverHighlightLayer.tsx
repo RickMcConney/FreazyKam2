@@ -24,6 +24,19 @@ function path2dOf(p: ImportedPath): Path2D {
   return p2
 }
 
+/** Drawing commands as a path, and the spots of its plunges, which a path has no way to draw. */
+function replay(cmds: RunCmd[]): { path: Path2D; discs: [number, number][] } {
+  const path = new Path2D()
+  const discs: [number, number][] = []
+  for (const c of cmds) {
+    if (c.k === 'M') path.moveTo(c.x, c.y)
+    else if (c.k === 'L') path.lineTo(c.x, c.y)
+    else if (c.k === 'D') discs.push([c.x, c.y])
+    else path.arc(c.cx, c.cy, c.r, c.a0, c.a1, c.anticlockwise)
+  }
+  return { path, discs }
+}
+
 // The same per OBJECT for a toolpath's moves: segments arrays are replaced on every
 // regenerate, never mutated, so a hover over a big pocket builds its Path2D once: one per
 // run between tool changes.
@@ -33,15 +46,7 @@ function movesOf(segs: MotionSegment[]): Path2D[] {
   if (runs) return runs
   // Cutting moves only, with arcs drawn as arcs, so what lights up is the path the tool's
   // centre actually takes (toolpathRuns, which says why a rapid does not lose the pen).
-  runs = toolpathRuns(segs).map(({ cmds }) => {
-    const path = new Path2D()
-    for (const c of cmds) {
-      if (c.k === 'M') path.moveTo(c.x, c.y)
-      else if (c.k === 'L') path.lineTo(c.x, c.y)
-      else if (c.k !== 'D') path.arc(c.cx, c.cy, c.r, c.a0, c.a1, c.anticlockwise)
-    }
-    return path
-  })
+  runs = toolpathRuns(segs).map(({ cmds }) => replay(cmds).path)
   moveRuns.set(segs, runs)
   return runs
 }
@@ -61,18 +66,7 @@ function swathOf(segs: MotionSegment[], tools: readonly Tool[], toolFor: (id: st
     if (!tool) return 0
     return Math.min(2 * maxCutRadiusMM(tool), 2 * toolRadiusAtHeight(tool, Math.max(0, surfaceZ - z)))
   }
-  const toPath = (cmds: RunCmd[]) => {
-    const path = new Path2D()
-    const discs: [number, number][] = []
-    for (const c of cmds) {
-      if (c.k === 'M') path.moveTo(c.x, c.y)
-      else if (c.k === 'L') path.lineTo(c.x, c.y)
-      else if (c.k === 'D') discs.push([c.x, c.y])
-      else path.arc(c.cx, c.cy, c.r, c.a0, c.a1, c.anticlockwise)
-    }
-    return { path, discs }
-  }
-  const widths = swathRuns(segs, widthAt).flatMap((r) => [...r.byWidth].map(([width, cmds]) => ({ width, ...toPath(cmds) })))
+  const widths = swathRuns(segs, widthAt).flatMap((r) => [...r.byWidth].map(([width, cmds]) => ({ width, ...replay(cmds) })))
   swaths.set(segs, { key, tools, widths })
   return widths
 }

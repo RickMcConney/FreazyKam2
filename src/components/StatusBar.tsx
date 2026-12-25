@@ -5,7 +5,7 @@ import { useUIStore, showsCanvas } from '../store/uiStore'
 import { useCanvasStore } from '../store/canvasStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useWorkpieceStore, MM_PER_INCH, lenValue } from '../store/workpieceStore'
-import { materialInfo, materialColors, useMaterialLibrary } from '../store/materialStore'
+import { materialInfo, materialColors, swatchFill, useMaterialLibrary } from '../store/materialStore'
 import { openProjectSettings } from '../design/openProjectSettings'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { rigidityInfo } from '../rigidity'
@@ -161,7 +161,7 @@ export default function StatusBar() {
         <button type="button" onClick={openProjectSettings} title="Stock material and size: open the project settings"
           className="flex items-center gap-1.5 hover:text-primary">
           <span className="inline-block w-3 h-3 rounded-sm border border-strong"
-            style={{ background: `linear-gradient(${swatch}, color-mix(in srgb, ${swatch} 78%, black))` }} />
+            style={{ background: swatchFill(swatch) }} />
           <span>{materialInfo(material).label}</span>
           <span className="font-mono">{dims}</span>
         </button>

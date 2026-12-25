@@ -1,6 +1,7 @@
 import type { ImportedPath } from '../importers/svgImporter'
 import { extractCircles } from '../canvas/selectionUtils'
 import { flattenPath, signedArea } from '../cam/pathFlattener'
+import { unionFind } from '../util/unionFind'
 
 // ─── A pattern is one body ────────────────────────────────────────────────────
 //
@@ -46,19 +47,7 @@ function analyse(paths: readonly ImportedPath[]): { keys: Map<string, string>; w
   if (hit) return hit
   const live = new Set(paths.map((p) => p.id))
   const byId = new Map(paths.map((p) => [p.id, p]))
-  const parent = new Map<string, string>()
-  const find = (k: string): string => {
-    let at = k
-    while ((parent.get(at) ?? at) !== at) at = parent.get(at)!
-    parent.set(k, at)
-    return at
-  }
-  const union = (a: string, b: string) => {
-    if (!parent.has(a)) parent.set(a, a)
-    if (!parent.has(b)) parent.set(b, b)
-    const ra = find(a), rb = find(b)
-    if (ra !== rb) parent.set(ra, rb)
-  }
+  const { find, union, has, keys: joinedKeys } = unionFind()
   // Every pattern, with its live sources; each owns its copies from the start.
   const defs = new Map<string, string[]>()
   for (const p of paths) {
@@ -69,7 +58,7 @@ function analyse(paths: readonly ImportedPath[]): { keys: Map<string, string>; w
   }
   // The body a source stands in WITHOUT any welding: whatever the joins so far
   // have made it part of, else its shape group, else itself.
-  const plainKey = (id: string) => parent.has(id) ? find(id) : 'obj:' + (byId.get(id)?.groupId ?? id)
+  const plainKey = (id: string) => has(id) ? find(id) : 'obj:' + (byId.get(id)?.groupId ?? id)
   // A pattern joins its sources once they are all one body; joining one can make
   // another's sources one body, so round until nothing changes.
   const joined = new Set<string>()
@@ -91,7 +80,7 @@ function analyse(paths: readonly ImportedPath[]): { keys: Map<string, string>; w
   // the unions fell — and prefixed, never a bare path id: a path id is somebody's
   // own body key, and a key that could collide with one would merge two bodies.
   const keyOfRoot = new Map<string, string>()
-  for (const k of parent.keys()) {
+  for (const k of joinedKeys()) {
     if (!k.startsWith('def:')) continue
     const r = find(k), id = k.slice(4)
     const was = keyOfRoot.get(r)
@@ -99,7 +88,7 @@ function analyse(paths: readonly ImportedPath[]): { keys: Map<string, string>; w
   }
   const keys = new Map<string, string>()
   for (const p of paths) {
-    if (!parent.has(p.id)) continue
+    if (!has(p.id)) continue
     const key = keyOfRoot.get(find(p.id))
     if (key !== undefined) keys.set(p.id, 'pattern:' + key)
   }

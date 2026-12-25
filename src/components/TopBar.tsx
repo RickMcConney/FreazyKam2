@@ -2,7 +2,7 @@
 // steps in the middle, and undo, units, theme, help and Export on the right. Everything the
 // old toolbar did has a place here or in the File and Workshop menus; snap, lock and the sheet picker
 // moved to the canvas, measure to the tool rail.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ChevronDown, DraftingCompass, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download, Search,
   FilePlus, FolderOpen, Save, Import, Share, Pencil, Plug, Wrench, FileCode2, Check, Gauge, SlidersHorizontal,
@@ -17,7 +17,7 @@ import { useMcpBridgeStore } from '../mcp/bridgeClient'
 import { useSaveDialogStore } from '../store/saveDialogStore'
 import { triggerProjectSave, triggerGcodeExport, triggerGcodeExportSplit } from '../io/fileSystem'
 import { buildExportPreflight, checkExport, type ExportPreflight } from '../cam/exportPreflight'
-import { importFile, IMPORT_ACCEPT } from '../io/importFile'
+import { pickImportFile } from '../io/importFile'
 import { openProjectFile, requestNewProject } from '../io/projectLoad'
 import { openPalette } from './CommandPalette'
 import { goSimulate } from '../sim/startSimulation'
@@ -92,25 +92,19 @@ function SavedState() {
 const menuBtnCls = 'h-7 px-2 gap-1 text-body text-secondary hover:text-primary'
 
 function FileMenu() {
-  const importRef = useRef<HTMLInputElement>(null)
   const items: MenuItem[] = [
     { label: 'New project', icon: <FilePlus size={14} />, shortcut: shortcutLabel('new'), onSelect: requestNewProject },
     { label: 'Open…', icon: <FolderOpen size={14} />, shortcut: shortcutLabel('open'), onSelect: () => void openProjectFile() },
     { label: 'Save as…', icon: <Save size={14} />, shortcut: shortcutLabel('save'), onSelect: () => void triggerProjectSave() },
     { kind: 'separator' },
-    { label: 'Import file…', icon: <Import size={14} />, title: 'SVG, DXF, STL, image or G-code', onSelect: () => importRef.current?.click() },
+    { label: 'Import file…', icon: <Import size={14} />, title: 'SVG, DXF, STL, image or G-code', onSelect: pickImportFile },
     { label: 'Export SVG or DXF…', icon: <Share size={14} />, title: 'The selected paths, or all of them', help: helpAttr('export-drawing'), onSelect: () => useSaveDialogStore.getState().openSaveDialog('drawing') },
     { kind: 'separator' },
     { label: 'Project settings…', icon: <SlidersHorizontal size={14} />, title: 'Name, stock and job: saved with the project', onSelect: openProjectSettings },
   ]
   return (
-    <>
-      <input ref={importRef} type="file" data-testid="import-file-input" aria-hidden="true" tabIndex={-1}
-        accept={IMPORT_ACCEPT} className="hidden"
-        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importFile(f) }} />
-      <Menu items={items} title="File: new, open, save, import, export, project settings" help={helpAttr('project-file')}
-        buttonClassName={menuBtnCls} trigger={<>File<ChevronDown size={14} className="text-icon" /></>} />
-    </>
+    <Menu items={items} title="File: new, open, save, import, export, project settings" help={helpAttr('project-file')}
+      buttonClassName={menuBtnCls} trigger={<>File<ChevronDown size={14} className="text-icon" /></>} />
   )
 }
 

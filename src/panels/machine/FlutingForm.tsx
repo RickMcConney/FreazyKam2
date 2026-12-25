@@ -1,20 +1,20 @@
 // ─── Fluting form ─────────────────────────────────────────────────────────────
-import { generateReason, type FormGenerateArgs } from './batchGenerate'
-import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, noteCls, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList, OpSummary, StartRow, useStartZ } from './shared'
-import { reviseBatch } from './reviseBatch'
+import { useOpForm, usePathBatch, OpFormFooter } from './opForm'
+import { type FormGenerateArgs } from './batchGenerate'
+import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, noteCls, toolsOfType, pickToolId, NoPathBanner, CheckRow, BatchPathList, StartRow, useStartZ } from './shared'
 import { ToolPicker } from './ToolPicker'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useToolStore } from '../../store/toolStore'
-import { useToolpathStore, batchOf, type FlutingOperation } from '../../store/toolpathStore'
-import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
-import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
+import { type FlutingOperation } from '../../store/toolpathStore'
+import { useFormDefaultsStore } from '../../store/formDefaultsStore'
+import { type ImportedPath } from '../../store/pathsStore'
 import { useSelectedPathsInOrder } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { seedStepDownMM } from '../../cam/feeds'
 import { toolRadiusAtHeight } from '../../cam/geom'
 import type { FluteBreakpoint } from '../../cam/fluting'
 import { strokeFootprintD, type StartFrom } from '../../cam/startHeight'
-import { FLUTING_TOOL_TYPES, flutingFormDefaults, flutingProfileOf } from './opDefaults'
+import { FLUTING_TOOL_TYPES, flutingFormDefaults, flutingProfileOf, newOpForm } from './opDefaults'
 import { FluteProfileEditor } from './FluteProfileEditor'
 
 interface FlutingFormState {
@@ -34,56 +34,26 @@ interface FlutingFormState {
 export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?: FlutingOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
   const tools = useToolStore((s) => s.tools)
-  const paths = usePathsStore((s) => s.paths)
   // PICK ORDER is cut order — see TrochoidalForm.
   const selPaths = useSelectedPathsInOrder()
-  const operations = useToolpathStore((s) => s.operations)
   const load = useFormDefaultsStore((s) => s.load)
   const units = useWorkpieceStore((s) => s.units)
 
   const cutters = toolsOfType(tools, FLUTING_TOOL_TYPES)
-  const [form, setForm] = useState<FlutingFormState>(() => {
+  const { form, setForm, up, setTool, selectedTool } = useOpForm<FlutingFormState>(() => {
     const base = editOp ? {
       toolId: editOp.toolId, depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM,
       stepDownManual: editOp.stepDownManual ?? false, profile: editOp.profile,
       smooth: editOp.smooth, reverse: editOp.reverse ?? false,
       startFrom: editOp.startFrom ?? { mode: 'stock' as const },
-      // A new one always resolves its own start: one pinned on the last job is not one for this.
-    } : { ...mergeWithDefaults(load('fluting'), flutingFormDefaults(cutters[0]), tools), startFrom: { mode: 'auto' as const } }
-    return {
-      ...base, profile: flutingProfileOf(base.profile),
-      stepDownManual: editOp ? base.stepDownManual : false, toolId: pickToolId(base.toolId, cutters),
-    }
+    } : newOpForm(load('fluting'), flutingFormDefaults(cutters[0]), tools)
+    return { ...base, profile: flutingProfileOf(base.profile), toolId: pickToolId(base.toolId, cutters) }
   })
-  const { generating, errorMsg, generate } = useBatchGenerate('fluting', 'fluting')
-  const session = useSessionOps()
-
-  // Editing covers every operation created by the same Generate click — see PocketForm.
-  const editBatch = editOp ? (batchOf(editOp, operations) as FlutingOperation[]) : []
-  const editPairs = editBatch.flatMap((op) => {
-    const path = paths.find((p) => p.id === op.pathId)
-    return path ? [{ op, path }] : []
-  })
-  // While a batch is open for editing the canvas selection is the set of paths it cuts —
-  // see ProfileForm and reviseBatch.
-  const rev = reviseBatch(editPairs, (e) => e.path, editOp ? selPaths : [])
-  const selectedPaths = editOp ? [...rev.keep.map((e) => e.path), ...rev.add] : selPaths
-  const addedIds = new Set(rev.add.map((p) => p.id))
-  const selectedTool = tools.find((t) => t.id === form.toolId)
-  // The ground the first flute covers — what generation asks about too. See PocketForm on `selfOpId`.
-  const selfOpId = editOp?.id ?? session.firstLiveOpId()
+  const batch = usePathBatch<FlutingOperation, FlutingFormState>('fluting', 'fluting', editOp, selPaths)
+  const { selectedPaths, selfOpId } = batch
+  // The ground the first flute covers — what generation asks about too.
   const footprintD = useMemo(() => strokeFootprintD(selectedPaths[0]?.d ?? '', selectedTool), [selectedPaths[0]?.d, selectedTool])
   const startZ = useStartZ(form.startFrom, footprintD, 0, selfOpId)
-  const updating = !editOp && selectedPaths.length > 0 && selectedPaths.every((p) => session.liveOpId(p.id))
-
-  function handleToolChange(toolId: string) {
-    const t = tools.find((x) => x.id === toolId)
-    if (t) setForm((f) => ({ ...f, toolId, stepDownMM: seedStepDownMM(t), stepDownManual: false }))
-  }
-
-  function up<K extends keyof FlutingFormState>(k: K, v: FlutingFormState[K]) {
-    setForm((f) => ({ ...f, [k]: v }))
-  }
 
   // What Generate would write — also asked on every render, for whether it would change anything.
   function generateArgs(): FormGenerateArgs | null {
@@ -94,16 +64,13 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
       ({ key: path.id, op, name: `Fluting: ${path.name} (${tool.name})`, fields: { pathId: path.id } })
     return {
       settings: { toolId, depthMM, depthPercent, stepDownMM, stepDownManual, profile, smooth, reverse, startFrom },
-      items: editOp
-        ? [...rev.keep.map(({ op, path }) => item(path, op)), ...rev.add.map((path) => item(path))]
-        : selectedPaths.map((path) => item(path)),
-      session, editOp, dropIds: rev.drop.map((e) => e.op.id),
+      items: batch.items(item), session: batch.session, editOp, dropIds: batch.dropIds,
     }
   }
 
   async function handleGenerate() {
     const args = generateArgs()
-    if (args) await generate(args, form)
+    if (args) await batch.generate(args, form)
   }
 
   // Width of the groove at its deepest, which is what shows on the finished face.
@@ -123,7 +90,7 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
         label="Reverse" hint="profile starts at the path's end" />
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <ToolSection id="flute-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="flute-tool-pick"
-        picker={<ToolPicker id="flute-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
+        picker={<ToolPicker id="flute-tool-pick" tools={cutters} value={form.toolId} onChange={setTool} />}
         values={!selectedTool ? [] : [
           stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
           // Read off the tool and the depth, so there is no default to differ from.
@@ -133,17 +100,10 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
         <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)}
           autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
       </ToolSection>
-      <FormError msg={errorMsg} />
-      <OpSummary />
-      <BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))}
-        addedIds={addedIds} removed={rev.drop.map((e) => e.path)} editing={!!editOp} />
-      <GenerateBtn
-        disabled={selectedPaths.length === 0 || !selectedTool || generating || form.depthMM <= 0}
-        generating={generating}
-        onClick={handleGenerate}
-        label={generateLabel(!!editOp, updating)}
-        reason={generateReason(generateArgs())}
-      />
+      <OpFormFooter errorMsg={batch.errorMsg}
+        list={<BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))} addedIds={batch.addedIds} removed={batch.removed} editing={!!editOp} />}
+        disabled={selectedPaths.length === 0 || !selectedTool || form.depthMM <= 0} generating={batch.generating}
+        onGenerate={handleGenerate} editing={!!editOp} updating={batch.updating} args={generateArgs} />
     </FormShell>
   )
 }

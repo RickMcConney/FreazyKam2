@@ -11,6 +11,7 @@
 // the `status` command here.
 
 import { TOOLPATH_KINDS, type SettingSpec } from '../panels/machine/toolpathKinds'
+import { BUILTIN_MATERIALS } from '../store/workpieceStore'
 import type { ToolDef } from './protocol'
 
 // ─── Schema shorthand ──────────────────────────────────────────────────────────
@@ -32,8 +33,6 @@ const DESTROY = { readOnlyHint: false, destructiveHint: true }
 
 /** Generation can take minutes on a big job; the tab stops waiting a little sooner and says so. */
 const GENERATION_MS = 300_000
-
-const MATERIALS = ['pine', 'cedar', 'basswood', 'oak', 'maple', 'walnut', 'cherry', 'mdf', 'plywood', 'hdpe', 'delrin', 'acrylic', 'aluminum', 'brass', 'other']
 
 // ─── Toolpath tools, from the registry ───────────────────────────────────────────
 
@@ -311,7 +310,7 @@ export const TOOLS: ToolDef[] = [
     description: 'Change the stock size (mm) and/or material. Omitted fields stay as they are.',
     inputSchema: input({
       widthMM: num(undefined, { exclusiveMinimum: 0 }), heightMM: num(undefined, { exclusiveMinimum: 0 }),
-      thicknessMM: num(undefined, { exclusiveMinimum: 0 }), material: str('a built-in material (' + MATERIALS.join(', ') + ') or the id of one of the user\'s own materials'),
+      thicknessMM: num(undefined, { exclusiveMinimum: 0 }), material: str('a built-in material (' + BUILTIN_MATERIALS.join(', ') + ') or the id of one of the user\'s own materials'),
     }),
   },
   {

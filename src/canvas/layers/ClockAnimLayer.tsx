@@ -4,9 +4,8 @@ import type { Viewport } from '../viewport'
 import { usePathsStore, clockSpecOf } from '../../store/pathsStore'
 import { useUIStore } from '../../store/uiStore'
 import { useWorkpieceStore } from '../../store/workpieceStore'
-import { generateGearParts, gearMateParts } from '../../shapes/gearGenerator'
-import { generateEscapementParts, escapementDims, anchorOffset } from '../../shapes/escapementGenerator'
-import { generatePendulumParts } from '../../shapes/pendulumGenerator'
+import { gearMateParts } from '../../shapes/gearGenerator'
+import { ARBOR_COLORS, MOTION_COLORS, buildClockParts } from '../clockParts'
 import {
   clockAssemblyFromPaths, clockMotionFromPaths, clockPendulumFromPaths,
   clockPlate, clockPose, clockRoot,
@@ -42,14 +41,6 @@ import {
  *  seconds pendulum, because the escapement is the only part worth watching and
  *  a tooth arriving at a pallet is the whole of it. */
 const PERIOD_S = 3
-
-// One hue per arbor, so five overlapping wheels can be told apart. The
-// escapement keeps the blue the other previews use.
-const ARBOR_COLORS = ['#f472b6', '#fbbf24', '#a3e635', '#34d399', '#38bdf8']
-
-// The motion work sits ON the great arbor and beside it, so it needs hues of its
-// own or the hour wheel is lost inside the great wheel it is concentric with.
-const MOTION_COLORS = { minute: '#fb923c', hour: '#c084fc' }
 
 interface Props {
   viewport: Viewport
@@ -90,46 +81,12 @@ export function ClockAnimLayer({ viewport }: Props) {
     const plate = clockPlate(assembly, linkAngles, motion)
     if (!plate) return null
 
-    // Each part's own geometry with its ARBOR AT THE ORIGIN, so placing it is a
-    // plain rotate-then-translate.
-    // One generate per escapement spec: the wheel's parts and the anchor's come from the same
-    // call, which was made twice per rebuild (~20 ms each).
-    const escCache = new Map<object, ReturnType<typeof generateEscapementParts>>()
-    const escParts = (p: Parameters<typeof generateEscapementParts>[0]) => {
-      let r = escCache.get(p)
-      if (!r) { r = generateEscapementParts({ ...p, cx: 0, cy: 0 }); escCache.set(p, r) }
-      return r
-    }
-    const wheels = assembly.map((a) => {
-      if (a.params.type === 'gear') {
-        // The pinion this gear emits belongs on the NEXT arbor and is drawn
-        // there from `gearMateParts`, so the drawn-clear copy is dropped.
-        return generateGearParts({ ...a.params, cx: 0, cy: 0, emitPinion: false })
-          .map((p) => p.d).join(' ')
-      }
-      return escParts(a.params)
-        .filter((p) => ['wheel', 'spokes', 'bore'].includes(p.key))
-        .map((p) => p.d).join(' ')
-    })
+    const { wheels, anchor, pend, motionWheels } = buildClockParts(assembly, pendulum, motion)
 
     // The lantern each gear drives, in its own frame — it stands on the arbor
     // AFTER the gear that emitted it, which is what makes a clock a train.
     const pinions = assembly.map((a) =>
       a.params.type === 'gear' ? gearMateParts({ ...a.params, cx: 0, cy: 0 }) : null)
-
-    const esc = assembly[assembly.length - 1].params
-    const anchor = esc.type === 'escapement'
-      ? {
-          d: escParts(esc)
-            .filter((p) => ['anchor', 'anchorbore'].includes(p.key))
-            .map((p) => p.d).join(' '),
-          // Drawn clear at `anchorOffset` above the wheel; its arbor really goes
-          // at `centreDistance`. Shifting by the offset puts the arbor at the
-          // group origin, and the group then places and rocks it.
-          drawnAt: anchorOffset(esc),
-          centreDistance: escapementDims(esc).centreDistance,
-        }
-      : null
 
     // NOT centred on the bbox — see `clockRoot`. The plate is built with the
     // escape arbor at its own origin, so placing the clock is just moving that
@@ -138,17 +95,12 @@ export function ClockAnimLayer({ viewport }: Props) {
     // clock under the cursor while the user drags the linkage.
     const { x: dx, y: dy } = clockRoot(stockW, stockH, assembly[assembly.length - 1]?.params)
 
-    // Suspension point at the origin (that IS a pendulum's cx,cy), so it takes
-    // the same place-and-rock as everything else.
-    const pend = pendulum ? generatePendulumParts({ ...pendulum, cx: 0, cy: 0 }).map((p) => p.d).join(' ') : null
-
     // Each motion wheel with the lantern it runs against — which stands on the
     // OTHER of the two arbors, exactly as a train wheel's does. The cannon
     // pinion is the minute wheel's mate and sits on the great arbor; the minute
     // pinion is the hour wheel's mate and sits out on the branch.
-    const mot = motion ? {
-      minute: generateGearParts({ ...motion.minute, cx: 0, cy: 0, emitPinion: false }).map((p) => p.d).join(' '),
-      hour: generateGearParts({ ...motion.hour, cx: 0, cy: 0, emitPinion: false }).map((p) => p.d).join(' '),
+    const mot = motion && motionWheels ? {
+      ...motionWheels,
       cannon: gearMateParts({ ...motion.minute, cx: 0, cy: 0 }),
       minutePinion: gearMateParts({ ...motion.hour, cx: 0, cy: 0 }),
     } : null

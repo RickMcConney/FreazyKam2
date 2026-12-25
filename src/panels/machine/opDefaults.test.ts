@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { savedProfileFor, profileSaveKeys, PROFILE_KEY, profileSideKey, profile3dSettingsOf, profile3dOpFields, profile3dFormDefaults, profileFormDefaults, pocketFormDefaults, vcarveFormDefaults, trochoidalFormDefaults, inlayFormDefaults } from './opDefaults'
+import { savedProfileFor, profileSaveKeys, PROFILE_KEY, profileSideKey, profile3dSettingsOf, profile3dOpFields, profile3dFormDefaults, profileFormDefaults, pocketFormDefaults, vcarveFormDefaults, trochoidalFormDefaults, inlayFormDefaults, newOpForm } from './opDefaults'
 import type { Profile3dOperation } from '../../store/toolpathStore'
 import type { ImportedPath } from '../../store/pathsStore'
 import type { Tool } from '../../store/toolStore'
@@ -127,5 +127,24 @@ describe('a 3D Profile\'s cut direction', () => {
     expect(fields.finishDirection).toBe('conventional')
     expect(fields.roughingDirection).toBe('climb')
     expect(profile3dOpFields({ ...settings, roughingToolId: '' }, PATH, TOOL, undefined).roughingDirection).toBeUndefined()
+  })
+})
+
+describe('what a new operation starts from', () => {
+  const tools = [{ id: 'em' }] as never
+  const defaults = { toolId: 'em', depthMM: 5, stepDownMM: 2, stepDownManual: false, finishStepDownManual: false, startFrom: { mode: 'auto' } }
+
+  it('keeps what was last used, but not the start or the step-downs pinned for that job', () => {
+    const saved = { depthMM: 9, stepDownMM: 1, stepDownManual: true, finishStepDownManual: true, startFrom: { mode: 'manual', zMM: -8 } }
+    expect(newOpForm(saved, defaults, tools)).toEqual({ ...defaults, depthMM: 9, stepDownMM: 1 })
+  })
+  it('gives no start to a kind that has none, whatever was saved', () => {
+    const { startFrom: _, ...without } = defaults
+    expect(newOpForm({ depthMM: 9 }, without, tools)).not.toHaveProperty('startFrom')
+  })
+  it('leaves the factory defaults as they were', () => {
+    const own = { ...defaults, stepDownManual: true }
+    newOpForm(null, own, tools)
+    expect(own.stepDownManual).toBe(true)
   })
 })

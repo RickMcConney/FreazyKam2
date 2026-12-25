@@ -8,8 +8,8 @@ import { useEffect, useId, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useProjectStore } from '../store/projectStore'
 import { useUIStore, openForm } from '../store/uiStore'
-import { useWorkpieceStore, type OriginPosition, type Material } from '../store/workpieceStore'
-import { materialGroups, materialInfo, materialColors, useMaterialLibrary } from '../store/materialStore'
+import { useWorkpieceStore, ORIGIN_NAME, type OriginPosition, type Material } from '../store/workpieceStore'
+import { materialGroups, materialInfo, materialColors, swatchFill, useMaterialLibrary } from '../store/materialStore'
 import { useTabStore } from '../store/tabStore'
 import { drawingAxes, type MachineXDir } from '../cam/machineFrame'
 import { ElsewhereNote } from '../panels/WorkpiecePanel'
@@ -158,11 +158,6 @@ function StockPicture() {
 
 // ── ORIGIN ───────────────────────────────────────────────────────────────────────────────
 
-const ORIGIN_NAME: Record<OriginPosition, string> = {
-  'top-left': 'Top left', 'top-center': 'Top centre', 'top-right': 'Top right',
-  'mid-left': 'Left middle', center: 'Centre', 'mid-right': 'Right middle',
-  'bottom-left': 'Bottom left', 'bottom-center': 'Bottom centre', 'bottom-right': 'Bottom right',
-}
 const ORIGINS: OriginPosition[] = ['top-left', 'top-center', 'top-right', 'mid-left', 'center', 'mid-right', 'bottom-left', 'bottom-center', 'bottom-right']
 
 /** Where +X and +Y point on the drawing, as screen steps (y down), for each machine X. */
@@ -318,7 +313,7 @@ function MaterialTile({ m, on, onPick }: { m: Material; on: boolean; onPick: () 
       className={cx('flex items-center gap-2 h-11 px-2 rounded-md border text-left min-w-0 transition-colors',
         on ? 'border-tint-select-fg bg-tint-select-bg' : 'border-subtle bg-panel hover:bg-hover')}>
       <span className="w-6 h-6 rounded flex-shrink-0 border border-black/20"
-        style={{ background: `linear-gradient(${c}, color-mix(in srgb, ${c} 78%, black))` }} />
+        style={{ background: swatchFill(c) }} />
       <span className="flex flex-col min-w-0">
         <span className={cx('text-label truncate', on ? 'text-primary font-semibold' : 'text-primary')}>{info.label}</span>
         <span className="text-[11px] leading-tight text-tertiary">resistance {info.hardness.toFixed(1)}</span>

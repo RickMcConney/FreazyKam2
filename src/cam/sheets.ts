@@ -125,6 +125,17 @@ function shiftSegments(segs: MotionSegment[], dx: number, dy: number): MotionSeg
   }))
 }
 
+/** `op` cut by `segments` and moved by (dx, dy): its toolpath and its entry hint, which are all of an
+ *  operation that is in drawing coordinates. What puts a sheet or a tile at the machine's origin. */
+export function shiftedOp(op: AnyOperation, segments: MotionSegment[], dx: number, dy: number): AnyOperation {
+  const hint = op.entryHint
+  return {
+    ...op,
+    segments: shiftSegments(segments, dx, dy),
+    ...(hint ? { entryHint: { x: hint.x + dx, y: hint.y + dy } } : {}),
+  } as AnyOperation
+}
+
 /**
  * The operations on `cell`, each with its toolpath moved so the sheet's corner is the
  * machine origin. Entry hints move with them; nothing else is in sheet coordinates.
@@ -135,12 +146,7 @@ export function opsOnCell(ops: AnyOperation[], cell: Cell, s: Stock): AnyOperati
   return ops.flatMap((op) => {
     if (!sameCell(opCell(op, s), cell)) return []
     if (off.x === 0 && off.y === 0) return [op]
-    const hint = op.entryHint
-    return [{
-      ...op,
-      segments: shiftSegments(op.segments, -off.x, -off.y),
-      ...(hint ? { entryHint: { x: hint.x - off.x, y: hint.y - off.y } } : {}),
-    } as AnyOperation]
+    return [shiftedOp(op, op.segments, -off.x, -off.y)]
   })
 }
 

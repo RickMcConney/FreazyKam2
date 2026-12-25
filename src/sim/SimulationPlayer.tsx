@@ -15,6 +15,7 @@ import { useSimInstant, progLen } from './simInstant'
 import { useSimOps, opAt } from './simOps'
 import { compactOpName } from '../design/format'
 import { useToolStore } from '../store/toolStore'
+import { fmtClock } from '../util/time'
 import { cx } from '../ui'
 
 const SPEEDS: SimSpeed[] = [1, 5, 20, 100]
@@ -32,13 +33,6 @@ const STEP_BACK_GRACE_S = 1
 const HEAT_KEY: [number, string][] = [
   [1, '<35%'], [2, '<55%'], [3, '<75%'], [4, 'sweet spot'], [5, 'heavy'], [0, 'not judged'],
 ]
-
-/** m:ss, or h:mm:ss past the hour — the design's clock. */
-function clock(s: number): string {
-  const t = Math.max(0, Math.floor(s))
-  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`
-}
 
 /**
  * A value in a read-out: fixed width, so the label beside it never moves. Every field is
@@ -209,7 +203,7 @@ export default function SimulationPlayer() {
           <div className="flex items-center gap-3 text-label">
             <span className="flex-1 min-w-0 truncate font-semibold text-primary">{status}</span>
             <span className="font-mono text-[12px] text-secondary tabular" title={`${formatSimTime(elapsedTimeS)} of ${formatSimTime(totalTimeS)}`}>
-              {clock(elapsedTimeS)} / {clock(totalTimeS)}
+              {fmtClock(elapsedTimeS)} / {fmtClock(totalTimeS)}
             </span>
           </div>
           {/* The program, each operation as long as it runs. Press and drag to scrub. */}
@@ -225,7 +219,7 @@ export default function SimulationPlayer() {
                 return (
                   <span key={b.opId + b.startS} className="relative h-full rounded-[2px] overflow-hidden"
                     style={{ flexGrow: dur, flexBasis: 0, background: `color-mix(in srgb, ${color} 30%, transparent)` }}
-                    title={b.op ? `${compactOpName(b.op, tools.find((t) => t.id === b.op!.toolId))} · ${clock(dur)}` : undefined}>
+                    title={b.op ? `${compactOpName(b.op, tools.find((t) => t.id === b.op!.toolId))} · ${fmtClock(dur)}` : undefined}>
                     <span className="absolute inset-y-0 left-0" style={{ width: `${done * 100}%`, background: color }} />
                   </span>
                 )

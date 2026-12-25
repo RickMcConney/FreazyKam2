@@ -136,6 +136,9 @@ export interface MaterialColors {
 /** How a colour is drawn in a dark theme: about half as bright, as the built-ins' are. */
 const DARK_FACTOR = 0.5
 
+/** A material's swatch, from its `light` colour: a light face over a darker edge. */
+export const swatchFill = (light: string): string => `linear-gradient(${light}, color-mix(in srgb, ${light} 78%, black))`
+
 /** The colours a material is drawn with: its own colour if it has one, else its texture's. */
 export function materialColors(id: Material, s?: Pick<MaterialState, 'overrides' | 'custom'>): MaterialColors {
   const look = materialLook(id, s)

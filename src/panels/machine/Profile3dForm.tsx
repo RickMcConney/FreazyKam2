@@ -1,6 +1,7 @@
 // ─── 3D Profile form ──────────────────────────────────────────────────────────
+import { OpFormFooter } from './opForm'
 import type { SingleGenerate } from './batchGenerate'
-import { FormShell, StepDownField, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, StockDepthInput, FormError, useSingleGenerate, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, CheckRow, ToolSection, inSteps, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField, OpSummary } from './shared'
+import { FormShell, StepDownField, useSessionOps, toolsOfType, pickToolId, LengthInput, StockDepthInput, useSingleGenerate, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, CheckRow, ToolSection, inSteps, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField } from './shared'
 import { ToolPicker } from './ToolPicker'
 import InfoPopover from '../../components/InfoPopover'
 import { useState, useEffect, useMemo } from 'react'
@@ -12,7 +13,7 @@ import { createModelOutline } from '../../tools/pathToolActions'
 import { useUIStore } from '../../store/uiStore'
 import { useToolStore } from '../../store/toolStore'
 import { type Profile3dOperation } from '../../store/toolpathStore'
-import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
+import { useFormDefaultsStore } from '../../store/formDefaultsStore'
 import { usePathsStore } from '../../store/pathsStore'
 import { pathCell, sheetName, useSheetLayout } from '../../canvas/useSheets'
 import { sameCell } from '../../cam/sheets'
@@ -23,7 +24,7 @@ import { profile3dDepthMM, modelBelowCut, MODEL_BELOW_CUT_MSG } from '../../cam/
 import { enclosingBoundaries } from '../../cam/boundaryCandidates'
 import { depthMapFloorLevel } from '../../cam/depthMapMesh'
 import { loadImageLuminance } from '../../io/imageLuminance'
-import { PROFILE3D_FINISH_TOOL_TYPES, PROFILE3D_ROUGH_TOOL_TYPES, profile3dFormDefaults, profile3dOpFields, profile3dSettingsOf, DEFAULT_SKIP_FLAT_TOL_MM, type Profile3dSettings } from './opDefaults'
+import { PROFILE3D_FINISH_TOOL_TYPES, PROFILE3D_ROUGH_TOOL_TYPES, profile3dFormDefaults, profile3dOpFields, profile3dSettingsOf, DEFAULT_SKIP_FLAT_TOL_MM, type Profile3dSettings, newOpForm } from './opDefaults'
 
 type Profile3dFormState = Profile3dSettings
 
@@ -85,7 +86,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
 
   const [form, setForm] = useState<Profile3dFormState>(() => {
     const base: Profile3dFormState = editOp ? profile3dSettingsOf(editOp)
-      : mergeWithDefaults(load('profile3d'), profile3dFormDefaults(defaultTool, thicknessMM, modelPaths[0]?.id ?? ''), tools)
+      : newOpForm(load('profile3d'), profile3dFormDefaults(defaultTool, thicknessMM, modelPaths[0]?.id ?? ''), tools)
     // A saved default's boundary path is an id from the session it was saved in. Kept, it
     // showed "Model box" in the select (no option matched) while the form still said
     // 'path', and Generate was disabled with nothing visible to say why.
@@ -94,8 +95,6 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
       // A NEW operation cuts the selected model, as every other form cuts the selection.
       ...(editOp ? {} : { pathId: pickModelPathId(modelPaths, usePathsStore.getState().selectedIds, base.pathId) }),
       ...(staleBoundary ? { boundary: 'model' as const, boundaryPathId: '' } : {}),
-      // A new operation starts on auto: a step-down pinned on the last job is not one for this.
-      stepDownManual: editOp ? base.stepDownManual : false,
       toolId: pickToolId(base.toolId, finishTools),
       // '' is "no roughing pass" — an explicit choice, not a stale id.
       roughingToolId: base.roughingToolId === '' ? '' : pickToolId(base.roughingToolId, roughTools) }
@@ -454,15 +453,8 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
       </ToolSection>
 
 
-      <FormError msg={errorMsg} />
-      <OpSummary />
-      <GenerateBtn
-        disabled={!canGenerate}
-        generating={generating}
-        onClick={handleGenerate}
-        label={editOp ? 'Regenerate Toolpath' : session.liveOpId(form.pathId) ? 'Update Toolpath' : 'Generate Toolpath'}
-        reason={reasonFor(generateArgs())}
-      />
+      <OpFormFooter errorMsg={errorMsg} disabled={!canGenerate} generating={generating}
+        onGenerate={handleGenerate} editing={!!editOp} updating={!!session.liveOpId(form.pathId)} reason={reasonFor(generateArgs())} />
     </FormShell>
   )
 }

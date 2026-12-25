@@ -15,16 +15,14 @@ import { selectAllOnSheet } from '../canvas/useSheets'
 import { splitCompoundPath } from '../canvas/nodeUtils'
 import { pastePathsFromText } from '../io/pathClipboard'
 import { pathVisual } from '../panels/pathVisual'
-import { IS_MAC, shortcutLabel } from '../shortcuts'
+import { modKey, shortcutLabel } from '../shortcuts'
 import { holdMenuItems } from './selectionHold'
 import { RAIL_ICONS } from '../icons/registry'
-
-const mod = (k: string) => (IS_MAC ? `⌘${k}` : `Ctrl+${k}`)
 
 /** Cut and Copy go through the document's own clipboard events, so they take exactly what
  *  Ctrl+C and Ctrl+X take (io/pathClipboard). */
 function clip(kind: 'copy' | 'cut') {
-  if (!document.execCommand(kind)) useUIStore.getState().showStatus(`Use ${mod(kind === 'copy' ? 'C' : 'X')} to ${kind}.`)
+  if (!document.execCommand(kind)) useUIStore.getState().showStatus(`Use ${modKey(kind === 'copy' ? 'C' : 'X')} to ${kind}.`)
 }
 
 /** Paste needs the clipboard read, which the browser may ask leave for — or refuse. */
@@ -33,7 +31,7 @@ async function paste() {
     const n = pastePathsFromText(await navigator.clipboard.readText())
     useUIStore.getState().showStatus(n > 0 ? `${n} path${n > 1 ? 's' : ''} pasted.` : 'Nothing to paste: copy parts first.')
   } catch {
-    useUIStore.getState().showStatus(`The browser keeps the clipboard closed here: use ${mod('V')}.`)
+    useUIStore.getState().showStatus(`The browser keeps the clipboard closed here: use ${modKey('V')}.`)
   }
 }
 
@@ -74,9 +72,9 @@ export function selectionItems(extra: MenuItem[] = []): MenuItem[] {
     // names itself (and its key) on hover.
     { kind: 'separator' },
     { kind: 'icons', items: [
-      { label: 'Cut', icon: <Scissors size={16} />, shortcut: mod('X'), onSelect: () => clip('cut') },
-      { label: 'Copy', icon: <Copy size={16} />, shortcut: mod('C'), onSelect: () => clip('copy') },
-      { label: 'Paste', icon: <ClipboardPaste size={16} />, shortcut: mod('V'), onSelect: () => void paste() },
+      { label: 'Cut', icon: <Scissors size={16} />, shortcut: modKey('X'), onSelect: () => clip('cut') },
+      { label: 'Copy', icon: <Copy size={16} />, shortcut: modKey('C'), onSelect: () => clip('copy') },
+      { label: 'Paste', icon: <ClipboardPaste size={16} />, shortcut: modKey('V'), onSelect: () => void paste() },
       // Copies follow the mouse: click to place each, Esc to finish.
       { label: 'Duplicate', icon: <CopyPlus size={16} />, shortcut: shortcutLabel('duplicate'), onSelect: () => ui.toggleStamp(ps.selectedIds) },
     ] },
@@ -102,7 +100,7 @@ export function canvasItems(): MenuItem[] {
   const ui = useUIStore.getState()
   const ps = usePathsStore.getState()
   return [
-    { label: 'Paste', icon: <ClipboardPaste size={14} />, shortcut: mod('V'), onSelect: () => void paste() },
+    { label: 'Paste', icon: <ClipboardPaste size={14} />, shortcut: modKey('V'), onSelect: () => void paste() },
     { label: 'Select all on sheet', icon: <SquareDashedMousePointer size={14} />, shortcut: shortcutLabel('select-all'), disabled: ps.paths.length === 0, onSelect: selectAllOnSheet },
     { kind: 'separator' },
     { label: 'Pen', icon: <PenTool size={14} />, shortcut: shortcutLabel('pen'), onSelect: () => ui.pickTool('pen') },

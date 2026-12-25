@@ -66,13 +66,16 @@ export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test
 
 const ARROWS: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }
 
+/** A key held with the platform's command key: "⌘V", "Ctrl+V". */
+export const modKey = (k: string, shift = false): string => (IS_MAC ? `${shift ? '⇧' : ''}⌘${k}` : `Ctrl+${shift ? 'Shift+' : ''}${k}`)
+
 /** How a shortcut is written: "V", "⌘G", "Ctrl+Shift+G", "Space". */
 export function shortcutLabel(id: string): string {
   const s = byId.get(id)
   if (!s) return ''
   const k = s.keys[0] === ' ' ? 'Space' : s.keys[0].length === 1 ? s.keys[0].toUpperCase() : ARROWS[s.keys[0]] ?? s.keys[0]
   if (!s.mod) return (s.shift ? 'Shift+' : '') + k
-  return IS_MAC ? `${s.shift ? '⇧' : ''}⌘${k}` : `Ctrl+${s.shift ? 'Shift+' : ''}${k}`
+  return modKey(k, s.shift)
 }
 
 /** A tooltip with its shortcut: "Pen (P)". */

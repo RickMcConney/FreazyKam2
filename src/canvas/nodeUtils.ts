@@ -371,6 +371,26 @@ export function connectEndpointToInterior(
   }
 }
 
+// Turn two paths to be joined so that A ends at its picked node and B begins at its own.
+// A's node must be an end; an open B's must be too. A closed B may be opened at any node: that
+// node comes first and a copy of it is added at the end, which keeps every segment — the closing
+// one becomes the last of the joined path, so the user can trim whichever seam segment they
+// don't want rather than having one silently deleted here. Null when the picks allow no join.
+function orientForJoin(
+  nodesA: PathNode[], srcIdx: number,
+  nodesB: PathNode[], tgtIdx: number, closedB: boolean,
+): { A: PathNode[]; B: PathNode[] } | null {
+  if (nodesA.length < 2 || nodesB.length < 2) return null
+  if (srcIdx !== 0 && srcIdx !== nodesA.length - 1) return null
+  if (!closedB && tgtIdx !== 0 && tgtIdx !== nodesB.length - 1) return null
+
+  const A = srcIdx === 0 ? reverseNodes(nodesA) : nodesA
+  if (!closedB) return { A, B: tgtIdx === nodesB.length - 1 ? reverseNodes(nodesB) : nodesB }
+  const reordered = [...nodesB.slice(tgtIdx), ...nodesB.slice(0, tgtIdx)]
+  const tail: PathNode = { x: reordered[0].x, y: reordered[0].y, handleIn: reordered[0].handleIn, handleOut: undefined }
+  return { A, B: [...reordered, tail] }
+}
+
 // Join paths by concatenation — both junction nodes keep their original positions.
 // Use this for connect-click mode where nodes are at different positions.
 // (joinPaths merges the two junction nodes into one; use that for drag-weld instead.)
@@ -378,23 +398,9 @@ export function joinPathsConnect(
   nodesA: PathNode[], srcIdx: number,
   nodesB: PathNode[], tgtIdx: number, closedB: boolean,
 ): PathNode[] | null {
-  if (nodesA.length < 2 || nodesB.length < 2) return null
-  if (srcIdx !== 0 && srcIdx !== nodesA.length - 1) return null
-  if (!closedB && tgtIdx !== 0 && tgtIdx !== nodesB.length - 1) return null
-
-  const A = srcIdx === 0 ? reverseNodes(nodesA) : nodesA
-
-  let B: PathNode[]
-  if (closedB) {
-    const reordered = [...nodesB.slice(tgtIdx), ...nodesB.slice(0, tgtIdx)]
-    const tail: PathNode = { x: reordered[0].x, y: reordered[0].y, handleIn: reordered[0].handleIn, handleOut: undefined }
-    B = [...reordered, tail]
-  } else {
-    B = tgtIdx === nodesB.length - 1 ? reverseNodes(nodesB) : nodesB
-  }
-
+  const o = orientForJoin(nodesA, srcIdx, nodesB, tgtIdx, closedB)
   // Simple concatenation — no merging, A's endpoint and B's target both stay at their positions
-  return [...A, ...B]
+  return o && [...o.A, ...o.B]
 }
 
 // Join an open path A (at endpoint srcIdx) to path B (at any node tgtIdx).
@@ -405,25 +411,9 @@ export function joinPaths(
   nodesB: PathNode[], tgtIdx: number, closedB: boolean,
 ): PathNode[] | null {
   if (closedA) return null
-  if (nodesA.length < 2 || nodesB.length < 2) return null
-  if (srcIdx !== 0 && srcIdx !== nodesA.length - 1) return null
-  if (!closedB && tgtIdx !== 0 && tgtIdx !== nodesB.length - 1) return null
-
-  // Normalize A: src should be the last node
-  const A = srcIdx === 0 ? reverseNodes(nodesA) : nodesA
-
-  let B: PathNode[]
-  if (closedB) {
-    // Reorder B so the target node is first, then append a copy of it at the end.
-    // This preserves every segment of the closed path — the closing segment (last→first)
-    // becomes the last segment of the combined open path. The user can then trim whichever
-    // seam segment they don't want rather than having one silently deleted here.
-    const reordered = [...nodesB.slice(tgtIdx), ...nodesB.slice(0, tgtIdx)]
-    const tail: PathNode = { x: reordered[0].x, y: reordered[0].y, handleIn: reordered[0].handleIn, handleOut: undefined }
-    B = [...reordered, tail]
-  } else {
-    B = tgtIdx === nodesB.length - 1 ? reverseNodes(nodesB) : nodesB
-  }
+  const o = orientForJoin(nodesA, srcIdx, nodesB, tgtIdx, closedB)
+  if (!o) return null
+  const { A, B } = o
 
   const aLast = A[A.length - 1]
   const bFirst = B[0]

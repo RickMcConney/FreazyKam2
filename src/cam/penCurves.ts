@@ -105,38 +105,36 @@ function autoCurveHandles(
   return { cp1s, cp2s }
 }
 
-// Draws the arc from p0 to p1 on the circle through (p0, p1, p2), in the
-// rotational direction established by the p0→p2 arc that contains p1.
-// The lookahead p2 shapes the curvature but is not reached — only p0→p1 is drawn.
-// Mirrors catmull-rom's lookahead pattern: the last committed segment live-reshapes
-// as the cursor moves, and placing a point commits exactly what was previewed.
-function arcSegmentForwardLookahead(p0: Pt, p1: Pt, p2: Pt): string {
+/** The circle through three points taken in order: its centre, each point's angle on it, and which way
+ *  round p0 → p1 → p2 goes. Null when they lie on a line. */
+function circleThrough(p0: Pt, p1: Pt, p2: Pt): { ox: number; oy: number; angles: [number, number, number]; sign: 1 | -1 } | null {
   const { x: ax, y: ay } = p0
   const { x: bx, y: by } = p1
   const { x: cx, y: cy } = p2
 
   const D = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
-  if (Math.abs(D) < 1e-8) return ` L ${bx} ${by}`
+  if (Math.abs(D) < 1e-8) return null
 
   const a2 = ax*ax+ay*ay, b2 = bx*bx+by*by, c2 = cx*cx+cy*cy
   const ox = (a2*(by-cy) + b2*(cy-ay) + c2*(ay-by)) / D
   const oy = (a2*(cx-bx) + b2*(ax-cx) + c2*(bx-ax)) / D
-  const R = Math.hypot(ax - ox, ay - oy)
 
-  const alpha = Math.atan2(ay - oy, ax - ox)  // angle of p0 (arc start)
-  const beta  = Math.atan2(by - oy, bx - ox)  // angle of p1 (arc end)
-  const gamma = Math.atan2(cy - oy, cx - ox)  // angle of p2 (lookahead)
+  const first = Math.atan2(ay - oy, ax - ox)
+  const via   = Math.atan2(by - oy, bx - ox)
+  const last  = Math.atan2(cy - oy, cx - ox)
 
-  // Determine CW/CCW from the full p0→p2 arc direction (which contains p1)
-  const dAngleCCWFull = (gamma - alpha + 2 * Math.PI) % (2 * Math.PI)
-  const betaNorm      = (beta  - alpha + 2 * Math.PI) % (2 * Math.PI)
-  const fullDAngle = betaNorm <= dAngleCCWFull ? dAngleCCWFull : dAngleCCWFull - 2 * Math.PI
-  const sign = fullDAngle >= 0 ? 1 : -1
+  // CW or CCW, from the full p0→p2 arc (which contains p1)
+  const ccw     = (last - first + 2 * Math.PI) % (2 * Math.PI)
+  const viaNorm = (via  - first + 2 * Math.PI) % (2 * Math.PI)
+  const full = viaNorm <= ccw ? ccw : ccw - 2 * Math.PI
+  return { ox, oy, angles: [first, via, last], sign: full >= 0 ? 1 : -1 }
+}
 
-  // Sub-arc from alpha (p0) to beta (p1) in the established direction
+/** The arc from angle `from` to `to` going round by `sign`, as cubics of at most a quarter turn. */
+function arcToBeziers(ox: number, oy: number, R: number, from: number, to: number, sign: 1 | -1): string {
   const dAngle = sign > 0
-    ? (beta - alpha + 2 * Math.PI) % (2 * Math.PI)
-    : -(((alpha - beta) + 2 * Math.PI) % (2 * Math.PI))
+    ? (to - from + 2 * Math.PI) % (2 * Math.PI)
+    : -(((from - to) + 2 * Math.PI) % (2 * Math.PI))
 
   if (Math.abs(dAngle) < 1e-8) return ''
 
@@ -146,8 +144,8 @@ function arcSegmentForwardLookahead(p0: Pt, p1: Pt, p2: Pt): string {
 
   let d = ''
   for (let i = 0; i < nSegs; i++) {
-    const a0 = alpha + i * step
-    const a1 = alpha + (i + 1) * step
+    const a0 = from + i * step
+    const a1 = from + (i + 1) * step
     const x0 = ox + R * Math.cos(a0), y0 = oy + R * Math.sin(a0)
     const x1 = ox + R * Math.cos(a1), y1 = oy + R * Math.sin(a1)
     d += ` C ${x0 + k*R*(-sign*Math.sin(a0))} ${y0 + k*R*(sign*Math.cos(a0))} ${x1 - k*R*(-sign*Math.sin(a1))} ${y1 - k*R*(sign*Math.cos(a1))} ${x1} ${y1}`
@@ -155,50 +153,24 @@ function arcSegmentForwardLookahead(p0: Pt, p1: Pt, p2: Pt): string {
   return d
 }
 
-// Draws the arc from p1 to p2 on the circle through (p0, p1, p2), continuing
-// in the p0→p1→p2 direction. Used for the live preview segment: the committed
-// path already drew p0→p1 live, so the dashed preview only needs p1→p2.
+// Draws the arc from p0 to p1 on the circle through (p0, p1, p2), in the
+// rotational direction established by the p0→p2 arc that contains p1.
+// The lookahead p2 shapes the curvature but is not reached — only p0→p1 is drawn.
+// Mirrors catmull-rom's lookahead pattern: the last committed segment live-reshapes
+// as the cursor moves, and placing a point commits exactly what was previewed.
+function arcSegmentForwardLookahead(p0: Pt, p1: Pt, p2: Pt): string {
+  const c = circleThrough(p0, p1, p2)
+  if (!c) return ` L ${p1.x} ${p1.y}`
+  return arcToBeziers(c.ox, c.oy, Math.hypot(p0.x - c.ox, p0.y - c.oy), c.angles[0], c.angles[1], c.sign)
+}
+
+// Draws the arc from p1 to p2 on the same circle, continuing in the p0→p1→p2 direction.
+// Used for the live preview segment: the committed path already drew p0→p1 live, so the
+// dashed preview only needs p1→p2.
 function arcSegmentContinuation(p0: Pt, p1: Pt, p2: Pt): string {
-  const { x: ax, y: ay } = p0
-  const { x: bx, y: by } = p1
-  const { x: cx, y: cy } = p2
-
-  const D = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
-  if (Math.abs(D) < 1e-8) return ` L ${cx} ${cy}`
-
-  const a2 = ax*ax+ay*ay, b2 = bx*bx+by*by, c2 = cx*cx+cy*cy
-  const ox = (a2*(by-cy) + b2*(cy-ay) + c2*(ay-by)) / D
-  const oy = (a2*(cx-bx) + b2*(ax-cx) + c2*(bx-ax)) / D
-  const R = Math.hypot(bx - ox, by - oy)
-
-  const alpha = Math.atan2(ay - oy, ax - ox)
-  const gamma = Math.atan2(by - oy, bx - ox)
-  const beta  = Math.atan2(cy - oy, cx - ox)
-
-  const dAngleCCW = (beta - alpha + 2 * Math.PI) % (2 * Math.PI)
-  const gammaNorm = (gamma - alpha + 2 * Math.PI) % (2 * Math.PI)
-  const fullDAngle = gammaNorm <= dAngleCCW ? dAngleCCW : dAngleCCW - 2 * Math.PI
-  const sign = fullDAngle >= 0 ? 1 : -1
-
-  const dAngle = sign > 0
-    ? (beta - gamma + 2 * Math.PI) % (2 * Math.PI)
-    : -(((gamma - beta) + 2 * Math.PI) % (2 * Math.PI))
-
-  if (Math.abs(dAngle) < 1e-8) return ''
-
-  const nSegs = Math.max(1, Math.ceil(Math.abs(dAngle) / (Math.PI / 2)))
-  const step = dAngle / nSegs
-  const k = (4 / 3) * Math.tan(Math.abs(step) / 4)
-
-  let d = ''
-  for (let i = 0; i < nSegs; i++) {
-    const a0 = gamma + i * step
-    const a1 = gamma + (i + 1) * step
-    const x0 = ox + R * Math.cos(a0), y0 = oy + R * Math.sin(a0)
-    const x1 = ox + R * Math.cos(a1), y1 = oy + R * Math.sin(a1)
-    d += ` C ${x0 + k*R*(-sign*Math.sin(a0))} ${y0 + k*R*(sign*Math.cos(a0))} ${x1 - k*R*(-sign*Math.sin(a1))} ${y1 - k*R*(sign*Math.cos(a1))} ${x1} ${y1}`
-  }
-  return d
+  const c = circleThrough(p0, p1, p2)
+  if (!c) return ` L ${p2.x} ${p2.y}`
+  return arcToBeziers(c.ox, c.oy, Math.hypot(p1.x - c.ox, p1.y - c.oy), c.angles[1], c.angles[2], c.sign)
 }
 
 // Arc-fit forward-lookahead scheme (mirrors catmull-rom):

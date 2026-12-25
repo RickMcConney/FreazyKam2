@@ -1,15 +1,15 @@
 // ─── Pocket form ──────────────────────────────────────────────────────────────
-import { generateReason, type FormGenerateArgs } from './batchGenerate'
+import { useOpForm, useGroupBatch, OpFormFooter } from './opForm'
+import { type FormGenerateArgs } from './batchGenerate'
 import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
 import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
-import { FormShell, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, DepthField, StepDownField, ToolSection, inSteps, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, useForceKeyHeld, generateLabel, NoPathBanner, CheckRow, BatchPathList, StepoverField, OpSummary } from './shared'
+import { FormShell, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, DepthField, StepDownField, ToolSection, inSteps, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, useForceKeyHeld, NoPathBanner, CheckRow, BatchPathList, StepoverField } from './shared'
 import { type StartFrom, pocketCutMarginMM } from '../../cam/startHeight'
 import { useMemo, useState } from 'react'
 import { useToolStore, type CuttingDirection, type PassDirection, type Tool } from '../../store/toolStore'
-import { useToolpathStore, batchOf, pocketPartner, type PocketOperation } from '../../store/toolpathStore'
-import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
+import { useToolpathStore, pocketPartner, type PocketOperation } from '../../store/toolpathStore'
+import { useFormDefaultsStore } from '../../store/formDefaultsStore'
 import { useUIStore } from '../../store/uiStore'
-import { usePathsStore } from '../../store/pathsStore'
 import { useSelectedPathsInOrder } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { generateOperation } from '../../cam/opJob'
@@ -20,20 +20,15 @@ import type { PocketNote, PocketStrategy } from '../../cam/pocket'
 const STRATEGY_LABELS: Partial<Record<PocketStrategy, string>> = { hybrid: 'auto' }
 import { ToolPicker } from './ToolPicker'
 import { seedStepDownMM } from '../../cam/feeds'
-import { DEFAULT_FINISH_PASS_MM, DEFAULT_FLOOR_STOCK_MM, DEFAULT_POCKET_FINISH_STEPOVER, POCKET_TOOL_TYPES, pocketFormDefaults } from './opDefaults'
+import { DEFAULT_FINISH_PASS_MM, DEFAULT_FLOOR_STOCK_MM, DEFAULT_POCKET_FINISH_STEPOVER, POCKET_TOOL_TYPES, pocketFormDefaults, newOpForm } from './opDefaults'
 import { currentPocketStrategy, pocketEngagementFraction } from '../../cam/pocket/strategyIds'
 import { groupPathsByContainment, skipOpenPaths, skippedOpenMsg } from './containment'
-import { reviseGroupBatch } from './reviseBatch'
-import { clearingFirst } from '../operationsOrder'
 import { useRegionPicking } from './useRegionPicking'
 
 /** The select values for "no finishing tool" and "the clearing tool again" (the second is kept
  *  by mergeWithDefaults). */
 const NO_FINISH = ''
 const FINISH_SELF = 'self'
-/** A finishing half's session key, beside its boundary's own. */
-const finishKey = (boundaryId: string) => `${boundaryId}#finish`
-const boundaryOfKey = (key: string) => key.replace(/#finish$/, '')
 
 /** The two boxes, one open at a time (ToolSection `oneOf`). */
 const TOOL_BOXES = ['pocket-tool', 'pocket-finishing'] as const
@@ -85,7 +80,6 @@ interface PocketFormState {
 export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void; editOp?: PocketOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
   const tools = useToolStore((s) => s.tools)
-  const paths = usePathsStore((s) => s.paths)
   // PICK ORDER, not z-order: operations are cut in the order they were created
   // (see cam/startOptimizer), so the order the paths were clicked in IS the order the
   // machine will run them. Selecting three circles 1, 2, 3 cuts them 1, 2, 3.
@@ -105,7 +99,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
   // picks the default and vets a saved one.
   const cutters = toolsOfType(tools, POCKET_TOOL_TYPES)
   const defaultTool = cutters[0]
-  const [form, setForm] = useState<PocketFormState>(() => {
+  const { form, setForm, up, setTool, selectedTool } = useOpForm<PocketFormState>(() => {
     const base = editOp ? {
     toolId: editOp.toolId, strategy: (currentPocketStrategy(editOp.strategy ?? 'raster') as PocketStrategy),
     depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
@@ -133,85 +127,44 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     // checkbox reopens saying what this pocket actually did. Un-inverted for anything
     // saved before the field existed, which is what those pockets were.
     invert: editOp.invert ?? false,
-  } : { ...mergeWithDefaults(load('pocket'), pocketFormDefaults(defaultTool, thicknessMM), tools), startFrom: { mode: 'auto' } as StartFrom, invert: false, stepDownManual: false, finishStepDownManual: false }
+  } : { ...newOpForm(load('pocket'), pocketFormDefaults(defaultTool, thicknessMM), tools), invert: false }
     // Remembered defaults never pass through a project migration, so a retired strategy id
     // can still come back from them.
     return { ...base, strategy: currentPocketStrategy(base.strategy) as PocketStrategy, toolId: pickToolId(base.toolId, cutters),
       finishToolId: base.finishToolId === FINISH_SELF || cutters.some((t) => t.id === base.finishToolId) ? base.finishToolId : NO_FINISH }
-  })
-  const { generating, errorMsg, generate } = useBatchGenerate('pocket', 'pocket')
+    // The finishing half's step-down too, when it is cut with the same tool.
+  }, (t, f) => ({ stepDownMM: seedStepDownMM(t), stepDownManual: false,
+    ...(f.finishToolId === FINISH_SELF ? { finishStepDownMM: seedStepDownMM(t), finishStepDownManual: false } : {}) }))
   const forceKeyHeld = useForceKeyHeld()
   // A Generate that SUCCEEDED but not as asked — today, a strategy that declined the shape.
   // Separate from errorMsg: nothing failed, so nothing is discarded and the operation keeps
   // its toolpath; the user just needs to know a different strategy cut it.
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null)
-  const session = useSessionOps()
 
-  // Editing covers every operation created by the same Generate click, not just the one
-  // that was clicked: applying one pocket to five selected paths is one decision, so
-  // changing its depth afterwards should be one edit rather than five identical ones.
-  const editBatch = editOp ? (batchOf(editOp, operations) as PocketOperation[]).filter((op) => !op.finishHalf) : []
-  const editGroups = editBatch.flatMap((op) => {
-    const boundary = paths.find((p) => p.id === op.pathId)
-    return boundary
-      ? [{ op, boundary, islands: paths.filter((p) => op.islandIds.includes(p.id)) }]
-      : []
+  // Flipping Invert Pocket while editing changes nothing about the SELECTION but everything about
+  // how it reads, so it forces the regroup that an unchanged selection otherwise skips. Without
+  // this the checkbox moved and the pocket did not.
+  const batch = useGroupBatch<PocketOperation, PocketFormState>('pocket', editOp, selPaths, {
+    regroup: (sel) => groupPathsByContainment(sel, { invert: form.invert }),
+    force: !!editOp && form.invert !== (editOp.invert ?? false),
+    isHalf: (op) => !!op.finishHalf, partnerOf: pocketPartner, half: 'finish',
   })
-  // While a batch is open for editing the canvas selection is the set of paths it clears —
-  // shift-click one in, shift-click one out, Regenerate to apply. Which of them is the
-  // boundary and which are islands is not the user's to say: the selection is re-read by
-  // the SAME containment rule the first Generate used, so a path shift-clicked inside an
-  // existing pocket becomes an island of it. See reviseGroupBatch.
-  // Flipping Invert Pocket while editing changes nothing about the SELECTION but
-  // everything about how it reads, so it has to force the regroup that an unchanged
-  // selection otherwise skips. Without this the checkbox moved and the pocket did not.
-  const invertChanged = !!editOp && form.invert !== (editOp.invert ?? false)
-  const rev = reviseGroupBatch(
-    editGroups, editOp ? selPaths : [],
-    (sel) => groupPathsByContainment(sel, { invert: form.invert }),
-    { force: invertChanged },
-  )
-  const editRevised = [
-    ...rev.keep.map((k) => ({ op: k.member.op as PocketOperation | undefined, boundary: k.group.boundary, islands: k.group.islands })),
-    ...rev.add.map((g) => ({ op: undefined as PocketOperation | undefined, boundary: g.boundary, islands: g.islands })),
-  ]
-  const groups = editOp
-    ? editRevised
-    : groupPathsByContainment(selPaths, { invert: form.invert })
-        .map((g) => ({ ...g, op: undefined }))
+  const { groups, selfOpId, companion } = batch
   // Only worth asking about when the selection actually nests. Once inverted the checkbox
   // has to stay up regardless — that grouping can legitimately have no islands at all
   // (four nested rectangles give a bare middle one), and hiding the row would strand the
   // user with no way to uncheck it.
   const nested = form.invert || groups.some((g) => g.islands.length > 0)
-  const selectedTool = tools.find((t) => t.id === form.toolId)
   const finishTool = form.finishToolId === FINISH_SELF ? selectedTool : tools.find((t) => t.id === form.finishToolId)
   // One resolve per form render, shared by the Start row and every group generated below.
   // Multi-group selections all share the first group's footprint here; each group re-resolves
   // for real at generation time.
-  // The ops this form already made are about to be REPLACED by the next Generate, so
-  // they must not count as cuts preceding themselves — otherwise a lone 5 mm pocket
-  // reads its own floor and the Start row shows Z −5 instead of stock top.
-  const selfOpId = editOp?.id ?? session.firstLiveOpId()
   // How far the cut reaches past the path (a bone, a negative allowance): the same definition
   // generation uses, so the height shown is the one cut from.
   const footprintD = groups[0]?.boundary.d ?? ''
   const cutMarginMM = useMemo(() => pocketCutMarginMM(form, finishTool ?? selectedTool, footprintD),
     [form, finishTool, selectedTool, footprintD])
   const startZ = useStartZ(form.startFrom, footprintD, cutMarginMM, selfOpId)
-  // Ops this session made from paths that are STILL selected. Scoped to the selection on
-  // purpose: re-reading the same paths a different way (Invert Pocket) should replace what
-  // it made, but selecting different paths and generating again is a new operation, not a
-  // revision of the last one, so ops for deselected paths are left alone.
-  const selectedIds = new Set(selPaths.map((p) => p.id))
-  const sessionOps = editOp ? [] : session.liveEntries().filter((e) => selectedIds.has(boundaryOfKey(e.key)))
-  // Boundaries this session already covers but that the current grouping no longer has —
-  // inverting turns every boundary into an island and vice versa. Replaced on
-  // the next Generate rather than left behind as a second set of pockets.
-  const staleOps = sessionOps.filter((e) => !groups.some((g) => g.boundary.id === boundaryOfKey(e.key)))
-  // "Update" as soon as this session owns anything in the selection, not only when every
-  // current boundary has an op: after a toggle, none of them do yet.
-  const updating = !editOp && groups.length > 0 && sessionOps.length > 0
   // Only the adaptive engines call this number an engagement — there it is the arc of the
   // cutter kept in the material, held constant by construction, and asking for more than
   // 60% of it is asking the marcher for something it will not hold. Auto (hybrid) spends
@@ -219,14 +172,6 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
   // takes the same name and the same 10–90% range as those two.
   const adaptiveStrategy = form.strategy === 'adaptive'
   const autoPassAngle = form.strategy === 'hybrid' && form.autoAngle
-
-  function handleToolChange(toolId: string) {
-    const t = tools.find((x) => x.id === toolId)
-    // The finishing half's too when it is cut with the same tool: a step-down chosen for one
-    // cutter is not one for another.
-    if (t) setForm((f) => ({ ...f, toolId, stepDownMM: seedStepDownMM(t), stepDownManual: false,
-      ...(f.finishToolId === FINISH_SELF ? { finishStepDownMM: seedStepDownMM(t), finishStepDownManual: false } : {}) }))
-  }
 
   function handleStrategyChange(strategy: PocketStrategy) {
     const adaptive = strategy === 'adaptive'
@@ -239,18 +184,12 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     }))
   }
 
-  function up<K extends keyof PocketFormState>(k: K, v: PocketFormState[K]) {
-    setForm((f) => ({ ...f, [k]: v }))
-  }
-
   // What Generate would write — also asked on every render, for whether it would change anything.
   function generateArgs(): FormGenerateArgs | null {
     if (groups.length === 0 || !selectedTool) return null
     const tool = selectedTool
     const { toolId, strategy, depthMM, depthPercent, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, fillDirection, rampIn, allowanceMM, invert, startFrom } = form
     const finisher = finishTool
-    const companion = (op: PocketOperation | undefined) => op ? pocketPartner(op, useToolpathStore.getState().operations) : undefined
-    const fieldsOf = (boundary: { id: string }, islands: { id: string }[]) => ({ pathId: boundary.id, islandIds: islands.map((p) => p.id) })
     return {
       settings: { toolId, strategy, depthMM, depthPercent, stepDownMM, stepDownManual, stepoverPercent, passAngleDeg, autoAngle, direction, fillDirection, rampIn, allowanceMM, invert, startFrom,
         cornerRelief: form.cornerRelief, reliefShortPct: form.reliefShortPct,
@@ -262,33 +201,22 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
           stepDownMM: form.finishStepDownMM, stepDownManual: form.finishStepDownManual,
           stepoverPercent: form.finishStepoverPercent, springPass: form.springPass,
         } : undefined },
-      // islandIds rides on every write, not only a revision: a kept boundary whose island
-      // set changed keeps its operation, and this is the only thing about it that moves.
       // Every clearing half before every finishing half: one tool change for the batch. With
       // the same tool there is no change to save, so each pocket is finished before the next.
       items: (() => {
-        const clearItem = ({ boundary, islands, op }: typeof groups[number]) => ({
-          key: boundary.id, op, name: `Pocket: ${boundary.name} (${tool.name})`,
-          fields: { ...fieldsOf(boundary, islands), finishHalf: undefined },
+        const clearItem = (g: typeof groups[number]) => ({
+          key: g.boundary.id, op: g.op, name: `Pocket: ${g.boundary.name} (${tool.name})`,
+          fields: { ...batch.fieldsOf(g), finishHalf: undefined },
         })
-        const finishItem = ({ boundary, islands, op }: typeof groups[number], f: Tool) => ({
-          key: finishKey(boundary.id), op: companion(op), name: `Pocket Finish: ${boundary.name} (${f.name})`,
-          fields: { ...fieldsOf(boundary, islands), finishHalf: true as const, toolId: f.id },
+        const finishItem = (g: typeof groups[number], f: Tool) => ({
+          key: batch.halfKey(g.boundary.id), op: companion(g.op), name: `Pocket Finish: ${g.boundary.name} (${f.name})`,
+          fields: { ...batch.fieldsOf(g), finishHalf: true as const, toolId: f.id },
         })
         if (!finisher) return groups.map(clearItem)
         if (finisher.id === toolId) return groups.flatMap((g) => [clearItem(g), finishItem(g, finisher)])
         return [...groups.map(clearItem), ...groups.map((g) => finishItem(g, finisher))]
       })(),
-      // A boundary taken out of the batch takes its finishing half with it, and switching
-      // finishing off drops every one.
-      session, editOp, dropIds: [
-        ...rev.drop.flatMap((m) => [m.op.id, ...(companion(m.op as PocketOperation) ? [companion(m.op as PocketOperation)!.id] : [])]),
-        ...(finisher ? [] : editRevised.flatMap(({ op }) => companion(op)?.id ?? [])),
-      ],
-      // Boundaries this session made that the current grouping no longer has — switching
-      // Invert Pocket turns every boundary into an island and vice versa, so the whole set
-      // is replaced, as a revision of the Generate that made them.
-      replace: staleOps.map((e) => ({ opId: e.opId, key: e.key })),
+      session: batch.session, editOp, ...batch.outgoing(!!finisher),
     }
   }
 
@@ -321,14 +249,8 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     }
     const args = generateArgs()
     if (!args) return
-    const finisher = finishTool
     const store = useToolpathStore.getState
-    // New mode, finishing switched off after a Generate: this session's finishing halves go.
-    if (!editOp && !finisher) {
-      const stale = groups.flatMap(({ boundary }) => session.liveOpId(finishKey(boundary.id)) ?? [])
-      if (stale.length) { store().deleteOperations(stale); session.forget(groups.map(({ boundary }) => finishKey(boundary.id))) }
-    }
-    await generate({
+    await batch.generate({
       ...args,
       // Generated from the settings just written, like every other op — Shift-click is the
       // one input that is not a setting. A strategy that declined the shape and fell back
@@ -339,14 +261,10 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
         // The banner is about the strategy picked for clearing; the finishing half's own says less.
         for (const note of notes) { if (finishes) useUIStore.getState().showStatus(note.short, 'warn'); else noteFallback(note) }
       },
-    }, form)
-    if (finisher) {
-      const ordered = clearingFirst(store().operations)
-      if (ordered !== store().operations) store().reorderOperations(ordered)
-    }
+    }, form, !!finishTool)
   }
 
-  const finishOp = editOp && pocketPartner(editOp, operations)
+  const finishOp = editOp && companion(editOp)
   const units = useWorkpieceStore((s) => s.units)
   const fresh = pocketFormDefaults(selectedTool, 0) as PocketFormState
   const toDefault = defaultsFor<PocketFormState>(form, fresh, up)
@@ -394,7 +312,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
         toolDiaMM={(finishTool ?? selectedTool)?.diameterMM} onChange={(v) => up('cornerRelief', v)} onShortPct={(v) => up('reliefShortPct', v)} />
       {/* A box per tool, in cutting order — see VCarveForm. */}
       <ToolSection id="pocket-tool" oneOf={TOOL_BOXES} feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Clearing" pickerId="pocket-tool-pick"
-        picker={<ToolPicker id="pocket-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
+        picker={<ToolPicker id="pocket-tool-pick" tools={cutters} value={form.toolId} onChange={setTool} />}
         values={!selectedTool ? [] : [
           { label: 'Strategy', value: strategyName(form.strategy), short: strategyName(form.strategy), changed: form.strategy !== fresh.strategy && { to: strategyName(fresh.strategy), reset: () => handleStrategyChange(fresh.strategy) } },
           { label: adaptiveStrategy ? 'Engagement' : 'Stepover', value: `${form.stepoverPercent}%`, short: `${form.stepoverPercent}% ${adaptiveStrategy ? 'engagement' : 'stepover'}`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
@@ -529,19 +447,11 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
           )}
         </div>
       </ToolSection>
-      <FormNotice msg={skippedOpenMsg(skippedOpen, 'a pocket')} />
-      <FormNotice msg={noticeMsg} />
-      <FormError msg={errorMsg} />
-      <OpSummary />
-      <BatchPathList groups={groups} addedIds={rev.addedIds} removed={rev.removed} editing={!!editOp} />
-      <GenerateBtn
-        disabled={groups.length === 0 || !selectedTool || generating || form.depthMM <= 0}
-        generating={generating}
-        onClick={handleGenerate}
-        label={generateLabel(!!editOp, updating)}
-        reason={forceKeyHeld ? undefined : generateReason(generateArgs())}
-        title="Shift-click to force the selected strategy on shapes it would otherwise decline"
-      />
+      <OpFormFooter notices={[skippedOpenMsg(skippedOpen, 'a pocket'), noticeMsg]} errorMsg={batch.errorMsg}
+        list={<BatchPathList groups={groups} addedIds={batch.rev.addedIds} removed={batch.rev.removed} editing={!!editOp} />}
+        disabled={groups.length === 0 || !selectedTool || form.depthMM <= 0} generating={batch.generating}
+        onGenerate={handleGenerate} editing={!!editOp} updating={batch.updating} args={generateArgs} force={forceKeyHeld}
+        title="Shift-click to force the selected strategy on shapes it would otherwise decline" />
     </FormShell>
   )
 }

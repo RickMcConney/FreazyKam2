@@ -5,9 +5,7 @@ import type { Viewport } from '../viewport'
 import { usePathsStore } from '../../store/pathsStore'
 import { useUIStore } from '../../store/uiStore'
 import { useWorkpieceStore } from '../../store/workpieceStore'
-import { generateGearParts } from '../../shapes/gearGenerator'
-import { generateEscapementParts, escapementDims, anchorOffset } from '../../shapes/escapementGenerator'
-import { generatePendulumParts } from '../../shapes/pendulumGenerator'
+import { ARBOR_COLORS, MOTION_COLORS, buildClockParts } from '../clockParts'
 import {
   MOTION_LINK, clockArborClashes, clockAssemblyFromPaths, clockMotionFromPaths,
   clockPendulumFromPaths, clockPlate, clockRoot, clockWheelClashes,
@@ -32,14 +30,6 @@ import {
  * reads as a crash. The pendulum is dashed — it is the swing envelope, not a
  * plate feature, and at a metre long it would otherwise dominate the picture.
  */
-
-// One hue per arbor — the same set the running preview uses, so a wheel keeps
-// its colour between arranging and animating.
-const ARBOR_COLORS = ['#f472b6', '#fbbf24', '#a3e635', '#34d399', '#38bdf8']
-
-// The motion work's own hues, the same pair the running preview uses — the hour
-// wheel is concentric with the great wheel and would otherwise be lost in it.
-const MOTION_COLORS = { minute: '#fb923c', hour: '#c084fc' }
 
 /** Grab radius of a joint, in SCREEN px — so it stays grabbable at any zoom. */
 export const LINK_NODE_PX = 9
@@ -74,33 +64,7 @@ export function ClockLinkageLayer({ viewport, liveAngles, onNodeMouseDown, activ
   // every mouse move, and none of the outlines depend on them.
   const built = useMemo(() => {
     if (!assembly || assembly.length < 2) return null
-    // One generate per escapement spec: the wheel's parts and the anchor's come from the same
-    // call, which was made twice per rebuild (~20 ms each).
-    const escCache = new Map<object, ReturnType<typeof generateEscapementParts>>()
-    const escParts = (p: Parameters<typeof generateEscapementParts>[0]) => {
-      let r = escCache.get(p)
-      if (!r) { r = generateEscapementParts({ ...p, cx: 0, cy: 0 }); escCache.set(p, r) }
-      return r
-    }
-    const wheels = assembly.map((a) => a.params.type === 'gear'
-      ? generateGearParts({ ...a.params, cx: 0, cy: 0, emitPinion: false }).map((p) => p.d).join(' ')
-      : escParts(a.params)
-          .filter((p) => ['wheel', 'spokes', 'bore'].includes(p.key)).map((p) => p.d).join(' '))
-    const esc = assembly[assembly.length - 1].params
-    const anchor = esc.type === 'escapement'
-      ? {
-          d: escParts(esc)
-            .filter((p) => ['anchor', 'anchorbore'].includes(p.key)).map((p) => p.d).join(' '),
-          drawnAt: anchorOffset(esc),
-          gap: escapementDims(esc).centreDistance,
-        }
-      : null
-    const pend = pendulum ? generatePendulumParts({ ...pendulum, cx: 0, cy: 0 }).map((p) => p.d).join(' ') : null
-    const mot = motion ? {
-      minute: generateGearParts({ ...motion.minute, cx: 0, cy: 0, emitPinion: false }).map((p) => p.d).join(' '),
-      hour: generateGearParts({ ...motion.hour, cx: 0, cy: 0, emitPinion: false }).map((p) => p.d).join(' '),
-    } : null
-    return { wheels, anchor, pend, mot, root: clockRoot(stockW, stockH, esc) }
+    return { ...buildClockParts(assembly, pendulum, motion), root: clockRoot(stockW, stockH, assembly[assembly.length - 1].params) }
   }, [assembly, pendulum, motion, stockW, stockH])
 
   // Cheap, and it has to re-run on every frame of a drag.
@@ -110,7 +74,7 @@ export function ClockLinkageLayer({ viewport, liveAngles, onNodeMouseDown, activ
 
   if (!assembly || !built || !plate) return null
   const { scale } = viewport
-  const { wheels, anchor, pend, mot, root } = built
+  const { wheels, anchor, pend, motionWheels: mot, root } = built
   const px = (n: number) => n / scale          // screen px → mm at this zoom
 
   const body = (color: string) => ({

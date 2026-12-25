@@ -10,6 +10,7 @@ import type { CutSide } from '../../store/toolpathStore'
 import type { StartFrom } from '../../cam/startHeight'
 import type { PocketStrategy } from '../../cam/pocket'
 import { seedStepDownMM } from '../../cam/feeds'
+import { mergeWithDefaults } from '../../store/formDefaultsStore'
 import type { ImportedPath } from '../../store/pathsStore'
 import type { CircleInfo } from '../../canvas/selectionUtils'
 import type { BatchItem } from './batchGenerate'
@@ -18,6 +19,18 @@ import { isVCutter } from '../../cam/geom'
 import { DEFAULT_RELIEF_MM } from '../../cam/depthMapMesh'
 import { DEFAULT_V_FLOOR_STEP_MM, type FloorStrategy } from '../../cam/inlay'
 import type { FluteBreakpoint } from '../../cam/fluting'
+
+/**
+ * A NEW operation's form: what the user last used over the factory `defaults`, except what belonged to
+ * that job. A start height pinned for it could put this one below uncut stock, and a step-down typed
+ * for it is not one for this cut, so the start and every `…Manual` flag go back to auto.
+ */
+export function newOpForm<T extends Record<string, unknown>>(saved: Record<string, unknown> | null, defaults: T, tools: Tool[]): T {
+  const form: Record<string, unknown> = { ...mergeWithDefaults(saved, defaults, tools) }
+  for (const k of Object.keys(form)) if (k.endsWith('Manual')) form[k] = false
+  if ('startFrom' in defaults) form.startFrom = { mode: 'auto' }
+  return form as T
+}
 
 // Which tool types an operation can physically be cut with. A drill only plunges —
 // it has no usable side-cutting edge — so it can never follow a profile or a

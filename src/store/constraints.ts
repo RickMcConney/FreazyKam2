@@ -3,6 +3,7 @@ import {
   getMultiBBox, getMultiBBoxAt, extractCircles, placedAngleDeg, placementMat, rotatePointAbout,
 } from '../canvas/selectionUtils'
 import { outerGroupOf } from './pathGroups'
+import { unionFind } from '../util/unionFind'
 import { patternBodyKeys, patternCentreOf, weldingPatternIds } from './patternBodies'
 
 // ─── Constraints ──────────────────────────────────────────────────────────────
@@ -762,24 +763,9 @@ function axisOverConstrained(
   active: Constraint[],
   axis: 'x' | 'y',
 ): Constraint[] | null {
-  const parent = new Map<string, string>()
-  const find = (k: string): string => {
-    let at = k
-    while ((parent.get(at) ?? at) !== at) at = parent.get(at)!
-    parent.set(k, at)
-    return at
-  }
+  const { find, union } = unionFind()
   const mine = active.filter((c) => axesOf(c).includes(axis))
-  const closing: Constraint[] = []
-  for (const c of mine) {
-    const a = refBodyKey(paths, c.from) ?? GROUND
-    const b = refBodyKey(paths, c.to) ?? GROUND
-    if (!parent.has(a)) parent.set(a, a)
-    if (!parent.has(b)) parent.set(b, b)
-    const ra = find(a), rb = find(b)
-    if (ra === rb) { closing.push(c); continue }
-    parent.set(ra, rb)
-  }
+  const closing = mine.filter((c) => !union(refBodyKey(paths, c.from) ?? GROUND, refBodyKey(paths, c.to) ?? GROUND))
   if (closing.length === 0) return null
   // Report the WHOLE component, not just the edge that closed it: which of the
   // constraints in a loop is "the extra one" is not a question with an answer,
@@ -1698,19 +1684,7 @@ export function constraintChains(
   paths: ImportedPath[],
   constraints: Constraint[],
 ): { key: string; constraints: Constraint[]; bodies: string[] }[] {
-  const parent = new Map<string, string>()
-  const find = (k: string): string => {
-    let at = k
-    while ((parent.get(at) ?? at) !== at) at = parent.get(at)!
-    parent.set(k, at)
-    return at
-  }
-  const union = (a: string, b: string) => {
-    if (!parent.has(a)) parent.set(a, a)
-    if (!parent.has(b)) parent.set(b, b)
-    const ra = find(a), rb = find(b)
-    if (ra !== rb) parent.set(ra, rb)
-  }
+  const { add, find, union } = unionFind()
   const bodyOf = (c: Constraint) => [c.from, c.to].flatMap((r) => {
     const k = refBodyKey(paths, r)
     return k ? [k] : []
@@ -1722,7 +1696,7 @@ export function constraintChains(
     // grounded one — the stock is not a part, and two parts held off the same
     // edge are not one chain.
     for (let i = 1; i < keys.length; i++) union(keys[0], keys[i])
-    if (!parent.has(keys[0])) parent.set(keys[0], keys[0])
+    add(keys[0])
   }
   const byRoot = new Map<string, { constraints: Constraint[]; bodies: Set<string> }>()
   // `constraints` is in creation order, so the first one reaching a component is

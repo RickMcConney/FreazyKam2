@@ -1,4 +1,5 @@
 import type { MotionSegment } from '../store/toolpathStore'
+import { arcAngles } from '../cam/geom'
 
 /** One drawing command of a toolpath's cutting moves, in CNC mm: a pen move, a line, or an
  *  arc as canvas `arc()` takes it (canvas angles run +x towards +y, which in CNC Y-up is
@@ -15,6 +16,15 @@ export type RunCmd =
 /** The cutting moves of one TOOL, between tool changes; `toolId: null` is the op's own
  *  tool until the first change. */
 export interface CmdRun { toolId: string | null; cmds: RunCmd[] }
+
+/** An arc from (px, py) as a drawing command, by the reading of its angles every toolpath view shares
+ *  (`arcAngles`: back on its start is a full circle). One with no radius is a line. */
+function arcCmd(px: number, py: number, x: number, y: number, { cx, cy, cw }: NonNullable<MotionSegment['arc']>): RunCmd {
+  const r = Math.hypot(px - cx, py - cy)
+  if (r < 0.001) return { k: 'L', x, y }
+  const { a0, a1 } = arcAngles(px, py, x, y, cx, cy, cw)
+  return { k: 'A', cx, cy, r, a0, a1, anticlockwise: cw }
+}
 
 /**
  * A toolpath's CUTTING moves as drawing commands, split into one run per tool. A rapid is
@@ -49,17 +59,7 @@ export function toolpathRuns(segs: MotionSegment[]): CmdRun[] {
       if (!spots.has(key)) { spots.add(key); cmds.push({ k: 'D', x: g.x, y: g.y }) }
       continue
     }
-    if (g.arc) {
-      const { cx, cy, cw } = g.arc
-      const r = Math.hypot(px - cx, py - cy)
-      if (r < 0.001) cmds.push({ k: 'L', x: g.x, y: g.y })
-      else {
-        const a0 = Math.atan2(py - cy, px - cx)
-        const full = Math.abs(px - g.x) < 0.001 && Math.abs(py - g.y) < 0.001
-        const a1 = full ? a0 + (cw ? -2 * Math.PI : 2 * Math.PI) : Math.atan2(g.y - cy, g.x - cx)
-        cmds.push({ k: 'A', cx, cy, r, a0, a1, anticlockwise: cw })
-      }
-    } else cmds.push({ k: 'L', x: g.x, y: g.y })
+    cmds.push(g.arc ? arcCmd(px, py, g.x, g.y, g.arc) : { k: 'L', x: g.x, y: g.y })
     px = g.x; py = g.y
   }
   return runs
@@ -110,17 +110,7 @@ export function swathRuns(
       continue
     }
     if (g.arc) {
-      const { cx, cy, cw } = g.arc
-      const r = Math.hypot(px - cx, py - cy)
-      const list = into(w((pz + g.z) / 2))
-      list.push({ k: 'M', x: px, y: py })
-      if (r < 0.001) list.push({ k: 'L', x: g.x, y: g.y })
-      else {
-        const a0 = Math.atan2(py - cy, px - cx)
-        const full = Math.abs(px - g.x) < 0.001 && Math.abs(py - g.y) < 0.001
-        const a1 = full ? a0 + (cw ? -2 * Math.PI : 2 * Math.PI) : Math.atan2(g.y - cy, g.x - cx)
-        list.push({ k: 'A', cx, cy, r, a0, a1, anticlockwise: cw })
-      }
+      into(w((pz + g.z) / 2)).push({ k: 'M', x: px, y: py }, arcCmd(px, py, g.x, g.y, g.arc))
     } else {
       const len = Math.hypot(g.x - px, g.y - py)
       const n = w(pz) === w(g.z) ? 1 : Math.max(1, Math.ceil(len / maxPieceMM))

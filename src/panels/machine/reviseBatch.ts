@@ -100,6 +100,28 @@ export function reviseGroupBatch<M extends PathGroup>(
   }
 }
 
+/** A second half (a pocket's finishing, a V-carve's clearing) is remembered beside its boundary. */
+export type Half = 'finish' | 'clear'
+export const halfKeyOf = (boundaryId: string, half: Half) => `${boundaryId}#${half}`
+const boundaryOfKey = (key: string) => key.replace(/#(finish|clear)$/, '')
+
+/**
+ * What a NEW form has already made of the paths selected now (`mine`), and which of it the grouping no
+ * longer has a boundary for (`stale`): Invert Pocket turns every boundary into an island and back, and
+ * selecting an outline round a pocket already cut makes that one an island. Left alone they stayed
+ * behind as a second set, cutting the same ground.
+ *
+ * Only paths still selected count: reading the same paths another way replaces what was made of them,
+ * but selecting different ones and generating again is a new operation, not a revision of the last.
+ */
+export function staleGroupOps(
+  made: { key: string; opId: string }[], selection: readonly { id: string }[], groups: readonly PathGroup[],
+): { mine: { key: string; opId: string }[]; stale: { key: string; opId: string }[] } {
+  const selected = new Set(selection.map((p) => p.id)), boundaries = new Set(groups.map((g) => g.boundary.id))
+  const mine = made.filter((e) => selected.has(boundaryOfKey(e.key)))
+  return { mine, stale: mine.filter((e) => !boundaries.has(boundaryOfKey(e.key))) }
+}
+
 // ─── A sheet cut as one operation, and its parts cut one by one ────────────────
 /**
  * What a NEW Profile form has already cut of the paths selected now, when it is about to cut them

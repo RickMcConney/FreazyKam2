@@ -1,14 +1,14 @@
 // ─── Surface form ─────────────────────────────────────────────────────────────
+import { useOpForm, OpFormFooter } from './opForm'
 import type { SingleGenerate } from './batchGenerate'
-import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useSingleGenerate, StepoverField, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, noteCls, OpSummary } from './shared'
+import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, useSessionOps, toolsOfType, pickToolId, useSingleGenerate, StepoverField, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, noteCls } from './shared'
 import { ToolPicker } from './ToolPicker'
-import { useState } from 'react'
 import { useToolStore, type PassDirection } from '../../store/toolStore'
 import { type SurfaceOperation } from '../../store/toolpathStore'
-import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
+import { useFormDefaultsStore } from '../../store/formDefaultsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { seedStepDownMM } from '../../cam/feeds'
-import { SURFACE_TOOL_TYPES, surfaceFormDefaults } from './opDefaults'
+import { SURFACE_TOOL_TYPES, surfaceFormDefaults, newOpForm } from './opDefaults'
 
 interface SurfaceFormState {
   toolId: string
@@ -35,26 +35,16 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
   // A flat face across the whole slab — see SURFACE_TOOL_TYPES.
   const endMills = toolsOfType(tools, SURFACE_TOOL_TYPES)
   const defaultTool = endMills[0]
-  const [form, setForm] = useState<SurfaceFormState>(() => {
+  const { form, setForm, up, setTool, selectedTool } = useOpForm<SurfaceFormState>(() => {
     const base = editOp ? {
       toolId: editOp.toolId, depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
       stepoverPercent: editOp.stepoverPercent, passAngleDeg: editOp.passAngleDeg, direction: editOp.direction ?? 'mixed',
-    } : mergeWithDefaults(load('surface'), surfaceFormDefaults(defaultTool), tools)
-    return { ...base, stepDownManual: editOp ? base.stepDownManual : false, toolId: pickToolId(base.toolId, endMills) }
+    } : newOpForm(load('surface'), surfaceFormDefaults(defaultTool), tools)
+    return { ...base, toolId: pickToolId(base.toolId, endMills) }
   })
   const session = useSessionOps()
   const { generating, errorMsg, generate, reasonFor } = useSingleGenerate<SurfaceFormState>('surface', 'surface', session)
-  const selectedTool = tools.find((t) => t.id === form.toolId)
   const updating = !editOp && !!session.liveOpId('surface')
-
-  function handleToolChange(toolId: string) {
-    const t = tools.find((x) => x.id === toolId)
-    if (t) setForm((f) => ({ ...f, toolId, stepDownMM: seedStepDownMM(t), stepDownManual: false }))
-  }
-
-  function up<K extends keyof SurfaceFormState>(k: K, v: SurfaceFormState[K]) {
-    setForm((f) => ({ ...f, [k]: v }))
-  }
 
   function generateArgs(): SingleGenerate | null {
     if (!selectedTool) return null
@@ -85,7 +75,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
       </div>
       <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))} maxDepthMM={selectedTool?.maxDepthMM} />
       <ToolSection id="surface-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="surface-tool-pick"
-        picker={<ToolPicker id="surface-tool-pick" tools={endMills} value={form.toolId} onChange={handleToolChange} />}
+        picker={<ToolPicker id="surface-tool-pick" tools={endMills} value={form.toolId} onChange={setTool} />}
         values={!selectedTool ? [] : [
           { label: 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },
           stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
@@ -113,15 +103,8 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
           <p className={`${noteCls} -mt-1`}>Every pass is cut the same way, lifting and going back to start the next. Mixed zigzags with no lift.</p>
         )}
       </ToolSection>
-      <FormError msg={errorMsg} />
-      <OpSummary />
-      <GenerateBtn
-        disabled={!selectedTool || generating || form.depthMM <= 0}
-        generating={generating}
-        onClick={handleGenerate}
-        label={editOp ? 'Regenerate Toolpath' : updating ? 'Update Toolpath' : 'Generate Toolpath'}
-        reason={reasonFor(generateArgs())}
-      />
+      <OpFormFooter errorMsg={errorMsg} disabled={!selectedTool || form.depthMM <= 0} generating={generating}
+        onGenerate={handleGenerate} editing={!!editOp} updating={updating} reason={reasonFor(generateArgs())} />
     </FormShell>
   )
 }

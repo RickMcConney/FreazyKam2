@@ -1,17 +1,18 @@
 // ─── Profile form ─────────────────────────────────────────────────────────────
-import { generateReason, type FormGenerateArgs } from './batchGenerate'
-import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, sizedFor, stepDownValue, directionValue, capital, noteCls, onOff, GenerateBtn, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList, OpSummary } from './shared'
+import { useOpForm, usePathBatch, OpFormFooter } from './opForm'
+import { type FormGenerateArgs } from './batchGenerate'
+import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, sizedFor, stepDownValue, directionValue, capital, noteCls, onOff, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, NoPathBanner, CheckRow, BatchPathList } from './shared'
 import { ToolPicker } from './ToolPicker'
 import InfoPopover from '../../components/InfoPopover'
-import { reviseBatch, supersededProfiles } from './reviseBatch'
+import { supersededProfiles } from './reviseBatch'
 import { ProfileTabs } from './ProfileTabs'
 import { useRegionPicking } from './useRegionPicking'
 import { skipOpenPaths, skippedOpenMsg } from './containment'
 import { outermostPaths } from './selectionKinds'
 import { type StartFrom, profileCutMarginMM, profileReliefMarginMM } from '../../cam/startHeight'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useToolStore, type CuttingDirection } from '../../store/toolStore'
-import { useToolpathStore, batchOf, pathIdsOf, type AnyOperation, type CutSide, type ProfileOperation } from '../../store/toolpathStore'
+import { useToolpathStore, pathIdsOf, type AnyOperation, type CutSide, type ProfileOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
 import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
 import { useSelectedPathsInOrder } from '../../store/pathsStore'
@@ -20,7 +21,7 @@ import { seedStepDownMM } from '../../cam/feeds'
 import { regenerateMany } from '../../cam/regenerate'
 import { CornerReliefField, type ReliefChoice } from './CornerReliefField'
 import { DEFAULT_RELIEF_SHORT_PCT } from '../../cam/cornerRelief'
-import { DEFAULT_BRIDGE_MAX_MM, DEFAULT_CORNER_TOLERANCE_MM, DEFAULT_FINISH_PASS_MM, PROFILE_TOOL_TYPES, profileFormDefaults, profileSaveKeys, savedProfileFor } from './opDefaults'
+import { DEFAULT_BRIDGE_MAX_MM, DEFAULT_CORNER_TOLERANCE_MM, DEFAULT_FINISH_PASS_MM, PROFILE_TOOL_TYPES, profileFormDefaults, profileSaveKeys, savedProfileFor, newOpForm } from './opDefaults'
 import { maxCutRadiusMM, toolRadiusAtHeight } from '../../cam/geom'
 
 interface ProfileFormState {
@@ -71,7 +72,6 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
   // Region picking, as in the Pocket form: a click inside an area that separate lines
   // enclose makes a closed path of it to cut inside or outside — see useRegionPicking.
   useRegionPicking('profile')
-  const operations = useToolpathStore((s) => s.operations)
   const load = useFormDefaultsStore((s) => s.load)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
   const units = useWorkpieceStore((s) => s.units)
@@ -79,7 +79,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
   // A profile needs a side-cutting edge — see PROFILE_TOOL_TYPES.
   const cutters = toolsOfType(tools, PROFILE_TOOL_TYPES)
   const defaultTool = cutters[0]
-  const [form, setForm] = useState<ProfileFormState>(() => {
+  const { form, setForm, up, setTool, selectedTool } = useOpForm<ProfileFormState>(() => {
     const base = editOp ? {
       toolId: editOp.toolId, side: editOp.side, depthMM: editOp.depthMM, depthPercent: editOp.depthPercent,
       stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false, direction: editOp.direction, rampIn: editOp.rampIn ?? false,
@@ -97,7 +97,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       bridgeMaxMM: (editOp.bridgeMaxMM ?? 0) > 0 ? editOp.bridgeMaxMM! : DEFAULT_BRIDGE_MAX_MM,
       // Legacy ops stay on stock top — see PocketForm.
       startFrom: editOp.startFrom ?? { mode: 'stock' },
-    } : { ...mergeWithDefaults(savedProfileFor(load), profileFormDefaults(defaultTool, thicknessMM), tools), startFrom: { mode: 'auto' } as StartFrom, stepDownManual: false }
+    } : newOpForm(savedProfileFor(load), profileFormDefaults(defaultTool, thicknessMM), tools)
     return { ...base, toolId: pickToolId(base.toolId, cutters) }
   })
   // A sided cut needs an interior to be on a side of, so open paths in the selection (a
@@ -112,21 +112,8 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
   const { outer: selPaths, skipped: skippedInner } = form.side === 'outside'
     ? outermostPaths(sidedPaths)
     : { outer: sidedPaths, skipped: 0 }
-  const { generating, errorMsg, generate } = useBatchGenerate<ProfileFormState>('profile', profileSaveKeys)
-  const session = useSessionOps()
-
-  // Editing covers every operation created by the same Generate click — profiling five
-  // selected paths at once is one decision, so changing the depth afterwards is one edit.
-  const editBatch = editOp ? (batchOf(editOp, operations) as ProfileOperation[]) : []
-  const editPairs = editBatch.flatMap((op) => {
-    const path = pathIndex(paths).get(op.pathId)
-    return path ? [{ op, path }] : []
-  })
-  // While a batch is open for editing, the canvas selection is the set of paths it
-  // covers — shift-click one in, shift-click one out. Only the Regenerate click below
-  // acts on it; an empty selection means the user clicked away, not that the batch
-  // should be emptied. See reviseBatch.
-  const rev = reviseBatch(editPairs, (e) => e.path, editOp ? selPaths : [])
+  const batch = usePathBatch<ProfileOperation, ProfileFormState>('profile', profileSaveKeys, editOp, selPaths)
+  const { operations, session, selfOpId } = batch
   // A SHARED-LINE profile is one operation over a whole sheet (`pathId` + `pathIds`), so
   // editing it revises that list rather than a batch: the selection is the sheet, and an
   // empty selection — a click on blank canvas — leaves the sheet alone.
@@ -136,14 +123,13 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     : []
   const selectedPaths = sharedEdit
     ? (selPaths.length > 0 ? selPaths : sheetPaths)
-    : editOp ? [...rev.keep.map((e) => e.path), ...rev.add] : selPaths
+    : batch.selectedPaths
   const sheetIds = new Set(sheetPaths.map((p) => p.id))
   const selectedIds = new Set(selectedPaths.map((p) => p.id))
   const addedIds = sharedEdit
     ? new Set(selectedPaths.filter((p) => !sheetIds.has(p.id)).map((p) => p.id))
-    : new Set(rev.add.map((p) => p.id))
-  const removedPaths = sharedEdit ? sheetPaths.filter((p) => !selectedIds.has(p.id)) : rev.drop.map((e) => e.path)
-  const selectedTool = tools.find((t) => t.id === form.toolId)
+    : batch.addedIds
+  const removedPaths = sharedEdit ? sheetPaths.filter((p) => !selectedIds.has(p.id)) : batch.removed
   // Not on a centerline cut (no wall) and not with Optimize Path (its routed network has no
   // finishing pass of its own); both hide the controls, and a hidden setting must not act.
   const finishing = form.finishPass && form.side !== 'centerline'
@@ -153,8 +139,6 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
   const footprintD = selectedPaths[0]?.d ?? ''
   const reliefMarginMM = useMemo(() => profileReliefMarginMM(form, selectedTool, footprintD), [form, selectedTool, footprintD])
   const cutMarginMM = Math.max(reliefMarginMM, profileCutMarginMM(form.side, selectedTool, form.allowanceMM, finishing ? form.finishPassMM : 0))
-  // See PocketForm: ops this session already generated are not cuts preceding themselves.
-  const selfOpId = editOp?.id ?? session.firstLiveOpId()
   const startZ = useStartZ(form.startFrom, footprintD, cutMarginMM, selfOpId)
   // A tapered/round tool that never reaches full diameter at this depth offsets by less
   // than its radius, so the wall it leaves is a taper that meets the path at the surface.
@@ -203,16 +187,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       return op ? [{ key, opId, sheet: key.startsWith('shared:'), parts: pathIdsOf(op) }] : []
     }), selectedIds, sharing ? sheetKey : null)
   const updating = !editOp && selectedPaths.length > 0 && (superseded.replace.length > 0
-    || (sharing ? !!session.liveOpId(sheetKey) : selectedPaths.every((p) => session.liveOpId(p.id))))
-
-  function handleToolChange(toolId: string) {
-    const t = tools.find((x) => x.id === toolId)
-    if (t) setForm((f) => ({ ...f, toolId, stepDownMM: seedStepDownMM(t), stepDownManual: false }))
-  }
-
-  function up<K extends keyof ProfileFormState>(k: K, v: ProfileFormState[K]) {
-    setForm((f) => ({ ...f, [k]: v }))
-  }
+    || (sharing ? !!session.liveOpId(sheetKey) : batch.updating))
 
   // A NEW profile switching side takes that side's own saved settings — its tool, depth and
   // the rest (opDefaults `savedProfileFor`); a side never generated keeps what the form has.
@@ -253,7 +228,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
         }],
         session, editOp,
         // One op per part becoming one for the sheet: every member of the batch goes.
-        dropIds: converting ? editBatch.map((o) => o.id) : [],
+        dropIds: converting ? batch.batch.map((o) => o.id) : [],
         replace: superseded.replace,
       }
     }
@@ -264,10 +239,8 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       items: converting
         // The sheet becoming one op per part: every part is a new op, and the sheet goes.
         ? selectedPaths.map((path) => item(path))
-        : editOp
-          ? [...rev.keep.map(({ op, path }) => item(path, op)), ...rev.add.map((path) => item(path))]
-          : selectedPaths.map((path) => item(path)),
-      session, editOp, dropIds: converting ? [editOp!.id] : rev.drop.map((e) => e.op.id),
+        : batch.items(item),
+      session, editOp, dropIds: converting ? [editOp!.id] : batch.dropIds,
       replace: superseded.replace,
     }
   }
@@ -286,7 +259,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
         return { id: opId, updates: { pathId, pathIds, ...(name ? { name } : {}) } as Partial<AnyOperation> }
       }))
     }
-    await generate(args, form)
+    await batch.generate(args, form)
     if (trim.length > 0) regenerateMany(useToolpathStore.getState().operations.filter((o) => trim.some((t) => t.opId === o.id)))
   }
 
@@ -331,7 +304,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       )}
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <ToolSection id="profile-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="profile-tool-pick"
-        picker={<ToolPicker id="profile-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
+        picker={<ToolPicker id="profile-tool-pick" tools={cutters} value={form.toolId} onChange={setTool} />}
         values={!selectedTool ? [] : [
           stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
           { label: 'Ramp In', value: onOff(form.rampIn), changed: toDefault('rampIn', onOff) },
@@ -404,21 +377,14 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
         )}
       </ToolSection>
       <ProfileTabs paths={selectedPaths} />
-      <FormNotice msg={skippedInner === 0
+      <OpFormFooter errorMsg={batch.errorMsg}
+        notices={[skippedInner === 0
         ? skippedOpenMsg(skippedOpen, `an ${form.side} profile`)
         : `${skippedInner + skippedOpen} paths skipped (${skippedInner} inside other shapes${skippedOpen ? `, ${skippedOpen} open` : ''}) — `
-          + 'an outside profile cuts round the outermost closed shapes. Use Select Only to cut the rest.'} />
-      <FormError msg={errorMsg} />
-      <OpSummary />
-      <BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))}
-        addedIds={addedIds} removed={removedPaths} editing={!!editOp} />
-      <GenerateBtn
-        disabled={selectedPaths.length === 0 || !selectedTool || generating || form.depthMM <= 0}
-        generating={generating}
-        onClick={handleGenerate}
-        label={generateLabel(!!editOp, updating)}
-        reason={generateReason(generateArgs())}
-      />
+          + 'an outside profile cuts round the outermost closed shapes. Use Select Only to cut the rest.']}
+        list={<BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))} addedIds={addedIds} removed={removedPaths} editing={!!editOp} />}
+        disabled={selectedPaths.length === 0 || !selectedTool || form.depthMM <= 0} generating={batch.generating}
+        onGenerate={handleGenerate} editing={!!editOp} updating={updating} args={generateArgs} />
     </FormShell>
   )
 }

@@ -1,19 +1,18 @@
 // ─── Trochoidal form ──────────────────────────────────────────────────────────
-import { generateReason, type FormGenerateArgs } from './batchGenerate'
-import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, type SectionValue, GenerateBtn, useSessionOps, toolsOfType, pickToolId, LengthInput, FormError, FormNotice, useBatchGenerate, generateLabel, pathIndex, NoPathBanner, CheckRow, BatchPathList, OpSummary } from './shared'
-import { reviseBatch } from './reviseBatch'
+import { useOpForm, usePathBatch, OpFormFooter } from './opForm'
+import { type FormGenerateArgs } from './batchGenerate'
+import { FormShell, ToggleRow, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, directionValue, capital, noteCls, onOff, type SectionValue, toolsOfType, pickToolId, LengthInput, NoPathBanner, CheckRow, BatchPathList } from './shared'
 import { useRegionPicking } from './useRegionPicking'
 import { skipOpenPaths, skippedOpenMsg } from './containment'
 import { ToolPicker } from './ToolPicker'
-import { useState } from 'react'
 import { useToolStore, type CuttingDirection } from '../../store/toolStore'
-import { useToolpathStore, batchOf, type CutSide, type TrochoidalOperation } from '../../store/toolpathStore'
-import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
-import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
+import { type CutSide, type TrochoidalOperation } from '../../store/toolpathStore'
+import { useFormDefaultsStore } from '../../store/formDefaultsStore'
+import { type ImportedPath } from '../../store/pathsStore'
 import { useSelectedPathsInOrder } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { trochoidalEngagementFraction, seedStepDownMM } from '../../cam/feeds'
-import { TROCHOIDAL_TOOL_TYPES, trochoidalFormDefaults, trochoidalToolSeeds } from './opDefaults'
+import { TROCHOIDAL_TOOL_TYPES, trochoidalFormDefaults, trochoidalToolSeeds, newOpForm } from './opDefaults'
 
 interface TrochoidalFormState {
   toolId: string
@@ -34,7 +33,6 @@ interface TrochoidalFormState {
 export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editOp?: TrochoidalOperation }) {
   // Individual selectors, not whole-store destructuring — see DrillForm.
   const tools = useToolStore((s) => s.tools)
-  const paths = usePathsStore((s) => s.paths)
   // PICK ORDER, not z-order: operations are cut in the order they were created
   // (see cam/startOptimizer), so the order the paths were clicked in IS the order the
   // machine will run them. Selecting three circles 1, 2, 3 cuts them 1, 2, 3.
@@ -42,7 +40,6 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
   // Region picking, as in the Pocket form: a click inside an area that separate lines
   // enclose makes a closed path of it to cut inside or outside — see useRegionPicking.
   useRegionPicking('trochoidal')
-  const operations = useToolpathStore((s) => s.operations)
   const load = useFormDefaultsStore((s) => s.load)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
   const units = useWorkpieceStore((s) => s.units)
@@ -50,51 +47,23 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
   // Trochoidal cuts with the side of the tool — see TROCHOIDAL_TOOL_TYPES.
   const cutters = toolsOfType(tools, TROCHOIDAL_TOOL_TYPES)
   const defaultTool = cutters[0]
-  const [form, setForm] = useState<TrochoidalFormState>(() => {
+  const { form, setForm, up, setTool, selectedTool } = useOpForm<TrochoidalFormState>(() => {
     const base = editOp ? {
       toolId: editOp.toolId, side: editOp.side, depthMM: editOp.depthMM, depthPercent: editOp.depthPercent,
       stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false, direction: editOp.direction,
       trochStepMM: editOp.trochStepMM, trochRadiusMM: editOp.trochRadiusMM,
       finishingPass: editOp.finishingPass, rampIn: editOp.rampIn ?? false,
-    } : mergeWithDefaults(load('trochoidal'), trochoidalFormDefaults(defaultTool, thicknessMM), tools)
-    return { ...base, stepDownManual: editOp ? base.stepDownManual : false, toolId: pickToolId(base.toolId, cutters) }
-  })
+    } : newOpForm(load('trochoidal'), trochoidalFormDefaults(defaultTool, thicknessMM), tools)
+    return { ...base, toolId: pickToolId(base.toolId, cutters) }
+  }, (t) => ({ stepDownMM: seedStepDownMM(t), stepDownManual: false, ...trochoidalToolSeeds(t) }))
   // A sided cut needs an interior to be on a side of, so open paths in the selection (a
   // label inside each part) are left out rather than failing their operations — see
   // skipOpenPaths. A centerline cut follows a stroke, so it keeps them.
   const { closed: selPaths, skipped: skippedOpen } = form.side === 'centerline'
     ? { closed: allSelPaths, skipped: 0 }
     : skipOpenPaths(allSelPaths)
-  const { generating, errorMsg, generate } = useBatchGenerate('trochoidal', 'trochoidal')
-  const session = useSessionOps()
-
-  // Editing covers every operation created by the same Generate click — see PocketForm.
-  const editBatch = editOp ? (batchOf(editOp, operations) as TrochoidalOperation[]) : []
-  const editPairs = editBatch.flatMap((op) => {
-    const path = pathIndex(paths).get(op.pathId)
-    return path ? [{ op, path }] : []
-  })
-  // While a batch is open for editing the canvas selection is the set of paths it cuts —
-  // see ProfileForm and reviseBatch. Only the Regenerate click below acts on it.
-  const rev = reviseBatch(editPairs, (e) => e.path, editOp ? selPaths : [])
-  const selectedPaths = editOp ? [...rev.keep.map((e) => e.path), ...rev.add] : selPaths
-  const addedIds = new Set(rev.add.map((p) => p.id))
-  const selectedTool = tools.find((t) => t.id === form.toolId)
-  const updating = !editOp && selectedPaths.length > 0 && selectedPaths.every((p) => session.liveOpId(p.id))
-
-  function handleToolChange(toolId: string) {
-    const t = tools.find((x) => x.id === toolId)
-    if (t) setForm((f) => ({
-      ...f, toolId,
-      stepDownMM: seedStepDownMM(t),
-      stepDownManual: false,
-      ...trochoidalToolSeeds(t),
-    }))
-  }
-
-  function up<K extends keyof TrochoidalFormState>(k: K, v: TrochoidalFormState[K]) {
-    setForm((f) => ({ ...f, [k]: v }))
-  }
+  const batch = usePathBatch<TrochoidalOperation, TrochoidalFormState>('trochoidal', 'trochoidal', editOp, selPaths)
+  const { selectedPaths } = batch
 
   // What Generate would write — also asked on every render, for whether it would change anything.
   function generateArgs(): FormGenerateArgs | null {
@@ -105,16 +74,13 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
       ({ key: path.id, op, name: `Trochoidal: ${path.name} (${tool.name})`, fields: { pathId: path.id } })
     return {
       settings: { toolId, side, depthMM, depthPercent, stepDownMM, stepDownManual, direction, trochStepMM, trochRadiusMM, finishingPass, rampIn },
-      items: editOp
-        ? [...rev.keep.map(({ op, path }) => item(path, op)), ...rev.add.map((path) => item(path))]
-        : selectedPaths.map((path) => item(path)),
-      session, editOp, dropIds: rev.drop.map((e) => e.op.id),
+      items: batch.items(item), session: batch.session, editOp, dropIds: batch.dropIds,
     }
   }
 
   async function handleGenerate() {
     const args = generateArgs()
-    if (args) await generate(args, form)
+    if (args) await batch.generate(args, form)
   }
 
   const fresh = { ...trochoidalFormDefaults(selectedTool, 0), ...(selectedTool ? trochoidalToolSeeds(selectedTool) : {}) } as TrochoidalFormState
@@ -132,7 +98,7 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
       <ToggleRow label="Cut Side" options={['inside', 'outside', 'centerline'] as CutSide[]} value={form.side} onChange={(v) => up('side', v)} />
       <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))} maxDepthMM={selectedTool?.maxDepthMM} />
       <ToolSection id="troch-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="troch-tool-pick"
-        picker={<ToolPicker id="troch-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
+        picker={<ToolPicker id="troch-tool-pick" tools={cutters} value={form.toolId} onChange={setTool} />}
         values={!selectedTool ? [] : [
           loopSize('Amplitude', 'trochRadiusMM'),
           loopSize('Step / Loop', 'trochStepMM'),
@@ -164,18 +130,10 @@ export function TrochoidalForm({ onClose, editOp }: { onClose: () => void; editO
         <CheckRow id="troch-ramp-in" checked={form.rampIn} onChange={(v) => up('rampIn', v)}
           label="Ramp In" hint="spiral down over 2× dia, 50% feed" />
       </ToolSection>
-      <FormNotice msg={skippedOpenMsg(skippedOpen, `an ${form.side} trochoidal cut`)} />
-      <FormError msg={errorMsg} />
-      <OpSummary />
-      <BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))}
-        addedIds={addedIds} removed={rev.drop.map((e) => e.path)} editing={!!editOp} />
-      <GenerateBtn
-        disabled={selectedPaths.length === 0 || !selectedTool || generating || form.depthMM <= 0}
-        generating={generating}
-        onClick={handleGenerate}
-        label={generateLabel(!!editOp, updating)}
-        reason={generateReason(generateArgs())}
-      />
+      <OpFormFooter notices={[skippedOpenMsg(skippedOpen, `an ${form.side} trochoidal cut`)]} errorMsg={batch.errorMsg}
+        list={<BatchPathList groups={selectedPaths.map((boundary) => ({ boundary, islands: [] }))} addedIds={batch.addedIds} removed={batch.removed} editing={!!editOp} />}
+        disabled={selectedPaths.length === 0 || !selectedTool || form.depthMM <= 0} generating={batch.generating}
+        onGenerate={handleGenerate} editing={!!editOp} updating={batch.updating} args={generateArgs} />
     </FormShell>
   )
 }
