@@ -161,10 +161,7 @@ export const MAX_GCODE_LINE = 80
  */
 export function commentLines(text: string, style: PostProcessorProfile['commentStyle'], max = MAX_GCODE_LINE): string[] {
   if (style !== 'semicolon' && style !== 'parenthesis') return []
-  // RS274 parenthesis comments don't nest: the first ')' closes the comment, so any
-  // '(' or ')' inside the text (tool names, the spindle-dial note, …) would break
-  // parsing. Swap them for brackets so the line stays a single valid comment.
-  const body = style === 'parenthesis' ? parenSafe(text) : text
+  const body = commentSafe(text, style)
   const wrap = (t: string) => (style === 'semicolon' ? `; ${t}` : `(${t})`)
   const width = max - wrap('').length
   // A comment that fits is left exactly as written, spacing and all.
@@ -202,12 +199,38 @@ function num4(n: number): string {
   return String(+n.toFixed(4))
 }
 
-// RS274 parenthesis comments don't nest: the first ')' closes the comment, so any '(' or
-// ')' inside comment text becomes a bracket. And no '%': FluidNC 3.9.5 to 4.0.1 takes one
-// ANYWHERE in a parenthesis comment as the end-of-file mark and skips the rest of an SD job,
-// with no error (collapseGCode; fixed in 4.0.2). It lengthens the text, so cut to length AFTER it.
-function parenSafe(text: string): string {
-  return text.replace(/[()]/g, (m) => (m === '(' ? '[' : ']')).replace(/%/g, 'pct')
+// Characters a comment may not carry, whatever its style. Grbl and FluidNC take realtime
+// commands out of a STREAMED program byte by byte, before they know what a comment is: `!` holds
+// the feed, `~` starts the cycle (it ends the M0 a tool change is waiting at), `?` asks for
+// status, and on Grbl every byte of a non-ASCII character counts too (an en dash holds "feed
+// +1%", an Ä the safety door). So a comment is printable ASCII without those three: what has a
+// plain spelling gets it, the rest is dropped.
+const PLAIN: Record<string, string> = {
+  '·': '-', '•': '-', '‐': '-', '‑': '-', '‒': '-', '–': '-', '—': '-', '−': '-',
+  '°': 'deg', '×': 'x', '÷': '/', '⁄': '/', '±': '+/-', 'µ': 'u', 'μ': 'u',
+  '‘': "'", '’': "'", '′': "'", '“': '"', '”': '"', '„': '"', '″': '"',
+  'ß': 'ss', 'ø': 'o', 'Ø': 'O', 'æ': 'ae', 'Æ': 'AE', 'œ': 'oe', 'Œ': 'OE', 'ł': 'l', 'Ł': 'L', 'đ': 'd', 'Đ': 'D',
+}
+function plainText(text: string): string {
+  return text
+    .replace(/(\d)(?=[¼-¾⅐-⅞])/g, '$1 ') // 1½ is "1 1/2", not "11/2"
+    .replace(/[″‴]/g, '"')               // NFKD would make two primes of it
+    .normalize('NFKD')                    // Ä is A and an accent; ½ is 1⁄2
+    .replace(/\s/g, ' ')
+    .replace(/[^\x20-\x7e]/g, (m) => PLAIN[m] ?? '')
+    .replace(/[~!?]/g, '')
+}
+
+// Comment text made safe for its style. RS274 parenthesis comments don't nest: the first ')'
+// closes the comment, so any '(' or ')' inside becomes a bracket. And there no '%': FluidNC 3.9.5
+// to 4.0.1 takes one ANYWHERE in a parenthesis comment as the end-of-file mark and skips the rest
+// of an SD job, with no error (collapseGCode; fixed in 4.0.2). The length changes, so cut to
+// length AFTER this.
+function commentSafe(text: string, style: PostProcessorProfile['commentStyle']): string {
+  const plain = plainText(text)
+  return style === 'parenthesis'
+    ? plain.replace(/[()]/g, (m) => (m === '(' ? '[' : ']')).replace(/%/g, 'pct')
+    : plain
 }
 
 // A tool name or message on one line: trimmed, every run of whitespace one space.
@@ -216,7 +239,7 @@ function oneLine(text: string): string {
 }
 
 function commentLine(text: string, style: PostProcessorProfile['commentStyle']): string {
-  const body = style === 'parenthesis' ? parenSafe(text) : text
+  const body = commentSafe(text, style)
   return style === 'semicolon' ? `; ${body}` : `(${body})`
 }
 
@@ -259,7 +282,7 @@ export function stockSimHeader(
     const head = `ToolDef ${i + 1}: ${toolDefFields(tool, k)}`
     // NAME runs to the end of the line, so it is the part that gives way to the limit.
     const room = MAX_GCODE_LINE - commentLine(`${head} NAME=`, style).length
-    const name = (style === 'parenthesis' ? parenSafe(oneLine(tool.name)) : oneLine(tool.name)).slice(0, Math.max(0, room)).trim()
+    const name = oneLine(commentSafe(tool.name, style)).slice(0, Math.max(0, room)).trim()
     out.push(commentLine(name ? `${head} NAME=${name}` : head, style))
   })
   return out
@@ -269,12 +292,13 @@ export function stockSimHeader(
 // FluidNC sends a comment to the sender's console as it reaches the line
 // (gcode_comment_msg, GCode.cpp): `(MSG, …)` is any PARENTHESISED comment containing
 // "MSG"; `(PRINT, …)` substitutes `#<number or parameter>` and `%` formats into the text,
-// so those two characters are kept out of ours (the `%` by `parenSafe`, from every comment). A `;` comment is dropped unread, so with a
+// so those two characters are kept out of ours (the `%` by `commentSafe`). A `;` comment is
+// dropped unread, so with a
 // semicolon post there are no messages, only the plain comments. Grbl and other controllers
 // skip them as ordinary comments. MSG is for what the operator must DO (the tool change the
 // M0 is waiting on); PRINT is progress (which operation is starting).
 function controllerMessage(kind: 'MSG' | 'PRINT', text: string, prefix = ''): string {
-  let body = parenSafe(oneLine(text))
+  let body = oneLine(commentSafe(text, 'parenthesis'))
   if (kind === 'PRINT') body = body.replace(/#/g, '')
   const head = `${prefix}(${kind}, `
   return `${head}${body.slice(0, Math.max(0, MAX_GCODE_LINE - head.length - 1)).trim()})`
@@ -293,7 +317,7 @@ function controllerMessage(kind: 'MSG' | 'PRINT', text: string, prefix = ''): st
 function tagToolChangeM0(line: string, n: number, tool: Tool, style: PostProcessorProfile['commentStyle']): string {
   if (line.includes('{tool}')) {
     const room = MAX_GCODE_LINE - line.replace('{tool}', `T${n} `).length
-    const name = parenSafe(oneLine(tool.name)).slice(0, Math.max(0, room)).trim()
+    const name = oneLine(commentSafe(tool.name, 'parenthesis')).slice(0, Math.max(0, room)).trim()
     return line.replace('{tool}', () => `T${n}${name ? ` ${name}` : ''}`)
   }
   if (!/^\s*M0?0\s*$/i.test(line) || (style !== 'semicolon' && style !== 'parenthesis')) return line
@@ -303,7 +327,7 @@ function tagToolChangeM0(line: string, n: number, tool: Tool, style: PostProcess
   const frame = style === 'parenthesis'
     ? controllerMessage('MSG', `T${n}${tail}`, `${bare} `)
     : `${bare} ${commentLine(`T${n}${tail}`, style)}`
-  const name = (style === 'parenthesis' ? parenSafe(oneLine(tool.name)) : oneLine(tool.name)).slice(0, Math.max(0, MAX_GCODE_LINE - frame.length - 1)).trim()
+  const name = oneLine(commentSafe(tool.name, style)).slice(0, Math.max(0, MAX_GCODE_LINE - frame.length - 1)).trim()
   const text = `T${n}${name ? ` ${name}` : ''}${tail}`
   return style === 'parenthesis' ? controllerMessage('MSG', text, `${bare} `) : `${bare} ${commentLine(text, style)}`
 }

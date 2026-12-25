@@ -110,10 +110,10 @@ describe('generateGcode — header and footer', () => {
     // The description is longer than one comment line may be, so read the comments
     // back as the text they were wrapped from.
     expect(commentText(gen([op3d({ finishStrategy: 'waterline', boundary: 'stock' } as Partial<AnyOperation>)])))
-      .toContain('3D waterline · 20% stepover · 10mm max depth · stock boundary')
+      .toContain('3D waterline - 20% stepover - 10mm max depth - stock boundary')
     // Saved before waterline existed: no strategy, no boundary — a raster in the model's box.
     const legacy = commentText(gen([op3d({})]))
-    expect(legacy).toContain('3D raster · 20% stepover · 10mm max depth')
+    expect(legacy).toContain('3D raster - 20% stepover - 10mm max depth')
     expect(legacy).not.toContain('boundary')
   })
 
@@ -956,6 +956,29 @@ describe('comment lines — no line longer than any controller accepts', () => {
       expect(g).not.toContain('%')
       for (const l of g.split('\n')) expect(l.length).toBeLessThanOrEqual(MAX_GCODE_LINE)
     }
+  })
+
+  // Grbl and FluidNC act on these the moment they arrive in a streamed program, comment or not:
+  // ! holds, ~ resumes (past a tool change's M0), and on Grbl any byte over 0x7F may be a command.
+  it('writes nothing a controller would take as a live command, in either style, from any name or setting', () => {
+    const name = '~6mm “Fräser” – don’t use! ok? \x18'
+    const photo = { ...makeOp([rapid(0, 0, 5), cut(0, 0, -1)]), type: 'photovcarve', angleDeg: 60, minDepthMM: 0.5, maxDepthMM: 3, name } as unknown as AnyOperation
+    const second = makeOp([rapid(0, 0, 5), cut(5, 0, -1)], { id: 'op2', toolId: 't2' })
+    for (const commentStyle of ['semicolon', 'parenthesis'] as const) {
+      for (const toolChangeGcode of ['M5\nM0', 'M0 (MSG, {tool} - change tool)']) {
+        const g = generateGcode([photo, second], { t1: { ...TOOL, name }, t2: { ...TOOL2, name } }, name, { ...POST, commentStyle, toolChangeGcode })
+        expect(g).toContain('0.5-3mm')
+        expect(g).toMatch(/T2 6mm "Fraser" - don't use ok - change tool/)
+        expect(g).not.toMatch(/[~!?]|[^\n\x20-\x7e]/)
+      }
+    }
+  })
+
+  it('spells a special character plainly where it can, so a name still reads', () => {
+    const plain = (t: string) => commentLines(t, 'semicolon')[0].slice(2)
+    expect(plain('60° V-Bit · 1½″ × 3')).toBe('60deg V-Bit - 1 1/2" x 3')
+    expect(plain('Größe Ø6 ±0.1')).toBe('Grosse O6 +/-0.1')
+    expect(plain('刃 6mm')).toBe(' 6mm')
   })
 
   it('splits a single word longer than a line rather than overrunning', () => {

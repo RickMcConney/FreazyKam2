@@ -11,7 +11,7 @@ G21
 G90
 
 ; === Profile: Rectangle (1/4" End Mill) ===
-; Tool: 1/4" End Mill  dia 6.350mm  flutes:2  outside · 18mm
+; Tool: 1/4" End Mill  dia 6.350mm  flutes:2  outside - 18mm
 ; fzmax:0.04679
 M3 S24000
 ; NOTE: auto feeds & speeds set spindle to 24000 RPM (tool stored 19000). If
@@ -214,7 +214,7 @@ Y49.539 Z-17.824
 G0 Z5.000
 
 ; === Profile: Circle (1/4" End Mill) ===
-; Tool: 1/4" End Mill  dia 6.350mm  flutes:2  outside · 18mm
+; Tool: 1/4" End Mill  dia 6.350mm  flutes:2  outside - 18mm
 ; fzmax:0.04679
 G0 X136.889 Y58.185 Z5.000
 Z0.000
@@ -398,7 +398,7 @@ X139.326 Y70.487 I23.111 J1.815
 G0 Z5.000
 
 ; === Profile: Circle (1/4" End Mill) ===
-; Tool: 1/4" End Mill  dia 6.350mm  flutes:2  outside · 18mm
+; Tool: 1/4" End Mill  dia 6.350mm  flutes:2  outside - 18mm
 ; fzmax:0.04679
 G0 X187.069 Y63.403 Z5.000
 Z0.000
