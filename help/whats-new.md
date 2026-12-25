@@ -27,6 +27,8 @@ Newest first. The date at the bottom right of the app is the version you have.
 - Claude can make and edit two-tool cuts (a pocket with a finishing tool, a flat-bottomed V-carve), and set where a cut starts and its feeds and speeds.
 - A toolpath that fails when Claude makes it no longer stays in the list as "generating".
 - Shapes Claude draws no longer change your shape tool's defaults.
+- The Text tool shows its preview under the pointer the first time you use it.
+- Position and size stay in inches while you drag, when the app is set to inches.
 - Large 3D jobs no longer freeze the page for a moment after each change; run times and checks are worked out in the background.
 - Run times follow the machine's acceleration and rapid rate.
 - Linked copies and patterns follow every change to their original: a gear's spokes and bore, chamfered corners, a star's inner radius.
