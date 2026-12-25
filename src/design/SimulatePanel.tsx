@@ -357,7 +357,7 @@ function Footer() {
 // nothing until one is open. Memoised with no props: the panel around it re-renders on every
 // frame of the playback, and a form need not.
 const FormHost = memo(function FormHost() {
-  return <MachinePanel fill menu={false} />
+  return <MachinePanel />
 })
 
 export default function SimulatePanel() {

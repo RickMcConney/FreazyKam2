@@ -8,7 +8,7 @@ import { useToolpathStore, refsAnyPath, remapOpsForSplit, type AnyOperation } fr
 import { useTabStore } from './tabStore'
 import { useTimelineStore } from '../timeline/timelineStore'
 import { serializeOp, type PathsAddSource, type PathEditGesture } from '../timeline/events'
-import { inGroup, outerGroupOf } from './pathGroups'
+import { outerGroupOf } from './pathGroups'
 import { useConstraintsStore, constraintsTouching } from './constraintsStore'
 import type { Constraint } from './constraints'
 import { copyPaths, withHiddenSources } from './copyPaths'
@@ -41,9 +41,7 @@ interface PathsState {
 
   addPaths: (newPaths: ImportedPath[], meta?: PathsAddMeta) => void
   deletePath: (id: string) => void
-  deleteGroup: (groupId: string) => void
   toggleVisibility: (id: string) => void
-  toggleGroupVisibility: (groupId: string) => void
   // Show or hide a set of paths at once — a source folder in the paths list. Not recorded,
   // as no visibility toggle is.
   setPathsVisible: (ids: string[], visible: boolean) => void
@@ -66,10 +64,6 @@ interface PathsState {
   // not. `regenerate: false` leaves the edit's OWN paths to the caller (a live
   // parameter drag regenerates on pointerup); constraint followers still go.
   applyPathEdit: (edit: { updates?: PathUpdate[]; add?: ImportedPath[]; deleteIds?: string[]; label?: string; gesture?: PathEditGesture; selectAfter?: string[]; regenerate?: boolean }) => void
-  // Raw, NON-recording path rewrite for edit-in-place flows that amend the
-  // timeline themselves (e.g. BooleanForm edit mode) — never use for normal
-  // edits, which must record events.
-  rewritePathRaw: (id: string, upd: { d: string; name?: string }) => void
   // Raw, NON-recording bulk update+add+delete (Offset/Pattern chip edit —
   // pattern cardinality changes add/remove result paths). Cleans up ops, tabs,
   // and selection for deleted ids like applyPathEdit, but records nothing.
@@ -80,7 +74,6 @@ interface PathsState {
   // its parameters must lose them too.
   rewriteGeneratedRaw: (edit: { updates?: { id: string; d: string; name?: string; shapeParams?: ShapeParams | null; definition?: PathDefinition; clockSpec?: ClockSpec; fields?: Omit<ImportedPath, 'id'> }[]; add?: ImportedPath[]; deleteIds?: string[]; holdOthers?: boolean }) => void
   updateShapeParams: (id: string, params: ShapeParams) => void
-  duplicateSelected: (offsetMM?: number) => void
   /** Copies of `ids` moved by `offset`, selected — the stamp tool's click. Same copy as Duplicate. */
   duplicatePaths: (ids: string[], offset: number | { dx: number; dy: number }) => void
   splitPath: (id: string, subDs: string[]) => void
@@ -409,12 +402,6 @@ export const usePathsStore = create<PathsState>()((set, get) => ({
     paths: s.paths.map((p) => p.id === id ? { ...p, visible: !p.visible } : p),
   })),
 
-  toggleGroupVisibility: (groupId) => set((s) => {
-    const groupPaths = s.paths.filter((p) => inGroup(p, groupId))
-    const allVisible = groupPaths.every((p) => p.visible)
-    return { paths: s.paths.map((p) => inGroup(p, groupId) ? { ...p, visible: !allVisible } : p) }
-  }),
-
   setPathsVisible: (ids, visible) => set((s) => {
     const idSet = new Set(ids)
     return { paths: s.paths.map((p) => idSet.has(p.id) && p.visible !== visible ? { ...p, visible } : p) }
@@ -425,13 +412,6 @@ export const usePathsStore = create<PathsState>()((set, get) => ({
     if (next.has(groupId)) next.delete(groupId); else next.add(groupId)
     return { collapsedGroups: next }
   }),
-
-  deleteGroup: (groupId) => {
-    const s = get()
-    const ids = s.paths.filter((p) => inGroup(p, groupId)).map((p) => p.id)
-    if (ids.length === 0) return
-    s.applyPathEdit({ deleteIds: ids })
-  },
 
   selectPath: (id, extend = false) => set((s) => {
     if (id === null) return { selectedIds: [] }
@@ -492,10 +472,6 @@ export const usePathsStore = create<PathsState>()((set, get) => ({
   updatePathD: (id, newD) => get().applyPathEdit({ updates: [{ id, d: newD }] }),
 
   batchUpdatePaths: (updates, gesture) => get().applyPathEdit({ updates, gesture }),
-
-  rewritePathRaw: (id, upd) => set((s) => ({
-    paths: s.paths.map((p) => p.id === id ? { ...p, d: upd.d, ...(upd.name !== undefined ? { name: upd.name } : {}) } : p),
-  })),
 
   rewriteGeneratedRaw: ({ updates = [], add = [], deleteIds = [], holdOthers = false }) => {
     const s = get()
@@ -830,8 +806,6 @@ export const usePathsStore = create<PathsState>()((set, get) => ({
       opsAfter: opsChanged ? newOps.map(serializeOp) : null,
     })
   },
-
-  duplicateSelected: (offsetMM = 5) => get().duplicatePaths(get().selectedIds, offsetMM),
 
   duplicatePaths: (ids, offsetMM) => {
     const s = get()

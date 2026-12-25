@@ -7,7 +7,6 @@ import { COLOR_TOKENS, type Theme } from './tokens'
 // before children render, so a colour read during render is already the new theme's.
 let activeTheme: Theme = 'dark'
 export function setActiveTheme(theme: Theme) { activeTheme = theme }
-export function getActiveTheme(): Theme { return activeTheme }
 
 // All imported paths and created shapes share one color.
 export const PATH_COLOR = COLOR_TOKENS.dark['op/path']  // blue-400
@@ -116,16 +115,6 @@ export function opColor(op: { type: string; color?: string; clearPass?: boolean 
   if (op.color && op.color.toLowerCase() !== (OP_TYPE_COLORS[op.type] ?? '').toLowerCase()) return op.color
   return table[op.type] ?? '#94a3b8'
 }
-
-// Tool bands in the Toolpaths list: one hue per tool, so a run of operations reads as a
-// block and the SAME tool appearing twice reads as the same colour twice — which is the
-// point, since two same-coloured bands with a tool change between them are a redundant
-// change. Hues only (not finished colours): the strip mixes them per theme, tinting the
-// band background and its border from the same value.
-export const TOOL_BAND_HUES = [205, 145, 35, 280, 0, 175, 55, 310, 95, 240]
-
-// Simulation cut trail — matches the 3D carved-surface color.
-export const SIM_CUT_COLOR       = '#ffcc00'
 
 // The 2D cut trail's chip-load heat map (sim/cutTrail.ts `heatBand`), indexed by band.
 // Band 0 is a cut the chip gauge does not judge — a plunge, a ramp, a drill — in

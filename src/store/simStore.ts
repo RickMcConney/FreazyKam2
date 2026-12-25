@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { movesToDrawing } from '../cam/machineFrame'
-import { parseGcode, getCurrentSegIdx, lineStartsOf, type SimMessage, type SimSegment, type ToolStart, type ToolState } from '../sim/gcodeParser'
+import { parseGcode, lineStartsOf, type SimMessage, type SimSegment, type ToolStart, type ToolState } from '../sim/gcodeParser'
 import { useWorkpieceStore, zDatumOffsetMM, machineMotionLimits } from './workpieceStore'
 import { useUIStore } from './uiStore'
 import { STOCK_CELL, type Cell } from '../cam/sheets'
@@ -40,10 +40,6 @@ interface SimState {
   speed: SimSpeed
   elapsedTimeS: number
   gcodeViewerOpen: boolean
-  // Units the loaded PROGRAM is written in (its own G20/G21). Everything in this store is
-  // mm; this is what the player formats its read-outs with, so they match the G-code lines
-  // rather than the design-side mm/in toggle.
-  programUnits: 'mm' | 'in'
   // Z datum offset that was in effect when this G-code was generated — already taken off
   // `segments`, and kept so a readout can put the machine's own Z back. Captured at load
   // so it stays right even if the user later changes zOrigin without regenerating.
@@ -79,7 +75,6 @@ interface SimState {
   // regenerations settle. `clearSim` is the opposite: it puts the simulator away
   // (the player's X, New/Open Project) and disarms the reload.
   invalidateSim: () => void
-  currentLineIdx: () => number
 }
 
 /**
@@ -125,7 +120,7 @@ export function parseGcodeForDrawing(text: string): ReturnType<typeof parseGcode
 // Fresh arrays per call — the cleared state is handed to consumers, not shared.
 const emptyProgram = (): Partial<SimState> => ({
   gcode: '', lineStarts: new Uint32Array(0), segments: [], toolStates: [], messages: [], toolStarts: [], rapidGouges: [], rapidChecked: false, opStarts: [],
-  totalTimeS: 0, elapsedTimeS: 0, playing: false, genZOff: 0, programUnits: 'mm', sheet: STOCK_CELL, tile: null, tileAt: { x: 0, y: 0 },
+  totalTimeS: 0, elapsedTimeS: 0, playing: false, genZOff: 0, sheet: STOCK_CELL, tile: null, tileAt: { x: 0, y: 0 },
 })
 
 export const useSimStore = create<SimState>()((set, get) => ({
@@ -143,7 +138,6 @@ export const useSimStore = create<SimState>()((set, get) => ({
   speed: 20,
   elapsedTimeS: 0,
   gcodeViewerOpen: false,
-  programUnits: 'mm',
   genZOff: 0,
   autoReload: false,
   sheet: STOCK_CELL,
@@ -167,7 +161,6 @@ export const useSimStore = create<SimState>()((set, get) => ({
       rapidGouges: [],
       rapidChecked: false,
       opStarts: 'sheet' in opts ? opts.opStarts ?? [] : [],
-      programUnits: parsed.units,
       totalTimeS: parsed.totalTimeS,
       // A loaded program shows its RESULT: the finished part, every cut made. That is
       // what the user opened the simulator to see, and watching it happen is the second
@@ -226,9 +219,4 @@ export const useSimStore = create<SimState>()((set, get) => ({
 
   invalidateSim: () => set((s) => (s.gcode ? { ...emptyProgram(), autoReload: s.autoReload } : s)),
 
-  currentLineIdx: () => {
-    const { segments, elapsedTimeS } = get()
-    const idx = getCurrentSegIdx(segments, elapsedTimeS)
-    return idx >= 0 ? (segments[idx]?.lineIdx ?? -1) : -1
-  },
 }))

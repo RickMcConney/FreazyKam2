@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { resolveStartZ, listFlatFloorOps, clearingDepthMM, startInputForOp, resolveStartZForOp, profileCutMarginMM } from './startHeight'
+import { resolveStartZ, listFlatFloorOps, clearingDepthMM, startInputForOp, resolveStartZForOp, strokeFootprintD, profileCutMarginMM } from './startHeight'
 import { maxCutRadiusMM } from './geom'
+import { getBBox } from '../canvas/selectionUtils'
 import type { Tool } from '../store/toolStore'
 import type { AnyOperation } from '../store/toolpathStore'
 import type { ImportedPath } from '../store/pathsStore'
@@ -605,5 +606,46 @@ describe('a pocket no deeper than the stock left on its floor', () => {
     // …and on another pocket's floor, where a depth of nothing would still list as one.
     const under = [pocket('p1', 'a', 5), ...ops]
     expect(listFlatFloorOps(under, paths, STOCK, TOOLS, 'n').map((f) => [f.opId, f.zMM])).toEqual([['p1', -5], ['f', -5.2]])
+  })
+})
+
+describe('a flute, which runs along a line', () => {
+  // A 60° V-bit 8 mm across: 4 mm to its widest.
+  const V = tool({ id: 'v', type: 'vbit', diameterMM: 8, vbitAngleDeg: 60 })
+  const TWO = [tool(), V]
+  const fluting = (pathId: string, extra: object = {}) => ({
+    id: 'fl', name: 'Fluting', type: 'fluting', toolId: 'v', status: 'done', segments: [], color: '#0ff', visible: true,
+    pathId, depthMM: 2, stepDownMM: 1, profile: [], smooth: true, startFrom: auto, ...extra,
+  } as unknown as AnyOperation)
+  const paths = [
+    path('floor', rect(20, 20, 60, 60)),
+    path('line', 'M 30 50 L 70 50'), path('bent', 'M 30 30 L 70 30 L 70 70'),
+    path('near', 'M 22 50 L 70 50'), path('out', 'M 50 50 L 120 50'), path('ring', circle(50, 50, 15)), path('wide', circle(50, 50, 28)),
+    path('two', 'M 30 40 L 70 40 M 30 100 L 70 100'),
+  ]
+  const start = (pathId: string, extra: object = {}, tools = TWO) => {
+    const fl = fluting(pathId, extra)
+    return resolveStartZForOp(fl, [pocket('p1', 'floor', 5), fl], paths, STOCK, tools).zMM
+  }
+
+  it('starts on the floor of the pocket it is drawn across — a straight line, a bent one or a ring', () => {
+    expect([start('line'), start('bent'), start('ring')]).toEqual([-5, -5, -5])
+  })
+
+  it('starts at the stock top when the bit would reach the pocket\'s wall, or part of the line lies outside', () => {
+    // 2 mm from the wall, and the bit is 4 mm to its widest.
+    expect([start('near'), start('out'), start('wide'), start('two')]).toEqual([0, 0, 0, 0])
+    // Judged by the bit: a slim one fits there.
+    expect(start('near', {}, [tool(), { ...V, diameterMM: 3 }])).toBe(-5)
+  })
+
+  it('takes the floor it is told to, near the wall or not, and an older one still starts at the stock top', () => {
+    expect(start('near', { startFrom: { mode: 'op', opId: 'p1' } })).toBe(-5)
+    expect(start('line', { startFrom: undefined })).toBe(0)
+  })
+
+  it('covers the bit\'s width either side of the line and past its ends', () => {
+    const b = getBBox(strokeFootprintD('M 30 50 L 70 50', V))!
+    expect([b.minX, b.maxX, b.minY, b.maxY].map((v) => +v.toFixed(1))).toEqual([26, 74, 46, 54])
   })
 })

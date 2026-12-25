@@ -35,7 +35,7 @@ describe('help topics', () => {
 
   it('serves a markdown page as the .html the docs build writes, keeping the section', () => {
     expect(helpUrl('pocket')).toBe('/help/how-to/clear-a-pocket.html')
-    expect(helpUrl('objects-strip')).toBe('/help/reference/screen.html#objects')
+    expect(helpUrl('status-bar')).toBe('/help/reference/screen.html#status-bar')
     expect(helpUrl('view-3d')).toBe('/docs/10-export.html#2d-and-3d')
   })
 

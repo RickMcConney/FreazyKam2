@@ -96,7 +96,7 @@ function LeftColumn() {
   const hasGcode = useSimStore((s) => !!s.gcode)
   const column = 'flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
   if (step === 'machine') return <aside className={`w-[280px] xl:w-[320px] ${column}`} aria-label="Machine and job"><SdCardPanel /></aside>
-  if (step === 'simulate') return hasGcode ? <aside className={`w-[320px] ${column}`} aria-label="G-code"><GcodeViewer fill /></aside> : null
+  if (step === 'simulate') return hasGcode ? <aside className={`w-[320px] ${column}`} aria-label="G-code"><GcodeViewer /></aside> : null
   return <><ToolRail /><StartPanel /></>
 }
 
@@ -131,7 +131,7 @@ function Sheets() {
         actions={<button type="button" onClick={() => setSheet('post')}
           className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-default text-body text-tint-select-fg hover:bg-hover">
           Post-processor…</button>}>
-        <div className="flex-1 min-w-0 flex flex-col" {...helpAttr('machine-profile')}><MachineSettings columns /></div>
+        <div className="flex-1 min-w-0 flex flex-col" {...helpAttr('machine-profile')}><MachineSettings /></div>
       </Sheet>
     </>
   )

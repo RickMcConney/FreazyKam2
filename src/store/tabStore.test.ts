@@ -71,7 +71,7 @@ describe('tabbing several paths at once', () => {
     Tb().applyTabsMany(PARTS, 3, 5, 2) // a change of count straight after: still the one step
     await step()
     expect(events()).toBe(1)
-    Tb().applyTabs('a', 2, PARTS[0].d, 5, 2)
+    Tb().applyTabsMany([PARTS[0]], 2, 5, 2)
     await step()
     expect(events()).toBe(1) // 'a' was tabbed by that step, so this edits it
     Tb().applyTabsMany([PARTS[0], square('d', 60)], 2, 5, 2)
@@ -84,7 +84,7 @@ describe('tabbing several paths at once', () => {
     await step()
     expect(new Set(Tb().tabs.map((t) => t.batchId)).size).toBe(1)
     expect(Tb().tabs[0].batchId).toBeTruthy()
-    Tb().applyTabs('a', 2, PARTS[0].d, 5, 2) // re-tabbed alone: out of the batch
+    Tb().applyTabsMany([PARTS[0]], 2, 5, 2) // re-tabbed alone: out of the batch
     await step()
     expect(tabsOf('a').every((t) => t.batchId === undefined)).toBe(true)
     expect(new Set(tabsOf('b').concat(tabsOf('c')).map((t) => t.batchId)).size).toBe(1)
@@ -108,7 +108,7 @@ describe('applying tabs again over hand-placed ones', () => {
   it('keeps a tab placed by a click exactly where it was put', async () => {
     Tb().addTab('a', 0.1, 3, 1); await step()
     const placed = tabsOf('a')[0]
-    Tb().applyTabs('a', 4, PARTS[0].d, 5, 2); await step()
+    Tb().applyTabsMany([PARTS[0]], 4, 5, 2); await step()
     const after = tabsOf('a').find((t) => t.id === placed.id)
     expect(after?.t).toBe(0.1)
     // The size is the form's; only the place is the user's.
@@ -116,26 +116,26 @@ describe('applying tabs again over hand-placed ones', () => {
   })
 
   it('keeps a tab the user dragged, and replaces the ones it was applied with', async () => {
-    Tb().applyTabs('a', 4, PARTS[0].d, 3, 1); await step()
+    Tb().applyTabsMany([PARTS[0]], 4, 3, 1); await step()
     const [dragged, ...rest] = tabsOf('a')
     Tb().updateTabT(dragged.id, 0.31); await step()
-    Tb().applyTabs('a', 2, PARTS[0].d, 3, 1); await step()
+    Tb().applyTabsMany([PARTS[0]], 2, 3, 1); await step()
     const now = tabsOf('a')
     expect(now.find((t) => t.id === dragged.id)?.t).toBe(0.31)
     for (const t of rest) expect(now.some((x) => x.id === t.id)).toBe(false)
   })
 
   it('counts a dragged tab towards the count — applying again never adds a second set beside it', async () => {
-    Tb().applyTabs('a', 4, PARTS[0].d, 3, 1); await step()
+    Tb().applyTabsMany([PARTS[0]], 4, 3, 1); await step()
     for (const t of tabsOf('a')) { Tb().updateTabT(t.id, t.t + 0.05); await step() }
-    Tb().applyTabs('a', 4, PARTS[0].d, 6, 2); await step()
+    Tb().applyTabsMany([PARTS[0]], 4, 6, 2); await step()
     expect(tabsOf('a')).toHaveLength(4)
-    Tb().applyTabs('a', 3, PARTS[0].d, 6, 2); await step()
+    Tb().applyTabsMany([PARTS[0]], 3, 6, 2); await step()
     expect(tabsOf('a')).toHaveLength(4) // four placed by hand outnumber the three asked for: all kept
   })
 
   it('re-run on a path\'s own tabs at the same count, keeps every tab where it is and gives it the new size', async () => {
-    Tb().applyTabs('a', 4, PARTS[0].d, 3, 1); await step()
+    Tb().applyTabsMany([PARTS[0]], 4, 3, 1); await step()
     const [first, ...rest] = tabsOf('a')
     Tb().updateTabT(first.id, 0.2); await step()
     const before = tabsOf('a').map((t) => [t.id, t.t])
@@ -150,12 +150,12 @@ describe('applying tabs again over hand-placed ones', () => {
   })
 
   it('leaves out an evenly spaced tab that would overlap a hand-placed one', async () => {
-    Tb().applyTabs('a', 4, PARTS[0].d, 3, 1); await step()
+    Tb().applyTabsMany([PARTS[0]], 4, 3, 1); await step()
     const even = tabsOf('a').map((t) => t.t)
     useTabStore.setState({ tabs: [] })
     // 0.2 mm along a 40 mm outline from where an even one goes: the same tab twice.
     Tb().addTab('a', even[1] + 0.005, 3, 1); await step()
-    Tb().applyTabs('a', 4, PARTS[0].d, 3, 1); await step()
+    Tb().applyTabsMany([PARTS[0]], 4, 3, 1); await step()
     expect(tabsOf('a')).toHaveLength(4)
     expect(tabsOf('a').some((t) => t.t === even[1])).toBe(false)
   })

@@ -258,7 +258,7 @@ export function useConstrainTool(g: Gesture, { stageRef, viewportRef }: CanvasVi
   }, [setPickHeld])
 
   return {
-    pickCandidates, pickHot, pickHeld, pickHeldRef, setPickHeld, allCandidatesRef,
+    pickCandidates, pickHot, pickHeld, allCandidatesRef,
     onMoveConstrainHover, onConstrainClick, onConstrainPress, landDraggedPoint, escapeConstrain, dropPicks,
   }
 }

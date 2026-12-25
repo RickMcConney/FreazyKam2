@@ -5,7 +5,7 @@ import { usePathsStore, type ImportedPath } from './pathsStore'
 import { useToolpathStore, type AnyOperation } from './toolpathStore'
 import { openOperation } from '../design/OpTags'
 import { openHoldDown } from '../design/openHoldDown'
-import { activateChip, type ObjectChip } from '../panels/TimelinePanel'
+import { activateChip, type ObjectChip } from '../panels/objectChips'
 import { completeDxfImport, showImported } from '../io/importFile'
 
 const ui = () => useUIStore.getState()

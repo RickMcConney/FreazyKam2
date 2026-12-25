@@ -20,14 +20,6 @@ import type { ReactNode } from 'react'
  *  clipped, at the cost of its own row's box. */
 export const UNIT_COL_W = 'min-w-[1.5rem]'
 
-const unitCls = `flex-shrink-0 text-label text-secondary select-none ${UNIT_COL_W}`
-
-/** The unit itself, in the reserved column. Renders the column even with no
- *  children, which is the whole point — see the header. */
-export const UnitLabel = ({ children }: { children?: ReactNode }) => (
-  <span className={unitCls}>{children}</span>
-)
-
 /** The empty column, for a row that ends in something other than a numeric field
  *  — a select, a checkbox, a text field, a slider's readout. */
 export const UnitSpacer = () => <span aria-hidden className={`flex-shrink-0 ${UNIT_COL_W}`} />

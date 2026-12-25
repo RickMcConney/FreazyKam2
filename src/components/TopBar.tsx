@@ -96,7 +96,7 @@ function FileMenu() {
     { label: 'Save as…', icon: <Save size={14} />, shortcut: shortcutLabel('save'), onSelect: () => void triggerProjectSave() },
     { kind: 'separator' },
     { label: 'Import file…', icon: <Import size={14} />, title: 'SVG, DXF, STL, image or G-code', onSelect: () => importRef.current?.click() },
-    { label: 'Export SVG or DXF…', icon: <Share size={14} />, title: 'The selected paths, or all of them', onSelect: () => useSaveDialogStore.getState().openSaveDialog('drawing') },
+    { label: 'Export SVG or DXF…', icon: <Share size={14} />, title: 'The selected paths, or all of them', help: helpAttr('export-drawing'), onSelect: () => useSaveDialogStore.getState().openSaveDialog('drawing') },
     { kind: 'separator' },
     { label: 'Project settings…', icon: <SlidersHorizontal size={14} />, title: 'Name, stock and job: saved with the project', onSelect: openProjectSettings },
   ]

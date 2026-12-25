@@ -6,7 +6,6 @@ export type OffsetCornerStyle = 'miter' | 'round' | 'square'
 export interface OffsetOpParams {
   distanceMM: number        // positive = outset, negative = inset
   cornerStyle: OffsetCornerStyle
-  joinPaths?: boolean       // if true, merge all subpaths into one result
 }
 
 const JOIN_TYPE: Record<OffsetCornerStyle, JoinType> = {

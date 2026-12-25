@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { jobPreview, segmentCuts, longLines } from './jobPreview'
-import type { MotionSegment } from '../store/toolpathStore'
+import { jobPreview, longLines } from './jobPreview'
 
 describe('jobPreview', () => {
   it('draws feed moves and breaks the line at a rapid, so travel moves are not drawn as cuts', () => {
@@ -53,26 +52,6 @@ describe('the speeds a job asks for', () => {
 
   it('is empty for a program that names none', () => {
     expect(prog('G0 X0 Y0', 'G1 X10 F300')).toEqual([])
-  })
-})
-
-describe('segmentCuts', () => {
-  const seg = (x: number, y: number, z: number, extra: Partial<MotionSegment> = {}): MotionSegment => ({ x, y, z, rapid: false, ...extra })
-
-  it('draws cutting moves shifted into work coordinates, broken at rapids and stay-down travel', () => {
-    const cuts = segmentCuts([[
-      seg(0, 0, 5, { rapid: true }), seg(0, 0, -1), seg(10, 0, -1),
-      seg(10, 0, 1, { travel: true }), seg(20, 0, 1, { travel: true }), seg(20, 0, -1), seg(20, 10, -1),
-    ]], -5, -5)
-    expect(cuts).toEqual([[[-5, -5], [5, -5]], [[15, -5], [15, 5]]])
-  })
-
-  it('follows an arc around its centre rather than cutting the chord', () => {
-    // A half circle of radius 10 about (10, 0), counter-clockwise from (20, 0) to (0, 0) through (10, 10).
-    const cuts = segmentCuts([[seg(20, 0, -1), seg(0, 0, -1, { arc: { cx: 10, cy: 0, cw: false } })]], 0, 0)
-    const top = Math.max(...cuts[0].map(([, y]) => y))
-    expect(top).toBeCloseTo(10, 1)
-    for (const [x, y] of cuts[0]) expect(Math.hypot(x - 10, y)).toBeCloseTo(10, 6)
   })
 })
 

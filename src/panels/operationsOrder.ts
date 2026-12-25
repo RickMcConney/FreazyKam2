@@ -50,10 +50,6 @@ export function toolRuns(operations: AnyOperation[]): Run[] {
   return runs
 }
 
-/** Tool changes the program will perform, which is one fewer than its runs. */
-export const toolChangeCount = (operations: AnyOperation[]): number =>
-  Math.max(0, toolRuns(operations).length - 1)
-
 /**
  * Ops rearranged so each tool's operations are contiguous, keeping the order the tools
  * first appear and the relative order within each tool. The fewest tool changes reachable

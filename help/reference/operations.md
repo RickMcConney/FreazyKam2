@@ -186,7 +186,8 @@ The button reads **Generate Female Toolpath** or **Generate Male Toolpath**.
 | Field | Meaning |
 |---|---|
 | Tool | V-bit or taper (V-groove), ball nose (round-bottomed flute) |
-| Depth | The deepest point of the flute. The profile is fractions of it |
+| Depth | The deepest point of the flute, below the start. The profile is fractions of it |
+| Start | Where the flute starts from. **Auto** starts on a pocket's floor when the whole flute lies on it, with room for the bit |
 | Step Down | Depth per pass. No pass goes more than one step deeper anywhere |
 | Height Profile | Depth along the path: left = path start, right = path end, top = surface, bottom = full depth. Drag the points |
 | Points | Number of breakpoints. Changing it re-spaces them and keeps the shape |

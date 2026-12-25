@@ -57,7 +57,7 @@ const stepsAppliedToD = (d: string, steps: TransformStep[]): string =>
  * applyTransformStep and the three-way choice below.
  *
  * The copy gets its OWN identity: a fresh `groupId`, a fresh chain of
- * `userGroups`, a fresh `clockId`, for the reason `duplicateSelected` gives —
+ * `userGroups`, a fresh `clockId`, for the reason `duplicatePaths` gives —
  * copies of a group are their own group, or copying one grew the thing being
  * copied. The remap is keyed by the OLD id, so paths that shared a group in the
  * source share one in the copy and paths that did not still do not.

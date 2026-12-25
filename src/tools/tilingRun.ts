@@ -23,12 +23,6 @@ export function stationD(t: Tiling, k: number): string {
   return stationPins(t, s, k).map((p) => generateShapeD({ type: 'circle', cx: p.x, cy: p.y, radius: p.diaMM / 2 })).join(' ')
 }
 
-/** The pin-hole paths still in the drawing, by station. */
-export function pinPaths(t: Tiling | null): (ImportedPath | undefined)[] {
-  const byId = new Map(usePathsStore.getState().paths.map((p) => [p.id, p]))
-  return (t?.pinPathIds ?? []).map((id) => byId.get(id))
-}
-
 
 /**
  * Write `next`, and — once the job has pin holes, or with `makePins` — make the pin-hole

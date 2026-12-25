@@ -509,7 +509,7 @@ describe('groupPathsForNesting', () => {
   })
 
   it('keeps parts that share a groupId only because one was DUPLICATED apart', () => {
-    // duplicateSelected remaps userGroups but carries groupId straight through,
+    // duplicatePaths remaps userGroups but carries groupId straight through,
     // so a copied shape's parts arrive wearing the original's group. Only the
     // geometry can say they are two pieces.
     const groups = groupPathsForNesting([

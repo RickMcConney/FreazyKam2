@@ -290,7 +290,7 @@ export default function MachineControlPanel() {
             M0 or the controller itself, and Resume was only on the Job card after a Pause, so
             any other hold left typing ~ in the console (issue #13). */}
         <div className="p-4 border-b border-subtle flex gap-2">
-          <StopButton wide className="flex-1 min-w-0" />
+          <StopButton className="flex-1 min-w-0" />
           <button type="button" onClick={(e) => { e.stopPropagation(); m.resume() }} disabled={!connected}
             title="Resume (~, cycle start): carry on after any hold — a STOP, a Pause or a program's M0. Harmless when nothing is held."
             className={cx('w-24 h-14 flex-shrink-0 flex flex-col items-center justify-center gap-0.5 rounded-xl border text-label font-semibold disabled:opacity-40',

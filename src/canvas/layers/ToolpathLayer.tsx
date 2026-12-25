@@ -2,7 +2,6 @@ import { memo, useMemo } from 'react'
 import { opColor } from '../../colors'
 import { Group, Shape } from 'react-konva'
 import type Konva from 'konva'
-import type { Viewport } from '../viewport'
 import { useToolpathStore, type MotionSegment, type AnyOperation } from '../../store/toolpathStore'
 import { usePostProcessorStore, linksAsRapids } from '../../store/postProcessorStore'
 import { useToolStore, type Tool } from '../../store/toolStore'
@@ -10,10 +9,6 @@ import { useUIStore } from '../../store/uiStore'
 import { useProgramShown } from '../../design/useProgramShown'
 import { arcAngles, maxCutRadiusMM } from '../../cam/geom'
 import { makeBatch, groupInto, runBox, strokeBatches, drawFrame, nativeCtx, type Box, type BatchItem, type StrokeBatch } from '../batchDraw'
-
-interface Props {
-  viewport: Viewport
-}
 
 interface SegmentGroups {
   cutting: number[][]
@@ -87,9 +82,9 @@ function groupSegments(segments: MotionSegment[]): SegmentGroups {
   return { cutting, rapid, travel, bridge, firstCut }
 }
 
-// GROUPED ONCE PER TOOLPATH, NOT ONCE PER RENDER. The layer re-renders on every pan and
-// zoom frame (its viewport prop), and grouping walked every segment of every visible op,
-// expanded every arc and allocated fresh point arrays each time. Segments arrays are
+// GROUPED ONCE PER TOOLPATH, NOT ONCE PER RENDER. Any change to the operations redraws the
+// layer, and grouping walked every segment of every visible op, expanded every arc and
+// allocated fresh point arrays each time. Segments arrays are
 // replaced, never mutated, so an unchanged array has an unchanged grouping; the WeakMap lets
 // a toolpath's grouping go when its segments do.
 const groupCache = new WeakMap<MotionSegment[], SegmentGroups>()
@@ -150,14 +145,11 @@ interface Drawn {
 
 /** What the Program's canvas filters ask of the drawing. With the Program folded, the default. */
 interface BuildOpts {
-  /** Operations drawn faint: outside the filter's scope. Null = none. */
-  faint: Set<string> | null
   rapids: boolean
   width: boolean
   direction: boolean
 }
-const PLAIN: BuildOpts = { faint: null, rapids: true, width: false, direction: false }
-const FAINT_ALPHA = 0.18
+const PLAIN: BuildOpts = { rapids: true, width: false, direction: false }
 
 function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean, opts: BuildOpts = PLAIN): Drawn {
   const visible = operations.filter((o) => o.visible && o.status === 'done' && o.segments.length > 0)
@@ -175,22 +167,21 @@ function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean, o
   for (const op of visible) {
     const g = groupsFor(op.segments)
     const color = opColor(op)
-    const faint = opts.faint?.has(op.id) ?? false
     const add = (style: Style, color: string) => {
       const item = itemOfRuns(g[style])
-      if (item) entries.push({ key: `${style}|${color}|${faint ? 1 : 0}`, item })
+      if (item) entries.push({ key: `${style}|${color}`, item })
     }
     add('cutting', color)
     if (opts.rapids) add('rapid', '#e53e3e')
     add('bridge', '#f97316')
     if (opts.rapids || !rapidLinks) add('travel', rapidLinks ? '#e53e3e' : '#38a169')
-    if (!faint && opts.width && op.type !== 'drill') {
+    if (opts.width && op.type !== 'drill') {
       const tool = tools.find((t) => t.id === op.toolId)
       const d = tool ? maxCutRadiusMM(tool) * 2 : 0
       const item = d > 0 ? itemOfRuns(g.cutting) : null
       if (item) widthEntries.push({ key: `${color}|${d}`, item })
     }
-    if (!faint && opts.direction && g.cutting.length > 0) arrows.push([color, g.cutting])
+    if (opts.direction && g.cutting.length > 0) arrows.push([color, g.cutting])
     if (op.type === 'drill') {
       const tool = tools.find((t) => t.id === op.toolId)
       const r = tool ? maxCutRadiusMM(tool) : 0
@@ -221,10 +212,9 @@ function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean, o
   })
   for (const style of order) {
     for (const [key, items] of grouped) {
-      const [st, color, faint] = key.split('|')
+      const [st, color] = key.split('|')
       if (st !== style) continue
-      const base = STYLE[style]
-      strokes.push({ ...base, color, opacity: (base.opacity ?? 1) * (faint === '1' ? FAINT_ALPHA : 1), batch: makeBatch(items) })
+      strokes.push({ ...STYLE[style], color, batch: makeBatch(items) })
     }
   }
   const holes = [...groupInto(holeEntries)].map(([color, items]) => (
@@ -341,7 +331,7 @@ function drawDots(c: CanvasRenderingContext2D, dots: Map<string, Dot[]>, ppu: nu
   }
 }
 
-export const ToolpathLayer = memo(function ToolpathLayer(_props: Props) {
+export const ToolpathLayer = memo(function ToolpathLayer() {
   // Selectors, not whole-store destructuring: the tool store has nothing to say about a
   // toolpath but its drill radius, and the toolpath store's other fields change on writes
   // this layer does not draw.
@@ -370,7 +360,7 @@ export const ToolpathLayer = memo(function ToolpathLayer(_props: Props) {
 
   const sceneFunc = useMemo(() => {
     const opts: BuildOpts = inToolpaths
-      ? { faint: null, rapids: view.rapids, width: view.width, direction: view.direction }
+      ? { rapids: view.rapids, width: view.width, direction: view.direction }
       : PLAIN
     const drawn = build(operations, tools, rapidLinks, opts)
     return (ctx: Konva.Context, shape: Konva.Shape) => {

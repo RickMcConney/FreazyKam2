@@ -97,7 +97,6 @@ export interface ToolStart {
 }
 
 export interface ParsedGcode {
-  lines: string[]
   segments: SimSegment[]
   totalTimeS: number
   toolStates: ToolState[]
@@ -591,7 +590,7 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
   if (limits) cumT = applyPlan(segs, arcRadius, arcIdOf, stopBefore, limits)
   markFeedLinks(segs)
 
-  return { lines: rawLines, segments: segs, totalTimeS: cumT, toolStates, warnings: [...warnings], messages, toolStarts: toolStarts.filter((t) => t.segIdx < segs.length), units: programUnits }
+  return { segments: segs, totalTimeS: cumT, toolStates, warnings: [...warnings], messages, toolStarts: toolStarts.filter((t) => t.segIdx < segs.length), units: programUnits }
 }
 
 // Re-time every move by the machine's planner, stamping its speed profile on it.

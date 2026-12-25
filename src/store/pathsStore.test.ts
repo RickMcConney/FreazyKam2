@@ -488,22 +488,14 @@ describe('user groups nest', () => {
     expect(S().paths.map((p) => p.userGroups)).toEqual([['g'], ['g']])
     expect(events()).toBe(0)
   })
-
-  it('hides a group whose members are all visible, and shows it otherwise', async () => {
-    await load({ paths: [path('a', { groupId: 'imp' }), path('b', { groupId: 'imp', visible: false })] })
-    S().toggleGroupVisibility('imp')
-    expect(S().paths.map((p) => p.visible)).toEqual([true, true])
-    S().toggleGroupVisibility('imp')
-    expect(S().paths.map((p) => p.visible)).toEqual([false, false])
-  })
 })
 
-describe('duplicateSelected', () => {
+describe('duplicatePaths', () => {
   it('reissues every id a copy shares with its original, so copies join no group of the original', async () => {
     // A copy that kept groupId left six paths in one gear, and the next parameter edit
     // regenerated whichever three `byPart` happened to land on.
     await load({ paths: [path('a', { groupId: 'gear1', clockId: 'clk', userGroups: ['u1'] }), path('b', { groupId: 'gear1', clockId: 'clk', userGroups: ['u1'] })], selected: ['a', 'b'] })
-    S().duplicateSelected()
+    S().duplicatePaths(S().selectedIds, 5)
     await step()
     const [a, , ca, cb] = S().paths
     for (const key of ['groupId', 'clockId'] as const) {
@@ -519,7 +511,7 @@ describe('duplicateSelected', () => {
     const operand = path('op', { hidden: true })
     const result = path('res', { d: rectD(20, 0, 10, 10), definition: { id: 'def', kind: 'boolean', op: 'union', sourceIds: ['op'] } })
     await load({ paths: [operand, result], selected: ['res'] })
-    S().duplicateSelected(5)
+    S().duplicatePaths(S().selectedIds, 5)
     await step()
     // The hidden operand comes too — a duplicated boolean is a real one — but is not selected.
     expect(S().paths).toHaveLength(4)
@@ -540,7 +532,7 @@ describe('duplicateSelected', () => {
       constraints: [between('ab', 'a', 'b'), between('bc', 'b', 'c')],
       selected: ['a', 'b'],
     })
-    S().duplicateSelected()
+    S().duplicatePaths(S().selectedIds, 5)
     await step()
     expect(useTabStore.getState().tabs).toHaveLength(2)
     const cs = useConstraintsStore.getState().constraints

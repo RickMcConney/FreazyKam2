@@ -26,14 +26,6 @@ export const WeldIcon = createLucideIcon('fk-weld', [
   ['circle', { cx: '19', cy: '5', r: '3', key: 'joint' }],
 ])
 
-// Simulate: a router bit — wide shank, tapered body, cutter tip — with a play triangle tucked
-// under the shank where the bit narrows (2.5 px clear of it).
-export const SimulateIcon = createLucideIcon('fk-simulate', [
-  ['path', { d: 'M3 2h6a1 1 0 0 1 1 1v4l-2 2v6l-2 2-2-2V9L2 7V3a1 1 0 0 1 1-1Z', key: 'bit' }],
-  ['path', { d: 'M6 17v5', key: 'tip' }],
-  ['path', { d: 'M12 11.75a1.25 1.25 0 0 1 1.88-1.08l7.5 4.375a1.25 1.25 0 0 1 0 2.16l-7.5 4.375A1.25 1.25 0 0 1 12 20.5Z', key: 'play' }],
-])
-
 // Fluting: a flute seen from above — a round end (r 5 about (7,13)) swelling out of nothing
 // at a point (22,6), the two sides drawing together towards it as the depth runs out.
 export const FlutingIcon = createLucideIcon('fk-fluting', [

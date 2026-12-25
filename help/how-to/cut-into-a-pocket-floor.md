@@ -11,6 +11,10 @@ Example: engrave 1 mm into the floor of a 3 mm pocket.
 
 If you deepen the pocket later, this cut follows it down.
 
+A flute works the same way. If it runs close to the pocket's wall, **Auto** starts it at the stock
+top, because the bit is wider higher up and would cut the wall. Choose **Floor of** *your pocket* to
+cut it on the floor anyway.
+
 ## Start options
 
 | Start | Means |

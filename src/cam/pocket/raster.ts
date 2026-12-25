@@ -200,16 +200,16 @@ class EndpointGrid {
 // from one row's end to the next row's start cuts across the inside of the bend, out of the
 // region: every hop was a lift (33 on a G). Row ends lie ON the fill's outline (or an island's),
 // and that outline is inside the region by construction, so following it from one end to the
-// other is a legal move at depth — it cuts along the edge the finishing ring cuts again. Taken
-// when every step of it passes the same travel test as a straight hop, and when it is short
-// enough to beat a lift (WALK_MAX_TOOL_DIAMETERS tool diameters past the straight distance).
+// other is a legal move at depth — it cuts along the edge the finishing ring cuts anyway, which
+// is what makes it safe: it is NOT put through the travel test a straight hop is. Taken when it
+// is short enough to beat a lift (WALK_MAX_TOOL_DIAMETERS tool diameters past the straight distance).
 const WALK_MAX_TOOL_DIAMETERS = 20
 interface WalkRing { ring: Pt2[]; cum: number[]; total: number }
 /** The walk follows the FINISHING RINGS — the path the wall pass cuts anyway, so nothing on them
  *  needs testing (the straight travel test refuses their chords by microns where the limit is
  *  curved, which is why the fill stops LINK_MARGIN_MM short of it). A row end is joined to its
  *  ring by a step of at most `reach`, from one place the tool may stand to another. */
-function walkAlongEdge(rings: WalkRing[], a: Pt2, b: Pt2, obstacles: TravelSafetyObstacles, maxLen: number, reach: number): Pt2[] | null {
+function walkAlongEdge(rings: WalkRing[], a: Pt2, b: Pt2, maxLen: number, reach: number): Pt2[] | null {
   // Every place on a ring within reach of a point, as arc length: the ring of a thin stroke has
   // its two sides a fraction of a millimetre apart, and the nearest one may be the far side —
   // a walk from there goes all the way round the end of the stroke.
@@ -237,7 +237,6 @@ function walkAlongEdge(rings: WalkRing[], a: Pt2, b: Pt2, obstacles: TravelSafet
         // The step from a row end onto the ring is within `reach` (a link margin or two) and both its
         // ends are where the tool may stand; where the row ends ON the curved limit, the straight
         // test would refuse even this, by the same microns as the ring's own chords.
-        void obstacles
         const along = (s: number) => (dir > 0 ? ((s - A.s) % total + total) % total : ((A.s - s) % total + total) % total)
         const order = ring.map((_, i) => i).filter((i) => { const d = along(cum[i]); return d > 1e-9 && d < len - 1e-9 })
           .sort((i, j) => along(cum[i]) - along(cum[j]))
@@ -445,7 +444,7 @@ function buildRasterPath(
       let score = needsLift ? dist * LIFT_PENALTY : dist
       let walk: Pt2[] | null = null
       if (needsLift && current !== null && walkable.length) {
-        walk = walkAlongEdge(walkable, current, start, travelObstacles, dist + WALK_MAX_TOOL_DIAMETERS * toolDiameterMM, 2 * LINK_MARGIN_MM)
+        walk = walkAlongEdge(walkable, current, start, dist + WALK_MAX_TOOL_DIAMETERS * toolDiameterMM, 2 * LINK_MARGIN_MM)
         if (walk) {
           needsLift = false
           score = 0

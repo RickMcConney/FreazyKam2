@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { toolRuns, toolChangeCount, groupedByTool, sameOrder, reorderedFor, groupBySheet, clearingFirst, batchGroups } from './operationsOrder'
+import { toolRuns, groupedByTool, sameOrder, reorderedFor, groupBySheet, clearingFirst, batchGroups } from './operationsOrder'
 import type { AnyOperation } from '../store/toolpathStore'
+
+/** Tool changes the program makes, as the Program list counts them: one fewer than its runs. */
+const toolChangeCount = (ops: AnyOperation[]) => Math.max(0, toolRuns(ops).length - 1)
 
 // Only id + toolId matter to the ordering maths; the rest satisfies PocketOperation.
 const op = (id: string, toolId: string): AnyOperation => ({

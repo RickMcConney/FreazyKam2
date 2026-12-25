@@ -311,7 +311,7 @@ describe('setSegments and start heights', () => {
     })
     T().revalidateStartHeights()
     expect(get('B').status).toBe('done')
-    T().moveOperation('B', 'up')
+    T().reorderOperations([get('B'), get('A')])
     expect(opIds()).toEqual(['B', 'A'])
     expect(get('B').status).toBe('needs-update')
   })
@@ -333,30 +333,16 @@ describe('status', () => {
     expect(ops().map((o) => o.status)).toEqual(['needs-update', 'done', 'error'])
   })
 
-  it('marks only done ops that use the path, as source or as island', () => {
-    useToolpathStore.setState({ operations: [op('src', 'done', { pathId: 'p' }), op('isl', 'done', { pathId: 'q', islandIds: ['p'] }), op('other', 'done', { pathId: 'q' }), op('pending', 'pending', { pathId: 'p' })] })
-    T().markNeedsUpdate('p')
-    expect(ops().map((o) => o.status)).toEqual(['needs-update', 'needs-update', 'done', 'pending'])
-  })
 })
 
 describe('program order and visibility', () => {
   const three = () => ['A', 'B', 'C'].map((id) => ({ ...pocket(id), id, status: 'done', segments: [], color: '#fff', visible: true } as AnyOperation))
 
-  it('moves an op up or down, and not past either end', async () => {
-    await load({ ops: three() })
-    T().moveOperation('A', 'up')
-    T().moveOperation('C', 'down')
-    expect(opIds()).toEqual(['A', 'B', 'C'])
-    T().moveOperation('A', 'down')
-    expect(opIds()).toEqual(['B', 'A', 'C'])
-  })
-
   it('makes a session of reordering ONE undo step, however far apart the drags', async () => {
     await load({ ops: three() })
-    T().moveOperation('A', 'down')
+    T().reorderOperations(['B', 'A', 'C'].map(get))
     await step()
-    T().moveOperation('A', 'down')
+    T().reorderOperations(['B', 'C', 'A'].map(get))
     await step()
     expect(events()).toBe(1)
     await undo()

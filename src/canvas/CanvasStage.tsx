@@ -70,12 +70,6 @@ import { canvasCursor } from './cursors'
 export type { Viewport } from './viewport'
 
 /**
- * The Konva stage and the dispatch of its pointer events. Each interaction mode is a hook of
- * its own (the use* imports above); what is left here is the part that has to see all of them
- * at once: which mode a press starts, the order a mouse move visits them, how a release ends
- * them, and the layer stack.
- */
-/**
  * A click on empty canvas, off every line: done with what was open. The selection goes, and
  * so does an open form (toolpath, Modify, Hold-down), as clicking away from a part closes its
  * Properties. A changed form asks first; kept, the click changes nothing, so the paths it
@@ -104,6 +98,12 @@ function finishPartClick({ narrowTo, toggleOutOnClick, addOnClick }: PartClick) 
   }
 }
 
+/**
+ * The Konva stage and the dispatch of its pointer events. Each interaction mode is a hook of
+ * its own (the use* imports above); what is left here is the part that has to see all of them
+ * at once: which mode a press starts, the order a mouse move visits them, how a release ends
+ * them, and the layer stack.
+ */
 export default function CanvasStage() {
   const selection = useSelectionInfo()
   const { selectionBBox, selectionScaleLocked } = selection
@@ -145,7 +145,6 @@ export default function CanvasStage() {
   // for itself (ConstraintLayerLive, PenLengthOverlay).
   const setCursorMM = useCanvasStore((s) => s.setCursorMM)
   const hoverCursor = useCanvasStore((s) => s.hoverCursor)
-  const selectPath = usePathsStore((s) => s.selectPath)
   const inSimulate = useUIStore((s) => s.step === 'simulate')
   // Simulate's 2D view: what it shows of the drawing and the toolpaths (SimViewBar).
   const sim2d = useUIStore((s) => s.sim2d)
@@ -247,10 +246,6 @@ export default function CanvasStage() {
 
   const panStartRef = useRef({ mouseX: 0, mouseY: 0, vpX: 0, vpY: 0 })
 
-  // Presses are POINTER events (mouse, pen and touch alike — Konva's mouse events never
-  // fire for a finger). A finger has no hover, and several tools place what their hover
-  // preview showed (a shape, the stamp, a measure snap), so a press that is not a mouse's
-  // first hovers where it lands, as a mouse would have on the way there.
   // The right-click menu (design/CanvasContextMenu). Only with Select on and no point being
   // edited: in a drawing tool the right button is nobody's yet. A right click on a part
   // selects it first, unless it is already in the selection, as the menu acts on that.
@@ -271,6 +266,10 @@ export default function CanvasStage() {
     openContextMenu(e, hit ? selectionItems() : canvasItems(), hit ? 'Selection' : 'Canvas')
   }, [stageRef, viewportRef, pathUnder])
 
+  // Presses are POINTER events (mouse, pen and touch alike — Konva's mouse events never
+  // fire for a finger). A finger has no hover, and several tools place what their hover
+  // preview showed (a shape, the stamp, a measure snap), so a press that is not a mouse's
+  // first hovers where it lands, as a mouse would have on the way there.
   const moveBodyRef = useRef<(e: Konva.KonvaEventObject<PointerEvent>) => void>(() => {})
   const handleStageMouseDown = useCallback((e: Konva.KonvaEventObject<PointerEvent>) => {
     const touch = e.evt.pointerType === 'touch'
@@ -445,7 +444,7 @@ export default function CanvasStage() {
       beginGesture({ type: 'dragbox', startScreen: { x: stagePointer.x, y: stagePointer.y } })
       setDragBox({ sx: stagePointer.x, sy: stagePointer.y, ex: stagePointer.x, ey: stagePointer.y, op })
     }
-  }, [selectPath, setMode, beginGesture, startDrawShape, startPenDraw, exitNodeEdit, getFlat,
+  }, [setMode, beginGesture, startDrawShape, startPenDraw, exitNodeEdit,
       onMeasurePress, onConstrainPress, placeHoldAt])
 
   // ─── per-mode mousemove handlers ──────────────────────────────────────────
@@ -740,7 +739,7 @@ useNudge(gesture)
               connectSnapTargetIdx={connectSnapTargetIdx}
             />
           )}
-          {showToolpaths && <ToolpathLayer viewport={viewport} />}
+          {showToolpaths && <ToolpathLayer />}
           {showShapes && <BridgeLayer viewport={viewport} />}
           {showShapes && <TabLayer viewport={viewport} />}
           <ShapePreviewLayer viewport={viewport} d={liveShape?.d ?? null} />

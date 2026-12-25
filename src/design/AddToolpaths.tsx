@@ -12,7 +12,7 @@ import { type ImportedPath } from '../store/pathsStore'
 import { type HelpTopic } from '../help/helpTopics'
 import { isOpenPath } from '../panels/machine/containment'
 
-export type Entry = { id: string; label: string; tile?: string; desc: string; help?: HelpTopic }
+export type Entry = { id: string; label: string; desc: string; help?: HelpTopic }
 
 const TOOLPATHS: Entry[] = [
   { id: 'profile', label: 'Profile', desc: 'Cut along a path: outside, inside or on the line', help: 'profile' },
@@ -22,7 +22,7 @@ const TOOLPATHS: Entry[] = [
   { id: 'surface', label: 'Surface', desc: 'Flatten the top of the stock', help: 'surface' },
   { id: 'inlay', label: 'Inlay', desc: 'A socket and a plug that fit into it', help: 'inlay' },
   { id: 'trochoidal', label: 'Trochoidal', desc: 'Looping cuts along a path, gentle on the tool' },
-  { id: 'photovcarve', label: 'Photo V-Carve', tile: 'Photo', desc: 'A photo as V-grooves, darker cut deeper' },
+  { id: 'photovcarve', label: 'Photo V-Carve', desc: 'A photo as V-grooves, darker cut deeper' },
   { id: 'profile3d', label: '3D Profile', desc: 'Carve an STL model or a depth map' },
   { id: 'fluting', label: 'Fluting', desc: 'Along a path, its depth following a profile you draw' },
 ]
@@ -34,7 +34,7 @@ const PATH_TOOLS: Entry[] = [
   { id: 'pattern', label: 'Pattern', desc: 'A linear or circular array', help: 'pattern' },
   { id: 'nest', label: 'Nest', desc: 'Arrange parts on the stock with the least waste', help: 'nest' },
   { id: 'nodeedit', label: 'Corners', desc: 'Round, chamfer or dogbone corners', help: 'nodeedit' },
-  { id: 'along', label: 'Along Path', tile: 'Along', desc: 'Lay text along a path', help: 'along' },
+  { id: 'along', label: 'Along Path', desc: 'Lay text along a path', help: 'along' },
   { id: 'trace', label: 'Trace', desc: 'Turn a picture into outlines', help: 'trace' },
   { id: 'duplicate', label: 'Duplicate', desc: 'Copies that follow the mouse; click to place each', help: 'duplicate' },
 ]
@@ -42,12 +42,12 @@ const PATH_TOOLS: Entry[] = [
 // The ids are what openHoldDown opens: 'bridges' is the Tabs form on its holding-strips kind.
 const HOLD_DOWN: Entry[] = [
   { id: 'tabs', label: 'Tabs', desc: 'Small bridges on a part\'s outline that keep it attached to the stock', help: 'tabs' },
-  { id: 'bridges', label: 'Holding Strips', tile: 'Strips', desc: 'Strips joining the parts of a tight nest to each other and the sheet', help: 'strips' },
+  { id: 'bridges', label: 'Holding Strips', desc: 'Strips joining the parts of a tight nest to each other and the sheet', help: 'strips' },
 ]
 
 // How the job is laid out on the machine: the ids are the forms they open.
 const JOB: Entry[] = [
-  { id: 'doublesided', label: 'Double-Sided', tile: 'Two-Sided', desc: 'Cut both faces of a board, flipped on dowels', help: 'doublesided' },
+  { id: 'doublesided', label: 'Double-Sided', desc: 'Cut both faces of a board, flipped on dowels', help: 'doublesided' },
   { id: 'tiling', label: 'Tiling', desc: 'A board longer than the machine, cut in tiles', help: 'tiling' },
 ]
 

@@ -1,10 +1,9 @@
-// The toolbar's MCP button and its connect dialog: turn the MCP bridge on for
+// The MCP connect dialog, opened from the top bar's MCP button: turn the MCP bridge on for
 // this browser, see whether the server is answering, and the few lines of setup
 // that make an AI app (any MCP client) start the server. The bridge itself is mcp/bridgeClient.ts.
 
 import { useState } from 'react'
-import { Check, Copy, Plug, X } from 'lucide-react'
-import { ICON } from '../theme'
+import { Check, Copy, X } from 'lucide-react'
 import {
   useMcpBridgeStore, setMcpBridgeEnabled, reconnectMcpBridge, setMcpBridgePort, type BridgeState,
 } from '../mcp/bridgeClient'
@@ -12,11 +11,11 @@ import { DEFAULT_PORT } from '../mcp/protocol'
 import { Modal } from '../ui'
 
 export const DOT: Record<BridgeState, string> = {
-  off: 'bg-gray-400 bg-hover',
+  off: 'bg-gray-400',
   waiting: 'bg-amber-500',
   connecting: 'bg-amber-500',
   connected: 'bg-green-500',
-  replaced: 'bg-gray-400 bg-hover',
+  replaced: 'bg-gray-400',
   error: 'bg-danger',
 }
 
@@ -29,25 +28,6 @@ function stateText(state: BridgeState, detail: string | null): string {
     case 'replaced': return 'Another FreazyKam tab connected, so this one let go.'
     case 'error': return detail ?? 'The connection failed.'
   }
-}
-
-export function McpButton() {
-  const [open, setOpen] = useState(false)
-  const state = useMcpBridgeStore((s) => s.state)
-  return (
-    <>
-      <button
-        title="Connect an AI assistant to this tab (MCP)"
-        onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 h-8 px-2 rounded text-body transition-colors text-secondary hover:text-primary hover:bg-hover"
-      >
-        <Plug size={ICON.md} />
-        <span>MCP</span>
-        <span className={`w-2 h-2 rounded-full ${DOT[state]}`} />
-      </button>
-      {open && <McpDialog onClose={() => setOpen(false)} />}
-    </>
-  )
 }
 
 const numCls = 'flex-shrink-0 w-6 h-6 rounded-full bg-inverse text-on-inverse text-xs font-semibold flex items-center justify-center'

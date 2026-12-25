@@ -29,5 +29,5 @@ were. Where a frame shows something the app cannot do yet, no button was added f
 
 - **Feed and spindle** on the Machine screen: the bar is an indicator of the value the
   controller reports, not a slider; −10 / −1 / Reset / +1 / +10 set it.
-- **3D background** in dark mode is slate (`#334155`), not the frame's near-black, so the
+- **3D background** in dark mode is slate (`#2a2d33`, the token `three/bg`), not the frame's near-black, so the
   dark tool holder and walnut stock stay visible.

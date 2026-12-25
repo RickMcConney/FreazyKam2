@@ -102,7 +102,6 @@ interface ToolpathLineEntry {
 
 interface SceneRefs {
   toolpathLines: Map<string, ToolpathLineEntry>  // op.id → its cached line
-  renderer: THREE.WebGLRenderer
   scene: THREE.Scene
   camera: THREE.PerspectiveCamera
   controls: OrbitControls
@@ -232,7 +231,7 @@ export default function ThreeView() {
     scene.add(gridHelper)
 
     const refs: SceneRefs = {
-      renderer, scene, camera, controls,
+      scene, camera, controls,
       workpieceGroup, toolpathGroup, shapesGroup,
       toolMesh: null,
       axesHelper,

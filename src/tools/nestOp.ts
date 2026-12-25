@@ -1208,7 +1208,7 @@ const toGroup = (ms: Member[]): NestGroup => ({
  * the whole rectangle between them. The gear's own teeth, spokes, bore and
  * marking, by contrast, are one disc and must not be prised apart.
  *
- * A `groupId` IS NOT ONE SHAPE. `duplicateSelected` remaps `userGroups` but
+ * A `groupId` IS NOT ONE SHAPE. `duplicatePaths` remaps `userGroups` but
  * carries `groupId` straight through, so nineteen tracks copied from four
  * originals arrive here as four groups of up to eighteen paths — nineteen
  * independent pieces wearing four labels. Nothing in the data says which body

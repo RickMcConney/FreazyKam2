@@ -26,7 +26,6 @@ interface TabVisual {
   tx: number
   ty: number
   lengthMM: number
-  heightMM: number
   /** Which side of the path is OUTSIDE the shape: +1 its left (the tangent turned CCW), −1
    *  its right. The handle points that way, into open stock rather than across the part. */
   outSide: 1 | -1
@@ -233,7 +232,7 @@ export const TabLayer = memo(function TabLayer({ viewport }: Props) {
         if (hit && hit.outline === outline && hit.v.pathId === path.id) { out.push(hit.v); continue }
         const pos = tabPointAt(outline, tab.t)
         if (!pos) continue
-        const v: TabVisual = { id: tab.id, pathId: path.id, outline, x: pos.x, y: pos.y, tx: pos.tx, ty: pos.ty, lengthMM: tab.lengthMM, heightMM: tab.heightMM, outSide: outsideSide(outline, pos.x, pos.y, pos.tx, pos.ty) }
+        const v: TabVisual = { id: tab.id, pathId: path.id, outline, x: pos.x, y: pos.y, tx: pos.tx, ty: pos.ty, lengthMM: tab.lengthMM, outSide: outsideSide(outline, pos.x, pos.y, pos.tx, pos.ty) }
         visualCache.set(tab, { outline, v })
         out.push(v)
       }

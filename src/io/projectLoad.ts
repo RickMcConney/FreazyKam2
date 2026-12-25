@@ -257,7 +257,6 @@ function installProject(project: ParsedProject, fileName?: string) {
   // constraints are by then.
   useConstraintsStore.getState().replaceConstraints(project.constraints)
 
-  useProjectStore.getState().markClean()
   // History is session-scoped: a snapshot stack holds live objects, which no file
   // can carry, so undo starts here rather than unwinding into the file's past.
   useTimelineStore.getState().resetToCurrentState()
@@ -425,7 +424,6 @@ export function newProject() {
   useConstraintsStore.getState().replaceConstraints([])
   clearDocumentStock()
   useProjectStore.getState().setName('Untitled Project')
-  useProjectStore.getState().markClean()
   useTimelineStore.getState().resetToCurrentState()
   useCanvasStore.getState().requestFit()
   // Workpiece settings (size, origin, thickness, material) are persisted in

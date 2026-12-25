@@ -296,7 +296,6 @@ interface PostProcessorState {
   deleteProfile: (id: string) => void
   resetProfile: (id: string) => void
   updateProfile: (id: string, updates: Partial<Omit<PostProcessorProfile, 'id'>>) => void
-  replaceState: (profiles: PostProcessorProfile[], activeId: string) => void
   getActiveProfile: () => PostProcessorProfile
 }
 
@@ -350,8 +349,6 @@ export const usePostProcessorStore = create<PostProcessorState>()(
         set((s) => ({
           profiles: s.profiles.map((p) => (p.id === id ? { ...p, ...updates } : p)),
         })),
-
-      replaceState: (profiles, activeId) => set({ profiles, activeId }),
 
       getActiveProfile: () => {
         const { profiles, activeId } = get()

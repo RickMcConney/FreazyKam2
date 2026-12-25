@@ -85,6 +85,5 @@ export function saveProject(explicitName?: string) {
   const safeName = sanitizeFileName(data.name || 'project')
   const json = JSON.stringify(data, null, 2)
   downloadText(json, `${safeName}.fkam`, 'application/json')
-  useProjectStore.getState().markClean()
   useTimelineStore.getState().markSaved()
 }

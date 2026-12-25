@@ -10,14 +10,11 @@ import type { ComponentType, CSSProperties } from 'react'
 import {
   Anchor, Box, Circle, CircleDot, Columns3, CopyPlus, DraftingCompass, Drill, Fence, FileCode, FlipHorizontal2, Image as ImageIcon,
   Layers, LayoutGrid, Link2, PenTool, RefreshCw, Ruler,
-  SquaresUnite, Star, Target, Type, Import, SquareSquare, Blocks, VectorSquare, PencilSparkles,
+  SquaresUnite, Star, Target, Type, SquareSquare, Blocks, VectorSquare, PencilSparkles,
 } from 'lucide-react'
 import { TabsIcon, AlongPathIcon, FlutingIcon, WeldIcon } from '../panels/pathToolIcons'
 
 export type IconComponent = ComponentType<{ size?: number; className?: string; style?: CSSProperties; strokeWidth?: number }>
-
-// Interface icons are 16 px (the design draws every rail, bar and panel icon at 16).
-export const ICON_SIZE = 16
 
 export const InlayIcon = ({ size = 24, className, style }: { size?: number; className?: string; style?: CSSProperties }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} style={style}>
@@ -51,7 +48,7 @@ export const RAIL_ICONS = {
   // The two halves (draw, cam), Hold-down (the right-click menu) and the
   // tools each have an icon of their own: folded, they stand in one column.
   draw: DraftingCompass, cam: Drill, pen: PenTool, text: Type,
-  measure: Ruler, constrain: Link2, import: Import, holddown: Anchor,
+  measure: Ruler, constrain: Link2, holddown: Anchor,
 } satisfies Record<string, IconComponent>
 
 type Glyph = 'ring' | 'ring-dashed' | 'block' | 'dot' | 'triangle' | 'triangle-outline' | 'square' | 'star' | 'hexagon' | 'diamond' | 'diamond-outline' | 'bar' | 'half' | 'columns'

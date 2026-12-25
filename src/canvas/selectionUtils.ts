@@ -2,7 +2,7 @@ import { pathExtents } from '../cam/pathFlattener'
 import { parseD, stringifyD, applyMat, type Mat6, type ImportedPath } from '../importers/svgImporter'
 import { splitCompoundPath } from './nodeUtils'
 import { generateShapeD, translateShapeParams, scaleShapeParams, shapeDisplayName, type ShapeParams } from '../shapes/shapeGenerators'
-import type { PathEditGesture } from '../timeline/events'
+
 import { outerGroupOf, transformObjects } from '../store/pathGroups'
 import { cellOfPoint, cellOffset, cellKey, STOCK_CELL, type Cell, type Stock } from '../cam/sheets'
 
@@ -469,27 +469,6 @@ export function consolidateSteps(steps: TransformStep[], bbox: BBox): TransformS
   for (const step of result) partial = composeMat6(partial, matForStep(step))
   result.push({ kind: 'translate', dx: e - partial[4], dy: f - partial[5] })
   return result
-}
-
-// What a canonical step list should be labeled as in the timeline — 'move'
-// etc. when only one KIND of change is actually non-identity, 'transform'
-// once more than one is (e.g. mirroring a chip that already had a move).
-// consolidateSteps always includes a translate step even when dx/dy end up
-// ~0 (so replay has somewhere to put drift-correction), so that one alone
-// needs an explicit magnitude check — scale/skew/rotate/mirror are already
-// only present in `steps` when genuinely non-identity.
-export function gestureForSteps(steps: TransformStep[]): PathEditGesture {
-  const EPS = 1e-6
-  const kinds = new Set<PathEditGesture>()
-  for (const step of steps) {
-    if (step.kind === 'translate') {
-      if (Math.abs(step.dx) > EPS || Math.abs(step.dy) > EPS) kinds.add('move')
-    } else {
-      kinds.add(step.kind)
-    }
-  }
-  if (kinds.size === 1) return [...kinds][0]
-  return kinds.size === 0 ? 'move' : 'transform'
 }
 
 // Apply one transform step to a path's CURRENT d/shapeParams. Shared by every

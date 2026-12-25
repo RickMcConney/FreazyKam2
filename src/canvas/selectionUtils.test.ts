@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   getBBox, getMultiBBox, translateD, scaleAroundD, rotateAroundD, mirrorD, skewAroundD,
-  extractCircles, extractRectInfo, isPlacementOnly, gestureForSteps, consolidateSteps,
+  extractCircles, extractRectInfo, isPlacementOnly, consolidateSteps,
   foldPlacement, applyPlacementD, applyTransformSteps, transformPoint,
   dragBoxEncloses, wholeGroupsOnly, locationOrder, isIdentityStep, type TransformStep, isRegistrationPath, isTilePinPath,
 } from './selectionUtils'
@@ -326,17 +326,6 @@ describe('isPlacementOnly', () => {
   it('is false for nothing at all', () => {
     expect(isPlacementOnly([])).toBe(false)
     expect(isPlacementOnly(undefined)).toBe(false)
-  })
-})
-
-describe('gestureForSteps', () => {
-  it('names a single gesture and calls a mixed chain a transform', () => {
-    expect(gestureForSteps([T(1, 1)])).toBe('move')
-    expect(gestureForSteps([R(10)])).toBe('rotate')
-    expect(gestureForSteps([S(2)])).toBe('scale')
-    expect(gestureForSteps([MIR('y')])).toBe('mirror')
-    expect(gestureForSteps([SK(0.1, 0)])).toBe('skew')
-    expect(gestureForSteps([T(1, 1), R(10)])).toBe('transform')
   })
 })
 

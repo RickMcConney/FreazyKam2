@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { X, Copy, Check, ListStart, Search, ChevronUp, ChevronDown } from 'lucide-react'
+import { Copy, Check, ListStart, Search, ChevronUp, ChevronDown } from 'lucide-react'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { IconButton, cx } from '../ui'
 import { useSimStore } from '../store/simStore'
@@ -10,12 +10,11 @@ import { AXIS_COLORS } from '../colors'
 
 const ROW_H = 20  // px per line — matches text-body + leading-5 + py-px
 
-export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
+export default function GcodeViewer() {
   // The text and where its lines start: a line is sliced out only when it scrolls into view.
   const gcode = useSimStore((s) => s.gcode)
   const lineStarts = useSimStore((s) => s.lineStarts)
   const lineCount = lineStarts.length
-  const toggleGcodeViewer = useSimStore((s) => s.toggleGcodeViewer)
   const playing = useSimStore((s) => s.playing)
 
   // Selector returns integer — only causes re-render when line number changes, not every frame
@@ -100,7 +99,7 @@ export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
   const totalH = lineCount * ROW_H
 
   return (
-    <div className={`${fill ? 'flex-1 min-h-0' : 'h-40 flex-shrink-0 border-t border-default'} flex flex-col bg-panel`}>
+    <div className="flex-1 min-h-0 flex flex-col bg-panel">
       <div className="flex items-center gap-2 h-12 pl-4 pr-2 border-b border-subtle flex-shrink-0">
         <span className="text-title font-semibold text-primary">G-code</span>
         <span className="flex-1 min-w-0 truncate text-label text-tertiary font-mono">
@@ -113,9 +112,6 @@ export default function GcodeViewer({ fill = false }: { fill?: boolean }) {
         <IconButton label={copied ? 'Copied' : 'Copy the program'} size={28} onClick={copyToClipboard}>
           {copied ? <Check size={16} className="text-ok" /> : <Copy size={16} />}
         </IconButton>
-        {!fill && (
-          <IconButton label="Close" size={28} onClick={toggleGcodeViewer}><X size={16} /></IconButton>
-        )}
       </div>
       {searchOpen && (
         <div className="flex items-center gap-1.5 px-3 py-2 border-b border-subtle flex-shrink-0">

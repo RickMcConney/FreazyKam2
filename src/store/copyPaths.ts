@@ -1,6 +1,6 @@
 // ONE COPY OF A SET OF PATHS — shared by Duplicate (Ctrl+D) and Paste (Ctrl+V).
 //
-// These were two hand-kept copies of the same remap, one in pathsStore.duplicateSelected
+// These were two hand-kept copies of the same remap, one in pathsStore.duplicatePaths
 // and one in pathClipboard.remapForPaste, whose comments said "same rule, same words" three
 // times over — and they had already drifted: Duplicate left a path's holding tabs behind
 // where Paste carried them, and Copy put a boolean on the clipboard without the hidden

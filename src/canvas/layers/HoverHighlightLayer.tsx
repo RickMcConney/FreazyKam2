@@ -25,26 +25,22 @@ function path2dOf(p: ImportedPath): Path2D {
 }
 
 // The same per OBJECT for a toolpath's moves: segments arrays are replaced on every
-// regenerate, never mutated, so a hover over a big pocket builds its Path2D once. Split
-// into one run per TOOL, at each tool change, so each run can be drawn at its bit's width;
-// `toolId: null` is the op's own tool, until the first change.
-interface MoveRun { toolId: string | null; path: Path2D; plunges: [number, number][] }
-const moveRuns = new WeakMap<MotionSegment[], MoveRun[]>()
-function movesOf(segs: MotionSegment[]): MoveRun[] {
+// regenerate, never mutated, so a hover over a big pocket builds its Path2D once: one per
+// run between tool changes.
+const moveRuns = new WeakMap<MotionSegment[], Path2D[]>()
+function movesOf(segs: MotionSegment[]): Path2D[] {
   let runs = moveRuns.get(segs)
   if (runs) return runs
   // Cutting moves only, with arcs drawn as arcs, so what lights up is the path the tool's
   // centre actually takes (toolpathRuns, which says why a rapid does not lose the pen).
-  runs = toolpathRuns(segs).map(({ toolId, cmds }) => {
+  runs = toolpathRuns(segs).map(({ cmds }) => {
     const path = new Path2D()
-    const plunges: [number, number][] = []
     for (const c of cmds) {
       if (c.k === 'M') path.moveTo(c.x, c.y)
       else if (c.k === 'L') path.lineTo(c.x, c.y)
-      else if (c.k === 'D') plunges.push([c.x, c.y])
-      else path.arc(c.cx, c.cy, c.r, c.a0, c.a1, c.anticlockwise)
+      else if (c.k !== 'D') path.arc(c.cx, c.cy, c.r, c.a0, c.a1, c.anticlockwise)
     }
-    return { toolId, path, plunges }
+    return path
   })
   moveRuns.set(segs, runs)
   return runs
@@ -52,11 +48,11 @@ function movesOf(segs: MotionSegment[]): MoveRun[] {
 
 // The swath, per segments array and per (tool, surface) it was measured for: a V-carve's
 // depth-dependent widths are worked out once per hover target, not on every redraw.
-interface SwathGroup { toolId: string | null; widths: { width: number; path: Path2D; discs: [number, number][] }[] }
-const swaths = new WeakMap<MotionSegment[], { key: string; tools: readonly Tool[]; groups: SwathGroup[] }>()
-function swathOf(segs: MotionSegment[], tools: readonly Tool[], toolFor: (id: string | null) => Tool | undefined, surfaceZ: number, key: string): SwathGroup[] {
+interface Swath { width: number; path: Path2D; discs: [number, number][] }
+const swaths = new WeakMap<MotionSegment[], { key: string; tools: readonly Tool[]; widths: Swath[] }>()
+function swathOf(segs: MotionSegment[], tools: readonly Tool[], toolFor: (id: string | null) => Tool | undefined, surfaceZ: number, key: string): Swath[] {
   const hit = swaths.get(segs)
-  if (hit && hit.key === key && hit.tools === tools) return hit.groups
+  if (hit && hit.key === key && hit.tools === tools) return hit.widths
   // How wide the tool cuts at z: its radius that far above its tip, the surface being the
   // op's own start (a carve into a pocket floor is measured from the floor). Above the
   // surface it cuts nothing, so the glow is its centreline alone there.
@@ -76,12 +72,9 @@ function swathOf(segs: MotionSegment[], tools: readonly Tool[], toolFor: (id: st
     }
     return { path, discs }
   }
-  const groups = swathRuns(segs, widthAt).map((r) => ({
-    toolId: r.toolId,
-    widths: [...r.byWidth].map(([width, cmds]) => ({ width, ...toPath(cmds) })),
-  }))
-  swaths.set(segs, { key, tools, groups })
-  return groups
+  const widths = swathRuns(segs, widthAt).flatMap((r) => [...r.byWidth].map(([width, cmds]) => ({ width, ...toPath(cmds) })))
+  swaths.set(segs, { key, tools, widths })
+  return widths
 }
 
 /**
@@ -162,30 +155,28 @@ export const HoverHighlightLayer = memo(function HoverHighlightLayer({ viewport 
         for (const { segs, toolId, surfaceZ } of segRuns) {
           const toolFor = (id: string | null) => toolById.get(id ?? toolId)
           // Rebuilt when the toolpath, its tool, its surface or the tool library changes.
-          for (const group of swathOf(segs, tools, toolFor, surfaceZ, `${surfaceZ}|${toolId}`)) {
-            for (const { width, path, discs } of group.widths) {
-              const w = Math.max(width, 3 * px)
-              c.strokeStyle = GLOW
-              c.globalAlpha = 0.35
-              c.lineWidth = w
-              c.stroke(path)
-              // A plunge — a drilled hole, a straight-down entry — is the bit's disc at the
-              // depth it reaches, the same swath glow as a cut, ringed at its edge.
-              if (discs.length) {
-                const r = w / 2
-                const d2 = new Path2D()
-                for (const [x, y] of discs) { d2.moveTo(x + r, y); d2.arc(x, y, r, 0, 2 * Math.PI) }
-                c.fillStyle = GLOW
-                c.fill(d2)
-                c.globalAlpha = 1
-                c.lineWidth = 2 * px
-                c.stroke(d2)
-              }
+          for (const { width, path, discs } of swathOf(segs, tools, toolFor, surfaceZ, `${surfaceZ}|${toolId}`)) {
+            const w = Math.max(width, 3 * px)
+            c.strokeStyle = GLOW
+            c.globalAlpha = 0.35
+            c.lineWidth = w
+            c.stroke(path)
+            // A plunge — a drilled hole, a straight-down entry — is the bit's disc at the
+            // depth it reaches, the same swath glow as a cut, ringed at its edge.
+            if (discs.length) {
+              const r = w / 2
+              const d2 = new Path2D()
+              for (const [x, y] of discs) { d2.moveTo(x + r, y); d2.arc(x, y, r, 0, 2 * Math.PI) }
+              c.fillStyle = GLOW
+              c.fill(d2)
+              c.globalAlpha = 1
+              c.lineWidth = 2 * px
+              c.stroke(d2)
             }
           }
           c.globalAlpha = 1
           c.lineWidth = 2 * px
-          for (const run of movesOf(segs)) c.stroke(run.path)
+          for (const path of movesOf(segs)) c.stroke(path)
         }
         c.restore()
       }} />

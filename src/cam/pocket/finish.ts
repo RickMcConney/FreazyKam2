@@ -49,7 +49,6 @@ export interface PocketFinishParams {
   rampIn?: boolean
   /** Go round the walls twice: the second lap takes off what the tool's deflection left. */
   springPass?: boolean
-  startNear?: { x: number; y: number }
   startZMM?: number
   safeHeightMM?: number
   /** Corner relief, as a pocket's own (cam/cornerRelief). */
@@ -101,7 +100,7 @@ export function generatePocketFinish(
   const rampDist = params.rampIn ? 2 * tool.diameterMM : undefined
   const common = {
     stepoverPercent: params.stepoverPercent, direction: params.direction, fillDirection: params.fillDirection, islandDs: [], angle: 0,
-    startNear: params.startNear, rampIn: params.rampIn, safeHeightMM: params.safeHeightMM,
+    rampIn: params.rampIn, safeHeightMM: params.safeHeightMM,
   }
 
   const { regions, islands } = resolvePocketRegions(boundaryD, params.islandDs, params.finishAllowanceMM ?? 0, params.relief)
@@ -184,7 +183,7 @@ export function generatePocketFinish(
     for (let lap = 0; lap < (params.springPass ? 2 : 1); lap++) {
       // Entered from the start surface: down through the kerf beside the wall, which the
       // stock left on it only grazes.
-      at = emitLinkedContourRings(lapRings, bottomZ, obstacles, laps, params.startNear, rampDist, bottomZ, safeZ,
+      at = emitLinkedContourRings(lapRings, bottomZ, obstacles, laps, undefined, rampDist, bottomZ, safeZ,
         tool.diameterMM, at, false, false, startZ)
     }
     if (at) laps.push({ x: at[0], y: at[1], z: safeZ, rapid: true })

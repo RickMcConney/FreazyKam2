@@ -527,9 +527,7 @@ interface ToolpathState {
   toggleVisibility: (id: string) => void
   // Same, for a whole tool run in one event.
   setOperationsVisible: (ids: string[], visible: boolean) => void
-  moveOperation: (id: string, dir: 'up' | 'down') => void
   replaceOperations: (operations: AnyOperation[]) => void
-  markNeedsUpdate: (pathId: string) => void
   // Flags operations whose start height no longer matches what their segments were cut
   // from — a reorder, a deleted op or an edited depth all move the floor another op
   // sits on, and nothing about THAT op changed. Not recorded: it's derived state.
@@ -1092,30 +1090,7 @@ export const useToolpathStore = create<ToolpathState>()((set, get) => ({
     useTimelineStore.getState().record({ kind: 'op.setVisible', opIds: ids, visible, opType })
   },
 
-  moveOperation: (id, dir) => {
-    const s = get()
-    const idx = s.operations.findIndex((o) => o.id === id)
-    if (idx < 0) return
-    const newIdx = dir === 'up' ? idx - 1 : idx + 1
-    if (newIdx < 0 || newIdx >= s.operations.length) return
-    const ops = [...s.operations]
-    const [removed] = ops.splice(idx, 1)
-    ops.splice(newIdx, 0, removed)
-    s.reorderOperations(ops)
-  },
-
   replaceOperations: (operations) => set({ operations }),
-
-  markNeedsUpdate: (pathId) => {
-    set((s) => ({
-      operations: s.operations.map((o) =>
-        o.status === 'done' && refsPathId(o, pathId) ? { ...o, status: 'needs-update' } as AnyOperation : o
-      ),
-    }))
-    // Moving the path that defines a pocket moves the floor of everything sitting in it,
-    // and those ops don't reference the path themselves.
-    get().revalidateStartHeights()
-  },
 
   restateSafeHeight: () => {
     const { safeHeightMM } = useWorkpieceStore.getState()

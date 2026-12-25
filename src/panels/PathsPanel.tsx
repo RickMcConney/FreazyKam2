@@ -22,7 +22,8 @@ import { cellKey, sameCell, type Cell } from '../cam/sheets'
 import { pathCell, sheetName, useActiveSheet } from '../canvas/useSheets'
 import { renamePath, renameGroup } from '../tools/renamePaths'
 import { OpTags, useOpsByPath } from '../design/OpTags'
-import { pathVisual, buildChips, activateChip, chipDeleter, type ObjectChip } from './TimelinePanel'
+import { buildChips, activateChip, chipDeleter, type ObjectChip } from './objectChips'
+import { pathVisual } from './pathVisual'
 import type { AnyOperation } from '../store/toolpathStore'
 import { sourceTree, type SourceItem } from './sourceTree'
 import { selectionItems } from '../design/CanvasContextMenu'
@@ -34,7 +35,7 @@ const reveal = (shown: boolean) => (shown ? 'opacity-100' : 'opacity-0 group-hov
 const iconBtn = (shown: boolean) => `${reveal(shown)} p-0.5 rounded hover:bg-hover text-tertiary hover:text-primary transition-opacity`
 const deleteBtn = (shown: boolean) => `${reveal(shown)} p-0.5 rounded hover:bg-danger/40 text-tertiary hover:text-danger transition-opacity`
 // The list is ALPHABETICAL at every level, folders before rows — natural order, so
-// "Part 2" comes before "Part 10". Document order still lives in the Objects strip.
+// "Part 2" comes before "Part 10". The top level is in creation order (PathTree).
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
 function sortItems(items: SourceItem[]): SourceItem[] {
   const nameOf = (it: SourceItem) => (it.kind === 'path' ? it.path.name : it.name)
@@ -332,7 +333,7 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
 
 /**
  * ONE FOLDER PER USER OPERATION that made several objects, as the old timeline had one chip
- * per click (TimelinePanel buildChips): a Duplicate of a selection, a Pattern, an Offset of
+ * per click (buildChips): a Duplicate of a selection, a Pattern, an Offset of
  * several paths, a Weld, a clock's parts. Without it every copy was a row of its own, and
  * clearing them away was a delete per row. Pure. From Rick's icon-panel.
  */
@@ -340,7 +341,7 @@ export function operationFolders(paths: ImportedPath[]): { key: string; label: s
   const byId = new Map(paths.map((p) => [p.id, p]))
   const out: { key: string; label: string; paths: ImportedPath[]; chip?: ObjectChip; clockChip?: ObjectChip }[] = []
   const taken = new Set<string>()
-  const chips = buildChips(paths, [])
+  const chips = buildChips(paths)
   // A clock is many shapes from one designer: all its parts in one folder.
   const clocks = new Map<string, ImportedPath[]>()
   for (const p of paths) if (p.clockId) { const l = clocks.get(p.clockId); if (l) l.push(p); else clocks.set(p.clockId, [p]) }
@@ -458,9 +459,8 @@ function PathTree({ paths, openSource, toggleSource, nested = false }: {
   return <>{items.map((it) => it.node)}</>
 }
 
-/** The document's paths as a tree. `embedded`: the Objects section of the left panel, which
- *  owns the heading and the scrolling. */
-export default function PathsPanel({ embedded = false }: { embedded?: boolean }) {
+/** The document's paths as a tree. The Objects tab around it owns the heading and the scrolling. */
+export default function PathsPanel() {
   const paths = usePathsStore((s) => s.paths)
   const byPath = useOpsByPath()
   const widthMM = useWorkpieceStore((s) => s.widthMM)
@@ -517,20 +517,18 @@ export default function PathsPanel({ embedded = false }: { embedded?: boolean })
 
   return (
     <OpsCtx.Provider value={byPath}>
-    <div ref={rootRef} className={embedded ? 'flex flex-col' : 'flex flex-col h-full overflow-y-auto'}>
-      {!embedded && <p className="px-3 pt-2 pb-1 text-label font-semibold text-secondary uppercase tracking-wider">Paths</p>}
-
+    <div ref={rootRef} className="flex flex-col">
       {paths.length === 0 ? (
         <div className="px-3 py-6 text-body text-tertiary text-center">
           <Layers size={ICON.lg} className="mx-auto mb-2 opacity-30" />
           Nothing drawn yet. Draw with the tools on the left, or import a file.
         </div>
       ) : sheets.length <= 1 ? (
-        <ul data-objects className={embedded ? 'space-y-0.5' : 'px-2 pb-2 space-y-0.5'} onMouseLeave={() => hover([])}>
+        <ul data-objects className="space-y-0.5" onMouseLeave={() => hover([])}>
           <PathTree paths={paths} openSource={openSource} toggleSource={toggleSource} />
         </ul>
       ) : (
-        <ul data-objects className={embedded ? 'space-y-1' : 'px-2 pb-2 space-y-1'} onMouseLeave={() => hover([])}>
+        <ul data-objects className="space-y-1" onMouseLeave={() => hover([])}>
           {sheets.map((g) => {
             const name = g.k >= 0 ? sheetName(g.cell, g.k, doubleSided) : 'Hidden, off the sheets'
             const open = !folded.has(g.key)

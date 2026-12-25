@@ -151,8 +151,6 @@ describe('parseGcode — warnings instead of mis-simulation', () => {
     const lf = parseGcode(src.join('\n') + '\n')
     const crlf = parseGcode(src.join('\r\n') + '\r\n')
     expect(crlf.segments).toEqual(lf.segments)
-    expect(crlf.lines).toEqual(lf.lines)
-    expect(crlf.lines.some((l) => l.includes('\r'))).toBe(false)
     expect(crlf.segments.map((s) => [s.x, s.y, s.z])).toEqual([[10, 0, 5], [10, 2, 5]])
   })
 
@@ -261,7 +259,7 @@ describe('lineAt — the viewer reads a line without the program being split', (
   it('returns exactly the lines parseGcode splits a program into, LF and CRLF alike', () => {
     for (const text of ['', 'G1 X1', 'G1 X1\n', 'a\r\nb\nc\r\n', '\r\n\r\n', 'x\r', ';c\r\nG0 Z5\r']) {
       const starts = lineStartsOf(text)
-      expect(Array.from(starts, (_, i) => lineAt(text, starts, i))).toEqual(parseGcode(text).lines)
+      expect(Array.from(starts, (_, i) => lineAt(text, starts, i))).toEqual(text.split(/\r?\n/))
     }
   })
 })

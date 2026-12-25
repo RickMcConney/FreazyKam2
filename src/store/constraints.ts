@@ -1315,62 +1315,6 @@ function nameOfBody(paths: ImportedPath[], key: string): string {
 // ─── Reading the graph ────────────────────────────────────────────────────────
 
 /**
- * The other bodies that move with this one when it is dragged.
- *
- * Everything reachable through the constraint graph, in either direction — the
- * graph is undirected as far as a drag is concerned (see solveConstraints), so
- * there is no root and every part of a chain carries the rest. Used only to tell
- * the user how much a drag is about to shift, which is the one thing a drawing
- * of parts with dimension lines between them cannot show.
- */
-export function bodiesMovingWith(
-  paths: ImportedPath[],
-  constraints: Constraint[],
-  bodyKey: string,
-): Set<string> {
-  const adj = new Map<string, Set<string>>()
-  const link = (a: string, b: string) => {
-    const set = adj.get(a)
-    if (set) set.add(b); else adj.set(a, new Set([b]))
-  }
-  for (const c of constraints) {
-    const a = refBodyKey(paths, c.from)
-    const b = refBodyKey(paths, c.to)
-    if (!a || !b || a === b) continue
-    link(a, b); link(b, a)
-  }
-  const seen = new Set<string>([bodyKey])
-  const queue = [bodyKey]
-  while (queue.length > 0) {
-    for (const next of adj.get(queue.shift()!) ?? []) {
-      if (seen.has(next)) continue
-      seen.add(next)
-      queue.push(next)
-    }
-  }
-  seen.delete(bodyKey)
-  return seen
-}
-
-/**
- * Whether the stock holds this body in one axis or both — the one case where a
- * drag really is refused, ground being ground.
- */
-export function groundedAxes(
-  paths: ImportedPath[],
-  constraints: Constraint[],
-  bodyKey: string,
-): Set<'x' | 'y'> {
-  const out = new Set<'x' | 'y'>()
-  for (const c of constraints) {
-    if (c.from.kind !== 'stock') continue
-    if (refBodyKey(paths, c.to) !== bodyKey) continue
-    for (const ax of axesOf(c)) out.add(ax)
-  }
-  return out
-}
-
-/**
  * The constraints to show for a selection, in the panel and on the canvas.
  *
  * TWO OR MORE PARTS SELECTED MEANS "THIS PAIR": only constraints with both ends
@@ -1515,27 +1459,6 @@ export function dragReach(
     if (Math.abs(selfMoved) < PROBE / 2) lockedAxes.add(axis)
   }
   return { moving, lockedAxes }
-}
-
-/** Constraints on the selection that `constraintsForSelection` is not showing. */
-export function constraintsHiddenBySelection(
-  paths: ImportedPath[],
-  constraints: Constraint[],
-  selectedIds: string[],
-): number {
-  const byId = new Map(paths.map((p) => [p.id, p]))
-  const bodies = new Set<string>()
-  for (const id of selectedIds) {
-    const p = byId.get(id)
-    if (p) bodies.add(bodyKeyOf(p, paths))
-  }
-  const endIn = (r: GeomRef) => {
-    if (r.kind === 'stock') return false
-    const p = byId.get(r.id)
-    return !!p && bodies.has(bodyKeyOf(p, paths))
-  }
-  const touching = constraints.filter((c) => endIn(c.from) || endIn(c.to)).length
-  return touching - constraintsForSelection(paths, constraints, selectedIds).length
 }
 
 

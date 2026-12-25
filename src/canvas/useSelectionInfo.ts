@@ -43,6 +43,6 @@ export function useSelectionInfo() {
     selectedPaths, selectionBBox, selectionBBoxRef,
     selectionScaleLocked, selectionScaleLockedRef,
     selectionSkewLocked, selectionSkewLockedRef,
-    centreResize, centreResizeRef,
+    centreResizeRef,
   }
 }

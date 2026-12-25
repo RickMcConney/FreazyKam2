@@ -41,7 +41,7 @@ export function ProjectSheet() {
           <Card title="Job" help="job"><JobCard /></Card>
         </div>
       </div>
-      <ElsewhereNote here="project" bar />
+      <ElsewhereNote here="project" />
       </div>
     </Sheet>
   )

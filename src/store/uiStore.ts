@@ -287,14 +287,14 @@ interface UIState {
   /** The whole right panel folded to a strip at the window's edge. Remembered. */
   projectCollapsed: boolean
   setProjectCollapsed: (collapsed: boolean) => void
-  // Ask MachinePanel to open an operation's edit form (set by TimelinePanel
+  // Ask MachinePanel to open an operation's edit form (set by objectChips
   // when an op chip is clicked, consumed + cleared by MachinePanel).
   requestEditOpId: string | null
   // The operations whose source paths the canvas highlights — whatever row, tool run or
   // sheet folder the pointer is over in the Toolpaths list, so a toolpath can be found on a
   // crowded drawing before it is clicked to edit. Transient: never persisted.
   hoverOpIds: string[]
-  // The same for PATHS: a row or folder of the Paths list, or a path chip of the strip.
+  // The same for PATHS: a row or folder of the Paths list, or anything else that stands for paths.
   hoverPathIds: string[]
   // Which sheet of stock (cam/sheets) the simulator plays and the machine panel runs, when
   // the parts are spread over several. The export writes every sheet. A CELL, not an index:
@@ -354,14 +354,10 @@ interface UIState {
   /** `side`: where the designer shows (formSide) — the left for a new clock from the tool list. */
   setClockPanelOpen: (open: boolean, side?: 'left' | 'right') => void
   setClockEdit: (clockId: string | null) => void
-  // Close every draw-tab panel, leaving the properties panel for the selection.
-  // The four booleans below are really ONE mode — ClockPanel overrides the whole
-  // draw tab and suppresses the properties panel (see Sidebar's TabContent) — so
-  // a caller switching to "just show me what is selected" has to clear all of
-  // them. Doing that by hand is how the clock panel got left open: clicking the
-  // clock chip opened it, and clicking any other chip closed setup and shapes
-  // but not clock, so the sidebar went on showing the designer and neither the
-  // properties panel nor a machine form could appear.
+  // Close an open form and the clock designer, leaving the project panel with the selection's
+  // Properties. They are really ONE mode in several fields, so a caller switching to "just show
+  // me what is selected" clears them together: done by hand, clicking another object left the
+  // clock designer open over it.
   closeDrawPanels: () => void
   // Everything on screen that is bound to the OPEN DOCUMENT — panels, forms and every path,
   // op or constraint id the UI is holding — closed or cleared, for a document swap. See
@@ -392,7 +388,6 @@ interface UIState {
   openLibrary: (tab: LibraryTab) => void
   setLibraryTab: (tab: LibraryTab) => void
   toggleSnap: () => void
-  setSnap: (enabled: boolean) => void
   toggleMoveLock: () => void
   toggleAspectLock: () => void
   setActiveTool: (tool: ActiveTool, side?: 'left' | 'right') => void
@@ -572,19 +567,12 @@ export const useUIStore = create<UIState>()(
   setTabsFormActive: (active) => set(active ? { tabsFormActive: true } : { tabsFormActive: false, tabPlace: null, holdPreview: null }),
   setTabPlace: (v) => set(v ? { tabPlace: v } : { tabPlace: null, holdPreview: null }),
   setHoldPreview: (v) => set((s) => (v === null && s.holdPreview === null ? s : { holdPreview: v })),
-  // THE INSPECTOR SHOWS ONE THING (design/Inspector): opening the shapes, the clock designer
-  // or Setup puts an open form away. The old sidebar did that by unmounting MachinePanel;
-  // the inspector keeps it mounted, so it is said here.
   setFormDirty: (dirty) => set({ formDirty: dirty }),
   // Closing the designer always drops the edit target, so the next time it is
   // opened from the shapes grid it starts a NEW clock rather than silently
   // rewriting the last one.
   setClockPanelOpen: (open, side = 'right') => { if (open && !formMayClose()) return; set({ clockPanelOpen: open, ...(open ? { shapePickerOpen: false, machineFormActive: false, formDirty: false, formOrigin: null, formSide: side } : { clockEditId: null }) }) },
   setClockEdit: (clockId) => set({ clockEditId: clockId }),
-  // Stock and Job open in the project panel, where their cards are, not in the inspector:
-  // they put nothing in the inspector away, and a form can stay open beside them.
-  // Stock and Job open in the panel's place, as a form does: one puts the other away (asking
-  // first if a form has unsaved changes), so the Job link in a Hold-down form shows the Job.
   closeDrawPanels: () => set({
     machineFormActive: false, formDirty: false, formOrigin: null,
     clockPanelOpen: false, clockEditId: null,
@@ -647,7 +635,6 @@ export const useUIStore = create<UIState>()(
   openLibrary: (tab) => set((s) => ({ sheet: 'tools', libraryTab: tab, sheetBack: s.sheet && s.sheet !== 'tools' ? s.sheet : null })),
   setLibraryTab: (tab) => set({ libraryTab: tab }),
   toggleSnap: () => set((s) => ({ snapEnabled: !s.snapEnabled })),
-  setSnap: (enabled) => set({ snapEnabled: enabled }),
   toggleMoveLock: () => set((s) => ({ moveLocked: !s.moveLocked })),
   toggleAspectLock: () => set((s) => ({ aspectLocked: !s.aspectLocked })),
   setActiveTool: (tool, side = 'left') => set({ activeTool: tool, toolSide: side, nodeEditPathId: null, shapePickerOpen: false }),

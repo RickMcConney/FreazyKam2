@@ -213,14 +213,12 @@ const X_DIR_HELP =
 const linkCls = 'inline text-body text-tint-select-fg hover:underline'
 
 /** The other home, at the foot of each sheet: where a setting that is not here went. The
- *  project's settings (stock and job, side by side) and the machine's. `bar`: a narrow strip
- *  fixed under the sheet's scrolling body, always in view. */
-export function ElsewhereNote({ here, bar = false }: { here: 'project' | 'machine'; bar?: boolean }) {
+ *  project's settings (stock and job, side by side) and the machine's. A narrow strip fixed
+ *  under the sheet's scrolling body, always in view. */
+export function ElsewhereNote({ here }: { here: 'project' | 'machine' }) {
   const ui = () => useUIStore.getState()
   return (
-    <p className={bar
-      ? 'flex-shrink-0 px-5 py-2 border-t border-subtle text-label text-tertiary [&>button]:text-label'
-      : 'px-3 py-3 text-body text-secondary'}>
+    <p className="flex-shrink-0 px-5 py-2 border-t border-subtle text-label text-tertiary [&>button]:text-label">
       {here === 'project' && <>Limits, spindle and motion are in the <button type="button" className={linkCls} onClick={() => ui().setSheet('machine')}>Machine profile</button>, which stays with this browser, not the project.</>}
       {here === 'machine' && <>These belong to your machine and stay in this browser: opening a project never changes them, and they are not saved in one. Stock size, material, safe height and Auto Feeds are in the <button type="button" className={linkCls} onClick={openProjectSettings}>project settings</button>.</>}
     </p>
@@ -236,7 +234,7 @@ export function MachineNameField() {
 
 /** THE MACHINE PROFILE — the router on the desk: how stiff it is, its spindle, how far and
  *  how fast it moves. Kept in this browser and in .fkset files, never in a project. */
-export function MachineSettings({ columns = false }: { columns?: boolean }) {
+export function MachineSettings() {
   const {
     units, tableLimitWidthMM, tableLimitHeightMM, tableLimitDepthMM,
     machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, spindleType, customDialRpm,
@@ -256,7 +254,7 @@ export function MachineSettings({ columns = false }: { columns?: boolean }) {
 
   const router = (
     <>
-      <Section id="spindle" defaultOpen={columns} title="Spindle & Rigidity" values={[
+      <Section id="spindle" defaultOpen title="Spindle & Rigidity" values={[
         { label: 'Rigidity', value: `${machineRigidity} · ${RIGIDITY_LABELS[machineRigidity]}`, wide: true },
         { label: 'Spindle', value: spindleInfo(spindleType).label, wide: true },
         { label: 'Spindle Range', value: `${minSpindleRpm}–${maxSpindleRpm} RPM`, wide: true },
@@ -363,7 +361,7 @@ export function MachineSettings({ columns = false }: { columns?: boolean }) {
         ))}
       </Section>
 
-      <Section id="limits" defaultOpen={columns} title="Machine Limits" values={[
+      <Section id="limits" defaultOpen title="Machine Limits" values={[
         { label: 'Width', value: len(tableLimitWidthMM) },
         { label: 'Height', value: len(tableLimitHeightMM) },
         { label: 'Z Travel', value: len(tableLimitDepthMM) },
@@ -436,7 +434,7 @@ export function MachineSettings({ columns = false }: { columns?: boolean }) {
         </div>
       </div>
 
-      <Section id="motion" defaultOpen={columns} title="Machine Motion" values={[
+      <Section id="motion" defaultOpen title="Machine Motion" values={[
         { label: 'Max Feed', value: feed(maxFeedMmMin) },
         { label: 'Accel XY', value: accel(accelXYMmS2) },
         { label: 'Rapid', value: feed(rapidRateMmMin({ rapidRateXYMmMin, maxFeedMmMin })) },
@@ -496,7 +494,7 @@ export function MachineSettings({ columns = false }: { columns?: boolean }) {
       </Section>
     </>
   )
-  if (columns) return (
+  return (
     <div className="flex-1 min-h-0 flex flex-col">
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="grid grid-cols-2 gap-x-6 px-2">
@@ -504,13 +502,6 @@ export function MachineSettings({ columns = false }: { columns?: boolean }) {
           <div className="flex flex-col min-w-0">{moves}</div>
         </div>
       </div>
-      <ElsewhereNote here="machine" bar />
-    </div>
-  )
-  return (
-    <div className="flex flex-col">
-      {router}
-      {moves}
       <ElsewhereNote here="machine" />
     </div>
   )

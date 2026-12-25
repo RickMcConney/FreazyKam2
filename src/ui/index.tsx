@@ -122,74 +122,7 @@ export function Switch({ checked, onChange, label, disabled, title }: {
 
 // ─── Fields ─────────────────────────────────────────────────────────────────
 
-/** A label over a control, with an optional hint under it. */
-export function Field({ label, hint, children, className }: { label?: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <label className={cx('flex flex-col gap-1.5 min-w-0', className)}>
-      {label && <span className="text-label text-secondary">{label}</span>}
-      {children}
-      {hint && <span className="text-label text-tertiary">{hint}</span>}
-    </label>
-  )
-}
-
-/** The look of an input box: a raised well with a unit on the right. */
-export const inputCls = 'h-8 w-full rounded-md bg-raised border border-default px-2.5 text-body text-primary font-mono tabular-nums placeholder:text-tertiary focus:outline-none focus:border-strong focus:ring-1 focus:ring-strong disabled:opacity-50'
-
 // ─── Section, card, chip ────────────────────────────────────────────────────
-
-/** An inspector section: an 11 px caps header, then its body. */
-export function Section({ title, aside, children, className, bodyClassName }: {
-  title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string
-}) {
-  return (
-    <section className={cx('px-4 py-4 border-b border-subtle', className)}>
-      {(title || aside) && (
-        <header className="flex items-center gap-2 mb-3 min-h-[16px]">
-          {title && <h3 className="text-section uppercase text-tertiary">{title}</h3>}
-          <div className="flex-1" />
-          {aside}
-        </header>
-      )}
-      <div className={cx('flex flex-col gap-3', bodyClassName)}>{children}</div>
-    </section>
-  )
-}
-
-export function SectionLabel({ children, className }: { children: ReactNode; className?: string }) {
-  return <h3 className={cx('text-section uppercase text-tertiary', className)}>{children}</h3>
-}
-
-export function Card({ children, className, onClick, title }: { children: ReactNode; className?: string; onClick?: () => void; title?: string }) {
-  const Tag = onClick ? 'button' : 'div'
-  return (
-    <Tag
-      type={onClick ? 'button' : undefined}
-      title={title}
-      onClick={onClick}
-      className={cx('rounded-lg bg-raised border border-subtle text-left', onClick && 'hover:border-default transition-colors', className)}
-    >
-      {children}
-    </Tag>
-  )
-}
-
-/** A small pill: an operation tag, a status, a count. Tinted when given a colour. */
-export function Chip({ children, color, className, title, style }: { children: ReactNode; color?: string; className?: string; title?: string; style?: CSSProperties }) {
-  return (
-    <span
-      title={title}
-      className={cx('inline-flex items-center gap-1.5 h-5 px-1.5 rounded text-label whitespace-nowrap', !color && 'bg-raised text-secondary', className)}
-      style={color ? { color, backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`, ...style } : style}
-    >
-      {children}
-    </span>
-  )
-}
-
-export function Dot({ color, className, size = 6 }: { color?: string; className?: string; size?: number }) {
-  return <span className={cx('inline-block rounded-full flex-shrink-0', className)} style={{ width: size, height: size, backgroundColor: color }} />
-}
 
 export function Divider({ vertical, className }: { vertical?: boolean; className?: string }) {
   return vertical
@@ -279,7 +212,9 @@ export type MenuItem =
       /** An on/off setting: a tick where the icon goes while it is on. */
       checked?: boolean
       /** Why it does not fit now, beside its name. It can still be picked, so it is not faded. */
-      note?: string }
+      note?: string
+      /** Its own help topic (helpAttr), where the menu's is not enough. */
+      help?: Record<string, string> }
   | { kind: 'separator' }
   | { kind: 'label'; label: ReactNode }
   /** A row of icon buttons for actions that go together (cut, copy, paste; flip, rotate):
@@ -359,7 +294,7 @@ const MenuList = forwardRef<HTMLDivElement, { items: MenuItem[]; style: CSSPrope
           const toggle = it.checked !== undefined
           return (
             <button key={i} type="button" role={toggle ? 'menuitemcheckbox' : 'menuitem'} aria-checked={toggle ? it.checked : undefined}
-              disabled={it.disabled} title={it.title}
+              disabled={it.disabled} title={it.title} {...it.help}
               onClick={() => { onDone(); it.onSelect() }}
               className={cx('w-full flex items-center gap-2.5 h-8 px-3 text-body text-left disabled:opacity-40',
                 it.danger ? 'text-danger hover:bg-hover' : 'text-primary hover:bg-hover')}>

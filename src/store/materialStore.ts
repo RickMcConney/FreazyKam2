@@ -152,16 +152,6 @@ export function useMaterialColors(id: Material): MaterialColors {
   return useMaterialStore(useShallow((s) => materialColors(id, s)))
 }
 
-/** Whether a built-in has been edited away from the numbers it ships with. */
-export function isEditedBuiltin(id: Material): boolean {
-  return isBuiltinMaterial(id) && !!useMaterialStore.getState().overrides[id]
-}
-
-/** For React: the material's numbers, re-read whenever the library changes. */
-export function useMaterialInfo(id: Material): MaterialInfo {
-  return useMaterialStore((s) => materialInfo(id, s))
-}
-
 const SAME_KEYS = ['label', 'kind', 'hardness', 'chipLoadMM', 'maxSurfaceSpeedMMin'] as const
 /** Whether two materials cut alike (and are called alike). The look is only drawing. */
 export function sameMaterial(a: MaterialInfo, b: MaterialInfo): boolean {

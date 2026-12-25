@@ -93,6 +93,12 @@ describe('a fluting toolpath', () => {
     }
   })
 
+  it('measures its depth and its steps from the surface it starts on', () => {
+    const top = generateFluting(LINE, vbit, params()), floor = generateFluting(LINE, vbit, params({ startZMM: -6 }))
+    expect(cuts(floor).map((s) => +s.z.toFixed(6))).toEqual(cuts(top).map((s) => +(s.z - 6).toFixed(6)))
+    expect(floor.filter((s) => s.rapid).every((s) => s.z === 5)).toBe(true)
+  })
+
   it('refuses a flat end mill, which would leave a step wherever the depth changes', () => {
     expect(() => generateFluting(LINE, endmill, params())).toThrow(/V-bit, taper or ball nose/)
   })

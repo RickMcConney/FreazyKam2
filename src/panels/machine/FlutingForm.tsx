@@ -1,9 +1,9 @@
 // ─── Fluting form ─────────────────────────────────────────────────────────────
 import { generateReason, type FormGenerateArgs } from './batchGenerate'
-import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, noteCls, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList, OpSummary } from './shared'
+import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, stepDownValue, noteCls, GenerateBtn, useSessionOps, toolsOfType, pickToolId, FormError, useBatchGenerate, generateLabel, NoPathBanner, CheckRow, BatchPathList, OpSummary, StartRow, useStartZ } from './shared'
 import { reviseBatch } from './reviseBatch'
 import { ToolPicker } from './ToolPicker'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useToolStore } from '../../store/toolStore'
 import { useToolpathStore, batchOf, type FlutingOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
@@ -13,6 +13,7 @@ import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { seedStepDownMM } from '../../cam/feeds'
 import { toolRadiusAtHeight } from '../../cam/geom'
 import type { FluteBreakpoint } from '../../cam/fluting'
+import { strokeFootprintD, type StartFrom } from '../../cam/startHeight'
 import { FLUTING_TOOL_TYPES, flutingFormDefaults, flutingProfileOf } from './opDefaults'
 import { FluteProfileEditor } from './FluteProfileEditor'
 
@@ -27,6 +28,7 @@ interface FlutingFormState {
   profile: FluteBreakpoint[]
   smooth: boolean
   reverse: boolean
+  startFrom: StartFrom
 }
 
 export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?: FlutingOperation }) {
@@ -45,7 +47,9 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
       toolId: editOp.toolId, depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM,
       stepDownManual: editOp.stepDownManual ?? false, profile: editOp.profile,
       smooth: editOp.smooth, reverse: editOp.reverse ?? false,
-    } : mergeWithDefaults(load('fluting'), flutingFormDefaults(cutters[0]), tools)
+      startFrom: editOp.startFrom ?? { mode: 'stock' as const },
+      // A new one always resolves its own start: one pinned on the last job is not one for this.
+    } : { ...mergeWithDefaults(load('fluting'), flutingFormDefaults(cutters[0]), tools), startFrom: { mode: 'auto' as const } }
     return {
       ...base, profile: flutingProfileOf(base.profile),
       stepDownManual: editOp ? base.stepDownManual : false, toolId: pickToolId(base.toolId, cutters),
@@ -66,6 +70,10 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
   const selectedPaths = editOp ? [...rev.keep.map((e) => e.path), ...rev.add] : selPaths
   const addedIds = new Set(rev.add.map((p) => p.id))
   const selectedTool = tools.find((t) => t.id === form.toolId)
+  // The ground the first flute covers — what generation asks about too. See PocketForm on `selfOpId`.
+  const selfOpId = editOp?.id ?? session.firstLiveOpId()
+  const footprintD = useMemo(() => strokeFootprintD(selectedPaths[0]?.d ?? '', selectedTool), [selectedPaths[0]?.d, selectedTool])
+  const startZ = useStartZ(form.startFrom, footprintD, 0, selfOpId)
   const updating = !editOp && selectedPaths.length > 0 && selectedPaths.every((p) => session.liveOpId(p.id))
 
   function handleToolChange(toolId: string) {
@@ -81,11 +89,11 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
   function generateArgs(): FormGenerateArgs | null {
     if (selectedPaths.length === 0 || !selectedTool) return null
     const tool = selectedTool
-    const { toolId, depthMM, depthPercent, stepDownMM, stepDownManual, profile, smooth, reverse } = form
+    const { toolId, depthMM, depthPercent, stepDownMM, stepDownManual, profile, smooth, reverse, startFrom } = form
     const item = (path: ImportedPath, op?: FlutingOperation) =>
       ({ key: path.id, op, name: `Fluting: ${path.name} (${tool.name})`, fields: { pathId: path.id } })
     return {
-      settings: { toolId, depthMM, depthPercent, stepDownMM, stepDownManual, profile, smooth, reverse },
+      settings: { toolId, depthMM, depthPercent, stepDownMM, stepDownManual, profile, smooth, reverse, startFrom },
       items: editOp
         ? [...rev.keep.map(({ op, path }) => item(path, op)), ...rev.add.map((path) => item(path))]
         : selectedPaths.map((path) => item(path)),
@@ -113,6 +121,7 @@ export function FlutingForm({ onClose, editOp }: { onClose: () => void; editOp?:
         label="Smooth" hint="curve through the points, never past them" />
       <CheckRow id="flute-reverse" checked={form.reverse} onChange={(v) => up('reverse', v)}
         label="Reverse" hint="profile starts at the path's end" />
+      <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
       <ToolSection id="flute-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="flute-tool-pick"
         picker={<ToolPicker id="flute-tool-pick" tools={cutters} value={form.toolId} onChange={handleToolChange} />}
         values={!selectedTool ? [] : [

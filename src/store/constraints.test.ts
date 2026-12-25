@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   solveConstraints, measureBetween, bodyKeyOf, planConstraints, runPlan,
-  constraintsForSelection, constraintsHiddenBySelection, constraintsInFocus,
-  bodiesMovingWith, groundedAxes,
+  constraintsForSelection, constraintsInFocus,
+
   anchorCandidates, allAnchorCandidates, nearestCandidate, constraintChains,
   constraintEnds, solveInnerConstraints,
   stockEdgeCandidate, stockFoot, pickedConstraint, chainsTouching, dragReach, shiftedEnds,
@@ -478,11 +478,6 @@ describe('which constraints a selection is asking about', () => {
       .toEqual(['ab', 'bc'])
   })
 
-  it('counts the constraints a two-part selection is leaving out', () => {
-    expect(constraintsHiddenBySelection(CHAIN_PATHS, CHAIN, ['b', 'c'])).toBe(1)
-    expect(constraintsHiddenBySelection(CHAIN_PATHS, CHAIN, ['b'])).toBe(0)
-  })
-
   it('keeps a stock constraint with the one part it holds', () => {
     const paths = [box('a', 0, 0), box('b', 50, 0)]
     const cs: Constraint[] = [{
@@ -503,26 +498,6 @@ describe('which constraints a selection is asking about', () => {
     const cs = [con('g1', 'a', 'teeth', { distanceMM: 50 })]
     // Picked by its BORE, which the constraint never names.
     expect(constraintsForSelection(paths, cs, ['a', 'bore']).map((c) => c.id)).toEqual(['g1'])
-  })
-})
-
-describe('what a drag is about to move', () => {
-  it('reaches through the whole chain in both directions', () => {
-    expect([...bodiesMovingWith(CHAIN_PATHS, CHAIN, 'b')].sort()).toEqual(['a', 'c'])
-    expect([...bodiesMovingWith(CHAIN_PATHS, CHAIN, 'a')].sort()).toEqual(['b', 'c'])
-  })
-
-  it('is empty for a part nothing is tied to', () => {
-    expect(bodiesMovingWith([box('z', 0, 0)], CHAIN, 'z').size).toBe(0)
-  })
-
-  it('names the axes the stock is holding, which no drag can argue with', () => {
-    const cs: Constraint[] = [{
-      id: 's', distanceMM: 20,
-      from: { kind: 'stock', edge: 'bottom' }, to: { kind: 'path', id: 'a', anchor: 'minY' },
-    }]
-    expect([...groundedAxes([box('a', 0, 0)], cs, 'a')]).toEqual(['y'])
-    expect(groundedAxes(CHAIN_PATHS, CHAIN, 'b').size).toBe(0)
   })
 })
 

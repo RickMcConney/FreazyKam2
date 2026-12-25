@@ -401,7 +401,7 @@ const fluting: ToolpathKind = {
         toolId: tool.id, ...depthOf('depthMM', s, base, ctx.thicknessMM),
         stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined,
         // The profile is drawn in the form; Claude gets the one the user last drew.
-        profile: flutingProfileOf(base.profile), smooth: s.smooth ?? base.smooth, reverse: s.reverse ?? base.reverse,
+        profile: flutingProfileOf(base.profile), smooth: s.smooth ?? base.smooth, reverse: s.reverse ?? base.reverse, startFrom,
       },
       items: paths.map((p) => ({ key: p.id, name: `Fluting: ${p.name} (${tool.name})`, fields: { pathId: p.id } })),
     }

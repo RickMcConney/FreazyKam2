@@ -150,6 +150,39 @@ describe('a depth in percent on the floor of an earlier pocket', () => {
   })
 })
 
+describe('a flute across the floor of a pocket', () => {
+  const flute = (over: object = {}) => ({
+    id: 'fl', name: 'fl', type: 'fluting', toolId: 'v', pathId: 'stroke', depthMM: 2, stepDownMM: 1, stepDownManual: true, smooth: false,
+    profile: [{ t: 0, depth: 0 }, { t: 0.5, depth: 1 }, { t: 1, depth: 0 }], startFrom: { mode: 'auto' },
+    status: 'needs-update', segments: [], color: '#fff', visible: true, ...over,
+  }) as unknown as AnyOperation
+  beforeEach(() => {
+    useToolStore.setState({ tools: [mill('big', 8), mill('small', 3), { ...mill('v', 6), type: 'vbit', vbitAngleDeg: 60 }] })
+    usePathsStore.setState({ paths: [path('box', BOX), path('stroke', 'M 20 30 L 60 30')] })
+  })
+
+  it('is carved into that floor, not into the air above it, and is out of date when the pocket is made deeper', async () => {
+    await run(pocket('first', { depthMM: 5 }), flute())
+    expect(bottom('fl')).toBeCloseTo(-7, 6)
+    expect(Math.max(...get('fl').segments.filter((s) => !s.rapid).map((s) => s.z))).toBeCloseTo(-5, 6)
+    useToolpathStore.getState().updateOperation('first', { depthMM: 8 } as Partial<AnyOperation>)
+    await generateOperation('first')
+    expect(get('fl').status).toBe('needs-update')
+    await generateOperation('fl')
+    expect(bottom('fl')).toBeCloseTo(-10, 6)
+  })
+
+  it('takes a depth in percent of what is left under the floor', async () => {
+    await run(pocket('first', { depthMM: 5 }), flute({ depthPercent: 20 }))
+    expect(bottom('fl')).toBeCloseTo(-8, 6)
+  })
+
+  it('made before it had a start is cut as it was', async () => {
+    await run(pocket('first', { depthMM: 5 }), flute({ startFrom: undefined }))
+    expect(bottom('fl')).toBeCloseTo(-2, 6)
+  })
+})
+
 it('cuts the clearing rows and the finished floor\'s rows each by its own setting', async () => {
   const floorOnly = { ...FINISHING, walls: false, strategy: 'raster' as const }
   const cut = async (fillDirection?: 'climb', floor?: 'climb') => {

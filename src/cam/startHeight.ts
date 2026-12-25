@@ -22,10 +22,10 @@
 // bottom, so a smaller hole (or a pocket, or an engraving) placed inside one starts from
 // that bottom rather than from stock top.
 import polygonClipping, { type MultiPolygon, type Ring } from 'polygon-clipping'
-import { inflatePathsD, JoinType, EndType } from 'clipper2-ts'
+import { inflatePathsD, unionD, FillRule, JoinType, EndType } from 'clipper2-ts'
 import { classifySubpaths, interiorPoint, pointInPolygon, maxCutRadiusMM, ringsBBox, toolRadiusAtHeight } from './geom'
 import { reliefFor, reliefReachMM, type ReliefSetting } from './cornerRelief'
-import { flattenPath, splitSelfIntersecting, ensureWinding, signedArea, type Pt2 } from './pathFlattener'
+import { flattenPath, isOpenSubpath, splitSelfIntersecting, ensureWinding, signedArea, type Pt2 } from './pathFlattener'
 import type { AnyOperation, CutSide, PocketOperation } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
 import type { ImportedPath } from '../store/pathsStore'
@@ -633,6 +633,34 @@ function queryStartZ(
  * records what generation used, and by the staleness check that compares the two. They
  * cannot drift apart into disagreeing about an op's start height.
  */
+/** The flattening a flute's band is grown from: the bit's reach dwarfs it. */
+const STROKE_TOL_MM = 0.05
+const bands = new Map<string, { reachMM: number; d: string }>()
+
+/**
+ * The ground a bit covers running along a drawn LINE, as a closed outline: the line grown by the
+ * bit's reach. An open stroke encloses nothing, so read as a filled shape it stood on no floor
+ * and always started at the stock top — a flute drawn across a pocket's floor cut the air above
+ * it. Grown by the WIDEST the bit cuts, as a profile is: it is the cone's body that would meet
+ * the pocket's wall. Kept per line, since the forms ask on every render.
+ */
+export function strokeFootprintD(d: string, tool: Tool | undefined): string {
+  const reachMM = tool ? maxCutRadiusMM(tool) : 0
+  if (reachMM <= 0) return d
+  const had = bands.get(d)
+  if (had?.reachMM === reachMM) return had.d
+  const grown = flattenPath(d, STROKE_TOL_MM).flatMap((sub) => {
+    const open = isOpenSubpath(sub)
+    const pts = (open ? sub : sub.slice(0, -1)).map(([x, y]) => ({ x, y }))
+    return inflatePathsD([pts], reachMM, JoinType.Round, open ? EndType.Round : EndType.Joined, 4, 6)
+  })
+  const rings = unionD(grown, [], FillRule.NonZero, 6)
+  const band = rings.map((r) => `M ${r.map((p) => `${p.x} ${p.y}`).join(' L ')} Z`).join(' ')
+  if (bands.size > 200) bands.clear()
+  bands.set(d, { reachMM, d: band })
+  return band
+}
+
 /** One closed circle per point, as a compound d string — a set of clicked holes. */
 function discsD(points: { x: number; y: number }[], r: number): string {
   return points.map(({ x, y }) =>
@@ -709,7 +737,7 @@ export function startInputForOp(
   tools: Tool[],
 ): ResolveInput | null {
   if (op.type !== 'pocket' && op.type !== 'vcarve' && op.type !== 'profile'
-      && op.type !== 'photovcarve' && op.type !== 'drill') return null
+      && op.type !== 'photovcarve' && op.type !== 'drill' && op.type !== 'fluting') return null
   const path = paths.find((p) => p.id === op.pathId)
   // A drill op need not have a path at all: peck points are clicked on the canvas. Its
   // footprint is then the holes themselves, each a disc of the tool — small, but it is
@@ -720,6 +748,9 @@ export function startInputForOp(
     const r = drillTool ? maxCutRadiusMM(drillTool) : 0
     if (r <= 0) return null
     return { startFrom: op.startFrom, footprintD: discsD(op.points, r), cutMarginMM: 0, opId: op.id }
+  }
+  if (op.type === 'fluting') {
+    return { startFrom: op.startFrom, footprintD: strokeFootprintD(path.d, tools.find((t) => t.id === op.toolId)), cutMarginMM: 0, opId: op.id }
   }
   // V-carve and photo v-carve stay inside their outline (the photo's own rectangle, which is
   // where its raster lines are clipped), and so does a pocket but for its allowance and corner

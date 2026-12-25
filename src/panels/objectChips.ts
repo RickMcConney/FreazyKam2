@@ -1,23 +1,14 @@
-import {
-  Shapes, Wrench, Square, Squircle, Circle, Ellipse, Hexagon,
-  Star, Heart, Shield, Orbit, Grid3x3, Cog, Snail, Type, PenTool, Import, SquaresUnite,
-  LayoutGrid, Image as ImageIcon, Weight, Clock, Group, TrainTrack,
-  RulerDimensionLine, Webhook, Package, Columns3, FlipHorizontal2, Link2,
-} from 'lucide-react'
+import { Clock, Group, RulerDimensionLine, Columns3, FlipHorizontal2, Link2 } from 'lucide-react'
 import { linkedOriginalOf } from '../tools/duplicateFollow'
-import { TabsIcon, AlongPathIcon, WeldIcon } from './pathToolIcons'
-import { SignIcon, SlotIcon, BoardIcon, EscapementIcon, FingerJointIcon, DovetailIcon, BowtieIcon } from './draw/shapeIcons'
-import { usePathsStore, clearCorners, outerGroupOf, type ImportedPath } from '../store/pathsStore'
-import { useToolpathStore, pathIdsOf, isSecondHalf, type AnyOperation } from '../store/toolpathStore'
-import { useTabStore, type Tab } from '../store/tabStore'
+import { TabsIcon } from './pathToolIcons'
+import { pathVisual, type ChipIcon } from './pathVisual'
+import { usePathsStore, outerGroupOf, type ImportedPath } from '../store/pathsStore'
 import { useConstraintsStore } from '../store/constraintsStore'
 import { constraintChains, constraintName, bodyKeyOf, type Constraint } from '../store/constraints'
 import { useWorkpieceStore, fmtLen } from '../store/workpieceStore'
-import { shapeDisplayName } from '../shapes/shapeGenerators'
 import { useUIStore, formMayClose } from '../store/uiStore'
-import { OP_TYPE_COLORS, PATH_COLOR } from '../colors'
-import { OP_ICONS, PATH_TOOL_ICONS } from '../icons/registry'
-import { regenerateAffectedMany } from '../cam/regenerate'
+import { OP_TYPE_COLORS } from '../colors'
+import { PATH_TOOL_ICONS } from '../icons/registry'
 import { isTilePinPath } from '../canvas/selectionUtils'
 import type { DoubleSided } from '../cam/doubleSided'
 import type { Tiling } from '../cam/tiling'
@@ -27,60 +18,27 @@ import { forgetNest } from '../tools/nestRun'
 import type { BridgeSet } from '../cam/bridges'
 import { makeSingleSided } from '../tools/doubleSidedRun'
 
-// The objects in the document, as the Objects list (design/LeftPanel) shows them: ONE
-// CHIP PER THING — every path (a group counts once), every clock, every operation —
-// derived from the stores rather than from the event log. (This was the strip docked
-// under the 2D canvas, hence the file's name; the redesign replaced the strip with the
-// Objects list, which builds its rows from these chips.)
+// The objects in the document, ONE CHIP PER THING — every path (a group counts once), every
+// clock, every job, nest and chain of constraints — derived from the stores rather than from
+// the event log, so an edit changes a chip instead of adding one and a deleted thing has none.
+// The Objects list is built from them: LeftPanel gives a row to each job, nest and chain, and
+// PathsPanel a folder to each set one click made (operationFolders). What is DONE to a path —
+// its toolpaths and tabs — is a tag on its row instead (design/OpTags), so it has no chip.
 //
-// It used to be a history: one chip per recorded event, with a cursor to scrub.
-// In practice a few paths get drawn and then moved and rearranged as they are
-// cut, so the strip filled with Move chips and the objects were lost among
-// them; and an edit to a gear regenerated its pinion, which the strip then
-// showed as yet another entry rather than as the same pinion. Derived from the
-// objects, an edit changes a chip instead of adding one, and a thing that has
-// been deleted has no chip at all.
-//
-// The chips are a click target for editing, not a record of what happened, so
-// nothing here moves the undo cursor — see the click handler.
-
-type ChipIcon = React.ComponentType<{ size?: number; style?: React.CSSProperties }>
-
-// Same icons as the shape panel (ShapePanel SHAPES) …
-const SHAPE_ICONS: Record<string, ChipIcon> = {
-  rectangle: Square, roundrect: Squircle, inroundrect: SignIcon, circle: Circle,
-  ellipse: Ellipse, polygon: Hexagon, star: Star, heart: Heart, slot: SlotIcon,
-  shield: Shield, spirograph: Orbit, maze: Grid3x3, board: BoardIcon, gear: Cog,
-  cam: Snail, ratchet: Webhook, escapement: EscapementIcon, pendulum: Weight, track: TrainTrack, text: Type,
-  box: Package, fingerjoint: FingerJointIcon, dovetail: DovetailIcon, bowtie: BowtieIcon,
-}
-
-// … and the operation and path-tool icons from the one register (icons/registry).
-
-// What a BATCH of operations is called. One operation carries its own name, which
-// names the path it cuts; a batch cut several, so it is named for the kind of cut.
-const OP_TYPE_NAMES: Record<string, string> = {
-  profile: 'Profile', trochoidal: 'Trochoidal', pocket: 'Pocket', drill: 'Drill',
-  surface: 'Surface', vcarve: 'V-Carve', inlay: 'Inlay', profile3d: '3D Profile',
-  gcode: 'G-code', photovcarve: 'Photo V-Carve', fluting: 'Fluting',
-}
+// The chips are a click target for editing, not a record of what happened, so nothing here
+// moves the undo cursor — see activateChip.
 
 export interface ObjectChip {
   key: string
   label: string
   Icon: ChipIcon
   color?: string
-  family: 'path' | 'clock' | 'attached' | 'op'
+  family: 'path' | 'clock' | 'attached'
   /** Paths this chip stands for — a whole group, or one loose path. */
   pathIds: string[]
-  /** Operations this chip stands for — a whole batch, or one lone operation. */
-  opIds?: string[]
   clockId?: string
-  /**
-   * Which machine form this chip reopens: Tabs or Corners for the ones attached to a
-   * path, or the Double-Sided / Tiling form for a job's chip.
-   */
-  form?: 'tabs' | 'nodeedit' | 'doublesided' | 'tiling' | 'nest'
+  /** Which form this chip reopens: the holding strips' (Tabs), a job's or a nest's. */
+  form?: 'tabs' | 'doublesided' | 'tiling' | 'nest'
   /** The nest this chip stands for (ImportedPath.nest) — what its × forgets. */
   nestId?: string
   /** The constraints this chip stands for — a whole CHAIN of them. */
@@ -94,55 +52,20 @@ export interface ObjectChip {
   title?: string
 }
 
-// How a path is drawn and named in the strip, matching how the same thing is
-// drawn elsewhere in the app.
-export function pathVisual(p: ImportedPath): { label: string; Icon: ChipIcon; color?: string } {
-  const def = p.definition
-  if (def) {
-    // NO TINT: what a generator leaves is an ordinary path, and a chip's colour is the
-    // colour its thing has on the canvas — the icon says what made it.
-    if (def.kind === 'boolean') return { label: 'Boolean', Icon: SquaresUnite }
-    if (def.kind === 'offset') return { label: 'Offset', Icon: PATH_TOOL_ICONS.offset }
-    if (def.kind === 'pattern') return { label: 'Pattern', Icon: LayoutGrid }
-    if (def.kind === 'trace') return { label: 'Trace', Icon: PATH_TOOL_ICONS.trace }
-    if (def.kind === 'along') return { label: 'Text on Path', Icon: AlongPathIcon }
-    if (def.kind === 'fill') return { label: 'Nest', Icon: PATH_TOOL_ICONS.nest }
-    // A DUPLICATE reads as what it is a copy OF — a copied circle is a Circle, as a copied
-    // boolean is a Boolean — so it falls through to the shape's own icon and name. The
-    // definition is history (where it was copied from), not a kind of object.
-  }
-  if (p.shapeParams) {
-    return {
-      label: p.groupName ?? shapeDisplayName(p.shapeParams.type),
-      Icon: SHAPE_ICONS[p.shapeParams.type] ?? Shapes,
-    }
-  }
-  if (p.imageSrc) return { label: p.name, Icon: ImageIcon }
-  if (p.weldBatch) return { label: p.name, Icon: WeldIcon }
-  if (p.groupName) return { label: p.groupName, Icon: Import }
-  if (p.id.startsWith('pen')) return { label: p.name, Icon: PenTool }
-  return { label: p.name, Icon: Shapes }
-}
-
-// One chip per object, in document order, then one per operation in PROGRAM
-// order. A group — a multi-part shape, an SVG import — is ONE chip: it is one
-// thing to the user, and its parts are what the paths list is for.
+// One chip per object, in document order. A group — a multi-part shape, an SVG import — is
+// ONE chip: it is one thing to the user, and its parts are what the paths list is for.
 export function buildChips(
   paths: ImportedPath[],
-  ops: AnyOperation[],
-  tabs: Tab[] = [],
   constraints: Constraint[] = [],
   units: 'mm' | 'in' = 'mm',
   // A double-sided or tiled job (cam/doubleSided, cam/tiling).
   jobs: { doubleSided?: DoubleSided | null; tiling?: Tiling | null; bridges?: BridgeSet | null } = {},
 ): ObjectChip[] {
   const out: ObjectChip[] = []
-  const tabChips = tabChipIndex(tabs)
 
   // THE JOB COMES FIRST: one chip per double-sided or tiled job, which reopens its form
-  // (where it is ended) and whose × ends it. Its holes AND their drilling are part of it —
-  // both follow its settings and neither is edited on its own — so they are on its chip,
-  // not chips of their own.
+  // (where it is ended) and whose × ends it. Its holes are part of it — they follow its settings
+  // and are not edited on their own — so they are on its chip, not chips of their own.
   const jobPathIds = new Set<string>()
   if (jobs.doubleSided) {
     const holes = paths.filter((p) => p.id === jobs.doubleSided!.dowelPathId || p.registration === 'dowel')
@@ -246,9 +169,6 @@ export function buildChips(
         pathIds: [...def.sourceIds.filter((id) => paths.some((q) => q.id === id)), ...members.map((m) => m.id)],
         editPathId: p.id,
       })
-      // No tab or corner chips for the copies: they are the original's, copied
-      // by the fill, and thirty of them would bury the strip. The original's own
-      // chips stay with the original.
       continue
     }
     // A clock gets a chip of its own, at the position of its first part, which
@@ -294,7 +214,6 @@ export function buildChips(
           key: `copy:${batch}`, ...pathVisual(p), label: `Copy ×${things.size}`,
           family: 'path', pathIds: members.map((m) => m.id),
         })
-        for (const m of members) out.push(...attachedChips(m, tabChips, paths))
         continue
       }
     }
@@ -313,7 +232,6 @@ export function buildChips(
         key: `ugroup:${ugroup}`, label: p.groupLabels?.[ugroup] ?? `Group \u00d7${members.length}`, Icon: Group,
         family: 'path', pathIds: members.map((m) => m.id),
       })
-      for (const m of members) out.push(...attachedChips(m, tabChips, paths))
       continue
     }
     // ONE CHIP PER WELD, however many shapes it closed (ImportedPath.weldBatch). A shape
@@ -326,7 +244,6 @@ export function buildChips(
       if (members.length > 1) {
         seenDef.add(key)
         out.push({ key, ...pathVisual(p), label: `Weld ×${members.length}`, family: 'path', pathIds: members.map((m) => m.id) })
-        for (const m of members) out.push(...attachedChips(m, tabChips, paths))
         continue
       }
     }
@@ -336,7 +253,6 @@ export function buildChips(
       const members = paths.filter((q) => q.groupId === p.groupId)
       const editable = members.find((m) => m.definition && m.definition.kind !== 'duplicate')
       out.push({ key: p.groupId, ...pathVisual(p), family: 'path', pathIds: members.map((m) => m.id), editPathId: editable?.id })
-      for (const m of members) out.push(...attachedChips(m, tabChips, paths))
     } else if (defGroupId(p) || foldedInto.has(p.id)) {
       // ONE CHIP PER GENERATOR CLICK, for the same reason a batch of operations
       // gets one: a pattern of six copies, or an offset of four selected paths,
@@ -362,15 +278,11 @@ export function buildChips(
         label: members.length === 1 ? (lead.nameIsCustom ? lead.name : vis.label) : `${vis.label} \u00d7${members.length}`,
         family: 'path', pathIds: members.map((m) => m.id), editPathId: lead.id,
       })
-      // Tab and corner chips for what is ON this chip only — an original that kept
-      // a chip of its own keeps them there.
-      for (const m of members) if (foldedInto.get(m.id) === defId || defGroupId(m) === defId) out.push(...attachedChips(m, tabChips, paths))
     } else {
       out.push({
         key: p.id, ...pathVisual(p), ...(p.nameIsCustom ? { label: p.name } : {}), family: 'path', pathIds: [p.id],
         editPathId: undefined,
       })
-      out.push(...attachedChips(p, tabChips, paths))
     }
   }
 
@@ -415,39 +327,6 @@ export function buildChips(
     })
   }
 
-  // ONE CHIP PER GENERATE CLICK, not per operation. Profiling five selected paths
-  // makes five operations — the program has to say so, since each is its own run of
-  // the tool — but it was ONE decision, and the forms already edit the whole batch
-  // through `batchOf`. Five chips said otherwise: they read as five things to go and
-  // change the depth on. Grouped exactly as `batchOf` groups (batchId AND type, so a
-  // chip never spans two kinds of form), and drawn at the first member's position.
-  const seenBatch = new Set<string>()
-  for (const op of ops) {
-    // A job's hole drilling is part of the job (tools/registrationOps keeps it in step),
-    // so it is on the job's chip — edited in the job's form, not on a chip of its own.
-    if (op.type === 'drill' && jobPathIds.has((op as { pathId?: string }).pathId ?? '')) continue
-    const batchKey = op.batchId ? `${op.batchId}:${op.type}` : null
-    if (!batchKey) {
-      out.push({
-        key: op.id, label: op.name, Icon: OP_ICONS[op.type] ?? Wrench,
-        color: OP_TYPE_COLORS[op.type], family: 'op', pathIds: [], opIds: [op.id],
-      })
-      continue
-    }
-    if (seenBatch.has(batchKey)) continue
-    seenBatch.add(batchKey)
-    const members = ops.filter((o) => o.batchId === op.batchId && o.type === op.type)
-    // A two-tool cut is two operations and one thing: two pockets, finished, are "Pocket ×2".
-    const cuts = members.filter((o) => !isSecondHalf(o))
-    out.push({
-      key: `batch:${batchKey}`,
-      label: cuts.length <= 1 ? (cuts[0] ?? op).name : `${OP_TYPE_NAMES[op.type] ?? op.type} ×${cuts.length}`,
-      Icon: OP_ICONS[op.type] ?? Wrench,
-      color: OP_TYPE_COLORS[op.type], family: 'op', pathIds: [],
-      opIds: members.map((o) => o.id),
-    })
-  }
-
   // A LINKED COPY WEARS THE LINK ICON in place of its shape's (tools/duplicateFollow): it
   // changes when something ELSE is edited, and the strip is where that has to be visible
   // without selecting anything. The label stays what it is a copy of, and the shape's
@@ -476,65 +355,6 @@ function defGroupId(p: ImportedPath): string | null {
   return def && def.kind !== 'duplicate' ? def.id : null
 }
 
-// The tabs, read once per build: how many each path has, and which BATCH it is in. One
-// Apply over several paths is one chip, as one Generate is (`Tab.batchId`) — it was a chip
-// per path, so tabbing a sheet of parts put hundreds in the strip. Counted up front: a
-// filter per path was paths × tabs on every render.
-interface TabChipIndex {
-  count: Map<string, number>
-  batchOf: Map<string, string>
-  members: Map<string, string[]>
-  drawn: Set<string>
-}
-function tabChipIndex(tabs: Tab[]): TabChipIndex {
-  const count = new Map<string, number>()
-  const batchOf = new Map<string, string>()
-  const members = new Map<string, string[]>()
-  for (const t of tabs) {
-    count.set(t.pathId, (count.get(t.pathId) ?? 0) + 1)
-    if (!t.batchId || batchOf.has(t.pathId)) continue
-    batchOf.set(t.pathId, t.batchId)
-    const m = members.get(t.batchId)
-    if (m) m.push(t.pathId); else members.set(t.batchId, [t.pathId])
-  }
-  return { count, batchOf, members, drawn: new Set() }
-}
-
-// What is attached to one path: its holding tabs, its corner treatments. Each
-// sits straight after the path it belongs to, so the strip reads as the thing
-// and then what has been done to it. A batch of tabs sits after the FIRST of its
-// paths in the strip, as a batch of operations is drawn at its first member.
-function attachedChips(p: ImportedPath, tabs: TabChipIndex, paths: readonly ImportedPath[]): ObjectChip[] {
-  const out: ObjectChip[] = []
-  const n = tabs.count.get(p.id) ?? 0
-  const batch = tabs.batchOf.get(p.id)
-  const members = batch ? tabs.members.get(batch)! : []
-  if (n > 0 && members.length > 1) {
-    if (!tabs.drawn.has(batch!)) {
-      tabs.drawn.add(batch!)
-      out.push({
-        key: `tabs:${batch}`, label: `Tabs on ${members.length} paths`, Icon: TabsIcon,
-        color: OP_TYPE_COLORS.tabs, family: 'attached', pathIds: members, form: 'tabs',
-      })
-    }
-  } else if (n > 0) out.push({
-    key: `tabs:${p.id}`, label: n === 1 ? 'Tab' : `Tabs ×${n}`, Icon: TabsIcon,
-    color: OP_TYPE_COLORS.tabs, family: 'attached', pathIds: [p.id], form: 'tabs',
-  })
-  // A LINKED COPY'S CORNERS ARE ITS ORIGINAL'S: Duplicate copied the recipe and the copy
-  // follows every change to it, so they are edited on the original and the chip is the
-  // original's. A chip per copy said there were that many treatments to change. Unlinked,
-  // the copy's corners are its own again and so is the chip.
-  const t = p.corners?.treatments.length ?? 0
-  if (t > 0 && !linkedOriginalOf(paths, p)) out.push({
-    // PATH_COLOR, as the Corners button wears (colors.ts): a treatment leaves an ordinary
-    // path. The 'attached' family's purple matched nothing on the canvas.
-    key: `corners:${p.id}`, label: t === 1 ? 'Corner' : `Corners ×${t}`, Icon: PATH_TOOL_ICONS.nodeedit,
-    color: PATH_COLOR, family: 'attached', pathIds: [p.id], form: 'nodeedit',
-  })
-  return out
-}
-
 export function activateChip(chip: ObjectChip) {
   if (!formMayClose()) return
   const ui = useUIStore.getState()
@@ -544,18 +364,6 @@ export function activateChip(chip: ObjectChip) {
   ui.closeDrawPanels()
   useUIStore.setState({ activeTool: 'select' })
 
-  if (chip.opIds) {
-    // Any member opens the form; it edits the whole batch through `batchOf`.
-    // Select what that form edits — the paths of every member — for the same two
-    // reasons the program strip does: the canvas shows which geometry the chip cuts,
-    // and ProfileForm and DrillForm read their path list back out of the selection.
-    const ops = useToolpathStore.getState().operations.filter((o) => chip.opIds!.includes(o.id))
-    const live = new Set(usePathsStore.getState().paths.map((p) => p.id))
-    const ids = [...new Set(ops.flatMap(pathIdsOf))].filter((id) => live.has(id))
-    if (ids.length > 0) usePathsStore.getState().setSelectedIds(ids)
-    ui.setRequestEditOpId(chip.opIds[0])
-    return
-  }
   if (chip.clockId) {
     // Reopens the designer on the spec the clock's parts carry, so a different
     // beat or tooth count can be tried on the SAME clock.
@@ -579,10 +387,9 @@ export function activateChip(chip: ObjectChip) {
   }
   usePathsStore.getState().setSelectedIds(chip.pathIds)
   if (chip.form) {
-    // Tabs and Corners edit the SELECTION, which the line above just set. A job's form
-    // edits the job, and the selection shows its holes.
-    // The Tabs form opens on the kind the chip stands for, not on whichever it was left on.
-    if (chip.form === 'tabs') ui.setRequestTabsMode(chip.key === 'job:bridges' ? 'bridges' : 'tabs')
+    // The holding strips' form edits the SELECTION, which the line above just set. A job's
+    // form edits the job, and the selection shows its holes.
+    if (chip.form === 'tabs') ui.setRequestTabsMode('bridges')
     ui.setRequestMachineForm(chip.form)
     return
   }
@@ -599,22 +406,10 @@ export function activateChip(chip: ObjectChip) {
 
 /** What a chip's × removes, or null when it has none (a clock). */
 export function chipDeleter(chip: ObjectChip): (() => void) | null {
-  // Deleting a batch chip deletes the whole batch — it is the one thing the chip
-  // stands for, and one Generate click is what put all of it there.
-  if (chip.opIds) return () => useToolpathStore.getState().deleteOperations(chip.opIds!)
   // A clock is five separate shapes; deleting it from one chip would be a much
   // bigger action than the chip looks, so it is left to the parts.
   if (chip.clockId) return null
-  // Deleting an attached chip removes what it stands for, not the path: the
-  // tabs go, or the corner treatments are undone back to the sharp outline.
-  // Both change what the machine would cut, so both regenerate — the tabs
-  // here, the corners inside the path edit clearCorners makes.
-  if (chip.key === 'job:bridges') return removeBridges
-  if (chip.form === 'tabs') return () => {
-    useTabStore.getState().deleteTabsOf(chip.pathIds)
-    regenerateAffectedMany(chip.pathIds)
-  }
-  if (chip.form === 'nodeedit') return () => clearCorners(chip.pathIds[0])
+  if (chip.form === 'tabs') return removeBridges
   // A nest's chip forgets the nest: the parts stay exactly where it put them.
   if (chip.nestId) return () => forgetNest(chip.nestId!)
   // A job's chip ENDS the job: its holes and their drilling go with it, the parts stay.

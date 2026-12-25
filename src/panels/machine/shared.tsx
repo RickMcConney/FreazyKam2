@@ -11,7 +11,7 @@ import { OP_ICONS, PATH_TOOL_ICONS } from '../../icons/registry'
 import { opColor, PATH_COLOR } from '../../colors'
 import OpReadouts, { FeedsLine, FeedsSection } from '../../design/OpReadouts'
 import { openGroupMenuAtSelection, showToolGroup } from '../../design/toolMenus'
-import { pathVisual } from '../TimelinePanel'
+import { pathVisual } from '../pathVisual'
 import { abortGeneration } from '../../workers/abortGeneration'
 import { useUIStore, formMayClose } from '../../store/uiStore'
 import { PanelHeader, HeadTile } from '../../design/PanelHeader'
@@ -19,7 +19,7 @@ import { useToolStore, type PassDirection, type Tool } from '../../store/toolSto
 import { ToolPicker } from './ToolPicker'
 import { SectionTitle, useOpenSection, ValueList, ValueSummary, type SectionValue } from '../sections'
 export type { SectionValue }
-import { useWorkpieceStore, fmtLen, lenValue, MM_PER_INCH } from '../../store/workpieceStore'
+import { useWorkpieceStore, fmtLen, MM_PER_INCH } from '../../store/workpieceStore'
 import { useGenProgressStore } from '../../store/genProgressStore'
 import { useToolpathStore, batchOf, type AnyOperation } from '../../store/toolpathStore'
 import { effectiveStepDownMM } from '../../cam/feeds'
@@ -419,24 +419,6 @@ export function LengthInput({ id, valueMM, onChangeMM, minMM, maxMM, stepMM = 0.
   )
 }
 
-// Read-only display for an auto-calculated step-down (shown when auto feed is on).
-export function AutoStepField({ label, valueMM }: { label: string; valueMM: number }) {
-  const units = useWorkpieceStore((s) => s.units)
-  return (
-    <div>
-      <div className="block text-section uppercase text-tertiary mb-1">
-        {label} <span className="text-tint-select-fg normal-case">(auto)</span>
-      </div>
-      <div className="flex items-center gap-1">
-        <div className="flex-1 h-[30px] flex items-center bg-app border border-default rounded-md px-2.5 font-mono text-[12px] text-tertiary min-w-0">
-          {lenValue(valueMM, units)}
-        </div>
-        <span className="flex-shrink-0 text-label text-secondary select-none">{units}</span>
-      </div>
-    </div>
-  )
-}
-
 // Resolves the surface an operation starts from, live, as the form is edited. Cheap —
 // preceding flat-floor ops only, bbox-rejected before any polygon work (see startHeight.ts).
 export function useStartZ(
@@ -708,7 +690,7 @@ export function ToolSection({ id, title, pickerId, picker, values, oneOf, feedsO
  * On: shows the auto-calculated value, EDITABLE — typing over it pins the typed value for
  * this operation (`BaseOperation.stepDownManual`), the label turns "(manual)" and an Auto
  * button puts it back. No trip to the Job to turn Auto Feeds off for every operation just to
- * change one. Without `onManual` it stays the read-only auto field it used to be.
+ * change one.
  */
 export function StepDownField({ label = 'Step Down', stepDownMM, onStep, autoMM, manual = false, onManual, minMM = 0.01, maxMM }: {
   label?: string
@@ -717,13 +699,13 @@ export function StepDownField({ label = 'Step Down', stepDownMM, onStep, autoMM,
   /** The auto-calculated step-down, or null when Auto Feeds is off (or there is no tool). */
   autoMM: number | null
   manual?: boolean
-  onManual?: (manual: boolean) => void
+  onManual: (manual: boolean) => void
   minMM?: number
   maxMM?: number
 }) {
   const units = useWorkpieceStore((s) => s.units)
   const id = useId()
-  if (autoMM != null && onManual) {
+  if (autoMM != null) {
     return (
       <div>
         <div className="flex items-center justify-between mb-1">
@@ -749,7 +731,6 @@ export function StepDownField({ label = 'Step Down', stepDownMM, onStep, autoMM,
       </div>
     )
   }
-  if (autoMM != null) return <AutoStepField label={label} valueMM={autoMM} />
   return (
     <div>
       <label className="block text-section uppercase text-tertiary mb-1" htmlFor={id}>{label}</label>

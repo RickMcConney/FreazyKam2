@@ -44,8 +44,6 @@ export interface TabTarget { id: string; d: string; stlSrc?: string; stlModelBou
 
 interface TabState {
   tabs: Tab[]
-  // Replace all tabs for a path with evenly-spaced new ones, snapped to segment midpoints
-  applyTabs: (pathId: string, count: number, d: string, lengthMM: number, heightMM: number) => void
   // The same for every path in `paths` at once — one store write and ONE undo step, so a
   // sheet of parts is tabbed in one click and taken back in one undo.
   // (On a tight nest a neighbour's cut sweeps per-path tabs away: see the sheet's bridges,
@@ -72,8 +70,6 @@ interface TabState {
 
 export const useTabStore = create<TabState>()((set, get) => ({
   tabs: [],
-
-  applyTabs: (pathId, count, d, lengthMM, heightMM) => get().applyTabsMany([{ id: pathId, d }], count, lengthMM, heightMM),
 
   applyTabsMany: (paths, count, lengthMM, heightMM, opts = {}) => {
     if (paths.length === 0) return

@@ -306,6 +306,7 @@ export function flutingFormDefaults(defaultTool: Tool | undefined) {
     profile: DEFAULT_FLUTE_PROFILE,
     smooth: true,
     reverse: false,
+    startFrom: { mode: 'auto' } as StartFrom,
   }
 }
 

@@ -50,10 +50,6 @@ export function readCrashLog(): CrashEntry[] {
   } catch { return [] }
 }
 
-export function clearCrashLog() {
-  try { globalThis.localStorage?.removeItem(KEY) } catch { /* storage unavailable */ }
-}
-
 export function recordCrash(source: CrashEntry['source'], err: unknown, componentStack?: string): CrashEntry {
   const e = err instanceof Error ? err : null
   const entry: CrashEntry = {
@@ -106,11 +102,6 @@ function pushWake(entry: Record<string, unknown>) {
     globalThis.localStorage?.setItem(WAKE_KEY, JSON.stringify(next))
   } catch { /* storage full or unavailable */ }
   console.info('[wake]', entry)
-}
-
-export function readWakeLog(): unknown[] {
-  try { const v = JSON.parse(globalThis.localStorage?.getItem(WAKE_KEY) ?? '[]'); return Array.isArray(v) ? v : [] }
-  catch { return [] }
 }
 
 /** Count frames for `ms` — zero means the page is not being composited at all. */

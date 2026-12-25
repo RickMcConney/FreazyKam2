@@ -10,7 +10,6 @@ import { Plus, X, Type, PenTool, Shapes, Settings2, Import, ListOrdered, Refresh
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
-import { useTabStore } from '../store/tabStore'
 import { useConstraintsStore } from '../store/constraintsStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useUIStore } from '../store/uiStore'
@@ -19,7 +18,8 @@ import PathsPanel from '../panels/PathsPanel'
 import ToolpathsPanel, { AddOperation } from '../panels/ToolpathsPanel'
 import { compactOpName } from './format'
 import { pickImportFile } from '../io/importFile'
-import { buildChips, activateChip, chipDeleter, pathVisual, type ObjectChip } from '../panels/TimelinePanel'
+import { buildChips, activateChip, chipDeleter, type ObjectChip } from '../panels/objectChips'
+import { pathVisual } from '../panels/pathVisual'
 import { usePreflight } from './usePreflight'
 import { IconButton, Menu, cx } from '../ui'
 import { SectionHeader } from './SectionHeader'
@@ -173,16 +173,14 @@ function ExtraRow({ chip }: { chip: ObjectChip }) {
 
 function useExtraChips(): ObjectChip[] {
   const paths = usePathsStore((s) => s.paths)
-  const operations = useToolpathStore((s) => s.operations)
-  const tabs = useTabStore((s) => s.tabs)
   const constraints = useConstraintsStore((s) => s.constraints)
   const units = useWorkpieceStore((s) => s.units)
   const doubleSided = useWorkpieceStore((s) => s.doubleSided)
   const tiling = useWorkpieceStore((s) => s.tiling)
   const bridges = useWorkpieceStore((s) => s.bridges)
   return useMemo(
-    () => buildChips(paths, operations, tabs, constraints, units, { doubleSided, tiling, bridges }).filter((c) => EXTRA.test(c.key)),
-    [paths, operations, tabs, constraints, units, doubleSided, tiling, bridges])
+    () => buildChips(paths, constraints, units, { doubleSided, tiling, bridges }).filter((c) => EXTRA.test(c.key)),
+    [paths, constraints, units, doubleSided, tiling, bridges])
 }
 
 function AddMenu() {
@@ -226,7 +224,7 @@ function ProjectLists() {
   const tabBtn = (key: 'objects' | 'program', label: string, count: number, warn: boolean, title: string) => {
     const on = tab === key
     return (
-      <button type="button" role="tab" aria-selected={on} title={title}
+      <button type="button" role="tab" aria-selected={on} title={title} {...helpAttr(key === 'objects' ? 'paths-list' : 'toolpaths-list')}
         onClick={() => ui().setProjectTab(key)}
         className={cx('flex-1 h-10 -mb-px flex items-center justify-center gap-1.5 border-b-2 text-label font-semibold transition-colors',
           on ? 'border-tint-select-fg text-primary' : 'border-transparent text-tertiary hover:text-secondary')}>
@@ -262,9 +260,9 @@ function ProjectLists() {
         </IconButton>
       </div>
       {tab === 'objects'
-        ? <div role="tabpanel" className="flex-1 min-h-[7.5rem] overflow-y-auto px-3 pt-2 pb-3">
+        ? <div role="tabpanel" className="flex-1 min-h-[7.5rem] overflow-y-auto px-3 pt-2 pb-3" {...helpAttr('paths-list')}>
             {extras.map((c) => <ExtraRow key={c.key} chip={c} />)}
-            <PathsPanel embedded />
+            <PathsPanel />
           </div>
         : <div role="tabpanel" className="flex-1 min-h-[7.5rem] flex flex-col"><ToolpathsPanel headless /></div>}
     </>
@@ -364,7 +362,7 @@ export default function LeftPanel() {
   if (formHere) label = 'Form'
   else if (clockOpen) { body = <ClockPanel />; label = 'Clock' }
   else if (constrain) { body = <ConstrainPage />; label = 'Constrain' }
-  else if (gcodeOpen) { body = <GcodeViewer fill />; label = 'G-code' }
+  else if (gcodeOpen) { body = <GcodeViewer />; label = 'G-code' }
   else body = (
     <>
       <ProjectLists />

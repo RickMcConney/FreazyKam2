@@ -30,7 +30,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown, LayoutGrid, List, MousePointer2Off, MousePointerSquareDashed, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react'
 import { openProjectSettings } from './openProjectSettings'
-import { useSetupFacts, type CardLine } from './setupFacts'
+import { useSetupFacts } from './setupFacts'
 import { HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { useUIStore, openForm, CAM_GROUPS, railModeOf, type RailMode } from '../store/uiStore'
@@ -335,8 +335,7 @@ export default function ToolRail() {
 function StockRow({ collapsed, narrow }: { collapsed: boolean; narrow: boolean }) {
   const { stock, job } = useSetupFacts()
   const open = useUIStore((s) => s.sheet === 'project')
-  const text = (l: CardLine) => (typeof l === 'string' ? l : l.text)
-  const tip = ['Stock & Job: the project settings', ...stock.lines.map(text), ...job.lines.map(text)].join('\n')
+  const tip = ['Stock & Job: the project settings', ...stock.lines, ...job.lines].join('\n')
   if (collapsed) return (
     <button type="button" onClick={openProjectSettings} title={tip} aria-label="Stock & Job"
       className={cx('w-9 h-9 mb-3 flex items-center justify-center rounded-md hover:bg-hover flex-shrink-0', open && 'bg-hover')}>
@@ -350,8 +349,8 @@ function StockRow({ collapsed, narrow }: { collapsed: boolean; narrow: boolean }
       {stock.tile}
       {/* Material over size, each on its line: side by side they do not fit the list's width. */}
       <span className="flex-1 min-w-0 flex flex-col">
-        <span className="truncate text-label text-secondary">{text(stock.lines[0])}</span>
-        <span className="truncate text-label text-tertiary">{text(stock.lines[1])}</span>
+        <span className="truncate text-label text-secondary">{stock.lines[0]}</span>
+        <span className="truncate text-label text-tertiary">{stock.lines[1]}</span>
       </span>
       {!narrow && <SlidersHorizontal size={14} className="text-icon flex-shrink-0" />}
     </button>

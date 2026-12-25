@@ -36,16 +36,13 @@ export const HELP_TOPICS = {
   'post-processor': 'help/reference/post-processor.md',
   'machine-tab': 'help/reference/machine-tab.md',
 
-  // ── Sidebar ────────────────────────────────────────────────────────────────
-  'draw-tab': 'help/reference/screen.md#tool-list',
-  'paths-tab': 'help/reference/screen.md#program',
+  // ── Panels ─────────────────────────────────────────────────────────────────
   'paths-list': 'docs/02-canvas.md#the-objects-tab',
   'toolpaths-list': 'help/how-to/change-the-cut-order.md',
   'setup': 'help/how-to/set-up-your-stock.md',
   'job': 'help/how-to/set-up-the-job.md',
   'machine-profile': 'help/how-to/set-up-your-machine.md',
   'properties': 'docs/02-canvas.md#the-properties-panel',
-  'objects-strip': 'help/reference/screen.md#objects',
   'status-bar': 'help/reference/screen.md#status-bar',
   'whats-new': 'help/whats-new.md',
 

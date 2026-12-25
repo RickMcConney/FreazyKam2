@@ -35,7 +35,7 @@ const MARKER = 'freazykam/paths'
 const VERSION = 1
 
 /** How far a paste lands from the original when it recognises its own project —
- *  the same nudge `duplicateSelected` uses, and for the same reason: a copy
+ *  the same nudge `duplicatePaths` uses, and for the same reason: a copy
  *  landing exactly on top of what it was copied from looks like nothing
  *  happened. */
 const SAME_DOC_OFFSET_MM = 5
@@ -50,7 +50,7 @@ export interface ClipboardPayload {
    *  need have, and a half-valid operation is worse than none. */
   tabs: Tab[]
   /** The constraints among the copied paths — only those with BOTH ends in the
-   *  set, which is `duplicateSelected`'s rule and `userGroups`' rule before it:
+   *  set, which is `duplicatePaths`'s rule and `userGroups`' rule before it:
    *  a constraint with one end left behind is not a copy of anything the user
    *  selected, and re-pointing it at what stayed would tie the new parts to the
    *  old ones. A stock edge counts as copied — it is ground, and every project

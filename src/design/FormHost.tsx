@@ -23,7 +23,7 @@ function hostEl(): HTMLDivElement {
 
 /** The form host itself: mount it once, where it stays for the whole Design step. */
 export const FormHost = memo(function FormHost() {
-  return createPortal(<MachinePanel fill menu={false} />, hostEl())
+  return createPortal(<MachinePanel />, hostEl())
 })
 
 /** Where the open form shows: the host's element is moved in here while this is mounted. */

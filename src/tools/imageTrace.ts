@@ -345,10 +345,6 @@ export function polylineSegments(pts: Pt2[], cornerDeg: number | null): Seg[] {
   return ringSegments(pts, cornerDeg, (i) => i === 0 || i === n - 1).slice(0, n - 1)
 }
 
-export function ringToD(ring: Pt2[], map: Mapper, cornerDeg: number | null): string {
-  return segsToD(ringSegments(ring, cornerDeg), map)
-}
-
 /**
  * Gaussian blur, in place, of the w×h picture inside the padded field `T` (row stride
  * `gw`, one cell of border all round). The border is left alone — it has to stay below
@@ -914,11 +910,8 @@ export function traceImage(img: PhotoImage, rect: RectInfo, params: TraceParams)
 // blurs the picture before it is traced, which spreads the halo, so the reach grows with
 // it: 4 px at Smoothing 0, 8 px at 100 — on the hippo cartoon the lumps stood 5–6 px off
 // the line at 100. The cost is a real area that thin hugging a line, which goes too.
-let HALO_BASE_PX = 4
+const HALO_BASE_PX = 4
 const haloPx = (s: number) => HALO_BASE_PX * (1 + s)
-
-/** For the harnesses only: the reach at Smoothing 0 (it doubles by Smoothing 100). */
-export function _setHaloPx(px: number) { HALO_BASE_PX = px }
 
 /** Polygons as PIECES — each outline with its own holes, from Clipper's tree. */
 function toPieces(paths: { x: number; y: number }[][]): { x: number; y: number }[][][] {

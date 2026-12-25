@@ -121,7 +121,6 @@ interface ToolState {
   updateTool: (id: string, updates: Partial<Omit<Tool, 'id'>>) => void
   deleteTool: (id: string) => void
   selectTool: (id: string | null) => void
-  setTools: (tools: Tool[]) => void
 }
 
 const RECENT_MAX = 8
@@ -220,8 +219,6 @@ export const useToolStore = create<ToolState>()(
 
       selectTool: (id) => set({ selectedToolId: id }),
 
-      setTools: (tools) =>
-        set({ tools, selectedToolId: tools[0]?.id ?? null }),
     }),
     {
       name: 'freazykam-tools',

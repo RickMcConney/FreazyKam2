@@ -69,7 +69,6 @@ async function saveProjectNative(): Promise<boolean> {
     useProjectStore.getState().setName(stripExt(projectHandle.name))
     const json = JSON.stringify(buildProjectData(), null, 2)
     await writeFile(projectHandle, json)
-    useProjectStore.getState().markClean()
     useTimelineStore.getState().markSaved()
     return true
   } catch (e) {

@@ -268,7 +268,6 @@ export function walkWall(moves: [Pt, Pt][], safeZ: number, dist: (x: number, y: 
 
   const out: MotionSegment[] = []
   let at: Pt | null = from
-  const order: number[] = []
   // Each wall in turn, nearest the tool first.
   const left = comps.map((_, i) => i)
   while (left.length) {
@@ -282,7 +281,6 @@ export function walkWall(moves: [Pt, Pt][], safeZ: number, dist: (x: number, y: 
       })
     }
     const c = left.splice(bi, 1)[0]
-    order.push(c)
     const list = comps[c], within = new Set(list)
     let start = starts[c]
     if (start < 0) {
