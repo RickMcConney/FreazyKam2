@@ -1,18 +1,18 @@
+import { workOriginXY } from '../cam/rotary'
 import { useEffect } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { RefreshCw } from 'lucide-react'
 import { useUIStore, showsCanvas } from '../store/uiStore'
 import { useCanvasStore } from '../store/canvasStore'
 import { usePathsStore } from '../store/pathsStore'
-import { useWorkpieceStore, MM_PER_INCH, lenValue } from '../store/workpieceStore'
+import { useWorkpieceStore, MM_PER_INCH, lenValue, stockSizeText } from '../store/workpieceStore'
 import { materialInfo, materialColors, swatchFill, useMaterialLibrary } from '../store/materialStore'
 import { openProjectSettings } from '../design/openProjectSettings'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { rigidityInfo } from '../rigidity'
-import { originWorldXY } from '../cam/machineFrame'
 import { BUILD_DATE } from '../version'
 import { shapeDisplayName, type ShapeType } from '../shapes/shapeGenerators'
-import { majorStepMM, minorStepMM, formatRulerLabel } from '../canvas/gridUtils'
+import { gridSteps, formatRulerLabel } from '../canvas/gridUtils'
 import { useRealScale, scaleLabel } from '../canvas/screenScale'
 import { useMachineStore } from '../machine/machineStore'
 import { useAppUpdate } from '../pwa/updateStore'
@@ -78,23 +78,23 @@ export default function StatusBar() {
   const viewScale = useCanvasStore((s) => s.zoomPct)
   const setScreenCalibrationOpen = useUIStore((s) => s.setScreenCalibrationOpen)
   const { pxPerMM: realPx } = useRealScale()
-  const { units, origin, widthMM, heightMM, thicknessMM, material, machineRigidity, machineName } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, material: s.material, machineRigidity: s.machineRigidity, machineName: s.machineName })))
+  const { units, origin, widthMM, heightMM, thicknessMM, rotary, material, machineRigidity, machineName } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, rotary: s.rotary, material: s.material, machineRigidity: s.machineRigidity, machineName: s.machineName })))
   useMaterialLibrary()
   const link = useMachineStore((s) => s.link)
   const wpos = useMachineStore((s) => s.position.wpos)
   const post = usePostProcessorStore((s) => s.profiles.find((p) => p.id === s.activeId)?.name ?? '')
 
-  const orgWorld = originWorldXY(origin, widthMM, heightMM)
+  const orgWorld = workOriginXY(origin, widthMM, heightMM, rotary)
   const cnc = cursorMM ? { x: cursorMM.x - orgWorld.x, y: cursorMM.y - orgWorld.y } : null
   const coord = (mm: number) => (units === 'in' ? mm / MM_PER_INCH : mm).toFixed(2)
   const rig = rigidityInfo(machineRigidity)
   // The stock as W × H × T in the active units, the unit once; the swatch is the stock's colour.
   const n = (mm: number) => String(Number(lenValue(mm, units, 2)))
-  const dims = `${n(widthMM)} × ${n(heightMM)} × ${n(thicknessMM)} ${units === 'in' ? 'in' : 'mm'}`
+  const dims = `${stockSizeText({ widthMM, heightMM, thicknessMM, rotary }, n)} ${units === 'in' ? 'in' : 'mm'}`
   const swatch = materialColors(material).light
 
-  const gridStepMM = minorStepMM(majorStepMM(viewScale, units), units)
-  const gridLabel = formatRulerLabel(gridStepMM, units, false) + (units === 'in' ? '"' : ' mm')
+  const gridLock = useUIStore((s) => s.gridLock)
+  const gridLabel = formatRulerLabel(gridSteps(viewScale, units, gridLock).minorMM, units, false) + (units === 'in' ? '"' : ' mm')
 
   // Auto-dismiss transient messages; errors/warnings linger longer. Keyed on
   // seq so re-showing the same text restarts the timer.
@@ -142,8 +142,8 @@ export default function StatusBar() {
           </span>
         )}
         {showCanvas && (
-          <span className="font-mono" title={`Grid square at this zoom — ${snapEnabled ? 'points snap to it (G turns snapping off)' : 'snapping is off (G)'}`}>
-            Grid <span className="inline-block min-w-[6ch] text-right">{gridLabel}</span>
+          <span className="font-mono" title={`Grid square${gridLock ? ', locked at this size' : ' at this zoom'} — ${snapEnabled ? 'points snap to it (G turns snapping off)' : 'snapping is off (G)'}`}>
+            Grid <span className="inline-block min-w-[6ch] text-right">{gridLabel}</span>{gridLock && ' locked'}
           </span>
         )}
         {/* The 1:1 button zooms against real size; this shows how close the view is to it, and

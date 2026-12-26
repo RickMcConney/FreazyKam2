@@ -7,7 +7,7 @@ import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { materialInfo } from '../store/materialStore'
 import { spindleInfo } from '../store/spindle'
-import { reachesProgram } from './programOps'
+import { reachesProgram, roughsAndFinishes } from './programOps'
 
 /** EVERY stock and machine setting that ends up in the G-code: the ones cam/gcode.ts reads
  *  (origin, stock size, Z datum, safe height, axis direction, the machine's name) and the ones
@@ -15,9 +15,9 @@ import { reachesProgram } from './programOps'
  *  leaves the simulator playing the old program: with the origin moved, the 2D trail was drawn
  *  half a stock away from the parts. */
 export const WRITER_INPUTS = [
-  'origin', 'widthMM', 'heightMM', 'thicknessMM', 'zOrigin', 'safeHeightMM', 'machineName', 'maxRateZMmMin',
+  'origin', 'widthMM', 'heightMM', 'thicknessMM', 'zOrigin', 'safeHeightMM', 'machineName', 'maxRateZMmMin', 'maxRateADegMin',
   'material', 'machineRigidity', 'autoFeedEnabled', 'maxFeedMmMin', 'minSpindleRpm', 'maxSpindleRpm',
-  'spindleType', 'customDialRpm', 'machineXDir',
+  'spindleType', 'customDialRpm', 'machineXDir', 'rotary',
 ] as const satisfies readonly (keyof WorkpieceState)[]
 
 /**
@@ -33,9 +33,9 @@ export function programKey(ops: readonly AnyOperation[]): unknown[] {
   for (const op of ops) {
     if (!reachesProgram(op)) continue
     key.push(op.id, op.name, op.toolId, tools.get(op.toolId), op.segments, op.feedPercent, op.spindlePercent, op.plungePercent,
-      op.type === 'profile3d' ? op.roughingToolId : undefined,
-      op.type === 'profile3d' && op.roughingToolId ? tools.get(op.roughingToolId) : undefined,
-      op.type === 'profile3d' ? JSON.stringify(op.roughingFeeds) : undefined)
+      roughsAndFinishes(op) ? op.roughingToolId : undefined,
+      roughsAndFinishes(op) && op.roughingToolId ? tools.get(op.roughingToolId) : undefined,
+      roughsAndFinishes(op) ? JSON.stringify(op.roughingFeeds) : undefined)
   }
   if (key.length === 0) return key
   // …and what the WRITER reads from the stock and machine settings rather than from the

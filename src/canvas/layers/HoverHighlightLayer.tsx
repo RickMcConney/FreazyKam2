@@ -3,11 +3,13 @@ import { Shape } from 'react-konva'
 import type { Viewport } from '../viewport'
 import { useUIStore } from '../../store/uiStore'
 import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
-import { useToolpathStore, pathIdsOf, type MotionSegment } from '../../store/toolpathStore'
+import { useToolpathStore, pathIdsOf, type AnyOperation, type MotionSegment } from '../../store/toolpathStore'
 import { useToolStore } from '../../store/toolStore'
 import { maxCutRadiusMM, toolRadiusAtHeight } from '../../cam/geom'
 import { toolpathRuns, swathRuns, type RunCmd } from '../toolpathRuns'
 import type { Tool } from '../../store/toolStore'
+import { startToolOf } from '../../ops/operationsOrder'
+import { isBarCut, useBarCuts } from '../barCuts'
 
 // Amber for a TOOLPATH's source paths: it reads against both the blue selection and the
 // toolpath colours, in either theme. A hovered PATH glows the selection's own blue — it is
@@ -94,11 +96,12 @@ export const HoverHighlightLayer = memo(function HoverHighlightLayer({ viewport 
   const paths = usePathsStore((s) => s.paths)
   const tools = useToolStore((s) => s.tools)
 
-  const { hitPaths, ownPaths, segRuns } = useMemo(() => {
+  const { hitPaths, ownPaths, segRuns, onBar } = useMemo(() => {
+    const onBar: AnyOperation[] = []
     const hitPaths: ImportedPath[] = []
     const ownPaths: ImportedPath[] = []
     const segRuns: { segs: MotionSegment[]; toolId: string; surfaceZ: number }[] = []
-    if (hoverOpIds.length === 0 && hoverPathIds.length === 0) return { hitPaths, ownPaths, segRuns }
+    if (hoverOpIds.length === 0 && hoverPathIds.length === 0) return { hitPaths, ownPaths, segRuns, onBar }
     const byId = new Map(paths.map((p) => [p.id, p]))
     const want = new Set(hoverOpIds)
     const seen = new Set<string>()
@@ -108,16 +111,22 @@ export const HoverHighlightLayer = memo(function HoverHighlightLayer({ viewport 
       // A HIDDEN op's toolpath is not drawn, so hovering it must not draw it either — the
       // pointer is still on the row when its eye is clicked, and the glow read as the hide
       // not working. It lights its source paths, like an op with no toolpath.
-      if (op.visible && op.segments.length > 0) { segRuns.push({ segs: op.segments, toolId: op.toolId, surfaceZ: op.generatedWith?.startZMM ?? 0 }); continue }
+      if (op.visible && op.segments.length > 0) {
+        // On a bar its moves never leave the centreline: what lights up is the wood it takes off.
+        if (isBarCut(op)) onBar.push(op)
+        else segRuns.push({ segs: op.segments, toolId: startToolOf(op), surfaceZ: op.generatedWith?.startZMM ?? 0 })
+        continue
+      }
       for (const id of pathIdsOf(op)) {
         const p = byId.get(id)
         if (p && !seen.has(p.id)) { seen.add(p.id); hitPaths.push(p) }
       }
     }
-    return { hitPaths, ownPaths, segRuns }
+    return { hitPaths, ownPaths, segRuns, onBar }
   }, [hoverOpIds, hoverPathIds, operations, paths])
+  const barCuts = useBarCuts(onBar)
 
-  if (hitPaths.length === 0 && ownPaths.length === 0 && segRuns.length === 0) return null
+  if (hitPaths.length === 0 && ownPaths.length === 0 && segRuns.length === 0 && barCuts.size === 0) return null
   const px = 1 / viewport.scale   // one screen pixel in mm, so the glow keeps its weight at any zoom
   return (
     <Shape listening={false} perfectDrawEnabled={false}
@@ -145,6 +154,14 @@ export const HoverHighlightLayer = memo(function HoverHighlightLayer({ viewport 
         // wide as the carve, never wider than the bit (`maxCutRadiusMM`: a taper's widest
         // cut, not its tip). Never thinner than the plain glow's centreline, or a fine
         // engraving vanishes at low zoom. The centreline is drawn over it, crisp.
+        for (const { wood, edge } of barCuts.values()) {
+          c.fillStyle = c.strokeStyle = GLOW
+          c.globalAlpha = 0.35
+          c.fill(wood)
+          c.globalAlpha = 1
+          c.lineWidth = 2 * px
+          c.stroke(edge)
+        }
         const toolById = new Map(tools.map((t) => [t.id, t]))
         for (const { segs, toolId, surfaceZ } of segRuns) {
           const toolFor = (id: string | null) => toolById.get(id ?? toolId)

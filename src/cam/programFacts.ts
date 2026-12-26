@@ -9,6 +9,9 @@ import { movesToDrawing, toMachine, type MachineXDir } from './machineFrame'
 import { parseGcode, segTool, toolTypeOf, feedDiameterOf, type ParsedGcode, type SimSegment } from '../sim/gcodeParser'
 import { lengthBelowSpeed, type MotionLimits } from '../sim/motionPlanner'
 import { findRapidGouges } from '../sim/rapidGouge'
+import { movesOntoBar, scanRotaryRapids } from '../sim/rotaryField'
+import { runToEnd } from '../util/slices'
+import type { RotaryFrame } from './rotary'
 
 export interface StageTimes {
   /** Seconds per operation id. */
@@ -43,14 +46,15 @@ export function stageTimes(segments: readonly SimSegment[], opStarts: readonly O
 }
 
 /** What a chip is judged against. */
-export interface ChipJudge { zOffMM: number; material: MaterialInfo; rigidity: number }
+export interface ChipJudge { zOffMM: number; rotary?: boolean; material: MaterialInfo; rigidity: number }
 
 /** Length of steady side-cutting per operation, and how much of it ran too slow for its chip. */
 export interface SlowedLengths { judged: Map<string, number>; slow: Map<string, number> }
 
-function slowedLengths(parsed: Pick<ParsedGcode, 'segments' | 'toolStates'>, opStarts: readonly OpStart[], { zOffMM, material, rigidity }: ChipJudge): SlowedLengths {
+function slowedLengths(parsed: Pick<ParsedGcode, 'segments' | 'toolStates'>, opStarts: readonly OpStart[], { zOffMM, rotary, material, rigidity }: ChipJudge): SlowedLengths {
   const judged = new Map<string, number>(), slow = new Map<string, number>()
-  if (opStarts.length === 0) return { judged, slow }
+  // On a bar the A axis's own rate sets the pace near the centreline, which no feed can mend.
+  if (opStarts.length === 0 || rotary) return { judged, slow }
   let k = 0
   for (const seg of parsed.segments) {
     while (k + 1 < opStarts.length && seg.lineIdx >= opStarts[k + 1].line) k++
@@ -116,15 +120,22 @@ export interface RapidsJob {
   xDir: MachineXDir
   /** The stock, and the work origin on it. */
   stock: { widthMM: number; heightMM: number; thicknessMM: number; orgX: number; orgY: number }
+  /** Set for rotary stock, which is carved as a bar. */
+  rotary?: RotaryFrame
 }
 
 /** The rapids that go into stock (sim/rapidGouge.ts), in the order they are made. */
-export function programRapids({ gcode, opStarts, zOffMM, xDir, stock }: RapidsJob, p = parseGcode(gcode)): RapidHit[] {
+export function programRapids({ gcode, opStarts, zOffMM, xDir, stock, rotary }: RapidsJob, p = parseGcode(gcode)): RapidHit[] {
   // The check wants TOP-referenced Z, as the simulator holds it...
   // ...and on the drawing's axes, which the stock box is in (cam/machineFrame.ts).
-  const segs = zOffMM || xDir !== 'right' ? p.segments.map((g) => ({ ...g, z: g.z - zOffMM, prevZ: g.prevZ - zOffMM })) : p.segments
+  const segs = zOffMM || xDir !== 'right' || rotary ? p.segments.map((g) => ({ ...g, z: g.z - zOffMM, prevZ: g.prevZ - zOffMM })) : p.segments
   movesToDrawing(segs, xDir)
-  return findRapidGouges(segs, p.toolStates, stock).map((g) => {
+  if (rotary) {
+    movesOntoBar(segs, rotary)
+    // Where the tool stands before the program moves it is not known, and is not in the wood.
+    if (segs[0]) segs[0].prevZ = Math.max(segs[0].prevZ, 0)
+  }
+  return (rotary ? runToEnd(scanRotaryRapids(segs, p.toolStates, rotary)) : findRapidGouges(segs, p.toolStates, stock)).map((g) => {
     let j = 0
     while (j + 1 < opStarts.length && g.lineIdx >= opStarts[j + 1].line) j++
     // Reported in the PROGRAM's X/Y, so it can be found in the file and on the machine.

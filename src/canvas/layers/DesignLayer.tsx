@@ -10,10 +10,11 @@ import { useUIStore } from '../../store/uiStore'
 import { canvasTheme } from '../../theme'
 import type { LiveTransform } from '../types'
 import type { ImportedPath } from '../../store/pathsStore'
-import { getBBox, extractRectInfo, translateD } from '../selectionUtils'
+import { getBBox, extractRectInfo, translateD, type BBox } from '../selectionUtils'
 import { decodeStlMesh } from '../../importers/stlImporter'
 import { placeStlModel } from '../../cam/stlPlacement'
 import { buildHeightMap } from '../../cam/profile3d'
+import { barVertices } from '../../cam/rotaryModel'
 import { makeBatch, groupInto, strokeBatches, type BatchItem, type StrokeBatch } from '../batchDraw'
 import { pathItem } from '../pathItem'
 
@@ -173,6 +174,18 @@ interface StlPathProps {
 
 const HM_SIZE = 256
 
+function fromTheSide(positions: Float32Array, bounds: NonNullable<ImportedPath['stlModelBounds']>, place: NonNullable<ImportedPath['rotaryPlace']>, box: BBox) {
+  const v = barVertices(positions, bounds, place)
+  let minZ = Infinity, maxZ = -Infinity
+  for (let i = 0; i < v.length; i += 3) {
+    const u = v[i], c = v[i + 1], w = v[i + 2]
+    if (place.across) { v[i] = u; v[i + 1] = box.cy + c } else { v[i] = box.cx - c; v[i + 1] = u }
+    if (w < minZ) minZ = w
+    if (w > maxZ) maxZ = w
+  }
+  return { positions: v, bounds: { minX: box.minX, maxX: box.maxX, minY: box.minY, maxY: box.maxY, minZ, maxZ } }
+}
+
 function buildHeightMapCanvas(p: ImportedPath): HTMLCanvasElement | null {
   if (!p.stlSrc || !p.stlModelBounds) return null
   const bbox = getBBox(p.d)
@@ -182,7 +195,8 @@ function buildHeightMapCanvas(p: ImportedPath): HTMLCanvasElement | null {
   const { positions, indices } = decodeStlMesh(p.stlSrc)
   // Turned to stand as the outline does, as it is cut (cam/stlPlacement.ts). The picture is
   // the height map over the outline's axis-aligned box, so the turn is in its pixels.
-  const placed = placeStlModel(positions, p.stlModelBounds, p.d)
+  // On a bar it is the model from the side, turned as it is held there (cam/rotaryModel).
+  const placed = p.rotaryPlace ? fromTheSide(positions, p.stlModelBounds, p.rotaryPlace, bbox) : placeStlModel(positions, p.stlModelBounds, p.d)
 
   const grid = buildHeightMap(placed.positions, indices, placed.bounds, bbox, HM_SIZE, HM_SIZE)
 
@@ -236,7 +250,7 @@ const StlPath = memo(function StlPath({ p, isSelected, liveTransform, followTran
       setHmCanvas(buildHeightMapCanvas(p))
     }, 0)
     return () => clearTimeout(timer)
-  }, [p.id, p.stlSrc, p.stlModelBounds, shapeKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [p.id, p.stlSrc, p.stlModelBounds, shapeKey, p.rotaryPlace?.up, p.rotaryPlace?.turnDeg]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const attrs = liveTransformToNodeAttrs(lt)
   const strokeWidth = liveStrokeWidth(lt, attrs, isSelected, scale)
@@ -279,7 +293,7 @@ const StlPath = memo(function StlPath({ p, isSelected, liveTransform, followTran
         <Group x={rect.p0.x} y={rect.p0.y} rotation={rect.rotationDeg} listening={false}>
           <Group scaleY={-1}>
             <KonvaText
-              text="STL"
+              text={p.definition?.kind === 'revolve' ? 'Revolve' : 'STL'}
               x={4 / scale}
               y={4 / scale}
               fontSize={labelSize}

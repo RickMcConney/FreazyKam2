@@ -1,12 +1,15 @@
 import { create } from 'zustand'
-import { originWorldXY, movesToDrawing } from '../cam/machineFrame'
+import { movesToDrawing } from '../cam/machineFrame'
 import { parseGcode, lineStartsOf, type SimMessage, type SimSegment, type ToolStart, type ToolState } from '../sim/gcodeParser'
-import { useWorkpieceStore, zDatumOffsetMM, machineMotionLimits } from './workpieceStore'
+import { useWorkpieceStore, stockZOffsetMM, machineMotionLimits } from './workpieceStore'
 import { useUIStore } from './uiStore'
 import { STOCK_CELL, type Cell } from '../cam/sheets'
 import { tileOffset } from '../cam/tiling'
 import { findRapidGougesInSlices, type RapidGouge } from '../sim/rapidGouge'
 import type { OpStart } from '../cam/gcode'
+import { rotaryFrame, workOriginXY } from '../cam/rotary'
+import { movesOntoBar, scanRotaryRapids } from '../sim/rotaryField'
+import { runInSlices } from '../util/slices'
 
 export type SimSpeed = 1 | 5 | 20 | 100
 
@@ -102,8 +105,8 @@ function tilePlacement(opts: LoadGcodeOpts): { tile: number | null; tileAt: { x:
  * imported file's operation takes its segments from, without loading it into the player.
  */
 export function parseGcodeForDrawing(text: string): ReturnType<typeof parseGcode> {
-  const { zOrigin, thicknessMM, safeHeightMM } = useWorkpieceStore.getState()
-  const genZOff = zDatumOffsetMM(zOrigin, thicknessMM)
+  const { rotary, machineXDir, safeHeightMM } = useWorkpieceStore.getState()
+  const genZOff = stockZOffsetMM(useWorkpieceStore.getState())
   // Parser's initial cz must match the machine-coord safe height so the tool
   // starts at the right position when elapsedTimeS = 0 (reset to start). Timed by the
   // machine's own planner, so playback, the clock and the chip gauge see real speeds.
@@ -113,7 +116,8 @@ export function parseGcodeForDrawing(text: string): ReturnType<typeof parseGcode
   if (genZOff) for (const s of parsed.segments) { s.z -= genZOff; s.prevZ -= genZOff }
   // And onto the drawing's axes: a program is in the MACHINE's, which may run turned
   // (cam/machineFrame.ts). An imported file too — it was written for the machine.
-  movesToDrawing(parsed.segments, useWorkpieceStore.getState().machineXDir)
+  movesToDrawing(parsed.segments, machineXDir)
+  if (rotary) movesOntoBar(parsed.segments, rotaryFrame(rotary, machineXDir))
   return parsed
 }
 
@@ -145,8 +149,8 @@ export const useSimStore = create<SimState>()((set, get) => ({
   tileAt: { x: 0, y: 0 },
 
   loadGcode: (text, opts) => {
-    const { zOrigin, thicknessMM } = useWorkpieceStore.getState()
-    const genZOff = zDatumOffsetMM(zOrigin, thicknessMM)
+    const { thicknessMM } = useWorkpieceStore.getState()
+    const genZOff = stockZOffsetMM(useWorkpieceStore.getState())
     const parsed = parseGcodeForDrawing(text)
     // App-generated G-code never triggers these; imported external files can.
     if (parsed.warnings.length > 0)
@@ -180,9 +184,11 @@ export const useSimStore = create<SimState>()((set, get) => ({
     const segments = parsed.segments
     setTimeout(async () => {
       if (get().segments !== segments) return
-      const { widthMM, heightMM, origin } = useWorkpieceStore.getState()
-      const org = originWorldXY(origin, widthMM, heightMM)
-      const rapidGouges = await findRapidGougesInSlices(segments, parsed.toolStates,
+      const { widthMM, heightMM, origin, rotary, machineXDir } = useWorkpieceStore.getState()
+      const org = workOriginXY(origin, widthMM, heightMM, rotary)
+      const rapidGouges = rotary
+        ? await runInSlices(scanRotaryRapids(segments, parsed.toolStates, rotaryFrame(rotary, machineXDir)), () => get().segments !== segments)
+        : await findRapidGougesInSlices(segments, parsed.toolStates,
         { widthMM, heightMM, thicknessMM, orgX: org.x, orgY: org.y }, () => get().segments !== segments)
       if (rapidGouges && get().segments === segments) set({ rapidGouges, rapidChecked: true })
     }, 0)

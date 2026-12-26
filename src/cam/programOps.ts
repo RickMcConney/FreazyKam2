@@ -1,4 +1,4 @@
-import type { AnyOperation, MotionSegment } from '../store/toolpathStore'
+import type { AnyOperation, MotionSegment, Profile3dOperation, Rotary3dOperation } from '../store/toolpathStore'
 
 /**
  * Does this operation reach a generated G-code program? Done, visible, with a toolpath, and
@@ -14,6 +14,10 @@ import type { AnyOperation, MotionSegment } from '../store/toolpathStore'
  */
 export const reachesProgram = (op: AnyOperation): boolean =>
   op.visible && op.status === 'done' && op.type !== 'gcode' && op.segments.length > 0
+
+/** One operation cut with two bits, a roughing one and its own: a 3D Profile, or a Rotary Carve. */
+export const roughsAndFinishes = (op: AnyOperation): op is Profile3dOperation | Rotary3dOperation =>
+  op.type === 'profile3d' || op.type === 'rotary3d'
 
 // Within this of the stock's thickness, a cut is a cut THROUGH it.
 const THROUGH_TOL_MM = 0.01
@@ -96,6 +100,6 @@ export function isThroughCut(op: AnyOperation, thicknessMM: number): boolean {
  *  asks what a tool runs at in an operation goes through this. */
 export const overrideFor = (op: AnyOperation, toolId: string): Pick<AnyOperation, 'feedPercent' | 'spindlePercent' | 'plungePercent'> => {
   const { feedPercent, spindlePercent, plungePercent } =
-    op.type === 'profile3d' && toolId === op.roughingToolId && toolId !== op.toolId ? op.roughingFeeds ?? {} : op
+    roughsAndFinishes(op) && toolId === op.roughingToolId && toolId !== op.toolId ? op.roughingFeeds ?? {} : op
   return { feedPercent, spindlePercent, plungePercent }
 }

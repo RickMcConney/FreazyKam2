@@ -100,7 +100,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
 
   const toDefault = defaultsFor<VCarveFormState>(form, fresh, up)
   const carveStepText = form.carveSteps ? fmtLen(form.carveStepManual ? form.carveStepMM : autoCarveStepMM ?? form.carveStepMM, units, 2) : 'Off'
-  const clearOp = companion(editOp)
+  const clearOp = companion(batch.feedOp)
   // The V-bit's floor stepover in the Clearing box's summary, whether the V-bit clears the
   // floor by itself or only cleans up after an end mill.
   const vFloorStepValue = () =>
@@ -164,7 +164,7 @@ export function VCarveForm({ onClose, editOp: openedOp }: { onClose: () => void;
         )}
       </div>
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
-      <ToolSection id="vcarve-vbit" oneOf={TOOL_BOXES} feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Carving" pickerId="vcarve-tool"
+      <ToolSection id="vcarve-vbit" oneOf={TOOL_BOXES} feedsOf={batch.feedOp && selectedTool && { op: batch.feedOp, tool: selectedTool }} title="Carving" pickerId="vcarve-tool"
         picker={<>
           <ToolPicker id="vcarve-tool" tools={vbits} value={form.toolId} onChange={setTool} />
           {(!selectedTool || !isVCutter(selectedTool)) && (

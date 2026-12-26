@@ -22,8 +22,9 @@ import { RelayLink, RelaySetupError, RELAY_CLOSED, type WsState } from './relayC
 import { useUIStore } from '../store/uiStore'
 import { parseEsp800, parseEsp420Wifi, wsSessionPath, type ControllerInfo, type WifiStatus } from './fluidnc/esp800'
 import { parseStatus, applyStatus, holdComplete, EMPTY_POSITION, type Position } from './fluidnc/status'
-import { jogCommand, JOG_CANCEL, zeroCommand, goToCommands, homeCommand, zMoveCommand, OVERRIDE, type OverrideStep, type JogMove, type Axis } from './fluidnc/jog'
-import { useWorkpieceStore, zDatumOffsetMM } from '../store/workpieceStore'
+import { jogCommand, JOG_CANCEL, zeroCommand, goToCommands, homeCommand, zMoveCommand, dropTurnsCommand, wholeTurns, OVERRIDE, type OverrideStep, type JogMove, type Axis, type ZeroAxis } from './fluidnc/jog'
+import { useWorkpieceStore, stockZOffsetMM } from '../store/workpieceStore'
+import { rotarySurfaceZMM } from '../cam/rotary'
 import { parseSdListing, sdDownloadPath, sdJoin, sdRunCommand, sdUploadForm, type SdListing } from './fluidnc/sdFiles'
 import { jobPreview, type JobPreview } from './jobPreview'
 import { parsePrb, probeDownCommand, zOffsetFromProbe, probeAlarmMessage, type ProbeResult } from './fluidnc/probe'
@@ -92,6 +93,9 @@ const COMMAND_TIMEOUT_MS = 5000
 // controller mid-cut.
 const WIFI_POLL_MS = 30000
 
+type Zeroed = Record<Axis, boolean> & { a?: boolean }
+const anyZeroed = (z: Zeroed): boolean => z.x || z.y || z.z || !!z.a
+
 interface MachineState {
   address: string
   link: LinkState
@@ -121,7 +125,8 @@ interface MachineState {
   // once we stop watching the machine may be power-cycled, moved by hand with its
   // motors off, or driven by another sender. Kept through an automatic reconnect
   // only if the machine reports itself where it was when the socket dropped.
-  zeroed: Record<Axis, boolean>
+  // `a` is a rotary axis's, absent until it is zeroed: whatever resets the three drops it too.
+  zeroed: Zeroed
   // Whether this machine has homing switches. Kept between sessions; off hides the
   // Home buttons, since on a machine without switches $H only ever answers error:5.
   hasHoming: boolean
@@ -196,7 +201,9 @@ interface MachineState {
   jog: (move: JogMove) => void
   jogCancel: () => void
   /** Make the current position the work zero on these axes (active coordinate system). */
-  zero: (axes: Axis[]) => void
+  zero: (axes: ZeroAxis[]) => void
+  /** Forget A's whole turns without moving it (see dropTurnsCommand). */
+  dropTurns: () => void
   setHasHoming: (v: boolean) => void
   /** Home every axis (the configured cycle), or just one. */
   home: (axis?: Axis) => void
@@ -289,7 +296,7 @@ const restorable: Partial<Record<Axis, number>> = {}
 // The override a 5 % press is on its way to, per kind, so a second press before the
 // controller reports the first builds on it rather than on the stale percentage.
 const ovHeading: { feed: number | null; spindle: number | null } = { feed: null, spindle: null }
-let restoreOnConnect: { mpos: number[]; wco: number[]; zeroed: Record<Axis, boolean> } | null = null
+let restoreOnConnect: { mpos: number[]; wco: number[]; zeroed: Zeroed } | null = null
 // Set by Cancel job: once the reset lands and the machine reports Idle, lift the
 // tool out of the cut to the safe height.
 let liftAfterCancel = false
@@ -415,12 +422,12 @@ export const useMachineStore = create<MachineState>()(
         const z = get().zeroed
         const pos = get().position
         // A teardown with nothing zeroed (a failed Connect, say) leaves a pending restore alone.
-        if (z.x || z.y || z.z) {
+        if (anyZeroed(z)) {
           restoreOnConnect = !get().hasHoming && pos.mpos.some((v) => Math.abs(v) > 1e-3)
             ? { mpos: [...pos.mpos], wco: [...pos.wco], zeroed: { ...z } }
             : null
         }
-        if (z.x || z.y || z.z) log(restoreOnConnect
+        if (anyZeroed(z)) log(restoreOnConnect
           ? 'Disconnected — zeros will be restored on reconnect only if the machine is exactly where it is now'
           : 'Disconnected — X, Y and Z zeros no longer trusted; home or zero again after reconnecting')
         set({ link: 'disconnected', error, wifi: null, zeroed: { x: false, y: false, z: false }, probeView: null })
@@ -477,7 +484,7 @@ export const useMachineStore = create<MachineState>()(
             restoreOnConnect = null
             const same = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) < 2e-3)
             const z = get().zeroed
-            if (!get().hasHoming && !z.x && !z.y && !z.z && (next.state === 'Idle' || next.state === 'Hold')
+            if (!get().hasHoming && !anyZeroed(z) && (next.state === 'Idle' || next.state === 'Hold')
               && same(next.mpos, was.mpos) && same(next.wco, was.wco)) {
               set({ zeroed: was.zeroed })
               log('Zeros restored: the machine is exactly where it was when the connection ended')
@@ -493,7 +500,7 @@ export const useMachineStore = create<MachineState>()(
             const z = get().zeroed
             if ((moved && !droppedAt.moving) || next.state === 'Alarm') {
               homed = { x: false, y: false, z: false }
-              if (z.x || z.y || z.z) {
+              if (anyZeroed(z)) {
                 log(`The machine ${next.state === 'Alarm' ? 'is in Alarm' : 'moved'} while the connection was down — home or zero X, Y and Z again`)
                 set({ zeroed: { x: false, y: false, z: false } })
               }
@@ -527,7 +534,7 @@ export const useMachineStore = create<MachineState>()(
           if (next.state === 'Alarm' && prev.state !== 'Alarm' && prev.state !== 'Unknown' && !probingNow) {
             homed = { x: false, y: false, z: false }
             const z = get().zeroed
-            if (z.x || z.y || z.z) {
+            if (anyZeroed(z)) {
               log('Alarm — position may be lost; X, Y and Z zeros cleared. Unlock, then home or zero again')
               set({ zeroed: { x: false, y: false, z: false } })
             }
@@ -768,13 +775,15 @@ export const useMachineStore = create<MachineState>()(
             // Z0 is the surface the plate lies on — the stock top, or the table for a
             // bottom-of-stock origin (the user puts it there; see zOffsetFromProbe).
             const ws = useWorkpieceStore.getState()
-            await send(zOffsetFromProbe(contactZ, plate), true)
-            if (homed.z) restorable.z = contactZ - plate
+            // On a bar it lies on top, and Z0 may be the centreline half the bar below.
+            const surfaceZ = ws.rotary ? rotarySurfaceZMM(ws.rotary) : 0
+            await send(zOffsetFromProbe(contactZ, plate, surfaceZ), true)
+            if (homed.z) restorable.z = contactZ - plate - surfaceZ
             else delete restorable.z
             set({ zeroed: { ...get().zeroed, z: true } })
             // 5. Up off the plate, so it can be taken away.
             await send(jogCommand({ z: PROBE_LIFT_MM }, fast)!, true)
-            log(`Probed Z: Z0 set on the ${ws.zOrigin === 'bottom' ? 'table (the stock bottom)' : 'stock top'}, ${plate} mm under the plate's top. Remove the plate.`)
+            log(`Probed Z: Z0 set on the ${surfaceZ > 0 ? 'centreline of the rotary' : ws.rotary ? 'top of the bar' : ws.zOrigin === 'bottom' ? 'table (the stock bottom)' : 'stock top'}, ${+(plate + surfaceZ).toFixed(3)} mm under the plate's top. Remove the plate.`)
             // A lift that ends between two status reports never shows its Jog → Idle, so
             // the view is also let go a moment after the lift should be done.
             setTimeout(() => { if (!probingNow && get().position.state === 'Idle') set({ probeView: null }) }, 3000)
@@ -898,7 +907,8 @@ export const useMachineStore = create<MachineState>()(
         setJogFeedZ: (jogFeedZ) => set({ jogFeedZ }),
         jog: (move) => {
           const { jogFeedXY, jogFeedZ } = get()
-          const cmd = jogCommand(move, move.z ? jogFeedZ : jogFeedXY)
+          // A turns at its own rate, in degrees a minute.
+          const cmd = jogCommand(move, move.a ? useWorkpieceStore.getState().maxRateADegMin : move.z ? jogFeedZ : jogFeedXY)
           if (cmd) void send(cmd, true)
         },
         // A realtime byte: acted on at once, not queued behind the jogs it stops.
@@ -917,12 +927,19 @@ export const useMachineStore = create<MachineState>()(
           const mpos = get().position.mpos
           for (const a of axes) {
             zeroed[a] = true
+            if (a === 'a') continue
             // G10 L20 makes the offset the current machine position. Only a homed
             // axis's machine position means the same thing after the next homing.
             if (homed[a]) restorable[a] = mpos[a === 'x' ? 0 : a === 'y' ? 1 : 2]
             else delete restorable[a]
           }
           set({ zeroed })
+        },
+
+        dropTurns: () => {
+          const { position, link: up } = get()
+          const cmd = position.state === 'Idle' && hasRotaryAxis(position) ? dropTurnsCommand(position.wpos[3]) : null
+          if (cmd && up === 'connected') void send(cmd, true)
         },
 
         goToOrigin: async () => {
@@ -947,7 +964,7 @@ export const useMachineStore = create<MachineState>()(
           if (!enabled) {
             homed = { x: false, y: false, z: false }
             const z = get().zeroed
-            if (z.x || z.y || z.z) log('Motors disabled — X, Y and Z zeros cleared; zero or home again before using the map or Safe Z')
+            if (anyZeroed(z)) log('Motors disabled — X, Y and Z zeros cleared; zero or home again before using the map or Safe Z')
             set({ zeroed: { x: false, y: false, z: false } })
           }
         },
@@ -1113,6 +1130,7 @@ export const useMachineStore = create<MachineState>()(
           // a program's coordinates mean nothing until work zero sits on the stock.
           const { zeroed } = get()
           if (!zeroed.x || !zeroed.y || !zeroed.z) return
+          if (job && needsAZero(job.preview) && !zeroed.a) return
           // Never while the card is busy: during a Load the PREVIOUS job is still the
           // loaded one, so Run would start the file being replaced, not the one just
           // clicked; during an upload the file on the card is still being written.
@@ -1151,13 +1169,22 @@ export const useMachineStore = create<MachineState>()(
   ),
 )
 
+/** Does the controller report a fourth axis, the rotary's? */
+export const hasRotaryAxis = (p: Position): boolean => p.mpos.length > 3
+export { wholeTurns }
+
+/** A job that must not run before A is zeroed: a square bar's corners have to be where the program
+ *  thinks they are. A fresh round bar is the same whichever way it is turned. */
+export const needsAZero = (preview: Pick<JobPreview, 'turnsA'>): boolean =>
+  preview.turnsA && useWorkpieceStore.getState().rotary?.shape === 'square'
+
 /**
  * The safe height in WORK Z. It is measured above the Z datum the toolpaths use, so
  * with a stock-bottom Z origin it sits a stock thickness higher.
  */
 export function safeWorkZ(): number {
   const ws = useWorkpieceStore.getState()
-  return ws.safeHeightMM + zDatumOffsetMM(ws.zOrigin, ws.thicknessMM)
+  return ws.safeHeightMM + stockZOffsetMM(ws)
 }
 
 // The relay window follows the toolbar's light/dark toggle while it is open.

@@ -62,6 +62,12 @@ Put FreazyKam in a window of its own that opens with no internet.
 |---|---|
 | **[14. Double-sided and tiled jobs](14-double-sided-and-tiling.md)** | Cutting both faces of a board on dowel pins, and cutting a board longer than the machine in tiles |
 
+## Carving all the way round
+
+| | |
+|---|---|
+| **[15. Turning a bar: rotary work](15-rotary.md)** | Round and square stock on an A axis: making a model from a line, carving it all round, and zeroing the rotary |
+
 ---
 
 ## Conventions used here

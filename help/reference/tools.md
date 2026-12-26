@@ -24,11 +24,11 @@ right.
 
 | Type | Offered to |
 |---|---|
-| End Mill | Profile, Pocket, Trochoidal, Surface, Drill (peck and helical), Inlay (roughing and finishing), 3D Profile (roughing), Nest (Shared lines) |
-| Bull Nose | Profile, Pocket, Trochoidal, Drill (peck), 3D Profile (finishing and roughing) |
-| Ball Nose | Profile, Pocket, Trochoidal, Drill (peck), 3D Profile (finishing and roughing), Fluting |
+| End Mill | Profile, Pocket, Trochoidal, Surface, Drill (peck and helical), Inlay (roughing and finishing), 3D Profile and Rotary Carve (finishing and roughing), Nest (Shared lines) |
+| Bull Nose | Profile, Pocket, Trochoidal, Drill (peck), 3D Profile and Rotary Carve (finishing and roughing) |
+| Ball Nose | Profile, Pocket, Trochoidal, Drill (peck), 3D Profile and Rotary Carve (finishing and roughing), Fluting |
 | V-bit | Profile, V-Carve, Photo V-Carve, Drill (peck), Inlay (finishing), Fluting |
-| Taper End Mill | Profile, V-Carve, Drill (peck), Inlay (finishing), 3D Profile (finishing), Fluting |
+| Taper End Mill | Profile, V-Carve, Drill (peck), Inlay (finishing), 3D Profile and Rotary Carve (finishing), Fluting |
 | Drill | Drill (peck) |
 
 The same, by operation:
@@ -45,8 +45,8 @@ The same, by operation:
 | Photo V-Carve | V-bit |
 | Inlay: Clearing | End Mill |
 | Inlay: Finishing | V-bit, Taper, End Mill, or None |
-| 3D Profile: Finishing | Ball Nose, Bull Nose, Taper |
-| 3D Profile: Roughing | Ball Nose, Bull Nose, End Mill, or None |
+| 3D Profile, Rotary Carve: Finishing | Ball Nose, Bull Nose, Taper, End Mill |
+| 3D Profile, Rotary Carve: Roughing | Ball Nose, Bull Nose, End Mill, or None |
 | Fluting | V-bit, Taper, Ball Nose |
 | Nest: Shared lines | End Mill |
 

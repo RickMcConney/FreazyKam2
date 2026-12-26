@@ -3,8 +3,11 @@
 // the program as a list to jump through, the checks, and on to the machine.
 import { thousands } from '../thousands'
 import { FLOAT_INSET } from '../canvas/types'
-import { memo, useCallback, useMemo } from 'react'
-import { ChevronLeft, ChevronRight, Wrench, ArrowLeft, CircleCheck, Loader2, TriangleAlert, X, Play, SlidersHorizontal } from 'lucide-react'
+import { memo, useCallback, useEffect, useMemo } from 'react'
+import { shortcutLabel, withShortcut } from '../shortcuts'
+import { ChevronLeft, ChevronRight, Wrench, ArrowLeft, CircleCheck, Loader2, TriangleAlert, X, Play, PanelRightClose, PanelRightOpen, SlidersHorizontal } from 'lucide-react'
+import { usePreflightLine } from './LeftPanel'
+import { OP_ICONS, OpGlyph } from '../icons/registry'
 import { useSimStore } from '../store/simStore'
 import { useUIStore } from '../store/uiStore'
 import { useToolStore } from '../store/toolStore'
@@ -353,6 +356,40 @@ const FormHost = memo(function FormHost() {
   return <MachinePanel />
 })
 
+/** The panel folded, as Design's is: its way back in the corner, the operations as icons in the order
+ *  they run, the one at the playhead marked and a click going to it, and the checks' dot. */
+function FoldedSim({ ops, cur }: { ops: SimOp[]; cur: number }) {
+  const ui = () => useUIStore.getState()
+  const pre = usePreflightLine()
+  const tools = useToolStore((s) => s.tools)
+  return (
+    <>
+      <IconButton label="Show the panel" size={28} onClick={() => ui().setSimPanelCollapsed(false)}><PanelRightOpen size={16} /></IconButton>
+      <span className="w-6 h-px bg-default my-1 flex-shrink-0" />
+      <div className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden flex flex-col items-center gap-0.5 pb-1 pt-0.5">
+        {ops.map((o, i) => {
+          if (!o.op) return null
+          const Icon = OP_ICONS[o.op.type], color = opColor(o.op)
+          const name = compactOpName(o.op, tools.find((t) => t.id === o.op!.toolId))
+          return (
+            <button key={`${o.opId}-${i}`} type="button" title={`Go to ${name}`} aria-label={`Go to ${name}`} aria-current={i === cur || undefined}
+              onClick={() => useSimStore.getState().seekToTime(o.startS)}
+              className={cx('w-8 h-8 flex items-center justify-center rounded-md hover:bg-hover flex-shrink-0', i === cur && 'bg-hover ring-1 ring-tint-select-fg')}
+              style={{ color }}>
+              {Icon ? <Icon size={16} /> : <OpGlyph type={o.op.type} color={color} />}
+            </button>
+          )
+        })}
+      </div>
+      <span className="w-6 h-px bg-default my-1 flex-shrink-0" />
+      <button type="button" title={pre.text} aria-label={`Export check: ${pre.text}`} disabled={pre.empty} onClick={() => ui().setExportOpen(true)}
+        className="w-9 h-9 flex items-center justify-center rounded-md hover:bg-hover flex-shrink-0 disabled:cursor-default">
+        <span className={cx('w-2.5 h-2.5 rounded-full', pre.dot)} />
+      </button>
+    </>
+  )
+}
+
 export default function SimulatePanel() {
   const formActive = useUIStore((s) => s.machineFormActive)
   const gcode = useSimStore((s) => s.gcode)
@@ -364,14 +401,19 @@ export default function SimulatePanel() {
   const ops = useSimOps()
   const finished = !playing && total > 0 && elapsed >= total
   const cur = opAt(ops, elapsed)
+  // A form opens the panel by itself: it was asked for and has nowhere else to show. The form host
+  // keeps its place either way, as unmounting it closes the form.
+  const collapsed = useUIStore((s) => s.simPanelCollapsed) && !formActive
 
   return (
-    <aside className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-subtle overflow-hidden" aria-label={formActive ? 'Form' : 'Simulation'}>
+    <aside className={cx('flex-shrink-0 flex flex-col bg-panel border-l border-subtle overflow-hidden', collapsed ? 'w-[48px] items-center pt-3.5 pb-0.5' : 'w-[384px]')}
+      aria-label={formActive ? 'Form' : collapsed ? 'Simulation (folded)' : 'Simulation'}>
       <div className={formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
         <FormHost />
       </div>
-      {!formActive && <>
-        <header className="flex items-start gap-2 px-4 pt-3.5 pb-3 border-b border-subtle flex-shrink-0">
+      {collapsed && <FoldedSim ops={gcode ? ops : []} cur={cur} />}
+      {!formActive && !collapsed && <>
+        <header className="flex items-start gap-2 pl-4 pr-2.5 pt-3.5 pb-3 border-b border-subtle flex-shrink-0">
           <div className="flex-1 min-w-0">
             <h2 className="text-title text-primary">Simulation</h2>
             <p className="text-label text-tertiary truncate">{simView === '3d' ? 'Material removal, in 3D' : 'Cut trail, chip load as heat'}</p>
@@ -379,6 +421,7 @@ export default function SimulatePanel() {
           {gcode && (finished ? <Badge tone="ok">Done</Badge> : playing ? <Badge tone="live">Playing</Badge> : <Badge tone="idle">{elapsed > 0 ? 'Paused' : 'Ready'}</Badge>)}
           {!gcode && autoReload && <Badge tone="idle">Updating</Badge>}
           {gcode && <IconButton label="Close the simulation" size={24} onClick={closeSimulation}><X size={14} /></IconButton>}
+          <IconButton label="Fold the panel" size={28} onClick={() => useUIStore.getState().setSimPanelCollapsed(true)}><PanelRightClose size={16} /></IconButton>
         </header>
         <SheetSwitch />
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
@@ -414,7 +457,7 @@ const SHOW: [keyof Sim3dView, string, string][] = [
   ['shapes', 'Shapes', 'The drawn outlines on the stock, and the other sheets faded beside it'],
   ['axes', 'Axes', 'The machine axes at the work origin'],
 ]
-// Not the player: it always shows, as it is how a carve is played and scrubbed.
+// The player and readouts have a button of their own (Controls), which hides this bar too.
 
 const SHOW_2D: [Exclude<keyof Sim2dView, 'follow'>, string, string][] = [
   ['toolpaths', 'Toolpaths', 'The toolpaths as planned, under the trail'],
@@ -422,10 +465,21 @@ const SHOW_2D: [Exclude<keyof Sim2dView, 'follow'>, string, string][] = [
   ['heat', 'Chip load', 'Colour the trail by its chip load against the aim; off, one colour'],
 ]
 
+/** Hide or show everything that lies over the picture, saying how to get it back. */
+export function showSimControls(on: boolean): void {
+  const ui = useUIStore.getState()
+  ui.setSimControls(on)
+  if (on) ui.clearStatus()
+  else ui.showStatus(`Controls hidden for a clean picture. Press ${shortcutLabel('sim-controls')}, or point at the top of the picture, to bring them back`)
+}
+
 /** 2D / 3D, and in 3D what to show and whether the camera follows the tool. */
 export function SimViewBar() {
   const simView = useUIStore((s) => s.simView)
   const setSimView = useUIStore((s) => s.setSimView)
+  const controls = useUIStore((s) => s.simControls)
+  // Leaving Simulate brings them back (uiStore simControls).
+  useEffect(() => () => useUIStore.getState().setSimControls(true), [])
   const v = useUIStore((s) => s.sim3d)
   const set = useUIStore((s) => s.setSim3d)
   const v2 = useUIStore((s) => s.sim2d)
@@ -435,8 +489,9 @@ export function SimViewBar() {
   const tog = (on: boolean) => cx('h-[26px] px-2.5 rounded-md text-label transition-colors',
     on ? 'bg-tint-select-bg text-tint-select-fg font-medium' : 'text-secondary hover:text-primary hover:bg-hover')
   return (
+    // With the controls hidden the bar is too, until the pointer comes to where it is.
     <div className="absolute inset-x-0 z-20 flex justify-center pointer-events-none" style={{ top: FLOAT_INSET }}>
-      <div className={cx(floatCls, 'pointer-events-auto')} role="toolbar" aria-label="Simulation view">
+      <div className={cx(floatCls, 'pointer-events-auto transition-opacity', !controls && 'opacity-0 hover:opacity-100 focus-within:opacity-100')} role="toolbar" aria-label="Simulation view">
         <span className="contents" {...helpAttr('view-2d')}>
           <button type="button" className={seg(simView === '2d')} aria-pressed={simView === '2d'} onClick={() => setSimView('2d')} title="The cut drawn on the canvas">2D</button>
         </span>
@@ -463,6 +518,9 @@ export function SimViewBar() {
             <button type="button" className={tog(v.follow)} aria-pressed={v.follow} title="The camera follows the tool" onClick={() => set({ follow: !v.follow })}>Follow tool</button>
           </>
         )}
+        <span className="w-px h-4 bg-default mx-1" />
+        <button type="button" className={tog(controls)} aria-pressed={controls} title={withShortcut('The player and the readouts. Off for a clean screenshot', 'sim-controls')}
+          onClick={(e) => { e.currentTarget.blur(); showSimControls(!controls) }}>Controls</button>
       </div>
     </div>
   )

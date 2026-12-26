@@ -31,3 +31,14 @@ export const WeldIcon = createLucideIcon('fk-weld', [
 export const FlutingIcon = createLucideIcon('fk-fluting', [
   ['path', { d: 'M7 8A5 5 0 0 0 7 18C14 17.5 19 18.5 22 6C18.5 12.5 14 10 7 8Z', key: 'flute' }],
 ])
+
+// Rotary Carve: Lucide's chess-pawn (ISC) laid on its side, its base at the chuck and its head at
+// the tail, as a piece lies on the bar.
+const ON_ITS_SIDE = 'rotate(90 12 12)'
+export const RotaryCarveIcon = createLucideIcon('fk-rotary-carve', [
+  ['path', { d: 'M5 20a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z', transform: ON_ITS_SIDE, key: 'base' }],
+  ['path', { d: 'm14.5 10 1.5 8', transform: ON_ITS_SIDE, key: 'side-a' }],
+  ['path', { d: 'M7 10h10', transform: ON_ITS_SIDE, key: 'collar' }],
+  ['path', { d: 'm8 18 1.5-8', transform: ON_ITS_SIDE, key: 'side-b' }],
+  ['circle', { cx: '12', cy: '6', r: '4', transform: ON_ITS_SIDE, key: 'head' }],
+])

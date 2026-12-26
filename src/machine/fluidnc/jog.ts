@@ -7,7 +7,8 @@
 
 export const JOG_CANCEL = '\x85'
 
-export interface JogMove { x?: number; y?: number; z?: number }
+/** Distances in mm; `a`, a rotary axis, in degrees. */
+export interface JogMove { x?: number; y?: number; z?: number; a?: number }
 
 // Four places, trailing zeros trimmed: 0.001" is 0.0254 mm, and three places would
 // drop 0.4 µm on every click of the smallest inch step.
@@ -19,6 +20,7 @@ export function jogCommand(move: JogMove, feedMMPerMin: number): string | null {
   if (move.x) words.push(`X${fmt(move.x)}`)
   if (move.y) words.push(`Y${fmt(move.y)}`)
   if (move.z) words.push(`Z${fmt(move.z)}`)
+  if (move.a) words.push(`A${fmt(move.a)}`)
   if (!words.length || !(feedMMPerMin > 0)) return null
   return `$J=G91 G21 ${words.join(' ')} F${Math.round(feedMMPerMin)}`
 }
@@ -37,16 +39,34 @@ export const JOG_STEPS_Z_MM: Record<'mm' | 'in', number[]> = {
   in: [0.005, 0.02, 0.05, 0.2].map((i) => i * 25.4),
 }
 
+/** A rotary axis's steps, degrees: fine enough to level the face of a square bar. */
+export const JOG_STEPS_A_DEG = [0.1, 1, 10, 90]
+
 export type Axis = 'x' | 'y' | 'z'
+/** The axes that can be zeroed: the rotary's A as well, which cannot be homed. */
+export type ZeroAxis = Axis | 'a'
 
 /**
  * `G10 L20 P0 X0` — make the current position the work zero on the named axes.
  * P0 is the ACTIVE coordinate system (G54 unless the user picked another), so
  * zeroing never silently writes to a system the job will not run in.
  */
-export function zeroCommand(axes: Axis[]): string | null {
+export function zeroCommand(axes: ZeroAxis[]): string | null {
   if (!axes.length) return null
   return `G10 L20 P0 ${axes.map((a) => `${a.toUpperCase()}0`).join(' ')}`
+}
+
+/** Whole turns A stands from its zero. */
+export const wholeTurns = (workA: number): number => Math.trunc((workA + Math.sign(workA) * 1e-6) / 360)
+
+/**
+ * Forget the whole turns A has wound up, moving nothing: the bar stands as it did, at the same
+ * angle from the same zero. A rotary program winds A up a turn per pass and puts it right only at its
+ * end; stopped before that, the next program would first unwind every one of them. Null: none to drop.
+ */
+export function dropTurnsCommand(workA: number): string | null {
+  const n = wholeTurns(workA)
+  return n === 0 ? null : `G10 L20 P0 A${fmt(workA - n * 360 + 0)}`
 }
 
 /**

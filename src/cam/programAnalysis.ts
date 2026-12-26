@@ -12,8 +12,8 @@ import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useMaterialStore, materialInfo } from '../store/materialStore'
 import { useSpindleStore } from '../store/spindleStore'
-import { machineMotionLimits, useWorkpieceStore, zDatumOffsetMM } from '../store/workpieceStore'
-import { originWorldXY } from './machineFrame'
+import { machineMotionLimits, useWorkpieceStore, stockZOffsetMM } from '../store/workpieceStore'
+import { rotaryFrame, workOriginXY } from './rotary'
 import { runInBackground } from '../workers/workerClient'
 import { runInSlices } from '../util/slices'
 import { generateGcodeWithOps, writeProgram, type WrittenProgram } from './gcode'
@@ -42,9 +42,9 @@ const factsKey = (p: Program): unknown[] => [
 /** The rapid check depends on the moves, the bits and the stock but on no feed or speed, so a
  *  change of those takes the answer as it was. By operation, not by line: a speed adds lines. */
 function rapidsKey(p: Program): unknown[] {
-  const { tiling, widthMM, heightMM, thicknessMM, origin, zOrigin, machineXDir } = useWorkpieceStore.getState()
+  const { tiling, widthMM, heightMM, thicknessMM, origin, zOrigin, machineXDir, rotary } = useWorkpieceStore.getState()
   return [useToolStore.getState().tools, usePostProcessorStore.getState().getActiveProfile(), p.frame, tiling,
-    widthMM, heightMM, thicknessMM, origin, zOrigin, machineXDir, ...stored(p).flatMap((o) => [o.id, o.segments])]
+    widthMM, heightMM, thicknessMM, origin, zOrigin, machineXDir, rotary, ...stored(p).flatMap((o) => [o.id, o.segments])]
 }
 
 /** Answers by what they were worked out from. Only while the toolpaths they are of are in the
@@ -76,16 +76,17 @@ const inputs = () => ({
 })
 
 function factsJob({ gcode, opStarts }: WrittenProgram): FactsJob {
-  const { zOrigin, thicknessMM, material, machineRigidity } = useWorkpieceStore.getState()
+  const { rotary, material, machineRigidity } = useWorkpieceStore.getState()
   return { gcode, opStarts, limits: machineMotionLimits(),
-    chip: { zOffMM: zDatumOffsetMM(zOrigin, thicknessMM), material: materialInfo(material), rigidity: machineRigidity } }
+    chip: { zOffMM: stockZOffsetMM(useWorkpieceStore.getState()), rotary: !!rotary, material: materialInfo(material), rigidity: machineRigidity } }
 }
 
 function rapidsJob({ gcode, opStarts }: WrittenProgram): RapidsJob {
-  const { widthMM, heightMM, thicknessMM, origin, zOrigin, machineXDir } = useWorkpieceStore.getState()
-  const org = originWorldXY(origin, widthMM, heightMM)
-  return { gcode, opStarts, zOffMM: zDatumOffsetMM(zOrigin, thicknessMM), xDir: machineXDir ?? 'right',
-    stock: { widthMM, heightMM, thicknessMM, orgX: org.x, orgY: org.y } }
+  const { widthMM, heightMM, thicknessMM, origin, rotary, machineXDir } = useWorkpieceStore.getState()
+  const org = workOriginXY(origin, widthMM, heightMM, rotary)
+  return { gcode, opStarts, zOffMM: stockZOffsetMM(useWorkpieceStore.getState()), xDir: machineXDir ?? 'right',
+    stock: { widthMM, heightMM, thicknessMM, orgX: org.x, orgY: org.y },
+    ...(rotary ? { rotary: rotaryFrame(rotary, machineXDir ?? 'right') } : {}) }
 }
 
 // ── At once ──

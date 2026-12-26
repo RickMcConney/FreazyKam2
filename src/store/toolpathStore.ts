@@ -21,6 +21,9 @@ export interface MotionSegment {
   x: number
   y: number
   z: number
+  /** The A axis, degrees, unwrapped: a move on rotary stock (cam/rotaryCarve). Z is then from the
+   *  radius the bare stock sweeps, and X/Y lie on the centreline. */
+  a?: number
   rapid: boolean
   travel?: boolean      // stay-down micro-lift transition (not cutting, not full safe-height rapid)
   bridge?: boolean      // an optimized profile's cut through waste between two parts — drawn apart in the preview
@@ -425,6 +428,26 @@ export interface Profile3dOperation extends BaseOperation {
   roughingFeeds?: { feedPercent?: number; spindlePercent?: number; plungePercent?: number }
 }
 
+/** Models carved all round on a bar the A axis turns (cam/rotaryCarve): ONE operation for every piece
+ *  on the bar, so all of them are roughed before the tool is changed once. */
+export interface Rotary3dOperation extends BaseOperation {
+  type: 'rotary3d'
+  /** The STL models, in the order along the bar they were picked in; never empty. */
+  pathId: string
+  pathIds?: string[]
+  direction: 'around' | 'along'
+  stepoverPercent: number
+  /** The stem that holds each piece at both ends: its diameter. */
+  stemMM: number
+  /** Unset: the finish only. */
+  roughingToolId?: string
+  roughingStepoverPercent?: number
+  roughingStepDownMM?: number
+  roughingStockAllowanceMM?: number
+  /** The roughing bit's own feed override, as a 3D Profile's. */
+  roughingFeeds?: Profile3dOperation['roughingFeeds']
+}
+
 export interface TrochoidalOperation extends BaseOperation {
   type: 'trochoidal'
   pathId: string
@@ -463,7 +486,7 @@ export interface GcodeOperation extends BaseOperation {
 
 export const GCODE_IMPORT_TOOL_ID = '__gcode_import__'
 
-export type AnyOperation = ProfileOperation | PocketOperation | DrillOperation | SurfaceOperation | VCarveOperation | PhotoVCarveOperation | InlayOperation | Profile3dOperation | TrochoidalOperation | FlutingOperation | GcodeOperation
+export type AnyOperation = ProfileOperation | PocketOperation | DrillOperation | SurfaceOperation | VCarveOperation | PhotoVCarveOperation | InlayOperation | Profile3dOperation | Rotary3dOperation | TrochoidalOperation | FlutingOperation | GcodeOperation
 
 export type AddPayload =
   | Omit<ProfileOperation, 'id' | 'status' | 'segments' | 'color' | 'visible'>
@@ -474,6 +497,7 @@ export type AddPayload =
   | Omit<PhotoVCarveOperation, 'id' | 'status' | 'segments' | 'color' | 'visible'>
   | Omit<InlayOperation, 'id' | 'status' | 'segments' | 'color' | 'visible'>
   | Omit<Profile3dOperation, 'id' | 'status' | 'segments' | 'color' | 'visible'>
+  | Omit<Rotary3dOperation, 'id' | 'status' | 'segments' | 'color' | 'visible'>
   | Omit<TrochoidalOperation, 'id' | 'status' | 'segments' | 'color' | 'visible'>
   | Omit<FlutingOperation, 'id' | 'status' | 'segments' | 'color' | 'visible'>
   | Omit<GcodeOperation, 'id' | 'status' | 'segments' | 'color' | 'visible'>

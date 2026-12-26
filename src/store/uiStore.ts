@@ -5,6 +5,7 @@ import { DEFAULT_SHAPE_CONFIG, type ShapeToolConfig, type ShapeType } from '../s
 import type { PenCurveType } from '../cam/penCurves'
 import type { ClockSpec } from '../shapes/clockTrain'
 import { pick } from '../util/pick'
+import { gridSteps, type GridLock } from '../canvas/gridUtils'
 
 
 type StatusKind = 'info' | 'warn' | 'error'
@@ -108,6 +109,14 @@ interface UIState {
   sheetBack: SheetId | null
   libraryTab: LibraryTab
   snapEnabled: boolean
+  /** The grid held at one size, or null while it follows the zoom. Persisted. */
+  gridLock: GridLock | null
+  /** Hold the grid at the size it has at this zoom (px per mm), or let it go. */
+  toggleGridLock: (scale: number, units: 'mm' | 'in') => void
+  /** The room Fit to parts leaves round them, mm (project settings, Stock). Persisted. */
+  stockMarginMM: number
+  /** The same outside the models on a rotary bar, mm. Persisted. */
+  barMarginMM: number
   /** Parts cannot be dragged by their outline — only by the selection handles, the arrow
    *  keys and typed values. Shift-drag overrides it. A press-and-drag on a part draws a
    *  selection box instead. Persisted: someone who turns it on wants it to stay on. */
@@ -240,6 +249,10 @@ interface UIState {
   tpView: ToolpathView
   setTpView: (patch: Partial<ToolpathView>) => void
   /** What the Simulate step's 3D view shows (its top bar and More menu). View state only. */
+  /** Simulate's player, readouts and view bar on the picture. Off for a clean screenshot; never
+   *  remembered, and back on whenever Simulate is left, so nobody finds the player gone. */
+  simControls: boolean
+  setSimControls: (on: boolean) => void
   sim3d: Sim3dView
   setSim3d: (patch: Partial<Sim3dView>) => void
   sim2d: Sim2dView
@@ -270,6 +283,9 @@ interface UIState {
   // state, so the panel publishes it here for the window to follow live.
   clockInfoOpen: boolean
   clockDraft: ClockSpec | null
+  /** The Feeds & speeds window (panels/FeedsPanel) and the operation it is about; null: closed.
+   *  `roughing`: its roughing bit. It moves on to another operation when that one's form opens. */
+  feedsFor: { opId: string; roughing?: boolean } | null
   // What the open Trace form's current settings would make, on the stock, for the canvas
   // to draw as the paths they will become (TracePreviewLayer). Published by TraceForm
   // while its settings differ from what was last traced; withdrawn on Trace / Update and
@@ -287,6 +303,11 @@ interface UIState {
   /** The whole right panel folded to a strip at the window's edge. Remembered. */
   projectCollapsed: boolean
   setProjectCollapsed: (collapsed: boolean) => void
+  /** Simulate's two sides folded to strips: the G-code on the left, the run on the right. Remembered. */
+  simGcodeCollapsed: boolean
+  simPanelCollapsed: boolean
+  setSimGcodeCollapsed: (collapsed: boolean) => void
+  setSimPanelCollapsed: (collapsed: boolean) => void
   // Ask MachinePanel to open an operation's edit form (set by objectChips
   // when an op chip is clicked, consumed + cleared by MachinePanel).
   requestEditOpId: string | null
@@ -460,7 +481,9 @@ export function migrateUI(persisted: unknown, version: number): UIState {
 export const PERSISTED_UI_KEYS = [
   'penCurveType', 'lastShapeType', 'shapeFromCenter', 'darkMode',
   'railCollapsed', 'railMode', 'railView', 'projectTab', 'programOpen', 'projectCollapsed',
+  'simGcodeCollapsed', 'simPanelCollapsed',
   'moveLocked', 'moveLockedBeforeCam', 'aspectLocked',
+  'gridLock', 'stockMarginMM', 'barMarginMM',
   'alignTo', 'alignAsBlock', 'distributeGapMM', 'sheetMarginMM',
 ] as const satisfies readonly (keyof UIState)[]
 
@@ -473,6 +496,10 @@ export const useUIStore = create<UIState>()(
   sheetBack: null,
   libraryTab: 'tools',
   snapEnabled: true,
+  gridLock: null,
+  toggleGridLock: (scale, units) => set((s) => ({ gridLock: s.gridLock ? null : gridSteps(scale, units, null) })),
+  stockMarginMM: 10,
+  barMarginMM: 2,
   moveLocked: false,
   aspectLocked: false,
   alignTo: 'selection',
@@ -521,6 +548,8 @@ export const useUIStore = create<UIState>()(
   editOpId: null,
   tpView: { rapids: true, width: false, direction: false },
   setTpView: (patch) => set((st) => ({ tpView: { ...st.tpView, ...patch } })),
+  simControls: true,
+  setSimControls: (simControls) => set({ simControls }),
   sim3d: { axes: false, toolpaths: false, stock: true, tool: true, shapes: true, follow: false, heat: false },
   setSim3d: (patch) => set((st) => ({ sim3d: { ...st.sim3d, ...patch } })),
   sim2d: { toolpaths: true, shapes: true, heat: true, follow: false },
@@ -537,11 +566,14 @@ export const useUIStore = create<UIState>()(
   escapementInfoOpen: false,
   clockInfoOpen: false,
   clockDraft: null,
+  feedsFor: null,
   tracePreview: null,
   // The tab that goes with the tool list's half: Draw, the default, works on the Objects.
   projectTab: 'objects',
   programOpen: true,
   projectCollapsed: false,
+  simGcodeCollapsed: false,
+  simPanelCollapsed: false,
   requestEditOpId: null,
   hoverOpIds: [],
   hoverPathIds: [],
@@ -586,7 +618,7 @@ export const useUIStore = create<UIState>()(
     // Panels and forms (closeDrawPanels' set, plus the two it leaves alone).
     machineFormActive: false, formDirty: false, formOrigin: null,
     shapePickerOpen: false, clockPanelOpen: false, clockEditId: null, clockInfoOpen: false, clockDraft: null, tracePreview: null,
-    tabsFormActive: false, tabPlace: null, holdPreview: null, escapementInfoOpen: false,
+    tabsFormActive: false, tabPlace: null, holdPreview: null, escapementInfoOpen: false, feedsFor: null,
     // Canvas modes working on a path of the outgoing document. Node edit is ABANDONED, not
     // committed — useNodeEditSession checks projectStore.documentEpoch before writing back.
     activeTool: 'select', nodeEditPathId: null,
@@ -610,6 +642,8 @@ export const useUIStore = create<UIState>()(
   setProjectTab: (projectTab) => set({ projectTab }),
   setProgramOpen: (open) => set({ programOpen: open }),
   setProjectCollapsed: (projectCollapsed) => set({ projectCollapsed }),
+  setSimGcodeCollapsed: (simGcodeCollapsed) => set({ simGcodeCollapsed }),
+  setSimPanelCollapsed: (simPanelCollapsed) => set({ simPanelCollapsed }),
   setRequestEditOpId: (id) => set(id ? { requestEditOpId: id, formSide: 'right' } : { requestEditOpId: id }),
   setHoverOpIds: (ids) => set((s) => (ids.length === 0 && s.hoverOpIds.length === 0 ? s : { hoverOpIds: ids })),
   setHoverPathIds: (ids) => set((s) => (ids.length === 0 && s.hoverPathIds.length === 0 ? s : { hoverPathIds: ids })),
@@ -732,7 +766,14 @@ export function showDrawing() {
 
 /** Open a path tool's or an operation's form (tool list, selection bar, program): on the
  *  left when started from the tool list, else in the right panel. */
+// Why a form may not open on this stock, or null. Set by workpieceStore, which this file cannot
+// import (pathsStore imports this one, and the stock's store reaches pathsStore).
+let formGate: (form: string) => string | null = () => null
+export function setFormGate(gate: (form: string) => string | null) { formGate = gate }
+
 export function openForm(form: string, from?: PickerPanel, side: 'left' | 'right' = 'right') {
+  const shut = formGate(form)
+  if (shut) { useUIStore.getState().showStatus(shut, 'warn'); return }
   if (!goDesign()) return
   const ui = useUIStore.getState()
   // The same form again is left as it is, unless it is an operation's, which a new one replaces.

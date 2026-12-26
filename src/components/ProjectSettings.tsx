@@ -4,14 +4,21 @@
 // block with its axes, the origin on it, the zero on its side) beside the numbers. Opened from
 // File › Project settings…, from the stock's label on the canvas (canvas/StockLabel), from the
 // stock at the head of the tool list and from the command palette (design/openProjectSettings).
-import { useEffect, useId, useMemo, useRef } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, Shrink } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useProjectStore } from '../store/projectStore'
 import { useUIStore, openForm } from '../store/uiStore'
-import { useWorkpieceStore, ORIGIN_NAME, type OriginPosition, type Material } from '../store/workpieceStore'
+import { useWorkpieceStore, fmtLen, ORIGIN_NAME, type OriginPosition, type Material } from '../store/workpieceStore'
 import { materialGroups, materialInfo, materialColors, swatchFill, useMaterialLibrary } from '../store/materialStore'
 import { useTabStore } from '../store/tabStore'
 import { drawingAxes, type MachineXDir } from '../cam/machineFrame'
+import { DEFAULT_ROTARY, fitMargins, heldTailMM, rotaryRunsAcross, rotaryZeroMM, type RotaryStock } from '../cam/rotary'
+import { useToolpathStore } from '../store/toolpathStore'
+import { usePathsStore } from '../store/pathsStore'
+import { useConstraintsStore } from '../store/constraintsStore'
+import { fitViewTo } from '../store/canvasStore'
+import { barFit, fitBarToModels, fitBlocker, fitStockToParts, stockFit } from '../tools/fitStock'
 import { ElsewhereNote } from '../panels/WorkpiecePanel'
 import { LengthField } from './LengthField'
 import { NUMERIC_HINT } from './parseNumeric'
@@ -90,16 +97,207 @@ function StockCard() {
     widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, machineXDir: s.machineXDir,
     setWidth: s.setWidth, setHeight: s.setHeight, setThickness: s.setThickness,
   })))
+  const rotary = useWorkpieceStore((s) => s.rotary)
   const axes = drawingAxes(machineXDir)
   return (
+    <div className="flex flex-col gap-3">
+      <StockKind />
+      {rotary ? <RotaryFields r={rotary} /> : (
+        <div className="flex items-center gap-4">
+          <StockPicture />
+          <div className="flex-1 min-w-0 flex flex-col gap-2">
+            <LengthRow label={`Width (${axes.across})`} valueMM={widthMM} onChange={setWidth} />
+            <LengthRow label={`Height (${axes.up})`} valueMM={heightMM} onChange={setHeight} />
+            <LengthRow label="Thickness (Z)" valueMM={thicknessMM} onChange={setThickness} />
+          </div>
+        </div>
+      )}
+      {rotary ? <FitBar r={rotary} /> : <FitBoard />}
+    </div>
+  )
+}
+
+/** The stock made as big as what is on it, with room round it: a margin, the button and what it would do. */
+function FitRow({ marginMM, onMargin, ready, blocker, onFit, title, note }: {
+  marginMM: number; onMargin: (mm: number) => void; ready: boolean; blocker: string | null; onFit: () => boolean; title: string; note: string
+}) {
+  const fit = () => {
+    if (!onFit()) return
+    const s = useWorkpieceStore.getState()
+    fitViewTo({ minX: 0, minY: 0, maxX: s.widthMM, maxY: s.heightMM })
+  }
+  return (
+    <div className="border-t border-subtle pt-3 flex flex-col gap-2" {...helpAttr('fit-stock')}>
+      <div className="flex items-center gap-3">
+        <LengthRow label="Margin" valueMM={marginMM} onChange={onMargin} min={0} />
+        <button type="button" onClick={fit} disabled={!ready || !!blocker} title={title}
+          className="flex-shrink-0 h-8 px-3 flex items-center gap-1.5 rounded-md border border-strong bg-raised text-body text-primary hover:bg-hover disabled:opacity-50 disabled:hover:bg-raised">
+          <Shrink size={14} className="text-icon" />Fit to parts
+        </button>
+      </div>
+      <p className={cx('text-label', blocker ? 'text-warn' : 'text-tertiary')}>{blocker ?? note}</p>
+    </div>
+  )
+}
+
+function FitBoard() {
+  const paths = usePathsStore((s) => s.paths)
+  const operations = useToolpathStore((s) => s.operations)
+  const constraints = useConstraintsStore((s) => s.constraints)
+  const marginMM = useUIStore((s) => s.stockMarginMM)
+  const { widthMM, heightMM, doubleSided, tiling, units } = useWorkpieceStore(useShallow((s) => ({
+    widthMM: s.widthMM, heightMM: s.heightMM, doubleSided: s.doubleSided, tiling: s.tiling, units: s.units,
+  })))
+  const fit = useMemo(() => stockFit(paths, marginMM), [paths, marginMM])
+  const fits = !!fit && fit.widthMM === widthMM && fit.heightMM === heightMM && Math.abs(fit.dx) < 1e-3 && Math.abs(fit.dy) < 1e-3
+  return (
+    <FitRow marginMM={marginMM} onMargin={(mm) => useUIStore.setState({ stockMarginMM: mm })}
+      ready={!!fit && !fits} blocker={fit && fitBlocker({ doubleSided, tiling }, constraints, operations)} onFit={() => fitStockToParts(marginMM)}
+      title="Make the stock just big enough for everything on the canvas, with this margin all round"
+      note={!fit ? 'Draw or import something, and the stock can be fitted round it.'
+        : fits ? 'The stock fits the parts with this margin.'
+        : `Makes the stock ${fmtLen(fit.widthMM, units)} × ${fmtLen(fit.heightMM, units)} and moves everything onto it. Leave room for the cutter to go round the outside.`} />
+  )
+}
+
+function FitBar({ r }: { r: RotaryStock }) {
+  const paths = usePathsStore((s) => s.paths)
+  const operations = useToolpathStore((s) => s.operations)
+  const constraints = useConstraintsStore((s) => s.constraints)
+  const marginMM = useUIStore((s) => s.barMarginMM)
+  const units = useWorkpieceStore((s) => s.units)
+  const fit = useMemo(() => barFit(paths, r, marginMM), [paths, r, marginMM])
+  const fits = !!fit && fit.lengthMM === r.lengthMM && fit.sizeMM === r.sizeMM && Math.abs(fit.shiftMM) < 1e-3
+  const round = r.shape === 'round'
+  return (
+    <FitRow marginMM={marginMM} onMargin={(mm) => useUIStore.setState({ barMarginMM: mm })}
+      ready={!!fit && !fits} blocker={fit && fitBlocker({ doubleSided: null, tiling: null }, constraints, operations)} onFit={() => fitBarToModels(marginMM)}
+      title="Make the bar just long and thick enough for the models on it, with this much wood outside them"
+      note={!fit ? 'Import a model, and the bar can be fitted round it.'
+        : fits ? 'The bar fits the models with this margin.'
+        : `Makes the bar ${fmtLen(fit.lengthMM, units)} long, ${fmtLen(round ? fit.sizeMM / 2 : fit.sizeMM, units)} ${round ? 'in radius' : 'a side'}${Math.abs(fit.shiftMM) < 1e-3 ? '' : ', and moves the models along it'}. The held ends are added, with room for the stems and the cutter.`} />
+  )
+}
+
+/** Flat board or a bar on the rotary axis. The toolpaths and layouts for a board mean nothing on
+ *  a bar, so while the project has any the switch stays where it is and says what is in the way. */
+function StockKind() {
+  const { rotary, doubleSided, tiling, bridges } = useWorkpieceStore(useShallow((s) => ({
+    rotary: s.rotary, doubleSided: s.doubleSided, tiling: s.tiling, bridges: s.bridges,
+  })))
+  const ops = useToolpathStore((s) => s.operations.length)
+  const tabs = useTabStore((s) => s.tabs.length)
+  const inTheWay = rotary ? [ops > 0 && `the rotary toolpath${ops !== 1 ? 's' : ''}`].filter((s): s is string => !!s) : [
+    ops > 0 && `${ops} toolpath${ops !== 1 ? 's' : ''}`, tabs > 0 && 'tabs', bridges && 'holding strips',
+    doubleSided && 'the double-sided setup', tiling && 'the tiling',
+  ].filter((s): s is string => !!s)
+  // Said quietly until the switch is tried: every project with a toolpath would open on a warning.
+  const [refused, setRefused] = useState(false)
+  const blocked = inTheWay.length > 0
+  useEffect(() => { if (!blocked) setRefused(false) }, [blocked])
+  const pick = (kind: 'flat' | 'rotary') => {
+    const s = useWorkpieceStore.getState()
+    if ((kind === 'rotary') === !!s.rotary) return
+    if (inTheWay.length > 0) { setRefused(true); return }
+    if (kind === 'flat') { s.setRotary(null); return }
+    s.setRotary({
+      ...(s.lastRotary ?? DEFAULT_ROTARY),
+      flat: { widthMM: s.widthMM, heightMM: s.heightMM, thicknessMM: s.thicknessMM, origin: s.origin, zOrigin: s.zOrigin },
+    })
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className={blocked ? 'opacity-60' : undefined}>
+        <Segmented value={rotary ? 'rotary' : 'flat'} onChange={pick}
+          options={[
+            { value: 'flat', label: 'Flat board' },
+            { value: 'rotary', label: 'Rotary', title: 'A round or square bar, turned by the A axis' },
+          ]} />
+      </div>
+      {blocked && (refused ? (
+        <p role="alert" className="flex items-start gap-2 px-2.5 py-2 rounded-md bg-tint-warn-bg text-tint-warn-fg text-body">
+          <AlertTriangle size={15} className="flex-shrink-0 mt-0.5" />
+          <span>
+            <b className="font-semibold">Can't switch to {rotary ? 'a flat board' : 'rotary stock'} yet.</b> What this project has was made for {rotary ? 'the bar' : 'a flat board'}.
+            First remove {inTheWay.join(', ')}. Your shapes can stay.
+          </span>
+        </p>
+      ) : (
+        <p className="text-label text-tertiary">To use {rotary ? 'a flat board' : 'rotary stock'}, first remove {inTheWay.join(', ')}. Your shapes can stay.</p>
+      ))}
+    </div>
+  )
+}
+
+const setBar = (changes: Partial<RotaryStock>) => {
+  const s = useWorkpieceStore.getState()
+  if (s.rotary) s.setRotary(fitMargins({ ...s.rotary, ...changes }))
+}
+
+function RotaryFields({ r }: { r: RotaryStock }) {
+  const round = r.shape === 'round'
+  return (
     <div className="flex items-center gap-4">
-      <StockPicture />
+      <BarPicture r={r} />
       <div className="flex-1 min-w-0 flex flex-col gap-2">
-        <LengthRow label={`Width (${axes.across})`} valueMM={widthMM} onChange={setWidth} />
-        <LengthRow label={`Height (${axes.up})`} valueMM={heightMM} onChange={setHeight} />
-        <LengthRow label="Thickness (Z)" valueMM={thicknessMM} onChange={setThickness} />
+        <ChoiceRow label="Shape">
+          <Segmented size="sm" value={r.shape} onChange={(shape) => setBar({ shape })}
+            options={[{ value: 'round', label: 'Round' }, { value: 'square', label: 'Square' }]} />
+        </ChoiceRow>
+        <ChoiceRow label="Lies along">
+          <Segmented size="sm" value={r.axis} onChange={(axis) => setBar({ axis })}
+            title="The machine axis the rotary's centreline lies along"
+            options={[{ value: 'x', label: 'X' }, { value: 'y', label: 'Y' }]} />
+        </ChoiceRow>
+        <LengthRow label="Length" valueMM={r.lengthMM} onChange={(lengthMM) => setBar({ lengthMM })} />
+        {round
+          ? <LengthRow label="Radius" valueMM={r.sizeMM / 2} onChange={(mm) => setBar({ sizeMM: mm * 2 })} />
+          : <LengthRow label="Side" valueMM={r.sizeMM} onChange={(sizeMM) => setBar({ sizeMM })} />}
+        <LengthRow label="Chuck end" valueMM={r.chuckMM} onChange={(chuckMM) => setBar({ chuckMM })} min={0} />
+        <ChoiceRow label="Tailstock">
+          <Switch checked={r.tailstock} onChange={(tailstock) => setBar({ tailstock })} label="Tailstock" />
+          <span className="text-body text-primary">{r.tailstock ? 'On' : 'Off'}</span>
+        </ChoiceRow>
+        {r.tailstock && <LengthRow label="Tail end" valueMM={r.tailMM} onChange={(tailMM) => setBar({ tailMM })} min={0} />}
+        <p className="text-label text-tertiary">{r.tailstock
+          ? 'The two ends are held and not cut. They are part of the length.'
+          : 'Only the chuck holds the bar, so keep it short. The top of the last piece is carved whole.'}</p>
       </div>
     </div>
+  )
+}
+
+function ChoiceRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-body text-secondary w-24 flex-shrink-0">{label}</span>
+      {children}
+    </div>
+  )
+}
+
+/** The bar in its chuck: from the end, to its shape, and from the side, to its proportions. */
+function BarPicture({ r }: { r: RotaryStock }) {
+  const material = useWorkpieceStore((s) => s.material)
+  useMaterialLibrary()
+  const color = materialColors(material).light
+  const len = 116
+  const d = Math.min(56, Math.max(12, len * r.sizeMM / r.lengthMM))
+  const x0 = 26, cy = 104, held = `color-mix(in srgb, ${color} 55%, black)`
+  const mm = (v: number) => v / r.lengthMM * len
+  return (
+    <svg viewBox="0 0 168 140" className="w-[168px] h-[140px] flex-shrink-0" aria-hidden>
+      {r.shape === 'round'
+        ? <circle cx={84} cy={34} r={25} style={{ fill: color }} className="stroke-strong" />
+        : <rect x={60} y={10} width={48} height={48} style={{ fill: color }} className="stroke-strong" />}
+      <path d="M84 28v12M78 34h12" className={AXIS_INK[r.axis === 'x' ? 'X' : 'Y']} strokeWidth={1.5} />
+      <rect x={8} y={cy - 32} width={18} height={64} rx={3} className="fill-icon" />
+      <rect x={x0} y={cy - d / 2} width={len} height={d} style={{ fill: color }} className="stroke-strong" />
+      <rect x={x0} y={cy - d / 2} width={mm(r.chuckMM)} height={d} style={{ fill: held }} />
+      <rect x={x0 + len - mm(heldTailMM(r))} y={cy - d / 2} width={mm(heldTailMM(r))} height={d} style={{ fill: held }} />
+      {r.tailstock && <path d={`M${x0 + len} ${cy}l14 -7v14z`} className="fill-icon" />}
+      <line x1={2} y1={cy} x2={166} y2={cy} className={AXIS_INK[r.axis === 'x' ? 'X' : 'Y']} strokeWidth={1.5} strokeDasharray="9 3 2 3" />
+    </svg>
   )
 }
 
@@ -166,7 +364,47 @@ const PLUS: Record<MachineXDir, { X: [number, number]; Y: [number, number] }> = 
   left: { X: [-1, 0], Y: [0, 1] }, down: { X: [0, 1], Y: [1, 0] },
 }
 
+/** On a bar the work zero is always on the centreline: what is left to choose is where along
+ *  it, and what Z counts from. */
+function RotaryOrigin({ r }: { r: RotaryStock }) {
+  const machineXDir = useWorkpieceStore((s) => s.machineXDir)
+  const units = useWorkpieceStore((s) => s.units)
+  const along = r.axis.toUpperCase(), cross = r.axis === 'x' ? 'Y' : 'X'
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <span className="text-label text-secondary">{along}0 · along the bar</span>
+        <Segmented size="sm" className="self-start" value={r.zeroAt} onChange={(zeroAt) => setBar({ zeroAt })}
+          options={[{ value: 'chuck', label: 'Chuck end' }, { value: 'middle', label: 'Middle' }, { value: 'tail', label: 'Tail end' }]} />
+        {(r.zeroAt === 'chuck' || (r.zeroAt === 'tail' && r.tailstock)) && (
+          <div className="flex flex-col gap-1">
+            <LengthRow label="In from it" valueMM={r.zeroInMM} onChange={(zeroInMM) => setBar({ zeroInMM })} min={0} />
+            <span className="text-label text-tertiary">
+              {along}0 is {fmtLen(r.zeroAt === 'chuck' ? rotaryZeroMM(r) : r.lengthMM - rotaryZeroMM(r), units)} from the end of the bar, past the held part.
+              The program ends by going back to it, so keep it clear of the {r.zeroAt === 'chuck' ? 'chuck' : 'tailstock'}.
+            </span>
+          </div>
+        )}
+        <span className="text-label text-tertiary">{cross}0 is the centreline. The chuck is at the {rotaryRunsAcross(r.axis, machineXDir) ? 'left' : 'bottom'} of the drawing.</span>
+      </div>
+      <div className="flex flex-col gap-2">
+        <span className="text-label text-secondary">Z0 · from the side</span>
+        <Segmented size="sm" className="self-start" value={r.zZero} onChange={(zZero) => setBar({ zZero })}
+          options={[{ value: 'centre', label: 'Centreline' }, { value: 'surface', label: 'Stock surface' }]} />
+        <span className="text-label text-tertiary">{r.zZero === 'centre'
+          ? 'Set once for the rotary: it stays right for a bar of any size.'
+          : r.shape === 'square' ? 'The middle of a flat face, turned to the top.' : 'The top of the bar. Set it again for a bar of another size.'}</span>
+      </div>
+    </div>
+  )
+}
+
 function OriginCard() {
+  const rotary = useWorkpieceStore((s) => s.rotary)
+  return rotary ? <RotaryOrigin r={rotary} /> : <BoardOrigin />
+}
+
+function BoardOrigin() {
   const { zOrigin, setZOrigin } = useWorkpieceStore(useShallow((s) => ({ zOrigin: s.zOrigin, setZOrigin: s.setZOrigin })))
   return (
     <div className="grid grid-cols-2 gap-4">
@@ -340,6 +578,7 @@ function JobCard() {
   })))
   const tabs = useTabStore((s) => s.tabs)
   const tabbed = new Set(tabs.map((t) => t.pathId)).size
+  const rotary = useWorkpieceStore((s) => !!s.rotary)
   const strips = bridges?.lines.length ?? 0
   const parts = useHeldParts()
   const loose = parts.filter((p) => p.heldBy === 'none')
@@ -362,6 +601,9 @@ function JobCard() {
             : "Every operation cuts with its tool's own feeds and the step-down you type."}
         </p>
       </div>
+      {rotary ? (
+        <p className="border-t border-subtle pt-3 text-label text-tertiary">Tabs, holding strips, double-sided and tiling are for a flat board. A bar is held by its ends.</p>
+      ) : <>
       <div className="border-t border-subtle pt-3 flex flex-col gap-0.5">
         <span className="text-section uppercase text-tertiary mb-1">Hold-down</span>
         <JobRow label="Tabs" value={tabbed > 0 ? `${tabs.length} on ${tabbed} part${tabbed !== 1 ? 's' : ''}` : 'None'}
@@ -383,6 +625,7 @@ function JobCard() {
         <JobRow label="Double-sided" value={doubleSided ? 'On' : 'Off'} action="Set up…" onAction={() => openForm('doublesided')} />
         <JobRow label="Tiling" value={tiling ? 'On' : 'Off'} action="Set up…" onAction={() => openForm('tiling')} />
       </div>
+      </>}
     </div>
   )
 }

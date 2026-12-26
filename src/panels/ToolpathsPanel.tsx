@@ -17,7 +17,7 @@ import { OpGlyph } from '../icons/registry'
 import { Menu, cx, type MenuItem } from '../ui'
 import { helpAttr } from '../help/helpTopics'
 import { SectionHeader } from '../design/SectionHeader'
-import { ADD_TOOLPATHS } from '../design/AddToolpaths'
+import { forStock, TOOLPATH_LIST } from '../design/AddToolpaths'
 import { useToolpathStore, batchOf, pathIdsOf, nothingToCut, GCODE_IMPORT_TOOL_ID, type AnyOperation } from '../store/toolpathStore'
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
@@ -832,11 +832,12 @@ function ProgramHeader({ ops, tools, stale = 0, totalS = 0, open, onToggle }: {
 /** Add an operation: a + in the Program tab's head (design/LeftPanel), as Objects has, so it
  *  never scrolls away under a long program. */
 export function AddOperation() {
+  const rotary = useWorkpieceStore((s) => !!s.rotary)
   return (
     <Menu title="Add an operation" align="right"
       buttonClassName="w-7 h-7 flex items-center justify-center rounded-[5px] text-icon hover:bg-hover hover:text-icon-strong"
       trigger={<Plus size={16} />}
-      items={ADD_TOOLPATHS.map(([t, l]) => ({
+      items={forStock(TOOLPATH_LIST, rotary).map(({ id: t, label: l }) => ({
         label: l, icon: <OpGlyph type={t} color={opColor({ type: t })} size={12} />, onSelect: () => openForm(t, undefined, 'right'),
       }))} />
   )

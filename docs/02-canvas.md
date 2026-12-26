@@ -373,6 +373,7 @@ the settings it was made with, so you can change your mind rather than undoing a
 |---|---|---|
 | **Boolean** | Union, intersect, subtract | Two or more overlapping paths |
 | **Weld** | Joins the ends of open paths into closed shapes, which replace them. Not re-editable: undo to change it | One or more open paths |
+| **Revolve** | On rotary stock: spins a line about the bar's centreline into a 3D model that follows the line — [chapter 15](15-rotary.md#make-a-model-from-a-line) | One line |
 | **Offset** | Grows or shrinks a path by a distance, with round, miter or square corners | One or more paths |
 | **Pattern** | Linear grid or circular array | One path or group |
 | **Nest** | Packs parts onto the stock — [chapter 9](09-nesting.md) | One or more closed shapes |

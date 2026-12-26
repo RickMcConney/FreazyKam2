@@ -49,6 +49,10 @@ The G-code runs down the left, in step with the playback. Click a line to go to 
 The bar over the view picks **2D** or **3D** and what is drawn: **Toolpaths**, **Tool**,
 **Stock**, **Chip load**, **Shapes**, **Axes** and **Follow tool**.
 
+**For a clean screenshot**, click **Controls** in that bar, or press **H**. The player, the readouts and the bar go. Press
+**H** again, or point at the top of the picture, to bring them back. They also come back when you leave Simulate. The
+button in the outer corner of each side folds it out of the way.
+
 Click **Design** at the top, or **← Design** at the foot of the panel, to go back to drawing.
 **Send to machine** beside it goes to the Machine step.
 

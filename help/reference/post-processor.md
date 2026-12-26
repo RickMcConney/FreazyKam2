@@ -25,7 +25,7 @@ the current built-in and take future updates again.
 | End G-code | Once at end |
 | Tool change G-code | Before each new tool (default M5, M0) |
 | Spindle on / off | `{s}` = speed |
-| Rapid / Cut move | `{x} {y} {z} {f}` |
+| Rapid / Cut move | `{x} {y} {z} {f}`, and `{a}` for a rotary |
 | Arc CW / CCW | `{i} {j}` centre offsets |
 | Output arc moves | Off = straight segments only |
 
@@ -34,6 +34,7 @@ the current built-in and take future updates again.
 | Placeholder | Value |
 |---|---|
 | `{x}` `{y}` `{z}` | Target position |
+| `{a}` | A rotary's angle, in degrees. Optional: without it, `A` is added to every move of a rotary job. Write `B{a}` if your controller calls the axis B. Flat jobs leave it out |
 | `{f}` | Feed rate |
 | `{s}` | Spindle speed |
 | `{tool}` | The new bit's number and name, as `T2 1/4" End Mill`. Tool change G-code only |

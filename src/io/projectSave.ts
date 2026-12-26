@@ -25,12 +25,13 @@ import { downloadText } from './download'
 // all, so the migration for it is a default value rather than a migration.
 // v6: a 3D Profile's roughing bit has a feed override of its own (`roughingFeeds`). Before, the
 // operation's covered both bits, so projectLoad gives the roughing a copy of it.
-export const PROJECT_VERSION = 6
+// v7: `workpiece.rotary`, a bar on the A axis (cam/rotary.ts). Older files have none: flat.
+export const PROJECT_VERSION = 7
 
 export function buildProjectData() {
   const { name } = useProjectStore.getState()
   const {
-    widthMM, heightMM, thicknessMM, units, origin, zOrigin, material, doubleSided, tiling, bridges,
+    widthMM, heightMM, thicknessMM, units, origin, zOrigin, material, doubleSided, tiling, bridges, rotary,
     tableLimitWidthMM, tableLimitHeightMM, tableLimitDepthMM,
     machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, autoFeedEnabled,
     safeHeightMM, spindleType, customDialRpm,
@@ -60,6 +61,7 @@ export function buildProjectData() {
       ...(doubleSided ? { doubleSided } : {}),
       ...(tiling ? { tiling } : {}),
       ...(bridges ? { bridges } : {}),
+      ...(rotary ? { rotary } : {}),
       tableLimitWidthMM, tableLimitHeightMM, tableLimitDepthMM,
       machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, autoFeedEnabled,
       safeHeightMM, spindleType, customDialRpm,

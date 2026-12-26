@@ -15,7 +15,7 @@ import { cx } from '../ui'
 
 export const OP_TYPE_LABEL: Record<string, string> = {
   profile: 'Profile', pocket: 'Pocket', drill: 'Drill', vcarve: 'V-Carve', surface: 'Surface',
-  inlay: 'Inlay', profile3d: '3D Profile', trochoidal: 'Trochoidal', fluting: 'Fluting',
+  inlay: 'Inlay', profile3d: '3D Profile', rotary3d: 'Rotary Carve', trochoidal: 'Trochoidal', fluting: 'Fluting',
   photovcarve: 'Photo V-Carve', gcode: 'G-code',
 }
 

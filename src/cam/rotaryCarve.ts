@@ -1,0 +1,546 @@
+// THE ROTARY 3D CARVE: models on a bar (cam/rotary, cam/rotaryModel), cut by a tool that stays
+// over the centreline while the A axis turns the stock under it.
+//
+// Three steps.
+//  1. THE TARGET, as a RadialMap: how far out the finished surface stands at every (u, theta), the
+//     furthest where a model folds back on itself. Round the models it also holds what must be left
+//     standing: the stems the pieces hang on, and the stock past the cut's ends. So one question,
+//     "how low may the tip go here", answers all of it, and no pass needs a rule of its own.
+//  2. TIP HEIGHTS (`Envelope`): the lowest the tip can stand at (u, theta) without any of the tool
+//     inside the target. Read off the map's own sample points, each kept where it really lies and
+//     not at its cell's middle, or an edge would move by up to half a cell.
+//  3. PASSES over a lattice of (u, theta), either spiralling round the bar or running along it.
+//     Roughing goes down in layers from the stock as it is, square corners and all. What the tool
+//     has already cut is kept as tip heights on the same lattice, so air is skipped and a move
+//     between cuts clears the stock that stands there now, not the whole bar.
+//
+// Heights are radii: the tip's distance from the centreline. In a segment, Z is that less the
+// radius the bare stock sweeps (rotarySweptRadiusMM), so Z0 is the outside of the turning stock as
+// it is the top of a board, and travel at the safe height clears a square bar's corners.
+import type { MotionSegment } from '../store/toolpathStore'
+import type { Tool } from '../store/toolStore'
+import type { StlModelBounds } from '../importers/svgImporter'
+import type { RotaryShape } from './rotary'
+import { maxCutRadiusMM, toolProfileHeightMM } from './geom'
+import { barVertices, reachMM, type RotaryPlace } from './rotaryModel'
+import { addNote } from './notes'
+
+const DEG = Math.PI / 180
+const TAU = 2 * Math.PI
+
+export interface CarveModel { name: string; positions: Float32Array; indices: Uint32Array | null; bounds: StlModelBounds; place: RotaryPlace }
+
+export interface RotaryCarveParams {
+  bar: { shape: RotaryShape; lengthMM: number; sizeMM: number; chuckMM: number; tailMM: number
+    /** No tailstock: past the last piece the bar is cut away to nothing, and its top is carved whole. */
+    freeEnd?: boolean }
+  /** 'around': a spiral, the stock turning steadily. 'along': passes the length of the bar. */
+  direction: 'around' | 'along'
+  stepoverPercent: number
+  /** Unset: the finish only, over stock already roughed. */
+  roughing?: { tool: Tool; stepoverPercent: number; stepDownMM: number; allowanceMM: number }
+  /** The stem left at each end of every piece, to hold it: its diameter. */
+  stemMM: number
+  safeHeightMM: number
+}
+
+// ─── The target ───────────────────────────────────────────────────────────────
+
+export class RadialMap {
+  readonly nu: number
+  readonly du: number
+  readonly dth: number
+  /** Per cell the furthest sample: its radius (0: none), and where in the cell it lies. */
+  readonly rho: Float32Array
+  readonly su: Float32Array
+  readonly sth: Float32Array
+  /** …and the nearest, where the model folds back on itself: under a knight's ear there is a surface
+   *  that the ear hides from the centreline's side, and a tool coming past at an angle can reach it. */
+  readonly inner: Float32Array
+  readonly innerU: Float32Array
+  readonly innerTh: Float32Array
+  rowMax!: Float32Array
+  rowMin!: Float32Array
+  /** Half as long as it is wide: a collar's face is steep along the bar, and samples a whole cell
+   *  apart there leave gaps in height that a fine tip dips into. */
+  constructor(readonly u0: number, u1: number, readonly na: number, cellMM: number) {
+    this.nu = Math.max(2, Math.ceil((u1 - u0) / (cellMM / 2)))
+    this.du = (u1 - u0) / this.nu
+    this.dth = TAU / na
+    const n = this.nu * na
+    this.rho = new Float32Array(n); this.su = new Float32Array(n); this.sth = new Float32Array(n)
+    this.inner = new Float32Array(n); this.innerU = new Float32Array(n); this.innerTh = new Float32Array(n)
+  }
+
+  add(u: number, v: number, w: number): void {
+    const i = Math.floor((u - this.u0) / this.du)
+    if (i < 0 || i >= this.nu) return
+    const r = Math.sqrt(v * v + w * w)
+    let th = Math.atan2(-v, w)
+    if (th < 0) th += TAU
+    let k = Math.floor(th / this.dth)
+    if (k >= this.na) k = this.na - 1
+    const at = i * this.na + k
+    if (r > this.rho[at]) { this.rho[at] = r; this.su[at] = u; this.sth[at] = th }
+    if (this.inner[at] === 0 || r < this.inner[at]) { this.inner[at] = r; this.innerU[at] = u; this.innerTh[at] = th }
+  }
+
+  /** No less than `r` all round row `i`. */
+  fill(i: number, r: (th: number) => number): void {
+    const u = this.u0 + (i + 0.5) * this.du
+    for (let k = 0; k < this.na; k++) {
+      const at = i * this.na + k, th = (k + 0.5) * this.dth, v = r(th)
+      if (v > this.rho[at]) { this.rho[at] = v; this.su[at] = u; this.sth[at] = th }
+    }
+  }
+
+  /** Every triangle, sampled finely enough that no cell it crosses is missed. Its corners and
+   *  edges are sampled exactly, so a sharp edge keeps its place. */
+  addMesh(p: Float32Array, idx: Uint32Array | null, stepMM: number): void {
+    const n = idx ? idx.length : p.length / 3
+    for (let t = 0; t + 2 < n; t += 3) {
+      const a = (idx ? idx[t] : t) * 3, b = (idx ? idx[t + 1] : t + 1) * 3, c = (idx ? idx[t + 2] : t + 2) * 3
+      const e1u = p[b] - p[a], e1v = p[b + 1] - p[a + 1], e1w = p[b + 2] - p[a + 2]
+      const e2u = p[c] - p[a], e2v = p[c + 1] - p[a + 1], e2w = p[c + 2] - p[a + 2]
+      const longest = Math.sqrt(Math.max(e1u * e1u + e1v * e1v + e1w * e1w, e2u * e2u + e2v * e2v + e2w * e2w,
+        (e1u - e2u) ** 2 + (e1v - e2v) ** 2 + (e1w - e2w) ** 2))
+      const m = Math.max(1, Math.ceil(longest / stepMM))
+      for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) {
+        const s = i / m, q = j / m
+        this.add(p[a] + e1u * s + e2u * q, p[a + 1] + e1v * s + e2v * q, p[a + 2] + e1w * s + e2w * q)
+      }
+    }
+  }
+
+  /** Once filled: each row's furthest and nearest, which bound every search over it. */
+  finish(): void {
+    this.rowMax = new Float32Array(this.nu); this.rowMin = new Float32Array(this.nu)
+    for (let i = 0; i < this.nu; i++) {
+      let lo = Infinity, hi = 0
+      for (let k = 0; k < this.na; k++) { const r = this.rho[i * this.na + k]; const n = this.inner[i * this.na + k]; if (n > 0 && n < lo) lo = n; if (r > 0) { if (r < lo) lo = r; if (r > hi) hi = r } }
+      this.rowMax[i] = hi; this.rowMin[i] = lo === Infinity ? 0 : lo
+    }
+  }
+}
+
+// ─── Tip heights ──────────────────────────────────────────────────────────────
+
+const LUT = 1024
+/** Surfaces this far apart on one ray are two, not one steep one. */
+const HIDDEN_MM = 0.3
+
+/** The tool's surface over its tip by distance from its axis, grown by `growMM` all over: the
+ *  shape that leaves an allowance on the walls as well as the floors. */
+function profileTable(tool: Tool, growMM: number): { R: number; f: Float32Array } {
+  const r = maxCutRadiusMM(tool), R = r + growMM
+  const f = new Float32Array(LUT + 2)
+  for (let i = 0; i <= LUT + 1; i++) f[i] = toolProfileHeightMM(tool, Math.max(0, Math.min(R, (i / LUT) * R) - growMM))
+  return { R, f }
+}
+
+export class Envelope {
+  readonly R: number
+  private f: Float32Array
+  constructor(private map: RadialMap, tool: Tool, private growMM = 0) {
+    const t = profileTable(tool, growMM)
+    this.R = t.R; this.f = t.f
+  }
+
+  /** The lowest radius the tip may stand at over (u, theta). */
+  at(u: number, th: number): number {
+    const { map: m, R, f } = this
+    const k = LUT / R, R2 = R * R
+    const row = Math.floor((u - m.u0) / m.du), reach = Math.ceil(R / m.du) + 1
+    let best = 0
+    // Nearest rows first: they settle the answer, and the rest are then passed over at a glance.
+    for (let n = 0; n <= 2 * reach; n++) {
+      const i = row + (n & 1 ? (n + 1) >> 1 : -(n >> 1))
+      if (i < 0 || i >= m.nu || m.rowMax[i] <= 0) continue
+      const near = Math.max(0, Math.abs(m.u0 + (i + 0.5) * m.du - u) - m.du / 2)
+      if (near > R || m.rowMax[i] - f[(near * k) | 0] <= best) continue
+      const half = m.rowMin[i] > R ? Math.asin(R / m.rowMin[i]) : Math.PI / 2
+      const base = i * m.na, span = Math.ceil(half / m.dth) + 1
+      const mid = Math.floor(th / m.dth)
+      for (let j = -span; j <= span; j++) {
+        let c = (mid + j) % m.na
+        if (c < 0) c += m.na
+        const r = m.rho[base + c]
+        if (r <= best) continue
+        const d = m.sth[base + c] - th, h = r * Math.cos(d)
+        if (h > best) {
+          const across = r * Math.sin(d), along = m.su[base + c] - u
+          const d2 = across * across + along * along
+          if (d2 <= R2) {
+            const v = h - f[(Math.sqrt(d2) * k) | 0]
+            if (v > best) best = v
+            continue
+          }
+        }
+        // The far surface is clear of the tool; the near one behind it may not be.
+        const n = m.inner[base + c]
+        if (n === 0 || r - n < HIDDEN_MM) continue
+        const e = m.innerTh[base + c] - th, h2 = n * Math.cos(e)
+        if (h2 <= best) continue
+        const across = n * Math.sin(e), along = m.innerU[base + c] - u
+        const d2 = across * across + along * along
+        if (d2 > R2) continue
+        const v = h2 - f[(Math.sqrt(d2) * k) | 0]
+        if (v > best) best = v
+      }
+    }
+    // Over nothing at all the tip goes to the centreline, with no allowance: a thread of that
+    // thickness past a free end would only whip about.
+    return best > 0 ? best + this.growMM : 0
+  }
+}
+
+/** The tip height at which the tool just touches the bare bar, by angle. */
+function stockTips(bar: RotaryCarveParams['bar'], tool: Tool): (th: number) => number {
+  const half = bar.sizeMM / 2
+  if (bar.shape === 'round') return () => half
+  const { R, f } = profileTable(tool, 0)
+  const table = new Float32Array(361)
+  for (let q = 0; q <= 360; q++) {
+    const th = (q / 360) * (Math.PI / 2)
+    let best = 0
+    for (let d = -90; d <= 90; d += 0.25) {
+      const a = th + d * DEG, s = half / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))
+      const off = Math.abs(s * Math.sin(d * DEG))
+      if (off <= R) best = Math.max(best, s * Math.cos(d * DEG) - f[(off / R * LUT) | 0])
+    }
+    table[q] = best
+  }
+  return (th) => {
+    const x = (((th % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2)) / (Math.PI / 2) * 360
+    const i = Math.min(359, Math.floor(x))
+    return table[i] + (table[i + 1] - table[i]) * (x - i)
+  }
+}
+
+/** The bar's own surface, by angle. */
+export const barSurface = (shape: RotaryShape, sizeMM: number) => (th: number): number =>
+  shape === 'round' ? sizeMM / 2 : sizeMM / 2 / Math.max(Math.abs(Math.cos(th)), Math.abs(Math.sin(th)))
+
+// ─── Lattices ─────────────────────────────────────────────────────────────────
+
+/** Points in cutting order. `turn` is the angle unwrapped, radians; `pass` numbers the turn of the
+ *  spiral or the line along the bar a point is on. */
+interface Lattice { n: number; u: Float32Array; turn: Float64Array; pass: Int32Array; joined: boolean }
+
+type Zone = [number, number]
+
+/** A spiral over each zone, a plain turn at each end so the ends are cut square. `pitch` gives the
+ *  advance per turn at u. */
+function spiral(zone: Zone, pitch: (u: number) => number, perTurn: number): Lattice {
+  const st = [zone[0]]
+  while (st[st.length - 1] < zone[1] - 1e-6) st.push(Math.min(zone[1], st[st.length - 1] + pitch(st[st.length - 1])))
+  // A sliver of a last step is shared with the one before it.
+  const m = st.length
+  if (m > 2 && st[m - 1] - st[m - 2] < 0.5 * (st[m - 2] - st[m - 3])) st[m - 2] = (st[m - 1] + st[m - 3]) / 2
+  const turns = st.length + 1
+  const n = turns * perTurn + 1
+  const u = new Float32Array(n), turn = new Float64Array(n), pass = new Int32Array(n)
+  for (let i = 0; i < n; i++) {
+    const t = Math.min(turns - 1, Math.floor(i / perTurn)), k = (i - t * perTurn) / perTurn
+    const a = st[Math.max(0, t - 1)], b = st[Math.min(st.length - 1, t)]
+    u[i] = a + (b - a) * k
+    turn[i] = (i / perTurn) * TAU
+    pass[i] = t
+  }
+  return { n, u, turn, pass, joined: true }
+}
+
+function lines(zone: Zone, count: number, stepMM: number): Lattice {
+  const m = Math.max(2, Math.ceil((zone[1] - zone[0]) / stepMM) + 1)
+  const n = count * m
+  const u = new Float32Array(n), turn = new Float64Array(n), pass = new Int32Array(n)
+  for (let l = 0; l < count; l++) for (let j = 0; j < m; j++) {
+    const i = l * m + j, t = (l & 1 ? m - 1 - j : j) / (m - 1)
+    u[i] = zone[0] + (zone[1] - zone[0]) * t
+    turn[i] = (l / count) * TAU
+    pass[i] = l
+  }
+  return { n, u, turn, pass, joined: true }
+}
+
+// ─── Motion ───────────────────────────────────────────────────────────────────
+
+/** Over what stands there now, a link between cuts keeps this clear. */
+const LINK_CLEAR_MM = 1
+/** The tip sets down at a rapid to this above the stock and feeds the rest. */
+const APPROACH_MM = 1
+const RAMP = Math.tan(8 * DEG)
+/** A rib of stock this thin between two pieces is cleared with them: standing, it would snap off. */
+const THIN_RIB_MM = 6
+
+/** How high the stock stands along the bar, in bins of a millimetre: what a link has to clear. */
+class Skyline {
+  private h: Float32Array
+  constructor(lengthMM: number, private start: number) { this.h = new Float32Array(Math.ceil(lengthMM) + 2).fill(start) }
+  private bin(u: number) { return Math.max(0, Math.min(this.h.length - 1, Math.floor(u))) }
+  over(a: number, b: number, reach: number): number {
+    let top = 0
+    for (let i = this.bin(Math.min(a, b) - reach); i <= this.bin(Math.max(a, b) + reach); i++) top = Math.max(top, this.h[i])
+    return top
+  }
+  /** Lowered to what the tool has left over the zones it went over; everything else stands. */
+  relevel(zones: Zone[], lat: Lattice[], tips: Float32Array[]): void {
+    const next = this.h.slice()
+    // Only the bins wholly inside: one that a zone's edge runs through has standing stock in it.
+    for (const [a, b] of zones) for (let i = Math.ceil(a); i < Math.min(next.length, Math.floor(b)); i++) next[i] = 0
+    lat.forEach((l, z) => { for (let i = 0; i < l.n; i++) { const b = this.bin(l.u[i]); if (tips[z][i] > next[b]) next[b] = tips[z][i] } })
+    // A bin the lattice stepped over takes its neighbours' height.
+    for (let i = 0; i < next.length; i++) if (next[i] === 0) next[i] = Math.max(next[i - 1] ?? 0, next[i + 1] ?? 0) || this.start
+    this.h = next
+  }
+}
+
+class Emitter {
+  readonly segs: MotionSegment[] = []
+  private u = 0
+  private r: number
+  private a = 0        // degrees, unwrapped
+  private started = false
+  constructor(private r0: number, private safeR: number, private centre: number, private across: boolean) { this.r = safeR }
+
+  private push(u: number, r: number, a: number, rapid: boolean, extra: Partial<MotionSegment> = {}): void {
+    this.segs.push({ x: this.across ? u : this.centre, y: this.across ? this.centre : u, z: r - this.r0, a, rapid, ...extra })
+    this.u = u; this.r = r; this.a = a
+  }
+  /** The same angle on the turn nearest to where A stands, so nothing is ever wound back. */
+  private nearest(a: number): number { return a + Math.round((this.a - a) / 360) * 360 }
+
+  toolChange(id: string): void { this.push(this.u, this.safeR, this.a, true, { toolChange: id }) }
+  retract(): void { if (this.started) this.push(this.u, this.safeR, this.a, true) }
+
+  /** To over (u, a), clear of everything between. Returns the turn's offset for the run. */
+  goTo(u: number, aDeg: number, clearR: number, downTo: number): number {
+    const a = this.nearest(aDeg)
+    const over = this.started ? Math.min(this.safeR, clearR + LINK_CLEAR_MM) : this.safeR
+    if (this.started && over > this.r + 1e-6) this.push(this.u, over, this.a, true)
+    if (u !== this.u || a !== this.a || !this.started) this.push(u, Math.max(over, this.r), a, true)
+    const near = downTo + APPROACH_MM
+    if (near < this.r - 1e-6) this.push(u, near, a, true)
+    this.started = true
+    return a - aDeg
+  }
+
+  plunge(r: number): void { if (Math.abs(r - this.r) > 1e-6) this.push(this.u, r, this.a, false) }
+
+  /** A stretch of cutting points, those a straight move already passes through left out. The
+   *  controller moves U, Z and A in proportion, so a straight line in all three is one move. */
+  cut(pts: { u: number; r: number; a: number }[], tolMM: number): void {
+    let i = -1
+    let from = { u: this.u, r: this.r, a: this.a }
+    while (i < pts.length - 1) {
+      let best = i + 1
+      for (let j = i + 2; j < pts.length && Math.abs(pts[j].a - from.a) <= 30; j++) {
+        const to = pts[j], span = Math.abs(to.a - from.a) + Math.abs(to.u - from.u)
+        let ok = true
+        for (let m = i + 1; m < j && ok; m++) {
+          const p = pts[m], t = (Math.abs(p.a - from.a) + Math.abs(p.u - from.u)) / span
+          if (Math.abs(from.r + (to.r - from.r) * t - p.r) > tolMM || Math.abs(from.u + (to.u - from.u) * t - p.u) > tolMM) ok = false
+        }
+        if (!ok) break
+        best = j
+      }
+      const p = pts[best]
+      const over = Math.hypot(p.u - from.u, (p.a - from.a) * DEG * Math.max(0.5, (p.r + from.r) / 2))
+      // Steeper than 45 degrees down, it is more a plunge than a cut.
+      this.push(p.u, p.r, p.a, false, from.r - p.r > over ? { feedScale: 0.5 } : {})
+      from = p; i = best
+    }
+  }
+}
+
+// ─── The carve ────────────────────────────────────────────────────────────────
+
+/** Stretches of the bar that overlap, or that lie within `gap` of each other, joined into one. */
+function merge(zones: Zone[], gap = 0): Zone[] {
+  const out: Zone[] = []
+  for (const z of [...zones].sort((a, b) => a[0] - b[0])) {
+    const last = out[out.length - 1]
+    if (last && z[0] <= last[1] + gap) last[1] = Math.max(last[1], z[1]); else out.push([z[0], z[1]])
+  }
+  return out
+}
+
+export function generateRotaryCarve(models: CarveModel[], tool: Tool, across: boolean, p: RotaryCarveParams): MotionSegment[] {
+  if (models.length === 0) throw new Error('There is no model on the bar')
+  const { bar } = p
+  const surface = barSurface(bar.shape, bar.sizeMM)
+  const swept = bar.shape === 'round' ? bar.sizeMM / 2 : bar.sizeMM * Math.SQRT1_2
+  const lo = bar.chuckMM, hi = bar.lengthMM - bar.tailMM
+
+  // ── Where the pieces are, and the room round each for the tools to form its ends ──
+  const rough = p.roughing
+  const toolR = maxCutRadiusMM(tool), roughR = rough ? maxCutRadiusMM(rough.tool) : 0
+  const wide = Math.max(toolR, roughR + (rough?.allowanceMM ?? 0))
+  const room = 2 * wide + 0.6
+  let reach = 0
+  const pieces = models.map((m) => {
+    const v = barVertices(m.positions, m.bounds, m.place)
+    let a = Infinity, b = -Infinity
+    for (let i = 0; i < v.length; i += 3) { if (v[i] < a) a = v[i]; if (v[i] > b) b = v[i] }
+    reach = Math.max(reach, reachMM(v))
+    if (a < lo - 1e-3 || b > hi + 1e-3) {
+      throw new Error(b > hi + 1e-3 && bar.freeEnd ? `${m.name} runs past the end of the bar: move it, or use a longer bar`
+        : `${m.name} runs into an end of the bar that is held: move it, or use a longer bar`)
+    }
+    return { m, v, a, b }
+  }).sort((s, t) => s.a - t.a)
+  for (let i = 1; i < pieces.length; i++) {
+    if (pieces[i].a < pieces[i - 1].b) throw new Error(`${pieces[i - 1].m.name} and ${pieces[i].m.name} overlap on the bar: move them apart`)
+  }
+  if (reach > swept + 1e-3) addNote({ kind: 'region-skipped', short: 'A model reaches past the stock: that part cannot be cut' })
+  const cramped = pieces.some((q, i) => (i > 0 ? q.a - pieces[i - 1].b : q.a - lo) < room - 0.5 || (!bar.freeEnd && i === pieces.length - 1 && hi - q.b < room - 0.5))
+  if (cramped) addNote({ kind: 'region-skipped', short: 'Little room beside a piece: its end is left uncut' })
+  // To a free end all that is left of the bar goes, a layer at a time over its whole length, so no
+  // piece of it is ever cut loose. The zone runs on by what lets the tool's middle reach the end.
+  const last = pieces[pieces.length - 1]
+  const freeHi = bar.lengthMM + wide + 0.05
+  const zones = merge(pieces.map((q): Zone => [Math.max(lo, q.a - room), bar.freeEnd && q === last ? freeHi : Math.min(hi, q.b + room)]), THIN_RIB_MM)
+
+  // ── The target ──
+  const cell = Math.max(0.05, Math.min(0.12, tool.diameterMM / 12))
+  const u0 = Math.max(0, zones[0][0] - 2 * wide), u1 = Math.min(bar.lengthMM, zones[zones.length - 1][1] + 2 * wide)
+  const na = Math.min(4096, Math.ceil((TAU * Math.min(swept, Math.max(reach, 1))) / cell))
+  const map = new RadialMap(u0, u1, na, cell)
+  for (const q of pieces) map.addMesh(q.v, q.m.indices, cell / 3)
+  const stem = Math.max(0.5, p.stemMM / 2)
+  // THE STEM RUNS INTO THE PIECE until the piece is as thick as it is ALL ROUND. Stopped at its end,
+  // a pawn's round head would hang on the point where the two touch, and a knight's ears, off to one
+  // side of the centreline, on nothing at all. (A few empty cells are gaps between samples.)
+  const rowThin = (i: number) => { let n = 0; for (let k = 0; k < na; k++) if (map.rho[i * na + k] < stem) n++; return n > na / 50 }
+  const rowOf = (u: number) => Math.max(0, Math.min(map.nu - 1, Math.floor((u - u0) / map.du)))
+  const stemRow = (i: number) => map.fill(i, () => stem)
+  for (const q of pieces) {
+    const mid = rowOf((q.a + q.b) / 2)
+    for (let i = rowOf(q.a); i < mid && rowThin(i); i++) stemRow(i)
+    if (!(bar.freeEnd && q === last)) for (let i = rowOf(q.b); i > mid && rowThin(i); i--) stemRow(i)
+  }
+  for (let i = 0; i < map.nu; i++) {
+    const u = u0 + (i + 0.5) * map.du
+    if (!zones.some(([a, b]) => u >= a && u <= b)) map.fill(i, surface)
+    else if (!pieces.some((q) => u >= q.a && u <= q.b) && !(bar.freeEnd && u > last.b)) stemRow(i)
+  }
+  map.finish()
+
+  const out = new Emitter(swept, swept + p.safeHeightMM, bar.sizeMM / 2, across)
+  const sky = new Skyline(bar.lengthMM, swept)
+  /** The zone a tool's centre works over. */
+  const inside = (z: Zone, r: number): Zone => [Math.min(z[0] + r, (z[0] + z[1]) / 2), Math.max(z[1] - r, (z[0] + z[1]) / 2)]
+
+  // ── One layer over the lattices: cut where the tip would go below what is there ──
+  const layer = (lat: Lattice[], cur: Float32Array[], prev: Float32Array[], minMM: number, ramp: boolean, tolMM: number, r: number) => {
+    lat.forEach((l, z) => {
+      const need = (i: number) => cur[z][i] < prev[z][i] - minMM
+      let i = 0
+      while (i < l.n) {
+        if (!need(i)) { i++; continue }
+        // A short stretch with nothing to take is ridden across: a lift costs more.
+        let e = i, gap = 0
+        for (let j = i + 1; j < l.n; j++) {
+          if (need(j)) { e = j; gap = 0 } else if (++gap > 12) break
+        }
+        // `was`: how high the stock stands under each.
+        const pts: { u: number; r: number; a: number; was: number }[] = []
+        for (let j = i; j <= e; j++) {
+          const q = { u: l.u[j], r: cur[z][j], a: l.turn[j] / DEG, was: prev[z][j] }, p = pts[pts.length - 1]
+          // UP A WALL BEFORE OVER IT, and over before down: straight from one point to the next cut
+          // the corner off, a point's spacing deep into the face.
+          if (p && Math.abs(q.r - p.r) > 2 * Math.hypot(q.u - p.u, (q.a - p.a) * DEG * Math.max(q.r, p.r))) {
+            pts.push(q.r > p.r ? { ...p, r: q.r } : { ...q, r: p.r })
+          }
+          pts.push(q)
+        }
+        // Down a slope along the cut and back, so an end mill never plunges its full step.
+        let k = 0, run = 0
+        const drop = prev[z][i] - cur[z][i]
+        if (ramp && drop > 0.2) while (k < pts.length - 1 && run < drop / RAMP) {
+          run += Math.hypot(pts[k + 1].u - pts[k].u, (pts[k + 1].a - pts[k].a) * DEG * pts[k].r); k++
+        }
+        const was = out.segs[out.segs.length - 1]
+        const from = was ? (across ? was.x : was.y) : pts[k].u
+        const top = Math.max(pts[k].was, pts[k].r)
+        const turn = out.goTo(pts[k].u, pts[k].a, sky.over(from, pts[k].u, r), top)
+        for (const q of pts) q.a += turn
+        if (k > 0) {
+          out.plunge(top)
+          let left = run
+          const back: typeof pts = []
+          for (let j = k - 1; j >= 0; j--) {
+            left -= Math.hypot(pts[j + 1].u - pts[j].u, (pts[j + 1].a - pts[j].a) * DEG * pts[j].r)
+            back.push({ ...pts[j], r: Math.max(pts[j].r, pts[j].r + (left / run) * (top - pts[j].r)) })
+          }
+          out.cut(back, tolMM)
+        } else out.plunge(pts[0].r)
+        out.cut(pts.slice(1), tolMM)
+        i = e + 1
+      }
+    })
+  }
+
+  const perTurnOf = (stepMM: number) => Math.max(48, Math.min(1440, Math.ceil((TAU * Math.min(swept, reach)) / stepMM)))
+
+  // ── Roughing ──
+  if (rough) {
+    const env = new Envelope(map, rough.tool, rough.allowanceMM)
+    const stock = stockTips(bar, rough.tool)
+    const step = Math.max(0.1, rough.tool.diameterMM * rough.stepoverPercent / 100)
+    const lat = zones.map((z) => {
+      // Clear of the stock past the zone by the tool AND its allowance, so the first turn is a whole
+      // one: any closer it rode up onto that wall for part of every turn and left a ragged lip.
+      const c = inside(z, env.R + 0.05)
+      return p.direction === 'around' ? spiral(c, () => step, perTurnOf(0.6)) : lines(c, Math.max(4, Math.ceil((TAU * swept) / step)), 0.5)
+    })
+    const env_ = lat.map((l) => { const e = new Float32Array(l.n); for (let i = 0; i < l.n; i++) e[i] = env.at(l.u[i], l.turn[i] % TAU); return e })
+    let prev = lat.map((l) => { const e = new Float32Array(l.n); for (let i = 0; i < l.n; i++) e[i] = stock(l.turn[i]); return e })
+    let deepest = Infinity
+    for (const e of env_) for (const v of e) if (v < deepest) deepest = v
+    const down = Math.max(0.1, rough.stepDownMM)
+    for (let level = swept - down; ; level -= down) {
+      const at = Math.max(level, deepest)
+      const cur = env_.map((e) => e.map((v) => Math.max(v, at)))
+      layer(lat, cur, prev, 0.05, true, 0.02, roughR)
+      prev = prev.map((e, z) => e.map((v, i) => Math.min(v, cur[z][i])))
+      sky.relevel(lat.map((_, z) => zones[z]), lat, prev)
+      if (at <= deepest) break
+    }
+    if (rough.tool.id !== tool.id) out.toolChange(tool.id)
+  }
+
+  // ── The finish ──
+  {
+    const env = new Envelope(map, tool)
+    const stock = stockTips(bar, tool)
+    const step = Math.max(0.03, tool.diameterMM * p.stepoverPercent / 100)
+    // Only what each piece needs: the room beside it has been cleared and is thrown away.
+    const spans = merge(pieces.map((q): Zone => [Math.max(lo + toolR, q.a - toolR - 0.2), Math.min(bar.freeEnd && q === last ? bar.lengthMM + toolR : hi - toolR, q.b + toolR + 0.2)]))
+    const lat = spans.map((z) => {
+      if (p.direction === 'along') return lines(z, Math.max(8, Math.ceil((TAU * Math.min(swept, reach)) / step)), Math.min(0.12, step))
+      // STEPS CLOSE UP WHERE THE SIDE IS STEEP, so the ridges stay as low on a collar's face as on
+      // a plain cylinder: the advance is the stepover measured along the surface.
+      const m = Math.ceil((z[1] - z[0]) / 0.1) + 1, RAYS = 16
+      const tips = new Float32Array(m * RAYS)
+      for (let j = 0; j < m; j++) for (let k = 0; k < RAYS; k++) tips[j * RAYS + k] = env.at(z[0] + j * 0.1, (k / RAYS) * TAU)
+      const steep = new Float32Array(m)
+      for (let j = 1; j < m; j++) {
+        const s: number[] = []
+        for (let k = 0; k < RAYS; k++) s.push(Math.abs(tips[j * RAYS + k] - tips[(j - 1) * RAYS + k]) / 0.1)
+        steep[j] = s.sort((a, b) => a - b)[RAYS >> 1]
+      }
+      return spiral(z, (u) => {
+        const j = Math.min(m - 1, Math.floor((u - z[0]) / 0.1))
+        let s = 0
+        for (let q = j; q <= Math.min(m - 1, j + Math.ceil(step / 0.1)); q++) s = Math.max(s, steep[q])
+        return step / Math.min(4, Math.hypot(1, s))
+      }, perTurnOf(0.15))
+    })
+    const cur = lat.map((l) => { const e = new Float32Array(l.n); for (let i = 0; i < l.n; i++) e[i] = env.at(l.u[i], l.turn[i] % TAU); return e })
+    const bare = lat.map((l) => { const e = new Float32Array(l.n); for (let i = 0; i < l.n; i++) e[i] = stock(l.turn[i]); return e })
+    layer(lat, cur, bare, 0.01, false, 0.004, wide)
+  }
+  out.retract()
+  return out.segs
+}

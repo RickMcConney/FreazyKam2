@@ -5,6 +5,7 @@ Each has its own page:
 
 - [Combine shapes (Boolean)](combine-shapes.md): union, intersect or subtract.
 - [Join open paths into closed shapes (Weld)](weld-paths.md)
+- [Revolve a line into a 3D model (Revolve)](revolve-a-line.md): on rotary stock.
 - [Grow or shrink a shape (Offset)](offset-a-shape.md)
 - [Repeat a shape (Pattern)](repeat-a-shape.md): a grid or a ring of copies.
 - [Place copies with the mouse (Duplicate)](duplicate-shapes.md)

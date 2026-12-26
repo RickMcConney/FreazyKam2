@@ -1,8 +1,8 @@
+import { workOriginXY } from '../cam/rotary'
 import { importSvg } from '../importers/svgImporter'
 import { importDxf, describeSkipped, type DxfUnitsChoice, type DxfImportResult } from '../importers/dxfImporter'
 import { importStl } from '../importers/stlImporter'
 import { getMultiBBox, translateD } from '../canvas/selectionUtils'
-import { originWorldXY } from '../cam/machineFrame'
 import { usePathsStore } from '../store/pathsStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useUIStore, showDrawing } from '../store/uiStore'
@@ -213,8 +213,8 @@ export function importFile(file: File): void {
       // (autoReload:false there — this program came from a file, not from the operations,
       // so regenerating them must not rebuild over it. See sim/simAutoReload.ts.)
       // Convert parsed SimSegments (machine coords) → MotionSegments (workpiece coords)
-      const { widthMM, heightMM, origin } = useWorkpieceStore.getState()
-      const org = originWorldXY(origin, widthMM, heightMM)
+      const { widthMM, heightMM, origin, rotary } = useWorkpieceStore.getState()
+      const org = workOriginXY(origin, widthMM, heightMM, rotary)
       const simSegs = parseGcodeForDrawing(text).segments
       const motionSegs: MotionSegment[] = simSegs.map((s) => ({
         x: s.x + org.x,

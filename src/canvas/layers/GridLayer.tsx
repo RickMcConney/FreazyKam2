@@ -1,11 +1,11 @@
+import { workOriginXY } from '../../cam/rotary'
 import { memo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Group, Shape } from 'react-konva'
 import type { Viewport } from '../viewport'
 import { useWorkpieceStore } from '../../store/workpieceStore'
 import { useUIStore } from '../../store/uiStore'
-import { originWorldXY } from '../../cam/machineFrame'
-import { majorStepMM, minorStepMM, formatRulerLabel } from '../gridUtils'
+import { gridSteps, labelEvery, formatRulerLabel } from '../gridUtils'
 import { canvasTheme } from '../../theme'
 
 interface Props {
@@ -18,8 +18,9 @@ const FONT = '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace'
 const FONT_PX = 12
 
 export const GridLayer = memo(function GridLayer({ viewport, stageWidth, stageHeight }: Props) {
-  const { units, origin, widthMM, heightMM } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM })))
+  const { units, origin, widthMM, heightMM, rotary } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM, rotary: s.rotary })))
   const darkMode = useUIStore((s) => s.darkMode)
+  const gridLock = useUIStore((s) => s.gridLock)
   const C = canvasTheme(darkMode)
   const { x: vx, y: vy, scale } = viewport
 
@@ -27,13 +28,12 @@ export const GridLayer = memo(function GridLayer({ viewport, stageWidth, stageHe
     <Group listening={false}>
       <Shape
         sceneFunc={(ctx) => {
-          const step = majorStepMM(scale, units)
-          if (step * scale < 3) return
-
-          const minor = minorStepMM(step, units)
+          // Lines closer than this are a wash of colour: zoomed far out, a locked grid is only its axes.
+          const { majorMM: step, minorMM: minor } = gridSteps(scale, units, gridLock)
+          const drawMajor = step * scale >= 3
           const drawMinor = minor * scale >= 3
 
-          const { x: ox, y: oy } = originWorldXY(origin, widthMM, heightMM)
+          const { x: ox, y: oy } = workOriginXY(origin, widthMM, heightMM, rotary)
 
           // Visible CNC bounds with one-step margin so lines don't pop in
           const cncXMin = -vx / scale - step
@@ -74,13 +74,13 @@ export const GridLayer = memo(function GridLayer({ viewport, stageWidth, stageHe
           c.beginPath()
 
           const xMaj0 = ox + Math.floor((cncXMin - ox) / step) * step
-          for (let wx = xMaj0; wx <= cncXMax; wx += step) {
+          for (let wx = xMaj0; drawMajor && wx <= cncXMax; wx += step) {
             c.moveTo(wx, cncYMin)
             c.lineTo(wx, cncYMax)
           }
 
           const yMaj0 = oy + Math.floor((cncYMin - oy) / step) * step
-          for (let wy = yMaj0; wy <= cncYMax; wy += step) {
+          for (let wy = yMaj0; drawMajor && wy <= cncYMax; wy += step) {
             c.moveTo(cncXMin, wy)
             c.lineTo(cncXMax, wy)
           }
@@ -107,14 +107,17 @@ export const GridLayer = memo(function GridLayer({ viewport, stageWidth, stageHe
           const labelRowY = Math.max(cncYMin + margin, Math.min(cncYMax - margin, oy))
           const labelColX = Math.max(cncXMin + margin, Math.min(cncXMax - margin, ox))
 
+          const every = labelEvery(step * scale)
+          const labelled = (off: number) => { const k = Math.round(off / step); return k !== 0 && k % every === 0 }
+
           c.fillStyle = C.grid.mmLabel
           c.font = `${FONT_PX}px ${FONT}`
 
           // X labels: one per major vertical line, positioned on the horizontal axis
           c.textAlign = 'center'
           c.textBaseline = 'top'
-          for (let wx = xMaj0; wx <= cncXMax; wx += step) {
-            if (Math.abs(wx - ox) < step * 0.01) continue // skip origin
+          for (let wx = xMaj0; drawMajor && wx <= cncXMax; wx += step) {
+            if (!labelled(wx - ox)) continue // nor the origin
             const label = formatRulerLabel(wx - ox, units)
             c.save()
             // translate to CNC position, then undo layer scale so text is in screen px
@@ -127,8 +130,8 @@ export const GridLayer = memo(function GridLayer({ viewport, stageWidth, stageHe
           // Y labels: one per major horizontal line, positioned on the vertical axis
           c.textAlign = 'left'
           c.textBaseline = 'middle'
-          for (let wy = yMaj0; wy <= cncYMax; wy += step) {
-            if (Math.abs(wy - oy) < step * 0.01) continue // skip origin
+          for (let wy = yMaj0; drawMajor && wy <= cncYMax; wy += step) {
+            if (!labelled(wy - oy)) continue
             const label = formatRulerLabel(wy - oy, units)
             c.save()
             c.translate(labelColX, wy)

@@ -1,6 +1,7 @@
 // Ordering maths for the Toolpaths list (ToolpathsPanel). Pure so the index arithmetic — the part that
 // is easy to get subtly wrong and impossible to eyeball — is unit-testable without React.
 import type { AnyOperation } from '../store/toolpathStore'
+import { roughsAndFinishes } from '../cam/programOps'
 
 /** One operation's work with one tool. `stage` is set only on an operation that uses two —
  *  a 3D profile roughing with another bit — which has a row in each tool's run. */
@@ -14,7 +15,7 @@ const roughedCache = new WeakMap<object, boolean>()
 /** The tool an operation starts with: its roughing tool when it really roughed (a
  *  `toolChange` marker, the rule of `initialToolId` in cam/gcode), else the one it is filed under. */
 export function startToolOf(op: AnyOperation): string {
-  if (op.type !== 'profile3d' || !op.roughingToolId) return op.toolId
+  if (!roughsAndFinishes(op) || !op.roughingToolId) return op.toolId
   let roughed = roughedCache.get(op.segments)
   if (roughed === undefined) {
     roughed = op.segments.some((s) => s.toolChange)

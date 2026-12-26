@@ -1,3 +1,4 @@
+import { workOriginXY } from './rotary'
 import { opCell, opsAtSheetOrigins, opsOnCell, programSheetCount, sameCell, STOCK_CELL } from './sheets'
 import { holdStatusNow } from '../tools/holdStatus'
 import { dowelDepthMM } from './doubleSided'
@@ -13,7 +14,6 @@ import { feedDiameterMM, maxCutRadiusMM } from './geom'
 import { initialToolId, programToolRuns, endBlockLowTravelMM } from './gcode'
 import { slowedCuts } from './programFacts'
 import { isRead, programOf, readLater, readNow, type Reading } from './programAnalysis'
-import { originWorldXY } from './machineFrame'
 import { cutsIntoParts, repeatedCuts } from './overlapCheck'
 import { usePathsStore } from '../store/pathsStore'
 import { materialInfo } from '../store/materialStore'
@@ -140,7 +140,7 @@ function reportOn(job: ReturnType<typeof jobNow>, readings: readonly Reading[]):
   const profile = usePostProcessorStore.getState().getActiveProfile()
   const wp = useWorkpieceStore.getState()
   const {
-    widthMM, heightMM, thicknessMM, origin, zOrigin, units, material,
+    widthMM, heightMM, thicknessMM, origin, zOrigin, units, material, rotary,
     maxFeedMmMin, minSpindleRpm, maxSpindleRpm, safeHeightMM, machineRigidity, autoFeedEnabled,
     tableLimitWidthMM, tableLimitHeightMM, tableLimitDepthMM,
   } = wp
@@ -200,7 +200,7 @@ function reportOn(job: ReturnType<typeof jobNow>, readings: readonly Reading[]):
 
   // Extents in machine coordinates (relative to the work origin, matching the
   // exported G-code). Span is origin-independent so it's used for table checks.
-  const org = originWorldXY(origin, widthMM, heightMM)
+  const org = workOriginXY(origin, widthMM, heightMM, rotary)
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity
   // How far past the stock's edge a CUT goes, beyond what its own cutter needs: a centre up
   // to the tool's radius past the edge is the cutter's edge reaching it — an outside profile

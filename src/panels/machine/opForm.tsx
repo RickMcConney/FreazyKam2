@@ -64,6 +64,8 @@ export function usePathBatch<O extends Extract<AnyOperation, { pathId?: string }
     // the next Generate, so it must not count as a cut preceding itself: a lone 5 mm pocket would
     // read its own floor, and the Start row show Z −5 instead of the stock top.
     selfOpId: editOp?.id ?? session.firstLiveOpId(),
+    /** Whose feeds the tool's box shows. */
+    feedOp: editOp ?? session.madeOf(type, selectedPaths.map((p) => p.id)),
     /** One item per path, in cut order, on the operation already cutting it where there is one. */
     items: (item: (path: ImportedPath, op?: O) => BatchItem): BatchItem[] => (editOp
       ? [...rev.keep.map(({ op, path }) => item(path, op)), ...rev.add.map((path) => item(path))]
@@ -114,6 +116,8 @@ export function useGroupBatch<O extends PocketOperation | VCarveOperation, F ext
     updating: !editOp && groups.length > 0 && mine.length > 0,
     /** See usePathBatch. */
     selfOpId: editOp?.id ?? session.firstLiveOpId(),
+    /** Whose feeds the tools' boxes show; its `companion` has the second tool's. */
+    feedOp: editOp ?? (session.madeOf(type, selection.map((p) => p.id)) as O | undefined),
     /** The two paths fields. On every write, not only a revision: a kept boundary whose island set
      *  changed keeps its operation, and this is the only thing about it that moves. */
     fieldsOf: ({ boundary, islands }: PathGroup) => ({ pathId: boundary.id, islandIds: islands.map((p) => p.id) }),

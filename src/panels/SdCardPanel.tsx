@@ -18,7 +18,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, DraftingCompass, Send, CircleCheck, Circle, TriangleAlert, SlidersHorizontal } from 'lucide-react'
 import { ICON } from '../theme'
 import { thousands } from '../thousands'
-import { useMachineStore } from '../machine/machineStore'
+import { hasRotaryAxis, needsAZero, useMachineStore, wholeTurns } from '../machine/machineStore'
+import { workZeroText } from '../machine/workZeroText'
 import { sdJoin, sdParent } from '../machine/fluidnc/sdFiles'
 import { holdComplete } from '../machine/fluidnc/status'
 import { useProjectStore } from '../store/projectStore'
@@ -318,7 +319,13 @@ function JobBox() {
   const stopped = holdComplete(m.position)
   const job = m.job
   const shown = !!job
-  const unzeroed = (['x', 'y', 'z'] as const).filter((a) => !m.zeroed[a]).map((a) => a.toUpperCase()).join(', ')
+  const rotary = useWorkpieceStore((s) => s.rotary)
+  const units = useWorkpieceStore((s) => s.units)
+  const where = workZeroText(origin, zOrigin, rotary, units)
+  const turnsA = !!job?.preview.turnsA
+  const aFirst = !!job && needsAZero(job.preview)
+  const turns = hasRotaryAxis(m.position) ? wholeTurns(m.position.wpos[3]) : 0
+  const unzeroed = ([...(['x', 'y', 'z'] as const), ...(aFirst ? ['a' as const] : [])]).filter((a) => !m.zeroed[a]).map((a) => a.toUpperCase()).join(', ')
   const allZeroed = unzeroed === ''
   const pct = sd ? Math.max(0, Math.min(100, sd.percent)) : 0
   const base = asciiFileName(projectName === 'Untitled Project' ? 'design' : projectName, 'design').toLowerCase()
@@ -367,10 +374,15 @@ function JobBox() {
 
         {!running && (
           <div className="space-y-1.5">
-            <CheckLine ok={m.zeroed.x && m.zeroed.y} label="Work zero X Y" sub={`${origin.replace('-', ' ')} of stock`}
+            <CheckLine ok={m.zeroed.x && m.zeroed.y} label="Work zero X Y" sub={where.xy}
               title={m.zeroed.x && m.zeroed.y ? 'Zeroed on this connection' : 'Jog to the stock\'s origin and press Zero X and Zero Y'} />
-            <CheckLine ok={m.zeroed.z} label="Z zero" sub={zOrigin === 'bottom' ? 'on the table, the stock bottom' : 'on the stock top'}
-              title={m.zeroed.z ? 'Zeroed on this connection' : 'Zero Z, or probe it'} />
+            <CheckLine ok={m.zeroed.z} label="Z zero" sub={where.z}
+              title={m.zeroed.z ? 'Zeroed on this connection' : rotary?.zZero === 'centre' ? 'Probe the top of the bar, which allows for half its size, or zero Z on the centreline by hand' : 'Zero Z, or probe it'} />
+            {turnsA && (
+              <CheckLine ok={!!m.zeroed.a && turns === 0} warn={!aFirst || turns !== 0} label="A zero"
+                sub={turns !== 0 ? `${Math.abs(turns)} whole turns to unwind` : aFirst ? 'a flat face level on top' : 'any angle, on a fresh round bar'}
+                title={aFirst ? 'The corners of a square bar have to be where the program expects them' : 'It does not hold Start back on a round bar. One already part cut must keep the zero it was cut from'} />
+            )}
             {/* TODO(redesign): "probed 1 min ago" needs the time of the last probe kept. */}
             <CheckLine ok={toolConfirmed} warn={!!job && !toolConfirmed} label="Tool in spindle"
               sub={toolConfirmed ? 'confirmed' : `confirm ${fromProject && firstToolName ? firstToolName : 'the job\'s first tool'}`}

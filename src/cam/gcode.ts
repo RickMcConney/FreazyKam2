@@ -4,7 +4,7 @@ import { BUILD_DATE } from '../version'
 import { perfLog } from '../debug'
 import type { Tool } from '../store/toolStore'
 import { linksAsRapids, omitsModalWords, type PostProcessorProfile } from '../store/postProcessorStore'
-import { useWorkpieceStore, zDatumOffsetMM, MM_PER_INCH as MM_PER_IN } from '../store/workpieceStore'
+import { useWorkpieceStore, stockZOffsetMM, MM_PER_INCH as MM_PER_IN } from '../store/workpieceStore'
 import { spindleInfo, spindleDialLabel } from '../store/spindle'
 import { feedsForTool, toolChipCeilingMM } from './feeds'
 import { arcAngles, cornerRadiusMM, includedAngleDeg, isVCutter, maxCutRadiusMM } from './geom'
@@ -12,8 +12,9 @@ import { ARC_FIT_MAX_SPAN, fitAndThin, type Pt2 } from './pathFlattener'
 import { lineSpacingMM } from './photoVcarve'
 import { asciiFileName } from '../io/filename'
 import { downloadText } from '../io/download'
-import { reachesProgram, overrideFor } from './programOps'
-import { originWorldXY, toMachine, type MachineXDir } from './machineFrame'
+import { reachesProgram, overrideFor, roughsAndFinishes } from './programOps'
+import { rotaryFrame, workOriginXY } from './rotary'
+import { toMachine, type MachineXDir } from './machineFrame'
 import { thumbnailLines } from './thumbnail'
 import { wordMatcher, codeOf } from '../sim/gcodeWords'
 import { runToEnd } from '../util/slices'
@@ -56,6 +57,27 @@ function sub(template: string, vals: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_, k) => String(vals[k] ?? ''))
 }
 
+/** The letter this profile gives the rotary: what stands before its `{a}`, else A. */
+export function rotaryLetter(profile: Pick<PostProcessorProfile, 'cutTemplate' | 'rapidTemplate'>): string {
+  const m = /([ABC])\s*\{a\}/i.exec(profile.cutTemplate) ?? /([ABC])\s*\{a\}/i.exec(profile.rapidTemplate)
+  return m ? m[1].toUpperCase() : 'A'
+}
+
+/** A move's template for a move that turns the bar. One with no `{a}` is given it, before the feed and
+ *  before any comment: behind a `;` the controller never saw it, and the bit cut on over a bar standing still. */
+export function withRotaryWord(template: string, letter = 'A'): string {
+  if (template.includes('{a}')) return template
+  return template.split('\n').map((line) => {
+    if (!/\{[xyz]\}/.test(line)) return line
+    const tail = /(?:\s*\([^)]*\))*\s*(?:;.*)?$/.exec(line)![0]
+    const code = line.slice(0, line.length - tail.length), word = `${letter}{a}`
+    return (/\sF\S+$/i.test(code) ? code.replace(/\s(F\S+)$/i, ` ${word} $1`) : `${code} ${word}`) + tail
+  }).join('\n')
+}
+
+/** …and for one that does not: a flat job never names the axis, so one profile does for both. */
+export const withoutRotaryWord = (template: string): string => template.replace(/\s*[A-Z]?\s*\{a\}/gi, '')
+
 /** `{safeZ}` in a start, tool-change or end block: the job's safe height as the program writes Z.
  *  Only that placeholder — these blocks are free text, and other braces in them are the user's. */
 const fillSafeZ = (block: string, safeZ: string): string => block.replace(/\{safeZ\}/gi, safeZ)
@@ -85,8 +107,8 @@ export function endBlockLowTravelMM(endGcode: string, unitMode: 'mm' | 'in', saf
 
 /** What the controller already holds: the motion mode, the last X/Y/Z written and the
  *  feed. null = not known, so the next word for it is written whatever its value. */
-export interface ModalWords { g: number | null; x: number | null; y: number | null; z: number | null; f: number | null }
-export const unknownModal = (): ModalWords => ({ g: null, x: null, y: null, z: null, f: null })
+export interface ModalWords { g: number | null; x: number | null; y: number | null; z: number | null; f: number | null; a?: number | null }
+export const unknownModal = (): ModalWords => ({ g: null, x: null, y: null, z: null, f: null, a: null })
 
 const MOTION_WORD_RE = wordMatcher()
 
@@ -114,9 +136,11 @@ export function compactMotionLine(line: string, st: ModalWords): string {
   for (const w of words) {
     const L = w.letter
     if (L === 'G' && w.v === g && Number.isInteger(w.v) && w.v <= 3) { if (g !== st.g) kept.push(w.text); continue }
-    if (L === 'X' || L === 'Y' || L === 'Z') {
-      const key = L.toLowerCase() as 'x' | 'y' | 'z'
-      if (st[key] !== w.v || (arc && key !== 'z')) { kept.push(w.text); moves = true }
+    // One rotary a program, whichever letter its profile calls it by.
+    const turns = L === 'A' || L === 'B' || L === 'C'
+    if (L === 'X' || L === 'Y' || L === 'Z' || turns) {
+      const key = turns ? 'a' : L.toLowerCase() as 'x' | 'y' | 'z'
+      if (st[key] !== w.v || (arc && key !== 'z' && key !== 'a')) { kept.push(w.text); moves = true }
       continue
     }
     if (L === 'F') { if (st.f !== w.v) kept.push(w.text); continue }
@@ -140,6 +164,7 @@ function modalAfter(line: string, st: ModalWords): void {
       case 'X': st.x = v; break
       case 'Y': st.y = v; break
       case 'Z': st.z = v; break
+      case 'A': case 'B': case 'C': st.a = v; break
       case 'F': st.f = v; break
     }
   }
@@ -365,6 +390,7 @@ function opDesc(op: AnyOperation): string {
   // Line spacing is derived, so the operator can't read it off the settings — spell it out.
   if (op.type === 'photovcarve') return `photo vcarve · ${op.angleDeg}° · ${op.minDepthMM}–${op.maxDepthMM}mm · ${lineSpacingMM(op.maxDepthMM, op.angleDeg).toFixed(2)}mm lines`
   if (op.type === 'fluting') return `fluting · ${op.depthMM}mm max · ${op.profile.length} point profile${op.smooth ? ', smooth' : ''}`
+  if (op.type === 'rotary3d') return `rotary 3D ${op.direction} - ${op.stepoverPercent}% stepover - ${op.stemMM}mm stems`
   if (op.type === 'profile3d') {
     // An op saved before waterline existed has no strategy: it is a raster.
     const strategy = op.finishStrategy === 'waterline' ? 'waterline' : 'raster'
@@ -391,7 +417,7 @@ export interface OpStart { opId: string; line: number; changeLine?: number }
  * spindle speed, and the split export filed it under a tool that got no file at all.
  */
 export function initialToolId(op: AnyOperation): string {
-  return op.type === 'profile3d' && op.roughingToolId && op.segments.some((s) => s.toolChange)
+  return roughsAndFinishes(op) && op.roughingToolId && op.segments.some((s) => s.toolChange)
     ? op.roughingToolId
     : op.toolId
 }
@@ -588,16 +614,22 @@ export function* writeProgram(
 
   // Segments are stored in workpiece-local coords (0→W, 0→H).
   // G-code must be relative to the machine zero (the origin point the user set on the workpiece).
-  const { widthMM, heightMM, thicknessMM, origin, zOrigin, safeHeightMM, spindleType, customDialRpm, machineXDir, machineName } = useWorkpieceStore.getState()
+  const { widthMM, heightMM, thicknessMM, origin, zOrigin, safeHeightMM, spindleType, customDialRpm, machineXDir, machineName, rotary, maxRateADegMin } = useWorkpieceStore.getState()
   const xDir: MachineXDir = machineXDir ?? 'right'
-  const org = originWorldXY(origin, widthMM, heightMM)
+  const org = workOriginXY(origin, widthMM, heightMM, rotary)
   // A drawing point → machine X/Y in mm: relative to the work origin, then turned to the
   // machine's axes (cam/machineFrame.ts). The origin stays the corner the user picked ON THE
   // DRAWING — that is where they zero the machine, whichever way its axes run.
   const mach = (x: number, y: number) => toMachine(x - org.x, y - org.y, xDir)
   // Z datum offset: segment Z is top-referenced (Z=0 at top surface). For a bottom-of-stock
   // origin, shift the emitted Z up by the stock thickness so Z=0 lands at the stock bottom.
-  const zOff = zDatumOffsetMM(zOrigin, thicknessMM)
+  // On a bar it is measured from the radius the bare stock sweeps (cam/rotary).
+  const zOff = stockZOffsetMM({ zOrigin, thicknessMM, rotary })
+  const bar = rotary ? rotaryFrame(rotary, xDir) : null
+  const axisLetter = rotaryLetter(profile)
+  // Where A stands, degrees, as the program last sent it: it runs on from one operation to the
+  // next, and is never wound back.
+  let lastA = 0
   const safeZ = f(toOut(safeHeightMM + zOff, profile), profile.unitMode === 'in' ? 4 : 3)
 
   // Comment telling the operator which dial detent to set on a fixed-speed trim
@@ -628,7 +660,10 @@ export function* writeProgram(
   c(`Post-processor: ${profile.name}`)
   c(`Origin: ${origin}  offset X${f(org.x)} Y${f(org.y)}`)
   if (xDir !== 'right') c(`Machine axes: +X points ${xDir} on the drawing`)
-  c(`Z origin: ${zOrigin} of stock (Z0 = ${zOrigin === 'bottom' ? 'stock bottom' : 'top surface'})`)
+  if (rotary) {
+    c(`ROTARY: ${axisLetter} turns ${rotary.shape === 'round' ? `a round bar, dia ${f(rotary.sizeMM, 1)}` : `a square bar, side ${f(rotary.sizeMM, 1)}`} x ${f(rotary.lengthMM, 1)} mm along ${rotary.axis.toUpperCase()}`)
+    c(`Z0 is the ${rotary.zZero === 'centre' ? 'centreline of the rotary' : 'surface of the stock, a flat side up'}`)
+  } else c(`Z origin: ${zOrigin} of stock (Z0 = ${zOrigin === 'bottom' ? 'stock bottom' : 'top surface'})`)
   // The stock-simulation header goes HERE, but which tools it lists is only known once the
   // program is written — so the place is held and the lines spliced in at the end.
   const simHeaderAt = lines.length
@@ -766,12 +801,41 @@ export function* writeProgram(
     // Collapse dense straight-line cut runs into G2/G3 arcs (skipped if the post
     // can't output arcs — they'd just be expanded straight back to lines).
     const _ta = performance.now()
-    const segs = profile.outputArcs
+    const segs = op.type === 'rotary3d' ? op.segments : profile.outputArcs
       ? yield* arcsOf(op.segments, op.type === 'profile3d' ? SURFACE_ARC_FIT : DEFAULT_ARC_FIT)
       : op.segments
     _arcMs += performance.now() - _ta
     _segIn += op.segments.length
     _segOut += segs.length
+
+    // ON A BAR each move carries A as well. The operation counts its own turns from 0, so it is
+    // taken up at the turn nearest to where the last one left A.
+    const turns = bar && op.type === 'rotary3d' && segs.length > 0 ? Math.round((lastA - (segs[0].a ?? 0)) / 360) * 360 : 0
+    const onBar = bar && op.type === 'rotary3d' ? bar : null
+    let prevA = NaN
+    const forOp = (template: string) => (onBar ? withRotaryWord(template, axisLetter) : withoutRotaryWord(template))
+    const rapidTemplate = forOp(profile.rapidTemplate), cutTemplate = forOp(profile.cutTemplate)
+    /** A as this move leaves it, as the program writes it. */
+    const aOf = (seg: MotionSegment): string => {
+      if (!onBar) return ''
+      lastA = turns + (seg.a ?? 0)
+      return f(lastA * onBar.aSign + 0)
+    }
+    // THE CONTROLLER COUNTS A DEGREE AS A MILLIMETRE (FluidNC, Grbl: Planner.cpp), and knows nothing
+    // of the radius. So F is raised by what a move is to it over what it is on the wood, up to
+    // where A turns at its full rate, which is all it can do near the centreline.
+    const onWood = (feedMm: number, seg: MotionSegment): number => {
+      if (!onBar) return feedMm
+      const da = (seg.a ?? 0) - prevA, along = Math.hypot(seg.x - prevX, seg.y - prevY, seg.z - prevZ)
+      const counted = Math.hypot(along, da), r = Math.max(0.5, onBar.sweptMM + (seg.z + prevZ) / 2)
+      const real = Math.hypot(along, da * Math.PI / 180 * r)
+      if (!(counted > 0 && real > 0)) return feedMm
+      const raised = feedMm * counted / real
+      return Math.abs(da) > 1e-9 ? Math.min(raised, maxRateADegMin * counted / Math.abs(da)) : raised
+    }
+
+    // UP BEFORE ANYTHING ELSE. With Z0 on the centreline a tool left at its zero stands inside the bar.
+    if (onBar && segs.length > 0) move(`G0 Z${f(toOut(segs[0].z + zOff, profile), coordDecimals)}`)
 
     for (let i = 0; i < segs.length; i++) {
       if (i % MOVES_PER_PAUSE === MOVES_PER_PAUSE - 1) yield
@@ -784,13 +848,13 @@ export function* writeProgram(
         // the spindle and paused for the swap wherever the last cut left the tool — still in
         // the stock — and the new tool's first rapid then ran diagonally out of the cut.
         // Lift there FIRST, with the old tool still in, then change.
-        if (seg.x !== prevX || seg.y !== prevY || seg.z !== prevZ) {
+        if (seg.x !== prevX || seg.y !== prevY || seg.z !== prevZ || (onBar && seg.a !== prevA)) {
           const [mx, my] = mach(seg.x, seg.y)
           const xn = rnd(toOut(mx, profile))
           const yn = rnd(toOut(my, profile))
           const zn = rnd(toOut(seg.z + zOff, profile))
-          move(sub(profile.rapidTemplate, {
-            x: xn.toFixed(coordDecimals), y: yn.toFixed(coordDecimals), z: zn.toFixed(coordDecimals),
+          move(sub(rapidTemplate, {
+            x: xn.toFixed(coordDecimals), y: yn.toFixed(coordDecimals), z: zn.toFixed(coordDecimals), a: aOf(seg),
           }))
           emitX = xn; emitY = yn
         }
@@ -816,11 +880,11 @@ export function* writeProgram(
           lastToolId = seg.toolChange
           Object.assign(modal, unknownModal())
         }
-        prevX = seg.x; prevY = seg.y; prevZ = seg.z
+        prevX = seg.x; prevY = seg.y; prevZ = seg.z; prevA = seg.a ?? NaN
         continue
       }
 
-      const posChanged = seg.x !== prevX || seg.y !== prevY || seg.z !== prevZ
+      const posChanged = seg.x !== prevX || seg.y !== prevY || seg.z !== prevZ || (onBar !== null && seg.a !== prevA)
       // Arc segments (full circle) have start == end, so posChanged is false — never skip them.
       if (!posChanged && !seg.arc) { prevX = seg.x; prevY = seg.y; prevZ = seg.z; continue }
 
@@ -856,12 +920,12 @@ export function* writeProgram(
       }
 
       if (seg.rapid) {
-        move(sub(profile.rapidTemplate, { x, y, z }))
+        move(sub(rapidTemplate, { x, y, z, a: aOf(seg) }))
       } else if (seg.arc && profile.outputArcs && arcOk) {
         const isHelical = seg.z !== prevZ
         const feedMm = (isHelical || currentTool.xyFeedMmMin === 0) ? currentFeeds.plungeMmMin : currentFeeds.xyFeedMmMin
         const feed = fmtFeed(feedMm, profile)
-        const template = seg.arc.cw ? profile.arcCWTemplate : profile.arcCCWTemplate
+        const template = withoutRotaryWord(seg.arc.cw ? profile.arcCWTemplate : profile.arcCCWTemplate)
         move(sub(template, { x, y, z, i: ii, j: jj, f: feed }))
       } else if (seg.arc) {
         // Either the post can't output arcs, or the rounded arc failed the radius
@@ -897,11 +961,11 @@ export function* writeProgram(
           const ax = last ? x : f(toOut(cmx, profile), coordDecimals)
           const ay = last ? y : f(toOut(cmy, profile), coordDecimals)
           const az = f(toOut(prevZ + (seg.z - prevZ) * t + zOff, profile), coordDecimals)
-          move(sub(profile.cutTemplate, { x: ax, y: ay, z: az, f: feed }))
+          move(sub(cutTemplate, { x: ax, y: ay, z: az, f: feed }))
         }
       } else {
         const xyChanged = seg.x !== prevX || seg.y !== prevY
-        const isPlunge = !xyChanged && seg.z < prevZ
+        const isPlunge = !xyChanged && seg.z < prevZ && !(onBar && seg.a !== prevA)
         // A `travel` move rides just above a floor the tool has already cleared — it is
         // repositioning, not cutting, so running it at cutting feed is pure cycle time
         // (adaptive clearing links between passes constantly). Where the profile says its
@@ -915,20 +979,27 @@ export function* writeProgram(
           // A link as a RAPID: what CAM programs normally emit, priced as one by the time
           // estimate and left unjudged by the simulator's chip gauge. Only where the profile
           // says its G0 is a straight line (see PostProcessorProfile.linksAsRapids).
-          move(sub(profile.rapidTemplate, { x, y, z }))
+          move(sub(rapidTemplate, { x, y, z, a: aOf(seg) }))
         } else {
-          const feed = fmtFeed(feedMm * (seg.feedScale ?? 1), profile)
-          move(sub(profile.cutTemplate, { x, y, z, f: feed }))
+          const feed = fmtFeed(onWood(feedMm * (seg.feedScale ?? 1), seg), profile)
+          move(sub(cutTemplate, { x, y, z, f: feed, a: aOf(seg) }))
         }
       }
 
-      prevX = seg.x; prevY = seg.y; prevZ = seg.z
+      prevX = seg.x; prevY = seg.y; prevZ = seg.z; prevA = seg.a ?? NaN
       emitX = xn; emitY = yn
     }
     lines.push('')
   }
 
   if (profile.commentStyle === 'parenthesis') lines.push(controllerMessage('PRINT', 'All operations done'))
+
+  // A HAS WOUND UP A TURN FOR EVERY PASS. Its zero is moved to match instead of unwinding, which
+  // at a rotary's pace is minutes of turning nothing: the bar stands as it did, less whole turns.
+  if (bar && Math.abs(lastA) >= 360) {
+    lines.push(`G10 L20 P0 ${axisLetter}${f((lastA * bar.aSign) % 360 + 0)}`)
+    c(`${axisLetter} turned ${Math.round(Math.abs(lastA) / 360)} times: its zero is moved, not unwound`)
+  }
 
   if (profile.endGcode.trim()) {
     // Shift literal Z values in endGcode by the datum offset so a hardcoded retract like
@@ -944,7 +1015,8 @@ export function* writeProgram(
     lines.push(...fillSafeZ(endBlock, safeZ).split('\n'))
   }
 
-  const simHeader = stockSimHeader(toolSeq, profile, {
+  // Both describe a flat board.
+  const simHeader = bar ? [] : stockSimHeader(toolSeq, profile, {
     widthMM, heightMM, thicknessMM, orgX: org.x, orgY: org.y, zOffMM: zOff, xDir,
   })
   // Thumbnails after it, still ahead of the first G-code word: Moonraker only reads the head.
@@ -953,7 +1025,7 @@ export function* writeProgram(
   // it: the first in the form PrusaSlicer and its forks write, which current Moonraker reads
   // as the slicer's name and version ("FreazyKam", the build); the second for older
   // releases, which only know the PrusaSlicer family by the pattern `PrusaSlicer … on`.
-  const thumbs = opts.forFile && profile.thumbnails
+  const thumbs = opts.forFile && profile.thumbnails && !bar
     ? [
         `; generated by FreazyKam ${BUILD_DATE} on ${date.replace(' ', ' at ')}`,
         '; thumbnails in PrusaSlicer format on the lines below',
@@ -1021,7 +1093,7 @@ export function programToolRuns(
     if (segments.length === 0 || !toolsById[toolId]) return
     // Drop roughingToolId so generateGcode treats the copy as a single-tool op, run at the
     // override of the pass it is.
-    const copy = { ...op, segments, toolId, ...(op.type === 'profile3d' ? { roughingToolId: undefined, ...overrideFor(op, toolId) } : {}) } as AnyOperation
+    const copy = { ...op, segments, toolId, ...(roughsAndFinishes(op) ? { roughingToolId: undefined, ...overrideFor(op, toolId) } : {}) } as AnyOperation
     const last = runs[runs.length - 1]
     if (last?.toolId === toolId) last.ops.push(copy)
     else runs.push({ toolId, ops: [copy] })
@@ -1088,7 +1160,7 @@ export function downloadGcode(content: string, filename: string) {
 // sign (inch posts write 4 places), a 5-digit feed or spindle speed.
 const WORST_CASE_PLACEHOLDER: Record<string, string> = {
   x: '-1234.5678', y: '-1234.5678', z: '-1234.5678', i: '-1234.5678', j: '-1234.5678',
-  f: '99999', s: '99999', safeZ: '-1234.5678',
+  f: '99999', s: '99999', safeZ: '-1234.5678', a: '-123456.789',
 }
 
 /**

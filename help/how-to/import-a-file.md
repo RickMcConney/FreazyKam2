@@ -7,7 +7,7 @@
 |---|---|
 | **SVG** | Paths. You'll be asked how big it is if the file doesn't say |
 | **DXF** | Paths. You'll be asked for units if the file has none |
-| **STL** | A rectangle you can move and size. The model shows in 3D when you simulate |
+| **STL** | A rectangle you can move and size. The model shows in 3D when you simulate. On [rotary stock](carve-on-a-rotary.md) it is laid along the bar |
 | **PNG, JPG, WebP** | A picture for 3D carving or photo V-carving |
 | **G-code** | A program you can simulate |
 

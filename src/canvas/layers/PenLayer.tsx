@@ -1,3 +1,4 @@
+import { workOriginXY } from '../../cam/rotary'
 import { Group, Path, Line, Circle } from 'react-konva'
 import { useShallow } from 'zustand/react/shallow'
 import type { Viewport } from '../viewport'
@@ -6,8 +7,7 @@ import { penNodesToPathD, liveSegmentD, type PenCurveType } from '../../cam/penC
 import { useCanvasStore } from '../../store/canvasStore'
 import { useUIStore } from '../../store/uiStore'
 import { useWorkpieceStore } from '../../store/workpieceStore'
-import { majorStepMM, minorStepMM } from '../gridUtils'
-import { originWorldXY } from '../../cam/machineFrame'
+import { gridSteps } from '../gridUtils'
 
 
 interface Props {
@@ -24,16 +24,17 @@ interface Props {
 export function PenLayer({ viewport, penNodes, livePen, penClosing, curveType, snappedCursor }: Props) {
   const rawCursorCNC = useCanvasStore((s) => s.cursorMM)
   const snapEnabled = useUIStore((s) => s.snapEnabled)
+  const gridLock = useUIStore((s) => s.gridLock)
   const penCurveType = useUIStore((s) => s.penCurveType)
-  const { units, origin, widthMM, heightMM } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM })))
+  const { units, origin, widthMM, heightMM, rotary } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM, rotary: s.rotary })))
   const { scale: s } = viewport
 
   let cursorCNC = rawCursorCNC
   if (rawCursorCNC && snappedCursor) {
     cursorCNC = snappedCursor
   } else if (snapEnabled && rawCursorCNC) {
-    const org = originWorldXY(origin, widthMM, heightMM)
-    const step = minorStepMM(majorStepMM(s, units), units)
+    const org = workOriginXY(origin, widthMM, heightMM, rotary)
+    const step = gridSteps(s, units, gridLock).minorMM
     if (step > 0) {
       cursorCNC = {
         x: Math.round((rawCursorCNC.x - org.x) / step) * step + org.x,

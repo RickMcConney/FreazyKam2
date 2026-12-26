@@ -1,4 +1,4 @@
-import { majorStepMM, minorStepMM } from './gridUtils'
+import { gridSteps, type GridLock } from './gridUtils'
 import { RULER_W, RULER_H } from './types'
 import type { CrossPathView } from './useNodeEditSession'
 
@@ -82,8 +82,9 @@ export function snapPoint(
   vp: Viewport,
   units: 'mm' | 'in',
   orgWorld: { x: number; y: number },
+  lock: GridLock | null,
 ): { x: number; y: number } {
-  const step = minorStepMM(majorStepMM(vp.scale, units), units)
+  const step = gridSteps(vp.scale, units, lock).minorMM
   if (step <= 0) return cnc
   return {
     x: Math.round((cnc.x - orgWorld.x) / step) * step + orgWorld.x,

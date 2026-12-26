@@ -24,6 +24,7 @@ export const HELP_TOPICS = {
   'units': 'help/how-to/switch-units.md',
   'feed-time': 'help/how-to/switch-units.md#feeds-per-minute-or-per-second',
   'snap': 'help/how-to/snap-to-grid.md',
+  'grid-lock': 'help/how-to/snap-to-grid.md#lock-the-grid-size',
   'lock-dragging': 'help/how-to/lock-dragging.md',
   'measure': 'help/how-to/measure-a-distance.md',
   'theme': 'help/reference/screen.md#light-or-dark-theme',
@@ -35,11 +36,13 @@ export const HELP_TOPICS = {
   'tool-library': 'help/reference/tools.md',
   'post-processor': 'help/reference/post-processor.md',
   'machine-tab': 'help/reference/machine-tab.md',
+  'rotary-axis': 'help/reference/machine-tab.md#rotary-axis',
 
   // ── Panels ─────────────────────────────────────────────────────────────────
   'paths-list': 'docs/02-canvas.md#the-objects-tab',
   'toolpaths-list': 'help/how-to/change-the-cut-order.md',
   'setup': 'help/how-to/set-up-your-stock.md',
+  'fit-stock': 'help/how-to/set-up-your-stock.md#fit-the-stock-to-your-parts',
   'job': 'help/how-to/set-up-the-job.md',
   'machine-profile': 'help/how-to/set-up-your-machine.md',
   'properties': 'docs/02-canvas.md#the-properties-panel',
@@ -65,13 +68,16 @@ export const HELP_TOPICS = {
   'photovcarve': 'help/how-to/carve-a-photo.md',
   'inlay': 'help/how-to/make-an-inlay.md',
   'profile3d': 'help/how-to/carve-a-3d-model.md',
+  'rotary3d': 'help/how-to/carve-on-a-rotary.md',
   'fluting': 'help/how-to/carve-flutes.md',
+  'feeds-speeds': 'help/how-to/tune-feeds-and-speeds.md#run-one-toolpath-faster-or-slower',
   'doublesided': 'help/how-to/cut-both-sides.md',
   'tiling': 'help/how-to/cut-a-long-board-in-tiles.md',
 
   // ── Modify (same) ────────────────────────────────────────────────────────
   'boolean': 'help/how-to/combine-shapes.md',
   'weld': 'help/how-to/weld-paths.md',
+  'revolve': 'help/how-to/revolve-a-line.md',
   'offset': 'help/how-to/offset-a-shape.md',
   'pattern': 'help/how-to/repeat-a-shape.md',
   'nest': 'help/how-to/nest-parts.md',

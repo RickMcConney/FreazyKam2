@@ -21,16 +21,19 @@ import { getBBox } from '../canvas/selectionUtils'
 import { opColor, threeColors } from '../colors'
 import { HeightfieldMaterial } from './HeightfieldMaterial'
 import { buildToolMesh } from './toolMesh'
+import { poseBar, rotaryToolpathPositions, RotaryStockView } from './rotaryStock'
+import { rotaryFrame, rotaryRunsAcross, rotarySweptRadiusMM, workOriginXY } from '../cam/rotary'
+import { barVertices, type RotaryPlace } from '../cam/rotaryModel'
 import { getWoodTexture, setWoodTextureListener, woodTileMM } from './woodTexture'
 import SimulationPlayer from '../sim/SimulationPlayer'
 // M3 (clockwise viewed from above) is negative rotation about three's +Y.
 import { SPINDLE_VIS_RPS } from '../sim/spindleVis'
 import { otherSideKey, otherSideProgram } from '../sim/otherSide'
-import { originWorldXY } from '../cam/machineFrame'
 import { decodeStlMesh, type StlMesh } from '../importers/stlImporter'
 import { placeStlModel } from '../cam/stlPlacement'
 import type { StlModelBounds } from '../importers/stlImporter'
 import { toolMeshParams } from './toolMeshParams'
+import { token } from '../tokens'
 import { materialLook, materialInfo, materialColors, useMaterialStore } from '../store/materialStore'
 
 // Time constant of the Follow Tool camera low-pass, in ms — the time the target
@@ -112,6 +115,10 @@ interface SceneRefs {
   axesHelper: THREE.Object3D
   gridHelper: THREE.LineSegments
   heightfield: HeightfieldMaterial | null    // alternate GPU heightfield strategy
+  bar: RotaryStockView | null                // rotary stock, in the heightfield's place
+  barModels: THREE.Group                     // the models on it, in the bar's own frame
+  barA: number                               // the A it stands turned to
+  barGhost: boolean | null                   // whether it is drawn see-through (null: a new one)
   simSegments: SimSegment[]                  // the store's (top-referenced) segments the carve was built from
   // What the other side of a double-sided job was built from (sim/otherSide.ts) — [] when
   // there is none — so a change to THAT side's toolpaths rebuilds the carve underneath.
@@ -148,6 +155,7 @@ export default function ThreeView() {
   const followTool = useUIStore((s) => s.sim3d.follow)
   const showHeat = useUIStore((s) => s.sim3d.heat)
   // The simulator's readout and controls, hidden for a clean screenshot of the carve.
+  const simControls = useUIStore((s) => s.simControls)
 
   const showAxesRef      = useRef(showAxes)
   const showToolpathsRef = useRef(showToolpaths)
@@ -168,7 +176,7 @@ export default function ThreeView() {
   const wakeRef = useRef<(() => void) | null>(null)
   useEffect(() => {
     wakeRef.current?.()
-  }, [showAxes, showToolpaths, showWorkpiece, showTool, showShapes, followTool])
+  }, [showAxes, showToolpaths, showWorkpiece, showTool, showShapes, followTool, simControls])
   // The chip-load colour is a uniform on the carve: flipped in place, nothing re-carved.
   useEffect(() => {
     const hf = sceneRef.current?.heightfield
@@ -237,6 +245,7 @@ export default function ThreeView() {
       axesHelper,
       gridHelper,
       heightfield: null,
+      bar: null, barModels: new THREE.Group(), barA: 0, barGhost: null,
       simSegments: [],
       underKey: [],
       simStale: simProgramIsStaleNow(),
@@ -360,7 +369,9 @@ export default function ThreeView() {
           const toolVis = showToolRef.current
           if (refs.toolMesh.visible !== toolVis) { refs.toolMesh.visible = toolVis; refs.renderNeeded = true }
           if (pos && toolVis) {
-            const [tx, ty, tz] = cncToThree(pos.x + org.x, pos.y + org.y, pos.z, T)
+            // Over a bar Z counts from the radius the bare stock sweeps, not from a board's top.
+            const top = wp.rotary ? T / 2 + rotarySweptRadiusMM(wp.rotary) : T
+            const [tx, ty, tz] = cncToThree(pos.x + org.x, pos.y + org.y, pos.z, top)
             refs.toolMesh.position.set(tx, ty, tz)
             refs.renderNeeded = true
           }
@@ -417,6 +428,22 @@ export default function ThreeView() {
       if (refs.heightfield) {
         if (refs.heightfield.flushToGPU()) refs.renderNeeded = true
       }
+      if (refs.bar) {
+        const line = useUIStore.getState().simControls
+        if (refs.bar.line.visible !== line) { refs.bar.line.visible = line; refs.renderNeeded = true }
+        const live = sim.gcode !== '' && sim.segments.length > 0 && !refs.simStale && refs.simSegments === sim.segments
+        const idx = live ? getCurrentSegIdx(sim.segments, sim.elapsedTimeS) : -1
+        if (idx >= 0) refs.bar.applyUpTo(idx, segFraction(sim.segments[idx], sim.elapsedTimeS)); else refs.bar.reset()
+        if (refs.bar.flushToGPU()) refs.renderNeeded = true
+        // The stock turns under the tool, as on the machine.
+        const a = (live && interpolatePos(sim.segments, sim.elapsedTimeS)?.a) || 0
+        if (a !== refs.barA) { poseAll(refs, a); refs.renderNeeded = true }
+        // The finished part is what a program is loaded for; without one, the models inside the bar.
+        const models = !live && refs.barModels.children.length > 0
+        if (refs.barModels.visible !== models) { refs.barModels.visible = models; refs.renderNeeded = true }
+        const ghost = models && shVis
+        if (refs.barGhost !== ghost) { refs.barGhost = ghost; refs.bar.setGhost(ghost, materialColors(useWorkpieceStore.getState().material).opacity ?? 1); refs.renderNeeded = true }
+      }
 
       // Returns true while the camera is still moving (damping easing out).
       // That's the one continuous animation with no event to wake us — the
@@ -435,7 +462,7 @@ export default function ThreeView() {
       // …including a carve that ran out of its frame budget: a jump (a program opening on
       // its finished state, a rewind, a scrubber drag) is carved over several frames, and
       // a chunk that lowered nothing has no dirty texture to keep the loop awake for it.
-      if (sim.playing || controlsMoving || refs.renderNeeded || refs.heightfield?.catchingUp) {
+      if (sim.playing || controlsMoving || refs.renderNeeded || refs.heightfield?.catchingUp || refs.bar?.catchingUp) {
         refs.rafId = requestAnimationFrame(animate)
       } else {
         refs.running = false
@@ -456,7 +483,7 @@ export default function ThreeView() {
       if (s.doubleSided !== p.doubleSided) refreshUnder()
       const sized = s.widthMM !== p.widthMM || s.heightMM !== p.heightMM || s.thicknessMM !== p.thicknessMM
       // The rigidity is what the chip-load colours are judged against, so it re-carves too.
-      if (!sized && s.origin === p.origin && s.zOrigin === p.zOrigin && s.material === p.material && s.machineRigidity === p.machineRigidity) return
+      if (!sized && s.rotary === p.rotary && s.origin === p.origin && s.zOrigin === p.zOrigin && s.material === p.material && s.machineRigidity === p.machineRigidity) return
       rebuildWorkpiece(refs)
       // Toolpaths and shape outlines are drawn on the stock top, so a new thickness moves
       // them too — they used to stay floating at the old height.
@@ -585,6 +612,7 @@ export default function ThreeView() {
       unsubWP(); unsubMat(); if (lookTimer) clearTimeout(lookTimer); unsubTP(); unsubSim(); unsubPaths(); unsubSheet(); unsubTheme()
       if (underTimer) clearTimeout(underTimer)
       if (refs.heightfield) refs.heightfield.dispose()
+      if (refs.bar) { refs.workpieceGroup.remove(refs.bar.group); refs.bar.dispose(); refs.bar = null }
       if (refs.toolMesh) disposeObject3D(refs.toolMesh)
       // The decoded model is shared (decodeStlMesh) and plain arrays; only the baked geometry is ours.
       for (const entry of refs.stlGeoCache.values()) entry.bakedGeo?.dispose()
@@ -598,6 +626,7 @@ export default function ThreeView() {
       // The scene's own pieces. The view is UNMOUNTED on every 2D/3D switch, so anything
       // left here is left once per switch.
       clearGroup(refs.workpieceGroup)
+      clearGroup(refs.barModels)
       clearGroup(refs.shapesGroup)
       clearGroup(refs.toolpathGroup)
       disposeObject3D(refs.axesHelper)
@@ -621,7 +650,7 @@ export default function ThreeView() {
     <div ref={containerRef} className="w-full h-full relative overflow-hidden">
       {/* Always shown: the player is how a carve is played and scrubbed. */}
       <SimulationPlayer />
-      <span ref={fpsRef} className="absolute top-2 left-2 text-xs text-tertiary pointer-events-none select-none" />
+      <span ref={fpsRef} hidden={!simControls} className="absolute top-2 left-2 text-xs text-tertiary pointer-events-none select-none" />
 
     </div>
   )
@@ -690,11 +719,13 @@ function rebuildWorkpiece(refs: SceneRefs) {
 
   const wp  = useWorkpieceStore.getState()
   const { widthMM: W, heightMM: H, thicknessMM: T, origin } = wp
-  const org = originWorldXY(origin, W, H)
+  const org = workOriginXY(origin, W, H, wp.rotary)
 
   // Pin the origin gizmo at the chosen Z datum: top surface (Y=T) for top-of-stock,
   // stock bottom (Y=0) for bottom-of-stock.
-  refs.axesHelper.position.set(org.x, T - zDatumOffsetMM(wp.zOrigin, T), -org.y)
+  // A bar's is its centreline, or its surface (cam/rotary).
+  const z0 = wp.rotary ? (wp.rotary.zZero === 'centre' ? T / 2 : T) : T - zDatumOffsetMM(wp.zOrigin, T)
+  refs.axesHelper.position.set(org.x, z0, -org.y)
 
   refs.scene.remove(refs.gridHelper)
   refs.gridHelper.geometry.dispose()
@@ -713,7 +744,22 @@ function rebuildSim(refs: SceneRefs) {
   rebuildHeightfield(refs)
 }
 
+/** Stand the bar, the toolpaths and the models on it where they are, turned to A (degrees). */
+function poseAll(refs: SceneRefs, aDeg: number) {
+  const { rotary, machineXDir } = useWorkpieceStore.getState()
+  const across = !!rotary && rotaryRunsAcross(rotary.axis, machineXDir)
+  refs.barA = aDeg
+  if (refs.bar) poseBar(refs.bar.group, rotary, across, aDeg)
+  poseBar(refs.toolpathGroup, rotary, across, aDeg)
+  poseBar(refs.barModels, rotary, across, aDeg)
+}
+
 function disposeHeightfield(refs: SceneRefs) {
+  if (refs.bar) {
+    refs.workpieceGroup.remove(refs.bar.group)
+    refs.bar.dispose()
+    refs.bar = null
+  }
   if (refs.heightfield) {
     refs.scene.remove(refs.heightfield.group)
     refs.heightfield.dispose()
@@ -727,7 +773,7 @@ function disposeHeightfield(refs: SceneRefs) {
  */
 function programOrigin(): { x: number; y: number } {
   const wp = useWorkpieceStore.getState()
-  const org = originWorldXY(wp.origin, wp.widthMM, wp.heightMM)
+  const org = workOriginXY(wp.origin, wp.widthMM, wp.heightMM, wp.rotary)
   const sim = useSimStore.getState()
   return sim.autoReload ? { x: org.x + sim.tileAt.x, y: org.y + sim.tileAt.y } : org
 }
@@ -736,6 +782,21 @@ function rebuildHeightfield(refs: SceneRefs) {
   disposeHeightfield(refs)
 
   const wp  = useWorkpieceStore.getState()
+  // A bar is no height map: it has a carve of its own (three/rotaryStock).
+  if (wp.rotary) {
+    const sim = useSimStore.getState(), look = materialLook(wp.material), colors = materialColors(wp.material)
+    refs.simSegments = sim.segments
+    refs.underKey = []
+    refs.barGhost = null
+    refs.bar = new RotaryStockView(wp.rotary, rotaryFrame(wp.rotary, wp.machineXDir), sim.segments, sim.toolStates, {
+      map: getWoodTexture(look, materialInfo(wp.material).color ? colors.three : undefined),
+      tileMM: woodTileMM(look), opacity: colors.opacity ?? 1,
+      lineColor: token(wp.rotary.axis === 'x' ? 'axis/x' : 'axis/y', useUIStore.getState().darkMode ? 'dark' : 'light'),
+    })
+    refs.workpieceGroup.add(refs.bar.group)
+  }
+  poseAll(refs, 0)
+  if (wp.rotary) return
   const { widthMM: W, heightMM: H, thicknessMM: T, material, zOrigin, machineRigidity } = wp
   // A tile's program goes back to where its window is on the board (cam/tiling).
   const org = programOrigin()
@@ -869,10 +930,13 @@ function rebuildShapes(refs: SceneRefs) {
   // The outline groups have no geometry or material of their own, so this only detaches
   // them; their lines are disposed when the cache drops them below.
   clearGroup(refs.shapesGroup)
+  clearGroup(refs.barModels)
+  refs.shapesGroup.add(refs.barModels)
 
   const paths = usePathsStore.getState().paths
   const T = useWorkpieceStore.getState().thicknessMM
-  const surfaceY = T + 0.15
+  // A bar is drawn from the side, so its lines lie in the plane through its centreline.
+  const surfaceY = useWorkpieceStore.getState().rotary ? T / 2 : T + 0.15
   // ONE SHEET ON THE STOCK, like the program the simulator plays (cam/sheets): the active
   // sheet's shapes moved up onto it, every other sheet's left out. Drawn where they lie,
   // sheet 1's outlines stayed on the stock whichever sheet was being simulated.
@@ -922,6 +986,19 @@ function rebuildShapes(refs: SceneRefs) {
         } catch {
           continue
         }
+      }
+      // On a bar: as it is held there, in the bar's own frame (three/rotaryStock).
+      if (path.rotaryPlace && useWorkpieceStore.getState().rotary) {
+        const key = `bar|${JSON.stringify(path.rotaryPlace)}`
+        if (!cached.bakedGeo || cached.bakedKey !== key) {
+          cached.bakedGeo?.dispose()
+          cached.bakedGeo = buildBarModelGeo(cached.mesh, path.stlModelBounds, path.rotaryPlace)
+          cached.bakedKey = key
+        }
+        const mesh = new THREE.Mesh(cached.bakedGeo, new THREE.MeshLambertMaterial({ color: new THREE.Color(path.color), side: THREE.DoubleSide }))
+        mesh.userData.cachedGeo = true
+        refs.barModels.add(mesh)
+        continue
       }
       // Shown as it is CUT: sunk and trimmed by the 3D Profile on it (modelPreviewTrim).
       const trim = modelPreviewTrim(useToolpathStore.getState().operations as never, path.id, T)
@@ -978,6 +1055,17 @@ function previewTrimKey(): string {
     .filter((p) => p.stlSrc)
     .map((p) => { const t = modelPreviewTrim(ops, p.id, T); return `${p.id}:${t?.topMM}:${t?.depthMM}` })
     .join('|')
+}
+
+function buildBarModelGeo(mesh: StlMesh, bounds: StlModelBounds, place: RotaryPlace): THREE.BufferGeometry {
+  const v = barVertices(mesh.positions, bounds, place)
+  // (u, V, W) to three's bar frame: W is up, and the angle turns from it towards -V.
+  for (let i = 0; i < v.length; i += 3) { const V = v[i + 1]; v[i + 1] = v[i + 2]; v[i + 2] = -V }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(v, 3))
+  if (mesh.indices) geo.setIndex(new THREE.BufferAttribute(mesh.indices, 1))
+  geo.computeVertexNormals()
+  return geo
 }
 
 function buildStlGeo(
@@ -1061,6 +1149,14 @@ function buildToolpathLine(segs: MotionSegment[], T: number, color: string): THR
     }
   }
   if (pairs === 0) return null
+
+  const { rotary, machineXDir } = useWorkpieceStore.getState()
+  if (rotary && segs[0].a !== undefined) {
+    // Round the bar, in its own frame: the group they are in is stood there (poseAll).
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(rotaryToolpathPositions(segs, rotaryRunsAcross(rotary.axis, machineXDir), rotarySweptRadiusMM(rotary)), 3))
+    return new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: new THREE.Color(color) }))
+  }
 
   const pos = new Float32Array(pairs * 6)
   let o = 0
@@ -1150,7 +1246,10 @@ function fitCamera(refs: SceneRefs) {
   refs.camera.near = dist * 0.001
   refs.camera.far  = dist * 10
   refs.camera.updateProjectionMatrix()
-  refs.camera.position.set(cx, dist * 0.55, dist * 0.85)
+  // A bar lying away from the viewer is looked at from its side, or its chuck hides it.
+  const bar = wp.rotary
+  if (bar && !rotaryRunsAcross(bar.axis, wp.machineXDir)) refs.camera.position.set(cx + dist * 0.95, dist * 0.55, cz + dist * 0.45)
+  else refs.camera.position.set(cx, dist * 0.55, dist * 0.85)
   refs.camera.lookAt(cx, T / 2, cz)
   refs.controls.target.set(cx, T / 2, cz)
   refs.controls.update()

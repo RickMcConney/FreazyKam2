@@ -67,7 +67,8 @@ export default function SimulationPlayer() {
   const toolChanges = useMemo(() => toolStarts.slice(1).map((t, i) => (
     { ...t, n: i + 2, timeS: segments[t.segIdx]?.startTimeS ?? 0 })), [toolStarts, segments])
 
-  if (!gcode) return null
+  const controls = useUIStore((s) => s.simControls)
+  if (!gcode || !controls) return null
 
   const { inch, units, curSeg, pos, currentLineNum, spindleRpm, actualFeed, progFeed, fUnit } = now
   const progress = totalTimeS > 0 ? elapsedTimeS / totalTimeS : 0

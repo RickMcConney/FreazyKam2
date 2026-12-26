@@ -14,6 +14,7 @@ import { takeNotes, type GenNote } from '../cam/notes'
 import { generateVCarve } from '../cam/vcarve'
 import { generatePhotoVCarve } from '../cam/photoVcarve'
 import { generateProfile3d } from '../cam/profile3d'
+import { generateRotaryCarve } from '../cam/rotaryCarve'
 import { depthMapMesh } from '../cam/depthMapMesh'
 import type { PhotoImage, PhotoRect } from '../cam/photoVcarve'
 import type { Tool } from '../store/toolStore'
@@ -49,6 +50,8 @@ export const handlers = {
     withNotes(async () => ({ segments: await generateVCarve(...args) })),
   generatePhotoVCarve,
   generateProfile3d,
+  generateRotaryCarve: (...args: Parameters<typeof generateRotaryCarve>) =>
+    withNotes(() => ({ segments: generateRotaryCarve(...args) })),
   // A depth-map picture carved as a 3D Profile: built into a mesh HERE, in the worker,
   // so the main thread only decodes the pixels and clones a byte per pixel across.
   generateProfile3dImage: (image: PhotoImage, rect: PhotoRect, reliefMM: number, invert: boolean,

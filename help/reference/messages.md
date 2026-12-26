@@ -29,6 +29,11 @@
 | *Exceeds tool Max Z* | Deeper than the bit can cut | Shallower, or longer bit |
 | *Peck drilling with an end mill — it must be centre-cutting to plunge* | End mill may not plunge | Use a centre-cutting bit, or Helical (Circle) |
 | *Peck drilling with a ball nose* / *with a taper* | Rounded or cone-shaped bottom | Use a drill for a flat-sided hole |
+| *Can't switch to rotary stock yet* (or a flat board) | Toolpaths, tabs or a setup made for the other kind of stock | Remove what it lists. Shapes can stay |
+| *… runs into an end of the bar that is held* | A model lies in the chuck or tailstock end | Move it along the bar, or use a longer bar |
+| *… and … overlap on the bar* | Two models too close | Move them apart, or hide one |
+| *Little room beside a piece* | The bit doesn't fit between a piece and the held end | Move it, use a longer bar or a smaller bit |
+| *The path crosses the centreline* | Revolve needs one side of the shape | Draw it on one side only |
 | Amber ring | Something changed | Open and **Regenerate Toolpath** |
 | Red ring | Generate failed | Open it and read the message |
 

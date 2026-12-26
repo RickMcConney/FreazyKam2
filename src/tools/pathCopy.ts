@@ -38,7 +38,7 @@ const FIELDS: Record<keyof ImportedPath, 'keep' | 'own' | 'drop'> = {
   id: 'drop', definition: 'drop', copyOf: 'drop', copyBatch: 'drop', weldBatch: 'drop',
   nest: 'drop', registration: 'drop', hidden: 'drop', nameIsCustom: 'drop',
   // A picture's or a model's bytes would be saved once per copy; the copy is its outline.
-  imageSrc: 'drop', stlSrc: 'drop', stlModelBounds: 'drop',
+  imageSrc: 'drop', stlSrc: 'drop', stlModelBounds: 'drop', rotaryPlace: 'drop',
   name: 'own', d: 'own', visible: 'own', shapeParams: 'own', placement: 'own', corners: 'own',
   groupId: 'own', clockId: 'own', userGroups: 'own', groupLabels: 'own', sourceGroups: 'own', sourceElement: 'own',
   color: 'keep', shapePart: 'keep', groupName: 'keep', clockPart: 'keep', clockSpec: 'keep',

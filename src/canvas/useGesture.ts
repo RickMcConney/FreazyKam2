@@ -1,3 +1,4 @@
+import { workOriginXY } from '../cam/rotary'
 import { useCallback, useRef, useState, type MutableRefObject } from 'react'
 import { otherSideBox } from '../cam/doubleSided'
 import { cellOffset } from '../cam/sheets'
@@ -8,7 +9,6 @@ import { usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import type { SnapGuides } from './layers/SnapGuideLayer'
-import { originWorldXY } from '../cam/machineFrame'
 import { collectSnapTargets, collectVertices, type Box, type SnapTargets } from './objectSnap'
 import { onCanvas } from './pathHit'
 import { getMultiBBox, type BBox } from './selectionUtils'
@@ -187,11 +187,11 @@ export function useGesture(viewportRef: MutableRefObject<Viewport>) {
   }, [setMode, setLiveTransform, setLiveBBox, setLiveRotationAngle, setDragBox])
 
   const snapCNC = useCallback((cnc: { x: number; y: number }): { x: number; y: number } => {
-    const { snapEnabled } = useUIStore.getState()
+    const { snapEnabled, gridLock } = useUIStore.getState()
     if (!snapEnabled) return cnc
-    const { units, origin, widthMM, heightMM } = useWorkpieceStore.getState()
-    const org = originWorldXY(origin, widthMM, heightMM)
-    return snapPoint(cnc, viewportRef.current, units, org)
+    const { units, origin, widthMM, heightMM, rotary } = useWorkpieceStore.getState()
+    const org = workOriginXY(origin, widthMM, heightMM, rotary)
+    return snapPoint(cnc, viewportRef.current, units, org, gridLock)
   }, [])
 
   return {

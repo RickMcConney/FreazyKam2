@@ -270,7 +270,7 @@ function ProjectLists() {
 }
 
 // What the preflight line says, in the panel and at the foot of the folded strip alike.
-function usePreflightLine() {
+export function usePreflightLine() {
   const pre = usePreflight()
   // The controller, not the profile's full name: "FluidNC (mm)" reads as "FluidNC · mm".
   // The units are the post's own (`unitMode`, the one thing that decides G20/G21), not the

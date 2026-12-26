@@ -31,6 +31,23 @@ export function minorStepMM(major: number, units: 'mm' | 'in'): number {
   return units === 'in' ? major / 4 : major / 5
 }
 
+/** A grid held at one size whatever the zoom: its lines and the squares between them, mm. */
+export interface GridLock { majorMM: number; minorMM: number }
+
+/** The grid on show, and what points snap to (its minor step): the locked one, or the one that
+ *  suits the zoom. EVERY reader of the grid asks this, or it would snap to lines not drawn. */
+export function gridSteps(scale: number, units: 'mm' | 'in', lock: GridLock | null): GridLock {
+  if (lock) return lock
+  const majorMM = majorStepMM(scale, units)
+  return { majorMM, minorMM: minorStepMM(majorMM, units) }
+}
+
+/** Every how many major lines one is labelled, so a locked grid zoomed far out keeps its labels apart. */
+export function labelEvery(majorPx: number, minPx = 40): number {
+  for (let decade = 1; decade < 1e6; decade *= 10) for (const k of [1, 2, 5]) if (majorPx * k * decade >= minPx) return k * decade
+  return Infinity
+}
+
 // ── Inch label formatting ─────────────────────────────────────────────────
 
 function gcd(a: number, b: number): number {

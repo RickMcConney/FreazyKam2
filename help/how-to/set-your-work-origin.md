@@ -13,6 +13,9 @@ Choose where zero sits on the stock. It must match where you zero the machine.
 
 4. Click **×**.
 
+On **rotary** stock, choose a spot along the bar instead, and whether Z0 is its centreline or its surface.
+See [Carve a model on a rotary axis](carve-on-a-rotary.md).
+
 **Check it:** when you export, the review repeats your origin. Read it before you cut.
 
 **Related:** [Where zero is, and why it matters](../explanation/zero-and-depth.md) ·

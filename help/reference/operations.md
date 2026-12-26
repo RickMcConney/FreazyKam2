@@ -6,10 +6,10 @@ A new operation's form opens on the left, in place of the tool list; one you ope
 **Program** or an object's tag opens on the right. Every form has the same layout: what to cut,
 then the depth, then a box for each tool, then an estimate of the time.
 
-A closed box sums the tool's settings up, with any you have changed in blue, and says what feed
-and speed it runs at. Click it, or its title line, to edit them; buttons at the top then show each
-changed setting's default and reset it. The feeds and speeds and the chip load are at the end of the
-box. Where a form has two tools, opening one box closes the other.
+A closed box sums the tool's settings up, with any you have changed in blue. Click it, or its title
+line, to edit them; buttons at the top then show each changed setting's default and reset it. The
+line at the foot of the box says what feed and speed the tool runs at. Click it to
+[change them for this toolpath](../how-to/tune-feeds-and-speeds.md#run-one-toolpath-faster-or-slower). Where a form has two tools, opening one box closes the other.
 
 ## Common fields
 
@@ -19,7 +19,7 @@ box. Where a form has two tools, opening one box closes the other.
 | **Start** | Where in Z the cut begins: **Auto (from earlier cuts)**, **Stock top**, **Floor of** *operation*, **Custom…** |
 | **Depth** | How far below the **start** to cut. Type a length, or a percentage such as `50%` (or click **%**) of the stock under the **start**: 100% goes just through, from the top or from a pocket's floor, and it follows when you change the thickness |
 | **Step Down** | Depth per pass. Auto-set from tool, material and rigidity when Auto Feeds is on |
-| **Feed**, **Plunge** and **Spindle** | Under **Feeds & speeds** in the tool's box, once the toolpath exists: run this toolpath slower or faster than its tool normally would. Type a value, or drag a slider in %. **Feed** changes the plunge too, until you type a plunge of its own; the arrow beside its slider puts it back. The machine's limits still hold. Applies at once, without Regenerate. With two tools, each has its own |
+| **Feed**, **Plunge** and **Spindle** | Once the toolpath exists, click the feed and speed at the foot of the tool's box: run this toolpath slower or faster than its tool normally would. Type a value, or drag a slider in %. **Feed** changes the plunge too, until you type a plunge of its own; the arrow beside its slider puts it back. The machine's limits still hold. Applies at once, without Regenerate. With two tools, each has its own |
 | **Direction** | **climb** or **conventional** |
 | **Stock Allowance** | Material left on the wall. Negative cuts past the line |
 | **Ramp In** | Enters on a slope (2× tool diameter, 50 % feed) instead of plunging |
@@ -41,6 +41,7 @@ changed since the toolpath was generated.
 | [Inlay](#inlay) | Cuts socket and plug | Closed path | Roughing: end mill · Finishing: V-bit, taper, end mill | — |
 | [Fluting](#fluting) | Carves along a line, depth from a profile you draw | Any path (usually open) | V-bit, taper, ball nose | — |
 | [3D Profile](#3d-profile) | Carves a 3D surface | An STL or image | Finishing: ball nose, bull nose, taper · Roughing: ball nose, bull nose, end mill | — |
+| [Rotary Carve](#rotary-carve) | Carves models all round on a bar | The models on a [rotary bar](../how-to/carve-on-a-rotary.md) | Finishing: ball nose, bull nose, taper, end mill · Roughing: ball nose, bull nose, end mill | — |
 | [Double-Sided](#double-sided) | Sets up a job cut on both faces | The stock as the only sheet | End mill (for the dowel holes) | — |
 | [Tiling](#tiling) | Splits a board longer than the machine into tiles | The stock as the only sheet | End mill (for the pin holes) | — |
 
@@ -228,6 +229,29 @@ over every selected path.
 | Stepover (XY) | % of diameter (of the **tip** on a taper) |
 | Strategy | **Raster** · **Waterline** (depth maps: Raster only) |
 | Angle | Raster only. −90° to +90° |
+
+## Rotary Carve
+
+Only with [rotary stock](../how-to/carve-on-a-rotary.md). Carves every visible model on the bar.
+
+| Field | Meaning |
+|---|---|
+| Passes | **Around**: a spiral, the bar turning steadily · **Along**: the length of the piece, with the grain |
+| Stem Diameter | The stem left at each end of every piece, to hold it |
+
+**Finishing** (ball nose, bull nose, taper, end mill)
+
+| Field | Meaning |
+|---|---|
+| Stepover | % of diameter (of the **tip** on a taper) |
+
+**Roughing** (ball nose, bull nose, end mill, or **None — already roughed**)
+
+| Field | Meaning |
+|---|---|
+| Stepover | % of diameter |
+| Step Down | Depth per layer |
+| Stock Allowance | Left for finishing, 0–2 mm. Default 0.4 mm |
 
 ---
 

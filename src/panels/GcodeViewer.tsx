@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Check, ListStart, Search, ChevronUp, ChevronDown } from 'lucide-react'
+import { Copy, Check, ListStart, PanelLeftClose, Search, ChevronUp, ChevronDown } from 'lucide-react'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { IconButton, cx } from '../ui'
 import { useSimStore } from '../store/simStore'
@@ -10,7 +10,9 @@ import { AXIS_COLORS } from '../colors'
 
 const ROW_H = 20  // px per line — matches text-body + leading-5 + py-px
 
-export default function GcodeViewer() {
+/** `onFold`: where the viewer is a side of its own (Simulate), the way to fold it, in the corner
+ *  where the folded strip has its way back. */
+export default function GcodeViewer({ onFold }: { onFold?: () => void }) {
   // The text and where its lines start: a line is sliced out only when it scrolls into view.
   const gcode = useSimStore((s) => s.gcode)
   const lineStarts = useSimStore((s) => s.lineStarts)
@@ -100,7 +102,8 @@ export default function GcodeViewer() {
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-panel">
-      <div className="flex items-center gap-2 h-12 pl-4 pr-2 border-b border-subtle flex-shrink-0">
+      <div className={cx('flex items-center gap-2 h-12 pr-2 border-b border-subtle flex-shrink-0', onFold ? 'pl-2.5' : 'pl-4')}>
+        {onFold && <IconButton label="Fold the G-code" size={28} onClick={onFold}><PanelLeftClose size={16} /></IconButton>}
         <span className="text-title font-semibold text-primary">G-code</span>
         <span className="flex-1 min-w-0 truncate text-label text-tertiary font-mono">
           {lineCount.toLocaleString()} lines{post ? ` · ${post}` : ''}

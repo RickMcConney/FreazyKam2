@@ -1,7 +1,7 @@
+import { workOriginXY } from './rotary'
 import { regenerateOperation } from './regenerate'
 import { useToolpathStore, withPending, type AnyOperation } from '../store/toolpathStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
-import { originWorldXY } from './machineFrame'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolStore } from '../store/toolStore'
 import { resolveStartZForOp } from './startHeight'
@@ -58,7 +58,7 @@ type Cursor = XY & { havePredecessor: boolean }
 
 function chainWalker() {
   const wp = useWorkpieceStore.getState()
-  const org = originWorldXY(wp.origin, wp.widthMM, wp.heightMM)
+  const org = workOriginXY(wp.origin, wp.widthMM, wp.heightMM, wp.rotary)
   const pathsById = new Map(usePathsStore.getState().paths.map((p) => [p.id, p]))
   const cursors = new Map<string, Cursor>()
   const cellOf = (op: AnyOperation): Cell => {
@@ -149,7 +149,7 @@ export async function optimizeStartPoints(): Promise<void> {
     // so they only move the cursor along — unless they are stale anyway, or are still at
     // another SAFE HEIGHT (restateSafeHeight could not move them): one left at the old height
     // rapids through the clamp the new one was raised to clear.
-    if (op.type === 'surface' || op.type === 'inlay' || (op.type === 'vcarve' && !!op.clearing) || (op.type === 'pocket' && !!op.finishHalf) || op.type === 'profile3d' || op.type === 'photovcarve' || op.type === 'fluting' || op.type === 'gcode') {
+    if (op.type === 'surface' || op.type === 'inlay' || (op.type === 'vcarve' && !!op.clearing) || (op.type === 'pocket' && !!op.finishHalf) || op.type === 'profile3d' || op.type === 'rotary3d' || op.type === 'photovcarve' || op.type === 'fluting' || op.type === 'gcode') {
       const now = useToolpathStore.getState().operations.find((o) => o.id === op.id)
       if (stale || (now && safeHeightDrifted(now, safeHeightMM))) await regenerateOperation(op.id)
       const updated = useToolpathStore.getState().operations.find((o) => o.id === op.id)

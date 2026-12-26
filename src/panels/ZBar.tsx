@@ -12,13 +12,18 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ChevronUp, ChevronDown } from 'lucide-react'
 import { useMachineStore } from '../machine/machineStore'
+import { probeToolZ, type ProbeView } from '../machine/probeTool'
 import { useWorkpieceStore, lenValue, zDatumOffsetMM } from '../store/workpieceStore'
 import { useUIStore } from '../store/uiStore'
 import { useMaterialColors } from '../store/materialStore'
 import type { StockBox } from './GoToMap'
+import RotaryEndView from './RotaryEndView'
 
 export default function ZBar({ stockBox }: { stockBox: StockBox | null }) {
   const probeView = useMachineStore((s) => s.probeView)
+  // A bar is shown from its end instead, where its turning can be seen.
+  const rotary = useWorkpieceStore((s) => s.rotary)
+  if (rotary) return <RotaryEndView r={rotary} stockBox={stockBox} />
   return probeView ? <ProbeZBar stockBox={stockBox} view={probeView} /> : <StockZBar stockBox={stockBox} />
 }
 
@@ -57,7 +62,7 @@ function usePlace(stockBox: StockBox | null) {
 // drawn while it searches. At the touch its height becomes exactly the plate's top, and
 // from then on it is drawn from there — the back-off and the slow second touch are seen
 // landing on the plate, then the lift clear of it.
-function ProbeZBar({ stockBox, view }: { stockBox: StockBox | null; view: { startZ: number; startWorkZ: number | null; searchMM: number; contactZ: number | null } }) {
+function ProbeZBar({ stockBox, view }: { stockBox: StockBox | null; view: ProbeView }) {
   const { ref, place } = usePlace(stockBox)
   const toolMZ = useMachineStore((s) => s.position.mpos[2])
   const toolWZ = useMachineStore((s) => s.position.wpos[2])
@@ -73,16 +78,7 @@ function ProbeZBar({ stockBox, view }: { stockBox: StockBox | null; view: { star
   const top = zDatumOffsetMM(zOrigin, thicknessMM), bottom = top - thicknessMM
   const plateTop = plateMM
   const onTable = zOrigin === 'bottom'
-  // The tool: once it has touched, the plate's top plus however far it has moved since —
-  // exact. Before that, its work Z, but only if Z is ✓ zeroed — and only while it is still
-  // above the plate. A zero is often a rough one, set near the plate on the way down to
-  // probe, not on the stock top; then the work Z is off by however far, and the tool was
-  // drawn sailing through the plate before the touch snapped it back. Below the plate
-  // without a touch, the zero was evidently not on the stock: the height is unknown again
-  // until the touch.
-  const estimate = view.contactZ === null && zeroedZ ? toolWZ : null
-  const zeroOff = estimate !== null && estimate < plateTop - 0.01
-  const toolZ = view.contactZ !== null ? plateTop + (toolMZ - view.contactZ) : zeroOff ? null : estimate
+  const { toolZ, zeroOff } = probeToolZ(view, plateTop, { mZ: toolMZ, wZ: toolWZ, zeroed: zeroedZ })
   // Where it started, in work Z, when that is known — recorded once by the store, so the
   // scale stays put as the tool comes down and when the probe sets the new Z0.
   const startWZ = view.startWorkZ

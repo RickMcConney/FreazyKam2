@@ -1,3 +1,4 @@
+import { workOriginXY } from '../cam/rotary'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Copy, Dices, Eye, EyeOff, SlidersHorizontal, FlipHorizontal2, FlipVertical2, Group, Link2, Lock, LockOpen, MousePointer2, PencilSparkles, RotateCw, Scaling, Split, SquareDot, Trash2, Ungroup, Unlink } from 'lucide-react'
 import { linkedOriginalOf, linkHighlights, unlinked } from '../tools/duplicateFollow'
@@ -10,7 +11,8 @@ import { useCanvasStore } from '../store/canvasStore'
 import { parseNumeric, NUMERIC_HINT, shouldCommitDraft } from '../components/parseNumeric'
 import { useWorkpieceStore, fromMM, type Units, lenValue } from '../store/workpieceStore'
 import { getMultiBBox, placedAngleDeg, type TransformStep } from '../canvas/selectionUtils'
-import { originWorldXY } from '../cam/machineFrame'
+import { MODEL_UPS, modelOnBar, type ModelUp } from '../cam/rotaryModel'
+import { setRotaryPlace } from '../store/rotarySeat'
 import { spirographLoops, SPIRO_RATIO_RANGE, scaleShapeParams, isScaleLocked, type ShapeParams } from '../shapes/shapeGenerators'
 import { loadFont, isFontLoaded, SINGLE_LINE_FONT_FAMILY } from '../shapes/textGenerator'
 import { carriedPinion, gearDims, gearHubOf, gearLabel, gearMesh, gearRimW, gearRotationSense, gearSpokeW, pinionDims, pinionLabel, TOOTH_LABEL_SIZE } from '../shapes/gearGenerator'
@@ -1053,6 +1055,36 @@ const DuplicateLink = memo(function DuplicateLink({ selected }: { selected: Impo
   )
 })
 
+const UP_LABEL: Record<ModelUp, string> = { 'z+': 'Z', 'z-': 'Z, flipped', 'x+': 'X', 'x-': 'X, flipped', 'y+': 'Y', 'y-': 'Y, flipped' }
+
+/** A model on rotary stock: how it is held on the bar (store/rotarySeat). It has one size, stays on
+ *  the centreline, and turns about it, so the ordinary Transform fields do not apply. */
+function BarModelSection({ path, units }: { path: ImportedPath; units: Units }) {
+  const place = path.rotaryPlace!
+  const size = modelOnBar(path.stlModelBounds!, place.up)
+  const set = (changes: Parameters<typeof setRotaryPlace>[1]) => setRotaryPlace(path.id, changes)
+  return (
+    <>
+      <SectionLabel>On the bar</SectionLabel>
+      <div className="grid grid-cols-2 gap-1.5 space-y-0">
+        <label className="col-span-2 flex items-center gap-2">
+          <span className="text-label text-tertiary shrink-0">Model axis along the bar</span>
+          <select value={place.up} onChange={(e) => set({ up: e.target.value as ModelUp })}
+            title="Which way of the model runs from the chuck to the tail. Flipped: its top is at the chuck."
+            className="flex-1 min-w-0 h-7 bg-app border border-default rounded-md px-2 text-label text-primary focus:outline-none focus:border-strong">
+            {MODEL_UPS.map((u) => <option key={u} value={u}>{UP_LABEL[u]}</option>)}
+          </select>
+        </label>
+        <EditField label="Length" valueMM={size.lengthMM * place.scale} units={units} onChange={(v) => set({ scale: v / size.lengthMM })} />
+        <EditField label="Width" valueMM={size.widthMM * place.scale} units={units} onChange={(v) => set({ scale: v / size.widthMM })} />
+        <EditField label="From chuck" valueMM={place.atMM - size.lengthMM * place.scale / 2} units={units} min={-1e6}
+          onChange={(v) => set({ atMM: v + size.lengthMM * place.scale / 2 })} />
+        <CommitField label="Turn" unit="°" value={place.turnDeg} step={15} title="Turn the model about the bar" onCommit={(v) => set({ turnDeg: v })} />
+      </div>
+    </>
+  )
+}
+
 export default function PropertiesPanel() {
   const constraining = useUIStore((s) => s.activeTool === 'constrain')
   const liveRotationAngle = useCanvasStore((s) => s.liveRotationAngle)
@@ -1071,7 +1103,8 @@ export default function PropertiesPanel() {
   const origin = useWorkpieceStore((s) => s.origin)
   const widthMM = useWorkpieceStore((s) => s.widthMM)
   const heightMM = useWorkpieceStore((s) => s.heightMM)
-  const orgWorld = originWorldXY(origin, widthMM, heightMM)
+  const rotary = useWorkpieceStore((s) => s.rotary)
+  const orgWorld = workOriginXY(origin, widthMM, heightMM, rotary)
   const selectedPaths = useSelectedPaths()
 
   // EVERY HOOK ABOVE THE EARLY RETURNS. Two of these useMemos used to sit after
@@ -1246,6 +1279,7 @@ export default function PropertiesPanel() {
   // Over the whole selection: on when they ALL are, and toggling sets them
   // all, which matches how the resize itself treats a group.
   const fromCentre = selectedPaths.length > 0 && selectedPaths.every((p) => p.fromCenter)
+  const barModel = selectedPaths.length === 1 && selectedPaths[0].rotaryPlace && selectedPaths[0].stlModelBounds ? selectedPaths[0] : null
   // Beside the ratio lock, by the W and H whose resize both of them shape.
   const resizeToggles = (
     <div className="flex items-center gap-0.5">
@@ -1282,6 +1316,7 @@ export default function PropertiesPanel() {
     ].join(' ')}>
       {/* The name is in the Properties section's header (design/LeftPanel). */}
       <DuplicateLink selected={selectedPaths} />
+      {barModel && <BarModelSection path={barModel} units={units} />}
 
       {/* ONE PANEL, TWO SECTIONS: what the thing IS, then where it SITS.
           There used to be four presentations of this — the shape's own fields,
@@ -1338,8 +1373,8 @@ export default function PropertiesPanel() {
         })()
         return (
           <>
-            {(params || !statesSize) && <SectionLabel action={!statesSize ? resizeToggles : undefined}>Transform</SectionLabel>}
-            <div className="grid grid-cols-2 gap-1.5 space-y-0">
+            {!barModel && (params || !statesSize) && <SectionLabel action={!statesSize ? resizeToggles : undefined}>Transform</SectionLabel>}
+            {!barModel && <div className="grid grid-cols-2 gap-1.5 space-y-0">
               {live ? (<>
                 <ReadField label="CX" value={lenValue(posX - orgWorld.x, units)} units={units} />
                 <ReadField label="CY" value={lenValue(posY - orgWorld.y, units)} units={units} />
@@ -1377,7 +1412,7 @@ export default function PropertiesPanel() {
                   <span className="text-label text-tertiary">Scale each ({objects.length}) about its own centre</span>
                 </label>
               )}
-            </div>
+            </div>}
           </>
         )
       })()}
@@ -1408,8 +1443,8 @@ export default function PropertiesPanel() {
         // lucide names its flips by their axis line: FlipVertical2 is the left/right one.
         return (
           <div className="mt-2.5 flex items-center gap-0.5 -mx-1">
-            {btn('Mirror X', 'Mirror horizontally (flip left/right)', <FlipVertical2 size={ICON.md} />, () => applyMirror('x'))}
-            {btn('Mirror Y', 'Mirror vertically (flip up/down)', <FlipHorizontal2 size={ICON.md} />, () => applyMirror('y'))}
+            {!barModel && btn('Mirror X', 'Mirror horizontally (flip left/right)', <FlipVertical2 size={ICON.md} />, () => applyMirror('x'))}
+            {!barModel && btn('Mirror Y', 'Mirror vertically (flip up/down)', <FlipHorizontal2 size={ICON.md} />, () => applyMirror('y'))}
             {canGroup && btn('Group', 'Group the selected paths so they select and move as one', <Group size={ICON.md} />, () => st().groupSelected())}
             {canUngroup && btn('Ungroup', 'Break the group up into its separate paths', <Ungroup size={ICON.md} />, () => st().ungroupSelected())}
             {one && parts.length > 1 && btn('Split paths', `Split into its ${parts.length} separate outlines`, <Split size={ICON.md} />, () => st().splitPath(one.id, parts))}
@@ -1430,6 +1465,20 @@ export default function PropertiesPanel() {
           From Rick's icon-panel; the Objects chip was the only way back to them. */}
       {selectedPaths.length === 1 && (() => {
         const p = selectedPaths[0]
+        // A revolve's settings ARE its line: it is edited by editing that.
+        if (p.definition?.kind === 'revolve') {
+          const lineId = p.definition.sourceId
+          const line = usePathsStore.getState().paths.find((q) => q.id === lineId)
+          return (
+            <div className="mt-2 flex items-center gap-2">
+              <span className="flex-1 text-label text-secondary">{line ? 'Follows the line it was revolved from' : 'The line it was revolved from is gone'}</span>
+              {line && <button type="button" title="Select the line, to change the model's shape"
+                onClick={() => usePathsStore.getState().setSelectedIds([lineId])} className={lineBtnCls}>
+                <SlidersHorizontal size={12} /> Edit line
+              </button>}
+            </div>
+          )
+        }
         const label = p.definition ? DEF_LABEL[p.definition.kind] : undefined
         if (!label) return null
         return (

@@ -3,16 +3,45 @@
 // writer reads them. One copy, for the readout's sliders (design/OpReadouts) and for Claude.
 import { batchOf, isSecondHalf, useToolpathStore, type AnyOperation } from '../store/toolpathStore'
 import type { FeedOverride } from '../cam/feeds'
+import { roughsAndFinishes } from '../cam/programOps'
 
 /** The override one bit runs at: a 3D Profile's roughing bit has one of its own. */
-export const overrideIn = (op: AnyOperation, roughing?: boolean): FeedOverride => (roughing && op.type === 'profile3d' ? op.roughingFeeds ?? {} : op)
+export const overrideIn = (op: AnyOperation, roughing?: boolean): FeedOverride => (roughing && roughsAndFinishes(op) ? op.roughingFeeds ?? {} : op)
 
 /** The operations an override set on `op` is written to: those its Generate made that cut the
  *  same half with the same tool. By half too: both halves of a pocket or an inlay may be cut
  *  with one bit, and slowing the finish must not slow the clearing. */
 export function overrideReaches(op: AnyOperation, operations: AnyOperation[]): AnyOperation[] {
-  const half = (o: AnyOperation) => (o.type === 'inlay' ? o.phase : isSecondHalf(o))
-  return batchOf(op, operations).filter((o) => o.toolId === op.toolId && half(o) === half(op))
+  return batchOf(op, operations).filter((o) => o.toolId === op.toolId && halfOf(o) === halfOf(op))
+}
+const halfOf = (o: AnyOperation) => (o.type === 'inlay' ? o.phase : isSecondHalf(o))
+
+/** One bit's share of what a Generate made, with an override of its own. */
+export interface FeedCut { op: AnyOperation; toolId: string; roughing: boolean; label: string }
+
+/** Every override there is to set on what `op`'s Generate made: one per bit and half, as
+ *  `overrideReaches` divides them, named as the form's boxes are. One bit roughing and finishing
+ *  is one cut, since it runs at one feed. */
+export function feedCuts(op: AnyOperation, operations: AnyOperation[]): FeedCut[] {
+  const cuts: FeedCut[] = []
+  for (const o of batchOf(op, operations)) {
+    if (cuts.some((c) => c.op.toolId === o.toolId && halfOf(c.op) === halfOf(o))) continue
+    if (roughsAndFinishes(o) && o.roughingToolId && o.roughingToolId !== o.toolId) {
+      cuts.push({ op: o, toolId: o.roughingToolId, roughing: true, label: 'Roughing' })
+    }
+    cuts.push({ op: o, toolId: o.toolId, roughing: false, label: cutLabel(o) })
+  }
+  return cuts
+}
+function cutLabel(o: AnyOperation): string {
+  switch (o.type) {
+    case 'pocket': return o.finishHalf ? 'Finishing' : 'Clearing'
+    case 'vcarve': return o.clearPass ? 'Clearing' : 'Carving'
+    case 'inlay': return o.phase === 'endmill' ? 'Clearing' : 'Finishing'
+    case 'profile3d': return 'Carving'
+    case 'rotary3d': return 'Finishing'
+    default: return 'Tool'
+  }
 }
 
 /** Set the percentages `given` (undefined: back to none) on everything the override of `opId` reaches.

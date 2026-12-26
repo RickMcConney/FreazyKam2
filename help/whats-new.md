@@ -2,6 +2,21 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 26, 2026
+
+- **Rotary stock:** in the project settings, switch the stock from a flat board to a round or square bar turned by an A axis. The canvas, the 3D view and the simulator show the bar. If something has to be removed before you can switch, it says what.
+- **Rotary Carve** carves STL models all round on the bar, round it or along the grain, with a roughing and a finishing bit. Several models can lie on one bar, each held by its stems.
+- **Revolve** turns a line drawn beside the centreline into a 3D model. Edit the line, and the model follows.
+- The post-processor's move templates take `{a}`, a rotary's angle, for a controller that calls the axis B or C.
+- The Machine step has an **A** card and jog buttons for the rotary, with **Zero A**. **Probe Z** on top of the bar finds its centreline. Beside the map, the bar is shown from its end in the chuck, turning as the machine turns it.
+- Machine step: the second set of Zero buttons, under the jog pad, is gone. Zero each axis on its card at the top.
+- **Machine profile → Machine Motion** has the A axis's max rate and acceleration, for right run times.
+- The grid can be locked at one size: zoom to the size you want and click it in the bar over the canvas. Click again to unlock.
+- **Fit to parts**, in the project settings under Stock, makes the stock just big enough for your parts, with the margin you choose. On rotary stock it sizes the bar to the models.
+- Toolpath forms are shorter again: a toolpath's feed, plunge and spindle override is in a **Feeds & speeds** window. Click the feed and speed at the foot of a tool's box to open it. The line is there as soon as you generate.
+- Simulate: **H**, or **Controls** in the bar over the view, hides the player and readouts for a clean screenshot. Both side panels fold to a strip.
+- Hovering a 3D Profile in the Program shows its roughing passes at the roughing bit's width.
+
 ## December 24, 2026
 
 - An SVG that doesn't say how big it is now asks, and shows the size each answer gives. It used to be read at 96 to the inch without a word.

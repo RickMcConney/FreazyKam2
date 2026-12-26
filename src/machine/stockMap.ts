@@ -5,11 +5,11 @@
 // so the stock spans from −origin to size − origin on each axis.
 
 import type { OriginPosition } from '../store/workpieceStore'
-import { originWorldXY } from '../cam/machineFrame'
+import { workOriginXY, type RotaryStock } from '../cam/rotary'
 
 export interface Rect { minX: number; minY: number; maxX: number; maxY: number }
 
-export function stockRectInWork(origin: OriginPosition, widthMM: number, heightMM: number): Rect {
-  const o = originWorldXY(origin, widthMM, heightMM)
+export function stockRectInWork(origin: OriginPosition, widthMM: number, heightMM: number, rotary: RotaryStock | null = null): Rect {
+  const o = workOriginXY(origin, widthMM, heightMM, rotary)
   return { minX: 0 - o.x, minY: 0 - o.y, maxX: widthMM - o.x, maxY: heightMM - o.y }
 }

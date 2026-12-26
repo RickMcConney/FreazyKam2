@@ -173,6 +173,9 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
     ? (operations.find((o) => o.id === session.liveOpId('peck')) as DrillOperation | undefined)
     : undefined
 
+  // Whose feeds the tool's box shows, once this form has made one.
+  const drillFeedOp = editOp ?? sessionPeckOp ?? session.madeOf('drill', selectedHoles.map(({ path }) => path.id))
+
   // What Generate would write — also asked on every render, for whether it would change anything.
   function generateArgs(): FormGenerateArgs | null {
     if (!selectedTool) return null
@@ -349,7 +352,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
       <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))}
         maxDepthMM={selectedTool?.maxDepthMM} startZMM={startZ.zMM} />
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
-      <ToolSection id="drill-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="drill-tool-pick"
+      <ToolSection id="drill-tool" feedsOf={drillFeedOp && selectedTool && { op: drillFeedOp, tool: selectedTool }} title="Tool" pickerId="drill-tool-pick"
         picker={<ToolPicker id="drill-tool-pick" tools={drillTools} value={form.toolId} onChange={setTool} />}
         values={!selectedTool ? [] : [
           stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),

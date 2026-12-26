@@ -1,7 +1,7 @@
 // ─── Surface form ─────────────────────────────────────────────────────────────
 import { useOpForm, OpFormFooter } from './opForm'
 import type { SingleGenerate } from '../../ops/batchGenerate'
-import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, useSessionOps, toolsOfType, pickToolId, useSingleGenerate, StepoverField, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, noteCls } from './shared'
+import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, useSessionOps, useFeedOp, toolsOfType, pickToolId, useSingleGenerate, StepoverField, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, noteCls } from './shared'
 import { ToolPicker } from './ToolPicker'
 import { useToolStore, type PassDirection } from '../../store/toolStore'
 import { type SurfaceOperation } from '../../store/toolpathStore'
@@ -43,6 +43,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
     return { ...base, toolId: pickToolId(base.toolId, endMills) }
   })
   const session = useSessionOps()
+  const feedOp = useFeedOp(editOp, session, 'surface')
   const { generating, errorMsg, generate, reasonFor } = useSingleGenerate<SurfaceFormState>('surface', 'surface', session)
   const updating = !editOp && !!session.liveOpId('surface')
 
@@ -74,7 +75,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
         Covers stock: {fmtLen(widthMM, units)} × {fmtLen(heightMM, units)}
       </div>
       <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))} maxDepthMM={selectedTool?.maxDepthMM} />
-      <ToolSection id="surface-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="surface-tool-pick"
+      <ToolSection id="surface-tool" feedsOf={feedOp && selectedTool && { op: feedOp, tool: selectedTool }} title="Tool" pickerId="surface-tool-pick"
         picker={<ToolPicker id="surface-tool-pick" tools={endMills} value={form.toolId} onChange={setTool} />}
         values={!selectedTool ? [] : [
           { label: 'Stepover', value: `${form.stepoverPercent}%`, changed: toDefault('stepoverPercent', (v) => `${v}%`) },

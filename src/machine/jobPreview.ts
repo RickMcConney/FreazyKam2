@@ -31,6 +31,8 @@ export interface JobPreview {
   // The spindle speed each tool cuts at, in the order they run: what a router's dial is set
   // to before Start, and again at each tool change. Empty when the program names no speed.
   speeds: JobSpeed[]
+  /** It turns the rotary axis. */
+  turnsA: boolean
   warnings: string[]
 }
 
@@ -90,6 +92,7 @@ export function jobPreview(text: string, minStepMM = 0.2): JobPreview {
     deepestZ: Number.isFinite(deepestZ) ? deepestZ : null,
     safeZ,
     speeds,
+    turnsA: parsed.segments.some((s) => s.a !== s.prevA),
     warnings: [...longLineWarning(text), ...parsed.warnings],
   }
 }

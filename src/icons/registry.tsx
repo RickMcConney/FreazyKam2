@@ -9,10 +9,10 @@
 import type { ComponentType, CSSProperties } from 'react'
 import {
   Anchor, Box, Circle, CircleDot, Columns3, CopyPlus, DraftingCompass, Drill, Fence, FileCode, FlipHorizontal2, Image as ImageIcon,
-  Layers, LayoutGrid, Link2, PenTool, RefreshCw, Ruler,
+  Layers, LayoutGrid, Link2, PenTool, RefreshCw, Rotate3d, Ruler,
   SquaresUnite, Star, Target, Type, SquareSquare, Blocks, VectorSquare, PencilSparkles,
 } from 'lucide-react'
-import { TabsIcon, AlongPathIcon, FlutingIcon, WeldIcon } from '../panels/pathToolIcons'
+import { TabsIcon, AlongPathIcon, FlutingIcon, WeldIcon, RotaryCarveIcon } from '../panels/pathToolIcons'
 
 export type IconComponent = ComponentType<{ size?: number; className?: string; style?: CSSProperties; strokeWidth?: number }>
 
@@ -26,7 +26,7 @@ export const InlayIcon = ({ size = 24, className, style }: { size?: number; clas
 /** The CAM operations and the two job types, by operation type. */
 export const OP_ICONS: Record<string, IconComponent> = {
   profile: Circle, trochoidal: RefreshCw, pocket: Target, drill: CircleDot,
-  surface: Layers, vcarve: Star, photovcarve: ImageIcon, inlay: InlayIcon, profile3d: Box,
+  surface: Layers, vcarve: Star, photovcarve: ImageIcon, inlay: InlayIcon, profile3d: Box, rotary3d: RotaryCarveIcon,
   fluting: FlutingIcon, gcode: FileCode, tabs: TabsIcon,
   doublesided: FlipHorizontal2, tiling: Columns3,
 }
@@ -34,7 +34,7 @@ export const OP_ICONS: Record<string, IconComponent> = {
 /** The path tools, by the form that runs them (MachinePanel's OpType). */
 export const PATH_TOOL_ICONS: Record<string, IconComponent> = {
   boolean: SquaresUnite, offset: SquareSquare, pattern: LayoutGrid, nest: Blocks,
-  trace: PencilSparkles, nodeedit: VectorSquare, tabs: TabsIcon, along: AlongPathIcon, weld: WeldIcon,
+  trace: PencilSparkles, nodeedit: VectorSquare, tabs: TabsIcon, along: AlongPathIcon, weld: WeldIcon, revolve: Rotate3d,
   duplicate: CopyPlus,
 }
 
@@ -56,7 +56,7 @@ type Glyph = 'ring' | 'ring-dashed' | 'block' | 'dot' | 'triangle' | 'triangle-o
 const OP_GLYPH: Record<string, Glyph> = {
   profile: 'ring', trochoidal: 'ring-dashed', pocket: 'block', drill: 'dot',
   vcarve: 'triangle', photovcarve: 'triangle-outline', surface: 'square', inlay: 'star',
-  profile3d: 'hexagon', fluting: 'diamond', gcode: 'diamond-outline', tabs: 'bar',
+  profile3d: 'hexagon', rotary3d: 'hexagon', fluting: 'diamond', gcode: 'diamond-outline', tabs: 'bar',
   doublesided: 'half', tiling: 'columns',
 }
 

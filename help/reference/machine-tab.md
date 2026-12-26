@@ -8,7 +8,7 @@
 |---|---|
 | Left | Connection, Machine profile, Job, SD card with the Current design, macros |
 | Middle | A card per axis with its **Zero**, the **Bed** (map, Z bar, probe light), overrides |
-| Right | Jog pad, Home all, Probe Z, **Homing, zero, probe and motors**, **STOP** and **Resume**, console |
+| Right | Jog pad, Home all, Probe Z, **Homing, probe and motors**, **STOP** and **Resume**, console |
 
 ## Machine states
 
@@ -50,15 +50,38 @@ One step per press: holding a key down does not repeat it. The keys do nothing i
 ## Home & Zero
 
 **Zero X**, **Zero Y** and **Zero Z** are on the axis cards, **Home all** and **Probe Z** under the
-jog pad. **Homing, zero, probe and motors** under them opens the rest:
+jog pad. **Homing, probe and motors** under them opens the rest:
 
 | Row | Buttons | Does |
 |---|---|---|
 | Home | All · X · Y · Z | `$H`, `$HX`… |
-| Zero | All · X · Y · Z | Set work zero here |
 | Probe | Probe Z · Settings | Touch-plate Z zero |
 | Motors | Enable · Disable | Power steppers on/off |
 | Go | Safe Z, then X0 Y0 | Needs all three zeroed |
+
+## Rotary axis
+
+With rotary stock, or a controller that reports an A axis, there is an **A** card beside X, Y and Z, and an A column beside
+Z in the jog pad. They work once the machine is connected and has an A axis in its config file.
+
+| Control | Does |
+|---|---|
+| A+ · A− | Turn the bar by one step |
+| − · + between them | The step: 0.1°, 1°, 10° or 90° |
+| Zero A | Make the angle it stands at A0 |
+| Drop *n* turns | On the card after a job stopped part way: forget the turns A has wound up, without moving. The angle and its zero stay |
+
+| Stock | Zero A |
+|---|---|
+| Fresh round bar | At any angle. It does not hold **Start job** back |
+| Square bar | With a flat face level on top. **Start job** waits for it |
+| A bar already part cut | Don't. It must keep the zero it was cut from |
+
+A rotary program adds a turn to A for every pass and puts it right at the end. If it was stopped before that, the next
+job would first unwind them all, so click **Drop** on the A card.
+
+**Probe Z** takes the plate on top of the bar, a flat face up on a square one. If Z0 is the rotary's centreline, it sets Z0 half the
+bar's size below the top, so give the bar's measured size in the project settings first.
 
 ## Probe settings
 
@@ -97,6 +120,19 @@ The turning arrow in the **Bed** header, with the angle beside it.
 | Max (blue dashed) | Deepest cut |
 | Tool (blue) | Current Z (once zeroed) |
 
+With rotary stock, the bar is shown from its **tail end** instead, in its chuck, with the tool above it:
+
+![The bar in its chuck, seen from the tail end, beside the map](../../docs/images/15-rotary-end-view.png)
+
+| Mark | Meaning |
+|---|---|
+| The bar and jaws | Turn as A turns. A+ is clockwise, or anticlockwise if the machine's axis runs from the tail to the chuck |
+| Purple line | The side that is on top at A0. Dashed until A is zeroed |
+| Dashed circle | Deepest cut of the loaded job |
+| Safe (green dashed) | Safe height |
+
+If your bar turns the other way from the picture, reverse the A axis in the controller's config. It would carve a mirror image.
+
 ## SD card
 
 | Control | Does |
@@ -114,7 +150,7 @@ Lines over 80 characters warn. FluidNC stops at over 127.
 
 | Button | Does |
 |---|---|
-| Start job | Start (needs X, Y, Z zeroed and a job loaded) |
+| Start job | Start (needs X, Y, Z zeroed and a job loaded; A as well for a job on a square bar) |
 | Pause | Feed hold |
 | Resume | Continue (also beside STOP, for any hold) |
 | Cancel | After pause. No alarm, lifts Z |

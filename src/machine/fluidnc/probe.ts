@@ -56,9 +56,12 @@ export function probeDownCommand(targetZ: number, feed: number): string {
  * formula is the same either way, so nothing here reads the Z origin — adding the stock's
  * thickness for a bottom origin was tried, and would have put Z0 a stock thickness under
  * the table.
+ *
+ * On a rotary bar the plate can only lie on TOP of it, while Z0 is usually its centreline:
+ * `surfaceZ` is where that top stands in work Z (cam/rotary `rotarySurfaceZMM`), 0 on a board.
  */
-export function zOffsetFromProbe(contactZ: number, plateMM: number): string {
-  return `G10 L2 P0 Z${fmt(contactZ - plateMM)}`
+export function zOffsetFromProbe(contactZ: number, plateMM: number, surfaceZ = 0): string {
+  return `G10 L2 P0 Z${fmt(contactZ - plateMM - surfaceZ)}`
 }
 
 /** What a probing alarm means, in the words the user acts on. */

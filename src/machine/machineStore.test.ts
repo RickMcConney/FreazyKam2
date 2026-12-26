@@ -829,6 +829,22 @@ describe('probing Z with a touch plate', () => {
     expect(sent()).toContain('G10 L2 P0 Z-20.005')
   })
 
+  it('on a rotary bar, puts Z0 on the centreline half the bar below its top, or on the top when that is Z0', async () => {
+    const { DEFAULT_ROTARY } = await import('../cam/rotary')
+    const flat = { widthMM: 300, heightMM: 200, thicknessMM: 18, origin: 'bottom-left', zOrigin: 'top' } as const
+    await connect()
+    const probed = async (over: object) => {
+      workpiece.getState().setRotary({ ...DEFAULT_ROTARY, sizeMM: 50, ...over, flat })
+      report('<Idle|MPos:0.000,0.000,0.000|FS:0,0>'); plateAt(-10); sent()
+      await store().probeZ()
+      return sent().find((c) => c.startsWith('G10'))
+    }
+    // The touch at -10.005, less the 10 mm plate, less 25 mm of bar: a square bar's FACE, not its corner.
+    expect(await probed({ zZero: 'centre' })).toBe('G10 L2 P0 Z-45.005')
+    expect(await probed({ zZero: 'centre', shape: 'square' })).toBe('G10 L2 P0 Z-45.005')
+    expect(await probed({ zZero: 'surface' })).toBe('G10 L2 P0 Z-20.005')
+  })
+
   it('gives the Z bar the start, the search and the slow touch, in machine Z, until the lift off the plate ends', async () => {
     await connect()
     plateAt(-10)
@@ -878,5 +894,67 @@ describe('probing Z with a touch plate', () => {
     plateAt(-10, { noPin: true })
     await store().probeZ()
     expect(store().probeError).toMatch(/no probe input set up/)
+  })
+})
+
+describe("a rotary's A axis", () => {
+  const FOUR = '0.000,0.000,0.000,12.500'
+  const FLAT = { widthMM: 300, heightMM: 200, thicknessMM: 18, origin: 'bottom-left', zOrigin: 'top' } as const
+  const bar = async (shape: 'round' | 'square') => {
+    const { DEFAULT_ROTARY } = await import('../cam/rotary')
+    workpiece.getState().setRotary({ ...DEFAULT_ROTARY, shape, flat: { ...FLAT } })
+  }
+  const load = (turnsA: boolean) => useMachineStore.setState({ job: { dir: '/', name: 'a.nc', preview: { turnsA } } as never, sdBusy: null })
+
+  it('is there only when the controller reports a fourth axis', async () => {
+    const { hasRotaryAxis } = await import('./machineStore')
+    await connect()
+    expect(hasRotaryAxis(store().position)).toBe(false)
+    report(`<Idle|MPos:${FOUR}|FS:0,0|WCO:0,0,0,10.000>`)
+    expect(hasRotaryAxis(store().position)).toBe(true)
+    expect(store().position.wpos[3]).toBeCloseTo(2.5)
+  })
+  it('is zeroed by itself, leaving X, Y and Z as they were', async () => {
+    await connect(FOUR, '0,0,0,0')
+    store().zero(['a'])
+    await flush()
+    expect(sent()).toEqual(['G10 L20 P0 A0'])
+    expect(store().zeroed).toEqual({ x: false, y: false, z: false, a: true })
+  })
+  it('loses its zero to an Alarm and to the motors being released, even as the only one zeroed', async () => {
+    await connect(FOUR, '0,0,0,0')
+    store().zero(['a']); await flush()
+    report(`<Alarm|MPos:${FOUR}|FS:0,0>`)
+    expect(store().zeroed.a).toBeFalsy()
+    report(`<Idle|MPos:${FOUR}|FS:0,0>`)
+    store().zero(['a']); store().setMotors(false); await flush()
+    expect(store().zeroed.a).toBeFalsy()
+  })
+  it('is jogged in degrees, at its own rate', async () => {
+    workpiece.setState({ maxRateADegMin: 1800 })
+    await connect(FOUR, '0,0,0,0')
+    store().jog({ a: -90 }); await flush()
+    expect(sent()).toEqual(['$J=G91 G21 A-90 F1800'])
+  })
+  it('drops the whole turns a stopped job left, keeping the angle, and sends nothing when there are none', async () => {
+    await connect('0,0,0,5072.250', '0,0,0,0')
+    store().dropTurns(); await flush()
+    expect(sent()).toEqual(['G10 L20 P0 A32.25'])
+    report('<Idle|MPos:0,0,0,5072.250|FS:0,0|WCO:0,0,0,5040.000>')
+    store().dropTurns(); await flush()
+    expect(sent()).toEqual([])
+  })
+  it('holds back a job that turns a SQUARE bar until it is zeroed, and no other', async () => {
+    await connect(FOUR, '0,0,0,0'); await zeroAll()
+    const runs = async () => { store().runJob(); await flush(); return sent().some((c) => /SD\/Run/i.test(c)) }
+    await bar('square'); load(true)
+    expect(await runs()).toBe(false)
+    store().zero(['a']); await flush(); sent()
+    expect(await runs()).toBe(true)
+    useMachineStore.setState({ zeroed: { x: true, y: true, z: true } })
+    load(false)
+    expect(await runs()).toBe(true)
+    await bar('round'); load(true)
+    expect(await runs()).toBe(true)
   })
 })

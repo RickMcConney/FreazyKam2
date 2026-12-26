@@ -31,7 +31,7 @@
 | Step | Shows |
 |---|---|
 | **Design** | The drawing and its toolpaths, where you draw, generate and [order the program](../how-to/change-the-cut-order.md): the **Program** on the right, with the time split into cutting, rapids and tool changes |
-| **Simulate** | [The job played back](../how-to/simulate-a-job.md), in **2D** or **3D**, with the G-code alongside |
+| **Simulate** | [The job played back](../how-to/simulate-a-job.md), in **2D** or **3D**, with the G-code alongside. The button in the outer corner of either side folds it to a strip, to give the picture more room |
 | **Machine** | [Driving a FluidNC machine](machine-tab.md) |
 
 ## Tool list
@@ -57,8 +57,8 @@ the **×** above its settings.
 |---|---|
 | **Draw** | [Pen](../how-to/draw-with-the-pen.md), its curve type in its settings · [Text](../how-to/add-text.md) · the shape or part you picked last; the arrow beside it (or **S**) opens the picker with them all |
 | *Shape picker* | **Shapes:** Rectangle · Rounded rectangle · Sign · Circle · Ellipse · Polygon · Star · Heart · Slot · Shield · Spirograph · Maze. **Parts:** Board · Gear · Cam · Ratchet · Escapement · Pendulum · Track · Box · Finger joint · Dovetail · Bowtie · Clock |
-| **Modify** | Boolean · Weld · Offset · Pattern · Nest · Corners · Along Path · Trace · Duplicate |
-| **Toolpaths** | Profile · Pocket · Drill · V-Carve · Surface · Inlay · Trochoidal · Photo V-Carve · 3D Profile · Fluting |
+| **Modify** | Boolean · Weld · [Revolve](../how-to/revolve-a-line.md) (rotary stock) · Offset · Pattern · Nest · Corners · Along Path · Trace · Duplicate |
+| **Toolpaths** | Profile · Pocket · Drill · V-Carve · Surface · Inlay · Trochoidal · Photo V-Carve · 3D Profile · Fluting. With rotary stock, [Rotary Carve](../how-to/carve-on-a-rotary.md) alone |
 | **Hold-down** | Tabs · Holding Strips |
 | **Job** | [Double-Sided](../how-to/cut-both-sides.md) · [Tiling](../how-to/cut-a-long-board-in-tiles.md) |
 
@@ -68,7 +68,7 @@ and **Duplicate**.
 ## Canvas bar
 
 Across the top of the canvas: the **sheet** you are on, **Snap** ([snap to the grid and to
-other parts](../how-to/snap-to-grid.md), G), the grid size, and the **lock**
+other parts](../how-to/snap-to-grid.md), G), the grid size (click it to [lock it](../how-to/snap-to-grid.md#lock-the-grid-size)), and the **lock**
 ([stop parts moving by accident](../how-to/lock-dragging.md), L). At the bottom right, zoom in,
 the zoom level, zoom out, fit the stock, and **1:1** (real size, once the screen is
 calibrated).

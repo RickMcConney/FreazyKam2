@@ -6,7 +6,7 @@
 
 Under the jog pad, click **Home all**.
 
-To home one axis, or if you have no limit switches, open **Homing, zero, probe and motors**
+To home one axis, or if you have no limit switches, open **Homing, probe and motors**
 below it. There, home **X**, **Y** or **Z**, or untick **Limit switches**.
 
 ## Zero
@@ -29,6 +29,6 @@ nothing changed, the tick comes back. Otherwise zero again.
 
 ## Go back to zero
 
-Open **Homing, zero, probe and motors** and click **Safe Z, then X0 Y0**.
+Open **Homing, probe and motors** and click **Safe Z, then X0 Y0**.
 
 **Related:** [Where zero is](../explanation/zero-and-depth.md)

@@ -163,7 +163,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
     }, form, !!finishTool)
   }
 
-  const finishOp = editOp && companion(editOp)
+  const finishOp = companion(batch.feedOp)
   const units = useWorkpieceStore((s) => s.units)
   const fresh = pocketFormDefaults(selectedTool, 0) as PocketFormState
   const toDefault = defaultsFor<PocketFormState>(form, fresh, up)
@@ -210,7 +210,7 @@ export function PocketForm({ onClose, editOp: openedOp }: { onClose: () => void;
       <CornerReliefField id="pocket-relief-short" value={form.cornerRelief} shortPct={form.reliefShortPct}
         toolDiaMM={(finishTool ?? selectedTool)?.diameterMM} onChange={(v) => up('cornerRelief', v)} onShortPct={(v) => up('reliefShortPct', v)} />
       {/* A box per tool, in cutting order — see VCarveForm. */}
-      <ToolSection id="pocket-tool" oneOf={TOOL_BOXES} feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Clearing" pickerId="pocket-tool-pick"
+      <ToolSection id="pocket-tool" oneOf={TOOL_BOXES} feedsOf={batch.feedOp && selectedTool && { op: batch.feedOp, tool: selectedTool }} title="Clearing" pickerId="pocket-tool-pick"
         picker={<ToolPicker id="pocket-tool-pick" tools={cutters} value={form.toolId} onChange={setTool} />}
         values={!selectedTool ? [] : [
           { label: 'Strategy', value: strategyName(form.strategy), short: strategyName(form.strategy), changed: form.strategy !== fresh.strategy && { to: strategyName(fresh.strategy), reset: () => handleStrategyChange(fresh.strategy) } },

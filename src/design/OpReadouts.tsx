@@ -5,8 +5,9 @@
 // figure itself: one on the feed (the plunge goes with it), one on the spindle, and one on the
 // plunge alone once a plunge has been typed. The step down is not repeated: the form's own field is where it is
 // read and typed, and a second copy here showed the stored value, not the one being cut.
-// A tool's feeds stand IN its box in the form (ToolSection `feedsOf`): one after the other at
-// the foot, two tools' worth said nothing about which was which. The estimate is the foot's.
+// The form shows only a line of them in each tool's box (FeedsLine, from ToolSection `feedsOf`);
+// the fields, sliders and gauge are in a window of their own (panels/FeedsPanel). The estimate is
+// at the form's foot.
 import { thousands } from '../thousands'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
@@ -23,12 +24,9 @@ import { fmtMinSec } from './format'
 import { cx } from '../ui'
 import { materialInfo, useMaterialLibrary } from '../store/materialStore'
 
-const Section = ({ title, aside, boxed, children }: { title: string; aside?: React.ReactNode; boxed?: boolean; children: React.ReactNode }) => (
-  <section className={cx('border-t border-subtle flex flex-col gap-2.5', boxed ? '-mx-2 px-2 pt-2.5' : 'px-4 py-3.5')}>
-    <div className="flex items-center gap-1.5">
-      <h3 className="text-section uppercase text-tertiary">{title}</h3>
-      <span className="flex-1" />{aside}
-    </div>
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <section className="border-t border-subtle flex flex-col gap-2.5 px-4 py-3.5">
+    <h3 className="text-section uppercase text-tertiary">{title}</h3>
     {children}
   </section>
 )
@@ -172,8 +170,8 @@ function feedsOf(tool: Tool, over: Draft, wp: ReturnType<typeof useWorkpieceStor
   return { plain, feeds, chip, ceiling, aim, overridden, limits }
 }
 
-/** A closed tool box's line of them: the feed and the speed, blue when overridden, and a word
- *  when the chip rubs or overloads the bit or a limit holds them, which closing must not hide. */
+/** A tool box's line of them: the feed and the speed, blue when overridden, and a word when the
+ *  chip rubs or overloads the bit or a limit holds them, which must not wait for the window. */
 export function FeedsLine({ op, tool, roughing }: { op: AnyOperation; tool: Tool; roughing?: boolean }) {
   useMaterialLibrary()
   usePostProcessorStore((s) => s.activeId)
@@ -191,10 +189,9 @@ export function FeedsLine({ op, tool, roughing }: { op: AnyOperation; tool: Tool
   )
 }
 
-/** One tool's feeds, with this operation's override of them, inside that tool's box.
- *  `roughing`: a 3D Profile's roughing bit. `follows`: the box the override is set in, when the
- *  SAME bit does both passes: one override covers both, so here it is only shown. */
-export function FeedsSection({ op, tool, roughing, follows }: { op: AnyOperation; tool: Tool; roughing?: boolean; follows?: string }) {
+/** One tool's feeds, with this operation's override of them (panels/FeedsPanel).
+ *  `roughing`: a 3D Profile's or a Rotary Carve's roughing bit. */
+export function FeedsEditor({ op, tool, roughing }: { op: AnyOperation; tool: Tool; roughing?: boolean }) {
   useMaterialLibrary()   // the aim follows the material's numbers
   usePostProcessorStore((s) => s.activeId)   // feeds follow the machine's limits
   const wp = useWorkpieceStore()
@@ -220,31 +217,18 @@ export function FeedsSection({ op, tool, roughing, follows }: { op: AnyOperation
   const shownMM = (mm: number) => Math.abs(feedToMM(Number(feedValue(mm, u, ft)), u, ft) - mm) + 1e-6
 
   const badge = (
-    <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-raised text-[11px] text-secondary">
+    <span className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded bg-raised text-[11px] text-secondary">
       <span className={cx('w-1.5 h-1.5 rounded-full', overridden ? 'bg-warn' : wp.autoFeedEnabled ? 'bg-ok' : 'bg-tertiary')} />
       {overridden ? 'Overridden' : wp.autoFeedEnabled ? `Auto · ${materialInfo(wp.material).label}` : 'From the tool'}
     </span>
   )
   const gauge = !isDrill && chip > 0 && <ChipGauge chipMM={chip} aimMM={aim} minMM={minChip} ratedMM={ceiling} units={u} />
-  if (follows) return (
-    <Section title="Feeds & speeds" aside={badge} boxed>
-      <div className="flex gap-2">
-        {([['Feed', fu, feedValue(feeds.xyFeedMmMin, u, ft)], ['Plunge', fu, feedValue(feeds.plungeMmMin, u, ft)], ['Spindle', 'rpm', thousands(feeds.rpm)]]).map(([label, unit, v]) => (
-          <div key={label} className="flex-1 min-w-0 flex flex-col gap-0.5">
-            <span className="text-[11px] text-secondary whitespace-nowrap">{label} <span className="text-[10px] text-tertiary">{unit}</span></span>
-            <span className="font-mono text-[12px] text-primary tabular">{v}</span>
-          </div>
-        ))}
-      </div>
-      {limits.map((l) => <p key={l} className="text-[11px] text-warn">{l}</p>)}
-      {gauge}
-      <p className="text-[11px] text-tertiary">
-        The same bit cuts both passes, at one feed and speed. Change them under {follows}.
-      </p>
-    </Section>
-  )
   return (
-    <Section title="Feeds & speeds" aside={badge} boxed>
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-2">
+        <span className="flex-1 min-w-0 truncate text-body text-primary" title={tool.name}>{tool.name}</span>
+        {badge}
+      </div>
       <div className="flex gap-2">
         <RateField label="Feed" unit={fu} value={Number(feedValue(feeds.xyFeedMmMin, u, ft))} step={feedStep(50, u, ft)}
           title={`Type a feed for this toolpath. The plunge goes with it. Without an override: ${feedValue(plain.xyFeedMmMin, u, ft)} ${fu}`}
@@ -277,7 +261,7 @@ export function FeedsSection({ op, tool, roughing, follows }: { op: AnyOperation
         <button type="button" className="underline hover:text-primary" onClick={() => useUIStore.getState().openLibrary('tools')}>tool</button>, the stock and the{' '}
         <button type="button" className="underline hover:text-primary" onClick={openMachineProfile}>machine</button>.
       </p>
-    </Section>
+    </div>
   )
 }
 

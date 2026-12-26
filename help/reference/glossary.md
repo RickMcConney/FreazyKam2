@@ -2,6 +2,8 @@
 
 | Term | Meaning |
 |---|---|
+| **A axis** | A fourth axis that turns the stock, in degrees. See [Carve on a rotary axis](../how-to/carve-on-a-rotary.md) |
+| **Centreline** | The line a bar turns about on a rotary axis |
 | **Chip load** | Thickness each tooth cuts. Feed ÷ (RPM × flutes) |
 | **Climb** | Cutting direction where the chip starts thick. Normal on a router |
 | **Conventional** | Opposite of climb |
@@ -26,14 +28,18 @@
 | **Relay** | Small file on a FluidNC controller that lets FreazyKam connect |
 | **Rest-machining** | Cutting only what earlier passes left |
 | **Resume file** | A G-code file that restarts a stopped job from a chosen line, with the machine's state put back first. See [Restart a job](../how-to/resume-a-job.md) |
+| **Revolve** | Spinning a line about the centreline to make a solid |
+| **Rotary** | A chuck, turned by the A axis, that holds a round or square bar |
 | **Scallop** | Ridge left between passes of a round bit |
 | **Seam** | Where one tile ends and the next begins |
 | **Sheet** | One board of stock. A job can span several, each exported as its own file |
 | **Side A / Side B** | The two faces of a double-sided job. Side B is cut after the flip |
 | **Stale** | An operation whose toolpath no longer matches its inputs (amber) |
+| **Stem** | The thin piece of bar left at each end of a rotary carving to hold it. Sawn off afterwards |
 | **Step down** | Depth per pass |
 | **Stepover** | Sideways distance between passes |
 | **Stock** | The material on the table |
+| **Tailstock** | The point that holds the far end of a bar on a rotary |
 | **Tab** | Bridge of material holding a part in place |
 | **Tile** | One machine's worth of a board longer than the machine. Each is its own file |
 | **Tool** | A cutter in the library |

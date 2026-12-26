@@ -2,11 +2,14 @@ import { memo, useMemo } from 'react'
 import { opColor } from '../../colors'
 import { Group, Shape } from 'react-konva'
 import type Konva from 'konva'
+import { rotaryRunsAcross, rotarySweptRadiusMM } from '../../cam/rotary'
+import { useWorkpieceStore } from '../../store/workpieceStore'
 import { useToolpathStore, type MotionSegment, type AnyOperation } from '../../store/toolpathStore'
 import { usePostProcessorStore, linksAsRapids } from '../../store/postProcessorStore'
 import { useToolStore, type Tool } from '../../store/toolStore'
 import { useUIStore } from '../../store/uiStore'
 import { useProgramShown } from '../../design/useProgramShown'
+import { isBarCut, useBarCuts, type BarCut } from '../barCuts'
 import { arcAngles, maxCutRadiusMM } from '../../cam/geom'
 import { makeBatch, groupInto, runBox, strokeBatches, drawFrame, nativeCtx, type Box, type BatchItem, type StrokeBatch } from '../batchDraw'
 
@@ -87,11 +90,33 @@ function groupSegments(segments: MotionSegment[]): SegmentGroups {
 // allocated fresh point arrays each time. Segments arrays are
 // replaced, never mutated, so an unchanged array has an unchanged grouping; the WeakMap lets
 // a toolpath's grouping go when its segments do.
+/** A rotary toolpath as the bar is drawn: from the side, each point where it lies on the wood. Its
+ *  own X and Y never leave the centreline. */
+function fromTheSide(segments: MotionSegment[]): MotionSegment[] {
+  const { rotary, machineXDir } = useWorkpieceStore.getState()
+  if (!rotary || segments[0]?.a === undefined) return segments
+  const across = rotaryRunsAcross(rotary.axis, machineXDir), swept = rotarySweptRadiusMM(rotary)
+  const out: MotionSegment[] = []
+  let was = segments[0].a
+  segments.forEach((s, i) => {
+    const p = segments[Math.max(0, i - 1)], a = s.a ?? 0
+    // A long turn is drawn as the wave it is from here.
+    const n = Math.max(1, Math.ceil(Math.abs(a - was) / 15))
+    for (let k = 1; k <= n; k++) {
+      const t = k / n, z = p.z + (s.z - p.z) * t, off = -(swept + z) * Math.sin((was + (a - was) * t) * Math.PI / 180)
+      const x = p.x + (s.x - p.x) * t, y = p.y + (s.y - p.y) * t
+      out.push({ ...s, x: across ? x : x - off, y: across ? y + off : y, z })
+    }
+    was = a
+  })
+  return out
+}
+
 const groupCache = new WeakMap<MotionSegment[], SegmentGroups>()
 function groupsFor(segments: MotionSegment[]): SegmentGroups {
   let g = groupCache.get(segments)
   if (!g) {
-    g = groupSegments(segments)
+    g = groupSegments(fromTheSide(segments))
     groupCache.set(segments, g)
   }
   return g
@@ -133,6 +158,8 @@ interface Dot { x: number; y: number }
 
 interface Drawn {
   strokes: StrokeBatch[]
+  /** What rotary toolpaths take off the bar, by colour, where the tool's width is asked for. */
+  wood: [string, Path2D][]
   /** Cut runs of the operations in focus, for the direction arrows: [colour, runs]. */
   arrows: [string, number[][]][]
   /** Drill holes at the tool's radius, in mm — a batch per colour. */
@@ -151,7 +178,7 @@ interface BuildOpts {
 }
 const PLAIN: BuildOpts = { rapids: true, width: false, direction: false }
 
-function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean, opts: BuildOpts = PLAIN): Drawn {
+function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean, opts: BuildOpts, barCuts: ReadonlyMap<string, BarCut>): Drawn {
   const visible = operations.filter((o) => o.visible && o.status === 'done' && o.segments.length > 0)
   const entries: { key: string; item: BatchItem }[] = []
   const holeEntries: { key: string; item: BatchItem }[] = []
@@ -164,6 +191,7 @@ function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean, o
   }
   const widthEntries: { key: string; item: BatchItem }[] = []
   const arrows: [string, number[][]][] = []
+  const wood: [string, Path2D][] = []
   for (const op of visible) {
     const g = groupsFor(op.segments)
     const color = opColor(op)
@@ -175,7 +203,9 @@ function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean, o
     if (opts.rapids) add('rapid', '#e53e3e')
     add('bridge', '#f97316')
     if (opts.rapids || !rapidLinks) add('travel', rapidLinks ? '#e53e3e' : '#38a169')
-    if (opts.width && op.type !== 'drill') {
+    const onBar = barCuts.get(op.id)
+    if (opts.width && onBar) wood.push([color, onBar.wood])
+    if (opts.width && op.type !== 'drill' && !isBarCut(op)) {
       const tool = tools.find((t) => t.id === op.toolId)
       const d = tool ? maxCutRadiusMM(tool) * 2 : 0
       const item = d > 0 ? itemOfRuns(g.cutting) : null
@@ -220,7 +250,7 @@ function build(operations: AnyOperation[], tools: Tool[], rapidLinks: boolean, o
   const holes = [...groupInto(holeEntries)].map(([color, items]) => (
     { color, widthPx: 1.5, opacity: 0.9, batch: makeBatch(items) }
   ))
-  return { strokes, arrows, holes, starts, looseHoles }
+  return { strokes, wood, arrows, holes, starts, looseHoles }
 }
 
 // Direction arrows: a chevron every ARROW_GAP_PX of screen along each cut run in view,
@@ -358,12 +388,20 @@ export const ToolpathLayer = memo(function ToolpathLayer() {
     return op && op.type !== 'drill' && op.segments.length > 0 ? groupsFor(op.segments).firstCut : null
   }, [inToolpaths, editOpId, operations])
 
+  const widthOf = useMemo(() => (inToolpaths && view.width ? operations.filter((o) => o.visible && o.status === 'done') : []),
+    [inToolpaths, view.width, operations])
+  const barCuts = useBarCuts(widthOf)
+
   const sceneFunc = useMemo(() => {
     const opts: BuildOpts = inToolpaths
       ? { rapids: view.rapids, width: view.width, direction: view.direction }
       : PLAIN
-    const drawn = build(operations, tools, rapidLinks, opts)
+    const drawn = build(operations, tools, rapidLinks, opts, barCuts)
     return (ctx: Konva.Context, shape: Konva.Shape) => {
+      for (const [color, path] of drawn.wood) {
+        const c = nativeCtx(ctx)
+        c.save(); c.globalAlpha = 0.22; c.fillStyle = color; c.fill(path); c.restore()
+      }
       strokeBatches(ctx, shape, drawn.strokes)
       strokeBatches(ctx, shape, drawn.holes)
       const { ppu, view } = drawFrame(shape)
@@ -373,7 +411,7 @@ export const ToolpathLayer = memo(function ToolpathLayer() {
       drawDots(c, drawn.starts, ppu, view, true)
       if (start) drawStartLabel(c, start, ppu)
     }
-  }, [operations, tools, rapidLinks, inToolpaths, view, start])
+  }, [operations, tools, rapidLinks, inToolpaths, view, start, barCuts])
 
   return (
     <Group name="toolpaths" listening={false}>

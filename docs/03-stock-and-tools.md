@@ -27,6 +27,12 @@ not your machine.
 Thickness is the one that does real work: a profile cut to 12 mm through 12 mm stock is
 what separates the part, and the simulation carves a block of exactly this depth.
 
+**Fit to parts** makes the board just big enough for what is on the canvas, with the **Margin** you set all
+round, and moves everything onto it.
+
+**Rotary** swaps the board for a round or square bar turned by an A axis. See
+[chapter 15](15-rotary.md).
+
 ### Work origin
 
 Two separate questions, and both matter more than they look.
@@ -34,7 +40,7 @@ Two separate questions, and both matter more than they look.
 **X0 Y0** is one of nine points on the picture of the stock — which corner or edge the
 machine's zero corresponds to. **Bottom left** is the default and is what most hobby machines get
 jogged to. Pick centre if you locate work from the middle, which is common with a
-fixture or a rotary axis.
+fixture. (A bar on a rotary axis has an origin of its own: [chapter 15](15-rotary.md#where-zero-is).)
 
 **Z0** is where the tool's zero height is:
 

@@ -3,7 +3,7 @@ import { GeometryTooSmallError } from './errors'
 import type { HoleSpec } from './drill'
 import { perfLog } from '../debug'
 import { runInWorkerFor, WORK_CANCELLED } from '../workers/workerClient'
-import { clearsWithVbit, pocketWallStockMM, useToolpathStore, withPending, type AnyOperation, type StepDownStamp } from '../store/toolpathStore'
+import { clearsWithVbit, pathIdsOf, pocketWallStockMM, useToolpathStore, withPending, type AnyOperation, type StepDownStamp } from '../store/toolpathStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { useWorkpieceStore, rapidRateMmMin } from '../store/workpieceStore'
@@ -11,6 +11,7 @@ import { usePostProcessorStore } from '../store/postProcessorStore'
 import { activeSpindleReversed, forSpindle } from './spindleHand'
 import { profile3dDepthMM, modelBelowCut, MODEL_BELOW_CUT_MSG, type Profile3dParams } from './profile3d'
 import { DEFAULT_RELIEF_MM } from './depthMapMesh'
+import { heldTailMM, rotaryRunsAcross } from './rotary'
 import { flattenPath, requireClosedSubpaths, type Pt2 } from './pathFlattener'
 import { tabsForGeneration, tabRampDegOf } from '../store/tabStore'
 import { tabPointAt } from './tabPlacement'
@@ -527,6 +528,29 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
       const { indices } = decodeStlMesh(stlPath.stlSrc!)
       setSegments(opId, await runInWorkerFor(opId, 'generateProfile3d', placedStl!.positions, indices, placedStl!.bounds, cncBbox, tool, p3dParams), builtWith)
     }
+
+  } else if (op.type === 'rotary3d') {
+    const { rotary, machineXDir } = useWorkpieceStore.getState()
+    if (!rotary) throw new Error('A Rotary Carve needs rotary stock: set it in Project settings')
+    const models = pathIdsOf(op).flatMap((id) => {
+      const p = paths.find((x) => x.id === id)
+      if (!p?.stlSrc || !p.stlModelBounds || !p.rotaryPlace) return []
+      // Shared, and cloned by the worker call (decodeStlMesh).
+      return [{ name: p.name, ...decodeStlMesh(p.stlSrc), bounds: p.stlModelBounds, place: p.rotaryPlace }]
+    })
+    const roughingTool = op.roughingToolId ? tools.find((t) => t.id === op.roughingToolId) : undefined
+    if (op.roughingToolId && !roughingTool) throw new Error('Its roughing tool is no longer in the Tool Library. Pick another one.')
+    const { shape, lengthMM, sizeMM, chuckMM, tailstock } = rotary
+    const result = await runInWorkerFor(opId, 'generateRotaryCarve', models, tool, rotaryRunsAcross(rotary.axis, machineXDir), {
+      bar: { shape, lengthMM, sizeMM, chuckMM, tailMM: heldTailMM(rotary), freeEnd: !tailstock },
+      direction: op.direction, stepoverPercent: op.stepoverPercent, stemMM: op.stemMM, safeHeightMM,
+      roughing: roughingTool ? {
+        tool: roughingTool, stepoverPercent: op.roughingStepoverPercent ?? 40, allowanceMM: op.roughingStockAllowanceMM ?? 0.4,
+        stepDownMM: stepDown(roughingTool, op.roughingStepDownMM ?? 2, sizeMM / 2, undefined, op.stepDownManual),
+      } : undefined,
+    })
+    setSegments(opId, result.segments, builtWith)
+    notes.push(...result.notes)
 
   } else if (op.type === 'trochoidal') {
     const path = paths.find((p) => p.id === op.pathId)

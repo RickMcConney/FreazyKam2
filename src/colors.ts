@@ -80,6 +80,7 @@ export const OP_TYPE_COLORS: Record<string, string> = {
                              // violet-500, vcarve pink-500, inlay yellow-500, tabs amber-500
   photovcarve: '#f472b6', // pink-400 — a v-carve variant, so a lighter shade of the same
   profile3d:  '#34d399', // emerald-400
+  rotary3d:  '#2dd4bf',  // teal-400: a 3D carve too
   trochoidal: '#fb923c', // orange-400
   fluting:  '#f43f5e',  // rose-500 — a centreline carve, a neighbour of v-carve's pink
   doublesided: '#d97706', // amber-600 — the flip axis and pins draw in it on the canvas
@@ -91,6 +92,7 @@ export const OP_TYPE_COLORS_LIGHT: Record<string, string> = {
   ...opTok('light'),
   photovcarve: '#ec4899', // pink-500
   profile3d:  '#059669', // emerald-600
+  rotary3d:  '#0d9488',  // teal-600
   trochoidal: '#ea580c', // orange-600
   fluting:  '#e11d48',  // rose-600
   doublesided: '#b45309', // amber-700
@@ -142,4 +144,6 @@ export const Z_DATUM_COLOR_THREE = 0x38bdf8    // Three.js integer format
 
 // The machine's axes wherever they are drawn or named: the canvas origin arrows, the machine profile
 // axis picture, and the X/Y/Z words in the G-code viewer. Z is the datum colour.
+/** The rotary's A, beside X, Y and Z's red, green and blue. */
+export const AXIS_A_COLOR = '#a78bfa'
 export const AXIS_COLORS = { x: '#ef4444', y: '#22c55e', z: Z_DATUM_COLOR } as const

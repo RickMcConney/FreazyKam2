@@ -125,7 +125,7 @@ duplicate a profile and edit the copy.
 | **End G-code** | Once at job end. `{safeZ}` is the job's safe height |
 | **Tool change G-code** | Before each new tool. `{tool}` is its number and name |
 | **Spindle on / off** | `{s}` is the speed |
-| **Rapid / Cut move** | `{x} {y} {z} {f}` |
+| **Rapid / Cut move** | `{x} {y} {z} {f}`, and `{a}` for a rotary. You can leave `{a}` out: a [rotary job](15-rotary.md) then gets its A by itself |
 | **Arc CW / CCW** | `{i} {j}` centre offsets — and a switch to turn arcs off entirely |
 | **Compact G-code** | On by default: each move writes only the G, X, Y, Z and F that changed |
 

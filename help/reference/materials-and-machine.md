@@ -91,3 +91,4 @@ closed. Click its title line to change them. **Safe height** is on the project s
 | Machine Limits | Table Width · Table Height · Max Z Travel | Travel the export review checks against |
 | Machine Motion | Max Feed Rate | Hard ceiling on feed |
 | Machine Motion | Accel X/Y · Accel Z · Z Max Rate · Junction Dev. | Used for run-time estimates |
+| Machine Motion | A Max Rate · Accel A | The [rotary's](../how-to/carve-on-a-rotary.md) speeds, in degrees. The max rate also limits the feed of a rotary carve |

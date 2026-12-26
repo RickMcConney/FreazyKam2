@@ -29,6 +29,7 @@ export function pathVisual(p: ImportedPath): { label: string; Icon: ChipIcon; co
     if (def.kind === 'boolean') return { label: 'Boolean', Icon: SquaresUnite }
     if (def.kind === 'offset') return { label: 'Offset', Icon: PATH_TOOL_ICONS.offset }
     if (def.kind === 'pattern') return { label: 'Pattern', Icon: LayoutGrid }
+    if (def.kind === 'revolve') return { label: p.name, Icon: PATH_TOOL_ICONS.revolve }
     if (def.kind === 'trace') return { label: 'Trace', Icon: PATH_TOOL_ICONS.trace }
     if (def.kind === 'along') return { label: 'Text on Path', Icon: AlongPathIcon }
     if (def.kind === 'fill') return { label: 'Nest', Icon: PATH_TOOL_ICONS.nest }

@@ -1,7 +1,7 @@
 // ─── Photo V-Carve form ───────────────────────────────────────────────────────
 import { OpFormFooter } from './opForm'
 import type { SingleGenerate } from '../../ops/batchGenerate'
-import { FormShell, ToolSection, defaultsFor, noteCls, useSessionOps, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, useSingleGenerate } from './shared'
+import { FormShell, ToolSection, defaultsFor, noteCls, useSessionOps, useFeedOp, StartRow, useStartZ, toolsOfType, pickToolId, LengthInput, useSingleGenerate } from './shared'
 import { type StartFrom } from '../../cam/startHeight'
 import { ToolPicker } from './ToolPicker'
 import { useState, useEffect } from 'react'
@@ -57,6 +57,7 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
     }
   })
   const session = useSessionOps()
+  const feedOp = useFeedOp(editOp, session, form.pathId)
   const { generating, errorMsg, generate, reasonFor } = useSingleGenerate<PhotoVCarveFormState>('photovcarve', 'photovcarve', session)
 
   // Saved defaults carry a path id from a previous session, which no longer exists — and
@@ -171,7 +172,7 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
       )}
       <StartRow brief value={form.startFrom} onChange={(v) => up('startFrom', v)} resolved={startZ} opId={selfOpId} />
 
-      <ToolSection id="photov-tool" feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Tool" pickerId="photov-tool-pick"
+      <ToolSection id="photov-tool" feedsOf={feedOp && selectedTool && { op: feedOp, tool: selectedTool }} title="Tool" pickerId="photov-tool-pick"
         picker={<>
           <ToolPicker id="photov-tool-pick" tools={vbits} value={form.toolId} onChange={(id) => up('toolId', id)} />
           {selectedTool && selectedTool.type !== 'vbit' && (

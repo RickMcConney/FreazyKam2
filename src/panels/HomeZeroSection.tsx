@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDownToLine, ArrowUp, Check, ChevronDown, ChevronRight, Home, Power, PowerOff } from 'lucide-react'
+import { ArrowDownToLine, ArrowUp, ChevronDown, ChevronRight, Home, Power, PowerOff } from 'lucide-react'
 import { ICON } from '../theme'
 import { useMachineStore, safeWorkZ } from '../machine/machineStore'
 import { useWorkpieceStore, lenValue, fromMM, toMM, feedFromMM, feedToMM, feedStep, feedUnit as feedUnitOf } from '../store/workpieceStore'
@@ -7,11 +7,9 @@ import { NumericInput } from '../components/NumericInput'
 import { NUMERIC_HINT } from '../components/parseNumeric'
 import type { Axis } from '../machine/fluidnc/jog'
 
-// HOME & ZERO — homing, work zero, the motors, the move back to work zero, and the Z
-// touch plate. It sits in the control column right under the jog pad, since zeroing is
-// jogging to the stock and then pressing Zero; the ✓ marks say at a glance why Run (in the
-// sidebar's job box) is or is not ready. Home stays with Zero because homing can bring
-// back a zero set earlier in the session, and the ✓ marks show it.
+// HOMING, PROBE AND MOTORS — homing, the Z touch plate, the motors and the move back to work zero, in
+// the control column under the jog pad. The axes are zeroed on their own cards at the top
+// (MachineControlPanel), which also show whether each is: a second set of Zero buttons here did the same.
 
 const sectionCls = 'rounded-lg border border-default bg-raised'
 const headCls = 'px-3 py-1.5 border-b border-default text-label font-semibold uppercase tracking-wider text-secondary'
@@ -24,8 +22,8 @@ export default function HomeZeroSection() {
   const m = useMachineStore()
   const units = useWorkpieceStore((s) => s.units)
   const ft = useWorkpieceStore((s) => s.feedTime)
-  const origin = useWorkpieceStore((s) => s.origin)
   const zOrigin = useWorkpieceStore((s) => s.zOrigin)
+  const rotary = useWorkpieceStore((s) => s.rotary)
   const connected = m.link === 'connected'
   const p = m.position
   // Zeroing (G10) and go-to are refused mid-motion, so both wait for Idle.
@@ -59,7 +57,9 @@ export default function HomeZeroSection() {
     : p.probe ? 'The probe reads touching already — clear the plate from the bit, or check the clip and lead'
     : m.probing ? 'Probing…'
     : !idle ? 'Wait for the machine to stop'
-    : (zOrigin === 'bottom'
+    : (rotary
+      ? `Plate on top of the bar, a flat face up on a square one, clip on the bit, then probe down up to ${search}: Z0 goes ${rotary.zZero === 'centre' ? `on the centreline, ${lenValue(rotary.sizeMM / 2, units, 2)} ${lenUnit} below the top of the bar` : 'on the top of the bar'}`
+      : zOrigin === 'bottom'
       ? `Plate on the TABLE beside the stock, under the bit, clip on the bit, then probe down up to ${search}: Z0 goes on the table, the stock's bottom`
       : `Plate on the stock under the bit, clip on the bit, then probe down up to ${search}: Z0 goes on the stock top`)
       + ` — plate ${lenValue(m.probePlateMM, units, 3)} ${lenUnit} (Settings)`
@@ -67,7 +67,7 @@ export default function HomeZeroSection() {
   return (
     <section className={sectionCls}>
       <div className={`${headCls} flex items-center`}>
-        <span className="flex-1">Home &amp; Zero</span>
+        <span className="flex-1">Homing</span>
         <label className="flex items-center gap-1 normal-case tracking-normal font-normal" title="Untick if the machine has no limit switches to home against">
           <input type="checkbox" checked={m.hasHoming} onChange={(e) => m.setHasHoming(e.target.checked)} />
           Limit switches
@@ -88,18 +88,6 @@ export default function HomeZeroSection() {
               ))}
             </>
           )}
-          <span className="text-xs text-secondary">Zero</span>
-          <button className={smallBtnCls} onClick={() => m.zero(['x', 'y', 'z'])} disabled={!idle}
-            title="Make the current position work X0 Y0 Z0">
-            All
-          </button>
-          {(['x', 'y', 'z'] as Axis[]).map((a) => (
-            <button key={a} className={smallBtnCls} onClick={() => m.zero([a])} disabled={!idle}
-              title={`Make the current ${a.toUpperCase()} position work ${a.toUpperCase()}0`}>
-              {a.toUpperCase()}
-              {m.zeroed[a] && <Check size={ICON.xs} className="text-ok" />}
-            </button>
-          ))}
           {/* Z touch plate: its settings and any probe error sit right under it. The probe
               light is on the go-to map above STOP (ProbeLight), big enough to read from the
               machine. */}
@@ -144,9 +132,6 @@ export default function HomeZeroSection() {
             <ArrowUp size={ICON.xs} /> Safe Z, then X0 Y0
           </button>
         </div>
-        <p className="text-xs text-secondary">
-          Zero at the stock's {origin.replace('-', ' ')}, Z on the {zOrigin === 'bottom' ? 'stock bottom' : 'top surface'}.
-        </p>
       </div>
     </section>
   )

@@ -12,6 +12,16 @@ With snapping on, a part you drag or place:
 
 The grid square changes as you zoom. The status bar shows its size as **Grid**.
 
+## Lock the grid size
+
+1. Zoom until the grid square is the size you want. The bar over the canvas shows it, for example **5 mm**.
+2. Click it. It turns blue, with a small lock, and the grid stays that size however you zoom.
+3. Click it again to unlock it.
+
+Zoomed far out, lines that would run together are not drawn, but parts still snap to the locked size.
+
+## Turn snapping off
+
 Turn snapping off to place a part exactly where the mouse is.
 
 **Related:** [Move, resize and rotate](move-resize-rotate.md) · [Place copies with the mouse](duplicate-shapes.md)

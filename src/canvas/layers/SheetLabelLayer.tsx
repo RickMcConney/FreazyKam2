@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import type { Viewport } from '../viewport'
-import { useWorkpieceStore, lenValue } from '../../store/workpieceStore'
+import { useWorkpieceStore, lenValue, stockSizeText } from '../../store/workpieceStore'
 import { canvasTheme } from '../../theme'
 import { openProjectSettings } from '../../design/openProjectSettings'
 import { token } from '../../tokens'
@@ -70,6 +70,7 @@ export const StockLabel = memo(function StockLabel({ viewport }: { viewport: Vie
   const widthMM = useWorkpieceStore((s) => s.widthMM)
   const heightMM = useWorkpieceStore((s) => s.heightMM)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
+  const rotary = useWorkpieceStore((s) => s.rotary)
   const material = useWorkpieceStore((s) => s.material)
   const units = useWorkpieceStore((s) => s.units)
   const dark = useUIStore((s) => s.darkMode)
@@ -78,7 +79,7 @@ export const StockLabel = memo(function StockLabel({ viewport }: { viewport: Vie
   if (cells.length !== 1) return null
   const o = cellOffset(cells[0], { widthMM, heightMM })
   const n = (mm: number) => String(Number(lenValue(mm, units, 2)))
-  const text = `${materialInfo(material).label} · ${n(widthMM)} × ${n(heightMM)} × ${n(thicknessMM)} ${units}`
+  const text = `${materialInfo(material).label} · ${stockSizeText({ widthMM, heightMM, thicknessMM, rotary }, n)} ${units}`
   return (
     <button type="button" onClick={openProjectSettings} tabIndex={live ? 0 : -1}
       title={live ? 'Project settings: stock and job' : undefined}

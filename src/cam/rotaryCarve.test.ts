@@ -1,0 +1,117 @@
+import { describe, it, expect } from 'vitest'
+import { barSurface, generateRotaryCarve, type CarveModel, type RotaryCarveParams } from './rotaryCarve'
+import { maxCutRadiusMM, toolProfileHeightMM } from './geom'
+import { RotaryField, type ToolSurface } from '../sim/rotaryField'
+import type { Tool } from '../store/toolStore'
+import type { MotionSegment } from '../store/toolpathStore'
+
+const tool = (id: string, type: Tool['type'], diameterMM: number) => ({ id, name: id, type, diameterMM, fluteCount: 2, rpm: 18000, xyFeedMmMin: 1000, zFeedMmMin: 300, maxDepthMM: 40 }) as Tool
+const BALL = tool('ball', 'ballnose', 3), MILL = tool('mill', 'endmill', 6)
+const surface = (t: Tool, slimMM = 0): ToolSurface => {
+  const R = maxCutRadiusMM(t) - slimMM, f = new Float32Array(514)
+  for (let i = 0; i < 514; i++) f[i] = toolProfileHeightMM(t, Math.min(R, (i / 512) * R) + slimMM)
+  return { R, f }
+}
+
+/** A block standing on Z: 12 x 8 across, 16 long. */
+function block(name: string, atMM: number, turnDeg = 0): CarveModel {
+  const [X, Y, Z] = [12, 8, 16]
+  const c = (i: number) => [i & 1 ? X : 0, i & 2 ? Y : 0, i & 4 ? Z : 0]
+  const quads = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]
+  return { name, positions: new Float32Array(quads.flatMap(([a, b, d, e]) => [a, b, d, a, d, e].flatMap(c))), indices: null,
+    bounds: { minX: 0, maxX: X, minY: 0, maxY: Y, minZ: 0, maxZ: Z }, place: { up: 'z+', turnDeg, scale: 1, atMM, across: true } }
+}
+/** The block's own surface on the ray at `th`, away from its ends. */
+const blockRadius = (th: number) => Math.min(6 / Math.max(1e-9, Math.abs(Math.sin(th))), 4 / Math.max(1e-9, Math.abs(Math.cos(th))))
+
+const params = (over: Partial<RotaryCarveParams> = {}, bar: Partial<RotaryCarveParams['bar']> = {}): RotaryCarveParams => ({
+  bar: { shape: 'round', lengthMM: 60, sizeMM: 18, chuckMM: 8, tailMM: 8, ...bar },
+  direction: 'around', stepoverPercent: 12, stemMM: 4, safeHeightMM: 5,
+  roughing: { tool: MILL, stepoverPercent: 40, stepDownMM: 2, allowanceMM: 0.4 }, ...over,
+})
+
+/** The bar after the program, the deepest an entry went straight down into it, and the most any rapid took off it. A rapid down beside a wall runs its
+ *  side along it exactly, so rapids are judged with the tool a hair slimmer, as the app's own check does. */
+function carve(segs: MotionSegment[], p: RotaryCarveParams, across = true) {
+  const field = new RotaryField(p.bar, 0.25), swept = p.bar.shape === 'round' ? p.bar.sizeMM / 2 : p.bar.sizeMM * Math.SQRT1_2
+  const HAIR = 0.1
+  let t = surface(p.roughing ? MILL : BALL), slim = surface(p.roughing ? MILL : BALL, HAIR), rapidTook = 0, plungeTook = 0
+  for (let i = 1; i < segs.length; i++) {
+    const s = segs[i], q = segs[i - 1]
+    if (s.toolChange) { t = surface(BALL); slim = surface(BALL, HAIR); continue }
+    if (s.z >= 0 && q.z >= 0) continue
+    const go = (tool: ToolSurface) => field.carve(across ? q.x : q.y, q.a! * Math.PI / 180, swept + q.z, across ? s.x : s.y, s.a! * Math.PI / 180, swept + s.z, tool, s.rapid)
+    if (s.rapid) rapidTook = Math.max(rapidTook, go(slim))
+    if (!s.rapid && q.rapid && s.x === q.x && s.y === q.y && s.a === q.a) {
+      const turn = ((s.a! % 360) + 360) % 360, k = Math.round((turn * Math.PI / 180) / field.dth) % field.na
+      const stands = field.r[Math.round((across ? s.x : s.y) / field.du) * field.na + k]
+      plungeTook = Math.max(plungeTook, stands - (swept + s.z))
+    }
+    go(t)
+  }
+  return { field, rapidTook, plungeTook }
+}
+const row = (f: RotaryField, u: number) => Array.from({ length: f.na }, (_, k) => f.r[Math.round(u / f.du) * f.na + k])
+
+describe('a model carved on the bar', () => {
+  for (const direction of ['around', 'along'] as const) for (const shape of ['round', 'square'] as const) {
+    it(`comes out as it was drawn, neither cut into nor left thick: passes ${direction}, ${shape} bar`, () => {
+      const p = params({ direction }, { shape, sizeMM: shape === 'round' ? 18 : 16 })
+      const { field, rapidTook } = carve(generateRotaryCarve([block('b', 30)], BALL, true, p), p)
+      let deepest = 0, proud = 0
+      for (let u = 24; u <= 36; u += 1) row(field, u).forEach((r, k) => {
+        const want = blockRadius(k * field.dth)
+        deepest = Math.max(deepest, want - r); proud = Math.max(proud, r - want)
+      })
+      expect(deepest).toBeLessThan(0.08)
+      expect(proud).toBeLessThan(0.2)
+      expect(rapidTook).toBeLessThan(0.05)
+    })
+  }
+
+  it('hangs on its stems, and what is held by the chuck and the tailstock is not touched', () => {
+    const p = params()
+    const { field } = carve(generateRotaryCarve([block('b', 30)], BALL, true, p), p)
+    for (const u of [20, 40]) for (const r of row(field, u)) { expect(r).toBeGreaterThan(1.95); expect(r).toBeLessThan(2.6) }
+    const bare = barSurface('round', 18)
+    for (const u of [3, 7, 53, 57]) row(field, u).forEach((r, k) => expect(r).toBeCloseTo(bare(k * field.dth), 5))
+  })
+
+  it('is roughed by a mill that ramps into the wood at every entry, never straight down its step', () => {
+    for (const direction of ['around', 'along'] as const) {
+      const p = params({ direction }), segs = generateRotaryCarve([block('b', 30)], BALL, true, p)
+      expect(carve(segs.slice(0, segs.findIndex((s) => s.toolChange)), p).plungeTook).toBeLessThan(0.3)
+    }
+  })
+
+  it('is cut right off the end of a bar with no tailstock', () => {
+    const p = params({}, { tailMM: 0, freeEnd: true })
+    const { field } = carve(generateRotaryCarve([block('b', 50)], BALL, true, p), p)
+    expect(Math.max(...row(field, 59.75))).toBeLessThan(0.2)
+    expect(Math.min(...row(field, 50))).toBeGreaterThan(3.9)
+  })
+
+  it('stays over the centreline, turning, whichever way the bar lies', () => {
+    const p = params()
+    const across = generateRotaryCarve([block('b', 30)], BALL, true, p), up = generateRotaryCarve([block('b', 30)], BALL, false, p)
+    expect(new Set(across.map((s) => s.y))).toEqual(new Set([9]))
+    expect(up.map((s) => [s.y, s.x, s.z, s.a])).toEqual(across.map((s) => [s.x, s.y, s.z, s.a]))
+    expect(Math.max(...across.map((s) => s.a!))).toBeGreaterThan(3600)
+  })
+
+  it('roughs every piece before the one tool change, and starts and ends clear of the bar', () => {
+    const p = params({}, { lengthMM: 100 })
+    const segs = generateRotaryCarve([block('one', 28), block('two', 62)], BALL, true, p)
+    const at = segs.findIndex((s) => s.toolChange)
+    expect(segs.filter((s) => s.toolChange).map((s) => s.toolChange)).toEqual(['ball'])
+    const cuts = segs.slice(0, at).filter((s) => !s.rapid).map((s) => s.x)
+    expect([Math.min(...cuts) < 28, Math.max(...cuts) > 62]).toEqual([true, true])
+    for (const s of [segs[0], segs[at], segs[segs.length - 1]]) expect(s.z).toBeCloseTo(5)
+  })
+
+  it('refuses pieces that overlap or run into an end that is held', () => {
+    expect(() => generateRotaryCarve([block('one', 28), block('two', 36)], BALL, true, params())).toThrow(/one and two overlap/)
+    expect(() => generateRotaryCarve([block('b', 12)], BALL, true, params())).toThrow(/end of the bar that is held/)
+    expect(() => generateRotaryCarve([], BALL, true, params())).toThrow(/no model/)
+  })
+})

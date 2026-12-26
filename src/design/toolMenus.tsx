@@ -18,7 +18,7 @@ import { usePathsStore } from '../store/pathsStore'
 import { clientPointOf, visibleRectMM } from '../store/canvasStore'
 import { getBBox } from '../canvas/selectionUtils'
 import { makesNew } from '../canvas/toolSelection'
-import { HOLD_DOWN_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
+import { forStock, HOLD_DOWN_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, type IconComponent } from '../icons/registry'
 import { SHAPES, PART_TYPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
@@ -63,9 +63,9 @@ export function groupMenuItems(g: MenuGroup, side: Side = 'left'): MenuItem[] {
     const reason = unfitReason(e.id, sel, paths)
     return { label: e.label, icon: tinted(<Icon size={14} />, color), title: reason ? `${e.label}: ${reason}` : e.desc, note: reason ?? undefined, onSelect: open }
   }
-  const items: MenuItem[] = g === 'toolpaths' ? TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], opColor({ type: e.id }), () => openForm(e.id, undefined, side)))
-    : g === 'pathtools' ? PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], PATH, () => openForm(e.id, undefined, side)))
-      : g === 'holddown' ? HOLD_DOWN_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], opColor({ type: 'tabs' }), () => openHoldDown(e.id as HoldDownForm, undefined, side)))
+  const items: MenuItem[] = g === 'toolpaths' ? forStock(TOOLPATH_LIST).map((e) => entry(e, OP_ICONS[e.id], opColor({ type: e.id }), () => openForm(e.id, undefined, side)))
+    : g === 'pathtools' ? forStock(PATH_TOOL_LIST).map((e) => entry(e, PATH_TOOL_ICONS[e.id], PATH, () => openForm(e.id, undefined, side)))
+      : g === 'holddown' ? forStock(HOLD_DOWN_LIST).map((e) => entry(e, HOLD_DOWN_ICONS[e.id], opColor({ type: 'tabs' }), () => openHoldDown(e.id as HoldDownForm, undefined, side)))
         : SHAPES.filter((s) => (g === 'parts') === PART_TYPES.has(s.type)).map((s): MenuItem => ({ label: SHAPE_NAME[s.type] ?? s.label, icon: tinted(s.icon, PATH), onSelect: () => armShape(s.type, side) }))
   // Not a shape tool: a clock is a whole going train, worked out in its own panel (ToolRail).
   if (g === 'parts') items.push({ label: 'Clock', icon: tinted(<Clock size={14} />, PATH), title: 'A whole going train from the beat',

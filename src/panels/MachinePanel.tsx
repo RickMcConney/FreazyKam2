@@ -1,4 +1,4 @@
-import { ProfileForm, TrochoidalForm, FlutingForm, PocketForm, DrillForm, VCarveForm, PhotoVCarveForm, InlayForm, Profile3dForm, SurfaceForm, BooleanForm, WeldForm, OffsetForm, PatternForm, NestForm, TabsForm, NodeEditForm, TraceForm, AlongPathForm, DuplicateForm, DoubleSidedForm, TilingForm } from './machine'
+import { ProfileForm, TrochoidalForm, FlutingForm, PocketForm, DrillForm, VCarveForm, PhotoVCarveForm, InlayForm, Profile3dForm, RotaryCarveForm, SurfaceForm, BooleanForm, WeldForm, RevolveForm, OffsetForm, PatternForm, NestForm, TabsForm, NodeEditForm, TraceForm, AlongPathForm, DuplicateForm, DoubleSidedForm, TilingForm } from './machine'
 import { useShallow } from 'zustand/react/shallow'
 import { useState, useEffect } from 'react'
 import { useToolpathStore, formOpOf } from '../store/toolpathStore'
@@ -13,7 +13,7 @@ import { useUIStore, markFormDirty } from '../store/uiStore'
 import { SelectionKindsBar } from './machine/SelectionKindsBar'
 import { helpAttr } from '../help/helpTopics'
 
-type OpType = 'profile' | 'trochoidal' | 'fluting' | 'pocket' | 'drill' | 'surface' | 'vcarve' | 'photovcarve' | 'inlay' | 'profile3d' | 'boolean' | 'weld' | 'offset' | 'pattern' | 'nest' | 'tabs' | 'nodeedit' | 'trace' | 'along' | 'duplicate' | 'doublesided' | 'tiling'
+type OpType = 'profile' | 'trochoidal' | 'fluting' | 'pocket' | 'drill' | 'surface' | 'vcarve' | 'photovcarve' | 'inlay' | 'profile3d' | 'rotary3d' | 'boolean' | 'weld' | 'revolve' | 'offset' | 'pattern' | 'nest' | 'tabs' | 'nodeedit' | 'trace' | 'along' | 'duplicate' | 'doublesided' | 'tiling'
 type FormState = null | 'menu' | OpType
 
 // ─── Main panel ───────────────────────────────────────────────────────────────
@@ -140,6 +140,8 @@ export default function MachinePanel() {
         <DrillForm key={editOpId ?? 'new'} onClose={closeForm} editOp={editOp?.type === 'drill' ? editOp : undefined} />
       ) : activeForm === 'profile3d' ? (
         <Profile3dForm key={editOpId ?? 'new'} onClose={closeForm} editOp={editOp?.type === 'profile3d' ? editOp : undefined} />
+      ) : activeForm === 'rotary3d' ? (
+        <RotaryCarveForm key={editOpId ?? 'new'} onClose={closeForm} editOp={editOp?.type === 'rotary3d' ? editOp : undefined} />
       ) : activeForm === 'surface' ? (
         <SurfaceForm key={editOpId ?? 'new'} onClose={closeForm} editOp={editOp?.type === 'surface' ? editOp : undefined} />
       ) : activeForm === 'vcarve' ? (
@@ -152,6 +154,8 @@ export default function MachinePanel() {
         <BooleanForm key={editBool?.resultId ?? 'new'} onClose={closeForm} editCtx={editBool ?? undefined} />
       ) : activeForm === 'weld' ? (
         <WeldForm onClose={closeForm} />
+      ) : activeForm === 'revolve' ? (
+        <RevolveForm onClose={closeForm} />
       ) : activeForm === 'offset' ? (
         <OffsetForm key={editOffset?.defId ?? 'new'} onClose={closeForm} editCtx={editOffset ?? undefined} />
       ) : activeForm === 'pattern' ? (

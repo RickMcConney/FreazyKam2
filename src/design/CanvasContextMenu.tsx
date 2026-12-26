@@ -10,6 +10,7 @@ import { useUIStore } from '../store/uiStore'
 import { openGroupMenuHere } from './toolMenus'
 import { usePathsStore, bakePathsStep } from '../store/pathsStore'
 import { useCanvasStore } from '../store/canvasStore'
+import { useWorkpieceStore } from '../store/workpieceStore'
 import { getBBox } from '../canvas/selectionUtils'
 import { selectAllOnSheet } from '../canvas/useSheets'
 import { splitCompoundPath } from '../canvas/nodeUtils'
@@ -108,6 +109,7 @@ export function canvasItems(): MenuItem[] {
     { label: 'Shapes…', icon: <Shapes size={14} />, shortcut: shortcutLabel('shapes'), onSelect: () => openGroupMenuHere('shapes') },
     { kind: 'separator' },
     { label: 'Snap to grid', checked: ui.snapEnabled, shortcut: shortcutLabel('snap'), onSelect: () => ui.toggleSnap() },
+    { label: 'Lock grid size', checked: !!ui.gridLock, title: 'Keep the grid at this size whatever the zoom', onSelect: () => ui.toggleGridLock(useCanvasStore.getState().zoomPct, useWorkpieceStore.getState().units) },
     { label: 'Lock dragging', checked: ui.moveLocked, shortcut: shortcutLabel('lock'), title: 'Parts move only by Shift-drag, arrow keys or typed values', onSelect: () => ui.toggleMoveLock() },
     { kind: 'separator' },
     { label: 'Hold-down…', icon: <HoldIcon size={14} />, title: 'How the parts are held: tabs and holding strips', onSelect: () => openGroupMenuHere('holddown') },

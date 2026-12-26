@@ -6,11 +6,11 @@ import { LengthField } from '../../components/LengthField'
 import { NumericInput } from '../../components/NumericInput'
 import { NUMERIC_HINT } from '../../components/parseNumeric'
 import { ICON } from '../../theme'
-import { AlertCircle, AlertTriangle, Loader2, Pencil, Play, RotateCcw, Square } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Gauge, Loader2, Pencil, Play, RotateCcw, Square } from 'lucide-react'
 import { goSimulate } from '../../sim/startSimulation'
 import { OP_ICONS, PATH_TOOL_ICONS } from '../../icons/registry'
 import { opColor, PATH_COLOR } from '../../colors'
-import OpReadouts, { FeedsLine, FeedsSection } from '../../design/OpReadouts'
+import OpReadouts, { FeedsLine } from '../../design/OpReadouts'
 import { openGroupMenuAtSelection, showToolGroup } from '../../design/toolMenus'
 import { pathVisual } from '../pathVisual'
 import { abortGeneration } from '../../workers/abortGeneration'
@@ -22,10 +22,11 @@ import { SectionTitle, useOpenSection, ValueList, ValueSummary, type SectionValu
 export type { SectionValue }
 import { useWorkpieceStore, fmtLen, MM_PER_INCH } from '../../store/workpieceStore'
 import { useGenProgressStore } from '../../store/genProgressStore'
-import { useToolpathStore, batchOf, type AnyOperation } from '../../store/toolpathStore'
+import { useToolpathStore, batchOf, isSecondHalf, pathIdsOf, type AnyOperation } from '../../store/toolpathStore'
 import { effectiveStepDownMM } from '../../cam/feeds'
 import { depthFromPercent, stockLeftMM } from '../../cam/stockDepth'
 import { Segmented } from '../../ui'
+import { helpAttr } from '../../help/helpTopics'
 import { resolveStartZ, listFlatFloorOps, type StartFrom, type StartZ } from '../../cam/startHeight'
 import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
 import { useFormDefaultsStore } from '../../store/formDefaultsStore'
@@ -53,6 +54,13 @@ export function useSessionOps() {
     // different set of boundaries.
     liveEntries: (): { key: string; opId: string }[] =>
       Object.entries(byKey).flatMap(([key, id]) => (isLive(id) ? [{ key, opId: id }] : [])),
+    // The operation this form made of what is selected NOW, its main half: whose feeds a new form
+    // shows once it has generated. It stays "New", and showed none until it was opened again.
+    madeOf: <T extends AnyOperation['type']>(type: T, pathIds: string[]): Extract<AnyOperation, { type: T }> | undefined => {
+      const ids = new Set(Object.values(byKey))
+      return operations.find((o): o is Extract<AnyOperation, { type: T }> =>
+        o.type === type && ids.has(o.id) && !isSecondHalf(o) && pathIdsOf(o).some((id) => pathIds.includes(id)))
+    },
     // Earliest live op of this session in PROGRAM order — the one to hand the start-height
     // resolver as "this operation", since it ignores that op and everything after it. A
     // form that has already generated is looking at ops it is about to overwrite; without
@@ -623,14 +631,13 @@ export function ToolSection({ id, title, pickerId, picker, values, oneOf, feedsO
   picker: React.ReactNode
   values: SectionValue[]
   oneOf?: readonly string[]
-  /** The operation this tool cuts, once there is one, and the tool picked for it: its feeds and
-   *  speeds stand in the box, and in a line of the closed one. `roughing`, `follows`: see FeedsSection. */
-  feedsOf?: { op: AnyOperation; tool: Tool; roughing?: boolean; follows?: string }
+  /** The operation this tool cuts, once there is one, and the tool picked for it: what it runs at
+   *  is a line at the box's foot, which opens the Feeds & speeds window. `roughing`: see FeedsEditor. */
+  feedsOf?: { op: AnyOperation; tool: Tool; roughing?: boolean }
   children?: React.ReactNode
 }) {
   const [open, flip] = useOpenSection(id, false, oneOf)
-  // Something to open: its settings, or only the feeds of the operation it cuts.
-  const opens = values.length > 0 || !!feedsOf
+  const opens = values.length > 0
   const box = useRef<HTMLDivElement>(null)
   const toggle = () => {
     flip()
@@ -657,9 +664,8 @@ export function ToolSection({ id, title, pickerId, picker, values, oneOf, feedsO
       {/* The closed list opens them too: a value is what one clicks to change it. */}
       {opens && !open && (
         <button type="button" onClick={toggle} aria-label={`Edit ${title} settings`}
-          className="w-full text-left px-2 pt-0.5 pb-1.5 rounded-b-md hover:bg-hover transition-colors">
+          className={`w-full text-left px-2 pt-0.5 pb-1.5 hover:bg-hover transition-colors ${feedsOf ? '' : 'rounded-b-md'}`}>
           {oneOf ? <ValueSummary values={values} /> : <ValueList values={values} />}
-          {feedsOf && <FeedsLine {...feedsOf} />}
         </button>
       )}
       {open && opens && <div id={bodyId} className="px-2 pb-2 space-y-2.5">
@@ -680,8 +686,16 @@ export function ToolSection({ id, title, pickerId, picker, values, oneOf, feedsO
           </div>
         )}
         {children}
-        {feedsOf && <FeedsSection {...feedsOf} />}
       </div>}
+      {feedsOf && (
+        <button type="button" onClick={() => useUIStore.setState({ feedsFor: { opId: feedsOf.op.id, roughing: feedsOf.roughing } })}
+          title="Run this toolpath faster or slower than its tool normally would" {...helpAttr('feeds-speeds')}
+          className="group/feeds w-full text-left flex items-start gap-1.5 px-2 py-1.5 border-t border-subtle rounded-b-md hover:bg-hover transition-colors">
+          <Gauge size={13} className="shrink-0 mt-0.5 text-icon" />
+          <span className="flex-1 min-w-0"><FeedsLine {...feedsOf} /></span>
+          <span className="shrink-0 text-body leading-snug text-tint-select-fg group-hover/feeds:underline">Adjust…</span>
+        </button>
+      )}
     </div>
   )
 }
@@ -1060,6 +1074,12 @@ export function useSingleGenerate<F extends object>(type: BatchGenerateArgs['typ
   const run = (a: SingleGenerate, form: F) => generate(singleGenerateArgs(a, session), form)
   const reasonFor = (a: SingleGenerate | null) => generateReason(a && singleGenerateArgs(a, session))
   return { generating, errorMsg, generate: run, reasonFor }
+}
+
+/** Whose feeds a one-operation form shows: the one it edits, or made under `key`. */
+export function useFeedOp<O extends AnyOperation>(editOp: O | undefined, session: { liveOpId: (key: string) => string | undefined }, key: string): O | undefined {
+  const made = session.liveOpId(key)
+  return useToolpathStore((s) => editOp ?? (made ? s.operations.find((o) => o.id === made) as O | undefined : undefined))
 }
 
 /** Whether Shift or Alt is held: Pocket's Shift-click asks for something no setting says, so

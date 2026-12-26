@@ -17,6 +17,7 @@ import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { useToolStore } from '../store/toolStore'
 import { useCanvasStore, visibleRectMM, fitViewTo } from '../store/canvasStore'
+import { wrongStock } from '../cam/rotary'
 import { TOOLPATH_LIST, PATH_TOOL_LIST, HOLD_DOWN_LIST, JOB_LIST } from '../design/AddToolpaths'
 import { OP_ICONS, PATH_TOOL_ICONS, HOLD_DOWN_ICONS } from '../icons/registry'
 import { openHoldDown, type HoldDownForm } from '../design/openHoldDown'
@@ -33,7 +34,7 @@ import { shortcutLabel } from '../shortcuts'
 import { cx } from '../ui'
 import { useLayer, dialogOpen } from '../ui/layers'
 
-type Item = { id: string; label: string; group: string; icon?: ReactNode; hint?: string; keywords?: string; run: () => void }
+type Item = { id: string; label: string; group: string; icon?: ReactNode; hint?: string; keywords?: string; /** Not listed until it is searched for. */ hidden?: boolean; run: () => void }
 
 const usePalette = create<{ open: boolean; set: (open: boolean) => void }>((set) => ({ open: false, set: (open) => set({ open }) }))
 export const openPalette = () => usePalette.getState().set(true)
@@ -42,6 +43,13 @@ export const togglePalette = () => { const { open, set } = usePalette.getState()
 
 const I = (C: typeof Search) => <C size={15} />
 const inDesign = (f: () => void, carryForm = false) => () => { if (goDesign(carryForm)) f() }
+
+/** A tool this stock cannot use: left out of the list until it is searched for, and then said why.
+ *  Picking it says so too (uiStore's form gate). */
+const stockHint = (id: string): Pick<Item, 'hint' | 'hidden'> => {
+  const rotary = !!useWorkpieceStore.getState().rotary
+  return wrongStock(id, rotary) ? { hint: rotary ? 'flat board only' : 'rotary stock only', hidden: true } : {}
+}
 
 function commands(): Item[] {
   const ui = useUIStore.getState()
@@ -65,19 +73,19 @@ function commands(): Item[] {
     { id: 'constrain', label: 'Constrain', group: 'Draw', icon: I(Link2), hint: shortcutLabel('constrain'), run: tool('constrain') },
     ...TOOLPATH_LIST.map((e): Item => {
       const Icon = OP_ICONS[e.id] ?? Route
-      return { id: `op-${e.id}`, label: e.label, group: 'Add toolpath', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openForm(e.id, undefined, 'left')) }
+      return { id: `op-${e.id}`, label: e.label, ...stockHint(e.id), group: 'Add toolpath', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openForm(e.id, undefined, 'left')) }
     }),
     ...PATH_TOOL_LIST.map((e): Item => {
       const Icon = PATH_TOOL_ICONS[e.id] ?? Spline
-      return { id: `pt-${e.id}`, label: e.label, group: 'Modify', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openForm(e.id, 'pathtools', 'left')) }
+      return { id: `pt-${e.id}`, label: e.label, ...stockHint(e.id), group: 'Modify', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openForm(e.id, 'pathtools', 'left')) }
     }),
     ...HOLD_DOWN_LIST.map((e): Item => {
       const Icon = HOLD_DOWN_ICONS[e.id] ?? Route
-      return { id: `hd-${e.id}`, label: e.label, group: 'Hold-down', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openHoldDown(e.id as HoldDownForm, undefined, 'left')) }
+      return { id: `hd-${e.id}`, label: e.label, ...stockHint(e.id), group: 'Hold-down', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openHoldDown(e.id as HoldDownForm, undefined, 'left')) }
     }),
     ...JOB_LIST.map((e): Item => {
       const Icon = HOLD_DOWN_ICONS[e.id] ?? Route
-      return { id: `job-${e.id}`, label: e.label, group: 'Job', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openForm(e.id, undefined, 'left')) }
+      return { id: `job-${e.id}`, label: e.label, ...stockHint(e.id), group: 'Job', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openForm(e.id, undefined, 'left')) }
     }),
     { id: 'lib-tools', label: 'Tool library', group: 'Workshop', icon: I(Wrench), keywords: 'bits cutters end mill', run: () => ui.openLibrary('tools') },
     { id: 'lib-materials', label: 'Materials', group: 'Workshop', icon: I(Layers), keywords: 'wood mdf plywood feeds', run: () => ui.openLibrary('materials') },
@@ -154,7 +162,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   useLayer(true, 'dialog', onClose)
   // Built once per opening: what the drawing and the program hold right now.
   const all = useMemo(() => [...commands(), ...things()], [])
-  const cmds = useMemo(() => all.filter((i) => !['Object', 'Operation', 'Tool library'].includes(i.group)), [all])
+  const cmds = useMemo(() => all.filter((i) => !i.hidden && !['Object', 'Operation', 'Tool library'].includes(i.group)), [all])
   const shown = useMemo(() => (query.trim() ? rank(all, query) : cmds).slice(0, MAX_SHOWN), [all, cmds, query])
   useEffect(() => setAt(0), [query])
   useEffect(() => { list.current?.querySelector(`[data-i="${at}"]`)?.scrollIntoView({ block: 'nearest' }) }, [at])

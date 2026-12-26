@@ -125,10 +125,10 @@ function ProfileEditor({ profile }: { profile: PostProcessorProfile }) {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Rapid move" hint="Placeholders: {x} {y} {z}" warn={motionWarning(profile.rapidTemplate)}>
+        <Field label="Rapid move" hint="Placeholders: {x} {y} {z}, and {a}, a rotary's angle. Left out, A{a} is added on a rotary job" warn={motionWarning(profile.rapidTemplate)}>
           <input type="text" value={profile.rapidTemplate} onChange={(e) => up({ rapidTemplate: e.target.value })} className={inputCls} />
         </Field>
-        <Field label="Cut move" hint="Placeholders: {x} {y} {z} {f}" warn={motionWarning(profile.cutTemplate)}>
+        <Field label="Cut move" hint="Placeholders: {x} {y} {z} {f}, and {a}, a rotary's angle. Left out, A{a} is added on a rotary job" warn={motionWarning(profile.cutTemplate)}>
           <input type="text" value={profile.cutTemplate} onChange={(e) => up({ cutTemplate: e.target.value })} className={inputCls} />
         </Field>
       </div>
@@ -282,7 +282,7 @@ export default function PostProcessorPanel() {
               </button>
             )}
             <span className="text-label text-secondary">
-              Placeholders: {'{x}'} {'{y}'} {'{z}'} {'{f}'} {'{s}'}
+              Placeholders: {'{x}'} {'{y}'} {'{z}'} {'{f}'} {'{s}'} {'{a}'}
             </span>
           </span>
         </div>

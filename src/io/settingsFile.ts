@@ -39,16 +39,16 @@ export const SETTINGS_EXT = '.fkset'
 const MACHINE_KEYS = [
   'machineName', 'tableLimitWidthMM', 'tableLimitHeightMM', 'tableLimitDepthMM',
   'machineRigidity', 'maxFeedMmMin', 'minSpindleRpm', 'maxSpindleRpm', 'spindleType', 'customDialRpm', 'autoFeedEnabled',
-  'accelXYMmS2', 'accelZMmS2', 'rapidRateXYMmMin', 'maxRateZMmMin', 'junctionDeviationMM', 'machineXDir',
+  'accelXYMmS2', 'accelZMmS2', 'rapidRateXYMmMin', 'maxRateZMmMin', 'maxRateADegMin', 'accelADegS2', 'junctionDeviationMM', 'machineXDir',
 ] as const
 const STOCK_KEYS = ['widthMM', 'heightMM', 'thicknessMM', 'units', 'origin', 'zOrigin', 'material', 'safeHeightMM'] as const
 // Everything the Machine tab and the interface keep between visits, by the stores' own lists,
 // but for what is this browser's alone. A key added to a store travels unless it is named here.
 /** Commands typed at the console: a record of this machine's sessions, not a setting. */
 const MACHINE_TAB_STAYS = ['cmdHistory'] as const
-/** Where the user is, not what they prefer: Draw or CAM, the tab that goes with it, and the
- *  bookkeeping of the drag lock CAM puts on (`railModeChange`). */
-const INTERFACE_STAYS = ['railMode', 'projectTab', 'moveLockedBeforeCam'] as const
+/** Where the user is, not what they prefer: Draw or CAM, the tab that goes with it, the
+ *  bookkeeping of the drag lock CAM puts on (`railModeChange`), and the grid held for the work at hand. */
+const INTERFACE_STAYS = ['railMode', 'projectTab', 'moveLockedBeforeCam', 'gridLock'] as const
 const without = <K extends string, X extends K>(keys: readonly K[], out: readonly X[]) =>
   keys.filter((k): k is Exclude<K, X> => !(out as readonly string[]).includes(k))
 const MACHINE_TAB_KEYS = without(PERSISTED_MACHINE_KEYS, MACHINE_TAB_STAYS)
@@ -68,7 +68,7 @@ const CHECKS: Partial<Record<typeof MACHINE_TAB_KEYS[number] | typeof INTERFACE_
   railView: oneOf('list', 'tiles'), alignTo: oneOf('selection', 'sheet'),
   // Null is a setting of its own (spread evenly), so its type is not the one it has now.
   distributeGapMM: (v) => v === null || atLeast(0)(v),
-  sheetMarginMM: atLeast(0), feedTime: oneOf('min', 's'),
+  sheetMarginMM: atLeast(0), stockMarginMM: atLeast(0), barMarginMM: atLeast(0), feedTime: oneOf('min', 's'),
 }
 function settingsIn(now: Record<string, unknown>, incoming: unknown): Record<string, unknown> {
   const out = pickKnown(now, incoming)
@@ -375,6 +375,7 @@ const MACHINE_LABELS: Record<typeof MACHINE_KEYS[number], [string, string]> = {
   machineRigidity: ['Rigidity', ''], maxFeedMmMin: ['Max feed', 'mm/min'], minSpindleRpm: ['Min spindle', 'rpm'],
   maxSpindleRpm: ['Max spindle', 'rpm'], spindleType: ['Spindle type', ''], customDialRpm: ['Custom dial', 'rpm'], autoFeedEnabled: ['Auto feeds', ''],
   accelXYMmS2: ['Accel X/Y', 'mm/s²'], accelZMmS2: ['Accel Z', 'mm/s²'], rapidRateXYMmMin: ['Rapid rate X/Y', 'mm/min'], maxRateZMmMin: ['Z max rate', 'mm/min'],
+  maxRateADegMin: ['A max rate', '°/min'], accelADegS2: ['Accel A', '°/s²'],
   junctionDeviationMM: ['Junction deviation', 'mm'], machineXDir: ['Machine +X points', ''],
 }
 
@@ -475,6 +476,8 @@ export function applySettings(file: SettingsFile, keys: SectionKey[], modes: Par
         // document, so this import must be one the user can undo.
         const ws = useWorkpieceStore.getState()
         const v = pickKnown(pick(ws, STOCK_KEYS), s.stock) as Partial<Record<typeof STOCK_KEYS[number], never>>
+        // Stock defaults are a flat board's.
+        ws.setRotary(null)
         if (v.widthMM !== undefined) ws.setWidth(v.widthMM)
         if (v.heightMM !== undefined) ws.setHeight(v.heightMM)
         if (v.thicknessMM !== undefined) ws.setThickness(v.thicknessMM)

@@ -42,7 +42,7 @@ import { TabLayer } from './layers/TabLayer'
 import { TilingLayer } from './layers/TilingLayer'
 import { ToolpathLayer } from './layers/ToolpathLayer'
 import { TracePreviewLayer } from './layers/TracePreviewLayer'
-import { WorkpieceLayer } from './layers/WorkpieceLayer'
+import { WorkpieceLayer, RotaryCentreline } from './layers/WorkpieceLayer'
 import { closestVisiblePath, imageUnder, onCanvas, useFlatCache } from './pathHit'
 import { dragBoxEncloses } from './selectionUtils'
 import { useCanvasKeys } from './useCanvasKeys'
@@ -148,6 +148,7 @@ export default function CanvasStage() {
   const setCursorMM = useCanvasStore((s) => s.setCursorMM)
   const hoverCursor = useCanvasStore((s) => s.hoverCursor)
   const inSimulate = useUIStore((s) => s.step === 'simulate')
+  const simControls = useUIStore((s) => s.simControls)
   // Simulate's 2D view: what it shows of the drawing and the toolpaths (SimViewBar).
   const sim2d = useUIStore((s) => s.sim2d)
   const showShapes = !inSimulate || sim2d.shapes
@@ -727,6 +728,7 @@ useNudge(gesture)
         <Layer x={viewport.x} y={viewport.y} scaleX={viewport.scale} scaleY={-viewport.scale}>
           <WorkpieceLayer viewport={viewport} />
           <GridLayer viewport={viewport} stageWidth={size.width} stageHeight={size.height} />
+          <RotaryCentreline viewport={viewport} />
           <DoubleSidedGuideLayer viewport={viewport} />
           {showShapes && <DesignLayer
             viewport={viewport}
@@ -936,7 +938,7 @@ useNudge(gesture)
 
       {inDesign && <CanvasControls />}
       {inDesign && <CanvasBottomBars />}
-      <ZoomControls zoomBy={zoomBy} fitToWorkpiece={fitToWorkpiece} zoomToActualSize={zoomToActualSize} realPx={realPx} />
+      {(!inSimulate || simControls) && <ZoomControls zoomBy={zoomBy} fitToWorkpiece={fitToWorkpiece} zoomToActualSize={zoomToActualSize} realPx={realPx} />}
     </div>
   )
 }

@@ -1,13 +1,14 @@
+import { FileCode, PanelLeftOpen } from 'lucide-react'
 import { useEffect, lazy, Suspense } from 'react'
 import { preloadFonts, loadFont, SINGLE_LINE_FONT_FAMILY } from './shapes/textGenerator'
 import TopBar from './components/TopBar'
 import { ProjectSheet } from './components/ProjectSettings'
 import { selectAllOnSheet } from './canvas/useSheets'
-import { Sheet } from './ui'
+import { Sheet, IconButton } from './ui'
 import LeftPanel from './design/LeftPanel'
 import ToolRail from './design/ToolRail'
 import StartPanel from './design/StartPanel'
-import SimulatePanel, { SimViewBar } from './design/SimulatePanel'
+import SimulatePanel, { SimViewBar, showSimControls } from './design/SimulatePanel'
 import GcodeViewer from './panels/GcodeViewer'
 import SdCardPanel from './panels/SdCardPanel'
 import StatusBar from './components/StatusBar'
@@ -25,6 +26,7 @@ import { triggerProjectSave } from './io/fileSystem'
 import SaveDialog from './components/SaveDialog'
 import EscapementInfoPanel from './panels/EscapementInfoPanel'
 import ClockInfoPanel from './panels/ClockInfoPanel'
+import FeedsPanel from './panels/FeedsPanel'
 import MachineControlPanel from './panels/MachineControlPanel'
 import { useWorkpieceStore } from './store/workpieceStore'
 import { useToolpathStore, pathIdsOf, type AnyOperation } from './store/toolpathStore'
@@ -41,6 +43,7 @@ import { migrateCustomSpindle, syncActiveSpindleRange } from './store/spindleMig
 import { opsAffectedByStockChange } from './cam/stockDependents'
 import { useSimStore } from './store/simStore'
 import { installSimAutoReload } from './sim/simAutoReload'
+import { installRotarySeat } from './store/rotarySeat'
 import { useSimClock } from './sim/useSimClock'
 import { installRegistrationSync } from './tools/registrationOps'
 import { installPathClipboard } from './io/pathClipboard'
@@ -94,9 +97,20 @@ function MainWorkspace() {
 function LeftColumn() {
   const step = useUIStore((s) => s.step)
   const hasGcode = useSimStore((s) => !!s.gcode)
+  const folded = useUIStore((s) => s.simGcodeCollapsed)
   const column = 'flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
   if (step === 'machine') return <aside className={`w-[280px] xl:w-[320px] ${column}`} aria-label="Machine and job"><SdCardPanel /></aside>
-  if (step === 'simulate') return hasGcode ? <aside className={`w-[320px] ${column}`} aria-label="G-code"><GcodeViewer /></aside> : null
+  if (step === 'simulate') {
+    if (!hasGcode) return null
+    const fold = useUIStore.getState().setSimGcodeCollapsed
+    return folded ? (
+      <aside className={`w-[48px] items-center pt-2.5 gap-1 ${column}`} aria-label="G-code (folded)">
+        <IconButton label="Show the G-code" size={28} onClick={() => fold(false)}><PanelLeftOpen size={16} /></IconButton>
+        <span className="w-6 h-px bg-default my-1" />
+        <IconButton label="G-code" size={36} onClick={() => fold(false)}><FileCode size={18} /></IconButton>
+      </aside>
+    ) : <aside className={`w-[320px] ${column}`} aria-label="G-code"><GcodeViewer onFold={() => fold(true)} /></aside>
+  }
   return <><ToolRail /><StartPanel /></>
 }
 
@@ -199,6 +213,7 @@ function useKeyboardShortcuts() {
           if (sim.gcode) { e.preventDefault(); sim.playing ? sim.pause() : sim.play() }
           return
         }
+        case 'sim-controls': e.preventDefault(); showSimControls(!ui.simControls); return
         case 'prev-op': case 'next-op': if (stepProgram(sc.id === 'next-op' ? 1 : -1)) e.preventDefault(); return
         case 'hide-op': {
           const id = ui.machineFormActive ? ui.editOpId : null
@@ -238,7 +253,8 @@ function useStockDependentSync() {
         state.widthMM === prev.widthMM &&
         state.heightMM === prev.heightMM &&
         state.thicknessMM === prev.thicknessMM &&
-        state.origin === prev.origin
+        state.origin === prev.origin &&
+        state.rotary === prev.rotary
       ) return
       // Held cuts: tabs on their paths, or the sheet's strips — which any profile may cross.
       const tabbed = new Set(useTabStore.getState().tabs.map((t) => t.pathId))
@@ -346,6 +362,8 @@ function useSpindleLibrarySync() {
 // While the simulator is up, keep it in step with the program — see sim/simAutoReload.ts.
 function useSimAutoReload() {
   useEffect(() => installSimAutoReload(), [])
+  // Before anything reads them: the models of a restored project are already seated in it.
+  useEffect(() => installRotarySeat(), [])
 }
 
 // A double-sided or tiled job's holes drill themselves — see tools/registrationOps.ts.
@@ -492,6 +510,7 @@ export default function App() {
           watched while a spinner is held down, not a dialog. */}
       <EscapementInfoPanel />
       <ClockInfoPanel />
+      <FeedsPanel />
       {/* The one right-click menu, and no browser menu where the app has none. */}
       <ContextMenuHost />
       <CommandPalette />

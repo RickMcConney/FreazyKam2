@@ -183,7 +183,7 @@ function toolpathSummary(op: AnyOperation, tools: Tool[]) {
     ...(op.feedPercent !== undefined ? { feedPercent: op.feedPercent } : {}),
     ...(op.plungePercent !== undefined ? { plungePercent: op.plungePercent } : {}),
     ...(op.spindlePercent !== undefined ? { spindlePercent: op.spindlePercent } : {}),
-    ...(op.type === 'profile3d' && op.roughingFeeds ? { roughingFeeds: op.roughingFeeds } : {}),
+    ...((op.type === 'profile3d' || op.type === 'rotary3d') && op.roughingFeeds ? { roughingFeeds: op.roughingFeeds } : {}),
     ...(op.status === 'done' ? { result: cutStats(op) } : {}),
   }
 }
@@ -234,7 +234,7 @@ export const commands: Record<string, Command> = {
       connected: true,
       build: BUILD_DATE,
       project: { name: project.name, unsavedChanges: hasUnsavedWork() },
-      stock: { widthMM: wp.widthMM, heightMM: wp.heightMM, thicknessMM: wp.thicknessMM, material: wp.material, zZeroAt: wp.zOrigin, xyOrigin: wp.origin },
+      stock: { widthMM: wp.widthMM, heightMM: wp.heightMM, thicknessMM: wp.thicknessMM, material: wp.material, zZeroAt: wp.zOrigin, xyOrigin: wp.origin, ...(wp.rotary ? { rotary: wp.rotary } : {}) },
       displayUnits: wp.units,
       postProcessor: usePostProcessorStore.getState().getActiveProfile().name,
       paths: usePathsStore.getState().paths.length,
@@ -717,6 +717,7 @@ const editCommands: Record<string, Command> = {
   set_stock: (p) => {
     const wp = useWorkpieceStore.getState()
     const w = optNum(p, 'widthMM'), h = optNum(p, 'heightMM'), t = optNum(p, 'thicknessMM')
+    if (wp.rotary && (w ?? h ?? t) !== undefined) throw new Error('This project has rotary stock, whose size is set in Project settings, Stock. Only the material can be set here.')
     for (const [k, v] of [['widthMM', w], ['heightMM', h], ['thicknessMM', t]] as const) {
       if (v !== undefined && v <= 0) throw new Error(`"${k}" must be more than 0.`)
     }
@@ -842,6 +843,7 @@ const toolpathCommands: Record<string, Command> = {
 
   create_toolpath: async (p) => {
     const kind = toolpathKind(p.type)
+    if (useWorkpieceStore.getState().rotary) throw new Error('This project has rotary stock. The toolpaths for it are not in this version; the ones here cut flat stock only.')
     const ids = optStrings(p, 'pathIds') ?? []
     const points = drillPoints(p.points)
     if (points.length > 0 && !kind.points) throw new Error(`"points" is not taken by a ${kind.type}.`)

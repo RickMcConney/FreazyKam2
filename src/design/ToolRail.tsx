@@ -31,7 +31,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown, LayoutGrid, List, MousePointer2Off, MousePointerSquareDashed, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react'
 import { openProjectSettings } from './openProjectSettings'
 import { useSetupFacts } from './setupFacts'
-import { HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
+import { useWorkpieceStore } from '../store/workpieceStore'
+import { forStock, HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
 import { useUIStore, openForm, CAM_GROUPS, railModeOf, type RailMode } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
@@ -78,6 +79,8 @@ function useGroups(): { top: Row[]; groups: Group[] } {
   const paths = usePathsStore((s) => s.paths)
   const selectedIds = usePathsStore((s) => s.selectedIds)
   const sel = paths.filter((p) => selectedIds.includes(p.id))
+  // Only the tools for this stock: a bar's or a board's (forStock).
+  const rotary = useWorkpieceStore((s) => !!s.rotary)
   const ui = () => useUIStore.getState()
   const openForm_ = formActive ? form : null
 
@@ -115,18 +118,18 @@ function useGroups(): { top: Row[]; groups: Group[] } {
       shape,
     ] },
     { key: 'pathtools', label: 'Modify',
-      rows: PATH_TOOL_LIST.map((e) => entry(e, PATH_TOOL_ICONS[e.id], () => openForm(e.id, undefined, 'left'), PATH)) },
+      rows: forStock(PATH_TOOL_LIST, rotary).map((e) => entry(e, PATH_TOOL_ICONS[e.id], () => openForm(e.id, undefined, 'left'), PATH)) },
     { key: 'toolpaths', label: 'Toolpaths',
-      rows: TOOLPATH_LIST.map((e) => entry(e, OP_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
+      rows: forStock(TOOLPATH_LIST, rotary).map((e) => entry(e, OP_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
     { key: 'holddown', label: 'Hold-down',
-      rows: HOLD_DOWN_LIST.map((e) => {
+      rows: forStock(HOLD_DOWN_LIST, rotary).map((e) => {
         // Holding strips are tabs between parts: the tabs' colour.
         const r = entry(e, HOLD_DOWN_ICONS[e.id], () => openHoldDown(e.id as HoldDownForm, undefined, 'left'), opColor({ type: 'tabs' }))
         // Holding strips are the Tabs form on its strips kind: lit with Tabs, not on their own.
         return e.id === 'bridges' ? { ...r, active: false } : r
       }) },
     { key: 'job', label: 'Job',
-      rows: JOB_LIST.map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
+      rows: forStock(JOB_LIST, rotary).map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
   ]
   // Selecting is what a click does when no tool is on, so there is no Select tool row: a tool
   // is put down by Esc, its own row again or the × of its settings (V does it too). The row
@@ -144,7 +147,8 @@ function useGroups(): { top: Row[]; groups: Group[] } {
     tool('measure', 'Measure', 'Measure — click two points', 'measure'),
     tool('constrain', 'Constrain', 'Constrain — hold one part relative to another', undefined, HELD),
   ]
-  return { top, groups }
+  // A bar has no Hold-down and no Job: the group goes with its last tool.
+  return { top, groups: groups.filter((g) => g.rows.length > 0) }
 }
 
 const MODES: { value: RailMode; label: string; title: string; Icon: IconComponent }[] = [
@@ -314,6 +318,7 @@ export default function ToolRail() {
             {rows(g.rows)}
           </div>
         ))}
+        {mode === 'cam' && !collapsed && <StockNote />}
         </div>
       </nav>
       {tip && !replaced && (
@@ -324,6 +329,18 @@ export default function ToolRail() {
         </div>
       )}
     </>
+  )
+}
+
+/** Where the board's tools went, for someone looking for Pocket on a bar. */
+function StockNote() {
+  const rotary = useWorkpieceStore((s) => !!s.rotary)
+  if (!rotary) return null
+  return (
+    <button type="button" onClick={openProjectSettings} title="Open the project settings, where the stock is flat or rotary"
+      className="mx-1 mt-1 px-1 py-1 rounded text-left text-label text-tertiary hover:text-primary hover:bg-hover flex-shrink-0">
+      Flat-board tools are hidden for rotary stock
+    </button>
   )
 }
 
@@ -347,9 +364,10 @@ function StockRow({ collapsed, narrow }: { collapsed: boolean; narrow: boolean }
       className={cx('mx-0.5 mb-3 py-1.5 flex items-center gap-2 px-2 rounded-md bg-raised border hover:border-default text-left flex-shrink-0',
         open ? 'border-default' : 'border-subtle')}>
       {stock.tile}
-      {/* Material over size, each on its line: side by side they do not fit the list's width. */}
+      {/* What it is and its material over its size: side by side they do not fit the list's width.
+          Named, as a material alone did not say it was the way to the stock's settings. */}
       <span className="flex-1 min-w-0 flex flex-col">
-        <span className="truncate text-label text-secondary">{stock.lines[0]}</span>
+        <span className="truncate text-label text-secondary"><span className="font-semibold text-primary">Stock</span> · {stock.lines[0]}</span>
         <span className="truncate text-label text-tertiary">{stock.lines[1]}</span>
       </span>
       {!narrow && <SlidersHorizontal size={14} className="text-icon flex-shrink-0" />}

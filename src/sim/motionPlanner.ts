@@ -32,6 +32,10 @@ export interface MotionLimits {
   maxRateXYMmMin: number   // X/Y max rate — rapids run at it; 0 = unknown
   maxRateZMmMin: number    // Z max rate, mm/min; 0 = unknown
   junctionDeviationMM: number
+  /** The A axis, degrees (per minute, per second squared). The controller plans a degree as if it
+   *  were a millimetre, so they go in beside the others. Unset: A is not limited. */
+  maxRateADegMin?: number
+  accelADegS2?: number
 }
 
 // Controller defaults for the two settings a user almost never changes (FluidNC and Grbl
@@ -45,6 +49,7 @@ export const FALLBACK_RAPID_MM_MIN = 5000
 /** Per-segment input the planner needs beyond the geometry. */
 export interface PlanBlock {
   dx: number; dy: number; dz: number
+  da?: number              // degrees of the A axis
   feedMmMin: number        // programmed feed; ignored for a rapid
   rapid: boolean
   arcRadiusMM: number      // > 0 when this segment is a chord of a G2/G3
@@ -64,11 +69,12 @@ export interface Trapezoid {
 const EPS = 1e-9
 
 /** Lowest acceleration (or max rate) along unit direction `u` given per-axis limits. */
-function alongDir(ux: number, uy: number, uz: number, xy: number, z: number): number {
+function alongDir(ux: number, uy: number, uz: number, xy: number, z: number, ua = 0, a = Infinity): number {
   let lim = Infinity
   if (Math.abs(ux) > EPS) lim = Math.min(lim, xy / Math.abs(ux))
   if (Math.abs(uy) > EPS) lim = Math.min(lim, xy / Math.abs(uy))
   if (Math.abs(uz) > EPS) lim = Math.min(lim, z / Math.abs(uz))
+  if (Math.abs(ua) > EPS) lim = Math.min(lim, a / Math.abs(ua))
   return lim
 }
 
@@ -86,20 +92,23 @@ export function planMotion(blocks: PlanBlock[], lim: MotionLimits): Trapezoid[] 
   const rapidXY = lim.maxRateXYMmMin > 0 ? lim.maxRateXYMmMin / 60 : FALLBACK_RAPID_MM_MIN / 60
 
   const len = new Float64Array(n)
-  const ux = new Float64Array(n), uy = new Float64Array(n), uz = new Float64Array(n)
+  const ux = new Float64Array(n), uy = new Float64Array(n), uz = new Float64Array(n), ua = new Float64Array(n)
+  const rateA = lim.maxRateADegMin && lim.maxRateADegMin > 0 ? lim.maxRateADegMin / 60 : Infinity
+  const accA = lim.accelADegS2 && lim.accelADegS2 > 0 ? lim.accelADegS2 : Infinity
   const vNom = new Float64Array(n)
   const acc = new Float64Array(n)
   for (let i = 0; i < n; i++) {
     const b = blocks[i]
-    const L = Math.hypot(b.dx, b.dy, b.dz)
+    const da = b.da ?? 0
+    const L = Math.hypot(b.dx, b.dy, b.dz, da)
     len[i] = L
     const k = L > EPS ? 1 / L : 0
-    ux[i] = b.dx * k; uy[i] = b.dy * k; uz[i] = b.dz * k
+    ux[i] = b.dx * k; uy[i] = b.dy * k; uz[i] = b.dz * k; ua[i] = da * k
     // A rapid asks for everything; the axis limits below then decide.
     const asked = b.rapid ? Infinity : Math.max(b.feedMmMin, 1) / 60
     const cap = b.rapid
-      ? alongDir(ux[i], uy[i], uz[i], rapidXY, rateZ === Infinity ? rapidXY : rateZ)
-      : alongDir(ux[i], uy[i], uz[i], rateXY, rateZ)
+      ? alongDir(ux[i], uy[i], uz[i], rapidXY, rateZ === Infinity ? rapidXY : rateZ, ua[i], rateA)
+      : alongDir(ux[i], uy[i], uz[i], rateXY, rateZ, ua[i], rateA)
     vNom[i] = Math.min(asked, cap)
     if (!Number.isFinite(vNom[i])) vNom[i] = FALLBACK_RAPID_MM_MIN / 60
     // A block with no length has no direction, and alongDir of a zero vector is Infinity —
@@ -107,7 +116,7 @@ export function planMotion(blocks: PlanBlock[], lim: MotionLimits): Trapezoid[] 
     // it (durations, the total, the scrubber). Any finite figure does here: it covers no
     // distance. A G2/G3 ending a hair from its start chords to exactly such blocks.
     acc[i] = !accelOn ? Infinity
-      : L > EPS ? alongDir(ux[i], uy[i], uz[i], lim.accelXYMmS2, lim.accelZMmS2)
+      : L > EPS ? alongDir(ux[i], uy[i], uz[i], lim.accelXYMmS2, lim.accelZMmS2, ua[i], accA)
       : lim.accelXYMmS2
   }
 
@@ -138,14 +147,14 @@ export function planMotion(blocks: PlanBlock[], lim: MotionLimits): Trapezoid[] 
       vjSq = c >= 1 - EPS ? Infinity : (lim.accelXYMmS2 * jd * c) / (1 - c)
     } else {
       // Grbl's cos θ is taken against the REVERSED previous direction: −1 is straight on.
-      const cosT = -(ux[i - 1] * ux[i] + uy[i - 1] * uy[i] + uz[i - 1] * uz[i])
+      const cosT = -(ux[i - 1] * ux[i] + uy[i - 1] * uy[i] + uz[i - 1] * uz[i] + ua[i - 1] * ua[i])
       if (cosT > 0.999999) vjSq = 0                   // reversal: stop
       else if (cosT < -0.999999) vjSq = Infinity      // straight on: no limit
       else {
-        let jx = ux[i] - ux[i - 1], jy = uy[i] - uy[i - 1], jz = uz[i] - uz[i - 1]
-        const jl = Math.hypot(jx, jy, jz)
-        jx /= jl; jy /= jl; jz /= jl
-        const aj = alongDir(jx, jy, jz, lim.accelXYMmS2, lim.accelZMmS2)
+        let jx = ux[i] - ux[i - 1], jy = uy[i] - uy[i - 1], jz = uz[i] - uz[i - 1], ja = ua[i] - ua[i - 1]
+        const jl = Math.hypot(jx, jy, jz, ja)
+        jx /= jl; jy /= jl; jz /= jl; ja /= jl
+        const aj = alongDir(jx, jy, jz, lim.accelXYMmS2, lim.accelZMmS2, ja, accA)
         const s = Math.sqrt(0.5 * (1 - cosT))
         vjSq = (aj * jd * s) / (1 - s)
       }

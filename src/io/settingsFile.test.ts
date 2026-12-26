@@ -90,7 +90,7 @@ describe('the Machine tab and the interface travel whole', () => {
   it('carries everything either store keeps, but for a named few', () => {
     const left = (keys: readonly string[], section: Record<string, unknown>) => keys.filter((k) => !(k in section))
     expect(left(PERSISTED_MACHINE_KEYS, sections().machineTab)).toEqual(['cmdHistory'])
-    expect(left(PERSISTED_UI_KEYS, sections().interface)).toEqual(['railMode', 'projectTab', 'moveLockedBeforeCam'])
+    expect(left(PERSISTED_UI_KEYS, sections().interface)).toEqual(['railMode', 'projectTab', 'moveLockedBeforeCam', 'gridLock'])
   })
 
   it('brings back the touch plate and probe speeds: a default plate sets Z zero wrong by the difference', () => {

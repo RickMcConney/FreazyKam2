@@ -51,6 +51,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'snap', keys: ['g'], where: 'canvas', label: 'Snap to grid on / off', group: 'Canvas' },
   { id: 'lock', keys: ['l'], where: 'canvas', label: 'Lock dragging — parts move only by Shift-drag, arrows or typed values', group: 'Canvas' },
 
+  { id: 'sim-controls', keys: ['h'], where: 'simulate', label: 'Hide or show the player and readouts, for a clean screenshot', group: 'Simulate' },
   { id: 'play', keys: [' '], where: 'simulate', label: 'Play / pause the simulation', group: 'Simulate' },
   // The program, one operation at a time (issue #17). In Design they act only while an
   // operation's form is open (and the arrows then do not nudge what it cuts); in Simulate

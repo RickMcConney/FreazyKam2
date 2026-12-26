@@ -244,6 +244,7 @@ export function MachineSettings() {
     setTableLimitWidth, setTableLimitHeight, setTableLimitDepth,
     setMachineRigidity, setMaxFeed, setMinSpindleRpm, setMaxSpindleRpm, setSpindleType,
   } = useWorkpieceStore(useShallow((s) => ({ units: s.units, tableLimitWidthMM: s.tableLimitWidthMM, tableLimitHeightMM: s.tableLimitHeightMM, tableLimitDepthMM: s.tableLimitDepthMM, machineRigidity: s.machineRigidity, maxFeedMmMin: s.maxFeedMmMin, minSpindleRpm: s.minSpindleRpm, maxSpindleRpm: s.maxSpindleRpm, spindleType: s.spindleType, customDialRpm: s.customDialRpm, accelXYMmS2: s.accelXYMmS2, accelZMmS2: s.accelZMmS2, maxRateZMmMin: s.maxRateZMmMin, junctionDeviationMM: s.junctionDeviationMM, machineXDir: s.machineXDir, setMachineXDir: s.setMachineXDir, feedTime: s.feedTime, rapidRateXYMmMin: s.rapidRateXYMmMin, setRapidRateXY: s.setRapidRateXY, setAccelXY: s.setAccelXY, setAccelZ: s.setAccelZ, setMaxRateZ: s.setMaxRateZ, setJunctionDeviation: s.setJunctionDeviation, setTableLimitWidth: s.setTableLimitWidth, setTableLimitHeight: s.setTableLimitHeight, setTableLimitDepth: s.setTableLimitDepth, setMachineRigidity: s.setMachineRigidity, setMaxFeed: s.setMaxFeed, setMinSpindleRpm: s.setMinSpindleRpm, setMaxSpindleRpm: s.setMaxSpindleRpm, setSpindleType: s.setSpindleType })))
+  const { maxRateADegMin, accelADegS2, setMaxRateA, setAccelA } = useWorkpieceStore(useShallow((s) => ({ maxRateADegMin: s.maxRateADegMin, accelADegS2: s.accelADegS2, setMaxRateA: s.setMaxRateA, setAccelA: s.setAccelA })))
   const feedId = useId()
   const mySpindles = useSpindleStore((s) => s.spindles)
   const dialTable = spindleDialTable(spindleType, customDialRpm)
@@ -462,6 +463,12 @@ export function MachineSettings() {
           stepMM={50} onChange={setMaxRateZ} />
         <MotionInput label="Junction Dev." valueMM={junctionDeviationMM} units={units} unit={units}
           stepMM={0.005} stepIn={0.0002} onChange={setJunctionDeviation} />
+        {/* Degrees, whatever the units. Its rate is what holds the speed near the centreline. */}
+        <MotionInput label="A Max Rate" valueMM={maxRateADegMin} units="mm" unit="°/min" stepMM={100} onChange={setMaxRateA} />
+        <MotionInput label="Accel A" valueMM={accelADegS2} units="mm" unit="°/s²" stepMM={10} onChange={setAccelA} />
+        <p className="text-body text-secondary mt-1">
+          A is the rotary axis, if you have one. Its numbers are in degrees, though FluidNC names them mm.
+        </p>
         <p className="text-body text-secondary mt-1">
           Max Feed Rate is a ceiling on every feed the program asks for, even with Auto Feeds
           off. Rapids (G0) carry no feed — they run at your controller's own X/Y max rate.

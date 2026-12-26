@@ -92,6 +92,8 @@ Short steps for one task.
 - [Make an inlay](how-to/make-an-inlay.md)
 - [Carve flutes](how-to/carve-flutes.md)
 - [Carve a 3D model (STL)](how-to/carve-a-3d-model.md)
+- [Carve a model on a rotary axis](how-to/carve-on-a-rotary.md)
+- [Revolve a line into a 3D model](how-to/revolve-a-line.md)
 - [Cut into the floor of a pocket](how-to/cut-into-a-pocket-floor.md)
 - [Change the cut order](how-to/change-the-cut-order.md)
 - [Add or remove paths from an operation](how-to/edit-an-operation.md)

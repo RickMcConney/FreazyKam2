@@ -9,8 +9,8 @@ and stop it. Nothing to install on your computer — it all happens in the brows
 | Where | What |
 |---|---|
 | **Left** | The controller and its connection, the **Machine profile**, the **Job** card with its checklist and **Start job**, the **SD card** with the **Current design**, and your macros |
-| **Middle** | A card for each axis with its position and **Zero** button; the **Bed**, a map of the stock — click it to send the tool there — with the **Z bar** beside it showing the tool's height against the stock, and the **probe light** in its corner; and the feed, spindle and rapid overrides |
-| **Right** | The jog pad, with homing, zeroing, probing and the motors under it; the big red **STOP**, with **Resume** beside it |
+| **Middle** | A card for each axis with its position and **Zero** button (and one for **A** with [rotary stock](15-rotary.md#run-it)); the **Bed**, a map of the stock — click it to send the tool there — with the **Z bar** beside it showing the tool's height against the stock, and the **probe light** in its corner; and the feed, spindle and rapid overrides |
+| **Right** | The jog pad, with homing, probing and the motors under it; the big red **STOP**, with **Resume** beside it |
 | **Console** | Under them: everything the controller says, and a box to type commands into |
 
 Click **Design** at the top of the window to go back to drawing. The connection stays up.
@@ -167,36 +167,35 @@ where the tool stands. Units follow the mm / in switch in the top bar.
 
 ### Home & Zero
 
-**Home all** and **Probe Z** are right under the jog pad. For the rest, click **Homing, zero,
-probe and motors** below them. Zeroing is the last thing you do before pressing **Start job**,
+**Home all** and **Probe Z** are right under the jog pad. For the rest, click **Homing, probe
+and motors** below them. Zeroing is the last thing you do before pressing **Start job**,
 which waits until X, Y and Z are all zeroed.
 
 | Row | Buttons | Does |
 |---|---|---|
 | **Home** | All · X · Y · Z | Runs FluidNC's homing cycle against your limit switches (`$H`, `$HX`…) |
-| **Zero** | All · X · Y · Z | Makes the current position work zero on that axis |
 | **Probe** | Probe Z · Settings | Finds the stock top with a touch plate and zeroes Z there, with any probe error right under it; **Settings** opens the plate thickness, search depth and feeds — see [Probing Z](#probing-z) |
 | **Motors** | Enable · Disable | Powers the stepper motors on, or releases them so the axes move by hand |
 | **Go** | Safe Z, then X0 Y0 | Raises Z to the safe height, then moves to the work zero |
 
 - **No limit switches?** Untick **Limit switches** in the section header and the Home row
   disappears. Jog to the stock and zero there instead.
-- A **✓** beside an axis means it has been zeroed **on the stock**, with its Zero button,
-  on this connection. **Homing alone doesn't tick anything:** it fixes where the machine
+- A **bright** position on an axis's card means it has been zeroed **on the stock**, with its Zero button,
+  on this connection, and the **Job** card ticks it. **Homing alone doesn't tick anything:** it fixes where the machine
   is, not where the stock is. So home first, then jog to the stock and zero.
 - **Disconnect**, motor **Disable** and any **Alarm** (except a probe's own — see
-  [Probing Z](#probing-z)) clear the ✓ marks: the machine may
+  [Probing Z](#probing-z)) clear the zeros: the machine may
   have been moved by hand, switched off or lost steps. To get a zero back, home that axis
   again. If you zeroed it after homing earlier in the session, and nothing has changed
-  the offset since, the ✓ comes back (the console says so). Otherwise zero it again.
+  the offset since, the zero comes back (the console says so). Otherwise zero it again.
   This assumes the same bit is in the spindle; after a bit change, always re-zero Z.
 - **No limit switches** (box unticked)? A machine that can't home would lose every zero
   to a disconnect, so instead: when you reconnect, if the controller reports *exactly*
-  the position and offsets it had when the connection ended, the ✓ marks come back and
+  the position and offsets it had when the connection ended, the zeros come back and
   the console says so. A restarted controller wakes at machine 0, 0, 0, which is how a
   restart is caught — so a disconnect with the machine at exactly 0, 0, 0 isn't
   restored. A reload of FreazyKam forgets them.
-- The line under the buttons says **where to zero**: the stock's origin corner from
+- The **Job** card says **where to zero**: the stock's origin corner from
   the project settings, and whether Z0 is the top surface or the bottom of the stock. Zero where it says
   — that is where the toolpaths are measured from.
 - **Disable** releases the motors (and clears the ✓ marks), but any jog, go-to or job
@@ -211,7 +210,7 @@ which waits until X, Y and Z are all zeroed.
 With a **touch plate** — a metal plate of known thickness, wired to the controller's probe
 input, with a clip on the bit — FreazyKam finds the stock top for you.
 
-1. Click **Homing, zero, probe and motors** under the jog pad, then **Settings** beside
+1. Click **Homing, probe and motors** under the jog pad, then **Settings** beside
    **Probe Z**, and enter your plate's **thickness** as **Plate**. Measure it: Z0 is set exactly
    that far below where the bit touches.
 2. Check the wiring: touch the plate to the bit. The **probe light** — the big square in
@@ -237,6 +236,8 @@ be taken away.
   touch its height becomes exactly the plate's top, and from then on you see it back off,
   touch again slowly (green while touching), and lift clear. The usual bar comes back
   once it has.
+- **On a rotary bar**, lay the plate on top of the bar. If Z0 is the centreline, the probe sets it half the bar's
+  size lower.
 - **Z0 goes on whatever the plate lies on**, so put it where the project settings put Z0: on the
   stock for a top origin, on the table for a bottom one. The Probe Z button's tooltip
   reminds you which.
@@ -274,7 +275,9 @@ Y, **Page Up** and **Page Down** for Z, one step per press.
   the stock surface (an XY jog there cuts), and **Z−** turns orange whenever its next step
   would end below the surface. Nothing is blocked; it's a reminder.
 - **Feeds** — separate jog feeds for XY and Z, kept between sessions. They are shown at the top
-  of the pad; change them under **Homing, zero, probe and motors**.
+  of the pad; change them under **Homing, probe and motors**.
+
+- **A+** and **A−**, beside Z on a rotary, turn the bar by the step between them: 0.1, 1, 10 or 90°.
 
 Jogs work before anything is zeroed — that's how you get the tool to the stock to zero it.
 
@@ -350,6 +353,9 @@ the safe height. On it:
 The tool appears once Z is zeroed — before that there is no telling where it is against
 the stock. Raised higher than the top of the bar (after homing, say), it stops at the top
 with an arrow, and the number still gives the real height.
+
+**With rotary stock** the bar is shown from its tail end instead, in its chuck, and turns as A turns. The purple line
+marks the side that is on top at A0. See [chapter 15](15-rotary.md#run-it).
 
 ---
 

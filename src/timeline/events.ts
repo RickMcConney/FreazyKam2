@@ -5,6 +5,7 @@ import type { Tab } from '../store/tabStore'
 import { constraintName, type Constraint } from '../store/constraints'
 import { shapeDisplayName, type ShapeParams } from '../shapes/shapeGenerators'
 import type { Units, OriginPosition, ZOrigin, Material } from '../store/workpieceStore'
+import type { RotaryStock } from '../cam/rotary'
 import type { DoubleSided } from '../cam/doubleSided'
 import type { Tiling } from '../cam/tiling'
 import type { BridgeSet } from '../cam/bridges'
@@ -31,7 +32,7 @@ export function serializeOp(op: AnyOperation): SerializedOperation {
 // never shows up as a chip.
 export const DERIVED_OP_KEYS = ['status', 'segments', 'errorMessage', 'helicalHoles', 'helicalCenterX', 'helicalCenterY', 'helicalRadius', 'entryHint', 'generatedWith'] as const
 
-export type PathsAddSource = 'import' | 'shape' | 'pen' | 'text' | 'duplicate' | 'boolean' | 'offset' | 'pattern' | 'paste' | 'region' | 'trace'
+export type PathsAddSource = 'import' | 'shape' | 'pen' | 'text' | 'duplicate' | 'boolean' | 'offset' | 'pattern' | 'paste' | 'region' | 'trace' | 'revolve'
 
 // What kind of gesture produced a paths.edit event — names the chip and picks
 // its icon. Display metadata only.
@@ -78,13 +79,14 @@ export interface WorkpieceEventChanges {
   doubleSided?: DoubleSided | null
   tiling?: Tiling | null
   bridges?: BridgeSet | null
+  rotary?: RotaryStock | null
 }
 
 /** Every DOCUMENT field of the stock — the ones undo restores and the cursor mirror watches.
  *  One list, so a new document field cannot reach one of them and not the other. The type
  *  below fails to compile if a field of WorkpieceEventChanges is missing from it. */
 export const WORKPIECE_DOC_KEYS = [
-  'widthMM', 'heightMM', 'thicknessMM', 'units', 'origin', 'zOrigin', 'material', 'doubleSided', 'tiling', 'bridges',
+  'widthMM', 'heightMM', 'thicknessMM', 'units', 'origin', 'zOrigin', 'material', 'doubleSided', 'tiling', 'bridges', 'rotary',
 ] as const satisfies readonly (keyof WorkpieceEventChanges)[]
 type MissingDocKey = Exclude<keyof WorkpieceEventChanges, (typeof WORKPIECE_DOC_KEYS)[number]>
 const _allDocKeys: MissingDocKey extends never ? true : never = true
@@ -162,6 +164,7 @@ export const OP_DISPLAY_NAMES: Record<string, string> = {
   photovcarve: 'Photo V-Carve',
   inlay: 'Inlay',
   profile3d: '3D Profile',
+  rotary3d: 'Rotary Carve',
   gcode: 'G-code',
 }
 
@@ -188,6 +191,7 @@ export function labelFor(ev: TimelineEventPayload): string {
         case 'pattern': return `Pattern ×${n}`
         case 'region': return 'Region'
         case 'trace': return 'Trace'
+        case 'revolve': return 'Revolve'
         default: return n === 1 ? 'Path' : `${n} Paths`
       }
     }
@@ -220,6 +224,8 @@ export function labelFor(ev: TimelineEventPayload): string {
       return ev.constraintIds.length === 1 ? 'Delete constraint' : `Delete ${ev.constraintIds.length} constraints`
     case 'workpiece.set': {
       const keys = Object.keys(ev.changes)
+      // Turning rotary on, off or resizing it writes the box and the origin with it.
+      if (keys.includes('rotary')) return 'Rotary Stock'
       const dims = ['widthMM', 'heightMM', 'thicknessMM']
       if (keys.length > 0 && keys.every((k) => dims.includes(k))) return 'Stock Size'
       if (keys.length === 1) {

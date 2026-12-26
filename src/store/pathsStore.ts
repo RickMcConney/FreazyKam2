@@ -194,7 +194,7 @@ function dropDependentsOf(deleteIds: string[]): string[] {
     }
     // A shared-line profile of a sheet loses the deleted parts and cuts the rest; it goes
     // only with its last part.
-    if (op.type === 'profile' && op.pathIds) {
+    if ((op.type === 'profile' || op.type === 'rotary3d') && op.pathIds) {
       const left = [op.pathId, ...op.pathIds].filter((id) => !gone.has(id))
       if (left.length > 0) {
         reshaped.push(op.id)

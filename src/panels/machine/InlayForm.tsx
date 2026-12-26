@@ -163,7 +163,9 @@ export function InlayForm({ onClose, editOp }: { onClose: () => void; editOp?: I
 
   // Either half's row opens this form, and it shows both halves' feeds.
   const feedsOf = (phase: InlayOperation['phase'], tool: Tool | null | undefined) => {
-    const op = editOp?.phase === phase ? editOp : operations.find((o) => o.id === editOp?.linkedOpId)
+    const madeId = session.liveOpId(groupKey(groups[0]?.boundary.id ?? ''))
+    const main = editOp ?? operations.find((o): o is InlayOperation => o.id === madeId && o.type === 'inlay')
+    const op = main?.phase === phase ? main : operations.find((o) => o.id === main?.linkedOpId)
     return op?.type === 'inlay' && op.phase === phase && tool ? { op, tool } : undefined
   }
 

@@ -175,7 +175,7 @@ export function useTransformGestures(
       const { units } = useWorkpieceStore.getState()
       const snap = useUIStore.getState().snapEnabled
       const { kx, ky } = edgeSkew(handle, anchor, initHandle, m.startCNC, cncMouse,
-        (d) => snap ? snapPoint({ x: d, y: d }, vp, units, { x: 0, y: 0 }).x : d)
+        (d) => snap ? snapPoint({ x: d, y: d }, vp, units, { x: 0, y: 0 }, useUIStore.getState().gridLock).x : d)
       setSnapGuides(null)
       setLiveTransform({ kind: 'skew', pathIds: idSet(pathIds), kx, ky, ax: anchor.x, ay: anchor.y })
       return

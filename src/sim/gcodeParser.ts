@@ -12,6 +12,12 @@ export interface SimSegment {
   prevX: number
   prevY: number
   prevZ: number
+  /** The A axis, degrees, at each end: set from the first A word of a program on. */
+  a?: number
+  prevA?: number
+  /** Rotary stock: how far the tool goes over the WOOD per unit the controller counts, a degree of
+   *  A being a millimetre to it (set by simStore, which knows the stock). */
+  surf?: number
   rapid: boolean
   // A stay-down LINK run at feed — recognised by its shape (see markFeedLinks): a small
   // vertical rise, faster moves at that height, a drop back to the same depth. It rides
@@ -173,7 +179,7 @@ const LINK_FEED_RATIO = 1.2
  */
 export function markFeedLinks(segs: SimSegment[]): void {
   const E = 1e-6
-  const vertical = (s: SimSegment): boolean => Math.abs(s.x - s.prevX) < E && Math.abs(s.y - s.prevY) < E
+  const vertical = (s: SimSegment): boolean => Math.abs(s.x - s.prevX) < E && Math.abs(s.y - s.prevY) < E && s.a === s.prevA
   for (let i = 1; i < segs.length; i++) {
     const rise = segs[i]
     if (rise.rapid || !vertical(rise)) continue
@@ -271,6 +277,10 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
   const segs: SimSegment[] = []
 
   let cx = 0, cy = 0, cz = initialZMM
+  let ca = 0, aSeen = false
+  // The letter that turns the stock: the first of A, B and C the program uses (a profile may call its
+  // rotary B). One axis is followed, so another that tilts is not taken for it.
+  let rotary = 0
   let feedRate = 1000
   let unitScale = 1
   let programUnits: 'mm' | 'in' = 'mm'
@@ -412,6 +422,7 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
     let wordCount = 0
     let wF: number | undefined, wS: number | undefined
     let wX: number | undefined, wY: number | undefined, wZ: number | undefined
+    let wA: number | undefined
     let wI: number | undefined, wJ: number | undefined, wR: number | undefined
     let gm: number | undefined
     let g20 = false, g21 = false, g90 = false, g91 = false
@@ -454,6 +465,12 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
         case 0x78: /* x */ if (wX === undefined) wX = v; break
         case 0x79: /* y */ if (wY === undefined) wY = v; break
         case 0x7a: /* z */ if (wZ === undefined) wZ = v; break
+        case 0x61: case 0x62: case 0x63: { // a, b, c
+          const letter = m[1].charCodeAt(0) | 0x20
+          if (!rotary) rotary = letter
+          if (letter === rotary && wA === undefined) wA = v
+          break
+        }
         case 0x69: /* i */ if (wI === undefined) wI = v; break
         case 0x6a: /* j */ if (wJ === undefined) wJ = v; break
         case 0x72: /* r */ if (wR === undefined) wR = v; break
@@ -505,11 +522,15 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
     // Arguments, not a move (above); and no motion mode, or a canned one, moves nothing here.
     if (nonModalAxis || motionMode > 3) continue
 
-    if (wX === undefined && wY === undefined && wZ === undefined) continue
+    if (wX === undefined && wY === undefined && wZ === undefined && wA === undefined) continue
 
     const nx = toMM(wX, cx)
     const ny = toMM(wY, cy)
     const nz = toMM(wZ, cz)
+    // Degrees, whatever the program's units.
+    const na = wA === undefined ? ca : absolute ? wA : ca + wA
+    if (wA !== undefined) aSeen = true
+    const turn = aSeen ? { a: na, prevA: ca } : undefined
 
     // Arc center offsets. I/J are always relative to the start point (Grbl
     // G91.1 default). R-format arcs derive the center from the radius using
@@ -539,12 +560,12 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
 
     const segsBefore = segs.length
     if (motionMode === 0) {
-      const dist = Math.hypot(nx - cx, ny - cy, nz - cz)
+      const dist = Math.hypot(nx - cx, ny - cy, nz - cz, na - ca)
       if (dist > 0.0001) {
         const dur = dist / (RAPID_MM_PER_MIN / 60)
         segs.push({
           x: nx, y: ny, z: nz,
-          prevX: cx, prevY: cy, prevZ: cz,
+          prevX: cx, prevY: cy, prevZ: cz, ...turn,
           rapid: true,
           feedRateMmMin: RAPID_MM_PER_MIN,
           lineIdx: li,
@@ -555,13 +576,13 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
         cumT += dur
       }
     } else if (motionMode === 1) {
-      const dist = Math.hypot(nx - cx, ny - cy, nz - cz)
+      const dist = Math.hypot(nx - cx, ny - cy, nz - cz, na - ca)
       if (dist > 0.0001) {
         const feed = Math.max(feedRate, 1)
         const dur = dist / (feed / 60)
         segs.push({
           x: nx, y: ny, z: nz,
-          prevX: cx, prevY: cy, prevZ: cz,
+          prevX: cx, prevY: cy, prevZ: cz, ...turn,
           rapid: false,
           feedRateMmMin: feed,
           lineIdx: li,
@@ -584,7 +605,7 @@ export function parseGcode(text: string, initialZMM = 5, limits?: MotionLimits):
     if (motionMode === 2 || motionMode === 3) markNewSegs(segsBefore, Math.hypot(ii, jj), arcSeq++)
     else markNewSegs(segsBefore, 0, -1)
 
-    cx = nx; cy = ny; cz = nz
+    cx = nx; cy = ny; cz = nz; ca = na
   }
 
   if (limits) cumT = applyPlan(segs, arcRadius, arcIdOf, stopBefore, limits)
@@ -599,7 +620,7 @@ function applyPlan(
   segs: SimSegment[], arcRadius: number[], arcIdOf: number[], stopBefore: boolean[], limits: MotionLimits,
 ): number {
   const blocks: PlanBlock[] = segs.map((sg, i) => ({
-    dx: sg.x - sg.prevX, dy: sg.y - sg.prevY, dz: sg.z - sg.prevZ,
+    dx: sg.x - sg.prevX, dy: sg.y - sg.prevY, dz: sg.z - sg.prevZ, ...(sg.a !== undefined ? { da: sg.a - sg.prevA! } : {}),
     feedMmMin: sg.feedRateMmMin, rapid: sg.rapid,
     arcRadiusMM: arcRadius[i], arcId: arcIdOf[i], stopBefore: stopBefore[i],
   }))
@@ -617,7 +638,9 @@ function applyPlan(
   return t
 }
 
-const segLength = (seg: SimSegment) => Math.hypot(seg.x - seg.prevX, seg.y - seg.prevY, seg.z - seg.prevZ)
+const segLength = (seg: SimSegment) => seg.a === undefined
+  ? Math.hypot(seg.x - seg.prevX, seg.y - seg.prevY, seg.z - seg.prevZ)
+  : Math.hypot(seg.x - seg.prevX, seg.y - seg.prevY, seg.z - seg.prevZ, seg.a - seg.prevA!)
 const segTrap = (seg: SimSegment): Trapezoid | null =>
   seg.acc === undefined ? null : { v0: seg.v0!, vc: seg.vc!, v1: seg.v1!, acc: seg.acc, durationS: seg.durationS }
 
@@ -631,12 +654,13 @@ export function segFraction(seg: SimSegment, elapsedTimeS: number): number {
   return L > 0 ? Math.max(0, Math.min(1, trapezoidAt(tr, L, t).dist / L)) : 1
 }
 
-/** The tool's actual speed (mm/min) on `seg` at program time `elapsedTimeS`. */
+/** The tool's actual speed (mm/min) on `seg` at program time `elapsedTimeS`: over the wood, which
+ *  on rotary stock is not the controller's own figure. */
 export function segFeedAt(seg: SimSegment, elapsedTimeS: number): number {
-  const tr = segTrap(seg)
-  if (!tr) return seg.feedRateMmMin
+  const tr = segTrap(seg), surf = seg.surf ?? 1
+  if (!tr) return seg.feedRateMmMin * surf
   const t = Math.max(0, Math.min(seg.durationS, elapsedTimeS - seg.startTimeS))
-  return trapezoidAt(tr, segLength(seg), t).speed * 60
+  return trapezoidAt(tr, segLength(seg), t).speed * 60 * surf
 }
 
 /**
@@ -710,17 +734,18 @@ export function stepTime(points: number[], t: number, dir: 1 | -1, totalTimeS: n
 export function interpolatePos(
   segments: SimSegment[],
   elapsedTimeS: number,
-): { x: number; y: number; z: number } | null {
+): { x: number; y: number; z: number; a?: number } | null {
   if (segments.length === 0) return null
   const idx = getCurrentSegIdx(segments, elapsedTimeS)
   if (idx < 0) return null
   const seg = segments[idx]
-  if (seg.durationS <= 0) return { x: seg.x, y: seg.y, z: seg.z }
+  if (seg.durationS <= 0) return { x: seg.x, y: seg.y, z: seg.z, a: seg.a }
   const t = segFraction(seg, elapsedTimeS)
   return {
     x: seg.prevX + (seg.x - seg.prevX) * t,
     y: seg.prevY + (seg.y - seg.prevY) * t,
     z: seg.prevZ + (seg.z - seg.prevZ) * t,
+    a: seg.a === undefined ? undefined : seg.prevA! + (seg.a - seg.prevA!) * t,
   }
 }
 

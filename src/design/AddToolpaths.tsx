@@ -11,6 +11,8 @@
 import { type ImportedPath } from '../store/pathsStore'
 import { type HelpTopic } from '../help/helpTopics'
 import { isOpenPath } from '../ops/containment'
+import { wrongStock } from '../cam/rotary'
+import { useWorkpieceStore } from '../store/workpieceStore'
 
 export type Entry = { id: string; label: string; desc: string; help?: HelpTopic }
 
@@ -24,12 +26,14 @@ const TOOLPATHS: Entry[] = [
   { id: 'trochoidal', label: 'Trochoidal', desc: 'Looping cuts along a path, gentle on the tool' },
   { id: 'photovcarve', label: 'Photo V-Carve', desc: 'A photo as V-grooves, darker cut deeper' },
   { id: 'profile3d', label: '3D Profile', desc: 'Carve an STL model or a depth map' },
+  { id: 'rotary3d', label: 'Rotary Carve', desc: 'Carve STL models all round on a bar turned by the A axis' },
   { id: 'fluting', label: 'Fluting', desc: 'Along a path, its depth following a profile you draw' },
 ]
 
 const PATH_TOOLS: Entry[] = [
   { id: 'boolean', label: 'Boolean', desc: 'Union, subtract or intersect paths', help: 'boolean' },
   { id: 'weld', label: 'Weld', desc: 'Join the ends of open paths into closed shapes', help: 'weld' },
+  { id: 'revolve', label: 'Revolve', desc: 'Turn a line about the bar\'s centreline into a 3D model', help: 'revolve' },
   { id: 'offset', label: 'Offset', desc: 'Inset or outset a path', help: 'offset' },
   { id: 'pattern', label: 'Pattern', desc: 'A linear or circular array', help: 'pattern' },
   { id: 'nest', label: 'Nest', desc: 'Arrange parts on the stock with the least waste', help: 'nest' },
@@ -51,8 +55,16 @@ const JOB: Entry[] = [
   { id: 'tiling', label: 'Tiling', desc: 'A board longer than the machine, cut in tiles', help: 'tiling' },
 ]
 
-/** Every toolpath the app can add, in the tool list's order: also the Program panel's Add operation. */
-export const ADD_TOOLPATHS: [string, string][] = TOOLPATHS.map((e) => [e.id, e.label])
+/**
+ * THE ENTRIES THIS PROJECT'S STOCK CAN USE. A tool for a flat board is not shown on a rotary bar, nor
+ * a bar's on a board: the stock is the project's own choice, so the tool could not be used here
+ * whatever was selected. One that only wants another SELECTION stays, and says so (unfitReason): a
+ * click mends that, and a list that changed with every click would be worse. The command palette
+ * alone lists them all, so that looking for one that is hidden finds out why.
+ */
+export const forStock = (list: readonly Entry[], rotary = !!useWorkpieceStore.getState().rotary): readonly Entry[] =>
+  list.filter((e) => !wrongStock(e.id, rotary))
+
 /** The path tools, in the tool list's order: also the selection bar's Modify menu. */
 export const PATH_TOOL_LIST: readonly Entry[] = PATH_TOOLS
 export const TOOLPATH_LIST: readonly Entry[] = TOOLPATHS
@@ -71,6 +83,7 @@ export function unfitReason(id: string, sel: ImportedPath[], all: ImportedPath[]
     case 'photovcarve': return all.some((p) => p.imageSrc) ? null : 'Import a picture first'
     case 'boolean': return n < 2 ? 'Select two or more paths' : null
     case 'weld': return sel.some((p) => !p.imageSrc && isOpenPath(p)) ? null : 'Select the open paths to join'
+    case 'revolve': return n === 1 && !sel[0].stlSrc && !sel[0].imageSrc ? null : 'Select one line beside the centreline'
     case 'trace': return sel.some((p) => p.imageSrc) ? null : 'Select an imported picture'
     case 'along': return sel.some((p) => p.shapeParams?.type === 'text') ? null : 'Select a text and the path to lay it along'
     case 'offset': case 'pattern': case 'nest': case 'tabs': case 'nodeedit': case 'duplicate':

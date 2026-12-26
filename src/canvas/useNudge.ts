@@ -1,10 +1,10 @@
+import { workOriginXY } from '../cam/rotary'
 import { useEffect } from 'react'
 import { layerOpen } from '../ui/layers'
 import { runPlan, type ConstraintPlan } from '../store/constraints'
 import { bakePathsStep, usePathsStore } from '../store/pathsStore'
 import { partsMayMove, useUIStore } from '../store/uiStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
-import { originWorldXY } from '../cam/machineFrame'
 import { nextStepPoint, nudgeStopDelta, snapAxisDelta, type SnapTargets } from './objectSnap'
 import type { BBox } from './selectionUtils'
 import { beginMoveSession, type Gesture } from './useGesture'
@@ -105,8 +105,8 @@ export function useNudge({ modeRef, setLiveTransform, setFollowTransforms, setSn
       const stepAxis = (axis: 0 | 1, cur: number): number => {
         const d = dir[axis]
         if (d === 0 || !b || !useUIStore.getState().snapEnabled) return cur + d * stepMM
-        const { origin, widthMM, heightMM } = useWorkpieceStore.getState()
-        const org = originWorldXY(origin, widthMM, heightMM)
+        const { origin, widthMM, heightMM, rotary } = useWorkpieceStore.getState()
+        const org = workOriginXY(origin, widthMM, heightMM, rotary)
         const [lo, hi, mid, o, targets] = axis === 0
           ? [b.minX, b.maxX, b.cx, org.x, p.targets.xs]
           : [b.minY, b.maxY, b.cy, org.y, p.targets.ys]

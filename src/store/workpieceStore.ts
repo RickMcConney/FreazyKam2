@@ -8,6 +8,8 @@ import { DEFAULT_CUSTOM_DIAL_RPM, normalizeCustomDial, spindleRpmRange, clampToC
 import { normalizeDoubleSided, type DoubleSided } from '../cam/doubleSided'
 import { normalizeTiling, type Tiling } from '../cam/tiling'
 import { normalizeBridges, type BridgeSet } from '../cam/bridges'
+import { normalizeRotary, rotaryBox, rotaryZOffsetMM, wrongStock, type RotaryStock } from '../cam/rotary'
+import { setFormGate } from './uiStore'
 
 export type Units = 'mm' | 'in'
 
@@ -31,6 +33,10 @@ export type ZOrigin = 'top' | 'bottom'
 export function zDatumOffsetMM(zOrigin: ZOrigin, thicknessMM: number): number {
   return zOrigin === 'bottom' ? thicknessMM : 0
 }
+
+/** The same for the stock as it is, a bar included: what a toolpath's Z is raised by in the program. */
+export const stockZOffsetMM = (s: { zOrigin: ZOrigin; thicknessMM: number; rotary: RotaryStock | null }): number =>
+  s.rotary ? rotaryZOffsetMM(s.rotary) : zDatumOffsetMM(s.zOrigin, s.thicknessMM)
 
 /** The materials FreazyKam comes with. Their numbers can be edited in the Material library
  *  (store/materialStore.ts keeps the edits), but they are always there. */
@@ -239,6 +245,10 @@ export interface WorkpieceState {
   // every estimate assumed before this existed. Read it through `rapidRateMmMin`.
   rapidRateXYMmMin: number
   maxRateZMmMin: number
+  /** The rotary's A axis, in DEGREES: its max rate per minute and its acceleration per second
+   *  squared (FluidNC writes both as mm, but an axis of degrees has degrees in them). */
+  maxRateADegMin: number
+  accelADegS2: number
   junctionDeviationMM: number
   spindleType: SpindleType     // router/spindle model — drives the RPM→dial readout
   // Which way the machine's +X runs on the drawing (cam/machineFrame.ts). The G-code is
@@ -256,6 +266,11 @@ export interface WorkpieceState {
   tiling: Tiling | null
   // The sheet's bridges (cam/bridges.ts), or null. Document state, like doubleSided.
   bridges: BridgeSet | null
+  // A bar turned by the A axis (cam/rotary.ts), or null for a flat board. Document state. The
+  // stock's size, origin and Z datum above are worked out from it while it is set.
+  rotary: RotaryStock | null
+  /** The last rotary stock used in this browser, for the next time it is switched on. */
+  lastRotary: RotaryStock | null
   setWidth: (mm: number) => void
   setHeight: (mm: number) => void
   setThickness: (mm: number) => void
@@ -283,12 +298,25 @@ export interface WorkpieceState {
   setAccelZ: (mmS2: number) => void
   setMaxRateZ: (mmMin: number) => void
   setRapidRateXY: (mmMin: number) => void
+  setMaxRateA: (degMin: number) => void
+  setAccelA: (degS2: number) => void
   setJunctionDeviation: (mm: number) => void
   setAutoFeedEnabled: (v: boolean) => void
   setFeedTime: (ft: FeedTime) => void
   setDoubleSided: (ds: DoubleSided | null) => void
   setTiling: (t: Tiling | null) => void
   setBridges: (b: BridgeSet | null) => void
+  /** Make the stock rotary, change it, or (null) give back the flat board it was. One undo step. */
+  setRotary: (r: RotaryStock | null) => void
+}
+
+const ROTARY_OWNS: ReadonlySet<keyof WorkpieceEventChanges> = new Set(['widthMM', 'heightMM', 'thicknessMM', 'origin', 'zOrigin'] as const)
+
+/** The stock's size without its unit, each length written by `n`: 300 × 200 × 18, or a bar's Ø50 × 200. */
+export function stockSizeText(s: Pick<WorkpieceState, 'widthMM' | 'heightMM' | 'thicknessMM' | 'rotary'>, n: (mm: number) => string): string {
+  const r = s.rotary
+  if (r) return r.shape === 'round' ? `Ø${n(r.sizeMM)} × ${n(r.lengthMM)}` : `${n(r.sizeMM)} × ${n(r.sizeMM)} × ${n(r.lengthMM)}`
+  return `${n(s.widthMM)} × ${n(s.heightMM)} × ${n(s.thicknessMM)}`
 }
 
 export const useWorkpieceStore = create<WorkpieceState>()(
@@ -301,6 +329,8 @@ export const useWorkpieceStore = create<WorkpieceState>()(
       // project history. Scrub restores bypass these via setState directly.
       const setProj = <K extends keyof WorkpieceEventChanges>(key: K, value: Required<WorkpieceEventChanges>[K]) => {
         if (get()[key] === value) return
+        // A rotary stock's box is worked out from it (cam/rotary.ts), never set by itself.
+        if (get().rotary && ROTARY_OWNS.has(key)) return
         set({ [key]: value } as Partial<WorkpieceState>)
         useTimelineStore.getState().record({ kind: 'workpiece.set', changes: { [key]: value } })
       }
@@ -329,6 +359,8 @@ export const useWorkpieceStore = create<WorkpieceState>()(
       accelZMmS2: 50,
       rapidRateXYMmMin: 0,
       maxRateZMmMin: 600,
+      maxRateADegMin: 3600,
+      accelADegS2: 200,
       junctionDeviationMM: 0.01,
       // On: the chip load, spindle speed and step-down then follow the tool, the material
       // and the machine, which is what the guide tells a new user to rely on.
@@ -337,6 +369,8 @@ export const useWorkpieceStore = create<WorkpieceState>()(
       doubleSided: null,
       tiling: null,
       bridges: null,
+      rotary: null,
+      lastRotary: null,
       setWidth: (mm) => setProj('widthMM', mm),
       setHeight: (mm) => setProj('heightMM', mm),
       setThickness: (mm) => setProj('thicknessMM', mm),
@@ -347,6 +381,16 @@ export const useWorkpieceStore = create<WorkpieceState>()(
       setDoubleSided: (ds) => setProj('doubleSided', ds),
       setTiling: (t) => setProj('tiling', t),
       setBridges: (b) => setProj('bridges', b),
+      setRotary: (next) => {
+        const st = get()
+        if (next === st.rotary) return
+        // Made whole: a field added since it was written takes its default.
+        const rotary = normalizeRotary(next)
+        const box = rotary ? rotaryBox(rotary, st.machineXDir) : st.rotary!.flat
+        const changes = { rotary, ...box }
+        set({ ...changes, ...(rotary ? { lastRotary: rotary } : {}) })
+        useTimelineStore.getState().record({ kind: 'workpiece.set', changes })
+      },
       setTableLimitWidth: (mm) => set({ tableLimitWidthMM: mm }),
       setTableLimitHeight: (mm) => set({ tableLimitHeightMM: mm }),
       setTableLimitDepth: (mm) => set({ tableLimitDepthMM: mm }),
@@ -362,7 +406,8 @@ export const useWorkpieceStore = create<WorkpieceState>()(
       // The range stays editable afterwards — narrowing it is how to keep a router off
       // its top speed. A VFD or manual spindle leaves the range as it was.
       setSpindleType: (t) => set({ spindleType: t, ...dialRangeOf(t, get().customDialRpm) }),
-      setMachineXDir: (d) => set({ machineXDir: d }),
+      // A bar lies along a MACHINE axis, so turning the axes turns it on the drawing.
+      setMachineXDir: (d) => { const r = get().rotary; set({ machineXDir: d, ...(r ? rotaryBox(r, d) : {}) }) },
       turnSetup: () => {
         const st = get()
         const changes = { widthMM: st.heightMM, heightMM: st.widthMM, origin: turnedOrigin(st.origin) }
@@ -383,6 +428,8 @@ export const useWorkpieceStore = create<WorkpieceState>()(
       setAccelXY: (v) => set({ accelXYMmS2: Math.max(0, v) }),
       setAccelZ: (v) => set({ accelZMmS2: Math.max(0, v) }),
       setMaxRateZ: (v) => set({ maxRateZMmMin: Math.max(0, v) }),
+      setMaxRateA: (v) => set({ maxRateADegMin: Math.max(1, v) }),
+      setAccelA: (v) => set({ accelADegS2: Math.max(0, v) }),
       setRapidRateXY: (v) => set({ rapidRateXYMmMin: Math.max(0, v) }),
       setJunctionDeviation: (v) => set({ junctionDeviationMM: Math.max(0, v) }),
       setAutoFeedEnabled: (v) => set({ autoFeedEnabled: v }),
@@ -396,6 +443,9 @@ export const useWorkpieceStore = create<WorkpieceState>()(
   )
 )
 
+// Flat-board forms stay shut on a bar, and the bar's on a board, however they are asked for.
+setFormGate((form) => wrongStock(form, !!useWorkpieceStore.getState().rotary))
+
 // Settings stored by an older build read the way this one expects: a double-sided setting,
 // and a spindle range saved against an older dial chart.
 export function mergePersistedWorkpiece<S extends WorkpieceState>(persisted: unknown, current: S): S {
@@ -404,6 +454,7 @@ export function mergePersistedWorkpiece<S extends WorkpieceState>(persisted: unk
   return {
     ...merged,
     ...clampToChartedRange(merged.spindleType, merged.minSpindleRpm, merged.maxSpindleRpm),
+    rotary: normalizeRotary(p.rotary), lastRotary: normalizeRotary(p.lastRotary),
     doubleSided: normalizeDoubleSided(p.doubleSided), tiling: normalizeTiling(p.tiling),
     bridges: normalizeBridges(p.bridges),
     customDialRpm: normalizeCustomDial(p.customDialRpm),
@@ -431,6 +482,8 @@ export function machineMotionLimits(): MotionLimits {
     accelZMmS2: s.accelZMmS2,
     maxRateXYMmMin: rapidRateMmMin(s),
     maxRateZMmMin: s.maxRateZMmMin,
+    maxRateADegMin: s.maxRateADegMin,
+    accelADegS2: s.accelADegS2,
     junctionDeviationMM: s.junctionDeviationMM,
   }
 }

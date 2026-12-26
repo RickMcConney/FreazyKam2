@@ -1,3 +1,4 @@
+import { workOriginXY } from '../cam/rotary'
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../store/canvasStore'
@@ -6,7 +7,6 @@ import { usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
 import { fmtLen, useWorkpieceStore } from '../store/workpieceStore'
 import { ConstraintLayer } from './layers/ConstraintLayer'
-import { originWorldXY } from '../cam/machineFrame'
 import type { PathNode } from './nodeUtils'
 import type { LiveTransform } from './types'
 import { snapPoint, type Viewport } from './viewport'
@@ -135,8 +135,9 @@ export function PenLengthOverlay({ viewport, draggingHandle, snappedCursor }: { 
   const activeTool = useUIStore((s) => s.activeTool)
   const penNodes = useUIStore((s) => s.penNodes)
   const snapEnabled = useUIStore((s) => s.snapEnabled)
+  const gridLock = useUIStore((s) => s.gridLock)
   const cursorMM = useCanvasStore((s) => s.cursorMM)
-  const { units, origin, widthMM, heightMM } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM })))
+  const { units, origin, widthMM, heightMM, rotary } = useWorkpieceStore(useShallow((s) => ({ units: s.units, origin: s.origin, widthMM: s.widthMM, heightMM: s.heightMM, rotary: s.rotary })))
 
   if (activeTool !== 'pen' || penNodes.length === 0 || !cursorMM || draggingHandle) return null
 
@@ -144,8 +145,8 @@ export function PenLengthOverlay({ viewport, draggingHandle, snappedCursor }: { 
   if (snappedCursor) {
     cursor = snappedCursor
   } else if (snapEnabled) {
-    const org = originWorldXY(origin, widthMM, heightMM)
-    cursor = snapPoint(cursorMM, viewport, units, org)
+    const org = workOriginXY(origin, widthMM, heightMM, rotary)
+    cursor = snapPoint(cursorMM, viewport, units, org, gridLock)
   }
 
   const last = penNodes[penNodes.length - 1]

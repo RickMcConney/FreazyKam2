@@ -6,15 +6,15 @@
 import { thousands } from '../thousands'
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RotateCw, ChevronDown, ChevronRight,
+  ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RotateCw, RotateCcw, ChevronDown, ChevronRight,
   ArrowUpLeft, ArrowUpRight, ArrowDownLeft, ArrowDownRight, OctagonX, Home, ArrowDownToLine, SquareTerminal, Play,
 } from 'lucide-react'
 import { ICON } from '../theme'
-import { useMachineStore, ACTION_MARK } from '../machine/machineStore'
-import { useWorkpieceStore, lenValue, zDatumOffsetMM, feedFromMM, feedToMM, feedUnit as feedUnitOf } from '../store/workpieceStore'
+import { useMachineStore, ACTION_MARK, hasRotaryAxis, wholeTurns } from '../machine/machineStore'
+import { useWorkpieceStore, lenValue, stockZOffsetMM, feedFromMM, feedToMM, feedUnit as feedUnitOf } from '../store/workpieceStore'
 import { NumericInput } from '../components/NumericInput'
 import { NUMERIC_HINT } from '../components/parseNumeric'
-import { JOG_STEPS_MM, JOG_STEPS_Z_MM, type JogMove, type Axis } from '../machine/fluidnc/jog'
+import { JOG_STEPS_MM, JOG_STEPS_Z_MM, JOG_STEPS_A_DEG, type JogMove, type Axis } from '../machine/fluidnc/jog'
 import GoToMap, { type StockBox } from './GoToMap'
 import ZBar from './ZBar'
 import { screenDirToWork } from '../machine/mapRotation'
@@ -23,7 +23,9 @@ import StopButton from './StopButton'
 import { useMachineKeys } from '../machine/useMachineKeys'
 import ProbeLight from './ProbeLight'
 import OverrideCards from './OverrideCards'
-import { AXIS_COLORS } from '../colors'
+import { AXIS_A_COLOR, AXIS_COLORS } from '../colors'
+import { rotaryFrame } from '../cam/rotary'
+import { helpAttr } from '../help/helpTopics'
 import { cx } from '../ui'
 
 const AXES = ['X', 'Y', 'Z']
@@ -33,6 +35,9 @@ const AXES = ['X', 'Y', 'Z']
 const JOG_ICON = 30
 // Lucide's default 2 scales up with the size and reads heavy at 30 px.
 const JOG_STROKE = 1.25
+// The turning arrows fill their box, where a straight one leaves a margin.
+const A_ICON = 22
+const A_STROKE = 1.7
 
 // The XY pad, by the direction each arrow POINTS on screen (dx right, dy up). What it sends
 // follows the go-to map's turn (screenDirToWork): the arrow moves the tool the way it points
@@ -65,8 +70,11 @@ export default function MachineControlPanel() {
   const ft = useWorkpieceStore((s) => s.feedTime)
   const zOrigin = useWorkpieceStore((s) => s.zOrigin)
   const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
+  const rotary = useWorkpieceStore((s) => s.rotary)
+  const machineXDir = useWorkpieceStore((s) => s.machineXDir)
   const stockW = useWorkpieceStore((s) => s.widthMM)
   const stockH = useWorkpieceStore((s) => s.heightMM)
+  const [stepAIndex, setStepAIndex] = useState(2)
   const [cmd, setCmd] = useState('')
   // ↑ / ↓ walk the typed-command history, like a shell: `histAt` is the entry shown (null
   // while editing a new line), `draft` what was being typed before ↑ was first pressed.
@@ -98,7 +106,7 @@ export default function MachineControlPanel() {
   // The tool tip is in the stock: an XY jog now drags it through the material. Not
   // blocked — jogging at the surface is normal (checking zero, touching off) — only
   // outlined, and only when Z is zeroed, since otherwise "the surface" is unknown.
-  const stockTopZ = zDatumOffsetMM(zOrigin, thicknessMM)
+  const stockTopZ = stockZOffsetMM({ zOrigin, thicknessMM, rotary })
   const inStock = connected && m.zeroed.z && p.wpos[2] < stockTopZ - 1e-3
   // Z− the same way, a step early: outlined whenever the next step down ends in the
   // stock, so at Z0 on the surface, and on the way down from just above it.
@@ -126,6 +134,12 @@ export default function MachineControlPanel() {
 
   const stockSize = `${+lenValue(stockW, units, 2)} × ${+lenValue(stockH, units, 2)} ${units}`
 
+  // THE ROTARY'S A AXIS: a card and a jog column like the others', for every rotary project and any
+  // controller that reports a fourth axis. Until it can be used it is greyed out, as they are.
+  const hasA = hasRotaryAxis(p)
+  const showA = !!rotary || hasA
+  // Four cards in the room of three: a position is never cut short.
+  const droSize = showA ? 'text-[20px] leading-[34px] xl:text-[26px] xl:leading-[42px]' : 'text-[26px] leading-[34px] xl:text-[34px] xl:leading-[42px]'
   const droCard = (a: string, i: number) => {
     const axis = a.toLowerCase() as Axis
     const zeroed = m.zeroed[axis]
@@ -141,7 +155,7 @@ export default function MachineControlPanel() {
         </div>
         {/* Not zeroed on this connection: the controller's stored offset, which may no longer
             be where the stock is — shown, but dimmed so it is not read as one. */}
-        <div className={cx('mt-2.5 font-mono text-[26px] leading-[34px] xl:text-[34px] xl:leading-[42px] tabular-nums truncate', connected ? (zeroed ? 'text-primary' : 'text-tertiary') : 'text-tertiary opacity-50')}
+        <div className={cx('mt-2.5 font-mono tabular-nums truncate', droSize, connected ? (zeroed ? 'text-primary' : 'text-tertiary') : 'text-tertiary opacity-50')}
           title={zeroed ? undefined : `${a} is not zeroed on this connection — the controller's stored work offset, not checked against the stock. Zero ${a} or home to trust it.`}>
           {len(p.wpos[i])}
         </div>
@@ -150,11 +164,50 @@ export default function MachineControlPanel() {
     )
   }
 
+  // Before its first report nothing is known of a controller's axes.
+  const noA = connected && !hasA && p.state !== 'Unknown'
+  const workA = hasA ? p.wpos[3] : 0, turns = wholeTurns(workA)
+  const stepADeg = JOG_STEPS_A_DEG[stepAIndex]
+  const canJogA = canJog && hasA
+  // The arrows turn the way the bar does in the end view.
+  const aClockwise = !rotary || rotaryFrame(rotary, machineXDir).aSign > 0
+  const [APlus, AMinus] = aClockwise ? [RotateCw, RotateCcw] : [RotateCcw, RotateCw]
+  // Turning the bar under a tool that stands in it cuts, as a jog across does.
+  const turnCuts = hasA && inStock
+  const aCard = (
+    <div key="A" className={cx(sectionCls, 'flex-1 min-w-0 px-4 pt-3.5 pb-4')} {...helpAttr('rotary-axis')}>
+      <div className="flex items-center gap-2">
+        <span className="text-body font-bold" style={{ color: AXIS_A_COLOR }}>A</span>
+        <span className="flex-1 text-section uppercase text-tertiary"><span className="hidden xl:inline">Work</span></span>
+        <button className="h-6 px-2 whitespace-nowrap rounded-md border border-default bg-hover text-label font-medium text-primary hover:bg-hover/70 disabled:opacity-40"
+          onClick={() => m.zero(['a'])} disabled={!idle || !hasA}
+          title={rotary?.shape === 'square' ? 'Make the current angle work A0: turn the bar until a flat face is level on top first' : 'Make the current angle work A0'}>
+          Zero A
+        </button>
+      </div>
+      <div className={cx('mt-2.5 font-mono tabular-nums truncate', droSize, connected && hasA ? (m.zeroed.a ? 'text-primary' : 'text-tertiary') : 'text-tertiary opacity-50')}
+        title={m.zeroed.a || !hasA ? undefined : "A is not zeroed on this connection — the controller's stored work offset. Zero A to trust it."}>
+        {workA.toFixed(2)}
+      </div>
+      {noA ? (
+        <div className="mt-1.5 text-label text-warn truncate" title="The controller reports no A axis. Add one to its config file, then restart it.">No A axis on controller</div>
+      ) : turns !== 0 ? (
+        // A job stopped part way: the next one would first unwind every turn.
+        <button className="mt-1.5 block max-w-full text-left text-label text-warn underline truncate disabled:opacity-40" onClick={m.dropTurns} disabled={!idle}
+          title={`A stands ${Math.abs(turns)} whole turns from zero, and the next rotary job would unwind them first. Click to forget them: nothing moves, and the angle and its zero stay`}>
+          Drop {Math.abs(turns)} turn{Math.abs(turns) === 1 ? '' : 's'}
+        </button>
+      ) : (
+        <div className="mt-1.5 font-mono text-label text-tertiary tabular-nums truncate">Machine&nbsp;&nbsp;{(hasA ? p.mpos[3] : 0).toFixed(2)}°</div>
+      )}
+    </div>
+  )
+
   return (
     <div className="flex h-full min-h-0 text-body">
       {/* ── Centre: position, the bed, the overrides ───────────────────────── */}
       <div className="flex-1 min-w-0 flex flex-col gap-3 p-3 overflow-y-auto">
-        <div className="flex gap-3 flex-shrink-0">{AXES.map(droCard)}</div>
+        <div className="flex gap-3 flex-shrink-0">{AXES.map(droCard)}{showA && aCard}</div>
 
         <section className={`${sectionCls} flex-1 min-h-[280px] flex flex-col`}>
           <div className={headCls}>
@@ -228,7 +281,7 @@ export default function MachineControlPanel() {
                   )
                 })}
               </div>
-              <div className="w-[72px] flex flex-col gap-1.5">
+              <div className={cx('flex flex-col gap-1.5', showA ? 'w-[56px]' : 'w-[72px]')}>
                 <button className={cx(padBtnCls, 'flex-1')} onClick={() => jog({ z: stepZMM })} disabled={!canJog} title={axisLabel('Z', 1)}>
                   <ArrowUp size={JOG_ICON} strokeWidth={JOG_STROKE} />
                   <span className="font-mono text-[10px] leading-none text-tertiary">Z+</span>
@@ -254,6 +307,27 @@ export default function MachineControlPanel() {
                   <span className="font-mono text-[10px] leading-none text-tertiary">Z−</span>
                 </button>
               </div>
+              {showA && (
+                <div className="w-[56px] flex flex-col gap-1.5" {...helpAttr('rotary-axis')}>
+                  <button className={cx(padBtnCls, 'flex-1', turnCuts && '!border-warn')} onClick={() => m.jog({ a: stepADeg })} disabled={!canJogA}
+                    title={`A+ ${stepADeg}°${turnCuts ? ' — the tool is below the top of the bar, so turning it will cut' : ''}`}>
+                    <APlus size={A_ICON} strokeWidth={A_STROKE} />
+                    <span className="font-mono text-[10px] leading-none text-tertiary">A+</span>
+                  </button>
+                  <div className="relative flex w-full h-7 rounded-md border border-subtle bg-app overflow-hidden" role="group" aria-label="A jog step" title="A jog step">
+                    <button className={`${zStepBtnCls} justify-start pl-1.5`} onClick={() => setStepAIndex(stepAIndex - 1)} disabled={stepAIndex === 0}
+                      title={stepAIndex === 0 ? 'Smallest A step' : `Smaller A step (${JOG_STEPS_A_DEG[stepAIndex - 1]}°)`} aria-label="Smaller A step">−</button>
+                    <button className={`${zStepBtnCls} justify-end pr-1.5`} onClick={() => setStepAIndex(stepAIndex + 1)} disabled={stepAIndex === JOG_STEPS_A_DEG.length - 1}
+                      title={stepAIndex === JOG_STEPS_A_DEG.length - 1 ? 'Largest A step' : `Larger A step (${JOG_STEPS_A_DEG[stepAIndex + 1]}°)`} aria-label="Larger A step">+</button>
+                    <span className="absolute inset-0 flex items-center justify-center pointer-events-none font-mono text-[11px] tabular-nums text-primary">{stepADeg}°</span>
+                  </div>
+                  <button className={cx(padBtnCls, 'flex-1', turnCuts && '!border-warn')} onClick={() => m.jog({ a: -stepADeg })} disabled={!canJogA}
+                    title={`A− ${stepADeg}°${turnCuts ? ' — the tool is below the top of the bar, so turning it will cut' : ''}`}>
+                    <AMinus size={A_ICON} strokeWidth={A_STROKE} />
+                    <span className="font-mono text-[10px] leading-none text-tertiary">A−</span>
+                  </button>
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-2">
               {m.hasHoming
@@ -266,7 +340,7 @@ export default function MachineControlPanel() {
             </div>
             {m.probeError && <p className="text-label text-danger">{m.probeError}</p>}
             <button className="w-full flex items-center gap-1 text-label text-tertiary hover:text-primary" onClick={() => setMoreOpen(!moreOpen)}>
-              {moreOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Homing, zero, probe and motors
+              {moreOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Homing, probe and motors
             </button>
             {moreOpen && (
               <div className="space-y-2">

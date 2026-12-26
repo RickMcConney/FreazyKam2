@@ -38,7 +38,7 @@ Also listed in the app under the **?** button.
 | V | Select: puts the tool down |
 | P / T | Pen / Text |
 | S | Shapes and parts: opens the picker |
-| E | Modify, as a menu beside the selection: Boolean, Weld, Offset, Pattern, Nest, Corners, Along path, Trace, Duplicate |
+| E | Modify, as a menu beside the selection: Boolean, Weld, Revolve, Offset, Pattern, Nest, Corners, Along path, Trace, Duplicate |
 | A | Add toolpath, as a menu beside the selection: pick an operation for it |
 | ? | Help mode: click any button or panel to open its help page. Esc to cancel |
 
@@ -113,6 +113,7 @@ Also listed in the app under the **?** button.
 | Input | Does |
 |---|---|
 | Space | Play / Pause |
+| H | Hide or show the player and readouts |
 | ← / → | To the start of the operation before / after the one playing |
 
 ## Generate

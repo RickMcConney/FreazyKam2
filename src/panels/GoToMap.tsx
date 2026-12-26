@@ -86,7 +86,8 @@ export default function GoToMap({ enabled, onStockBox }: Props) {
   }, [machineState, target])
   useEffect(() => { if (!connected) setTarget(null) }, [connected])
 
-  const stock = stockRectInWork(origin, widthMM, heightMM)
+  const rotary = useWorkpieceStore((s) => s.rotary)
+  const stock = stockRectInWork(origin, widthMM, heightMM, rotary)
   // The view takes in the stock and the loaded job, so a job that runs off the
   // stock is seen to.
   const jb = job?.preview.bounds

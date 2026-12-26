@@ -1,7 +1,7 @@
 // ─── 3D Profile form ──────────────────────────────────────────────────────────
 import { OpFormFooter } from './opForm'
 import type { SingleGenerate } from '../../ops/batchGenerate'
-import { FormShell, StepDownField, useSessionOps, toolsOfType, pickToolId, LengthInput, StockDepthInput, useSingleGenerate, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, CheckRow, ToolSection, inSteps, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField } from './shared'
+import { FormShell, StepDownField, useSessionOps, useFeedOp, toolsOfType, pickToolId, LengthInput, StockDepthInput, useSingleGenerate, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, CheckRow, ToolSection, inSteps, defaultsFor, stepDownValue, type SectionValue, noteCls, StepoverField } from './shared'
 import { ToolPicker } from './ToolPicker'
 import InfoPopover from '../../components/InfoPopover'
 import { useState, useEffect, useMemo } from 'react'
@@ -102,6 +102,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
   // The tolerance the checkbox turns back on at — the last one typed, this session.
   const [skipTolLast, setSkipTolLast] = useState(() => form.skipFlatTolMM > 0 ? form.skipFlatTolMM : DEFAULT_SKIP_FLAT_TOL_MM)
   const session = useSessionOps()
+  const feedOp = useFeedOp(editOp, session, form.pathId)
   const { generating, errorMsg, generate, reasonFor } = useSingleGenerate<Profile3dFormState>('profile3d', 'profile3d', session)
 
   // Keep the model in step: a model clicked on the canvas while the form is open becomes the
@@ -318,7 +319,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
 
       {/* ── A box per tool: the carving tool first, since the operation cannot run without it;
           roughing is optional and says it cuts first ─────────────────────────────── */}
-      <ToolSection id="p3d-finishing" oneOf={TOOL_BOXES} feedsOf={editOp && selectedTool && { op: editOp, tool: selectedTool }} title="Carving" pickerId="p3d-f7"
+      <ToolSection id="p3d-finishing" oneOf={TOOL_BOXES} feedsOf={feedOp && selectedTool && { op: feedOp, tool: selectedTool }} title="Carving" pickerId="p3d-f7"
         picker={<>
           <ToolPicker id="p3d-f7"
             tools={finishTools}
@@ -391,7 +392,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
           <InfoPopover text={RAMP_HELP} />
         </div>
       </ToolSection>
-      <ToolSection id="p3d-roughing" oneOf={TOOL_BOXES} feedsOf={editOp && roughingTool && { op: editOp, tool: roughingTool, ...(roughingTool === selectedTool ? { follows: 'Carving' } : { roughing: true }) }} title={hasRoughing ? 'Roughing — cuts first' : 'Roughing'} pickerId="p3d-roughing-tool-optional"
+      <ToolSection id="p3d-roughing" oneOf={TOOL_BOXES} feedsOf={feedOp && roughingTool && { op: feedOp, tool: roughingTool, roughing: roughingTool !== selectedTool }} title={hasRoughing ? 'Roughing — cuts first' : 'Roughing'} pickerId="p3d-roughing-tool-optional"
         picker={<ToolPicker id="p3d-roughing-tool-optional"
           tools={roughTools}
           value={form.roughingToolId}

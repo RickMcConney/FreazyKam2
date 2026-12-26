@@ -29,6 +29,7 @@ import type { SpindleType } from '../store/spindle'
 import { normalizeDoubleSided, type DoubleSided } from '../cam/doubleSided'
 import { normalizeTiling } from '../cam/tiling'
 import { normalizeBridges } from '../cam/bridges'
+import { normalizeRotary } from '../cam/rotary'
 import { migrateTabRamp } from './migrateTabRamp'
 
 interface SavedWorkpiece {
@@ -41,6 +42,7 @@ interface SavedWorkpiece {
   doubleSided?: DoubleSided | null
   tiling?: unknown
   bridges?: unknown
+  rotary?: unknown
   material: Material
   /** Since the material library: the numbers the material had when saved. */
   materialDef?: unknown
@@ -88,7 +90,7 @@ export class ProjectFileError extends Error {}
 // over the union so a new operation type is a compile error here until it is listed.
 const OP_TYPES: Record<AnyOperation['type'], true> = {
   profile: true, pocket: true, drill: true, surface: true, vcarve: true, photovcarve: true,
-  inlay: true, profile3d: true, trochoidal: true, fluting: true, gcode: true,
+  inlay: true, profile3d: true, rotary3d: true, trochoidal: true, fluting: true, gcode: true,
 }
 
 /** A project file, validated and migrated, and not yet installed anywhere. */
@@ -220,6 +222,8 @@ function installProject(project: ParsedProject, fileName?: string) {
   // reach the stock size.
   const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
   const wps = useWorkpieceStore.getState()
+  // The old document's bar goes first: while there is one, the size below is not taken.
+  wps.setRotary(null)
   wps.setWidth(num(wp.widthMM, 300))
   wps.setHeight(num(wp.heightMM, 200))
   wps.setThickness(num(wp.thicknessMM, 18))
@@ -234,6 +238,7 @@ function installProject(project: ParsedProject, fileName?: string) {
   wps.setDoubleSided(normalizeDoubleSided(wp.doubleSided))
   wps.setTiling(normalizeTiling(wp.tiling))
   wps.setBridges(normalizeBridges(wp.bridges))
+  wps.setRotary(normalizeRotary(wp.rotary))
   // Absent in projects saved before it was added to the file format — keep the
   // local value instead of resetting to a default.
   if (typeof wp.safeHeightMM === 'number' && Number.isFinite(wp.safeHeightMM)) wps.setSafeHeight(wp.safeHeightMM)

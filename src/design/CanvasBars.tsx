@@ -9,7 +9,7 @@ import { useUIStore, openForm } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useCanvasStore } from '../store/canvasStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
-import { majorStepMM, minorStepMM, formatRulerLabel } from '../canvas/gridUtils'
+import { gridSteps, formatRulerLabel } from '../canvas/gridUtils'
 import { SheetPicker } from '../components/SheetPicker'
 import { useActiveSheet } from '../canvas/useSheets'
 import { pathVisual } from '../panels/pathVisual'
@@ -59,7 +59,8 @@ export function CanvasControls() {
   const scale = useCanvasStore((s) => s.zoomPct)
   const tiling = useWorkpieceStore((s) => s.tiling)
   const { cells } = useActiveSheet()
-  const grid = formatRulerLabel(minorStepMM(majorStepMM(scale, units), units), units, false) + (units === 'in' ? '"' : ' mm')
+  const gridLock = useUIStore((s) => s.gridLock)
+  const grid = formatRulerLabel(gridSteps(scale, units, gridLock).minorMM, units, false) + (units === 'in' ? '"' : ' mm')
   const several = tiling ? true : cells.length > 1
   const programShown = useProgramShown()
   const ui = () => useUIStore.getState()
@@ -79,9 +80,14 @@ export function CanvasControls() {
         title={withShortcut(`Snap to grid — ${snap ? 'on' : 'off'}`, 'snap')}>
         <Magnet size={16} className={snap ? 'text-icon-strong' : 'text-icon'} />{!compact && 'Snap'}
       </BarButton>
-      <span className="h-6 flex items-center gap-1.5 pl-1.5 pr-2 text-icon" title="Grid square at this zoom">
-        <LayoutGrid size={16} /><span className="font-mono text-[11px] text-secondary tabular">{grid}</span>
-      </span>
+      {/* Its own small lock beside the size, and the blue of a setting that is on: the lock next
+          along is the dragging's. */}
+      <BarButton active={!!gridLock} onClick={() => ui().toggleGridLock(scale, units)} help="grid-lock"
+        title={gridLock ? `Grid locked at ${grid} — zooming does not change it. Click to unlock` : `Grid square at this zoom: ${grid}. Click to lock it at this size`}>
+        <LayoutGrid size={16} className={gridLock ? 'text-tint-select-fg' : 'text-icon'} />
+        <span className={cx('font-mono text-[11px] tabular', gridLock ? 'text-tint-select-fg' : 'text-secondary')}>{grid}</span>
+        {gridLock && <Lock size={11} className="text-tint-select-fg" aria-label="locked" />}
+      </BarButton>
       <BarButton active={locked} onClick={() => ui().toggleMoveLock()} help="lock-dragging" className="pr-1.5"
         title={withShortcut(locked
           ? 'Dragging locked — parts move only by Shift-drag, arrow keys or typed values'

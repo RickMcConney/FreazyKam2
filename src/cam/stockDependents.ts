@@ -1,8 +1,13 @@
 import type { AnyOperation } from '../store/toolpathStore'
 import { profile3dDepthMM } from './profile3d'
+import type { RotaryStock } from './rotary'
 
 /** The stock dimensions an operation's toolpath can depend on. */
-export interface StockDims { widthMM: number; heightMM: number; thicknessMM: number; origin: string }
+export interface StockDims { widthMM: number; heightMM: number; thicknessMM: number; origin: string; rotary?: RotaryStock | null }
+
+/** What a Rotary Carve depends on of the bar: not where the program's zero is. */
+const barKey = (r: RotaryStock | null | undefined): string =>
+  r ? [r.shape, r.axis, r.lengthMM, r.sizeMM, r.chuckMM, r.tailMM, r.tailstock].join() : ''
 
 /**
  * The operations a change of stock from `prev` to `next` leaves stale.
@@ -26,6 +31,7 @@ export function opsAffectedByStockChange(
   return ops.filter((op) => {
     if (op.type === 'profile' || op.type === 'trochoidal') return thickness && isHeld(op)
     if (op.type === 'surface') return outline || next.origin !== prev.origin
+    if (op.type === 'rotary3d') return barKey(next.rotary) !== barKey(prev.rotary)
     if (op.type === 'profile3d') {
       if (outline && op.boundary === 'stock') return true
       // Tabs on its model stand on the stock's bottom too (cam/profile3dTabs).

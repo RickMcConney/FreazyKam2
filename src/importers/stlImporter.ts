@@ -4,6 +4,7 @@ import type { ImportedPath, StlModelBounds } from './svgImporter'
 import { nextPathColor } from './svgImporter'
 import { uid } from '../uid'
 import { centredRectD } from '../util/rectD'
+import { isRevolve, revolveMesh } from '../cam/revolve'
 
 export type { StlModelBounds }
 
@@ -46,6 +47,12 @@ export function decodeStlMesh(stlSrc: string): StlMesh {
     const [entry] = meshCache.splice(hit, 1)
     meshCache.unshift(entry)
     return entry.mesh
+  }
+  if (isRevolve(stlSrc)) {
+    const mesh: StlMesh = { positions: revolveMesh(stlSrc), indices: null }
+    meshCache.unshift({ src: stlSrc, mesh })
+    if (meshCache.length > MESH_CACHE_SIZE) meshCache.length = MESH_CACHE_SIZE
+    return mesh
   }
   const geo = parseStlGeometry(base64ToArrayBuffer(stlSrc))
   const pos = geo.attributes.position.array

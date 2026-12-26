@@ -1,10 +1,12 @@
 import { memo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Group, Rect } from 'react-konva'
+import { Group, Line, Rect } from 'react-konva'
 import type { Viewport } from '../viewport'
 import { useWorkpieceStore } from '../../store/workpieceStore'
+import { heldTailMM, rotaryRunsAcross } from '../../cam/rotary'
 import { useUIStore } from '../../store/uiStore'
 import { canvasTheme } from '../../theme'
+import { AXIS_COLORS } from '../../colors'
 import { cellKey, cellOffset } from '../../cam/sheets'
 import { useActiveSheet } from '../useSheets'
 
@@ -44,6 +46,7 @@ export const WorkpieceLayer = memo(function WorkpieceLayer({ viewport }: Props) 
               perfectDrawEnabled={false}
               fill={fill}
             />
+            {k === active && <HeldEnds x={x} y={y} edge={edge} />}
           </Group>
         )
       })}
@@ -51,3 +54,38 @@ export const WorkpieceLayer = memo(function WorkpieceLayer({ viewport }: Props) 
   )
 }
 )
+
+/** ROTARY STOCK (cam/rotary): the ends the chuck and tailstock hold, shaded. The drawing is the
+ *  bar seen from the side. */
+function HeldEnds({ x, y, edge }: { x: number; y: number; edge: string }) {
+  const { rotary: r, machineXDir } = useWorkpieceStore(useShallow((s) => ({ rotary: s.rotary, machineXDir: s.machineXDir })))
+  if (!r) return null
+  const across = rotaryRunsAcross(r.axis, machineXDir)
+  const end = (from: number, len: number) => (across
+    ? { x: x + from, y, width: len, height: r.sizeMM }
+    : { x, y: y + from, width: r.sizeMM, height: len })
+  return (
+    <>
+      <Rect {...end(0, r.chuckMM)} fill={edge} opacity={0.28} />
+      <Rect {...end(r.lengthMM - heldTailMM(r), heldTailMM(r))} fill={edge} opacity={0.28} />
+    </>
+  )
+}
+
+/** The centreline a bar turns on, in its axis's colour. Over the grid, whose own line through the
+ *  work origin lies along it. */
+export const RotaryCentreline = memo(function RotaryCentreline({ viewport: { scale } }: Props) {
+  const { rotary: r, machineXDir } = useWorkpieceStore(useShallow((s) => ({ rotary: s.rotary, machineXDir: s.machineXDir })))
+  const { cells, index } = useActiveSheet()
+  if (!r) return null
+  const across = rotaryRunsAcross(r.axis, machineXDir)
+  const L = r.lengthMM, D = r.sizeMM
+  const { x, y } = cellOffset(cells[index] ?? cells[0], across ? { widthMM: L, heightMM: D } : { widthMM: D, heightMM: L })
+  // It runs on past the ends, as a drawing's centreline does.
+  const past = Math.min(L, D) * 0.12 + 6 / scale
+  return (
+    <Line listening={false} stroke={AXIS_COLORS[r.axis]} strokeWidth={1.25 / scale} opacity={0.85}
+      points={across ? [x - past, y + D / 2, x + L + past, y + D / 2] : [x + D / 2, y - past, x + D / 2, y + L + past]}
+      dash={[14 / scale, 4 / scale, 3 / scale, 4 / scale]} perfectDrawEnabled={false} />
+  )
+})

@@ -226,6 +226,20 @@ G-code. Start with Z zero and workholding.
 
 ---
 
+## A rotary carve came out wrong
+
+- **A mirror image:** the A axis turns the wrong way. Reverse it in the controller's config, and compare it with the
+  picture on the Machine step.
+- **Too thick or too thin all round:** Z0 isn't on the centreline. If you probed, check that the bar's size in the
+  project settings is its real size.
+- **Thicker on one side:** the bit isn't over the middle of the bar. Zero across the bar again.
+- **The finish doesn't line up with the roughing:** A was zeroed between them, or slipped.
+- **The next job starts by spinning for minutes:** the last one was stopped part way. Click **Drop** on the A card first.
+
+See [chapter 15](15-rotary.md).
+
+---
+
 ## Parts came loose on a nested sheet
 
 **Tabs can't hold a tight nest.** A tab holds a part to the material beside it, and on a

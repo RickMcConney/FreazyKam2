@@ -1,3 +1,4 @@
+import { workOriginXY } from '../../cam/rotary'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { SIM_HEAT_COLORS, SIM_TOOL_CUTTING_COLOR, SIM_TOOL_RAPID_COLOR } from '../../colors'
@@ -9,7 +10,6 @@ import { getCurrentSegIdx, interpolatePos, segTool, segFeedAt, type SimSegment, 
 import { CutTrail, effectiveCutWidthAt, heatPieces, type FrustumSeg, type HeatSpec } from '../../sim/cutTrail'
 import { TrailRaster, cutBBox, type TrailBBox } from '../../sim/trailRaster'
 import { SPINDLE_VIS_RPS } from '../../sim/spindleVis'
-import { originWorldXY } from '../../cam/machineFrame'
 import { cellOffset } from '../../cam/sheets'
 import { useActiveSheet, simProgramIsStale } from '../useSheets'
 import { useUIStore } from '../../store/uiStore'
@@ -152,7 +152,7 @@ export const SimulationLayer = memo(function SimulationLayer({ viewport, onToolA
   const gcode = useSimStore((s) => s.gcode)
   const { scale } = viewport
 
-  const { widthMM, heightMM, origin } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, origin: s.origin })))
+  const { widthMM, heightMM, origin, rotary } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, origin: s.origin, rotary: s.rotary })))
   // What the heat map judges a chip against — the chip gauge's own inputs. Memoised so
   // the trail sees the same object until one of them actually changes.
   const material = useWorkpieceStore((s) => s.material)
@@ -160,7 +160,7 @@ export const SimulationLayer = memo(function SimulationLayer({ viewport, onToolA
   // Off (the 2D view's Chip load toggle): no spec, and the trail is one neutral colour.
   const heatOn = useUIStore((s) => s.sim2d.heat)
   const heat = useMemo<HeatSpec | null>(() => (heatOn ? { material, rigidity } : null), [heatOn, material, rigidity])
-  const org = originWorldXY(origin, widthMM, heightMM)
+  const org = workOriginXY(origin, widthMM, heightMM, rotary)
   // ON THE SHEET BEING SIMULATED (cam/sheets): a generated program is ONE sheet moved to
   // the machine origin, so on the canvas — which shows every sheet where it lies — its trail
   // belongs back down on that sheet's parts, not painted over the first sheet's. An
@@ -197,6 +197,9 @@ export const SimulationLayer = memo(function SimulationLayer({ viewport, onToolA
     if (at && onToolAt) onToolAt(at.x, at.y)
   }, [elapsedTimeS, onToolAt])
 
+  // On a bar the tool only runs along the centreline: the trail would be one line. The 3D view
+  // shows the cut.
+  const onBar = useWorkpieceStore((s) => !!s.rotary)
   if (!gcode || segments.length === 0 || stale) { toolAtRef.current = null; return null }
 
   const curSegIdx = getCurrentSegIdx(segments, elapsedTimeS)
@@ -240,14 +243,14 @@ export const SimulationLayer = memo(function SimulationLayer({ viewport, onToolA
 
   return (
     <Group name="simulation" listening={false}>
-      <CompletedTrail
+      {!onBar && <CompletedTrail
         segments={segments} upToIdx={curSegIdx - 1}
         ox={ox} oy={oy} toolStates={toolStates} heat={heat}
         bbox={trailBBox} scale={scale}
-      />
+      />}
 
       {/* Active partial segment — 60fps updates */}
-      {activeFrustum && (() => {
+      {!onBar && activeFrustum && (() => {
         const capFn = makeStartCapSceneFunc(activeFrustum)
         return (
           <>

@@ -1,3 +1,4 @@
+import type { RotaryPlace } from '../cam/rotaryModel'
 import { parseNums, parseD, type AbsCmd } from '../cam/pathFlattener'
 // The parser moved to `cam/pathFlattener` — the leaf this file already imports from, and
 // one that no worker bundle has to drag `DOMParser` along with. Re-exported so the
@@ -158,6 +159,10 @@ export interface ImportedPath {
   // thing (see applyPathEdit) — those indices would point at different corners.
   corners?: { baseD: string; treatments: [number, { type: CornerTreatmentType; radiusMM: number }][] }
   imageSrc?: string  // base64 data URL — path acts as bounding box for this image
+  /** An STL on rotary stock: how it is held on the bar (cam/rotaryModel). `d` is then its outline
+   *  from the side, kept on the centreline by store/rotarySeat. */
+  rotaryPlace?: RotaryPlace
+  // …or a revolved line's profile, 'revolve:…' (cam/revolve): decodeStlMesh reads either.
   stlSrc?: string            // base64-encoded STL file — path acts as 2D bounding box
   stlModelBounds?: StlModelBounds  // original STL bounding box in model space (mm)
 }
@@ -187,6 +192,10 @@ export type PathDefinition = { id: string } & (
   // The letters of the Text object `sourceId` (left hidden) laid along the path `guideId`
   // (tools/alongPath). The Along Path form reopens on it and Apply re-lays them.
   | { kind: 'along'; sourceId: string; guideId: string; params: AlongPathOptions }
+  // A model made by turning the line `sourceId` about the bar's centreline (cam/revolve), which it
+  // follows (store/rotarySeat). `axisMM` and `across`: where that centreline was on the drawing when
+  // the line was last read, so a bar of another size takes the line with it.
+  | { kind: 'revolve'; sourceId: string; axisMM: number; across: boolean }
 )
 
 /** The settings a plain nest was run with — what its chip reopens the form on. */

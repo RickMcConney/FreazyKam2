@@ -29,6 +29,9 @@ describe('the probe commands', () => {
     // Touched at machine Z −10.025 with a 10 mm plate: the stock top is machine Z −20.025.
     expect(zOffsetFromProbe(-10.025, 10)).toBe('G10 L2 P0 Z-20.025')
   })
+  it('puts Z0 below a surface that stands above it — the centreline of a bar probed on its top', () => {
+    expect(zOffsetFromProbe(-10.025, 10, 25)).toBe('G10 L2 P0 Z-45.025')
+  })
 
 
   it('says what a probing alarm means, and nothing for other alarms', () => {

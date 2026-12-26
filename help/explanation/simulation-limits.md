@@ -9,6 +9,7 @@ It **can't** know:
 - If your clamps will hold.
 - If the bit is sharp, or is even the bit the program expects.
 - Where you actually zeroed.
+- Which way your rotary turns. The wrong way carves a mirror image.
 
 If the simulation looked right and the cut didn't, the problem is in the setup, not the
 G-code. Check **Z zero** and **workholding** first.

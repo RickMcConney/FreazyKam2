@@ -1,3 +1,4 @@
+import { workOriginXY } from '../../cam/rotary'
 import { memo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Group, Arrow, Circle, Text } from 'react-konva'
@@ -5,7 +6,7 @@ import type { Viewport } from '../viewport'
 import { useWorkpieceStore } from '../../store/workpieceStore'
 import { useUIStore } from '../../store/uiStore'
 import { Z_DATUM_COLOR, AXIS_COLORS } from '../../colors'
-import { originWorldXY, fromMachine } from '../../cam/machineFrame'
+import { fromMachine } from '../../cam/machineFrame'
 
 // Draws the XY axis indicator at the origin point in screen coordinates.
 // Being in screen coords means arrows and text are always upright and a
@@ -25,8 +26,8 @@ const AXIS_FS = 14 // X / Y label font size in pixels
 const FS = 10    // Z label font size in pixels (it sits off the axes, and reads fine)
 
 export const OriginLayer = memo(function OriginLayer({ viewport }: Props) {
-  const { widthMM, heightMM, origin, zOrigin, machineXDir } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, origin: s.origin, zOrigin: s.zOrigin, machineXDir: s.machineXDir })))
-  const org = originWorldXY(origin, widthMM, heightMM)
+  const { widthMM, heightMM, origin, zOrigin, rotary, machineXDir } = useWorkpieceStore(useShallow((s) => ({ widthMM: s.widthMM, heightMM: s.heightMM, origin: s.origin, zOrigin: s.zOrigin, rotary: s.rotary, machineXDir: s.machineXDir })))
+  const org = workOriginXY(origin, widthMM, heightMM, rotary)
   const darkMode = useUIStore((s) => s.darkMode)
 
   // Convert world → screen (Y flipped: higher world Y = lower screen Y)
@@ -71,10 +72,10 @@ export const OriginLayer = memo(function OriginLayer({ viewport }: Props) {
       {/* White on the dark canvas, near-black on the light one, where white vanished */}
       <Circle x={sx} y={sy} radius={3} fill={darkMode ? '#ffffff' : '#111827'} />
 
-      {/* Z origin label — which stock face Z0 sits on (top surface vs. bottom) */}
+      {/* Z origin label — which stock face Z0 sits on (top surface vs. bottom), or a bar's centreline */}
       <Text
         x={sx + 6} y={sy + 5}
-        text={`Z ${zOrigin}`}
+        text={`Z ${rotary ? (rotary.zZero === 'centre' ? 'centreline' : 'surface') : zOrigin}`}
         fill={Z_DATUM_COLOR} fontSize={FS}
       />
     </Group>
