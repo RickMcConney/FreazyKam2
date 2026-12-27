@@ -26,7 +26,7 @@ import { NumericInput } from '../components/NumericInput'
 import { LengthField } from '../components/LengthField'
 import { NUMERIC_HINT } from '../components/parseNumeric'
 import { rigidityInfo } from '../rigidity'
-import { exportSettings, pickSettingsFile } from '../io/settingsFile'
+import { exportMachineProfile, exportSettings, pickSettingsFile } from '../io/settingsFile'
 import type { SettingsFile } from '../io/settingsMerge'
 import { fromMachine, nextMachineXDir, drawingAxes, type MachineXDir } from '../cam/machineFrame'
 import { usePathsStore } from '../store/pathsStore'
@@ -494,6 +494,10 @@ export function MachineSettings() {
             <Import size={ICON.sm} /> Import…
           </button>
         </div>
+        <button onClick={exportMachineProfile} className={`${settingsBtnCls} mt-2 w-full`}
+          title="Download this machine profile alone, with its spindle, as a .fkset file — for someone with the same machine. Your tools and the controller's address stay out of it">
+          <Share size={ICON.sm} /> Export machine only…
+        </button>
         <RestoreMachineButton className={`${settingsBtnCls} mt-2 w-full`}
           title="Put the machine limits, feeds & speeds, motion and spindle back to their defaults — lists every change first">
           <RotateCcw size={ICON.sm} /> Restore default machine settings…

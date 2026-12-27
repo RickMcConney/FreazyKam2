@@ -21,6 +21,12 @@ You get a `.fkset` file.
 
 Click **Export a backup** first if offered. Settings can't be undone.
 
+## Share your machine profile
+
+**Settings File → Export machine only…** saves the machine profile alone, with its spindle if you
+added that yourself. Someone with the same machine loads it with **Import…** and ticks
+**Spindle library** and **Machine**. Your tools and the controller's address are not in it.
+
 ## Reset the machine settings
 
 **Machine profile → Settings File → Restore default machine settings…** puts machine limits and feeds back. Your tools
