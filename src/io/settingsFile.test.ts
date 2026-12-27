@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('../cam/regenerate')
 
-import { buildSettings, applySettings, planMerge } from './settingsFile'
+import { buildSettings, applySettings, libraryPlan, planMerge } from './settingsFile'
 import { parseSettings } from './settingsMerge'
 import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
@@ -82,6 +82,43 @@ describe('settings file round trip', () => {
   })
 })
 
+describe('macros', () => {
+  const park = { id: 'm1', name: 'Park', gcode: 'G53 G0 Z-5\nG53 G0 X0 Y-10' }
+  const fileWith = (sections: Record<string, unknown>) => parseSettings(JSON.stringify({ format: 'freazykam-settings', version: 1, sections }))
+  const macros = () => useMachineStore.getState().macros
+
+  it('come back as exported, once', () => {
+    useMachineStore.setState({ macros: [park] })
+    const file = parseSettings(buildSettings())
+    useMachineStore.setState({ macros: [] })
+    applySettings(file, ['macros'])
+    expect(macros()).toEqual([park])
+    expect(libraryPlan(file, 'macros')).toMatchObject({ added: [], copied: [], same: 1 })
+  })
+
+  it('join the user\'s own: one of the same name that sends something else is a copy', () => {
+    useMachineStore.setState({ macros: [park] })
+    applySettings(fileWith({ macros: [{ ...park, gcode: 'G28' }] }), ['macros'])
+    expect(macros()[0]).toEqual(park)
+    expect(macros()[1]).toMatchObject({ name: 'Park (imported)', gcode: 'G28' })
+    expect(macros()[1].id).not.toBe('m1')
+  })
+
+  it('are read from a file that still has them in its Machine tab section, which no longer replaces them', () => {
+    useMachineStore.setState({ macros: [park] })
+    const old = fileWith({ machineTab: { macros: [{ id: 'm2', name: 'Warm up', gcode: 'M3 S8000' }] } })
+    applySettings(old, ['machineTab'])
+    expect(macros()).toEqual([park])
+    applySettings(old, ['macros'])
+    expect(macros().map((m) => m.name)).toEqual(['Park', 'Warm up'])
+  })
+
+  it('are left out without a name or anything to send', () => {
+    const file = fileWith({ macros: ['junk', null, { name: ' ', gcode: 'G28' }, { name: 'Note', gcode: '; nothing' }, { name: 'Number', gcode: 5 }] })
+    expect(libraryPlan(file, 'macros')).toMatchObject({ added: [], copied: [], same: 0 })
+  })
+})
+
 describe('the Machine tab and the interface travel whole', () => {
   const sections = () => parseSettings(buildSettings()).sections as Record<string, Record<string, unknown>>
   const imported = (key: 'machineTab' | 'interface', value: Record<string, unknown>) =>
@@ -89,7 +126,7 @@ describe('the Machine tab and the interface travel whole', () => {
 
   it('carries everything either store keeps, but for a named few', () => {
     const left = (keys: readonly string[], section: Record<string, unknown>) => keys.filter((k) => !(k in section))
-    expect(left(PERSISTED_MACHINE_KEYS, sections().machineTab)).toEqual(['cmdHistory'])
+    expect(left(PERSISTED_MACHINE_KEYS, sections().machineTab)).toEqual(['cmdHistory', 'macros'])
     expect(left(PERSISTED_UI_KEYS, sections().interface)).toEqual(['railMode', 'projectTab', 'moveLockedBeforeCam', 'gridLock'])
   })
 

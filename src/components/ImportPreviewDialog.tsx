@@ -1,14 +1,15 @@
 import { useMemo } from 'react'
+import { macroLines } from '../machine/machineStore'
 import { useUIStore } from '../store/uiStore'
-import { applySettings, libraryPlan, planSummary, type LibrarySection } from '../io/settingsFile'
+import { applySettings, libraryPlan, planMacroMerge, planSummary, type LibrarySection } from '../io/settingsFile'
 import type { SettingsFile } from '../io/settingsMerge'
 import { Modal } from '../ui'
 
-// The check before a tool set, post-processors or materials come in from their own tab: what the
+// The check before a tool set, post-processors, materials or macros come in from their own tab: what the
 // import WOULD add, worked out by the same merge it then runs, with OK and Cancel. A
 // re-import that would add nothing says so and offers only Close — the "two of each
 // tool" surprise is exactly what this is here to catch before it lands.
-const NOUN: Record<LibrarySection, string> = { tools: 'tool', postProcessors: 'post-processor', materials: 'material' }
+const NOUN: Record<LibrarySection, string> = { tools: 'tool', postProcessors: 'post-processor', materials: 'material', macros: 'macro' }
 
 export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
   file: SettingsFile
@@ -24,6 +25,10 @@ export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
   const left = [...edited]
   const fresh = plan.added.filter((n) => { const i = left.indexOf(n); if (i < 0) return true; left.splice(i, 1); return false })
 
+  // A macro moves the machine, so what each one would send is there to read before it comes in.
+  const sends = useMemo(() => new Map(sectionKey === 'macros'
+    ? planMacroMerge(file.sections.macros).list.map((m) => [m.name, macroLines(m.gcode).join('\n')]) : []), [file, sectionKey])
+
   const doImport = () => {
     const [line] = applySettings(file, [sectionKey])
     useUIStore.getState().showStatus(line ? `Imported — ${line}.` : 'Nothing imported.', 'info')
@@ -31,8 +36,13 @@ export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
   }
 
   const list = (names: string[]) => (
-    <ul className="mt-1 mb-2 ml-4 list-disc text-secondary max-h-32 overflow-y-auto">
-      {names.map((n) => <li key={n}>{n}</li>)}
+    <ul className={`mt-1 mb-2 ml-4 list-disc text-secondary overflow-y-auto ${sends.size ? 'max-h-64' : 'max-h-32'}`}>
+      {names.map((n) => (
+        <li key={n}>
+          {n}
+          {sends.has(n) && <pre className="mt-0.5 mb-1.5 font-mono text-xs text-tertiary whitespace-pre-wrap break-words">{sends.get(n)}</pre>}
+        </li>
+      ))}
     </ul>
   )
 

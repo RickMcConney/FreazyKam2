@@ -389,7 +389,7 @@ watch the gauge on a simulated run before you cut anything.
 ## Your settings in a file
 
 **Machine profile → Settings File** saves everything this browser keeps for you — machine, tool
-library, post-processors, last-used form values, the Machine tab's settings and interface
+library, post-processors, last-used form values, the Machine tab's settings, macros and interface
 choices — as one `.fkset` file. Use it to move to another computer or browser, to keep a
 backup, or to send along with a problem report.
 

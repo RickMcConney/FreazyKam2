@@ -480,8 +480,11 @@ position, a probe routine, a spindle warm-up — so it's one click away.
 - A macro can't run while a job is running, or while another macro is still sending.
 - Hover a macro for **Edit** (pencil) and **Delete** (bin — click once to arm, again to
   confirm).
-- Macros are kept with the machine's settings, and travel in a settings file's **Machine
-  tab** section.
+- The two buttons beside **Add** import and export macros alone, as a `.fkset` file. An import is
+  always *added* beside yours — one with the same name that sends something else comes in as a
+  copy — and the dialog shows each macro's G-code first. Read it: a macro written for
+  another machine can move yours somewhere you don't expect. Importing sends nothing.
+- Macros are kept with the machine's settings, and travel in a settings file as **Macros**.
 
 ---
 
