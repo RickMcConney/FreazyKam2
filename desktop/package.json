@@ -17,7 +17,9 @@
     "productName": "FreazyKam",
     "files": [
       "main.js",
-      "updates.js"
+      "preload.js",
+      "updates.js",
+      "windowState.js"
     ],
     "directories": {
       "output": "dist",
