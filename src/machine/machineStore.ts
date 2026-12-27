@@ -864,7 +864,9 @@ export const useMachineStore = create<MachineState>()(
             l.close()
             teardown(r.status === 200
               ? `The controller's [ESP800] reply did not name a WebSocket port: ${r.body.slice(0, 120)}`
-              : `[ESP800] failed: HTTP ${r.status} ${r.body}`)
+              : r.status === 0
+                ? `No answer from the controller at ${get().address} (${r.body})`
+                : `[ESP800] failed: HTTP ${r.status} ${r.body}`)
             return
           }
           set({ info })

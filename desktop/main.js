@@ -1,0 +1,125 @@
+// The desktop app: a window onto the live site, so it updates whenever the site does and
+// only has to be reinstalled when this file or Electron changes. Offline it runs from the
+// site's own service worker, exactly as the installed PWA does.
+//
+// To run it against a dev server: open the app with --dev, or --url=<address>.
+
+// THE CONTROLLER IS REACHED DIRECTLY: nothing is installed on it and no window shows. An
+// https page may not talk to plain http/ws, which is why the browser version opens
+// controller/relay.html ON the controller. Here the same page comes out of this app, served
+// AT the controller's address in a hidden window (serveRelay), so its requests go straight
+// to the controller and the site's relayClient.ts needs no second transport.
+
+const { app, BrowserWindow, dialog, net, protocol, session, shell } = require('electron')
+const fs = require('fs')
+const path = require('path')
+
+const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3)
+const START = arg('url') ?? (process.argv.includes('--dev') ? 'http://localhost:5173/app/' : 'https://freazykam.com/app/')
+const ORIGIN = new URL(START).origin
+
+// The name relayClient.ts gives the controller's window, and the page it asks for there.
+const RELAY_WINDOW = 'freazykam-relay'
+const RELAY_PATH = '/flash/freazyKam.html'
+const RELAY_FILE = app.isPackaged
+  ? path.join(process.resourcesPath, 'relay.html')
+  : path.join(__dirname, '..', 'controller', 'relay.html')
+
+const originOf = (url) => { try { return new URL(url).origin } catch { return null } }
+const openInBrowser = (url) => { if (/^https?:/i.test(url)) shell.openExternal(url) }
+
+let win = null
+
+// Tells the site it need not offer the relay setup (src/desktopApp.ts).
+app.userAgentFallback += ' FreazyKamDirect/1'
+
+/**
+ * Answer the next request for `url` with this app's own relay page. The handler sees every
+ * http request while it is in place, so it goes as soon as the page has been handed over:
+ * the relay's own traffic (uploads with progress, long downloads) is then Chromium's.
+ */
+function serveRelay(url) {
+  stopServingRelay()
+  protocol.handle('http', (req) => {
+    if (req.url !== url) return net.fetch(req, { bypassCustomProtocolHandlers: true })
+    return new Response(fs.readFileSync(RELAY_FILE), { headers: { 'content-type': 'text/html; charset=utf-8' } })
+  })
+}
+function stopServingRelay() {
+  if (protocol.isProtocolHandled('http')) protocol.unhandle('http')
+}
+
+/** A relay address on a plain-http controller: the only kind this app stands in for. */
+function isRelayUrl(url) {
+  try { const u = new URL(url); return u.protocol === 'http:' && u.pathname === RELAY_PATH } catch { return false }
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1440, height: 900, minWidth: 900, minHeight: 600,
+    backgroundColor: '#171717',
+  })
+  const page = win.webContents
+
+  // The controller's relay and the site's own help open as windows here, since the relay
+  // has to keep its opener. Everything else belongs in the user's browser.
+  page.setWindowOpenHandler(({ url, frameName }) => {
+    if (frameName === RELAY_WINDOW && isRelayUrl(url)) {
+      serveRelay(url)
+      return { action: 'allow', overrideBrowserWindowOptions: { show: false, webPreferences: { backgroundThrottling: false } } }
+    }
+    if (originOf(url) === ORIGIN) return { action: 'allow' }
+    openInBrowser(url)
+    return { action: 'deny' }
+  })
+  page.on('did-create-window', (child, { frameName }) => {
+    if (frameName !== RELAY_WINDOW) return
+    child.webContents.once('did-finish-load', stopServingRelay)
+    child.once('closed', stopServingRelay)
+  })
+  page.on('will-navigate', (e) => {
+    if (originOf(e.url) !== ORIGIN) { e.preventDefault(); openInBrowser(e.url) }
+  })
+
+  // Electron shows no "Leave site?" dialog of its own: without this, a page that asks to
+  // stay makes the window impossible to close.
+  page.on('will-prevent-unload', (e) => {
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'question', buttons: ['Stay', 'Leave'], defaultId: 0, cancelId: 0,
+      message: 'Leave this project?', detail: 'Unsaved changes and the undo history may be lost.',
+    })
+    if (choice === 1) e.preventDefault()
+  })
+
+  page.on('did-fail-load', (_e, code, reason, url, isMainFrame) => {
+    if (!isMainFrame || code === -3) return // -3: a navigation replaced by another
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'warning', buttons: ['Try again', 'Quit'], defaultId: 0, cancelId: 1,
+      message: 'FreazyKam could not be loaded',
+      detail: `${url}\n${reason}\n\nThe first start needs an internet connection. After that it also works offline.`,
+    })
+    if (choice === 0) win.loadURL(START)
+    else app.quit()
+  })
+
+  // The help window, and the hidden relay, are no use without the app.
+  win.on('closed', () => { win = null; app.quit() })
+  win.loadURL(START)
+}
+
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  app.on('second-instance', () => {
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    win.focus()
+  })
+  app.whenReady().then(() => {
+    // Electron grants every permission to every page unless told otherwise. Only the app
+    // gets any (saving files, the clipboard); a page from the controller gets none.
+    session.defaultSession.setPermissionRequestHandler((_wc, _perm, done, details) =>
+      done(originOf(details.requestingUrl) === ORIGIN))
+    session.defaultSession.setPermissionCheckHandler((_wc, _perm, origin) => originOf(origin) === ORIGIN)
+    createWindow()
+  })
+}

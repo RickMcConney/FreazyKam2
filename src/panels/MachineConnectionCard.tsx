@@ -9,6 +9,7 @@ import { useMachineStore } from '../machine/machineStore'
 import type { WifiStatus } from '../machine/fluidnc/esp800'
 import RelaySetupDialog, { downloadRelay } from './RelaySetupDialog'
 import { RELAY_FILE_NAME } from '../machine/relayClient'
+import { DIRECT_CONTROLLER } from '../desktopApp'
 import { Button, cx } from '../ui'
 
 // Green from 60 % (−70 dBm, the usual floor for a reliable link): at 58 % the link dropped a
@@ -55,7 +56,7 @@ export default function MachineConnectionCard() {
         <div className="flex-1 min-w-0">
           <div className="text-body font-semibold text-primary truncate">{m.info?.hostName ?? m.address}</div>
           <div className="text-label text-tertiary truncate">
-            {[m.info?.firmware, m.info?.hostName ? m.address : null].filter(Boolean).join(' · ') || 'FluidNC through the relay'}
+            {[m.info?.firmware, m.info?.hostName ? m.address : null].filter(Boolean).join(' · ') || (DIRECT_CONTROLLER ? 'FluidNC' : 'FluidNC through the relay')}
           </div>
         </div>
         <span className={cx('flex items-center gap-1.5 h-6 px-2 rounded-full text-label font-medium flex-shrink-0', tone)}>
@@ -84,8 +85,8 @@ export default function MachineConnectionCard() {
               : <Button onClick={m.disconnect}>Cancel</Button>}
           </div>
           {/* Before the first connection the relay has to be on the controller, so the way
-              to get it is on show whenever there is no link. */}
-          {m.link === 'disconnected' && (
+              to get it is on show whenever there is no link. The desktop app needs none. */}
+          {m.link === 'disconnected' && !DIRECT_CONTROLLER && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-tertiary">
               <span>First time on this controller?</span>
               <button className="inline-flex items-center gap-1 text-tint-select-fg hover:underline"

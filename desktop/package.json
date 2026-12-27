@@ -1,0 +1,47 @@
+{
+  "name": "freazykam-desktop",
+  "private": true,
+  "version": "0.2.0",
+  "description": "FreazyKam as a desktop app",
+  "author": "Rick McConney",
+  "license": "SEE LICENSE IN ../LICENSE.md",
+  "main": "main.js",
+  "scripts": {
+    "build:mac": "electron-builder --mac --publish never"
+  },
+  "build": {
+    "appId": "com.freazykam.desktop",
+    "productName": "FreazyKam",
+    "files": [
+      "main.js"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "resources"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.graphics-design",
+      "icon": "resources/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "extraResources": [
+      {
+        "from": "../controller/relay.html",
+        "to": "relay.html"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}
