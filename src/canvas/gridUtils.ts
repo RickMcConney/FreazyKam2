@@ -35,17 +35,25 @@ export function minorStepMM(major: number, units: 'mm' | 'in'): number {
 export interface GridLock { majorMM: number; minorMM: number }
 
 /** The grid on show, and what points snap to (its minor step): the locked one, or the one that
- *  suits the zoom. EVERY reader of the grid asks this, or it would snap to lines not drawn. */
+ *  suits the zoom. EVERY reader of the grid asks this, or it would snap to lines not drawn.
+ *  A locked grid's finest line is the locked size, at every zoom. Its heavier, numbered lines are
+ *  for counting, so they follow the zoom: zoomed in, every line is one. */
 export function gridSteps(scale: number, units: 'mm' | 'in', lock: GridLock | null): GridLock {
-  if (lock) return lock
+  if (lock) return { majorMM: lock.minorMM * countEvery(lock.minorMM * scale, units), minorMM: lock.minorMM }
   const majorMM = majorStepMM(scale, units)
   return { majorMM, minorMM: minorStepMM(majorMM, units) }
 }
 
-/** Every how many major lines one is labelled, so a locked grid zoomed far out keeps its labels apart. */
-export function labelEvery(majorPx: number, minPx = 40): number {
-  for (let decade = 1; decade < 1e6; decade *= 10) for (const k of [1, 2, 5]) if (majorPx * k * decade >= minPx) return k * decade
-  return Infinity
+/** Every how many squares a locked grid has a heavier, numbered line: the fewest that keep the
+ *  numbers apart. Fives and tens in mm; fours and doublings in inches, so ¼" counts up in whole inches. */
+export function countEvery(squarePx: number, units: 'mm' | 'in', minPx = 56): number {
+  if (squarePx >= minPx) return 1
+  if (units === 'in') {
+    for (let k = 4; k < 1e6; k *= 2) if (squarePx * k >= minPx) return k
+  } else {
+    for (let decade = 1; decade < 1e6; decade *= 10) for (const k of [5, 10]) if (squarePx * k * decade >= minPx) return k * decade
+  }
+  return 1e6
 }
 
 // ── Inch label formatting ─────────────────────────────────────────────────

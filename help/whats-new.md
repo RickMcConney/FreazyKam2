@@ -8,6 +8,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - **Align** is a tool of its own under **Modify**, with the buttons that were in Properties.
 - A toolpath's estimated cut time is at the top right of its form. The Estimate section and the simulate button at the foot are gone.
 - Fixed: with every path clicked out of a toolpath's **Paths** list, each was shown twice, as in and as out.
+- With the grid locked, the locked size is the finest line on the canvas. Zoomed out, heavier numbered lines help you count squares; zoomed in, every line is one locked square and has its number.
 - The canvas grid is easier to see, in both themes.
 - A toolpath's feed, plunge and spindle override opens in the form, under the line you click, and folds away with **Done**. It was a window.
 - A [desktop app](how-to/install-the-desktop-app.md) for Mac, Windows and Linux. It connects to a FluidNC controller with no relay file to install.

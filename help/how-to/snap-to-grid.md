@@ -15,10 +15,10 @@ The grid square changes as you zoom. The status bar shows its size as **Grid**.
 ## Lock the grid size
 
 1. Zoom until the grid square is the size you want. The bar over the canvas shows it, for example **5 mm**.
-2. Click it. It turns blue, with a small lock, and the grid stays that size however you zoom.
+2. Click it. It turns blue, with a small lock, and the grid stays that size however you zoom. No finer lines appear as you zoom in. Zoomed out, heavier numbered lines help you count squares.
 3. Click it again to unlock it.
 
-Zoomed far out, lines that would run together are not drawn, but parts still snap to the locked size.
+Zoomed far out, only the heavier lines are drawn, but parts still snap to the locked size.
 
 ## Turn snapping off
 

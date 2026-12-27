@@ -5,7 +5,7 @@ import { Group, Shape } from 'react-konva'
 import type { Viewport } from '../viewport'
 import { useWorkpieceStore } from '../../store/workpieceStore'
 import { useUIStore } from '../../store/uiStore'
-import { gridSteps, labelEvery, formatRulerLabel } from '../gridUtils'
+import { gridSteps, formatRulerLabel } from '../gridUtils'
 import { canvasTheme } from '../../theme'
 
 interface Props {
@@ -28,10 +28,10 @@ export const GridLayer = memo(function GridLayer({ viewport, stageWidth, stageHe
     <Group listening={false}>
       <Shape
         sceneFunc={(ctx) => {
-          // Lines closer than this are a wash of colour: zoomed far out, a locked grid is only its axes.
+          // Lines closer than this are a wash of colour: zoomed far out, a locked grid is only its heavier ones.
           const { majorMM: step, minorMM: minor } = gridSteps(scale, units, gridLock)
           const drawMajor = step * scale >= 3
-          const drawMinor = minor * scale >= 3
+          const drawMinor = minor < step && minor * scale >= 3 // equal: a locked grid zoomed in
 
           const { x: ox, y: oy } = workOriginXY(origin, widthMM, heightMM, rotary)
 
@@ -107,8 +107,7 @@ export const GridLayer = memo(function GridLayer({ viewport, stageWidth, stageHe
           const labelRowY = Math.max(cncYMin + margin, Math.min(cncYMax - margin, oy))
           const labelColX = Math.max(cncXMin + margin, Math.min(cncXMax - margin, ox))
 
-          const every = labelEvery(step * scale)
-          const labelled = (off: number) => { const k = Math.round(off / step); return k !== 0 && k % every === 0 }
+          const labelled = (off: number) => Math.round(off / step) !== 0
 
           c.fillStyle = C.grid.mmLabel
           c.font = `${FONT_PX}px ${FONT}`
