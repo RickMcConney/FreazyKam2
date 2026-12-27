@@ -10,7 +10,7 @@ import { AlertCircle, AlertTriangle, Gauge, Loader2, Pencil, Play, RotateCcw, Sq
 import { goSimulate } from '../../sim/startSimulation'
 import { OP_ICONS, PATH_TOOL_ICONS } from '../../icons/registry'
 import { opColor, PATH_COLOR } from '../../colors'
-import OpReadouts, { FeedsLine } from '../../design/OpReadouts'
+import OpReadouts, { FeedsEditor, FeedsLine } from '../../design/OpReadouts'
 import { openGroupMenuAtSelection, showToolGroup } from '../../design/toolMenus'
 import { pathVisual } from '../pathVisual'
 import { abortGeneration } from '../../workers/abortGeneration'
@@ -608,6 +608,8 @@ export function stepDownValue({ valueMM, manual, autoMM, freshMM, units, onManua
 
 /** The form's head, which stays at the top over what scrolls (FormShell), and a little room. */
 const FORM_HEAD_PX = 64
+/** …and of its foot, the Generate button, which stays over the end of it. */
+const FORM_FOOT_PX = 72
 
 /**
  * A TOOL AND EVERYTHING THAT BELONGS TO IT, whose settings fold away without hiding what they
@@ -632,12 +634,14 @@ export function ToolSection({ id, title, pickerId, picker, values, oneOf, feedsO
   values: SectionValue[]
   oneOf?: readonly string[]
   /** The operation this tool cuts, once there is one, and the tool picked for it: what it runs at
-   *  is a line at the box's foot, which opens the Feeds & speeds window. `roughing`: see FeedsEditor. */
+   *  is a line at the box's foot, which opens under itself into the override. `roughing`: see FeedsEditor. */
   feedsOf?: { op: AnyOperation; tool: Tool; roughing?: boolean }
   children?: React.ReactNode
 }) {
   const [open, flip] = useOpenSection(id, false, oneOf)
   const opens = values.length > 0
+  const feedsOpen = useUIStore((s) => s.feedsOpen === id)
+  const feedsId = useId()
   const box = useRef<HTMLDivElement>(null)
   const toggle = () => {
     flip()
@@ -646,6 +650,11 @@ export function ToolSection({ id, title, pickerId, picker, values, oneOf, feedsO
       const el = box.current, scroller = el?.closest('.overflow-y-auto')
       if (el && scroller && el.getBoundingClientRect().top < scroller.getBoundingClientRect().top + FORM_HEAD_PX) el.scrollIntoView({ block: 'start' })
     })
+  }
+  const toggleFeeds = () => {
+    useUIStore.setState({ feedsOpen: feedsOpen ? null : id })
+    // It opens downwards, out of sight on a box at the form's foot.
+    if (!feedsOpen) requestAnimationFrame(() => document.getElementById(feedsId)?.scrollIntoView({ block: 'nearest' }))
   }
   const bodyId = useId()
   const changed = values.flatMap((v) => (v.changed ? [{ label: v.label, ...v.changed }] : []))
@@ -687,14 +696,22 @@ export function ToolSection({ id, title, pickerId, picker, values, oneOf, feedsO
         )}
         {children}
       </div>}
+      {/* What it runs at, and under it, when asked for, the override. That one is written at once and
+          needs no Regenerate, so it is apart from the settings above. */}
       {feedsOf && (
-        <button type="button" onClick={() => useUIStore.setState({ feedsFor: { opId: feedsOf.op.id, roughing: feedsOf.roughing } })}
-          title="Run this toolpath faster or slower than its tool normally would" {...helpAttr('feeds-speeds')}
-          className="group/feeds w-full text-left flex items-start gap-1.5 px-2 py-1.5 border-t border-subtle rounded-b-md hover:bg-hover transition-colors">
+        <button type="button" onClick={toggleFeeds} aria-expanded={feedsOpen} aria-controls={feedsId}
+          title={feedsOpen ? 'Fold the feeds and speeds away. What you set stays' : 'Run this toolpath faster or slower than its tool normally would'} {...helpAttr('feeds-speeds')}
+          className={`group/feeds w-full text-left flex items-start gap-1.5 px-2 py-1.5 border-t border-subtle hover:bg-hover transition-colors ${feedsOpen ? '' : 'rounded-b-md'}`}>
           <Gauge size={13} className="shrink-0 mt-0.5 text-icon" />
           <span className="flex-1 min-w-0"><FeedsLine {...feedsOf} /></span>
-          <span className="shrink-0 text-body leading-snug text-tint-select-fg group-hover/feeds:underline">Adjust…</span>
+          <span className="shrink-0 text-body leading-snug text-tint-select-fg group-hover/feeds:underline">{feedsOpen ? 'Done' : 'Adjust…'}</span>
         </button>
+      )}
+      {feedsOf && feedsOpen && (
+        <div id={feedsId} role="region" aria-label={`${title} feeds and speeds`} className="px-2 pt-1 pb-2.5" style={{ scrollMarginBottom: FORM_FOOT_PX }} {...helpAttr('feeds-speeds')}>
+          {/* A fresh one per bit: a slider let go half-way belongs to the bit it was dragged for. */}
+          <FeedsEditor key={`${feedsOf.op.id}|${feedsOf.tool.id}|${!!feedsOf.roughing}`} {...feedsOf} />
+        </div>
       )}
     </div>
   )

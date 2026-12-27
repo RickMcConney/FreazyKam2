@@ -1,5 +1,6 @@
 // Generates src/tokens.ts and src/tokens.css from the colour and space variables of the design
-// file, design/freazykam-redesign.figcraft. Change a colour there, never in the generated files.
+// file, design/freazykam-redesign.figcraft. Change a colour there, never in the generated files,
+// or below where this script sets one itself.
 // To regenerate, from the repo root (figcraft-cli: the CLI of FigCraft 0.19 or newer):
 //   echo '[{"command":"variable.export","params":{}}]' > /tmp/exp.json
 //   figcraft-cli run /tmp/exp.json --in design/freazykam-redesign.figcraft \
@@ -24,8 +25,13 @@ for (const v of vars.sort((a, b) => a.name.localeCompare(b.name))) {
 // bg/canvas at the edges (neutral, as the canvas is), and its floor grid.
 color.dark['three/bg'] = '#2a2d33'; color.dark['three/grid'] = '#3d424a'
 color.light['three/bg'] = '#ffffff'; color.light['three/grid'] = '#c3c8d0'
+// Over the design's: its grid stood at 1.1:1 and 1.2:1 on the canvas and could hardly be seen, and
+// the axis lines have to stay clear of a stronger one (tokens.test.ts).
+Object.assign(color.dark, { 'canvas/axis-x': '#74343a', 'canvas/axis-y': '#2c5f3e', 'canvas/grid-major': '#43474f', 'canvas/grid-minor': '#2a2d33' })
+Object.assign(color.light, { 'canvas/axis-x': '#e08f8f', 'canvas/axis-y': '#7fc096', 'canvas/grid-major': '#a9afb9', 'canvas/grid-minor': '#cfd3da' })
 const ts = `// GENERATED from the FigCraft file "FreazyKam redesign" (collections Color and Space) by
-// build/gen-tokens.mjs, plus three/bg and three/grid, which the design leaves out.
+// build/gen-tokens.mjs, plus three/bg and three/grid, which the design leaves out,
+// and canvas/grid-* and canvas/axis-*, set there: the design's were all but invisible.
 // The CSS twin is tokens.css; tokens.test.ts keeps the two equal. Konva and Three.js
 // cannot read CSS variables, so they read the colours from here.
 

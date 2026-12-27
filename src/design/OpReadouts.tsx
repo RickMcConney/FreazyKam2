@@ -6,7 +6,7 @@
 // plunge alone once a plunge has been typed. The step down is not repeated: the form's own field is where it is
 // read and typed, and a second copy here showed the stored value, not the one being cut.
 // The form shows only a line of them in each tool's box (FeedsLine, from ToolSection `feedsOf`);
-// the fields, sliders and gauge are in a window of their own (panels/FeedsPanel). The estimate is
+// a click unfolds the fields, sliders and gauge under it, and another folds them away. The estimate is
 // at the form's foot.
 import { thousands } from '../thousands'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -35,7 +35,8 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 // so it opens over Design and Toolpaths alike, and the operation's form stays open under it.
 const openMachineProfile = () => useUIStore.getState().setSheet('machine')
 
-// The unit sits by the label, not in the box: three of these share one line of the sidebar.
+// The unit sits under the label, not in the box: three of these share one line of the sidebar, where
+// beside it "Plunge mm/min" ran into the next.
 /** A figure that can be typed over: what is typed becomes this operation's override, on Enter
  *  or on leaving the box. `80%` is taken as the override itself. */
 function RateField({ label, value, unit, step, integer, title, onValue, onPercent }: {
@@ -46,7 +47,7 @@ function RateField({ label, value, unit, step, integer, title, onValue, onPercen
   const id = useId()
   return (
     <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[11px] text-secondary whitespace-nowrap">{label} <span className="text-[10px] text-tertiary">{unit}</span></label>
+      <label htmlFor={id} className="text-[11px] leading-tight text-secondary whitespace-nowrap">{label} <span className="block text-[10px] text-tertiary">{unit}</span></label>
       <NumericInput id={id} value={value} onChange={(v) => { if (v > 0) onValue(v) }} step={step} integer={integer} live={false} steppers={false} title={title}
         onTypedUnit={(v, typed) => { if (typed !== '%') return false; if (v > 0) onPercent(v); return true }}
         className="w-full h-[30px] px-2 rounded-md bg-app border border-default focus:border-tint-select-fg font-mono text-[12px] text-primary tabular" />
@@ -171,7 +172,7 @@ function feedsOf(tool: Tool, over: Draft, wp: ReturnType<typeof useWorkpieceStor
 }
 
 /** A tool box's line of them: the feed and the speed, blue when overridden, and a word when the
- *  chip rubs or overloads the bit or a limit holds them, which must not wait for the window. */
+ *  chip rubs or overloads the bit or a limit holds them, which must not wait to be unfolded. */
 export function FeedsLine({ op, tool, roughing }: { op: AnyOperation; tool: Tool; roughing?: boolean }) {
   useMaterialLibrary()
   usePostProcessorStore((s) => s.activeId)
@@ -189,7 +190,7 @@ export function FeedsLine({ op, tool, roughing }: { op: AnyOperation; tool: Tool
   )
 }
 
-/** One tool's feeds, with this operation's override of them (panels/FeedsPanel).
+/** One tool's feeds, with this operation's override of them, unfolded in its box.
  *  `roughing`: a 3D Profile's or a Rotary Carve's roughing bit. */
 export function FeedsEditor({ op, tool, roughing }: { op: AnyOperation; tool: Tool; roughing?: boolean }) {
   useMaterialLibrary()   // the aim follows the material's numbers
@@ -225,10 +226,7 @@ export function FeedsEditor({ op, tool, roughing }: { op: AnyOperation; tool: To
   const gauge = !isDrill && chip > 0 && <ChipGauge chipMM={chip} aimMM={aim} minMM={minChip} ratedMM={ceiling} units={u} />
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-2">
-        <span className="flex-1 min-w-0 truncate text-body text-primary" title={tool.name}>{tool.name}</span>
-        {badge}
-      </div>
+      <div className="flex">{badge}</div>
       <div className="flex gap-2">
         <RateField label="Feed" unit={fu} value={Number(feedValue(feeds.xyFeedMmMin, u, ft))} step={feedStep(50, u, ft)}
           title={`Type a feed for this toolpath. The plunge goes with it. Without an override: ${feedValue(plain.xyFeedMmMin, u, ft)} ${fu}`}

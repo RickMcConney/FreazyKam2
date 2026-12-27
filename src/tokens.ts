@@ -1,5 +1,6 @@
 // GENERATED from the FigCraft file "FreazyKam redesign" (collections Color and Space) by
-// build/gen-tokens.mjs, plus three/bg and three/grid, which the design leaves out.
+// build/gen-tokens.mjs, plus three/bg and three/grid, which the design leaves out,
+// and canvas/grid-* and canvas/axis-*, set there: the design's were all but invisible.
 // The CSS twin is tokens.css; tokens.test.ts keeps the two equal. Konva and Three.js
 // cannot read CSS variables, so they read the colours from here.
 
@@ -19,10 +20,10 @@ export const COLOR_TOKENS = {
     "border/default": "#2e333a",
     "border/strong": "#454b54",
     "border/subtle": "#22262b",
-    "canvas/axis-x": "#3a2224",
-    "canvas/axis-y": "#1f3526",
-    "canvas/grid-major": "#23262b",
-    "canvas/grid-minor": "#1a1c20",
+    "canvas/axis-x": "#74343a",
+    "canvas/axis-y": "#2c5f3e",
+    "canvas/grid-major": "#43474f",
+    "canvas/grid-minor": "#2a2d33",
     "canvas/guide": "#3a3f46",
     "canvas/rapid": "#8a919a",
     "icon/default": "#a3a9b1",
@@ -75,10 +76,10 @@ export const COLOR_TOKENS = {
     "border/default": "#d5d9df",
     "border/strong": "#aeb4bd",
     "border/subtle": "#e5e7eb",
-    "canvas/axis-x": "#f2c7c7",
-    "canvas/axis-y": "#bfe2cb",
-    "canvas/grid-major": "#d4d8de",
-    "canvas/grid-minor": "#e4e7eb",
+    "canvas/axis-x": "#e08f8f",
+    "canvas/axis-y": "#7fc096",
+    "canvas/grid-major": "#a9afb9",
+    "canvas/grid-minor": "#cfd3da",
     "canvas/guide": "#b6bbc3",
     "canvas/rapid": "#7d8591",
     "icon/default": "#5c6370",

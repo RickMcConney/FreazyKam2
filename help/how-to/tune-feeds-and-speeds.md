@@ -39,14 +39,15 @@ These are starting numbers. Adjust for dull bits, knotty wood or weak clamping.
 
 1. Open the toolpath from the **Program**.
 2. At the foot of the tool's box, click the line with the feed and speed (**Adjust…**).
-3. In the **Feeds & speeds** window, type a **Feed**, **Plunge** or **Spindle** value, or drag a
-   slider. The **chip load** gauge follows.
+   The feeds and speeds open under it.
+3. Type a **Feed**, **Plunge** or **Spindle** value, or drag a slider. The **chip load** gauge follows.
+4. Click the line again (**Done**) to fold them away. What you set stays.
 
 It applies at once, without Regenerate, and only to this toolpath and the others made by the same
-Generate. The plunge goes with the feed until you type one of its own. With two tools, pick the one
-to change at the top of the window. The arrow beside a slider puts it back to normal.
+Generate. The plunge goes with the feed until you type one of its own. With two tools, each has
+its own line in its own box. The arrow beside a slider puts it back to normal.
 
-The window stays open while you work and follows the toolpath you open. A changed feed or speed
+They stay open for the next toolpath of the same kind, until you fold them. A changed feed or speed
 shows in blue in the form.
 
 **Related:** [Chip load explained](../explanation/chip-load.md) ·

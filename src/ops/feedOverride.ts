@@ -16,34 +16,6 @@ export function overrideReaches(op: AnyOperation, operations: AnyOperation[]): A
 }
 const halfOf = (o: AnyOperation) => (o.type === 'inlay' ? o.phase : isSecondHalf(o))
 
-/** One bit's share of what a Generate made, with an override of its own. */
-export interface FeedCut { op: AnyOperation; toolId: string; roughing: boolean; label: string }
-
-/** Every override there is to set on what `op`'s Generate made: one per bit and half, as
- *  `overrideReaches` divides them, named as the form's boxes are. One bit roughing and finishing
- *  is one cut, since it runs at one feed. */
-export function feedCuts(op: AnyOperation, operations: AnyOperation[]): FeedCut[] {
-  const cuts: FeedCut[] = []
-  for (const o of batchOf(op, operations)) {
-    if (cuts.some((c) => c.op.toolId === o.toolId && halfOf(c.op) === halfOf(o))) continue
-    if (roughsAndFinishes(o) && o.roughingToolId && o.roughingToolId !== o.toolId) {
-      cuts.push({ op: o, toolId: o.roughingToolId, roughing: true, label: 'Roughing' })
-    }
-    cuts.push({ op: o, toolId: o.toolId, roughing: false, label: cutLabel(o) })
-  }
-  return cuts
-}
-function cutLabel(o: AnyOperation): string {
-  switch (o.type) {
-    case 'pocket': return o.finishHalf ? 'Finishing' : 'Clearing'
-    case 'vcarve': return o.clearPass ? 'Clearing' : 'Carving'
-    case 'inlay': return o.phase === 'endmill' ? 'Clearing' : 'Finishing'
-    case 'profile3d': return 'Carving'
-    case 'rotary3d': return 'Finishing'
-    default: return 'Tool'
-  }
-}
-
 /** Set the percentages `given` (undefined: back to none) on everything the override of `opId` reaches.
  *  100 is stored as nothing, no override — except a plunge kept at 100 while the feed is overridden,
  *  which is not the same as going with it. */

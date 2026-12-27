@@ -110,6 +110,15 @@ describe('contrast', () => {
       }
     })
 
+    // Quiet on purpose, being behind the drawing, but there: the redesign's stood at 1.1 and 1.2.
+    it(`the grid can be seen on the canvas, its main lines before the fine ones, in the ${theme} theme`, () => {
+      const on = (k: 'canvas/grid-minor' | 'canvas/grid-major' | 'canvas/axis-x' | 'canvas/axis-y') => ratio(t[k], t['bg/canvas'])
+      expect(on('canvas/grid-minor')).toBeGreaterThanOrEqual(1.25)
+      expect(on('canvas/grid-major')).toBeGreaterThanOrEqual(1.8)
+      expect(on('canvas/axis-x')).toBeGreaterThanOrEqual(1.8)
+      expect(on('canvas/axis-y')).toBeGreaterThanOrEqual(1.8)
+    })
+
     it(`toolpaths and canvas lines are 3:1 on the canvas and the stock in the ${theme} theme`, () => {
       const ops = theme === 'dark' ? OP_TYPE_COLORS : OP_TYPE_COLORS_LIGHT
       const lines = { ...ops, rapid: t['canvas/rapid'], 'stock edge': t['material/stock-edge'], path: t['op/path'] }

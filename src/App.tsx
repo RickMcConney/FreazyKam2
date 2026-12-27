@@ -26,7 +26,6 @@ import { triggerProjectSave } from './io/fileSystem'
 import SaveDialog from './components/SaveDialog'
 import EscapementInfoPanel from './panels/EscapementInfoPanel'
 import ClockInfoPanel from './panels/ClockInfoPanel'
-import FeedsPanel from './panels/FeedsPanel'
 import MachineControlPanel from './panels/MachineControlPanel'
 import { useWorkpieceStore } from './store/workpieceStore'
 import { useToolpathStore, pathIdsOf, type AnyOperation } from './store/toolpathStore'
@@ -510,7 +509,6 @@ export default function App() {
           watched while a spinner is held down, not a dialog. */}
       <EscapementInfoPanel />
       <ClockInfoPanel />
-      <FeedsPanel />
       {/* The one right-click menu, and no browser menu where the app has none. */}
       <ContextMenuHost />
       <CommandPalette />

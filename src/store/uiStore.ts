@@ -283,9 +283,9 @@ interface UIState {
   // state, so the panel publishes it here for the window to follow live.
   clockInfoOpen: boolean
   clockDraft: ClockSpec | null
-  /** The Feeds & speeds window (panels/FeedsPanel) and the operation it is about; null: closed.
-   *  `roughing`: its roughing bit. It moves on to another operation when that one's form opens. */
-  feedsFor: { opId: string; roughing?: boolean } | null
+  /** The tool box (ToolSection's id) whose feeds and speeds are unfolded, one at a time; null: none.
+   *  It outlives the form, so the next toolpath of the kind opens on them too, until folded away. */
+  feedsOpen: string | null
   // What the open Trace form's current settings would make, on the stock, for the canvas
   // to draw as the paths they will become (TracePreviewLayer). Published by TraceForm
   // while its settings differ from what was last traced; withdrawn on Trace / Update and
@@ -566,7 +566,7 @@ export const useUIStore = create<UIState>()(
   escapementInfoOpen: false,
   clockInfoOpen: false,
   clockDraft: null,
-  feedsFor: null,
+  feedsOpen: null,
   tracePreview: null,
   // The tab that goes with the tool list's half: Draw, the default, works on the Objects.
   projectTab: 'objects',
@@ -618,7 +618,7 @@ export const useUIStore = create<UIState>()(
     // Panels and forms (closeDrawPanels' set, plus the two it leaves alone).
     machineFormActive: false, formDirty: false, formOrigin: null,
     shapePickerOpen: false, clockPanelOpen: false, clockEditId: null, clockInfoOpen: false, clockDraft: null, tracePreview: null,
-    tabsFormActive: false, tabPlace: null, holdPreview: null, escapementInfoOpen: false, feedsFor: null,
+    tabsFormActive: false, tabPlace: null, holdPreview: null, escapementInfoOpen: false, feedsOpen: null,
     // Canvas modes working on a path of the outgoing document. Node edit is ABANDONED, not
     // committed — useNodeEditSession checks projectStore.documentEpoch before writing back.
     activeTool: 'select', nodeEditPathId: null,
