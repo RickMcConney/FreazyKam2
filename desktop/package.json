@@ -25,7 +25,8 @@
     "mac": {
       "category": "public.app-category.graphics-design",
       "identity": "-",
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "icon": "resources/icon-mac.png"
     },
     "extraResources": [
       {
