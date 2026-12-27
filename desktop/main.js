@@ -14,7 +14,7 @@ const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, s
 const fs = require('fs')
 const path = require('path')
 const { createFiles, filesIn } = require('./files')
-const { checkForUpdate } = require('./updates')
+const updates = require('./updates')
 const { serverCommand } = require('./mcp')
 const { template } = require('./menu')
 const windowState = require('./windowState')
@@ -48,7 +48,7 @@ function setMenu() {
     recent: files.recent(), openRecent: openInPage,
     clearRecent: () => { app.clearRecentDocuments(); files.clearRecent() },
     help: () => shell.openExternal('https://freazykam.com/help/'),
-    checkForUpdate: () => checkForUpdate({ ...updateContext, asked: true }),
+    checkForUpdate: () => updates.checkForUpdate(updateContext),
   })))
 }
 
@@ -120,8 +120,11 @@ function fromApp(e) {
 }
 
 ipcMain.on('check-for-update', (e) => {
-  if (fromApp(e)) void checkForUpdate({ ...updateContext, asked: true })
+  if (fromApp(e)) void updates.checkForUpdate(updateContext)
 })
+ipcMain.handle('updates:find', (e) => fromApp(e) ? updates.toOffer() : null)
+ipcMain.on('updates:download', (e) => { if (fromApp(e)) updates.download() })
+ipcMain.on('updates:skip', (e) => { if (fromApp(e)) updates.skip() })
 
 ipcMain.on('theme', (e, t) => {
   const next = fromApp(e) && windowState.validTheme(t)
@@ -327,8 +330,6 @@ function createWindow() {
 
   // The help window, and the hidden relay, are no use without the app.
   win.on('closed', () => { win = null; app.quit() })
-  // Once the app is up, so the offer does not land on a blank window.
-  page.once('did-finish-load', () => setTimeout(() => checkForUpdate(updateContext), 4000))
   win.loadURL(START)
 }
 

@@ -2,6 +2,7 @@ import { FileCode, PanelLeftOpen } from 'lucide-react'
 import { useEffect, lazy, Suspense } from 'react'
 import { preloadFonts, loadFont, SINGLE_LINE_FONT_FAMILY } from './shapes/textGenerator'
 import TopBar from './components/TopBar'
+import UpdateBar from './components/UpdateBar'
 import { reportTheme } from './desktop/bridge'
 import { installMenuCommands } from './desktop/menuCommands'
 import { undo, redo } from './timeline/undoRedo'
@@ -499,6 +500,7 @@ export default function App() {
   return (
     <div className="h-screen w-screen flex flex-col bg-app text-primary overflow-hidden">
       <TopBar />
+      <UpdateBar />
       <div className="flex flex-1 overflow-hidden">
         <LeftColumn />
         <MainWorkspace />

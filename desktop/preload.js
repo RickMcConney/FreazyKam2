@@ -16,6 +16,11 @@ if (origin && location.origin === origin && !window.opener) {
     platform: process.platform,
     setTheme: (theme) => ipcRenderer.send('theme', theme),
     checkForUpdate: () => ipcRenderer.send('check-for-update'),
+    updates: {
+      find: () => ipcRenderer.invoke('updates:find'),
+      download: () => ipcRenderer.send('updates:download'),
+      skip: () => ipcRenderer.send('updates:skip'),
+    },
     onCommand: (run) => listen('command', (_e, id) => run(id)),
     mcpServer: () => ipcRenderer.invoke('mcp:server'),
     files: {

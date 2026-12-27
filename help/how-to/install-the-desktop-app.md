@@ -69,9 +69,13 @@ browser version still uses it. Connect before you start a job.
 
 ## Get updates
 
-- **FreazyKam itself** updates as it does in the browser: the status bar shows **Update ready, reload**. Click it when it suits you.
-- **The desktop part** changes rarely. When it does, the app offers the new version as it starts. Click **Download** and install it
-  over the old one. Your projects and settings stay.
+There are two kinds of update. A bar at the top of the window says which one is ready:
+
+- **A new version of FreazyKam is ready:** click **Reload** when it suits you. There is nothing to install.
+- **Desktop app … is available:** the program itself, which changes rarely. Click **Download** and install it over the old one.
+  Your projects and settings stay.
+
+**Connected to a machine?** The bar waits until you disconnect, so the buttons under it don't move during a job.
 
 **To look for a new desktop version yourself**, press **Ctrl+K** (**⌘K** on a Mac), type `version` and choose
 **Check for a new desktop version…**. On a Mac it is also in the **Help** menu along the top of the screen. It isn't under the

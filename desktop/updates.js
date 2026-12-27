@@ -1,8 +1,10 @@
 // "A new desktop version is out." FreazyKam itself updates with the site; this is only for the
 // part that has to be downloaded again. It asks GitHub for the published releases once per
-// start, sends nothing about the user, and says nothing when there is no internet.
+// start, sends nothing about the user, and says nothing when there is no internet. The page
+// shows what it finds (src/components/UpdateBar.tsx); only a check the user asks for answers
+// in a dialog.
 //
-// NEVER WHILE A MACHINE IS LINKED: the dialog covers the window, feed hold included.
+// NO DIALOG WHILE A MACHINE IS LINKED: it covers the window, feed hold included.
 
 const { app, dialog, net, shell } = require('electron')
 const fs = require('fs')
@@ -36,40 +38,51 @@ function skipped() {
   try { return JSON.parse(fs.readFileSync(skipFile(), 'utf8')).version } catch { return null }
 }
 
-/**
- * Look for a new desktop version and offer it. `asked`: the user chose it from the menu, so
- * answer whatever the outcome, and offer a version they skipped before.
- */
-async function checkForUpdate({ window, machineLinked, asked = false }) {
+/** The version last found, which Download and Skip are about. The page never names one itself. */
+let found = null
+
+/** For the page's bar, once per start: the new version, unless it was skipped. Null offline. */
+async function toOffer() {
+  try { found = await findUpdate() } catch { return null }
+  return found && skipped() !== found.version ? { version: found.version, current: app.getVersion() } : null
+}
+
+function download() {
+  if (found) shell.openExternal(`https://github.com/${REPO}/releases/tag/${found.tag}`)
+}
+
+function skip() {
+  if (!found) return
+  try { fs.writeFileSync(skipFile(), JSON.stringify({ version: found.version })) } catch { /* it asks again next time */ }
+}
+
+/** The user asked, from the menu or search: answer whatever the outcome, a skipped version too. */
+async function checkForUpdate({ window, machineLinked }) {
   if (machineLinked()) {
-    if (asked) shell.openExternal(`https://github.com/${REPO}/releases`)
+    shell.openExternal(`https://github.com/${REPO}/releases`)
     return
   }
   const say = (options) => {
     const win = window()
     return win && !machineLinked() ? dialog.showMessageBox(win, options) : Promise.resolve({ response: -1 })
   }
-  let update
   try {
-    update = await findUpdate()
+    found = await findUpdate()
   } catch (e) {
-    if (asked) await say({ type: 'warning', message: 'Could not check for a new version', detail: e.message })
+    await say({ type: 'warning', message: 'Could not check for a new version', detail: e.message })
     return
   }
-  if (!update) {
-    if (asked) await say({ type: 'info', message: 'You have the newest desktop version', detail: `Version ${app.getVersion()}` })
+  if (!found) {
+    await say({ type: 'info', message: 'You have the newest desktop version', detail: `Version ${app.getVersion()}` })
     return
   }
-  if (!asked && skipped() === update.version) return
   const { response } = await say({
     type: 'info', buttons: ['Download', 'Later', 'Skip This Version'], defaultId: 0, cancelId: 1,
-    message: `FreazyKam desktop ${update.version} is available`,
+    message: `FreazyKam desktop ${found.version} is available`,
     detail: `You have ${app.getVersion()}. The download page opens in your browser. Your projects and settings stay as they are.`,
   })
-  if (response === 0) shell.openExternal(`https://github.com/${REPO}/releases/tag/${update.tag}`)
-  if (response === 2) {
-    try { fs.writeFileSync(skipFile(), JSON.stringify({ version: update.version })) } catch { /* it asks again next time */ }
-  }
+  if (response === 0) download()
+  if (response === 2) skip()
 }
 
-module.exports = { checkForUpdate, newestAbove }
+module.exports = { checkForUpdate, download, newestAbove, skip, toOffer }
