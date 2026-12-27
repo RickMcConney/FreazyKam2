@@ -27,6 +27,7 @@ For a round or square bar held between a chuck and a tailstock, and turned by an
    | Stem Diameter | How thick a stem holds each piece at both ends |
    | Finishing | A tapered ball nose or a ball nose |
    | Roughing | An end mill |
+   | Direction, in each bit's box | **Conventional** to start with. **Climb** is worth trying for the finish. **Around** only |
 
    ![The Rotary Carve form](../../docs/images/15-rotary-form.png)
 
@@ -40,7 +41,7 @@ The tool stays over the middle of the bar, so undercuts can't be carved.
 end that **Origin** shows, and Z where **Origin** says. For a square bar, turn it until a flat face is level on top and press
 **Zero A**; a fresh round bar can be zeroed at any angle. See [Rotary axis](../reference/machine-tab.md#rotary-axis).
 
-![The Machine step: the A card, the bar in its chuck beside the map, and the A buttons beside Z](../../docs/images/15-rotary-machine.png)
+![The Machine step: the A card, the bar in its chuck beside the map with the CCW and CW buttons under it, and the A buttons beside Z](../../docs/images/15-rotary-machine.png)
 
 **Before the first cut:** in **Machine profile → Machine Motion**, set **A Max Rate** and **Accel A** from your
 controller's config. Then run the program in the air and check that the bar turns the right way. Turning the wrong
