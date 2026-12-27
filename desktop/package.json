@@ -8,10 +8,11 @@
   "license": "SEE LICENSE IN ../LICENSE.md",
   "main": "main.js",
   "scripts": {
-    "build:mac": "electron-builder --mac dir --arm64 --publish never",
-    "release:mac": "electron-builder --mac dmg --arm64 --x64 --publish never",
-    "release:win": "electron-builder --win nsis --x64 --publish never",
-    "release:linux": "electron-builder --linux AppImage deb rpm --x64 --publish never"
+    "bundle:mcp": "node bundle-mcp.js",
+    "build:mac": "npm run bundle:mcp && electron-builder --mac dir --arm64 --publish never",
+    "release:mac": "npm run bundle:mcp && electron-builder --mac dmg --arm64 --x64 --publish never",
+    "release:win": "npm run bundle:mcp && electron-builder --win nsis --x64 --publish never",
+    "release:linux": "npm run bundle:mcp && electron-builder --linux AppImage deb rpm --x64 --publish never"
   },
   "build": {
     "appId": "com.freazykam.desktop",
@@ -19,6 +20,7 @@
     "files": [
       "files.js",
       "main.js",
+      "mcp.js",
       "menu.js",
       "preload.js",
       "updates.js",
@@ -46,6 +48,10 @@
       {
         "from": "../THIRD_PARTY_NOTICES.md",
         "to": "THIRD_PARTY_NOTICES.md"
+      },
+      {
+        "from": "dist/mcp",
+        "to": "mcp"
       }
     ],
     "artifactName": "FreazyKam-${version}-${os}-${arch}.${ext}",
@@ -73,6 +79,7 @@
   },
   "devDependencies": {
     "electron": "45.8.2",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
   }
 }

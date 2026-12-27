@@ -2,13 +2,15 @@
 // this browser, see whether the server is answering, and the few lines of setup
 // that make an AI app (any MCP client) start the server. The bridge itself is mcp/bridgeClient.ts.
 
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Check, Copy, X } from 'lucide-react'
 import {
   useMcpBridgeStore, setMcpBridgeEnabled, reconnectMcpBridge, setMcpBridgePort, type BridgeState,
 } from '../mcp/bridgeClient'
 import { DEFAULT_PORT } from '../mcp/protocol'
-import { Modal } from '../ui'
+import { NPX, claudeCodeCommand, configJson, plainCommand, type ServerCommand } from '../mcp/setup'
+import { desktop } from '../desktop/bridge'
+import { Modal, cx } from '../ui'
 
 export const DOT: Record<BridgeState, string> = {
   off: 'bg-gray-400',
@@ -30,7 +32,7 @@ function stateText(state: BridgeState, detail: string | null): string {
   }
 }
 
-const numCls = 'flex-shrink-0 w-6 h-6 rounded-full bg-inverse text-on-inverse text-xs font-semibold flex items-center justify-center'
+const numCls = 'flex-shrink-0 w-6 h-6 rounded-full bg-inverse text-on-inverse text-xs font-semibold flex items-center justify-center [counter-increment:step] before:content-[counter(step)]'
 const codeCls = 'px-1 rounded bg-raised font-mono text-[0.85em]'
 const noteCls = 'text-xs text-tertiary'
 
@@ -55,27 +57,32 @@ function CopyBlock({ text }: { text: string }) {
   )
 }
 
-// @latest, or npx goes on running whatever version it cached first.
-const SERVER_PKG = 'freazykam-mcp@latest'
+/** Numbered as it comes, as the first step is not always there. */
+function SetupStep({ children }: { children: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className={numCls} aria-hidden />
+      <div className="flex-1 min-w-0 space-y-1.5">{children}</div>
+    </li>
+  )
+}
+
+/** The server to set up: the desktop app's own, or Node's. Null for the moment it takes to ask. */
+function useServer(): { server: ServerCommand; own: boolean; move: boolean } | null {
+  const [found, setFound] = useState<Awaited<ReturnType<NonNullable<NonNullable<typeof desktop>['mcpServer']>>> | null>(null)
+  useEffect(() => { void desktop?.mcpServer?.().then(setFound, () => setFound({ problem: 'appimage' })) }, [])
+  if (!desktop?.mcpServer) return { server: NPX, own: false, move: false }
+  if (!found) return null
+  return 'problem' in found ? { server: NPX, own: false, move: found.problem === 'move' } : { server: found, own: true, move: false }
+}
 
 export function McpDialog({ onClose }: { onClose: () => void }) {
   const { enabled, state, detail, port, lastCall } = useMcpBridgeStore()
   const [portText, setPortText] = useState(String(port))
   const code = (t: string) => <code className={codeCls}>{t}</code>
 
-  const env = port === DEFAULT_PORT ? '' : `,\n      "env": { "FREAZYKAM_MCP_PORT": "${port}" }`
-  const desktopConfig =
-`{
-  "mcpServers": {
-    "freazykam": {
-      "command": "npx",
-      "args": ["-y", "${SERVER_PKG}"]${env}
-    }
-  }
-}`
-  const codeCmd = port === DEFAULT_PORT
-    ? `claude mcp add freazykam -- npx -y ${SERVER_PKG}`
-    : `claude mcp add freazykam -e FREAZYKAM_MCP_PORT=${port} -- npx -y ${SERVER_PKG}`
+  const setup = useServer()
+  const windows = desktop?.platform === 'win32'
 
   return (
     <Modal label="Connect an AI assistant" onClose={onClose} className="w-[560px] max-h-[90vh] flex flex-col">
@@ -118,32 +125,35 @@ export function McpDialog({ onClose }: { onClose: () => void }) {
           </div>
 
           <h3 className="font-semibold text-primary">One-time setup</h3>
-          <ol className="space-y-4">
-            <li className="flex gap-3">
-              <span className={numCls}>1</span>
-              <p>Install <a className="text-tint-select-fg hover:underline" href="https://nodejs.org" target="_blank" rel="noreferrer">Node.js</a> 18 or later, if you don't have it.</p>
-            </li>
-            <li className="flex gap-3">
-              <span className={numCls}>2</span>
-              <div className="flex-1 min-w-0 space-y-1.5">
+          {setup?.move ? (
+            <p>
+              Move FreazyKam to your <b>Applications</b> folder and open it from there. Your AI app
+              starts the server from inside FreazyKam, so FreazyKam has to stay in one place.
+            </p>
+          ) : setup && (
+            <ol className="space-y-4 [counter-reset:step]">
+              {!setup.own && (
+                <SetupStep>
+                  <p>Install <a className="text-tint-select-fg hover:underline" href="https://nodejs.org" target="_blank" rel="noreferrer">Node.js</a> 18 or later, if you don't have it.</p>
+                </SetupStep>
+              )}
+              <SetupStep>
+                {setup.own && <p>The server comes with this app: there is nothing to install.</p>}
                 <p>
                   Add the server to your AI app. <b>Any MCP client:</b> the command is{' '}
-                  {code(port === DEFAULT_PORT ? `npx -y ${SERVER_PKG}` : `FREAZYKAM_MCP_PORT=${port} npx -y ${SERVER_PKG}`)}.
+                  <code className={cx(codeCls, 'break-all')}>{plainCommand(setup.server, port, windows)}</code>.
                 </p>
                 <p>
                   <b>Claude Desktop:</b> Settings → Developer → Edit Config, and add this to{' '}
                   {code('claude_desktop_config.json')} (merge it in if the file already has {code('mcpServers')}):
                 </p>
-                <CopyBlock text={desktopConfig} />
+                <CopyBlock text={configJson(setup.server, port)} />
                 <p><b>Claude Code:</b> run</p>
-                <CopyBlock text={codeCmd} />
-              </div>
-            </li>
-            <li className="flex gap-3">
-              <span className={numCls}>3</span>
-              <p>Restart your AI app. The light above turns green within a few seconds.</p>
-            </li>
-          </ol>
+                <CopyBlock text={claudeCodeCommand(setup.server, port, windows)} />
+              </SetupStep>
+              <SetupStep><p>Restart your AI app. The light above turns green within a few seconds.</p></SetupStep>
+            </ol>
+          )}
 
           <details className={noteCls}>
             <summary className="cursor-pointer">Port</summary>
