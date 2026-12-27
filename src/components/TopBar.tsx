@@ -79,12 +79,16 @@ function Workflow() {
 
 function SavedState() {
   const dirty = useTimelineStore((s) => s.cursor !== s.savedSeq)
+  // The desktop app saves to files like any program: there is no browser to keep the work in.
+  const files = !!desktop?.files
+  const words = files ? (dirty ? 'Edited' : '') : dirty ? 'Kept locally' : 'Saved locally'
+  const changed = files ? `Press ${shortcutLabel('save')} to save.` : 'Kept in this browser until you save it to a file.'
   return (
     <span className="flex items-center gap-1.5 text-label text-tertiary whitespace-nowrap"
-      title={dirty ? 'Changed since the last save. Kept in this browser until you save it to a file.' : 'Nothing changed since the last save'}>
+      title={dirty ? `Changed since the last save. ${changed}` : 'Nothing changed since the last save'}>
       <span className={cx('w-1.5 h-1.5 rounded-full', dirty ? 'bg-warn' : 'bg-ok')} />
       {/* The words only where they clear the workflow tabs in the middle; the dot says it anyway. */}
-      <span className="hidden 2xl:inline">{dirty ? 'Kept locally' : 'Saved locally'}</span>
+      <span className="hidden 2xl:inline">{words}</span>
     </span>
   )
 }
