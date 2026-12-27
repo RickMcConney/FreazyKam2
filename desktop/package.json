@@ -1,7 +1,7 @@
 {
   "name": "freazykam-desktop",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "FreazyKam as a desktop app",
   "author": "Rick McConney",
   "license": "SEE LICENSE IN ../LICENSE.md",
@@ -16,7 +16,8 @@
     "appId": "com.freazykam.desktop",
     "productName": "FreazyKam",
     "files": [
-      "main.js"
+      "main.js",
+      "updates.js"
     ],
     "directories": {
       "output": "dist",

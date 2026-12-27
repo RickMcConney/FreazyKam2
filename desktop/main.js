@@ -10,9 +10,10 @@
 // AT the controller's address in a hidden window (serveRelay), so its requests go straight
 // to the controller and the site's relayClient.ts needs no second transport.
 
-const { app, BrowserWindow, dialog, net, protocol, session, shell } = require('electron')
+const { app, BrowserWindow, dialog, Menu, net, protocol, session, shell } = require('electron')
 const fs = require('fs')
 const path = require('path')
+const { checkForUpdate } = require('./updates')
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3)
 const START = arg('url') ?? (process.argv.includes('--dev') ? 'http://localhost:5173/app/' : 'https://freazykam.com/app/')
@@ -29,6 +30,27 @@ const originOf = (url) => { try { return new URL(url).origin } catch { return nu
 const openInBrowser = (url) => { if (/^https?:/i.test(url)) shell.openExternal(url) }
 
 let win = null
+let relay = null // the hidden relay window: open exactly while a machine is linked
+
+const updateContext = { window: () => win, machineLinked: () => relay !== null }
+
+/** Electron's own menu, but for Help, which would otherwise link to Electron's site. */
+function setMenu() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+    { role: 'fileMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
+    { role: 'help', submenu: [
+      { label: 'Check for a New Desktop Version…', click: () => checkForUpdate({ ...updateContext, asked: true }) },
+      { label: 'FreazyKam Help', click: () => shell.openExternal('https://freazykam.com/help/') },
+    ] },
+  ]))
+}
+
+// The name the menus show. Electron also files the user's data under the name, so that folder
+// is held where it was, or everyone's tools and settings would seem to vanish.
+const userData = app.getPath('userData')
+app.setName('FreazyKam')
+app.setPath('userData', userData)
 
 // Tells the site it need not offer the relay setup (src/desktopApp.ts).
 app.userAgentFallback += ' FreazyKamDirect/1'
@@ -74,6 +96,8 @@ function createWindow() {
   })
   page.on('did-create-window', (child, { frameName }) => {
     if (frameName !== RELAY_WINDOW) return
+    relay = child
+    child.once('closed', () => { if (relay === child) relay = null })
     child.webContents.once('did-finish-load', stopServingRelay)
     child.once('closed', stopServingRelay)
   })
@@ -104,6 +128,8 @@ function createWindow() {
 
   // The help window, and the hidden relay, are no use without the app.
   win.on('closed', () => { win = null; app.quit() })
+  // Once the app is up, so the offer does not land on a blank window.
+  page.once('did-finish-load', () => setTimeout(() => checkForUpdate(updateContext), 4000))
   win.loadURL(START)
 }
 
@@ -120,6 +146,7 @@ else {
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, done, details) =>
       done(originOf(details.requestingUrl) === ORIGIN))
     session.defaultSession.setPermissionCheckHandler((_wc, _perm, origin) => originOf(origin) === ORIGIN)
+    setMenu()
     createWindow()
   })
 }
