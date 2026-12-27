@@ -11,5 +11,11 @@ if (origin && location.origin === origin && !window.opener) {
   contextBridge.exposeInMainWorld('freazykamDesktop', {
     platform: process.platform,
     setTheme: (theme) => ipcRenderer.send('theme', theme),
+    checkForUpdate: () => ipcRenderer.send('check-for-update'),
+    onCommand: (run) => {
+      const heard = (_e, id) => run(id)
+      ipcRenderer.on('command', heard)
+      return () => { ipcRenderer.off('command', heard) }
+    },
   })
 }

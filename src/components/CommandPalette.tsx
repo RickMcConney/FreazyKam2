@@ -7,10 +7,10 @@ import { createPortal } from 'react-dom'
 import {
   Search, DraftingCompass, PenTool, Type, Shapes, Settings2, Ruler, Link2, MousePointer2, Route, Spline, Wrench, Layers, Gauge,
   Joystick, FileCode2, Download, Save, FolderOpen, FilePlus, Moon, CircleHelp, Magnet, Lock, Maximize, Box,
-  ClipboardList, Play, Compass,
+  ClipboardList, Play, Compass, Import, Share, Undo2, Redo2, BoxSelect,
 } from 'lucide-react'
 import { create } from 'zustand'
-import { useUIStore, openForm, goDesign } from '../store/uiStore'
+import { useUIStore, openForm, goDesign, showsCanvas } from '../store/uiStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { showToolGroup } from '../design/toolMenus'
 import { usePathsStore } from '../store/pathsStore'
@@ -25,14 +25,19 @@ import { openOperation } from '../design/OpTags'
 import { openProjectSettings } from '../design/openProjectSettings'
 import { goSimulate } from '../sim/startSimulation'
 import { triggerProjectSave } from '../io/fileSystem'
+import { pickImportFile } from '../io/importFile'
+import { useSaveDialogStore } from '../store/saveDialogStore'
+import { selectAllOnSheet } from '../canvas/useSheets'
+import { undo, redo } from '../timeline/undoRedo'
 import { openProjectFile, requestNewProject } from '../io/projectLoad'
 import { onCanvas } from '../canvas/pathHit'
 import { getBBox } from '../canvas/selectionUtils'
 import { pathVisual } from '../panels/pathVisual'
 import { compactOpName } from '../design/format'
 import { shortcutLabel } from '../shortcuts'
+import { desktop } from '../desktop/bridge'
 import { cx } from '../ui'
-import { useLayer, dialogOpen } from '../ui/layers'
+import { useLayer, dialogOpen, modalOpen } from '../ui/layers'
 
 type Item = { id: string; label: string; group: string; icon?: ReactNode; hint?: string; keywords?: string; /** Not listed until it is searched for. */ hidden?: boolean; run: () => void }
 
@@ -51,7 +56,14 @@ const stockHint = (id: string): Pick<Item, 'hint' | 'hidden'> => {
   return wrongStock(id, rotary) ? { hint: rotary ? 'flat board only' : 'rotary stock only', hidden: true } : {}
 }
 
-function commands(): Item[] {
+/** Selecting is for the drawing on show, as its key is (`where: 'edit'` in shortcuts.ts). */
+const onDrawing = (f: () => void) => () => {
+  const ui = useUIStore.getState()
+  if (ui.step === 'design' && showsCanvas(ui) && !modalOpen()) f()
+}
+
+/** Every command by name: what ⌘K lists, and what the desktop app's menu bar picks from. */
+export function commands(): Item[] {
   const ui = useUIStore.getState()
   const tool = (id: 'select' | 'pen' | 'text' | 'measure' | 'constrain') => inDesign(() => useUIStore.getState().pickTool(id))
   return [
@@ -62,6 +74,12 @@ function commands(): Item[] {
     { id: 'save', label: 'Save project', group: 'File', icon: I(Save), hint: shortcutLabel('save'), run: () => void triggerProjectSave() },
     { id: 'open', label: 'Open project…', group: 'File', icon: I(FolderOpen), hint: shortcutLabel('open'), run: () => void openProjectFile() },
     { id: 'new', label: 'New project', group: 'File', icon: I(FilePlus), hint: shortcutLabel('new'), run: () => requestNewProject() },
+    { id: 'import', label: 'Import file…', group: 'File', icon: I(Import), keywords: 'svg dxf stl image picture g-code', run: pickImportFile },
+    { id: 'export-drawing', label: 'Export SVG or DXF…', group: 'File', icon: I(Share), run: () => useSaveDialogStore.getState().openSaveDialog('drawing') },
+    { id: 'undo', label: 'Undo', group: 'Edit', icon: I(Undo2), hint: shortcutLabel('undo'), run: undo },
+    { id: 'redo', label: 'Redo', group: 'Edit', icon: I(Redo2), hint: shortcutLabel('redo'), run: redo },
+    { id: 'select-all', label: 'Select all on sheet', group: 'Edit', icon: I(BoxSelect), hint: shortcutLabel('select-all'), run: onDrawing(selectAllOnSheet) },
+    { id: 'palette', label: 'Search', group: 'File', hidden: true, icon: I(Search), hint: shortcutLabel('palette'), run: openPalette },
     { id: 'stock', label: 'Stock', group: 'Setup', icon: I(Box), keywords: 'size material origin thickness', run: openProjectSettings },
     { id: 'job', label: 'Job', group: 'Setup', icon: I(ClipboardList), keywords: 'safe height auto feeds hold-down', run: openProjectSettings },
     { id: 'select', label: 'Select', group: 'Draw', icon: I(MousePointer2), hint: shortcutLabel('select'), run: tool('select') },
@@ -97,7 +115,14 @@ function commands(): Item[] {
     { id: 'fit', label: 'Zoom to fit', group: 'Canvas', icon: I(Maximize), run: inDesign(() => useCanvasStore.getState().requestFit(), true) },
     { id: 'theme', label: ui.darkMode ? 'Light theme' : 'Dark theme', group: 'View', icon: I(Moon), run: () => ui.toggleDarkMode() },
     { id: 'help', label: 'Help mode', group: 'View', icon: I(CircleHelp), keywords: 'explain what is this', run: () => ui.setHelpMode(true) },
+    // Also in the Help menu, but Windows and Linux hide the menu bar.
+    ...(desktop?.checkForUpdate ? [{ id: 'check-for-update', label: 'Check for a new desktop version…', group: 'View', icon: I(Download), keywords: 'update', run: () => desktop?.checkForUpdate?.() }] : []),
   ]
+}
+
+/** Run one of `commands()` by name. Unknown names do nothing: a newer desktop app may have more. */
+export function runCommand(id: string): void {
+  commands().find((c) => c.id === id)?.run()
 }
 
 /** The drawing's objects, the program's operations and the library's tools. */

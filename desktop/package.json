@@ -17,6 +17,7 @@
     "productName": "FreazyKam",
     "files": [
       "main.js",
+      "menu.js",
       "preload.js",
       "updates.js",
       "windowState.js"
