@@ -12,6 +12,7 @@
 
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { mergeByName } from '../io/settingsMerge'
 import { uid } from '../uid'
 
 /** How the speed is set: by the controller (VFD), by hand on a numbered dial, or by hand
@@ -134,17 +135,10 @@ export function adoptProjectSpindle(def: unknown): void {
 
 export interface SpindleMergePlan { spindles: SpindleDef[]; added: string[]; copied: string[]; same: number }
 
-/** The library with a settings file's spindles joined to it; never overwrites one. */
+/** The library with a settings file's spindles joined to it; never overwrites one. One with
+ *  the name of a spindle here but other speeds comes in renamed, so the two can be told apart. */
 export function planSpindleMerge(section: unknown, mine: SpindleDef[] = useSpindleStore.getState().spindles): SpindleMergePlan {
-  const spindles = [...mine]
-  const plan: SpindleMergePlan = { spindles, added: [], copied: [], same: 0 }
-  for (const raw of Array.isArray(section) ? section : []) {
-    const d = normalizeSpindleDef(raw)
-    if (!d) continue
-    if (spindles.some((x) => sameSpindle(x, d))) { plan.same++; continue }
-    if (spindles.some((x) => x.id === d.id)) { spindles.push({ ...d, id: uid('spn') }); plan.copied.push(d.name); continue }
-    spindles.push(d)
-    plan.added.push(d.name)
-  }
-  return plan
+  const incoming = (Array.isArray(section) ? section : []).map((v) => normalizeSpindleDef(v)).filter((d): d is SpindleDef => !!d)
+  const { list, ...counts } = mergeByName(mine, incoming, () => uid('spn'))
+  return { spindles: list, ...counts }
 }

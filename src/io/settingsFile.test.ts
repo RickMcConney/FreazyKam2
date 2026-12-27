@@ -2,10 +2,11 @@ import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('../cam/regenerate')
 
-import { buildSettings, applySettings, planMerge } from './settingsFile'
+import { buildSettings, applySettings, libraryPlan, planMerge } from './settingsFile'
 import { parseSettings } from './settingsMerge'
 import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
+import { useSpindleStore } from '../store/spindleStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { PERSISTED_UI_KEYS, useUIStore } from '../store/uiStore'
 import { PERSISTED_MACHINE_KEYS, useMachineStore } from '../machine/machineStore'
@@ -50,6 +51,18 @@ describe('settings file round trip', () => {
     expect(plan.added).toEqual(['Preview Bit A', 'Preview Bit B'])
     applySettings(file, ['tools'])
     expect(useToolStore.getState().tools.slice(before.length).map((t) => t.name)).toEqual(plan.added)
+  })
+
+  it('brings back a spindle with its dial, once, without putting it in use', () => {
+    useWorkpieceStore.setState({ spindleType: 'vfd' })
+    const mine = { id: 'spn-k', name: 'Kress, measured', kind: 'dial' as const, minRpm: 5200, maxRpm: 24100, dialRpm: [5200, 11800, 24100] }
+    useSpindleStore.setState({ spindles: [mine] })
+    const file = parseSettings(buildSettings())
+    useSpindleStore.setState({ spindles: [] })
+    applySettings(file, ['spindles'])
+    expect(useSpindleStore.getState().spindles).toEqual([mine])
+    expect(useWorkpieceStore.getState().spindleType).toBe('vfd')
+    expect(libraryPlan(file, 'spindles')).toMatchObject({ added: [], copied: [], same: 1 })
   })
 
   it('re-importing a library saved by an older build adds nothing, though its tools carry fields this build dropped', () => {

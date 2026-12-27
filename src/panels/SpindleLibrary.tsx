@@ -7,16 +7,19 @@
 // its range, and every speed reads as the dial setting to turn to.
 
 import { useState } from 'react'
-import { Check, CopyPlus, Cylinder, Minus, Plus, Trash2, User } from 'lucide-react'
+import { Check, CopyPlus, Cylinder, Import, Minus, Plus, Share, Trash2, User } from 'lucide-react'
 import { NumericInput } from '../components/NumericInput'
 import { NUMERIC_HINT } from '../components/parseNumeric'
+import ImportPreviewDialog from '../components/ImportPreviewDialog'
+import { exportSpindles, pickSectionFile } from '../io/settingsFile'
+import type { SettingsFile } from '../io/settingsMerge'
 import { useUIStore } from '../store/uiStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { BUILTIN_SPINDLES, SPINDLE_INFO, dialValid, isBuiltinSpindle, spindleDialTable, spindleInfo, type BuiltinSpindle, type SpindleType } from '../store/spindle'
 import { MAX_DETENTS, MIN_DETENTS, useSpindleStore, type SpindleDef, type SpindleKind } from '../store/spindleStore'
 import { Button, Segmented, Sheet, cx } from '../ui'
 import { LibraryTabs } from './LibraryTabs'
-import { Labeled, SideRow, fieldCls, th, thousands } from './libraryParts'
+import { Labeled, SideRow, fieldCls, sideBtn, th, thousands } from './libraryParts'
 
 type Filter = 'all' | 'builtin' | 'mine'
 const KIND_LABEL: Record<SpindleKind, string> = { vfd: 'VFD', dial: 'Dial', fixed: 'By hand' }
@@ -49,6 +52,7 @@ export default function SpindleLibrarySheet({ onClose }: { onClose: () => void }
   const inUse = useWorkpieceStore((s) => s.spindleType)
   const [filter, setFilter] = useState<Filter>('all')
   const [selectedId, setSelectedId] = useState<SpindleType>(inUse)
+  const [importing, setImporting] = useState<SettingsFile | null>(null)
   const builtins = builtinsShown(inUse)
   const rows: SpindleType[] = [
     ...(filter !== 'mine' ? builtins : []),
@@ -61,7 +65,16 @@ export default function SpindleLibrarySheet({ onClose }: { onClose: () => void }
   return (
     <Sheet open onClose={onClose} title="Library" tabs={<LibraryTabs />} width={1200}
       subtitle="Spindles · kept in this browser; the one in use is a machine setting"
-      actions={<Button icon={<Plus size={15} />} onClick={add} title="Add a spindle or router of your own">New spindle</Button>}>
+      actions={
+        <>
+          <Button icon={<Import size={15} />} onClick={async () => { const f = await pickSectionFile('spindles'); if (f) setImporting(f) }}
+            title="Import spindles from a .fkset file — added beside yours, never over them">
+            Import
+          </Button>
+          <Button icon={<Plus size={15} />} onClick={add} title="Add a spindle or router of your own">New spindle</Button>
+        </>
+      }>
+      {importing && <ImportPreviewDialog file={importing} sectionKey="spindles" onClose={() => setImporting(null)} />}
       {/* ── Groups ── */}
       <aside className="w-[200px] flex-shrink-0 flex flex-col border-r border-subtle bg-app overflow-y-auto">
         <div className="px-4 pt-4 pb-2 text-section uppercase text-tertiary">Spindles</div>
@@ -75,6 +88,12 @@ export default function SpindleLibrarySheet({ onClose }: { onClose: () => void }
         <p className="p-4 text-label text-tertiary">
           A router whose speeds differ from its chart: duplicate it and type the speeds you measured.
         </p>
+        <div className="p-3 pt-0">
+          <button className={sideBtn} disabled={!spindles.length} onClick={exportSpindles}
+            title={spindles.length ? 'Export your own spindles to a .fkset file, to share or keep' : 'Nothing to export: add a spindle, or duplicate a built-in, first'}>
+            <Share size={15} className="text-icon" /> Export spindles
+          </button>
+        </div>
       </aside>
 
       {/* ── The spindles ── */}
