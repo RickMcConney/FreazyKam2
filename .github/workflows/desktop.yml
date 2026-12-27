@@ -1,0 +1,82 @@
+name: Desktop apps
+
+# The app loads the live site, so it only needs a release when desktop/, controller/relay.html
+# or Electron changes. To make one: set the version in desktop/package.json, commit, then
+#   git tag desktop-v0.2.0 && git push origin desktop-v0.2.0
+# That leaves a DRAFT release to look over and publish. Run by hand from the Actions page it
+# only builds: the files are on the run's own page, and no release is made.
+on:
+  push:
+    tags: ['desktop-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: mac, files: '*.dmg' }
+          - { os: windows-latest, name: win, files: '*.exe' }
+          - { os: ubuntu-latest, name: linux, files: '*.AppImage' }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: The tag must match the version in desktop/package.json
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "desktop-v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME, but desktop/package.json says $version"
+            exit 1
+          fi
+      # No install scripts: electron-builder fetches Electron itself.
+      - run: npm ci --ignore-scripts
+      - run: npm run release:${{ matrix.name }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: FreazyKam-${{ matrix.name }}
+          path: desktop/dist/${{ matrix.files }}
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: files
+          merge-multiple: true
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<'EOF'
+          FreazyKam as a desktop app. It connects straight to a FluidNC controller, with no relay to install.
+          FreazyKam itself updates with freazykam.com, so you only need a new download when the desktop part changes.
+          The first start needs an internet connection; after that it also works offline.
+
+          - **Mac:** `mac-arm64.dmg` for Apple Silicon, `mac-x64.dmg` for Intel. The first time, macOS blocks it: allow it in System Settings → Privacy & Security → Open Anyway.
+          - **Windows:** `win-x64.exe`. If SmartScreen appears: More info → Run anyway.
+          - **Linux:** `linux-x86_64.AppImage`. Make it executable, then run it.
+
+          The warnings appear because the apps are not signed with a paid certificate.
+          EOF
+          gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag \
+            --title "FreazyKam desktop ${GITHUB_REF_NAME#desktop-v}" --notes-file notes.md

@@ -7,7 +7,10 @@
   "license": "SEE LICENSE IN ../LICENSE.md",
   "main": "main.js",
   "scripts": {
-    "build:mac": "electron-builder --mac --publish never"
+    "build:mac": "electron-builder --mac dir --arm64 --publish never",
+    "release:mac": "electron-builder --mac dmg --arm64 --x64 --publish never",
+    "release:win": "electron-builder --win nsis --x64 --publish never",
+    "release:linux": "electron-builder --linux AppImage --x64 --publish never"
   },
   "build": {
     "appId": "com.freazykam.desktop",
@@ -20,16 +23,7 @@
       "buildResources": "resources"
     },
     "mac": {
-      "target": [
-        {
-          "target": "dir",
-          "arch": [
-            "arm64"
-          ]
-        }
-      ],
       "category": "public.app-category.graphics-design",
-      "icon": "resources/icon.png",
       "identity": "-",
       "hardenedRuntime": false
     },
@@ -37,8 +31,21 @@
       {
         "from": "../controller/relay.html",
         "to": "relay.html"
+      },
+      {
+        "from": "../LICENSE.md",
+        "to": "LICENSE.md"
+      },
+      {
+        "from": "../THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
       }
-    ]
+    ],
+    "artifactName": "FreazyKam-${version}-${os}-${arch}.${ext}",
+    "icon": "resources/icon.png",
+    "linux": {
+      "category": "Graphics"
+    }
   },
   "devDependencies": {
     "electron": "45.8.2",
