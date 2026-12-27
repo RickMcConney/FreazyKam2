@@ -24,8 +24,11 @@ import { openGroupMenuAtSelection, showToolGroup } from './design/toolMenus'
 import { usePostProcessorStore } from './store/postProcessorStore'
 import { activeSpindleReversed, opsWithSpindleHand } from './cam/spindleHand'
 import { usePathsStore } from './store/pathsStore'
-import { openProjectFile, requestNewProject, clearDocumentStock, reloadWouldLoseWork } from './io/projectLoad'
-import { triggerProjectSave } from './io/fileSystem'
+import { requestNewProject, clearDocumentStock, reloadWouldLoseWork } from './io/projectLoad'
+import { triggerProjectSave, triggerProjectSaveAs } from './io/fileSystem'
+import { openProjectFile } from './io/openFile'
+import { connectDocument } from './desktop/document'
+import OpenedSettingsDialog from './components/OpenedSettingsDialog'
 import SaveDialog from './components/SaveDialog'
 import EscapementInfoPanel from './panels/EscapementInfoPanel'
 import ClockInfoPanel from './panels/ClockInfoPanel'
@@ -173,12 +176,12 @@ function useKeyboardShortcuts() {
       // A dialog takes every key until it is answered. The file shortcuts are still kept from
       // the browser, whose own ⌘S and ⌘O would open over it.
       if (dialogOpen()) {
-        if (['save', 'open', 'new', 'palette'].includes(sc.id)) e.preventDefault()
+        if (['save', 'save-as', 'open', 'new', 'palette'].includes(sc.id)) e.preventDefault()
         if (sc.id === 'palette') togglePalette()
         return
       }
       // In a field only the file shortcuts work; undo there is the field's own.
-      if (inInput && !['save', 'open', 'new', 'palette'].includes(sc.id)) return
+      if (inInput && !['save', 'save-as', 'open', 'new', 'palette'].includes(sc.id)) return
 
       const toggleTool = (tool: 'pen' | 'text' | 'measure' | 'constrain') =>
         ui.pickTool(ui.activeTool === tool ? 'select' : tool)
@@ -186,6 +189,7 @@ function useKeyboardShortcuts() {
       switch (sc.id) {
         case 'palette': e.preventDefault(); togglePalette(); return
         case 'save': e.preventDefault(); void triggerProjectSave(); return
+        case 'save-as': e.preventDefault(); void triggerProjectSaveAs(); return
         case 'open': e.preventDefault(); void openProjectFile(); return
         case 'new': e.preventDefault(); requestNewProject(); return
         case 'undo': e.preventDefault(); undo(); return
@@ -391,6 +395,7 @@ function usePathClipboard() {
 function useAutosave() {
   useEffect(() => {
     const dispose = installAutosave()
+    let disconnect: (() => void) | undefined, gone = false
     void (async () => {
       const snap = await readSnapshot()
       // A snapshot of a document that WAS saved is just a stale mirror of a file
@@ -420,11 +425,12 @@ function useAutosave() {
         useTimelineStore.getState().resetToCurrentState()
       }
       armAutosave()
+      if (!gone) disconnect = connectDocument()
       // Last, and unawaited: the records of tabs that closed weeks ago are
       // landfill, and clearing them must never delay the project appearing.
       void pruneSnapshots()
     })()
-    return dispose
+    return () => { gone = true; disconnect?.(); dispose() }
   }, [])
 }
 
@@ -501,6 +507,7 @@ export default function App() {
       <div className="contents" {...helpAttr('status-bar')}><StatusBar /></div>
       <Sheets />
       <SaveDialog />
+      <OpenedSettingsDialog />
       <HelpMode />
       {/* Floats over everything and takes no focus — it is a readout being
           watched while a spinner is held down, not a dialog. */}

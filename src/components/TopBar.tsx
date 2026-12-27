@@ -16,10 +16,13 @@ import { useWorkpieceStore } from '../store/workpieceStore'
 import { useMachineStore } from '../machine/machineStore'
 import { useMcpBridgeStore } from '../mcp/bridgeClient'
 import { useSaveDialogStore } from '../store/saveDialogStore'
-import { triggerProjectSave, triggerGcodeExport, triggerGcodeExportSplit } from '../io/fileSystem'
+import { triggerProjectSave, triggerProjectSaveAs, triggerGcodeExport, triggerGcodeExportSplit } from '../io/fileSystem'
 import { buildExportPreflight, checkExport, type ExportPreflight } from '../cam/exportPreflight'
 import { pickImportFile } from '../io/importFile'
-import { openProjectFile, requestNewProject } from '../io/projectLoad'
+import { requestNewProject } from '../io/projectLoad'
+import { openOpenedFile, openProjectFile } from '../io/openFile'
+import { useCurrentFile } from '../io/currentFile'
+import { desktop } from '../desktop/bridge'
 import { openPalette } from './CommandPalette'
 import { goSimulate } from '../sim/startSimulation'
 import ExportPreflightDialog, { ExportPreflightChecking } from './ExportPreflightDialog'
@@ -27,7 +30,7 @@ import DxfUnitsDialog from './DxfUnitsDialog'
 import SvgUnitsDialog from './SvgUnitsDialog'
 import { optimizeStartPoints } from '../cam/startOptimizer'
 import { willReachProgram } from '../cam/programOps'
-import ConfirmNewProjectDialog from './ConfirmNewProjectDialog'
+import ConfirmDiscardDialog from './ConfirmDiscardDialog'
 import ScreenCalibrationDialog from './ScreenCalibrationDialog'
 import HelpPanel from '../panels/HelpPanel'
 import { McpDialog, DOT } from '../panels/McpPanel'
@@ -92,16 +95,37 @@ function SavedState() {
 // under File, as Document Setup is in a drawing program (ProjectSettings).
 const menuBtnCls = 'h-7 px-2 gap-1 text-body text-secondary hover:text-primary'
 
+/** The desktop app's recent projects but the open one. (Its menu bar has them too, but on
+ *  Windows and Linux that is hidden.) */
+function useRecentProjects() {
+  const file = useCurrentFile((s) => s.file)
+  const [recent, setRecent] = useState<{ id: string; name: string; folder: string }[]>([])
+  useEffect(() => { void desktop?.files?.recent().then(setRecent) }, [file])
+  return recent.filter((r) => r.id !== file?.id).slice(0, 5)
+}
+
 function FileMenu() {
+  const files = desktop?.files
+  const recent = useRecentProjects()
   const items: MenuItem[] = [
     { label: 'New project', icon: <FilePlus size={14} />, shortcut: shortcutLabel('new'), onSelect: requestNewProject },
     { label: 'Open…', icon: <FolderOpen size={14} />, shortcut: shortcutLabel('open'), onSelect: () => void openProjectFile() },
-    { label: 'Save as…', icon: <Save size={14} />, shortcut: shortcutLabel('save'), onSelect: () => void triggerProjectSave() },
+    ...(files ? [
+      { label: 'Save', icon: <Save size={14} />, shortcut: shortcutLabel('save'), onSelect: () => void triggerProjectSave() },
+      { label: 'Save as…', shortcut: shortcutLabel('save-as'), onSelect: () => void triggerProjectSaveAs() },
+    ] : [
+      { label: 'Save as…', icon: <Save size={14} />, shortcut: shortcutLabel('save'), onSelect: () => void triggerProjectSave() },
+    ]),
     { kind: 'separator' },
     { label: 'Import file…', icon: <Import size={14} />, title: 'SVG, DXF, STL, image or G-code', onSelect: pickImportFile },
     { label: 'Export SVG or DXF…', icon: <Share size={14} />, title: 'The selected paths, or all of them', help: helpAttr('export-drawing'), onSelect: () => useSaveDialogStore.getState().openSaveDialog('drawing') },
     { kind: 'separator' },
     { label: 'Project settings…', icon: <SlidersHorizontal size={14} />, title: 'Name, stock and job: saved with the project', onSelect: openProjectSettings },
+    ...(files && recent.length ? [
+      { kind: 'separator' as const },
+      { kind: 'label' as const, label: 'Recent' },
+      ...recent.map((r) => ({ label: r.name.replace(/\.fkam$/i, ''), title: `${r.name}, in ${r.folder}`, onSelect: () => void files.openRecent(r.id).then(openOpenedFile) })),
+    ] : []),
   ]
   return (
     <Menu items={items} title="File: new, open, save, import, export, project settings" help={helpAttr('project-file')}
@@ -281,7 +305,7 @@ export default function TopBar() {
       )}
       <DxfUnitsDialog />
       <SvgUnitsDialog />
-      <ConfirmNewProjectDialog />
+      <ConfirmDiscardDialog />
       <ScreenCalibrationDialog />
     </header>
   )

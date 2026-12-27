@@ -13,6 +13,7 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, screen, session, shell } = require('electron')
 const fs = require('fs')
 const path = require('path')
+const { createFiles, filesIn } = require('./files')
 const { checkForUpdate } = require('./updates')
 const { template } = require('./menu')
 const windowState = require('./windowState')
@@ -43,6 +44,8 @@ const DEV = !app.isPackaged || process.argv.includes('--dev')
 function setMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template({
     mac: MAC, dev: DEV, dark: theme.dark, run: runInPage,
+    recent: files.recent(), openRecent: openInPage,
+    clearRecent: () => { app.clearRecentDocuments(); files.clearRecent() },
     help: () => shell.openExternal('https://freazykam.com/help/'),
     checkForUpdate: () => checkForUpdate({ ...updateContext, asked: true }),
   })))
@@ -124,6 +127,120 @@ ipcMain.on('theme', (e, t) => {
   if (next) applyTheme(next)
 })
 
+// ─── Files ───────────────────────────────────────────────────────────────────
+
+const files = createFiles({
+  recentFile: path.join(userData, 'recent.json'),
+  onRecent: (list) => { if (list[0]) app.addRecentDocument(list[0]); setMenu() },
+})
+
+// Files to open that the page is not up for yet: it says when it is (files:ready), which is
+// after it has put the last session's unsaved work back.
+let waiting = []
+let pageReady = false
+
+async function openInPage(file) {
+  if (!pageReady) { waiting.push(file); return }
+  const opened = await files.read(file)
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.focus()
+  win.webContents.send('open-file', opened)
+}
+
+const TYPES = {
+  project: { name: 'FreazyKam project', extensions: ['fkam'] },
+  ours: { name: 'FreazyKam files', extensions: ['fkam', 'fkset', 'json'] },
+}
+
+/** A question from the page; only the app's own gets an answer. */
+const answer = (channel, act) => ipcMain.handle(channel, (e, ...args) => {
+  if (!fromApp(e)) throw new Error('not allowed')
+  return act(...args)
+})
+const hear = (channel, act) => ipcMain.on(channel, (e, ...args) => { if (fromApp(e)) act(...args) })
+
+answer('files:open', async () => {
+  const { filePaths } = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [TYPES.ours] })
+  return filePaths[0] ? files.read(filePaths[0]) : null
+})
+answer('files:choose-save', async (suggested) => {
+  const { filePath } = await dialog.showSaveDialog(win, {
+    // Beside the open project; the name alone would land in whatever folder came last.
+    defaultPath: path.join(doc?.file ? path.dirname(files.pathOf(doc.file)) : app.getPath('documents'), path.basename(String(suggested))),
+    filters: [TYPES.project],
+  })
+  return filePath ? files.choose(filePath) : null
+})
+answer('files:write', (id, text) => files.write(id, String(text)))
+answer('files:recent', () => files.recentForPage())
+answer('files:open-recent', (id) => files.read(files.pathOf(id)))
+hear('files:used', (id) => files.used(id))
+hear('files:ready', () => {
+  pageReady = true
+  const all = waiting
+  waiting = []
+  all.forEach((f) => void openInPage(f))
+})
+
+// ─── The document, and closing on unsaved work ───────────────────────────────
+
+let doc = null // as the page last reported it; null while it has not (an older page never does)
+let mayClose = false
+
+hear('document', (d) => {
+  doc = { name: String(d.name), unsaved: d.unsaved === true, file: d.file ?? null }
+  win.setTitle(`${doc.name} — FreazyKam`)
+  if (!MAC) return
+  win.setDocumentEdited(doc.unsaved)
+  win.setRepresentedFilename(doc.file ? files.pathOf(doc.file) : '')
+})
+
+/** Have the page save, or drop, its work. False: it did not. */
+function settle(how) {
+  return new Promise((resolve) => {
+    // Dropping needs nothing from the page but a note to itself: one that hangs is closed anyway.
+    const timer = how === 'discard' ? setTimeout(() => resolve(true), 2000) : undefined
+    ipcMain.removeAllListeners('closing-done')
+    hear('closing-done', (ok) => { clearTimeout(timer); resolve(ok === true) })
+    win.webContents.send('closing', how)
+  })
+}
+
+let asking = false
+async function askToClose() {
+  if (asking) return
+  asking = true
+  try {
+    const linked = relay !== null
+    if (doc.unsaved) {
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'question', buttons: ['Save', 'Don’t Save', 'Cancel'], defaultId: 0, cancelId: 2,
+        message: `Save the changes to “${doc.name}”?`,
+        detail: `They are lost if you don’t save them.${linked ? ' Closing also ends the connection to the machine.' : ''}`,
+      })
+      if (response === 2 || !win) return
+      if (!await settle(response === 0 ? 'save' : 'discard')) return
+    } else if (linked) {
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'question', buttons: ['Close', 'Cancel'], defaultId: 1, cancelId: 1,
+        message: 'Close FreazyKam?', detail: 'This ends the connection to the machine.',
+      })
+      if (response === 1) return
+    }
+    mayClose = true
+    win?.close()
+  } finally { asking = false }
+}
+
+/** Is there something to ask before the window goes? */
+const mustAsk = () => !mayClose && doc !== null && (doc.unsaved || relay !== null)
+
+// Quitting would close the relay first, and then ask: Cancel would leave the machine unlinked.
+app.on('before-quit', (e) => {
+  if (win && mustAsk()) { e.preventDefault(); void askToClose() }
+})
+
 function createWindow() {
   const last = windowState.read(STATE_FILE)
   applyTheme(last.theme ?? FIRST_THEME)
@@ -142,9 +259,14 @@ function createWindow() {
     },
   })
   if (last.maximized) win.maximize()
-  win.on('close', () => windowState.write(STATE_FILE, {
-    bounds: win.getNormalBounds(), maximized: win.isMaximized(), fullScreen: win.isFullScreen(), theme,
-  }))
+  win.on('close', (e) => {
+    if (mustAsk()) { e.preventDefault(); void askToClose(); return }
+    windowState.write(STATE_FILE, {
+      bounds: win.getNormalBounds(), maximized: win.isMaximized(), fullScreen: win.isFullScreen(), theme,
+    })
+    if (doc) mayClose = true // nothing to lose, or it is settled: the page need not ask again
+  })
+  win.on('page-title-updated', (e) => { if (doc) e.preventDefault() })
   const page = win.webContents
 
   // The controller's relay and the site's own help open as windows here, since the relay
@@ -165,6 +287,8 @@ function createWindow() {
     child.webContents.once('did-finish-load', stopServingRelay)
     child.once('closed', stopServingRelay)
   })
+  // A reload starts over: files wait until the page is up again.
+  page.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) { pageReady = false; doc = null } })
   page.on('will-navigate', (e) => {
     if (originOf(e.url) !== ORIGIN) { e.preventDefault(); openInBrowser(e.url) }
   })
@@ -172,6 +296,7 @@ function createWindow() {
   // Electron shows no "Leave site?" dialog of its own: without this, a page that asks to
   // stay makes the window impossible to close.
   page.on('will-prevent-unload', (e) => {
+    if (mayClose) { e.preventDefault(); return }
     const choice = dialog.showMessageBoxSync(win, {
       type: 'question', buttons: ['Stay', 'Leave'], defaultId: 0, cancelId: 0,
       message: 'Leave this project?', detail: 'Unsaved changes and the undo history may be lost.',
@@ -199,7 +324,11 @@ function createWindow() {
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', () => {
+  waiting = filesIn(process.argv.slice(1), process.cwd())
+  // A Mac hands files over as events, the first perhaps before the app is ready.
+  app.on('open-file', (e, file) => { e.preventDefault(); void openInPage(file) })
+  app.on('second-instance', (_e, argv, cwd) => {
+    for (const f of filesIn(argv.slice(1), cwd)) void openInPage(f)
     if (!win) return
     if (win.isMinimized()) win.restore()
     win.focus()

@@ -13,6 +13,10 @@ Newest first. The date at the bottom right of the app is the version you have.
 - A [desktop app](how-to/install-the-desktop-app.md) for Mac, Windows and Linux. It connects to a FluidNC controller with no relay file to install.
 - **Desktop app**, from the next version: the top bar is the window's title bar, and drags it. The window opens where you left it, and dialogs and window buttons follow the light or dark theme.
 - Desktop app: a real menu bar, with File, Edit, View and Workshop as in the app. On Windows and Linux it stays hidden, as the top bar has the same menus.
+- Desktop app: double-click a `.fkam` or `.fkset` to open it. **Save** writes to the open file, **Save as…** to a new one, and the File menu lists recent projects.
+- Desktop app: closing with unsaved work asks whether to save it, and after a crash your work comes back.
+- Desktop app on Linux: packages for Debian and Ubuntu (`.deb`) and Fedora and openSUSE (`.rpm`), beside the AppImage.
+- **File → Open** takes a settings file (`.fkset`) too, and asks what to bring in. A tool set asks for its folder.
 - Search (**Ctrl+K**, **⌘K** on a Mac) finds Import, Export SVG or DXF, Undo, Redo and Select all.
 - Machine step: on rotary stock, **CCW** and **CW** under the picture of the bar keep it turning at the rpm you set, for sanding. **unwinds** marks the way that undoes the turns a carve has made.
 - **Rotary Carve**: choose **Conventional** or **Climb** for passes round the bar, for each bit.

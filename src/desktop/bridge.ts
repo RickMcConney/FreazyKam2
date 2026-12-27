@@ -5,6 +5,28 @@
  */
 import { token, type Theme } from '../tokens'
 
+/** A file read from disk. `id` stands for its path (desktop/files.js). */
+export type OpenedFile = { id: string; name: string; text: string } | { name: string; error: string }
+
+export interface DesktopFiles {
+  /** The open dialog. Null when cancelled. */
+  open(): Promise<OpenedFile | null>
+  /** The save dialog, which also asks before an overwrite. Nothing is written yet. */
+  chooseSave(suggestedName: string): Promise<{ id: string; name: string } | null>
+  /** Null when written, else why not. */
+  write(id: string, text: string): Promise<string | null>
+  /** The project in this file is now open: it goes on top of the recent ones. */
+  used(id: string): void
+  recent(): Promise<{ id: string; name: string; folder: string }[]>
+  openRecent(id: string): Promise<OpenedFile>
+  /** For the window's title, its edited mark, and the question on closing. */
+  setDocument(doc: { name: string; unsaved: boolean; file: string | null }): void
+  /** Files opened from outside: a double-click, the recent menu. Those waiting come at once. */
+  onOpen(open: (file: OpenedFile) => void): () => void
+  /** The window is closing on unsaved work and the user said what to do. False keeps it open. */
+  onClosing(act: (answer: 'save' | 'discard') => Promise<boolean>): () => void
+}
+
 export interface DesktopBridge {
   /** Node's name for the system: 'darwin', 'win32' or 'linux'. */
   platform: string
@@ -12,6 +34,7 @@ export interface DesktopBridge {
   setTheme(theme: { dark: boolean; background: string; symbols: string }): void
   /** Look for a new desktop version and say what came of it. */
   checkForUpdate?(): void
+  files?: DesktopFiles
   /** Called with the name of a command picked from the menu bar. Returns its undoing. */
   onCommand?(run: (id: string) => void): () => void
 }

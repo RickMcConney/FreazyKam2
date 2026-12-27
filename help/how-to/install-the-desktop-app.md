@@ -21,7 +21,9 @@ difference: it connects **straight to your FluidNC controller**, with no relay f
 | Mac with Apple Silicon (M1 or later) | `mac-arm64.dmg` |
 | Mac with an Intel processor | `mac-x64.dmg` |
 | Windows | `win-x64.exe` |
-| Linux | `linux-x86_64.AppImage` |
+| Linux: Debian, Ubuntu, Mint | `.deb` |
+| Linux: Fedora, openSUSE | `.rpm` |
+| Any other Linux | `.AppImage` |
 
 Not sure which Mac you have? Choose **Apple menu > About This Mac**. It says **Chip** on Apple Silicon and **Processor** on Intel.
 
@@ -44,8 +46,9 @@ downloaded it from the page above.
 
 **Linux:**
 
-1. Make the file executable: in its **Properties**, or with `chmod +x` and the file's name.
-2. Run it.
+- **`.deb` or `.rpm`:** open it with your software installer. FreazyKam is then in your applications menu, and opens `.fkam`
+  files when you double-click them.
+- **`.AppImage`:** make the file executable, in its **Properties** or with `chmod +x` and the file's name. Then run it.
 
 **The first start needs internet.** After that it opens without.
 

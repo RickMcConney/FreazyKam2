@@ -11,6 +11,7 @@ import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { claimTabId, type TabClaim } from './tabClaim'
 import { projectJson } from './projectJson'
+import { desktop } from '../desktop/bridge'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Crash / tab-discard recovery.
@@ -91,7 +92,9 @@ function tabClaim(): TabClaim {
   // Storage blocked: a per-load id means this session protects nothing across a
   // reload — which is the same ground IndexedDB is almost certainly on in that
   // browser anyway. It degrades to "no recovery", never to "the wrong project".
-  try { storage = sessionStorage } catch { storage = null }
+  // The desktop app is one window, whose session storage goes when the app does: kept there, the
+  // id would be gone after exactly the crash the snapshot is for.
+  try { storage = desktop?.files ? localStorage : sessionStorage } catch { storage = null }
   claim = claimTabId({
     storage,
     key: TAB_ID_KEY,

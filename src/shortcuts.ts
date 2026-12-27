@@ -10,6 +10,8 @@
 //   simulate — the Simulate step, where the player is
 // Single-key shortcuts never fire while typing in a field.
 
+import { desktop } from './desktop/bridge'
+
 export type ShortcutWhere = 'anywhere' | 'canvas' | 'design' | 'edit' | 'simulate'
 
 export interface Shortcut {
@@ -27,6 +29,8 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'new', keys: ['n'], mod: true, where: 'anywhere', label: 'New project', group: 'File' },
   { id: 'open', keys: ['o'], mod: true, where: 'anywhere', label: 'Open project', group: 'File' },
   { id: 'save', keys: ['s'], mod: true, where: 'anywhere', label: 'Save project', group: 'File' },
+  // A browser asks where on every save, so there it is the same thing.
+  ...(desktop?.files ? [{ id: 'save-as', keys: ['s'], mod: true, shift: true, where: 'anywhere' as const, label: 'Save project as a new file', group: 'File' as const }] : []),
 
   { id: 'palette', keys: ['k'], mod: true, where: 'anywhere', label: 'Search commands, objects, operations and tools', group: 'File' },
   { id: 'undo', keys: ['z'], mod: true, where: 'anywhere', label: 'Undo', group: 'Edit' },
