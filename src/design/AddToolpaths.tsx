@@ -1,6 +1,6 @@
 // THE TOOL LIST'S ENTRIES (design/ToolRail), also its menus by the part (design/toolMenus):
 //   Add toolpath — the ten CAM operations
-//   Modify       — the nine edits that make or change paths (Boolean, Offset, Corners…)
+//   Modify       — the edits that place, make or change paths (Align, Boolean, Offset, Corners…)
 //   Hold-down    — how the parts are held while they are cut: tabs and holding strips, with
 //                  the parts a cut sets free and what holds each in the Job settings (HoldDown.tsx)
 // and, for the tool list only, the JOB: the double-sided and tiled jobs, which are job setup
@@ -31,6 +31,7 @@ const TOOLPATHS: Entry[] = [
 ]
 
 const PATH_TOOLS: Entry[] = [
+  { id: 'align', label: 'Align', desc: 'Line parts up with each other or the sheet, and space them evenly', help: 'align' },
   { id: 'boolean', label: 'Boolean', desc: 'Union, subtract or intersect paths', help: 'boolean' },
   { id: 'weld', label: 'Weld', desc: 'Join the ends of open paths into closed shapes', help: 'weld' },
   { id: 'revolve', label: 'Revolve', desc: 'Turn a line about the bar\'s centreline into a 3D model', help: 'revolve' },
@@ -86,7 +87,7 @@ export function unfitReason(id: string, sel: ImportedPath[], all: ImportedPath[]
     case 'revolve': return n === 1 && !sel[0].stlSrc && !sel[0].imageSrc ? null : 'Select one line beside the centreline'
     case 'trace': return sel.some((p) => p.imageSrc) ? null : 'Select an imported picture'
     case 'along': return sel.some((p) => p.shapeParams?.type === 'text') ? null : 'Select a text and the path to lay it along'
-    case 'offset': case 'pattern': case 'nest': case 'tabs': case 'nodeedit': case 'duplicate':
+    case 'offset': case 'pattern': case 'nest': case 'tabs': case 'nodeedit': case 'duplicate': case 'align':
       return n === 0 ? 'Select a path first' : null
     case 'bridges': return n === 0 ? 'Select the parts first' : null
   }

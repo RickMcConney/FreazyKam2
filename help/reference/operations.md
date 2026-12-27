@@ -4,7 +4,7 @@ Field names are as they appear in each form.
 
 A new operation's form opens on the left, in place of the tool list; one you open from the
 **Program** or an object's tag opens on the right. Every form has the same layout: what to cut,
-then the depth, then a box for each tool, then an estimate of the time.
+then the depth, then a box for each tool. A toolpath you open shows its estimated cut time at the top right.
 
 A closed box sums the tool's settings up, with any you have changed in blue. Click it, or its title
 line, to edit them; buttons at the top then show each changed setting's default and reset it. The
@@ -24,7 +24,7 @@ line at the foot of the box says what feed and speed the tool runs at. Click it 
 | **Stock Allowance** | Material left on the wall. Negative cuts past the line |
 | **Ramp In** | Enters on a slope (2× tool diameter, 50 % feed) instead of plunging |
 
-The button at the foot of the form reads **Toolpath Up to Date** and is off when nothing has
+The button under the settings reads **Toolpath Up to Date** and is off when nothing has
 changed since the toolpath was generated.
 
 ## Which operation

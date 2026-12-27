@@ -324,10 +324,10 @@ export function TraceForm({ onClose, editCtx }: { onClose: () => void; editCtx?:
           {source.visible ? <><EyeOff size={ICON.sm} /> Hide Image</> : <><Eye size={ICON.sm} /> Show Image</>}
         </button>
       )}
+      <GenerateBtn disabled={!canApply} generating={busy} onClick={handleApply} label={editing ? 'Update Trace' : 'Trace'} />
       <PathListSection count={source ? 1 : 0} toggle={false}>
         {source && <PathChip path={source} label="image" />}
       </PathListSection>
-      <GenerateBtn disabled={!canApply} generating={busy} onClick={handleApply} label={editing ? 'Update Trace' : 'Trace'} />
     </FormShell>
   )
 }

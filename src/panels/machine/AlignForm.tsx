@@ -1,19 +1,22 @@
+// ─── Align form ──────────────────────────────────────────────────────────────
 import { useEffect, useMemo } from 'react'
 import {
+  AlertCircle,
   AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal,
   AlignEndHorizontal, AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
 } from 'lucide-react'
-import { ICON } from '../theme'
-import { Segmented } from '../ui'
-import { LengthField } from '../components/LengthField'
-import { usePathsStore, bakePathsSteps, type ImportedPath } from '../store/pathsStore'
-import { useConstraintsStore } from '../store/constraintsStore'
-import { useWorkpieceStore } from '../store/workpieceStore'
-import { useUIStore } from '../store/uiStore'
+import { FormShell, PathChip, PathListSection } from './shared'
+import { ICON } from '../../theme'
+import { Segmented } from '../../ui'
+import { LengthField } from '../../components/LengthField'
+import { usePathsStore, useSelectedPaths, bakePathsSteps } from '../../store/pathsStore'
+import { useConstraintsStore } from '../../store/constraintsStore'
+import { useWorkpieceStore } from '../../store/workpieceStore'
+import { useUIStore } from '../../store/uiStore'
 import {
   alignMoves, alignUnits, asOneBlock, blockingConstraints, distributeMinimum, distributeMoves, insetBox, sheetBoxOf, unionBox,
   EDGE_AXIS, type AlignEdge, type AlignResult, type Axis, type Box,
-} from '../tools/align'
+} from '../../tools/align'
 
 const EDGES: { edge: AlignEdge; label: string; Icon: typeof AlignStartVertical }[] = [
   { edge: 'left', label: 'Align left edges', Icon: AlignStartVertical },
@@ -24,16 +27,19 @@ const EDGES: { edge: AlignEdge; label: string; Icon: typeof AlignStartVertical }
   { edge: 'bottom', label: 'Align bottom edges', Icon: AlignEndHorizontal },
 ]
 
+const headCls = 'block text-section uppercase text-tertiary mb-1'
 const btnCls = 'flex items-center justify-center w-7 h-7 rounded text-icon hover:text-primary hover:bg-hover transition-colors disabled:opacity-40 disabled:pointer-events-none'
 
 /**
- * ALIGN AND DISTRIBUTE, for what is selected (tools/align). Against the selection's box or
+ * ALIGN AND DISTRIBUTE, for what is selected (tools/align), as a tool under Modify. A button moves the
+ * objects at once, so there is nothing to apply and closing it asks nothing (uiStore LIVE_FORMS). Against the selection's box or
  * the sheet each object is on; one object has nothing to line up with but its sheet.
  * Objects that are grouped or constrained together move as one; one the stock holds stays.
  * Both are said above the buttons as soon as the selection is made, and the canvas shows
  * the constraints behind them while a button or that warning is under the pointer.
  */
-export default function AlignSection({ selectedPaths }: { selectedPaths: ImportedPath[] }) {
+export function AlignForm({ onClose }: { onClose: () => void }) {
+  const selectedPaths = useSelectedPaths()
   const paths = usePathsStore((s) => s.paths)
   const constraints = useConstraintsStore((s) => s.constraints)
   const widthMM = useWorkpieceStore((s) => s.widthMM)
@@ -45,12 +51,20 @@ export default function AlignSection({ selectedPaths }: { selectedPaths: Importe
   const setOptions = useUIStore((s) => s.setAlignOptions)
   const setBlockers = useUIStore((s) => s.setAlignBlockers)
   // What the canvas shows as in the way belongs to the button under the pointer, so it goes
-  // when the panel does.
+  // when the form does.
   useEffect(() => () => useUIStore.getState().setAlignBlockers([]), [])
 
   const stock = useMemo(() => ({ widthMM, heightMM }), [widthMM, heightMM])
   const units = useMemo(() => alignUnits(selectedPaths, paths, constraints, stock), [selectedPaths, paths, constraints, stock])
-  if (units.length === 0) return null
+  if (units.length === 0) return (
+    <FormShell title="Align" onClose={onClose}>
+      <p className="text-body text-warn flex items-center gap-1">
+        <AlertCircle size={ICON.sm} /> Select the parts to line up
+      </p>
+      {/* Any clicked out of the list, to be put back. */}
+      <PathListSection count={0} toggle>{null}</PathListSection>
+    </FormShell>
+  )
   const toSheet = units.length === 1 || alignTo === 'sheet'
 
   // The sheet the box is on, less the margin that keeps parts off its edge.
@@ -100,13 +114,15 @@ export default function AlignSection({ selectedPaths }: { selectedPaths: Importe
   const against = toSheet ? 'its sheet' : 'the selection'
 
   return (
-    <div className="flex flex-col gap-2">
+    <FormShell title="Align" onClose={onClose}>
       {warnings.length > 0 && (
         <div className="flex flex-col gap-0.5 text-label text-warn cursor-default" title="Point here to see those constraints on the canvas"
           onMouseEnter={allBlockers} onMouseLeave={() => setBlockers([])}>
           {warnings.map((w) => <p key={w}>{w}</p>)}
         </div>
       )}
+      <div>
+      <div className={headCls}>Align to</div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-h-7">
         {units.length === 1
           ? <span className="text-label text-tertiary">Against its sheet</span>
@@ -134,6 +150,9 @@ export default function AlignSection({ selectedPaths }: { selectedPaths: Importe
           </label>
         )}
       </div>
+      </div>
+      <div>
+      <div className={headCls}>Align</div>
       <div className="flex items-center gap-0.5 -mx-1">
         {EDGES.map(({ edge, label, Icon }, i) => (
           <span key={edge} className={i === 3 ? 'ml-2 flex' : 'flex'}>
@@ -144,7 +163,10 @@ export default function AlignSection({ selectedPaths }: { selectedPaths: Importe
           </span>
         ))}
       </div>
-      <div className="flex items-center gap-0.5">
+      </div>
+      <div>
+      <div className={headCls}>Distribute</div>
+      <div className="flex flex-wrap items-center gap-0.5">
         <button type="button" aria-label="Distribute across" disabled={!canDistribute} onClick={() => distribute('x')} className={btnCls + ' -ml-1'} {...showsBlockers('x', false)}
           title={canDistribute ? 'Space the objects evenly from left to right' : `Distribute needs ${toSheet ? 2 : 3} objects or more`}>
           <AlignHorizontalSpaceAround size={ICON.md} />
@@ -168,6 +190,10 @@ export default function AlignSection({ selectedPaths }: { selectedPaths: Importe
           </label>
         )}
       </div>
-    </div>
+      </div>
+      <PathListSection count={selectedPaths.length} toggle>
+        {selectedPaths.map((p) => <PathChip key={p.id} path={p} />)}
+      </PathListSection>
+    </FormShell>
   )
 }

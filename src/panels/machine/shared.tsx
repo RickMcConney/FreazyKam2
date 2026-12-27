@@ -6,11 +6,11 @@ import { LengthField } from '../../components/LengthField'
 import { NumericInput } from '../../components/NumericInput'
 import { NUMERIC_HINT } from '../../components/parseNumeric'
 import { ICON } from '../../theme'
-import { AlertCircle, AlertTriangle, Gauge, Loader2, Pencil, Play, RotateCcw, Square } from 'lucide-react'
-import { goSimulate } from '../../sim/startSimulation'
+import InfoPopover from '../../components/InfoPopover'
+import { AlertCircle, AlertTriangle, Gauge, Loader2, Pencil, RotateCcw, Square } from 'lucide-react'
 import { OP_ICONS, PATH_TOOL_ICONS } from '../../icons/registry'
 import { opColor, PATH_COLOR } from '../../colors'
-import OpReadouts, { FeedsEditor, FeedsLine } from '../../design/OpReadouts'
+import { FeedsEditor, FeedsLine, OpTime } from '../../design/OpReadouts'
 import { openGroupMenuAtSelection, showToolGroup } from '../../design/toolMenus'
 import { pathVisual } from '../pathVisual'
 import { abortGeneration } from '../../workers/abortGeneration'
@@ -140,7 +140,8 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
     else openGroupMenuAtSelection(origin, 'right')
   } : undefined
   return (
-    <PanelHeader title={editOpId && isOp ? <OpName opId={editOpId} kind={name} /> : name} subtitle={subtitle} onBack={back}
+    <PanelHeader title={editOpId && isOp ? <OpName opId={editOpId} kind={name} /> : name}
+      aside={editOpId && isOp ? <OpTime opId={editOpId} /> : undefined} subtitle={subtitle} onBack={back}
       backLabel={origin === 'pathtools' ? 'Back to Modify' : origin === 'holddown' ? 'Back to Hold-down' : 'Back to Add toolpath'}
       lead={
         <HeadTile color={color}>{OpIcon ? <OpIcon size={16} /> : ToolIcon ? <ToolIcon size={16} /> : null}</HeadTile>
@@ -162,15 +163,6 @@ export function FormShell({ title, onClose, children }: { title: string; onClose
       <div className="px-4 py-3.5 space-y-3">{children}</div>
     </div>
   )
-}
-
-/** What the operation being edited will do (design/OpReadouts): the
- *  estimate — its feeds are in its tools' boxes. In an operation's form above its path list, so the Generate button stays the
- *  last thing in the form; nothing while a new one is set up. */
-export function OpSummary() {
-  const editOpId = useUIStore((s) => s.editOpId)
-  if (!editOpId) return null
-  return <div className="-mx-4"><OpReadouts opId={editOpId} /></div>
 }
 
 // `label` is only for a distinction the list can't otherwise show — "island" against a
@@ -212,18 +204,17 @@ export function PathChip({ path, label, state, index }: {
   </>)
 }
 
-// What the pending revision will do, under the path list of a form that is EDITING a
-// batch. With nothing pending it says how to make something pending instead: the
-// mechanism is a shift-click on the canvas, which nothing else in the form would tell
-// you about.
-export function PathRevisionHint({ added, removed }: { added: number; removed: number }) {
-  if (added === 0 && removed === 0) {
+// What the pending revision will do, under the path list of a form that is EDITING a batch. With
+// nothing pending it says nothing: how to make something pending is in the list's own ⓘ (PATHS_HELP).
+export function PathRevisionHint({ added, removed, left }: { added: number; removed: number; left: number }) {
+  if (left === 0 && removed > 0) {
     return (
-      <p className="text-label text-secondary normal-case mt-1">
-        Shift-click on the canvas to add or remove paths, then Regenerate.
+      <p className="text-label text-warn normal-case mt-1">
+        No paths left to cut. Click one to put it back, or delete the toolpath in the Program.
       </p>
     )
   }
+  if (added === 0 && removed === 0) return null
   const bits = [
     added > 0 ? `${added} path${added > 1 ? 's' : ''} added` : '',
     removed > 0 ? `${removed} removed` : '',
@@ -298,7 +289,8 @@ export function ExcludedAfter({ id }: { id: string | null }) {
 }
 
 // The path list every operation form ends with: same header, same divider, same placement
-// just above the Generate button (which stays at the form's foot), whatever the form. Forms differ only in the chips they put
+// straight after the Generate button, whatever the form: a list of hundreds, coming first, pushed the
+// button down and away from the settings it goes with. Forms differ only in the chips they put
 // inside — a pocket labels its islands, a profile has nothing to add.
 //
 // The list SCROLLS IN PLACE past a capped height: a nest or a batch of a few hundred paths
@@ -309,6 +301,8 @@ export function ExcludedAfter({ id }: { id: string | null }) {
 // puts it back (see togglePathInSelection), and a path clicked out stays in its row.
 // `listed` names the UNSELECTED paths the form draws rows for itself — an edited batch's
 // struck-through `removed` members — since an excluded path may sit below one of them.
+const PATHS_HELP = 'Click a path in this list to leave it out, and again to put it back. Shift-click on the canvas adds or removes one too.'
+
 export function PathListSection({ count, toggle = false, listed, children }: {
   count: number
   toggle?: boolean
@@ -333,9 +327,9 @@ export function PathListSection({ count, toggle = false, listed, children }: {
   if (count === 0 && entries.length === 0) return null
   return (
     <div className="pt-1 border-t border-default">
-      <div className="block text-section uppercase text-tertiary mb-1">
-        Paths{count > 1 && <span className="normal-case text-tertiary"> ({count})</span>}
-        {toggle && <span className="normal-case tracking-normal text-tertiary"> · click to include/exclude</span>}
+      <div className="flex items-center gap-1 mb-1">
+        <span className="text-section uppercase text-tertiary">Paths{count > 1 && <span className="normal-case"> ({count})</span>}</span>
+        {toggle && <InfoPopover text={PATHS_HELP} />}
       </div>
       <PathToggleContext.Provider value={ctx}>
         <div data-path-list className="space-y-0.5 max-h-[30vh] overflow-y-auto overscroll-contain">
@@ -976,11 +970,6 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
   const pct = useGenProgressStore((s) => s.overall)
   const stage = useGenProgressStore((s) => s.label)
   const showBar = generating && pct !== null
-  // Editing an operation that is already in the program: Simulate beside the button, a small
-  // second action, so both stay in view at the foot of the form.
-  const editOpId = useUIStore((s) => s.editOpId)
-  const form = useUIStore((s) => s.openFormId) ?? ''
-  const simulate = !!editOpId && form in OP_ICONS && !(form in PATH_TOOL_ICONS)
 
   const main = (
     <button onClick={(e) => { onClick(e); useUIStore.getState().setFormDirty(false) }} disabled={disabled || generating || upToDate}
@@ -1006,19 +995,10 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
   )
   // Fixed at the foot of the form while the rest scrolls under it, on the form's own ground
   // and across its full width (the FormShell body's 16 px padding), so it is always in reach.
-  // At the end of the scroll it sits where it is written, the last thing in the form.
+  // Scrolled down it sits where it is written, after the settings and before the path list.
   const foot = 'sticky bottom-0 z-10 -mx-4 px-4 py-2 bg-panel border-t border-subtle'
   if (!generating) return (
-    <div className={`${foot} flex gap-1.5`}>
-      {main}
-      {simulate && (
-        <button type="button" onClick={goSimulate} title="Simulate the whole program" aria-label="Simulate"
-          className="shrink-0 w-[34px] h-[34px] rounded-md flex items-center justify-center border border-default text-icon hover:bg-hover hover:text-icon-strong transition-colors">
-          <Play size={ICON.sm} />
-        </button>
-        // TODO(redesign): "Simulate op" — simulate this operation alone — see TODO-redesign.md.
-      )}
-    </div>
+    <div className={`${foot} flex`}>{main}</div>
   )
   return (
     <div className={`${foot} flex gap-1.5`}>
@@ -1119,9 +1099,12 @@ export function generateLabel(editing: boolean, updating: boolean): string {
 
 /** Shown above the form while there is nothing to cut. */
 export function NoPathBanner({ editing, closed = false }: { editing: boolean; closed?: boolean }) {
+  // Clicked out in the list below, not missing: an edit's list says so itself (PathRevisionHint).
+  const clickedOut = useExcludedPaths((s) => s.entries.length > 0)
+  if (clickedOut && editing) return null
   return (
     <p className="text-body text-warn flex items-center gap-1">
-      <AlertCircle size={ICON.sm} /> {editing ? 'Path not found' : closed ? 'Select a closed path first' : 'Select a path first'}
+      <AlertCircle size={ICON.sm} /> {editing ? 'Path not found' : clickedOut ? 'No paths left to cut: click one below to put it back' : closed ? 'Select a closed path first' : 'Select a path first'}
     </p>
   )
 }
@@ -1145,7 +1128,7 @@ export function CheckRow({ id, checked, onChange, label, hint }: {
 }
 
 /**
- * The paths a batch cuts, above the Generate button — see PathListSection. A single-path
+ * The paths a batch cuts, under the Generate button — see PathListSection. A single-path
  * form passes each path as a boundary with no islands. Islands keep their label because
  * that is a real distinction; nothing else needs one.
  */
@@ -1172,7 +1155,7 @@ export function BatchPathList({ groups, addedIds, removed, editing }: {
         </div>
       ))}
       {removedRows.map((p) => <PathChip key={p.id} path={p} state="removed" />)}
-      {editing && <PathRevisionHint added={addedIds.size} removed={removed.length} />}
+      {editing && <PathRevisionHint added={addedIds.size} removed={removed.length} left={groups.length} />}
     </PathListSection>
   )
 }

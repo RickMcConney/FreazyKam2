@@ -1,4 +1,4 @@
-import { ProfileForm, TrochoidalForm, FlutingForm, PocketForm, DrillForm, VCarveForm, PhotoVCarveForm, InlayForm, Profile3dForm, RotaryCarveForm, SurfaceForm, BooleanForm, WeldForm, RevolveForm, OffsetForm, PatternForm, NestForm, TabsForm, NodeEditForm, TraceForm, AlongPathForm, DuplicateForm, DoubleSidedForm, TilingForm } from './machine'
+import { ProfileForm, TrochoidalForm, FlutingForm, PocketForm, DrillForm, VCarveForm, PhotoVCarveForm, InlayForm, Profile3dForm, RotaryCarveForm, SurfaceForm, BooleanForm, AlignForm, WeldForm, RevolveForm, OffsetForm, PatternForm, NestForm, TabsForm, NodeEditForm, TraceForm, AlongPathForm, DuplicateForm, DoubleSidedForm, TilingForm } from './machine'
 import { useShallow } from 'zustand/react/shallow'
 import { useState, useEffect } from 'react'
 import { useToolpathStore, formOpOf } from '../store/toolpathStore'
@@ -13,7 +13,7 @@ import { useUIStore, markFormDirty } from '../store/uiStore'
 import { SelectionKindsBar } from './machine/SelectionKindsBar'
 import { helpAttr } from '../help/helpTopics'
 
-type OpType = 'profile' | 'trochoidal' | 'fluting' | 'pocket' | 'drill' | 'surface' | 'vcarve' | 'photovcarve' | 'inlay' | 'profile3d' | 'rotary3d' | 'boolean' | 'weld' | 'revolve' | 'offset' | 'pattern' | 'nest' | 'tabs' | 'nodeedit' | 'trace' | 'along' | 'duplicate' | 'doublesided' | 'tiling'
+type OpType = 'profile' | 'trochoidal' | 'fluting' | 'pocket' | 'drill' | 'surface' | 'vcarve' | 'photovcarve' | 'inlay' | 'profile3d' | 'rotary3d' | 'align' | 'boolean' | 'weld' | 'revolve' | 'offset' | 'pattern' | 'nest' | 'tabs' | 'nodeedit' | 'trace' | 'along' | 'duplicate' | 'doublesided' | 'tiling'
 type FormState = null | 'menu' | OpType
 
 // ─── Main panel ───────────────────────────────────────────────────────────────
@@ -152,6 +152,8 @@ export default function MachinePanel() {
         <InlayForm key={editOpId ?? 'new'} onClose={closeForm} editOp={editOp?.type === 'inlay' ? editOp : undefined} />
       ) : activeForm === 'boolean' ? (
         <BooleanForm key={editBool?.resultId ?? 'new'} onClose={closeForm} editCtx={editBool ?? undefined} />
+      ) : activeForm === 'align' ? (
+        <AlignForm onClose={closeForm} />
       ) : activeForm === 'weld' ? (
         <WeldForm onClose={closeForm} />
       ) : activeForm === 'revolve' ? (

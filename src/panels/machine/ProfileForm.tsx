@@ -116,13 +116,13 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
   const { operations, session, selfOpId } = batch
   // A SHARED-LINE profile is one operation over a whole sheet (`pathId` + `pathIds`), so
   // editing it revises that list rather than a batch: the selection is the sheet, and an
-  // empty selection — a click on blank canvas — leaves the sheet alone.
+  // empty selection — a click on blank canvas — leaves the sheet alone (one clicked empty in the list does not).
   const sharedEdit = !!editOp?.sharedLines && !!editOp.pathIds
   const sheetPaths = sharedEdit
     ? [editOp!.pathId, ...editOp!.pathIds!].flatMap((id) => paths.find((p) => p.id === id) ?? [])
     : []
   const selectedPaths = sharedEdit
-    ? (selPaths.length > 0 ? selPaths : sheetPaths)
+    ? (selPaths.length > 0 || batch.emptied ? selPaths : sheetPaths)
     : batch.selectedPaths
   const sheetIds = new Set(sheetPaths.map((p) => p.id))
   const selectedIds = new Set(selectedPaths.map((p) => p.id))

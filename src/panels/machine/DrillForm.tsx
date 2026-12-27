@@ -245,7 +245,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
   const peckReady = editOp ? (switched ? pathBatch : editBatch.some((op) => op.points.length > 0))
     : pendingDrillPoints.length > 0 || !!sessionPeckOp || selectedHoles.length > 0
   const helicalReady = editOp ? (switched ? pathBatch : editBatch.some((op) => !!holesOf(op))) : selectedHoles.length > 0
-  const canGenerate = !!selectedTool && form.depthMM > 0 &&
+  const canGenerate = !!selectedTool && form.depthMM > 0 && !batch.emptied &&
     ((form.drillMode === 'peck' && peckReady) || (form.drillMode === 'helical' && helicalReady && !isDrillTool))
   const peckFromCircles = form.drillMode === 'peck' && !editOp
     && pendingDrillPoints.length === 0 && !sessionPeckOp && selectedHoles.length > 0
@@ -333,7 +333,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
                 : <div className="text-tertiary text-label">Re-read from the source path{editBatch.length > 1 ? 's' : ''} on every regenerate.</div>}
             </div>
           ) : selectedHoles.length > 0 ? (
-            // The circles themselves are listed just above the Generate button, where every
+            // The circles themselves are listed just under the Generate button, where every
             // form keeps its path list; the button stays at the foot however long it is.
             null
           ) : (
@@ -392,7 +392,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
             </PathListSection>
           )}
           {/* Which paths this batch bores, and what the selection would change about that.
-              Above the button, where every other form puts its path list. */}
+              Under the button, where every other form puts its path list. */}
           {editOp && rev.keep.length + rev.add.length + rev.drop.length > 0 && (
             <PathListSection count={revisedCount} toggle listed={dropRows.map(({ path }) => path.id)}>
               {rev.keep.map(({ op, path }, i) => (
@@ -407,7 +407,7 @@ export function DrillForm({ onClose, editOp }: { onClose: () => void; editOp?: D
               {dropRows.map(({ op, path }) => (
                 <PathChip key={path.id} path={path} state="removed" label={`×${holesOf(op)?.length ?? op.points.length}`} />
               ))}
-              {pathBatch && <PathRevisionHint added={rev.add.length} removed={rev.drop.length} />}
+              {pathBatch && <PathRevisionHint added={rev.add.length} removed={rev.drop.length} left={revisedCount} />}
             </PathListSection>
           )}
         </>} />

@@ -18,6 +18,16 @@ describe('reviseBatch', () => {
     expect(r.add).toEqual([])
   })
 
+  it('keeps none of it when every path was clicked out in the list, so none is drawn as cut as well as struck out', () => {
+    const a = p('a'), b = p('b'), ma = member(a), mb = member(b)
+    const r = reviseBatch([ma, mb], pathOf, [], true)
+    expect([r.keep, r.drop, r.add]).toEqual([[], [ma, mb], []])
+    const g = { boundary: a, islands: [b] }
+    const rg = reviseGroupBatch([g], [], () => [], { emptied: true })
+    expect([rg.keep, rg.drop, rg.add, rg.removed]).toEqual([[], [g], [], [a, b]])
+    expect(reviseGroupBatch([g], [], () => []).keep).toHaveLength(1)
+  })
+
   it('drops the member whose path was deselected and adds the one shift-clicked in', () => {
     const a = p('a'), b = p('b'), c = p('c')
     const ma = member(a), mb = member(b)

@@ -748,8 +748,8 @@ export function goDesign(carryForm = false): boolean {
   return useUIStore.getState().step === 'design'
 }
 
-/** Forms whose every field applies as it is typed: they have nothing to lose. */
-const LIVE_FORMS: ReadonlySet<string | null> = new Set(['doublesided', 'tiling'])
+/** Forms whose every field applies as it is typed, or whose buttons act at once: they have nothing to lose. */
+const LIVE_FORMS: ReadonlySet<string | null> = new Set(['doublesided', 'tiling', 'align'])
 /** Something in the open form was changed: closing it asks first, until it is applied. */
 export function markFormDirty(): void {
   const ui = useUIStore.getState()

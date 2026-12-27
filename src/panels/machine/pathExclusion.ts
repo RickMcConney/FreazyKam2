@@ -77,6 +77,13 @@ export function togglePathInSelection(id: string, rowAbove: string | null): void
   }
 }
 
+/** Has the open form's list been clicked empty? Given what the form reads the selection as: an empty
+ *  one with paths still struck out in the list is the list's doing, not a click on blank canvas,
+ *  which forgets them. */
+export function useAllClickedOut(selection: readonly unknown[]): boolean {
+  return useExcludedPaths((s) => s.entries.length > 0) && selection.length === 0
+}
+
 /** Forget every excluded path. */
 export function clearExcluded(): void {
   useExcludedPaths.setState({ entries: [] })
@@ -91,7 +98,9 @@ export function watchSelectionForExclusions(): () => void {
   const unsub = usePathsStore.subscribe((s, p) => {
     if (s.selectedIds === p.selectedIds || listWriting) return
     const now = new Set(s.selectedIds)
-    if (!p.selectedIds.every((id) => now.has(id))) clearExcluded()
+    // A click on blank canvas once every path is out already leaves the selection as empty as it
+    // was, but it is still someone else's: the batch stands as it is again (see useAllClickedOut).
+    if (now.size === 0 || !p.selectedIds.every((id) => now.has(id))) clearExcluded()
   })
   return () => { unsub(); clearExcluded() }
 }

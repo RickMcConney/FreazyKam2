@@ -385,6 +385,9 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
           {removeLabel(ownStrips, targetTabs.length)}
         </button>
       )}
+      <GenerateBtn disabled={targets.length === 0 || (mode === 'bridges' && joinable === 0)} generating={false} onClick={handleApply}
+        label={mode === 'bridges' ? (lineCount > 0 ? 'Re-place Strips' : 'Place Strips')
+          : `${retab ? 'Regenerate' : 'Apply'} Tabs${targets.length > 1 ? ` on ${targets.length} Paths` : ''}`} />
       {targets.length > 1 && (
         <PathListSection count={targets.length} toggle>
           {targets.map((p) => {
@@ -393,9 +396,6 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
           })}
         </PathListSection>
       )}
-      <GenerateBtn disabled={targets.length === 0 || (mode === 'bridges' && joinable === 0)} generating={false} onClick={handleApply}
-        label={mode === 'bridges' ? (lineCount > 0 ? 'Re-place Strips' : 'Place Strips')
-          : `${retab ? 'Regenerate' : 'Apply'} Tabs${targets.length > 1 ? ` on ${targets.length} Paths` : ''}`} />
     </FormShell>
   )
 }

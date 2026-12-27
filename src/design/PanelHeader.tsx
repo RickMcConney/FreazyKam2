@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { ChevronLeft, X } from 'lucide-react'
 import { IconButton } from '../ui'
 
-export function PanelHeader({ title, subtitle, onClose, onBack, backLabel, lead }: {
+export function PanelHeader({ title, subtitle, onClose, onBack, backLabel, lead, aside }: {
   title: ReactNode
   subtitle?: ReactNode
   /** The way out; left out where the panel is the step's standing one. */
@@ -15,6 +15,8 @@ export function PanelHeader({ title, subtitle, onClose, onBack, backLabel, lead 
   backLabel?: string
   /** A mark in front of the title: a form's operation tile. */
   lead?: ReactNode
+  /** At the right edge, before the ×: a long title is cut short rather than run under it. */
+  aside?: ReactNode
 }) {
   return (
     <header className="flex items-center gap-2.5 h-14 px-4 border-b border-subtle flex-shrink-0">
@@ -28,6 +30,7 @@ export function PanelHeader({ title, subtitle, onClose, onBack, backLabel, lead 
         <h2 className="text-title text-primary truncate">{title}</h2>
         {subtitle && <p className="text-label text-tertiary truncate">{subtitle}</p>}
       </div>
+      {aside}
       {onClose && <IconButton label="Close (Esc)" size={28} onClick={onClose}><X size={16} /></IconButton>}
     </header>
   )

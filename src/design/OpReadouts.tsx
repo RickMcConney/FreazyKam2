@@ -1,20 +1,19 @@
-// What an operation will DO, in its form above the path list (panels/machine OpSummary): the
-// tool, the feeds and speeds it will run at, the chip that makes, and how long and how deep
-// the cut is. The numbers come from the tool and the stock (cam/feeds) and change there; what
+// What an operation will DO, in its form: the feeds and speeds it will run at, the chip that
+// makes, and how long the cut takes. The numbers come from the tool and the stock (cam/feeds) and change there; what
 // is set HERE is this operation's override of them, dragged as a percentage or typed as the
 // figure itself: one on the feed (the plunge goes with it), one on the spindle, and one on the
 // plunge alone once a plunge has been typed. The step down is not repeated: the form's own field is where it is
 // read and typed, and a second copy here showed the stored value, not the one being cut.
 // The form shows only a line of them in each tool's box (FeedsLine, from ToolSection `feedsOf`);
-// a click unfolds the fields, sliders and gauge under it, and another folds them away. The estimate is
-// at the form's foot.
+// a click unfolds the fields, sliders and gauge under it, and another folds them away. The cut time
+// is in the form's head (OpTime).
 import { thousands } from '../thousands'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { useToolpathStore, type AnyOperation, type MotionSegment } from '../store/toolpathStore'
+import { batchOf, useToolpathStore, type AnyOperation } from '../store/toolpathStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { NumericInput } from '../components/NumericInput'
-import { useWorkpieceStore, feedValue, feedUnit, feedToMM, feedStep, lenValue } from '../store/workpieceStore'
+import { useWorkpieceStore, feedValue, feedUnit, feedToMM, feedStep } from '../store/workpieceStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useUIStore } from '../store/uiStore'
 import { feedsForTool, percentFor, fmtPercent, spindlePercentRange, aimChipLoad, toolChipCeilingMM, minChipLoad, CHIP_RUBBING_RATIO, CHIP_HEAVY_RATIO } from '../cam/feeds'
@@ -23,13 +22,6 @@ import { useOpRunTimes } from './useOpRunTimes'
 import { fmtMinSec } from './format'
 import { cx } from '../ui'
 import { materialInfo, useMaterialLibrary } from '../store/materialStore'
-
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="border-t border-subtle flex flex-col gap-2.5 px-4 py-3.5">
-    <h3 className="text-section uppercase text-tertiary">{title}</h3>
-    {children}
-  </section>
-)
 
 // The feeds come from the machine profile (rigidity, max feed, spindle range): it is a sheet,
 // so it opens over Design and Toolpaths alike, and the operation's form stays open under it.
@@ -94,19 +86,6 @@ function ChipGauge({ chipMM, aimMM, minMM, ratedMM, units }: { chipMM: number; a
       </div>
     </div>
   )
-}
-
-/** Cutting length and the lowest point, from the generated moves. */
-function measure(segments: MotionSegment[]): { lengthMM: number; deepestMM: number } {
-  let length = 0, deepest = 0
-  for (let i = 1; i < segments.length; i++) {
-    const a = segments[i - 1], b = segments[i]
-    if (b.toolChange) continue
-    if (b.z < deepest) deepest = b.z
-    if (b.rapid || b.travel) continue
-    length += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
-  }
-  return { lengthMM: length, deepestMM: -deepest }
 }
 
 const FEED_RANGE = { min: 50, max: 150 }
@@ -263,32 +242,21 @@ export function FeedsEditor({ op, tool, roughing }: { op: AnyOperation; tool: To
   )
 }
 
-/** The foot of the form: how long and how deep the cut is. */
-export default function OpReadouts({ opId }: { opId: string }) {
-  const op = useToolpathStore((s) => s.operations.find((o) => o.id === opId)) as AnyOperation | undefined
+/** How long the toolpaths a form has open take to cut, at the right of the form's head: all that
+ *  one Generate made, as the form edits them together. Nothing until it has been worked out. */
+export function OpTime({ opId }: { opId: string }) {
   const operations = useToolpathStore((s) => s.operations)
   const tools = useToolStore((s) => s.tools)
-  const tool = tools.find((t) => t.id === op?.toolId)
-  const wp = useWorkpieceStore()
   const times = useOpRunTimes(operations, tools)
-  const geo = useMemo(() => measure(op?.segments ?? []), [op?.segments])
-  if (!op || !tool) return null
-
-  const u = wp.units
-  const time = times.total.get(op.id)
-
+  const op = operations.find((o) => o.id === opId)
+  if (!op) return null
+  const batch = batchOf(op, operations).filter((o) => o.visible && o.status === 'done')
+  const seconds = batch.reduce((sum, o) => sum + (times.total.get(o.id) ?? 0), 0)
+  if (!(seconds > 0)) return null
   return (
-    <Section title="Estimate">
-      {[
-        ['Cut time', time !== undefined ? fmtMinSec(time) : '—'],
-        ['Path length', geo.lengthMM >= 1000 ? `${(geo.lengthMM / 1000).toFixed(2)} m` : `${lenValue(geo.lengthMM, u, 0)} ${u}`],
-        ['Deepest cut', `${lenValue(geo.deepestMM, u)} ${u}`],
-      ].map(([k, v]) => (
-        <div key={k} className="flex items-center">
-          <span className="text-label text-secondary">{k}</span><span className="flex-1" />
-          <span className="font-mono text-[12px] text-primary tabular">{v}</span>
-        </div>
-      ))}
-    </Section>
+    <span className="flex-shrink-0 font-mono text-[12px] font-normal text-secondary tabular"
+      title={`Estimated cut time${batch.length > 1 ? ` of the ${batch.length} toolpaths open here` : ''}`}>
+      {fmtMinSec(seconds)}
+    </span>
   )
 }

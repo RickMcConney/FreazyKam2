@@ -74,8 +74,8 @@ describe('going to Design from Simulate for something', () => {
 })
 
 describe('a changed form', () => {
-  it('is one with something left to apply: not Double-Sided or Tiling, which apply as you type', () => {
-    for (const [form, dirty] of [['doublesided', false], ['tiling', false], ['pocket', true]] as const) {
+  it('is one with something left to apply: not Double-Sided or Tiling, which apply as you type, nor Align, whose buttons act at once', () => {
+    for (const [form, dirty] of [['doublesided', false], ['tiling', false], ['align', false], ['pocket', true]] as const) {
       useUIStore.setState({ machineFormActive: true, formDirty: false, openFormId: form })
       markFormDirty()
       expect(ui().formDirty, form).toBe(dirty)

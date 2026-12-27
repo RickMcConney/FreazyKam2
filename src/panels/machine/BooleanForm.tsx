@@ -86,7 +86,13 @@ export function BooleanForm({ onClose, editCtx }: { onClose: () => void; editCtx
       )}
       <ToggleRow label="Operation" options={['union', 'intersect', 'subtract'] as BooleanOpType[]} value={form.opType} onChange={(v) => setForm((f) => ({ ...f, opType: v }))} />
       {error && <p className="text-body text-danger flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}</p>}
-      {/* Above the button, where every form keeps its path list (PathListSection). */}
+      <GenerateBtn
+        disabled={!canApply || (!!editCtx && !resultExists)}
+        generating={false}
+        onClick={handleApply}
+        label={editCtx ? 'Update Boolean' : 'Apply Boolean'}
+      />
+      {/* Under the button, where every form keeps its path list (PathListSection). */}
       {/* Not gated on canApply: a selection clicked down to one path must still list the
           one clicked out, or it could not be clicked back in. */}
       <PathListSection count={sourcePaths.length} toggle={!def && !editCtx}>
@@ -96,12 +102,6 @@ export function BooleanForm({ onClose, editCtx }: { onClose: () => void; editCtx
             : (form.opType === 'subtract' ? 'tool (cut away)' : 'operand')} />
         ))}
       </PathListSection>
-      <GenerateBtn
-        disabled={!canApply || (!!editCtx && !resultExists)}
-        generating={false}
-        onClick={handleApply}
-        label={editCtx ? 'Update Boolean' : 'Apply Boolean'}
-      />
     </FormShell>
   )
 }

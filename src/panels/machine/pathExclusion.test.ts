@@ -45,6 +45,12 @@ describe('clicking a path in a form\'s path list', () => {
     expect(isListSelection(sel())).toBe(false)
   })
 
+  it('forgets them on a click on blank canvas even when every path was out already', () => {
+    for (const id of ['a', 'b', 'c', 'd']) togglePathInSelection(id, null)
+    setSel([])
+    expect(excluded()).toEqual([])
+  })
+
   it('remembers its excluded paths even when the last selected path is clicked out', () => {
     for (const id of ['a', 'b', 'c', 'd']) togglePathInSelection(id, null)
     expect(sel()).toEqual([])

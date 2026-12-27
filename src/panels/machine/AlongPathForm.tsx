@@ -171,12 +171,12 @@ export function AlongPathForm({ onClose, editCtx }: { onClose: () => void; editC
           Select another path on the canvas to lay the text along it instead.
         </p>
       )}
+      <GenerateBtn disabled={!result || !text || !guide} generating={false} onClick={handleApply} label={editing ? "Update" : "Apply"} />
       <PathListSection count={(text ? 1 : 0) + (guide ? 1 : 0)} toggle={false}>
         {text && <PathChip path={text} label="text" />}
         {swapping && oldGuide && <PathChip path={oldGuide} label="path" state="removed" />}
         {guide && <PathChip path={guide} label="path" state={swapping ? 'added' : undefined} />}
       </PathListSection>
-      <GenerateBtn disabled={!result || !text || !guide} generating={false} onClick={handleApply} label={editing ? "Update" : "Apply"} />
     </FormShell>
   )
 }

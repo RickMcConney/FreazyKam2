@@ -63,6 +63,7 @@ Short steps for one task.
 - [Draw with the pen](how-to/draw-with-the-pen.md)
 - [Edit points on a path](how-to/edit-points.md)
 - [Combine, offset, pattern, duplicate and round shapes](how-to/use-path-tools.md)
+- [Line parts up and space them evenly (Align)](how-to/align-parts.md)
 - [Combine shapes (Boolean)](how-to/combine-shapes.md)
 - [Join open paths into closed shapes (Weld)](how-to/weld-paths.md)
 - [Grow or shrink a shape (Offset)](how-to/offset-a-shape.md)

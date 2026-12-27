@@ -371,6 +371,7 @@ the settings it was made with, so you can change your mind rather than undoing a
 
 | Tool | Does | Needs |
 |---|---|---|
+| **Align** | Lines parts up with each other or the sheet, and spaces them evenly or by an exact gap. Each button acts at once | One or more paths |
 | **Boolean** | Union, intersect, subtract | Two or more overlapping paths |
 | **Weld** | Joins the ends of open paths into closed shapes, which replace them. Not re-editable: undo to change it | One or more open paths |
 | **Revolve** | On rotary stock: spins a line about the bar's centreline into a 3D model that follows the line — [chapter 15](15-rotary.md#make-a-model-from-a-line) | One line |

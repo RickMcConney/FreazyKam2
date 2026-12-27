@@ -41,10 +41,10 @@ export function RevolveForm({ onClose }: { onClose: () => void }) {
         <p className="text-body text-warn flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />It reaches past the stock: what is outside is not cut.</p>
       )}
       {error && <p className="text-body text-danger flex items-start gap-1.5"><AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}</p>}
+      <GenerateBtn disabled={'error' in plan} generating={false} onClick={handleApply} label="Revolve" />
       <PathListSection count={selection.length} toggle>
         {selection.map((p) => <PathChip key={p.id} path={p} />)}
       </PathListSection>
-      <GenerateBtn disabled={'error' in plan} generating={false} onClick={handleApply} label="Revolve" />
     </FormShell>
   )
 }

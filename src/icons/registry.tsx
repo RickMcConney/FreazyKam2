@@ -8,7 +8,7 @@
 //   OP_ICONS  — the full Lucide icon, for menus where a glyph alone would not say enough.
 import type { ComponentType, CSSProperties } from 'react'
 import {
-  Anchor, Box, Circle, CircleDot, Columns3, CopyPlus, DraftingCompass, Drill, Fence, FileCode, FlipHorizontal2, Image as ImageIcon,
+  AlignStartVertical, Anchor, Box, Circle, CircleDot, Columns3, CopyPlus, DraftingCompass, Drill, Fence, FileCode, FlipHorizontal2, Image as ImageIcon,
   Layers, LayoutGrid, Link2, PenTool, RefreshCw, Rotate3d, Ruler,
   SquaresUnite, Star, Target, Type, SquareSquare, Blocks, VectorSquare, PencilSparkles,
 } from 'lucide-react'
@@ -33,7 +33,7 @@ export const OP_ICONS: Record<string, IconComponent> = {
 
 /** The path tools, by the form that runs them (MachinePanel's OpType). */
 export const PATH_TOOL_ICONS: Record<string, IconComponent> = {
-  boolean: SquaresUnite, offset: SquareSquare, pattern: LayoutGrid, nest: Blocks,
+  align: AlignStartVertical, boolean: SquaresUnite, offset: SquareSquare, pattern: LayoutGrid, nest: Blocks,
   trace: PencilSparkles, nodeedit: VectorSquare, tabs: TabsIcon, along: AlongPathIcon, weld: WeldIcon, revolve: Rotate3d,
   duplicate: CopyPlus,
 }

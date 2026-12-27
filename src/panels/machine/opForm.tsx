@@ -10,7 +10,8 @@ import { seedStepDownMM } from '../../cam/feeds'
 import { generateReason, type BatchItem, type FormGenerateArgs, type GenerateReason } from '../../ops/batchGenerate'
 import { reviseBatch, reviseGroupBatch, halfKeyOf, staleGroupOps, type Half, type PathGroup } from '../../ops/reviseBatch'
 import { clearingFirst } from '../../ops/operationsOrder'
-import { useSessionOps, useBatchGenerate, pathIndex, generateLabel, FormError, FormNotice, OpSummary, GenerateBtn } from './shared'
+import { useAllClickedOut } from './pathExclusion'
+import { useSessionOps, useBatchGenerate, pathIndex, generateLabel, FormError, FormNotice, GenerateBtn } from './shared'
 
 /** A step-down chosen for one cutter is not one for another (src/panels/CLAUDE.md). */
 const seedStep = (t: Tool) => ({ stepDownMM: seedStepDownMM(t), stepDownManual: false })
@@ -52,10 +53,13 @@ export function usePathBatch<O extends Extract<AnyOperation, { pathId?: string }
     const path = op.pathId ? pathIndex(paths).get(op.pathId) : undefined
     return path ? [{ op, path }] : []
   })
-  const rev = reviseBatch(pairs, (e) => e.path, editOp ? selection : [])
+  const emptied = useAllClickedOut(selection) && !!editOp
+  const rev = reviseBatch(pairs, (e) => e.path, editOp ? selection : [], emptied)
   const selectedPaths = editOp ? [...rev.keep.map((e) => e.path), ...rev.add] : selection
   return {
     operations, generating, errorMsg, generate, session, batch, pairs, rev, selectedPaths,
+    /** Every path clicked out in the list: nothing to cut until one is put back. */
+    emptied,
     addedIds: new Set(rev.add.map((p) => p.id)),
     removed: rev.drop.map((e) => e.path),
     dropIds: rev.drop.map((e) => e.op.id),
@@ -101,7 +105,7 @@ export function useGroupBatch<O extends PocketOperation | VCarveOperation, F ext
     const boundary = pathIndex(paths).get(op.pathId)
     return boundary ? [{ op, boundary, islands: paths.filter((p) => op.islandIds.includes(p.id)) }] : []
   })
-  const rev = reviseGroupBatch(members, editOp ? selection : [], regroup, { force })
+  const rev = reviseGroupBatch(members, editOp ? selection : [], regroup, { force, emptied: useAllClickedOut(selection) && !!editOp })
   const groups: (PathGroup & { op?: O })[] = editOp
     ? [...rev.keep.map((k) => ({ ...k.group, op: k.member.op })), ...rev.add]
     : regroup(selection)
@@ -147,8 +151,8 @@ export function useGroupBatch<O extends PocketOperation | VCarveOperation, F ext
   }
 }
 
-/** The foot of an operation's form: what to know about this Generate, the estimate, the paths it
- *  cuts, and the button, always last. `args` is what Generate would write, which is what decides
+/** The foot of an operation's form: what to know about this Generate, the button, and the paths it
+ *  cuts, last, as they can be hundreds. `args` is what Generate would write, which is what decides
  *  whether the button has anything to do; `force` keeps it on regardless. */
 export function OpFormFooter({ notices = [], errorMsg, list, disabled, generating, onGenerate, editing, updating, args, reason, force = false, title }: {
   notices?: (string | null)[]
@@ -170,10 +174,9 @@ export function OpFormFooter({ notices = [], errorMsg, list, disabled, generatin
     <>
       {notices.map((msg, i) => <FormNotice key={i} msg={msg} />)}
       <FormError msg={errorMsg} />
-      <OpSummary />
-      {list}
       <GenerateBtn disabled={disabled || generating} generating={generating} onClick={onGenerate} title={title}
         label={generateLabel(editing, updating)} reason={force ? undefined : args ? generateReason(args()) : reason} />
+      {list}
     </>
   )
 }

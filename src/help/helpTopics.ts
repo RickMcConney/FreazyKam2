@@ -76,6 +76,7 @@ export const HELP_TOPICS = {
   'tiling': 'help/how-to/cut-a-long-board-in-tiles.md',
 
   // ── Modify (same) ────────────────────────────────────────────────────────
+  'align': 'help/how-to/align-parts.md',
   'boolean': 'help/how-to/combine-shapes.md',
   'weld': 'help/how-to/weld-paths.md',
   'revolve': 'help/how-to/revolve-a-line.md',

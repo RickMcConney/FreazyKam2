@@ -25,7 +25,7 @@ The toolpath appears on the canvas and a row for it appears on the **Program** t
 Click that row later and the form opens on the right, with the rest of the program as a strip
 of icons beside it. The foot of each tool's box says what feed and speed it runs at. Click it to unfold
 the feeds and speeds under it, with the chip load, and run this one toolpath slower or faster than its tool
-normally would. Click **Done** to fold them away. The **▷** beside the button simulates the job.
+normally would. Click **Done** to fold them away. Its estimated cut time is at the top right.
 
 Nothing is
 committed until you press the button: changing a field doesn't alter an existing

@@ -3,6 +3,7 @@
 These are under **Modify** in the tool list's **Draw** half. They change shapes; they don't cut.
 Each has its own page:
 
+- [Line parts up and space them evenly (Align)](align-parts.md)
 - [Combine shapes (Boolean)](combine-shapes.md): union, intersect or subtract.
 - [Join open paths into closed shapes (Weld)](weld-paths.md)
 - [Revolve a line into a 3D model (Revolve)](revolve-a-line.md): on rotary stock.

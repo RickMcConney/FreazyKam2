@@ -11,12 +11,17 @@ import type { ImportedPath } from '../store/pathsStore'
 // and reading that as "delete every operation in this batch" would turn the commonest
 // misclick in the app into lost work. So an empty selection leaves the batch exactly as it
 // stands — which also means none of this is live until the user selects something.
+//
+// EXCEPT WHEN EVERY PATH WAS CLICKED OUT IN THE FORM'S OWN LIST (`emptied`): that is said, not a
+// stray click. Then nothing is kept, so the list shows each path once, struck out — left as it stood,
+// it drew them all as cut as well. The forms cut nothing, and delete nothing, while none is left.
 export function reviseBatch<T>(
   members: T[],
   pathOf: (m: T) => ImportedPath | undefined,
   selection: ImportedPath[],
+  emptied = false,
 ): { keep: T[]; drop: T[]; add: ImportedPath[]; revising: boolean } {
-  if (selection.length === 0) return { keep: members, drop: [], add: [], revising: false }
+  if (selection.length === 0 && !emptied) return { keep: members, drop: [], add: [], revising: false }
   const sel = new Set(selection.map((p) => p.id))
   const covered = new Set(members.flatMap((m) => { const p = pathOf(m); return p ? [p.id] : [] }))
   return {
@@ -49,7 +54,7 @@ export function reviseGroupBatch<M extends PathGroup>(
   members: M[],
   selection: ImportedPath[],
   regroup: (paths: ImportedPath[]) => PathGroup[],
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; emptied?: boolean } = {},
 ): {
   revising: boolean
   keep: { member: M; group: PathGroup }[]
@@ -70,7 +75,7 @@ export function reviseGroupBatch<M extends PathGroup>(
     removed: [] as ImportedPath[],
   })
   // An empty selection is not an empty batch — see reviseBatch.
-  if (selection.length === 0) return asIs()
+  if (selection.length === 0 && !opts.emptied) return asIs()
   const covered = new Set(members.flatMap((m) => [m.boundary.id, ...m.islands.map((p) => p.id)]))
   const sel = new Set(selection.map((p) => p.id))
   if (!opts.force && sel.size === covered.size && [...sel].every((id) => covered.has(id))) return asIs()
