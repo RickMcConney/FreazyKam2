@@ -30,12 +30,13 @@ export function forSpindle<D extends PassDirection | undefined>(dir: D, reversed
 }
 
 /** The operations whose toolpath turns the other way when the spindle does: every profile,
- *  pocket and trochoidal, and a 3D Profile or a Surface with a one-hand pass. A mixed one
+ *  pocket and trochoidal, a Rotary Carve round the bar, and a 3D Profile or a Surface with a one-hand pass. A mixed one
  *  zigzags whichever way the spindle turns. */
 export function opsWithSpindleHand(ops: AnyOperation[]): AnyOperation[] {
   const oneHand = (d: string | undefined) => d === 'climb' || d === 'conventional'
   return ops.filter((op) => {
     if (op.type === 'profile' || op.type === 'pocket' || op.type === 'trochoidal') return true
+    if (op.type === 'rotary3d') return op.direction === 'around'
     if (op.type === 'surface') return oneHand(op.direction)
     if (op.type === 'profile3d') {
       return oneHand(op.finishDirection) || (!!op.roughingToolId && oneHand(op.roughingDirection))

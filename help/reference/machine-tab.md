@@ -68,8 +68,10 @@ Z in the jog pad. They work once the machine is connected and has an A axis in i
 |---|---|
 | A+ · A− | Turn the bar by one step |
 | − · + between them | The step: 0.1°, 1°, 10° or 90° |
+| CCW · CW, under the bar's picture | Keep turning the bar that way, seen from the tail end, until you click **Stop**. **unwinds** marks the way that takes A back towards machine zero |
+| rpm between them | How fast it turns. You can change it while the bar turns. **now** under it is the real speed, orange when the controller won't go as fast as you asked |
 | Zero A | Make the angle it stands at A0 |
-| Drop *n* turns | On the card after a job stopped part way: forget the turns A has wound up, without moving. The angle and its zero stay |
+| Drop *n* turns | On the card after spinning the bar, or a job stopped part way: forget the turns A has wound up, without moving. The angle and its zero stay |
 
 | Stock | Zero A |
 |---|---|
@@ -77,8 +79,12 @@ Z in the jog pad. They work once the machine is connected and has an A axis in i
 | Square bar | With a flat face level on top. **Start job** waits for it |
 | A bar already part cut | Don't. It must keep the zero it was cut from |
 
+While the bar keeps turning, the other axes can't be jogged. Jog the tool where you want it first. **STOP** and **Esc** stop the bar
+too. Keep the app open and connected: if it is closed, or loses the controller, the bar stops by itself within 15 minutes, not at once.
+
 A rotary program adds a turn to A for every pass and puts it right at the end. If it was stopped before that, the next
-job would first unwind them all, so click **Drop** on the A card.
+job would first unwind them all, so click **Drop** on the A card. The same goes for turns made by **CCW** and **CW**.
+[Why turns add up](../explanation/rotary-turns.md).
 
 **Probe Z** takes the plate on top of the bar, a flat face up on a square one. If Z0 is the rotary's centreline, it sets Z0 half the
 bar's size below the top, so give the bar's measured size in the project settings first.

@@ -69,6 +69,41 @@ describe('a model carved on the bar', () => {
     })
   }
 
+  for (const shape of ['round', 'square'] as const) it(`comes out the same climbing as conventional, ${shape} bar`, () => {
+    const p = params({ climb: true }, { shape, sizeMM: shape === 'round' ? 18 : 16 })
+    p.roughing!.climb = true
+    const { field, rapidTook, plungeTook } = carve(generateRotaryCarve([block('b', 30, 20)], BALL, true, p), p)
+    let deepest = 0, proud = 0
+    for (let u = 24; u <= 36; u += 1) row(field, u).forEach((r, k) => {
+      const want = blockRadius(k * field.dth - 20 * Math.PI / 180), other = blockRadius(k * field.dth + 20 * Math.PI / 180)
+      deepest = Math.max(deepest, Math.min(want, other) - r); proud = Math.max(proud, r - Math.max(want, other))
+    })
+    const same = carve(generateRotaryCarve([block('b', 30, 20)], BALL, true, { ...p, climb: false }), p).field
+    for (let u = 24; u <= 36; u += 1) row(field, u).forEach((r, k) => expect(Math.abs(r - row(same, u)[k])).toBeLessThan(0.2))
+    expect(deepest).toBeLessThan(0.08); expect(proud).toBeLessThan(0.2)
+    expect(rapidTook).toBeLessThan(0.05); expect(plungeTook).toBeLessThan(2.5)
+  })
+
+  it('cuts with the wood left standing on the left of the tool, and on its right when it climbs, as for any M3 spindle', () => {
+    // Over the top of the bar, seen from above: A up brings the -Y side to the top (the frame in
+    // rotaryModel: theta turns from W towards -V), so it carries the wood towards +Y, so the tool goes
+    // over it towards -Y. The side it has yet to cut is the way it creeps, +X.
+    const hand = (climb: boolean) => {
+      const cuts = generateRotaryCarve([block('b', 30)], BALL, true, params({ climb, roughing: undefined })).filter((s) => !s.rapid)
+      const a = cuts[cuts.length - 1].a! - cuts[0].a!, creep = cuts[cuts.length - 1].x - cuts[0].x
+      const fy = -Math.sign(a)
+      return Math.sign(fy * Math.sign(creep)) > 0 ? 'right' : 'left'
+    }
+    expect(hand(false)).toBe('left'); expect(hand(true)).toBe('right')
+  })
+
+  it('winds A back again when it is roughed one way and finished the other', () => {
+    const end = (climb: boolean) => { const s = generateRotaryCarve([block('b', 30)], BALL, true, params({ climb })); return Math.abs(s[s.length - 1].a! - s[0].a!) }
+    const at = (() => { const s = generateRotaryCarve([block('b', 30)], BALL, true, params()); return s[s.findIndex((q) => q.toolChange)].a! })()
+    expect(at).toBeGreaterThan(3600)
+    expect(end(true)).toBeLessThan(end(false) - 1.9 * at + 720)
+  })
+
   it('hangs on its stems, and what is held by the chuck and the tailstock is not touched', () => {
     const p = params()
     const { field } = carve(generateRotaryCarve([block('b', 30)], BALL, true, p), p)

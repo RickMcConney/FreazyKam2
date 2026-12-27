@@ -37,6 +37,7 @@ export const HELP_TOPICS = {
   'post-processor': 'help/reference/post-processor.md',
   'machine-tab': 'help/reference/machine-tab.md',
   'rotary-axis': 'help/reference/machine-tab.md#rotary-axis',
+  'rotary-turns': 'help/explanation/rotary-turns.md#what-drop-turns-does',
 
   // ── Panels ─────────────────────────────────────────────────────────────────
   'paths-list': 'docs/02-canvas.md#the-objects-tab',

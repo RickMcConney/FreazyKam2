@@ -936,6 +936,75 @@ describe("a rotary's A axis", () => {
     store().jog({ a: -90 }); await flush()
     expect(sent()).toEqual(['$J=G91 G21 A-90 F1800'])
   })
+  describe('spinning', () => {
+    const at = (state: string, a: number) => report(`<${state}|MPos:0,0,0,${a}|FS:0,0>`)
+    const CANCEL = '\x85'
+    beforeEach(async () => {
+      workpiece.setState({ maxRateADegMin: 3600 })
+      await connect('0,0,0,0', '0,0,0,0')
+      store().setSpinRpm(5)
+    })
+    const spinning = async (dir: 1 | -1 = 1) => { store().startSpin(dir); await flush(); at('Jog', 1); sent() }
+
+    it('is a long jog at the speed asked for, even over the profile\'s max rate: the controller has its own', async () => {
+      store().startSpin(-1); await flush()
+      expect(sent()).toEqual(['$J=G91 G21 A-18000 F1800'])
+      at('Jog', -1); store().stopMotion(); at('Idle', -2)
+      store().setSpinRpm(50); store().startSpin(1); await flush()
+      expect(sent()).toEqual(['!', '$J=G91 G21 A36000 F18000'])
+    })
+    it('goes on past one jog: the next is queued once half of it is left, and only one', async () => {
+      await spinning()
+      at('Jog', 8000); await vi.advanceTimersByTimeAsync(10000)
+      expect(sent()).toEqual([])
+      at('Jog', 9100); await vi.advanceTimersByTimeAsync(30000)
+      expect(sent()).toEqual(['$J=G91 G21 A18000 F1800'])
+    })
+    it('queues ten minutes at the speed the controller really turns, not the one asked for', async () => {
+      store().setSpinRpm(60); store().startSpin(1); await flush(); sent()
+      report('<Jog|MPos:0,0,0,20000|FS:7200,0>'); await vi.advanceTimersByTimeAsync(10000)
+      expect(sent()).toEqual(['$J=G91 G21 A72000 F21600'])
+    })
+    it('changes speed or direction by stopping first, and starts again only once stopped', async () => {
+      await spinning()
+      store().setSpinRpm(8); store().startSpin(-1); await flush()
+      expect(sent()).toEqual([CANCEL])
+      at('Jog', 5); await flush()
+      expect(sent()).toEqual([])
+      at('Idle', 6); await flush()
+      expect(sent()).toEqual(['$J=G91 G21 A-28800 F2880'])
+    })
+    it('stays stopped when STOP is pressed in the middle of a change of speed', async () => {
+      await spinning()
+      store().setSpinRpm(8); store().stopMotion(); at('Idle', 6); await vi.advanceTimersByTimeAsync(60000)
+      expect(sent().filter((c) => c.startsWith('$J'))).toEqual([])
+      expect(store().spin).toBeNull()
+    })
+    it('holds back every other jog, which would only queue behind it', async () => {
+      await spinning()
+      store().jog({ x: 10 }); await flush()
+      expect(sent()).toEqual([])
+      store().jogCancel(); at('Idle', 6); store().jog({ x: 10 }); await flush()
+      expect(sent()).toEqual([CANCEL, '$J=G91 G21 X10 F1000'])
+    })
+    it('is over when the machine stops for any reason, or never started', async () => {
+      await spinning(); at('Alarm', 5)
+      expect(store().spin).toBeNull()
+      at('Idle', 5); store().startSpin(1); await vi.advanceTimersByTimeAsync(4000)
+      expect(store().spin).toBeNull()
+    })
+    it('is stopped before a Disconnect closes the link', async () => {
+      await spinning()
+      const l = link()
+      store().disconnect(); await flush()
+      expect(sent()).toEqual([CANCEL])
+      expect(l.closed).toBe(true); expect(store().link).toBe('disconnected')
+    })
+    it('needs an A axis and an idle machine', async () => {
+      at('Run', 0); store().startSpin(1); await flush()
+      expect(sent()).toEqual([]); expect(store().spin).toBeNull()
+    })
+  })
   it('drops the whole turns a stopped job left, keeping the angle, and sends nothing when there are none', async () => {
     await connect('0,0,0,5072.250', '0,0,0,0')
     store().dropTurns(); await flush()

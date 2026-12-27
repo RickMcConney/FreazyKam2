@@ -7,7 +7,7 @@ import type { SingleGenerate } from '../../ops/batchGenerate'
 import { FormShell, StepDownField, useSessionOps, useFeedOp, toolsOfType, pickToolId, LengthInput, useSingleGenerate, ToggleRow, ToolSection, inSteps, defaultsFor, stepDownValue, noteCls, StepoverField } from './shared'
 import { ToolPicker } from './ToolPicker'
 import { ICON } from '../../theme'
-import { useToolStore } from '../../store/toolStore'
+import { useToolStore, type CuttingDirection } from '../../store/toolStore'
 import type { Rotary3dOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore } from '../../store/formDefaultsStore'
 import { usePathsStore } from '../../store/pathsStore'
@@ -22,6 +22,12 @@ const DIRECTION_NOTE = {
   around: 'The stock turns steadily while the bit creeps along: a spiral, like a lathe. Best for round pieces.',
   along: 'The bit runs the length of the piece, and the stock turns a step between passes: with the grain.',
 }
+const HANDS: readonly CuttingDirection[] = ['conventional', 'climb']
+const HAND_NOTE = {
+  conventional: 'The cut pushes against the way the bar turns, which holds any play in the rotary to one side.',
+  climb: 'The bar turns the other way. Often leaves less fuzz, but the cut pulls the bar along: best kept to light cuts.',
+}
+const HAND_LABEL = { conventional: 'Conventional', climb: 'Climb' }
 const TOOL_BOXES = ['rotary-finishing', 'rotary-roughing'] as const
 
 export function RotaryCarveForm({ onClose, editOp }: { onClose: () => void; editOp?: Rotary3dOperation }) {
@@ -66,6 +72,16 @@ export function RotaryCarveForm({ onClose, editOp }: { onClose: () => void; edit
   const deepestMM = rotary ? rotarySweptRadiusMM(rotary) - form.stemMM / 2 : 0
   const short = [tool, roughing].filter((t, i, l) => t && t.maxDepthMM < deepestMM && l.indexOf(t) === i)
 
+  // Passes along the bar go both ways, so they have no hand to choose.
+  const around = form.direction === 'around'
+  const handValue = (k: 'finishDirection' | 'roughingDirection') => (!around ? [] : [{ label: 'Direction', value: HAND_LABEL[form[k]], changed: toDefault(k, (v) => HAND_LABEL[v]) }])
+  const handField = (k: 'finishDirection' | 'roughingDirection') => around && (
+    <>
+      <ToggleRow label="Direction" options={HANDS} value={form[k]} onChange={(v) => up(k, v)} />
+      <p className={`${noteCls} -mt-1`}>{HAND_NOTE[form[k]]}</p>
+    </>
+  )
+
   return (
     <FormShell title={editOp ? 'Edit Rotary Carve' : 'New Rotary Carve'} onClose={onClose}>
       <div>
@@ -107,8 +123,9 @@ export function RotaryCarveForm({ onClose, editOp }: { onClose: () => void; edit
       <ToolSection id="rotary-finishing" oneOf={TOOL_BOXES} title="Finishing" pickerId="rotary-tool"
         feedsOf={feedOp && tool && { op: feedOp, tool }}
         picker={<ToolPicker id="rotary-tool" tools={finishTools} value={form.toolId} onChange={(id) => up('toolId', id)} />}
-        values={[{ label: 'Stepover', value: `${form.stepoverPercent}%`, short: `${form.stepoverPercent}% stepover`, changed: toDefault('stepoverPercent', (v) => `${v}%`) }]}>
+        values={[{ label: 'Stepover', value: `${form.stepoverPercent}%`, short: `${form.stepoverPercent}% stepover`, changed: toDefault('stepoverPercent', (v) => `${v}%`) }, ...handValue('finishDirection')]}>
         <StepoverField id="rotary-stepover" percent={form.stepoverPercent} onPercent={(v) => up('stepoverPercent', v)} minPct={1} maxPct={100} toolDiaMM={tool?.diameterMM} />
+        {handField('finishDirection')}
       </ToolSection>
 
       <ToolSection id="rotary-roughing" oneOf={TOOL_BOXES} title={roughing ? 'Roughing — cuts first' : 'Roughing'} pickerId="rotary-rough-tool"
@@ -119,6 +136,7 @@ export function RotaryCarveForm({ onClose, editOp }: { onClose: () => void; edit
           { label: 'Stepover', value: `${form.roughingStepoverPercent}%`, short: `${form.roughingStepoverPercent}% stepover`, changed: toDefault('roughingStepoverPercent', (v) => `${v}%`) },
           inSteps(stepDownValue({ valueMM: form.roughingStepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: fresh.roughingStepDownMM, units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('roughingStepDownMM', v) })),
           { label: 'Allowance', value: fmtLen(form.roughingStockAllowanceMM, units, 2), short: `Allowance ${fmtLen(form.roughingStockAllowanceMM, units, 2)}`, changed: toDefault('roughingStockAllowanceMM', (v) => fmtLen(v, units, 2)) },
+          ...handValue('roughingDirection'),
         ]}>
         <p className={noteCls}>Takes the bar down in layers, leaving the allowance for the finish.</p>
         <StepoverField id="rotary-rough-stepover" percent={form.roughingStepoverPercent} onPercent={(v) => up('roughingStepoverPercent', v)} minPct={5} maxPct={90} toolDiaMM={roughing?.diameterMM} />
@@ -128,6 +146,7 @@ export function RotaryCarveForm({ onClose, editOp }: { onClose: () => void; edit
           <label htmlFor="rotary-allowance" className="block text-section uppercase text-tertiary mb-1">Stock Allowance</label>
           <LengthInput id="rotary-allowance" valueMM={form.roughingStockAllowanceMM} minMM={0} maxMM={2} stepMM={0.1} onChangeMM={(v) => up('roughingStockAllowanceMM', v)} />
         </div>
+        {handField('roughingDirection')}
       </ToolSection>
 
       {short.map((t) => (

@@ -36,9 +36,11 @@ export interface RotaryCarveParams {
     freeEnd?: boolean }
   /** 'around': a spiral, the stock turning steadily. 'along': passes the length of the bar. */
   direction: 'around' | 'along'
+  /** The finish climbs. Round the bar only: passes along it go both ways. */
+  climb?: boolean
   stepoverPercent: number
   /** Unset: the finish only, over stock already roughed. */
-  roughing?: { tool: Tool; stepoverPercent: number; stepDownMM: number; allowanceMM: number }
+  roughing?: { tool: Tool; stepoverPercent: number; stepDownMM: number; allowanceMM: number; climb?: boolean }
   /** The stem left at each end of every piece, to hold it: its diameter. */
   stemMM: number
   safeHeightMM: number
@@ -230,8 +232,13 @@ interface Lattice { n: number; u: Float32Array; turn: Float64Array; pass: Int32A
 type Zone = [number, number]
 
 /** A spiral over each zone, a plain turn at each end so the ends are cut square. `pitch` gives the
- *  advance per turn at u. */
-function spiral(zone: Zone, pitch: (u: number) => number, perTurn: number): Lattice {
+ *  advance per turn at u.
+ *
+ *  WHICH HAND IT CUTS is which way the bar turns, as the tool always works from the chuck to the tail.
+ *  With A counting up, the top of the bar goes away from someone with the chuck on their left, so the
+ *  tool comes towards them over the wood with what is uncut on its left: conventional, for a clockwise
+ *  spindle. `climb` counts A down. An M4 spindle is allowed for by the caller (cam/spindleHand). */
+function spiral(zone: Zone, pitch: (u: number) => number, perTurn: number, climb = false): Lattice {
   const st = [zone[0]]
   while (st[st.length - 1] < zone[1] - 1e-6) st.push(Math.min(zone[1], st[st.length - 1] + pitch(st[st.length - 1])))
   // A sliver of a last step is shared with the one before it.
@@ -244,7 +251,7 @@ function spiral(zone: Zone, pitch: (u: number) => number, perTurn: number): Latt
     const t = Math.min(turns - 1, Math.floor(i / perTurn)), k = (i - t * perTurn) / perTurn
     const a = st[Math.max(0, t - 1)], b = st[Math.min(st.length - 1, t)]
     u[i] = a + (b - a) * k
-    turn[i] = (i / perTurn) * TAU
+    turn[i] = (climb ? -1 : 1) * (i / perTurn) * TAU
     pass[i] = t
   }
   return { n, u, turn, pass, joined: true }
@@ -492,7 +499,7 @@ export function generateRotaryCarve(models: CarveModel[], tool: Tool, across: bo
       // Clear of the stock past the zone by the tool AND its allowance, so the first turn is a whole
       // one: any closer it rode up onto that wall for part of every turn and left a ragged lip.
       const c = inside(z, env.R + 0.05)
-      return p.direction === 'around' ? spiral(c, () => step, perTurnOf(0.6)) : lines(c, Math.max(4, Math.ceil((TAU * swept) / step)), 0.5)
+      return p.direction === 'around' ? spiral(c, () => step, perTurnOf(0.6), rough.climb) : lines(c, Math.max(4, Math.ceil((TAU * swept) / step)), 0.5)
     })
     const env_ = lat.map((l) => { const e = new Float32Array(l.n); for (let i = 0; i < l.n; i++) e[i] = env.at(l.u[i], l.turn[i] % TAU); return e })
     let prev = lat.map((l) => { const e = new Float32Array(l.n); for (let i = 0; i < l.n; i++) e[i] = stock(l.turn[i]); return e })
@@ -535,7 +542,7 @@ export function generateRotaryCarve(models: CarveModel[], tool: Tool, across: bo
         let s = 0
         for (let q = j; q <= Math.min(m - 1, j + Math.ceil(step / 0.1)); q++) s = Math.max(s, steep[q])
         return step / Math.min(4, Math.hypot(1, s))
-      }, perTurnOf(0.15))
+      }, perTurnOf(0.15), p.climb)
     })
     const cur = lat.map((l) => { const e = new Float32Array(l.n); for (let i = 0; i < l.n; i++) e[i] = env.at(l.u[i], l.turn[i] % TAU); return e })
     const bare = lat.map((l) => { const e = new Float32Array(l.n); for (let i = 0; i < l.n; i++) e[i] = stock(l.turn[i]); return e })

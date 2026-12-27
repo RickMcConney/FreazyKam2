@@ -47,7 +47,7 @@ controller's config. Then run the program in the air and check that the bar turn
 way carves a mirror image.
 
 **Stopped part way?** A rotary program can't be resumed. Don't zero A again. If the A card says **Drop**, click it before
-the next run.
+the next run. [Why?](../explanation/rotary-turns.md)
 
 **Related:** [Revolve a line](revolve-a-line.md) · [Carve a 3D model (STL)](carve-a-3d-model.md) ·
 [Turning a bar, in the user guide](../../docs/15-rotary.md)

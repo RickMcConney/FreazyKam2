@@ -28,7 +28,8 @@ Thickness is the one that does real work: a profile cut to 12 mm through 12 mm s
 what separates the part, and the simulation carves a block of exactly this depth.
 
 **Fit to parts** makes the board just big enough for what is on the canvas, with the **Margin** you set all
-round, and moves everything onto it.
+round, and moves everything to the middle of it. The size is rounded up to the next 10 mm, or the next half
+inch when the app is set to inches, so the margin can come out a little wider than you asked for.
 
 **Rotary** swaps the board for a round or square bar turned by an A axis. See
 [chapter 15](15-rotary.md).

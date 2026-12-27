@@ -3,20 +3,28 @@
 // chuck, which is the side one stands to see the work: the simulator's A+ is clockwise from there, so
 // a real rotary that turns the other way from this picture is wired or configured backwards.
 import { useLayoutEffect, useRef, useState } from 'react'
+import { RotateCcw, RotateCw, Square } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
+import { NumericInput } from '../components/NumericInput'
+import { helpAttr } from '../help/helpTopics'
 import { rotaryFrame, rotarySurfaceZMM, rotarySweptRadiusMM, type RotaryStock } from '../cam/rotary'
 import { AXIS_A_COLOR } from '../colors'
-import { useMachineStore, safeWorkZ } from '../machine/machineStore'
+import { hasRotaryAxis, useMachineStore, safeWorkZ } from '../machine/machineStore'
+import { unwindDir } from '../machine/fluidnc/jog'
 import { probeToolZ } from '../machine/probeTool'
 import { useMaterialColors } from '../store/materialStore'
 import { useUIStore } from '../store/uiStore'
 import { lenValue, useWorkpieceStore } from '../store/workpieceStore'
+import { cx as cls } from '../ui'
 import type { StockBox } from './GoToMap'
 
 /** The chuck's body and its jaws' outer end, as multiples of the radius the bar sweeps. */
 const CHUCK = 1.45, JAW = 1.36
 const TOOL_PX = 14, TIP_PX = 8, SHANK_PX = 96
 const MARGIN_PX = 18
+/** The spin buttons, between the chuck and its caption. */
+const SPIN_PX = 66, SPIN_GAP_PX = 8
+const MAX_RPM = 300
 
 export default function RotaryEndView({ r, stockBox }: { r: RotaryStock; stockBox: StockBox | null }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -53,14 +61,15 @@ export default function RotaryEndView({ r, stockBox }: { r: RotaryStock; stockBo
   const toolZ = probe ? probe.toolZ : connected && zeroed.z ? p.wpos[2] : null
   const touching = !!probe && toolZ !== null && toolZ <= plateTop + 0.01
 
-  // The chuck fills the width, or the whole height from under it to over the safe height is in view.
+  // The chuck and the spin buttons under it fill the width, or the whole height from under it to over the safe height is in view.
   const zTop = Math.max(safe, view ? plateTop : -Infinity, centre + swept) + swept * 0.7
   const zLow = centre - swept * CHUCK
-  const scale = Math.max(0, Math.min((size.w - 8) / (2 * CHUCK * swept), (size.h - 2 * MARGIN_PX) / (zTop - zLow)))
+  const roomH = size.h - SPIN_PX
+  const scale = Math.max(0, Math.min((size.w - 8) / (2 * CHUCK * swept), (roomH - 2 * MARGIN_PX) / (zTop - zLow)))
   // Its centre level with the bar's on the map, as far as there is room above and below.
   const level = stockBox ? (stockBox.top + stockBox.bottom) / 2 - size.top : size.h / 2
   const cx = size.w / 2
-  const over = Math.max(MARGIN_PX, Math.min(size.h - MARGIN_PX - (zTop - zLow) * scale, level - (zTop - centre) * scale))
+  const over = Math.max(MARGIN_PX, Math.min(roomH - MARGIN_PX - (zTop - zLow) * scale, level - (zTop - centre) * scale))
   const y = (z: number) => over + (zTop - z) * scale
   const cy = y(centre), R = swept * scale, H = half * scale
   const tip = toolZ === null ? null : Math.max(TIP_PX + 6, Math.min(size.h - 2, y(toolZ)))
@@ -105,7 +114,7 @@ export default function RotaryEndView({ r, stockBox }: { r: RotaryStock; stockBo
                 </circle>
               )}
             </g>
-            <text x={cx} y={Math.min(size.h - 3, cy + CHUCK * R + 15)} textAnchor="middle" className={view ? 'text-[10px] font-semibold uppercase fill-warn' : 'text-[10px] fill-tertiary'}>
+            <text x={cx} y={cy + CHUCK * R + SPIN_PX + 11} textAnchor="middle" className={view ? 'text-[10px] font-semibold uppercase fill-warn' : 'text-[10px] fill-tertiary'}>
               {view ? 'Probing' : 'From the tail end'}
             </text>
             <line x1={4} x2={size.w - 4} y1={y(safe)} y2={y(safe)} strokeDasharray="4 3" className="stroke-ok" />
@@ -127,7 +136,55 @@ export default function RotaryEndView({ r, stockBox }: { r: RotaryStock; stockBo
             )}
           </svg>
         )}
+        {scale > 0 && (
+          <div className="absolute inset-x-0 flex justify-center" style={{ top: cy + CHUCK * R + SPIN_GAP_PX }}>
+            <SpinControl aSign={rotaryFrame(r, machineXDir).aSign} cuts={connected && zeroed.z && p.wpos[2] < surface - 1e-3} />
+          </div>
+        )}
       </div>
+    </div>
+  )
+}
+
+/** Turning the bar on and on, either way as the picture above shows it, at the speed between the two. */
+function SpinControl({ aSign, cuts }: { aSign: number; cuts: boolean }) {
+  const { spin, rpm, now, ready, unwind, startSpin, setSpinRpm, jogCancel } = useMachineStore(useShallow((s) => ({
+    spin: s.spin, rpm: s.spinRpm, now: s.spin ? s.position.feed / 360 : 0, startSpin: s.startSpin, setSpinRpm: s.setSpinRpm, jogCancel: s.jogCancel,
+    unwind: s.link === 'connected' && hasRotaryAxis(s.position) ? unwindDir(s.position.mpos[3]) : 0,
+    ready: s.link === 'connected' && hasRotaryAxis(s.position) && !s.position.sd && !s.probing && s.macroRunning === null
+      && (s.position.state === 'Idle' || s.spin !== null),
+  })))
+  const slow = now > 0 && now < rpm * 0.95
+  const button = (clockwise: boolean) => {
+    const dir = (clockwise ? aSign : -aSign) > 0 ? 1 : -1
+    const on = spin === dir, Icon = on ? Square : clockwise ? RotateCw : RotateCcw
+    const way = clockwise ? 'clockwise' : 'anticlockwise', unwinds = unwind === dir
+    return (
+      <button type="button" disabled={!ready} aria-pressed={on} onClick={() => (on ? jogCancel() : startSpin(dir))}
+        title={on ? `Stop turning${unwinds ? '. This way unwinds the turns A has made' : ''}` : `Keep turning the bar ${way}, seen from the tail end (A${dir > 0 ? '+' : '−'}), until stopped${cuts ? '. The tool is below the top of the bar, so turning it will cut' : ''}${unwinds ? '. This way unwinds the turns A has made, which keeps the next carve accurate' : ''}`}
+        className={cls('w-11 h-14 flex-shrink-0 flex flex-col items-center justify-center gap-0.5 rounded-lg border disabled:opacity-40',
+          on ? 'bg-tint-select-bg text-tint-select-fg border-strong' : 'bg-app text-icon-strong border-subtle hover:bg-hover disabled:hover:bg-app',
+          cuts && !on && '!border-warn')}>
+        <Icon size={on ? 16 : 20} strokeWidth={1.7} className={on ? 'fill-current' : undefined} />
+        <span className="text-[10px] leading-none">{on ? 'Stop' : clockwise ? 'CW' : 'CCW'}</span>
+        {unwinds && <span className={cls('text-[9px] leading-none', !on && 'text-tertiary')}>unwinds</span>}
+      </button>
+    )
+  }
+  return (
+    <div className="w-[156px] flex items-start gap-1.5" role="group" aria-label="Spin the bar" {...helpAttr('rotary-axis')}>
+      {button(false)}
+      <div className="flex-1 min-w-0 flex flex-col items-center gap-0.5">
+        {/* Not live: each value sent stops the bar and starts it again. */}
+        <NumericInput value={rpm} min={0.1} max={MAX_RPM} step={5} live={false} onChange={setSpinRpm}
+          title="Turns a minute. The controller goes no faster than the max rate set for A in its config file"
+          className="w-full h-8 px-1.5 rounded-md border border-default bg-app text-primary font-mono text-[12px] focus:border-strong" />
+        <span className={cls('text-[10px] leading-none tabular-nums whitespace-nowrap', slow ? 'text-warn' : 'text-tertiary')}
+          title={slow ? 'Slower than asked: this is as fast as the controller lets A turn. Its config file sets it, as max_rate_mm_per_min under a: (degrees a minute, 360 for each rpm)' : undefined}>
+          {now > 0 ? `now ${+now.toFixed(1)} rpm` : 'rpm'}
+        </span>
+      </div>
+      {button(true)}
     </div>
   )
 }

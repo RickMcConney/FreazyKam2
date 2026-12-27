@@ -543,9 +543,11 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
     const { shape, lengthMM, sizeMM, chuckMM, tailstock } = rotary
     const result = await runInWorkerFor(opId, 'generateRotaryCarve', models, tool, rotaryRunsAcross(rotary.axis, machineXDir), {
       bar: { shape, lengthMM, sizeMM, chuckMM, tailMM: heldTailMM(rotary), freeEnd: !tailstock },
-      direction: op.direction, stepoverPercent: op.stepoverPercent, stemMM: op.stemMM, safeHeightMM,
+      direction: op.direction, climb: forSpindle(op.finishDirection ?? 'conventional', spindleReversed) === 'climb',
+      stepoverPercent: op.stepoverPercent, stemMM: op.stemMM, safeHeightMM,
       roughing: roughingTool ? {
         tool: roughingTool, stepoverPercent: op.roughingStepoverPercent ?? 40, allowanceMM: op.roughingStockAllowanceMM ?? 0.4,
+        climb: forSpindle(op.roughingDirection ?? 'conventional', spindleReversed) === 'climb',
         stepDownMM: stepDown(roughingTool, op.roughingStepDownMM ?? 2, sizeMM / 2, undefined, op.stepDownManual),
       } : undefined,
     })

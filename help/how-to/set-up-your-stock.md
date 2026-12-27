@@ -23,7 +23,7 @@ and motion are in the [machine profile](set-up-your-machine.md).
 
 1. Draw or import your parts.
 2. In the project settings, under **Stock**, type a **Margin**: the room to leave on every side.
-3. Click **Fit to parts**.
+3. Click **Fit to parts**. The size is rounded up to the next 10 mm, or half inch if the app is set to inches.
 
 The stock becomes just big enough for everything you can see on the canvas, and it is all moved onto the
 stock together. One undo puts it back. An outside cut goes round the part, so make the margin wider than the cutter.

@@ -23,6 +23,9 @@ Use **conventional** if:
 - Your machine has backlash it can't take up (the bit gets pulled into the cut).
 - The material tears out where the cut starts.
 
+**On a rotary**, rough conventional: climb pulls the bar along, and any play in its belt or gears lets it jump. Climb is worth trying
+for the light finishing pass.
+
 ## You don't have to work out the direction
 
 Pick **climb** or **conventional** in the operation's **Direction** field. The app then

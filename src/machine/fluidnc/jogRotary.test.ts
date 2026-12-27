@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dropTurnsCommand, wholeTurns, zeroCommand } from './jog'
+import { dropTurnsCommand, unwindDir, wholeTurns, zeroCommand } from './jog'
 import { jobPreview } from '../jobPreview'
 import { workZeroText } from '../workZeroText'
 import { DEFAULT_ROTARY } from '../../cam/rotary'
@@ -14,6 +14,9 @@ describe('the turns A has wound up', () => {
     expect(dropTurnsCommand(-1000)).toBe('G10 L20 P0 A-280')
     expect(dropTurnsCommand(720)).toBe('G10 L20 P0 A0')
     expect(dropTurnsCommand(200)).toBeNull()
+  })
+  it('are unwound by turning back towards machine zero from either side, and there is nothing to unwind within a turn of it', () => {
+    expect([125000, 360, 359, 0, -359, -360].map(unwindDir)).toEqual([-1, -1, 0, 0, 0, 1])
   })
   it('A is zeroed as the others are', () => { expect(zeroCommand(['a'])).toBe('G10 L20 P0 A0') })
 })

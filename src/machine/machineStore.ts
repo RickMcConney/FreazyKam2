@@ -169,6 +169,11 @@ interface MachineState {
   // startWorkZ: where it started in work Z, if Z was ✓ zeroed then (else unknown).
   probeView: { startZ: number; startWorkZ: number | null; searchMM: number; contactZ: number | null } | null
 
+  // The rotary turning on and on: which way A runs, or null. While it does, no other jog can run
+  // (the controller would only queue it behind). Its speed is kept between sessions.
+  spin: 1 | -1 | null
+  spinRpm: number
+
   setAddress: (a: string) => void
   connect: () => Promise<void>
   disconnect: () => void
@@ -200,6 +205,10 @@ interface MachineState {
   /** Relative jog, mm. A move with Z in it runs at the Z feed. */
   jog: (move: JogMove) => void
   jogCancel: () => void
+  /** Turn A on and on at spinRpm until stopped; the other way while it turns reverses it. */
+  startSpin: (dir: 1 | -1) => void
+  /** The spin's speed; the controller goes no faster than A's max rate. A spin under way changes to it. */
+  setSpinRpm: (rpm: number) => void
   /** Make the current position the work zero on these axes (active coordinate system). */
   zero: (axes: ZeroAxis[]) => void
   /** Forget A's whole turns without moving it (see dropTurnsCommand). */
@@ -317,6 +326,15 @@ let droppedAt: { mpos: [number, number, number]; moving: boolean } | null = null
 let wifiTimer: ReturnType<typeof setInterval> | undefined
 // Set by anything that stops the machine, so a macro mid-way sends nothing more.
 let macroAbort = false
+// THE ROTARY SPINNING (see `spin`): one long jog, with the next queued behind it before it runs out,
+// which the controller joins without a pause. Ten minutes at a time and no more, so that a bar whose
+// browser has gone away stops by itself. `spinEnd`: machine A where the last jog sent will end.
+// `spinSeen`: the controller has reported it turning. `spinAgain`: stopping to start afresh, at
+// another speed or the other way.
+const SPIN_JOG_MIN = 10, SPIN_CHECK_MS = 10000, SPIN_START_MS = 3000
+let spinTimer: ReturnType<typeof setInterval> | undefined
+let spinStartTimer: ReturnType<typeof setTimeout> | undefined
+let spinEnd = 0, spinSeen = false, spinAgain = false
 // A probe cycle under way, and the step of it waiting on the controller: for the PRB line
 // a G38.2 ends with, or for the machine to come to rest where a back-off jog was sent.
 // Anything that stops the machine rejects it, which ends the cycle there.
@@ -333,7 +351,7 @@ const failProbeWait = (why: string) => {
  *  default thickness and set Z zero wrong by the difference. */
 export const PERSISTED_MACHINE_KEYS = [
   'address', 'jogStepIndex', 'jogStepIndexZ', 'jogFeedXY', 'jogFeedZ', 'hasHoming', 'cmdHistory', 'macros', 'mapRotation',
-  'probePlateMM', 'probeSearchMM', 'probeFeedMmMin', 'probeSlowMmMin',
+  'probePlateMM', 'probeSearchMM', 'probeFeedMmMin', 'probeSlowMmMin', 'spinRpm',
 ] as const satisfies readonly (keyof MachineState)[]
 
 export const useMachineStore = create<MachineState>()(
@@ -400,7 +418,58 @@ export const useMachineStore = create<MachineState>()(
       // changes, not on every report.
       const showStateInTitle = (p: Position) => link?.setTitle(p.subState ? `${p.state}:${p.subState}` : p.state)
 
+      const endSpin = () => {
+        clearInterval(spinTimer)
+        clearTimeout(spinStartTimer)
+        spinTimer = spinStartTimer = undefined
+        spinSeen = spinAgain = false
+        if (get().spin) set({ spin: null })
+      }
+      // As fast as asked: the controller holds A to its own max rate. So how long a jog lasts goes by
+      // the speed it reports, or one asked for at 60 rpm would run on for an hour at 10.
+      const sendSpinJog = (dir: 1 | -1, degMin: number) => {
+        const a = dir * degMin * SPIN_JOG_MIN
+        const cmd = jogCommand({ a }, get().spinRpm * 360)
+        spinEnd += a
+        if (cmd) void send(cmd, true)
+      }
+      const beginSpin = (dir: 1 | -1) => {
+        endSpin()
+        set({ spin: dir })
+        spinEnd = get().position.mpos[3]
+        sendSpinJog(dir, Math.min(get().spinRpm * 360, useWorkpieceStore.getState().maxRateADegMin))
+        // Refused (soft limits on A, say): the controller's answer is in the console.
+        spinStartTimer = setTimeout(() => {
+          if (spinSeen) return
+          log('The rotary did not start turning. If the controller answered error:15, turn off soft_limits for A in its config file')
+          endSpin()
+          void send(JOG_CANCEL, false)
+        }, SPIN_START_MS)
+        spinTimer = setInterval(() => {
+          if (get().link !== 'connected' || !spinSeen || spinAgain || get().position.state !== 'Jog') return
+          const degMin = get().position.feed || get().spinRpm * 360
+          if ((spinEnd - get().position.mpos[3]) * dir < degMin * SPIN_JOG_MIN / 2) sendSpinJog(dir, degMin)
+        }, SPIN_CHECK_MS)
+      }
+      // The new one starts when the machine reports the old one stopped (followSpin).
+      const restartSpin = (dir: 1 | -1) => {
+        set({ spin: dir })
+        if (spinAgain) return
+        spinAgain = true
+        if (spinSeen) void send(JOG_CANCEL, false)
+      }
+      const followSpin = (state: string) => {
+        const dir = get().spin
+        if (!dir) return
+        if (state === 'Jog') {
+          if (!spinSeen && spinAgain) void send(JOG_CANCEL, false)
+          spinSeen = true
+        } else if (state === 'Idle' && spinSeen && spinAgain) beginSpin(dir)
+        else if (state !== 'Idle' || spinSeen) endSpin()
+      }
+
       const teardown = (error: string | null) => {
+        endSpin()
         liftAfterCancel = false
         failProbeWait('Probing stopped — the connection was lost')
         if (keepAliveTimer) clearInterval(keepAliveTimer)
@@ -477,6 +546,7 @@ export const useMachineStore = create<MachineState>()(
           const prev = get().position
           const next = applyStatus(prev, r)
           set({ position: next })
+          followSpin(next.state)
           if (ovHeading.feed === next.ov.feed) ovHeading.feed = null
           if (ovHeading.spindle === next.ov.spindle) ovHeading.spindle = null
           if (restoreOnConnect && r.wco) {
@@ -592,6 +662,8 @@ export const useMachineStore = create<MachineState>()(
       // the controller is unreachable, and retrying would only delay saying so.
       const socketLost = (why: string) => {
         socketGen++
+        // A bar turning turns on, but nothing starts by itself on a link that comes back.
+        if (spinAgain) endSpin()
         const info = get().info
         const wasUp = get().link === 'connected' || reconnectTries > 0
         if (attemptTimer) clearTimeout(attemptTimer)
@@ -707,6 +779,8 @@ export const useMachineStore = create<MachineState>()(
         probing: false,
         probeError: null,
         probeView: null,
+        spin: null,
+        spinRpm: 5,
 
         setAddress: (address) => set({ address }),
         clearLog: () => set({ log: [] }),
@@ -897,8 +971,17 @@ export const useMachineStore = create<MachineState>()(
         disconnect: () => {
           macroAbort = true
           failProbeWait('Probing stopped — the connection was closed')
-          link?.close()
-          teardown(null)
+          const l = link
+          const close = () => {
+            if (link !== l) return
+            l?.close()
+            teardown(null)
+          }
+          // A spin has no end of its own to run to: stopped first, while there is a link to stop it by.
+          if (get().spin && get().link === 'connected') {
+            endSpin()
+            void send(JOG_CANCEL, false).finally(close)
+          } else close()
         },
 
         command: (cmd) => void send(cmd, true),
@@ -908,6 +991,7 @@ export const useMachineStore = create<MachineState>()(
         setJogFeedXY: (jogFeedXY) => set({ jogFeedXY }),
         setJogFeedZ: (jogFeedZ) => set({ jogFeedZ }),
         jog: (move) => {
+          if (get().spin) return
           const { jogFeedXY, jogFeedZ } = get()
           // A turns at its own rate, in degrees a minute.
           const cmd = jogCommand(move, move.a ? useWorkpieceStore.getState().maxRateADegMin : move.z ? jogFeedZ : jogFeedXY)
@@ -916,9 +1000,22 @@ export const useMachineStore = create<MachineState>()(
         // A realtime byte: acted on at once, not queued behind the jogs it stops.
         // Above 0x7F it travels in the URL as UTF-8, as WebUI 3 sends it.
         jogCancel: () => {
+          endSpin()
           if (!link?.isOpen) return
           logAction('Jog cancel', JOG_CANCEL)
           void send(JOG_CANCEL, false)
+        },
+        startSpin: (dir) => {
+          const { link: up, position: p, spin, probing, macroRunning } = get()
+          if (up !== 'connected' || !hasRotaryAxis(p) || p.sd || probing || macroRunning !== null) return
+          if (spin) { if (spin !== dir) restartSpin(dir) }
+          else if (p.state === 'Idle') beginSpin(dir)
+        },
+        setSpinRpm: (rpm) => {
+          if (!(rpm > 0) || rpm === get().spinRpm) return
+          set({ spinRpm: rpm })
+          const { spin } = get()
+          if (spin) restartSpin(spin)
         },
 
         zero: (axes) => {
@@ -1140,9 +1237,10 @@ export const useMachineStore = create<MachineState>()(
           if (job && get().position.state === 'Idle') void send(sdRunCommand(job.dir, job.name), true)
         },
         // Realtime bytes: acted on at once, not queued behind the program.
-        feedHold: () => { macroAbort = true; failProbeWait('Probing stopped by a feed hold'); void send('!', true) },
+        feedHold: () => { macroAbort = true; endSpin(); failProbeWait('Probing stopped by a feed hold'); void send('!', true) },
         stopMotion: () => {
           macroAbort = true
+          endSpin()
           failProbeWait('Probing stopped')
           if (get().link !== 'connected') return
           if (get().position.state === 'Home') {
@@ -1155,7 +1253,7 @@ export const useMachineStore = create<MachineState>()(
           void send('!', false)
         },
         resume: () => void send('~', true),
-        softReset: () => { macroAbort = true; failProbeWait('Probing stopped by a reset'); logAction('Soft reset', '\x18'); void send('\x18', false) },
+        softReset: () => { macroAbort = true; endSpin(); failProbeWait('Probing stopped by a reset'); logAction('Soft reset', '\x18'); void send('\x18', false) },
         cancelJob: () => {
           if (!holdComplete(get().position)) return
           logAction('Cancel job (reset at Hold:0 — no alarm, position kept)', '\x18')

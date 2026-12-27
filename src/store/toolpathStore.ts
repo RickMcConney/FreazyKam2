@@ -436,6 +436,9 @@ export interface Rotary3dOperation extends BaseOperation {
   pathId: string
   pathIds?: string[]
   direction: 'around' | 'along'
+  /** Which hand the passes round the bar cut on; unset, conventional. Passes along it go both ways. */
+  finishDirection?: CuttingDirection
+  roughingDirection?: CuttingDirection
   stepoverPercent: number
   /** The stem that holds each piece at both ends: its diameter. */
   stemMM: number

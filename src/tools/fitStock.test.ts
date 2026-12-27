@@ -23,7 +23,7 @@ describe('Fit to parts', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     usePathsStore.getState().replacePaths([]); useToolpathStore.getState().replaceOperations([])
-    useWorkpieceStore.setState({ widthMM: 300, heightMM: 200, bridges: null, rotary: null, doubleSided: null, tiling: null })
+    useWorkpieceStore.setState({ widthMM: 300, heightMM: 200, bridges: null, rotary: null, doubleSided: null, tiling: null, units: 'mm' })
     await settle()
   })
   afterEach(() => { vi.useRealTimers() })
@@ -50,9 +50,19 @@ describe('Fit to parts', () => {
   })
   it('does not count a hidden part, but moves it along', () => {
     const paths = [box('a', 20, 20, 10, 10), box('h', 500, 500, 10, 10, { visible: false })]
-    expect(stockFit(paths, 5)).toEqual({ widthMM: 20, heightMM: 20, dx: -15, dy: -15 })
+    expect(stockFit(paths, 5, 'mm')).toEqual({ widthMM: 20, heightMM: 20, dx: -15, dy: -15 })
     usePathsStore.getState().addPaths(paths); fitStockToParts(5)
     expect(getMultiBBox([usePathsStore.getState().paths[1].d])!.minX).toBe(485)
+  })
+  it('rounds the board up to the next 10 mm, or half inch in inches, with the parts in the middle', async () => {
+    const paths = [box('a', 0, 0, 53, 20)]
+    expect(stockFit(paths, 10, 'mm')).toEqual({ widthMM: 80, heightMM: 40, dx: 13.5, dy: 10 })
+    expect(stockFit(paths, 10, 'in')).toMatchObject({ widthMM: 76.2, heightMM: 50.8 })
+    expect(stockFit([box('i', 0, 0, 25.4, 12.7)], 12.7, 'in')).toMatchObject({ widthMM: 50.8, heightMM: 38.1 })
+    usePathsStore.getState().addPaths(paths); useWorkpieceStore.setState({ units: 'in' }); await settle()
+    fitStockToParts(10); await settle()
+    expect(size()).toEqual([76.2, 50.8])
+    expect(fitStockToParts(10)).toBe(false)
   })
   it('takes hand-placed holes and holding strips along', async () => {
     usePathsStore.getState().addPaths([box('a', 100, 100, 50, 50)])
@@ -72,7 +82,6 @@ describe('Fit to parts', () => {
 describe('Fit to parts on a rotary bar', () => {
   const FLAT = { widthMM: 300, heightMM: 200, thicknessMM: 18, origin: 'bottom-left', zOrigin: 'top' } as const
   const BAR: RotaryStock = { ...DEFAULT_ROTARY, lengthMM: 400, sizeMM: 80, flat: { ...FLAT } }
-  const REACH = Math.hypot(10, 6)
   const model = (id: string, atMM: number, over: Partial<ImportedPath> = {}): ImportedPath => ({ ...box(id, atMM - 30, 30, 60, 20),
     stlSrc: 'block', stlModelBounds: { minX: 0, minY: 0, minZ: 0, maxX: 20, maxY: 12, maxZ: 60 },
     rotaryPlace: { up: 'z+', turnDeg: 0, scale: 1, atMM, across: true }, ...over }) as ImportedPath
@@ -81,31 +90,31 @@ describe('Fit to parts on a rotary bar', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     usePathsStore.getState().replacePaths([]); useToolpathStore.getState().replaceOperations([])
-    useWorkpieceStore.setState({ rotary: null, doubleSided: null, tiling: null, bridges: null })
+    useWorkpieceStore.setState({ rotary: null, doubleSided: null, tiling: null, bridges: null, units: 'mm' })
     useWorkpieceStore.getState().setRotary(BAR); await settle()
     off = installRotarySeat()
     vi.mocked(regenerateMany).mockClear()
   })
   afterEach(() => { off(); vi.useRealTimers() })
 
-  it('is as thick as the farthest corner needs as it turns, and as long as the pieces, the held ends and the room at each', () => {
-    const f = barFit([model('a', 200), model('b', 280)], BAR, 2)!
-    expect(f.sizeMM).toBeCloseTo(2 * (REACH + 2), 1)
-    expect(f.sizeMM).toBeGreaterThanOrEqual(2 * (REACH + 2))
-    expect(f.lengthMM).toBeCloseTo(10 + 14 + 140 + 14 + 10, 6)
+  it('is as thick as the farthest corner needs as it turns, and as long as the pieces, the held ends and the room at each, rounded up', () => {
+    const f = barFit([model('a', 200), model('b', 280)], BAR, 2, 'mm')!
+    expect(f.sizeMM).toBe(30) // 2 * (hypot(10, 6) + 2) = 27.3
+    expect(f.lengthMM).toBe(190) // 10 + 14 + 140 + 14 + 10 = 188
+    expect(barFit([model('a', 200), model('b', 280)], BAR, 2, 'in')).toMatchObject({ sizeMM: 38.1, lengthMM: 190.5 })
     expect(f.shiftMM).toBeCloseTo(24 - 170, 6)
   })
   it('is only as thick as the faces need on a square bar, and more when the model is turned to its corners', () => {
     const square = { ...BAR, shape: 'square' as const }
-    expect(barFit([model('a', 200)], square, 2)!.sizeMM).toBeCloseTo(24, 2)
+    expect(barFit([model('a', 200)], square, 0, 'mm')!.sizeMM).toBe(20)
     const turned = model('a', 200); turned.rotaryPlace = { ...turned.rotaryPlace!, turnDeg: 45 }
-    expect(barFit([turned], square, 2)!.sizeMM).toBeCloseTo(2 * (16 * Math.SQRT1_2 + 2), 1)
+    expect(barFit([turned], square, 0, 'mm')!.sizeMM).toBe(30) // 32 * SQRT1_2 = 22.6
   })
   it('follows a model that is scaled, leaves out a hidden one, and gives a free end only the margin', () => {
     const big = model('a', 200); big.rotaryPlace = { ...big.rotaryPlace!, scale: 2 }
-    expect(barFit([big, model('h', 390, { visible: false })], BAR, 0)!.sizeMM).toBeCloseTo(4 * REACH, 1)
-    expect(barFit([model('a', 200)], { ...BAR, tailstock: false }, 2)!.lengthMM).toBeCloseTo(10 + 14 + 60 + 2, 6)
-    expect(barFit([], BAR, 2)).toBeNull()
+    expect(barFit([big, model('h', 390, { visible: false })], BAR, 0, 'mm')!.sizeMM).toBe(50) // 4 * hypot(10, 6) = 46.6
+    expect(barFit([model('a', 200)], { ...BAR, tailstock: false }, 2, 'mm')!.lengthMM).toBe(90) // 10 + 14 + 60 + 2 = 86
+    expect(barFit([], BAR, 2, 'mm')).toBeNull()
   })
   it('moves the models and resizes the bar as one undo step, each still centred on it', async () => {
     usePathsStore.getState().addPaths([model('a', 200), model('b', 280)]); await settle()
@@ -120,7 +129,7 @@ describe('Fit to parts on a rotary bar', () => {
     useTimelineStore.getState().undo()
     expect(at()).toEqual([200, 280]); expect(useWorkpieceStore.getState().rotary).toMatchObject({ lengthMM: 400, sizeMM: 80 })
     useTimelineStore.getState().redo()
-    expect(at()).toEqual([54, 134]); expect(useWorkpieceStore.getState().rotary!.lengthMM).toBe(188)
+    expect(at()).toEqual([54, 134]); expect(useWorkpieceStore.getState().rotary!.lengthMM).toBe(190)
   })
   it('makes the carve again itself when only the models moved, since the bar did not call for it', async () => {
     usePathsStore.getState().addPaths([model('a', 54)]); await settle()

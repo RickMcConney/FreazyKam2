@@ -1,6 +1,7 @@
 // FIT THE STOCK TO THE PARTS: a board just big enough for what is on the canvas, with a margin all
 // round. The stock's corner is where the drawing's zero is and never moves, so the parts go to it:
-// everything is moved together, and the size follows, as one undo step.
+// everything is moved together, and the size follows, as one undo step. The size is rounded UP to one
+// a board is cut to, in the units on show: 10 mm, or half an inch.
 import { getMultiBBox, isRegistrationPath } from '../canvas/selectionUtils'
 import { regenerateMany } from '../cam/regenerate'
 import { rotaryBox, type RotaryShape, type RotaryStock } from '../cam/rotary'
@@ -10,21 +11,26 @@ import { outlineOnBar, PIECE_GAP_MM } from '../store/rotarySeat'
 import { useConstraintsStore } from '../store/constraintsStore'
 import { bakePathsStep, usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { useToolpathStore, type AnyOperation } from '../store/toolpathStore'
-import { useWorkpieceStore } from '../store/workpieceStore'
+import { MM_PER_INCH, useWorkpieceStore, type Units } from '../store/workpieceStore'
 import { useTimelineStore } from '../timeline/timelineStore'
 
 export interface StockFit { widthMM: number; heightMM: number; dx: number; dy: number }
 
-/** Up to the next hundredth, so rounding never cuts into the margin. */
-const up = (mm: number) => Math.ceil(mm * 100 - 1e-4) / 100
+/** Up to the next 10 mm or half inch, so rounding never cuts into the margin. A size already on a step
+ *  stays there: the micron let off is the rounding of a path as it is written, not a bigger board. */
+const roundUp = (mm: number, units: Units) => {
+  const step = units === 'in' ? MM_PER_INCH / 2 : 10
+  return +(Math.ceil((mm - 1e-3) / step) * step).toFixed(4)
+}
 
-/** The stock that fits `paths` with `marginMM` round them, and how far they move to lie on it. Hidden
- *  ones do not count, but move along. Null with nothing to fit. */
-export function stockFit(paths: ImportedPath[], marginMM: number): StockFit | null {
+/** The stock that fits `paths` with at least `marginMM` round them, and how far they move to lie in the
+ *  middle of it. Hidden ones do not count, but move along. Null with nothing to fit. */
+export function stockFit(paths: ImportedPath[], marginMM: number, units: Units): StockFit | null {
   const b = getMultiBBox(paths.filter((p) => p.visible && !p.hidden && !isRegistrationPath(p)).map((p) => p.d))
   const m = Math.max(0, marginMM)
   if (!b || !(b.width + 2 * m > 0.1) || !(b.height + 2 * m > 0.1)) return null
-  return { widthMM: up(b.width + 2 * m), heightMM: up(b.height + 2 * m), dx: m - b.minX, dy: m - b.minY }
+  const widthMM = roundUp(b.width + 2 * m, units), heightMM = roundUp(b.height + 2 * m, units)
+  return { widthMM, heightMM, dx: (widthMM - b.width) / 2 - b.minX, dy: (heightMM - b.height) / 2 - b.minY }
 }
 
 export interface BarFit { lengthMM: number; sizeMM: number; shiftMM: number }
@@ -52,10 +58,11 @@ function halfBarMM(p: OnBar, shape: RotaryShape): number {
   return r[shape] * scale
 }
 
-/** The bar that fits the models with `marginMM` of wood outside them, and how far along it they move.
+/** The bar that fits the models with at least `marginMM` of wood outside them, and how far along it they move.
  *  The held ends are added, and at each a piece's stem and the cutter have the room a new piece is
- *  given. A free end needs none: its top is carved right off. */
-export function barFit(paths: ImportedPath[], rotary: RotaryStock, marginMM: number): BarFit | null {
+ *  given. A free end needs none: its top is carved right off. What rounding adds to the length is at
+ *  the end away from the chuck. */
+export function barFit(paths: ImportedPath[], rotary: RotaryStock, marginMM: number, units: Units): BarFit | null {
   const models = paths.filter((p) => p.visible && !p.hidden).filter(isOnBar)
   if (models.length === 0) return null
   const m = Math.max(0, marginMM), room = Math.max(m, PIECE_GAP_MM)
@@ -66,16 +73,16 @@ export function barFit(paths: ImportedPath[], rotary: RotaryStock, marginMM: num
     half = Math.max(half, halfBarMM(p, rotary.shape))
   }
   const start = rotary.chuckMM + room
-  const lengthMM = up(start + hi - lo + (rotary.tailstock ? room + rotary.tailMM : m))
+  const lengthMM = start + hi - lo + (rotary.tailstock ? room + rotary.tailMM : m)
   // The ends that are held never take more of a bar than this (cam/rotary fitMargins).
-  return { lengthMM: Math.max(lengthMM, up((rotary.chuckMM + rotary.tailMM) / 0.9)), sizeMM: up(2 * (half + m)), shiftMM: start - lo }
+  return { lengthMM: roundUp(Math.max(lengthMM, (rotary.chuckMM + rotary.tailMM) / 0.9), units), sizeMM: roundUp(2 * (half + m), units), shiftMM: start - lo }
 }
 
 export function fitBarToModels(marginMM: number): boolean {
   const w = useWorkpieceStore.getState(), was = w.rotary
   const { paths } = usePathsStore.getState()
   const { operations } = useToolpathStore.getState()
-  const fit = was && barFit(paths, was, marginMM)
+  const fit = was && barFit(paths, was, marginMM, w.units)
   if (!fit || fitBlocker(w, useConstraintsStore.getState().constraints, operations)) return false
   const rotary = { ...was, lengthMM: fit.lengthMM, sizeMM: fit.sizeMM }
   const resized = was.lengthMM !== fit.lengthMM || was.sizeMM !== fit.sizeMM
@@ -111,7 +118,7 @@ export function fitStockToParts(marginMM: number): boolean {
   const { paths } = usePathsStore.getState()
   const w = useWorkpieceStore.getState()
   const { operations, updateOperations } = useToolpathStore.getState()
-  const fit = stockFit(paths, marginMM)
+  const fit = stockFit(paths, marginMM, w.units)
   if (!fit || w.rotary || fitBlocker(w, useConstraintsStore.getState().constraints, operations)) return false
   const { widthMM, heightMM } = fit
   // Less than the grid a path is written on is where it already lies.

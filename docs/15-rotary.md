@@ -86,7 +86,8 @@ Select a model to change how it is held, under **On the bar** in Properties:
 You can also drag a model along the bar. It always stays on the centreline.
 
 **Fit to parts**, under Stock in the project settings, makes the bar just long and thick enough for the
-models on it, with the **Margin** you choose.
+models on it, with the **Margin** you choose. The length and the thickness are rounded up to the next 10 mm,
+or the next half inch when the app is set to inches.
 
 ---
 
@@ -99,12 +100,17 @@ Click **CAM → Rotary Carve**. One operation carves every model on the bar. Hid
 | Setting | Meaning |
 |---|---|
 | **Passes** | **Around**: a spiral, the bar turning steadily, best for round pieces. **Along**: the bit runs the length of the piece, with the grain |
+| **Direction** | For **Around** passes, set for each bit. **Conventional** pushes against the way the bar turns. **Climb** turns the bar the other way (see below) |
 | **Stem Diameter** | The stem left at each end of a piece to hold it. Saw it off afterwards |
 | **Finishing** | A taper, or a ball nose |
 | **Roughing** | Usually an end mill. It takes the bar down in layers and leaves an **Allowance** for the finish |
 
 A **taper** is a good finishing bit: it reaches down beside a tall part and still cuts fine detail. The form
 warns when a bit is shorter than the deepest cut.
+
+**Conventional or climb?** Both start on **Conventional**, which suits roughing: it holds any play in the belt or gears to one side.
+**Climb** often leaves less fuzz on wood, but it pulls the bar along with the cut, so keep it to light finishing cuts and try it on scrap.
+Roughing one way and finishing the other also leaves A wound up less, the more so the nearer the two are in turns. The bar reverses once, between the two, with the bit lifted.
 
 **With no tailstock**, make the stems thick. Everything past the first piece hangs on them.
 
@@ -153,6 +159,21 @@ the safe height. On a square bar it is the distance to the corners.
 6. Zero Z again, and start the job.
 
 At a tool change, zero **Z** again for the new bit and leave X, Y and A alone.
+
+### Keep the bar turning
+
+For sanding or finishing, the **Machine** step can turn the bar on and on. Under the picture of the bar in its chuck, set the **rpm** and
+click **CCW** or **CW**, as seen from the tail end. Click the same button again, or **STOP**, to stop it.
+
+- You can change the speed or the direction while it turns. It stops for a moment first.
+- The controller sets the top speed: `max_rate_mm_per_min` under `a:` in its config file, in degrees a minute. 3600 is 10 rpm,
+  21600 is 60 rpm. The real speed is shown under the rpm, orange when it is less than you asked for.
+- The other axes can't be jogged while it turns.
+- **Sand the way marked "unwinds".** A carve winds A up, and the controller places A less finely the further it
+  has turned from machine zero. Turning the other way brings it back. The bar never reverses by itself.
+- Afterwards the **A** card may offer to **Drop** the turns. Do that before you run a job.
+  [Why a rotary's turns add up](../help/explanation/rotary-turns.md) explains it.
+- If the app is closed or loses the controller, the bar stops by itself within 15 minutes, not at once.
 
 ### If it stops part way
 

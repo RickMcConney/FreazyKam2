@@ -237,6 +237,7 @@ Only with [rotary stock](../how-to/carve-on-a-rotary.md). Carves every visible m
 | Field | Meaning |
 |---|---|
 | Passes | **Around**: a spiral, the bar turning steadily · **Along**: the length of the piece, with the grain |
+| Direction, for each bit | **Around** only. **Conventional** (default) · **Climb**: the bar turns the other way. **Along** cuts both ways |
 | Stem Diameter | The stem left at each end of every piece, to hold it |
 
 **Finishing** (ball nose, bull nose, taper, end mill)

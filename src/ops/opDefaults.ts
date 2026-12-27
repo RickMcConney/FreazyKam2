@@ -516,6 +516,8 @@ export function profile3dOpFields(form: Profile3dSettings, path: ImportedPath, f
 export interface Rotary3dSettings {
   toolId: string
   direction: 'around' | 'along'
+  finishDirection: CuttingDirection
+  roughingDirection: CuttingDirection
   stepoverPercent: number
   stemMM: number
   roughingToolId: string        // '' = finish only
@@ -527,14 +529,15 @@ export interface Rotary3dSettings {
 
 export function rotary3dFormDefaults(finish: Tool | undefined, rough: Tool | undefined): Rotary3dSettings {
   return {
-    toolId: finish?.id ?? '', direction: 'around', stepoverPercent: finish?.type === 'taper' ? 30 : 12, stemMM: 8,
+    toolId: finish?.id ?? '', direction: 'around', finishDirection: 'conventional', roughingDirection: 'conventional', stepoverPercent: finish?.type === 'taper' ? 30 : 12, stemMM: 8,
     roughingToolId: rough?.id ?? '', roughingStepoverPercent: 40, roughingStepDownMM: seedStepDownMM(rough), stepDownManual: false,
     roughingStockAllowanceMM: 0.4,
   }
 }
 
 export const rotary3dSettingsOf = (op: Rotary3dOperation): Rotary3dSettings => ({
-  toolId: op.toolId, direction: op.direction, stepoverPercent: op.stepoverPercent, stemMM: op.stemMM,
+  toolId: op.toolId, direction: op.direction, finishDirection: op.finishDirection ?? 'conventional', roughingDirection: op.roughingDirection ?? 'conventional',
+  stepoverPercent: op.stepoverPercent, stemMM: op.stemMM,
   roughingToolId: op.roughingToolId ?? '', roughingStepoverPercent: op.roughingStepoverPercent ?? 40,
   roughingStepDownMM: op.roughingStepDownMM ?? 2, stepDownManual: op.stepDownManual ?? false,
   roughingStockAllowanceMM: op.roughingStockAllowanceMM ?? 0.4,
@@ -546,7 +549,10 @@ export function rotary3dOpFields(form: Rotary3dSettings, models: ImportedPath[],
   return {
     name: `Rotary Carve: ${what} (${roughing ? `rough: ${roughing.name} / finish: ` : ''}${finish.name})`,
     toolId: form.toolId, pathId: models[0].id, pathIds: models.length > 1 ? models.slice(1).map((m) => m.id) : undefined,
-    direction: form.direction, stepoverPercent: form.stepoverPercent, stemMM: form.stemMM,
+    // Conventional is left unsaid, as it is in a carve from before there was a choice.
+    direction: form.direction, finishDirection: form.finishDirection === 'climb' ? 'climb' : undefined,
+    roughingDirection: roughing && form.roughingDirection === 'climb' ? 'climb' : undefined,
+    stepoverPercent: form.stepoverPercent, stemMM: form.stemMM,
     roughingToolId: roughing?.id,
     roughingStepoverPercent: roughing ? form.roughingStepoverPercent : undefined,
     roughingStepDownMM: roughing ? form.roughingStepDownMM : undefined,

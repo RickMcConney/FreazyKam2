@@ -168,6 +168,7 @@ The "why" behind the app, for when you want to work things out yourself.
 - [How V-carving works](explanation/v-carving.md)
 - [Why inlays fit](explanation/inlays.md)
 - [How 3D carving works](explanation/3d-carving.md)
+- [Why a rotary's turns add up](explanation/rotary-turns.md)
 - [Operations, the program and stale toolpaths](explanation/operations.md)
 - [Nesting for a usable offcut](explanation/nesting.md)
 - [How an escapement works](explanation/escapement.md)

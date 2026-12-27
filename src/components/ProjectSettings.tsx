@@ -148,12 +148,12 @@ function FitBoard() {
   const { widthMM, heightMM, doubleSided, tiling, units } = useWorkpieceStore(useShallow((s) => ({
     widthMM: s.widthMM, heightMM: s.heightMM, doubleSided: s.doubleSided, tiling: s.tiling, units: s.units,
   })))
-  const fit = useMemo(() => stockFit(paths, marginMM), [paths, marginMM])
+  const fit = useMemo(() => stockFit(paths, marginMM, units), [paths, marginMM, units])
   const fits = !!fit && fit.widthMM === widthMM && fit.heightMM === heightMM && Math.abs(fit.dx) < 1e-3 && Math.abs(fit.dy) < 1e-3
   return (
     <FitRow marginMM={marginMM} onMargin={(mm) => useUIStore.setState({ stockMarginMM: mm })}
       ready={!!fit && !fits} blocker={fit && fitBlocker({ doubleSided, tiling }, constraints, operations)} onFit={() => fitStockToParts(marginMM)}
-      title="Make the stock just big enough for everything on the canvas, with this margin all round"
+      title="Make the stock just big enough for everything on the canvas, with at least this margin all round, rounded up to the next 10 mm or half inch"
       note={!fit ? 'Draw or import something, and the stock can be fitted round it.'
         : fits ? 'The stock fits the parts with this margin.'
         : `Makes the stock ${fmtLen(fit.widthMM, units)} × ${fmtLen(fit.heightMM, units)} and moves everything onto it. Leave room for the cutter to go round the outside.`} />
@@ -166,13 +166,13 @@ function FitBar({ r }: { r: RotaryStock }) {
   const constraints = useConstraintsStore((s) => s.constraints)
   const marginMM = useUIStore((s) => s.barMarginMM)
   const units = useWorkpieceStore((s) => s.units)
-  const fit = useMemo(() => barFit(paths, r, marginMM), [paths, r, marginMM])
+  const fit = useMemo(() => barFit(paths, r, marginMM, units), [paths, r, marginMM, units])
   const fits = !!fit && fit.lengthMM === r.lengthMM && fit.sizeMM === r.sizeMM && Math.abs(fit.shiftMM) < 1e-3
   const round = r.shape === 'round'
   return (
     <FitRow marginMM={marginMM} onMargin={(mm) => useUIStore.setState({ barMarginMM: mm })}
       ready={!!fit && !fits} blocker={fit && fitBlocker({ doubleSided: null, tiling: null }, constraints, operations)} onFit={() => fitBarToModels(marginMM)}
-      title="Make the bar just long and thick enough for the models on it, with this much wood outside them"
+      title="Make the bar just long and thick enough for the models on it, with at least this much wood outside them, rounded up to the next 10 mm or half inch"
       note={!fit ? 'Import a model, and the bar can be fitted round it.'
         : fits ? 'The bar fits the models with this margin.'
         : `Makes the bar ${fmtLen(fit.lengthMM, units)} long, ${fmtLen(round ? fit.sizeMM / 2 : fit.sizeMM, units)} ${round ? 'in radius' : 'a side'}${Math.abs(fit.shiftMM) < 1e-3 ? '' : ', and moves the models along it'}. The held ends are added, with room for the stems and the cutter.`} />

@@ -32,8 +32,9 @@ describe('the spindle\'s hand', () => {
       op({ id: '3x', type: 'profile3d', finishDirection: 'mixed' }),
       op({ id: '3c', type: 'profile3d', finishDirection: 'climb' }),
       op({ id: '3r', type: 'profile3d', roughingToolId: 'r', roughingDirection: 'conventional' }),
+      op({ id: 'ra', type: 'rotary3d', direction: 'around' }), op({ id: 'rl', type: 'rotary3d', direction: 'along' }),
       op({ id: '3n', type: 'profile3d', roughingDirection: 'climb' }),                   // no roughing tool: no roughing
     ]
-    expect(opsWithSpindleHand(ops).map((o) => o.id)).toEqual(['p', 'k', 't', '3c', '3r'])
+    expect(opsWithSpindleHand(ops).map((o) => o.id)).toEqual(['p', 'k', 't', '3c', '3r', 'ra'])
   })
 })

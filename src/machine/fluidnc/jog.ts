@@ -60,6 +60,13 @@ export function zeroCommand(axes: ZeroAxis[]): string | null {
 export const wholeTurns = (workA: number): number => Math.trunc((workA + Math.sign(workA) * 1e-6) / 360)
 
 /**
+ * The way to turn A that brings its MACHINE angle back towards zero, or 0 within a turn of it. FluidNC
+ * plans in 32-bit floats, so the further A stands from there the coarser its moves, whatever the work
+ * zero says. What a carve winds up, sanding the other way undoes.
+ */
+export const unwindDir = (machineA: number): 1 | -1 | 0 => (Math.abs(machineA) < 360 ? 0 : machineA > 0 ? -1 : 1)
+
+/**
  * Forget the whole turns A has wound up, moving nothing: the bar stands as it did, at the same
  * angle from the same zero. A rotary program winds A up a turn per pass and puts it right only at its
  * end; stopped before that, the next program would first unwind every one of them. Null: none to drop.

@@ -2,6 +2,12 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 27, 2026
+
+- Machine step: on rotary stock, **CCW** and **CW** under the picture of the bar keep it turning at the rpm you set, for sanding. **unwinds** marks the way that undoes the turns a carve has made.
+- **Rotary Carve**: choose **Conventional** or **Climb** for passes round the bar, for each bit.
+- **Fit to parts** rounds the stock's size up to the next 10 mm, or half inch in inches, and centres the parts on it.
+
 ## December 26, 2026
 
 - **Rotary stock:** in the project settings, switch the stock from a flat board to a round or square bar turned by an A axis. The canvas, the 3D view and the simulator show the bar. If something has to be removed before you can switch, it says what.

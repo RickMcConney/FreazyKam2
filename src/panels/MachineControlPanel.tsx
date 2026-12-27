@@ -95,7 +95,8 @@ export default function MachineControlPanel() {
   const len = (mm: number | undefined) => lenValue(mm ?? 0, units, 3)
   // Jogs are refused by the controller outside Idle and Jog (a jog queues behind
   // a running one), so the pad is live only then.
-  const canJog = connected && (p.state === 'Idle' || p.state === 'Jog')
+  // A jog would queue behind a spinning rotary, which has no end.
+  const canJog = connected && !m.spin && (p.state === 'Idle' || p.state === 'Jog')
   const steps = JOG_STEPS_MM[units]
   const stepMM = steps[Math.min(m.jogStepIndex, steps.length - 1)]
   const stepsZ = JOG_STEPS_Z_MM[units]
@@ -193,7 +194,7 @@ export default function MachineControlPanel() {
         <div className="mt-1.5 text-label text-warn truncate" title="The controller reports no A axis. Add one to its config file, then restart it.">No A axis on controller</div>
       ) : turns !== 0 ? (
         // A job stopped part way: the next one would first unwind every turn.
-        <button className="mt-1.5 block max-w-full text-left text-label text-warn underline truncate disabled:opacity-40" onClick={m.dropTurns} disabled={!idle}
+        <button className="mt-1.5 block max-w-full text-left text-label text-warn underline truncate disabled:opacity-40" {...helpAttr('rotary-turns')} onClick={m.dropTurns} disabled={!idle}
           title={`A stands ${Math.abs(turns)} whole turns from zero, and the next rotary job would unwind them first. Click to forget them: nothing moves, and the angle and its zero stay`}>
           Drop {Math.abs(turns)} turn{Math.abs(turns) === 1 ? '' : 's'}
         </button>
