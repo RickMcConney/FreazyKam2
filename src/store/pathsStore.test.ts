@@ -9,7 +9,7 @@
 // flushes those before the next action reads anything.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { usePathsStore, bakePathsStep, bakePathsSteps, applyConstraintSolve, type ImportedPath } from './pathsStore'
-import { regenerateAffectedMany } from '../cam/regenerate'
+import { regenerateAffected, regenerateAffectedMany } from '../cam/regenerate'
 import { useToolpathStore, type AnyOperation } from './toolpathStore'
 import { useTabStore, type Tab } from './tabStore'
 import { useConstraintsStore } from './constraintsStore'
@@ -1073,6 +1073,31 @@ describe('a duplicate of a rectangle given corners in the Corners form', () => {
     expect(linkedOriginalOf(S().paths, copy())?.id).toBe('o')
     await undo()
     expect(copy().corners?.treatments[0][1].radiusMM).toBe(2)
+  })
+})
+
+describe('a boolean takes the toolpaths and tabs of its sources along (#52)', () => {
+  const a = path('a', { d: rectD(0, 0, 20, 10) })
+  const b = path('b', { d: rectD(10, 0, 20, 10) })
+  const ops = () => useToolpathStore.getState().operations
+
+  it('moves them onto the result, regenerates it, and one undo puts all of it back', async () => {
+    // Tab a: halfway round a, on its top right corner (on the union). Tab b: on b's left side, inside it.
+    await load({ paths: [a, b], ops: [op('onA', 'a'), op('onB', 'b'), op('deep', 'b', { depthMM: 9 })],
+      tabs: [tab('tA', 'a'), { ...tab('tB', 'b'), t: 55 / 60 }] })
+    const r = createBoolean([a, b], 'union')
+    const id = 'paths' in r ? r.paths[0].id : ''
+    await step()
+    expect(ops().map((o) => [o.id, (o as { pathId: string }).pathId, o.status])).toEqual([['onA', id, 'needs-update'], ['deep', id, 'needs-update']])
+    expect(useTabStore.getState().tabs.map((t) => [t.id, t.pathId])).toEqual([['tA', id]])
+    expect(regenerateAffected).toHaveBeenCalledWith(id)
+    expect(useUIStore.getState().statusMessage?.text).toBe('2 toolpaths now cut Union result (1 duplicate removed). Check before you cut. 1 holding tab was on a line that is gone and was removed.')
+    expect(events()).toBe(1)
+    await undo()
+    expect(ops().map((o) => [o.id, (o as { pathId: string }).pathId, o.status])).toEqual([['onA', 'a', 'done'], ['onB', 'b', 'done'], ['deep', 'b', 'done']])
+    expect(useTabStore.getState().tabs.map((t) => t.pathId)).toEqual(['a', 'b'])
+    await redo()
+    expect(ops().map((o) => (o as { pathId: string }).pathId)).toEqual([id, id])
   })
 })
 

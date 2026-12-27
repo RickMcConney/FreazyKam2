@@ -11,6 +11,12 @@ Merge shapes, keep only where they overlap, or cut one out of another. **Boolean
 For Subtract, the first shape you clicked is kept and the others are cut away from it.
 The originals are hidden, not deleted.
 
+## Toolpaths you already made
+
+Toolpaths on the originals move to the result and are generated again. If two shapes had the same
+cut, one is left. Different cuts all move, so check them: a pocket made for one small shape now
+clears the whole result. Holding tabs stay in place, unless their line is gone.
+
 ![A union of a rectangle and a circle](../../docs/images/02-boolean.png)
 
 ## Change it later

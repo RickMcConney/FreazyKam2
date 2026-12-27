@@ -397,6 +397,11 @@ The result is a new path; the sources aren't deleted, only hidden, so nothing is
 you undo. Select the result and click **Edit** beside **Made by Boolean** in its Properties to
 swap the operation — union to subtract, say — without re-picking the sources.
 
+Toolpaths on the sources move to the result and are generated again. The same cut on two sources
+becomes one; different cuts all move, so look them over: a pocket that cleared one small source
+now clears the whole result. Holding tabs stay where they were, except on a line the boolean
+removed. The status bar says what moved, and one undo puts it all back.
+
 ![The union of a rectangle and a circle: one outline, selected, its Properties reading Made by Boolean with an Edit button](images/02-boolean.png)
 
 *A rectangle and a circle after **Union**: one outline, selected. The two sources are
