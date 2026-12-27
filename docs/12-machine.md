@@ -19,6 +19,8 @@ Click **Design** at the top of the window to go back to drawing. The connection 
 
 ## One-time setup: the relay file
 
+*Using the [desktop app](../help/how-to/install-the-desktop-app.md)? It needs no relay. Skip to connecting.*
+
 Before FreazyKam can talk to a controller, one small file — the **relay** — has to be
 copied onto that controller. You do this once per controller.
 

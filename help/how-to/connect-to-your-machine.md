@@ -1,11 +1,12 @@
 # Connect to your machine
 
-**First time?** [Install the relay file](install-the-relay.md).
+**First time?** [Install the relay file](install-the-relay.md), or use the [desktop app](install-the-desktop-app.md), which doesn't need it.
 
 1. Click **Machine** at the top of the window.
 2. In the card at the top left, type the address: `fluidnc.local` or the IP address. Just the address.
 3. Click **Connect**.
 4. A **FreazyKam link** window opens. Leave it open. It can sit behind.
+   (The desktop app has no link window.)
 
 Pop-up blocked? Allow pop-ups for FreazyKam and click Connect again.
 

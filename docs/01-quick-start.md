@@ -452,6 +452,9 @@ your own network, not the internet. Only the help and guide pages need a connect
 The same steps are in the help, under
 [Install FreazyKam and use it offline](../help/how-to/install-the-app.md).
 
+There is also a [desktop app](../help/how-to/install-the-desktop-app.md) for Mac, Windows and Linux. It connects to a FluidNC
+controller with no relay file.
+
 ---
 
 ## What you just learned

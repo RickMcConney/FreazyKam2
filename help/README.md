@@ -49,6 +49,7 @@ Short steps for one task.
 - [Tune feeds and speeds for your machine](how-to/tune-feeds-and-speeds.md)
 - [Move your settings to another computer](how-to/move-your-settings.md)
 - [Install FreazyKam and use it offline](how-to/install-the-app.md)
+- [Install the desktop app (Mac, Windows, Linux)](how-to/install-the-desktop-app.md)
 
 **Draw**
 - [Draw a shape](how-to/draw-a-shape.md)

@@ -3,6 +3,9 @@
 Installing gives FreazyKam its own window and lets it open with no internet, which is handy
 if your shop has none.
 
+This page is about installing it from your browser. There is also a [desktop app](install-the-desktop-app.md) for Mac, Windows and
+Linux, which needs no relay file on your controller.
+
 ## Install it
 
 **Chrome or Edge:**
@@ -33,7 +36,7 @@ Everything works offline: drawing, toolpaths, the simulator, G-code and your mac
 the Help and Guide pages need internet.
 
 Your machine doesn't use the internet. FreazyKam talks to it over your shop network, so it
-works offline once the [relay](install-the-relay.md) is installed.
+works offline once the [relay](install-the-relay.md) is installed. The [desktop app](install-the-desktop-app.md) needs no relay.
 
 ## Get updates
 

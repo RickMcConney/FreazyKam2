@@ -1,0 +1,74 @@
+# Install the desktop app
+
+The desktop app is FreazyKam as a program for Mac, Windows or Linux. It works the same as in the browser, with one
+difference: it connects **straight to your FluidNC controller**, with no relay file to install.
+
+| | Desktop app | [Installed from the browser](install-the-app.md) |
+|---|---|---|
+| Relay file on the controller | Not needed | Needed, once per controller |
+| Works offline | Yes, after the first start | Yes, after the first visit |
+| Download | About 120 MB | About 20 MB |
+| Security warning when you install | Yes, the first time | No |
+
+## Download it
+
+1. Open the [FreazyKam releases page](https://github.com/RickMcConney/FreazyKam2/releases).
+2. Find the newest **FreazyKam desktop**. If you don't see any files, click **Assets** under it.
+3. Click the file for your computer:
+
+| Computer | File ends in |
+|---|---|
+| Mac with Apple Silicon (M1 or later) | `mac-arm64.dmg` |
+| Mac with an Intel processor | `mac-x64.dmg` |
+| Windows | `win-x64.exe` |
+| Linux | `linux-x86_64.AppImage` |
+
+Not sure which Mac you have? Choose **Apple menu > About This Mac**. It says **Chip** on Apple Silicon and **Processor** on Intel.
+
+## Install it
+
+You'll see a security warning the first time, because the app isn't signed with a paid certificate. Only allow it if you
+downloaded it from the page above.
+
+**Mac:**
+
+1. Open the `.dmg` and drag **FreazyKam** to **Applications**.
+2. Open FreazyKam. macOS blocks it. Close the message, and don't move the app to the Trash.
+3. Open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
+4. Confirm, with your password if it asks.
+
+**Windows:**
+
+1. Run the `.exe`.
+2. If **Windows protected your PC** appears, click **More info**, then **Run anyway**.
+
+**Linux:**
+
+1. Make the file executable: in its **Properties**, or with `chmod +x` and the file's name.
+2. Run it.
+
+**The first start needs internet.** After that it opens without.
+
+## Bring your tools and settings
+
+The desktop app starts empty. Your tools, settings and autosaves stay in the browser you used before.
+
+1. In the browser, save your projects as `.fkam` files, and [export your settings](move-your-settings.md).
+2. In the desktop app, import the settings file and open your projects.
+
+## Connect to your machine
+
+1. Click **Machine** at the top of the window.
+2. Type the controller's address, `fluidnc.local` or its IP address, and click **Connect**.
+
+There is no relay to install and no link window to keep open. If the relay is already on your controller, leave it: the
+browser version still uses it. Connect before you start a job.
+
+## Get updates
+
+- **FreazyKam itself** updates as it does in the browser: the status bar shows **Update ready, reload**. Click it when it suits you.
+- **The desktop part** changes rarely. When it does, the app offers the new version as it starts. Click **Download** and install it
+  over the old one. Your projects and settings stay. To look for one yourself, choose **Help > Check for a New Desktop Version…**
+
+**Related:** [Install from the browser](install-the-app.md) · [Connect to your machine](connect-to-your-machine.md) ·
+[Move your settings](move-your-settings.md)

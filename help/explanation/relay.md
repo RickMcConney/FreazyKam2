@@ -34,4 +34,8 @@ starts, the relay can't open until it ends. A running job keeps going if the lin
 The relay only takes instructions from FreazyKam. On v3, a mistyped address shows the relay
 instead of "not found". That's harmless.
 
-**How-to:** [Install the relay](../how-to/install-the-relay.md)
+## Why the desktop app needs none
+
+It isn't held to the browser's rule, so it can talk to the controller itself.
+
+**How-to:** [Install the relay](../how-to/install-the-relay.md) · [Install the desktop app](../how-to/install-the-desktop-app.md)

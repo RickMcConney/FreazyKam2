@@ -3,6 +3,8 @@
 FreazyKam needs one small file on your FluidNC controller before it can connect. Do this
 once per controller.
 
+Using the [desktop app](install-the-desktop-app.md)? Skip this page: it connects without the file.
+
 ## 1. Find your FluidNC version
 
 Open the controller's web page (`http://fluidnc.local`) and check **About**.
