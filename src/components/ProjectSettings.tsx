@@ -13,7 +13,7 @@ import { useWorkpieceStore, fmtLen, ORIGIN_NAME, type OriginPosition, type Mater
 import { materialGroups, materialInfo, materialColors, swatchFill, useMaterialLibrary } from '../store/materialStore'
 import { useTabStore } from '../store/tabStore'
 import { drawingAxes, type MachineXDir } from '../cam/machineFrame'
-import { DEFAULT_ROTARY, fitMargins, heldTailMM, rotaryRunsAcross, rotaryZeroMM, type RotaryStock } from '../cam/rotary'
+import { rotaryFrame, DEFAULT_ROTARY, fitMargins, heldTailMM, rotaryRunsAcross, rotaryZeroMM, type RotaryStock } from '../cam/rotary'
 import { useToolpathStore } from '../store/toolpathStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useConstraintsStore } from '../store/constraintsStore'
@@ -276,27 +276,52 @@ function ChoiceRow({ label, children }: { label: string; children: React.ReactNo
   )
 }
 
-/** The bar in its chuck: from the end, to its shape, and from the side, to its proportions. */
+/** The bar in its chuck: from the end, to its shape, and from the side, to its proportions, with the
+ *  work zero and its axes on both, where Origin puts it. */
 function BarPicture({ r }: { r: RotaryStock }) {
+  const machineXDir = useWorkpieceStore((s) => s.machineXDir)
   const material = useWorkpieceStore((s) => s.material)
   useMaterialLibrary()
   const color = materialColors(material).light
   const len = 116
-  const d = Math.min(56, Math.max(12, len * r.sizeMM / r.lengthMM))
+  const d = Math.min(44, Math.max(12, len * r.sizeMM / r.lengthMM))
   const x0 = 26, cy = 104, held = `color-mix(in srgb, ${color} 55%, black)`
   const mm = (v: number) => v / r.lengthMM * len
+  const along = r.axis === 'x' ? 'X' : 'Y', surface = r.zZero === 'surface'
+  const endY = 44, endR = 20
+  const zx = x0 + mm(rotaryZeroMM(r)), zy = surface ? cy - d / 2 : cy
+  const way = rotaryFrame(r, machineXDir).aSign
+  // On the wood the letters need an edge to be read by.
+  const letter = surface ? undefined : { paintOrder: 'stroke', stroke: '#111827', strokeWidth: 1.5 }
+  const zUp = (x: number, y: number) => (
+    <g className={AXIS_INK.Z}>
+      <path d={`M${x} ${y}v-13`} strokeWidth={1.75} />
+      <path d={`M${x} ${y - 19}l-3.5 7h7z`} className="stroke-none" />
+      <text x={x - way * 8} y={y - 11} textAnchor="middle" style={letter} className="stroke-none text-[10px] font-semibold">Z</text>
+    </g>
+  )
+  const zero = (x: number, y: number) => <circle data-zero={r.zZero} cx={x} cy={y} r={2.75} fill="#fff" stroke="#111827" strokeWidth={1} />
   return (
     <svg viewBox="0 0 168 140" className="w-[168px] h-[140px] flex-shrink-0" aria-hidden>
       {r.shape === 'round'
-        ? <circle cx={84} cy={34} r={25} style={{ fill: color }} className="stroke-strong" />
-        : <rect x={60} y={10} width={48} height={48} style={{ fill: color }} className="stroke-strong" />}
-      <path d="M84 28v12M78 34h12" className={AXIS_INK[r.axis === 'x' ? 'X' : 'Y']} strokeWidth={1.5} />
+        ? <circle cx={84} cy={endY} r={endR} style={{ fill: color }} className="stroke-strong" />
+        : <rect x={84 - endR} y={endY - endR} width={2 * endR} height={2 * endR} style={{ fill: color }} className="stroke-strong" />}
+      <path d={`M84 ${endY - 6}v12M78 ${endY}h12`} className={AXIS_INK[along]} strokeWidth={1.5} />
+      {zUp(84, surface ? endY - endR : endY)}
+      {zero(84, surface ? endY - endR : endY)}
       <rect x={8} y={cy - 32} width={18} height={64} rx={3} className="fill-icon" />
       <rect x={x0} y={cy - d / 2} width={len} height={d} style={{ fill: color }} className="stroke-strong" />
       <rect x={x0} y={cy - d / 2} width={mm(r.chuckMM)} height={d} style={{ fill: held }} />
       <rect x={x0 + len - mm(heldTailMM(r))} y={cy - d / 2} width={mm(heldTailMM(r))} height={d} style={{ fill: held }} />
       {r.tailstock && <path d={`M${x0 + len} ${cy}l14 -7v14z`} className="fill-icon" />}
-      <line x1={2} y1={cy} x2={166} y2={cy} className={AXIS_INK[r.axis === 'x' ? 'X' : 'Y']} strokeWidth={1.5} strokeDasharray="9 3 2 3" />
+      <line x1={2} y1={cy} x2={166} y2={cy} className={AXIS_INK[along]} strokeWidth={1.5} strokeDasharray="9 3 2 3" />
+      <g className={AXIS_INK[along]}>
+        <path d={`M${zx} ${zy}h${way * 14}`} strokeWidth={2} />
+        <path d={`M${zx + way * 20} ${zy}l${-way * 7} -3.5v7z`} className="stroke-none" />
+        <text x={zx + way * 15} y={zy - 6} textAnchor="middle" style={letter} className="stroke-none text-[10px] font-semibold">{along}</text>
+      </g>
+      {zUp(zx, zy)}
+      {zero(zx, zy)}
     </svg>
   )
 }

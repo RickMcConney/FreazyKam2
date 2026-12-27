@@ -72,11 +72,13 @@ export const OriginLayer = memo(function OriginLayer({ viewport }: Props) {
       {/* White on the dark canvas, near-black on the light one, where white vanished */}
       <Circle x={sx} y={sy} radius={3} fill={darkMode ? '#ffffff' : '#111827'} />
 
-      {/* Z origin label — which stock face Z0 sits on (top surface vs. bottom), or a bar's centreline */}
+      {/* Z origin label — which stock face Z0 sits on (top surface vs. bottom), or a bar's centreline or
+          surface. From above those two are one point, so on a bar this is all that tells them apart: it
+          is larger, and under the ruler's numbers. */}
       <Text
-        x={sx + 6} y={sy + 5}
-        text={`Z ${rotary ? (rotary.zZero === 'centre' ? 'centreline' : 'surface') : zOrigin}`}
-        fill={Z_DATUM_COLOR} fontSize={FS}
+        x={sx + 6} y={sy + (rotary ? 20 : 5)}
+        text={rotary ? `Z0 ${rotary.zZero === 'centre' ? 'centreline' : 'surface'}` : `Z ${zOrigin}`}
+        fill={Z_DATUM_COLOR} fontSize={rotary ? 12 : FS}
       />
     </Group>
   )

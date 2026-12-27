@@ -6,6 +6,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 - Machine step: on rotary stock, **CCW** and **CW** under the picture of the bar keep it turning at the rpm you set, for sanding. **unwinds** marks the way that undoes the turns a carve has made.
 - **Rotary Carve**: choose **Conventional** or **Climb** for passes round the bar, for each bit.
+- **Project settings** on rotary stock: the picture of the bar shows the origin where you put it, and the canvas says more clearly where Z0 is.
 - **Fit to parts** rounds the stock's size up to the next 10 mm, or half inch in inches, and centres the parts on it.
 
 ## December 26, 2026
