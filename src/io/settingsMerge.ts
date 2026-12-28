@@ -14,10 +14,11 @@ export const SETTINGS_SECTIONS = [
   { key: 'postProcessors', label: 'Post-processors', mode: 'merge' },
   { key: 'materials', label: 'Material library', mode: 'merge' },
   { key: 'spindles', label: 'Spindle library', mode: 'merge' },
+  { key: 'macros', label: 'Macros', mode: 'merge' },
   { key: 'machine', label: 'Machine (limits, feeds & speeds, motion, spindle)', mode: 'replace' },
   { key: 'stock', label: 'Stock defaults (size, units, origin, material, safe height)', mode: 'replace' },
   { key: 'formDefaults', label: 'Last-used form values (what each form opens with)', mode: 'replace' },
-  { key: 'machineTab', label: 'Machine tab (address, jogging, probing, limit switches, macros)', mode: 'replace' },
+  { key: 'machineTab', label: 'Machine tab (address, jogging, probing, limit switches)', mode: 'replace' },
   { key: 'interface', label: 'Interface (theme, panels, drag lock, align options)', mode: 'replace' },
 ] as const
 
@@ -53,6 +54,10 @@ export function parseSettings(text: string): SettingsFile {
   if (!isObj(data.sections)) throw new SettingsFileError('its settings are damaged')
   const sections: SettingsFile['sections'] = {}
   for (const { key } of SETTINGS_SECTIONS) if (data.sections[key] !== undefined) sections[key] = data.sections[key]
+  // Macros travelled inside the Machine tab's section before they had one of their own.
+  if (sections.macros === undefined && isObj(sections.machineTab) && Array.isArray(sections.machineTab.macros)) {
+    sections.macros = sections.machineTab.macros
+  }
   return {
     format: SETTINGS_FORMAT,
     version: typeof data.version === 'number' ? data.version : SETTINGS_VERSION,

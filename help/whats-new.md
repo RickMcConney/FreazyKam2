@@ -6,6 +6,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 - **Boolean** and **Along Path** take toolpaths and holding tabs along to the result. They stayed on the hidden originals, cutting the old outline, and said "Toolpath Up to Date".
 - **Workshop → Spindles** has **Import** and **Export spindles**, to share the spindles and dial charts you added.
+- Machine step: import and export your macros with the buttons beside **Add**. An import shows each macro's G-code and adds it beside yours. Bringing in the **Machine tab** part of a settings file no longer replaces your macros.
 - The Generate button comes before the list of paths, so a long list no longer pushes it down. The same goes for the Modify and Tabs forms.
 - **Align** is a tool of its own under **Modify**, with the buttons that were in Properties.
 - A toolpath's estimated cut time is at the top right of its form. The Estimate section and the simulate button at the foot are gone.

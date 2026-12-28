@@ -19,7 +19,7 @@ import { usePostProcessorStore, BUILTIN_PROFILES, type PostProcessorProfile } fr
 import { useToolpathStore } from '../store/toolpathStore'
 import { toolIdsOf } from './toolMerge'
 import { useFormDefaultsStore } from '../store/formDefaultsStore'
-import { PERSISTED_MACHINE_KEYS, useMachineStore } from '../machine/machineStore'
+import { PERSISTED_MACHINE_KEYS, macroLines, useMachineStore, type Macro } from '../machine/machineStore'
 import { JOG_STEPS_MM, JOG_STEPS_Z_MM } from '../machine/fluidnc/jog'
 import { PERSISTED_UI_KEYS, useUIStore } from '../store/uiStore'
 import { DEFAULT_SHAPE_CONFIG } from '../shapes/shapeGenerators'
@@ -44,8 +44,9 @@ const MACHINE_KEYS = [
 const STOCK_KEYS = ['widthMM', 'heightMM', 'thicknessMM', 'units', 'origin', 'zOrigin', 'material', 'safeHeightMM'] as const
 // Everything the Machine tab and the interface keep between visits, by the stores' own lists,
 // but for what is this browser's alone. A key added to a store travels unless it is named here.
-/** Commands typed at the console: a record of this machine's sessions, not a setting. */
-const MACHINE_TAB_STAYS = ['cmdHistory'] as const
+/** Commands typed at the console: a record of this machine's sessions, not a setting. Macros
+ *  have a section of their own, which adds to the user's rather than replacing them. */
+const MACHINE_TAB_STAYS = ['cmdHistory', 'macros'] as const
 /** Where the user is, not what they prefer: Draw or CAM, the tab that goes with it, the
  *  bookkeeping of the drag lock CAM puts on (`railModeChange`), and the grid held for the work at hand. */
 const INTERFACE_STAYS = ['railMode', 'projectTab', 'moveLockedBeforeCam', 'gridLock'] as const
@@ -100,6 +101,7 @@ export function buildSettings(): string {
     postProcessors: { profiles, activeId },
     materials: materialLibrarySection(),
     spindles: useSpindleStore.getState().spindles,
+    macros: useMachineStore.getState().macros,
     machine: pick(useWorkpieceStore.getState(), MACHINE_KEYS),
     stock: pick(useWorkpieceStore.getState(), STOCK_KEYS),
     formDefaults: useFormDefaultsStore.getState().defaults,
@@ -135,17 +137,27 @@ export function exportSpindles() {
   useUIStore.getState().showStatus(`Exported ${n} spindle${n === 1 ? '' : 's'} — the file is in your downloads.`, 'info')
 }
 
+/** The user's macros as a file to share or keep. */
+export function exportMacros() {
+  const { macros } = useMachineStore.getState()
+  const n = macros.length
+  if (!n) { useUIStore.getState().showStatus('No macros to export — add one first.', 'warn'); return }
+  const day = new Date().toISOString().slice(0, 10)
+  downloadText(fileOf({ macros }), `freazykam-macros-${day}${SETTINGS_EXT}`, 'application/json')
+  useUIStore.getState().showStatus(`Exported ${n} macro${n === 1 ? '' : 's'} — the file is in your downloads.`, 'info')
+}
+
 /** One post-processor alone, for sharing: a settings file with just that section. */
 export function exportPostProcessor(profile: PostProcessorProfile) {
   downloadText(fileOf({ postProcessors: { profiles: [profile] } }), `${sanitizeFileName(profile.name, 'post-processor')}${SETTINGS_EXT}`, 'application/json')
   useUIStore.getState().showStatus(`Exported "${profile.name}" — the file is in your downloads.`, 'info')
 }
 
-const SECTION_NOUN = { tools: 'tools', postProcessors: 'post-processors', materials: 'materials', spindles: 'spindles' } as const
+const SECTION_NOUN = { tools: 'tools', postProcessors: 'post-processors', materials: 'materials', spindles: 'spindles', macros: 'macros' } as const
 export type LibrarySection = keyof typeof SECTION_NOUN
 
 /**
- * Pick a file for ONE section's own tab — the tool library's, the post-processors', the materials' or the spindles'.
+ * Pick a file for ONE section's own tab — the tool library's, the post-processors', the materials', the spindles' or the macros'.
  * Null (after saying why) when it has none of that section; a file with other sections
  * in it gives only this one up from there, the rest being the machine profile's business.
  */
@@ -219,6 +231,21 @@ function profilesIn(v: unknown): PostProcessorProfile[] {
   return list.map((p) => wholeLike(template, p, ['builtin', 'linksAsRapids', 'modalOutput'])).filter((p): p is PostProcessorProfile => !!p)
 }
 
+/** The macros in a file that have a name and something to send. */
+function macrosIn(v: unknown): Macro[] {
+  if (!Array.isArray(v)) return []
+  return v.flatMap((raw) => {
+    const { id, name, gcode } = (raw ?? {}) as Partial<Record<keyof Macro, unknown>>
+    if (typeof name !== 'string' || !name.trim() || typeof gcode !== 'string' || !macroLines(gcode).length) return []
+    return [{ id: typeof id === 'string' && id ? id : uid('macro'), name: name.trim(), gcode }]
+  })
+}
+
+/** The user's macros with a file's joined to them; never overwrites one, and sends nothing. */
+export function planMacroMerge(section: unknown): MergeResult<Macro> {
+  return mergeByName(useMachineStore.getState().macros, macrosIn(section), () => uid('macro'))
+}
+
 /**
  * What importing a merge section WOULD do, worked out against the library as it is and
  * changing nothing — the same merge `applySettings` then runs, so the preview and the
@@ -243,12 +270,13 @@ export function planSummary(r: { added: string[]; copied: string[]; same: number
 export function libraryPlan(file: SettingsFile, key: LibrarySection) {
   return key === 'materials' ? planMaterialMerge(file.sections.materials)
     : key === 'spindles' ? planSpindleMerge(file.sections.spindles)
-      : planMerge(file, key)
+      : key === 'macros' ? planMacroMerge(file.sections.macros)
+        : planMerge(file, key)
 }
 
 /** What each section of `file` holds, as the import dialog lists it. */
 export function describeSection(file: SettingsFile, key: SectionKey): string {
-  if (key !== 'tools' && key !== 'postProcessors' && key !== 'materials' && key !== 'spindles') return ''
+  if (key !== 'tools' && key !== 'postProcessors' && key !== 'materials' && key !== 'spindles' && key !== 'macros') return ''
   const r = libraryPlan(file, key)
   const adds = r.added.length + r.copied.length
   // Always both counts, the to-add one even at 0: "13 already in yours · 0 to add" is
@@ -464,6 +492,12 @@ export function applySettings(file: SettingsFile, keys: SectionKey[], modes: Par
         const r = planSpindleMerge(s.spindles)
         useSpindleStore.setState({ spindles: r.spindles })
         merged('Spindles', r)
+        break
+      }
+      case 'macros': {
+        const r = planMacroMerge(s.macros)
+        useMachineStore.setState({ macros: r.list })
+        merged('Macros', r)
         break
       }
       case 'machine':

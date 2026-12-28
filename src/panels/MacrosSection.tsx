@@ -2,12 +2,16 @@
 // saved under a name and sent with one click. Below the overrides in the Machine tab's
 // control column. A macro's lines go out one after another, each once the controller has
 // taken the last; STOP, feed hold, reset or a lost connection end it there (see runMacro).
-// Kept with the machine's settings, and carried in a settings file's Machine tab section.
+// Kept with the machine's settings, and carried in a settings file; Import and Export here take
+// the macros alone.
 
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Pencil, Play, Plus, Trash2 } from 'lucide-react'
+import { Import, Pencil, Play, Plus, Share, Trash2 } from 'lucide-react'
 import { ICON } from '../theme'
+import ImportPreviewDialog from '../components/ImportPreviewDialog'
+import { exportMacros, pickSectionFile } from '../io/settingsFile'
+import type { SettingsFile } from '../io/settingsMerge'
 import { useMachineStore, macroLines, type Macro } from '../machine/machineStore'
 
 interface Props { sectionCls: string; headCls: string }
@@ -22,14 +26,26 @@ export default function MacrosSection({ sectionCls, headCls }: Props) {
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   // Delete is two clicks on the same row, as on the SD card.
   const [armed, setArmed] = useState<string | null>(null)
+  const [importing, setImporting] = useState<SettingsFile | null>(null)
   const connected = m.link === 'connected'
   const jobRunning = connected && m.position.sd !== null
   const canRun = connected && !jobRunning && m.macroRunning === null
 
   return (
     <section className={sectionCls}>
+      {importing && <ImportPreviewDialog file={importing} sectionKey="macros" onClose={() => setImporting(null)} />}
       <div className={`${headCls} flex items-center`}>
         <span className="flex-1">Macros</span>
+        <button className={`${iconBtn} mr-0.5`} aria-label="Import macros"
+          onClick={async () => { const f = await pickSectionFile('macros'); if (f) setImporting(f) }}
+          title="Import macros from a .fkset file — added beside yours, never over them. Shows their G-code first, and sends nothing">
+          <Import size={ICON.sm} />
+        </button>
+        <button className={`${iconBtn} mr-1.5 disabled:opacity-40 disabled:hover:bg-transparent`} aria-label="Export macros"
+          onClick={exportMacros} disabled={!m.macros.length}
+          title={m.macros.length ? 'Export your macros to a .fkset file, to share or keep' : 'Nothing to export: add a macro first'}>
+          <Share size={ICON.sm} />
+        </button>
         <button className={`${btnCls} normal-case tracking-normal font-normal`} onClick={() => setEditing('new')} disabled={editing !== null}
           title="Save G-code you send often under a name, to send with one click">
           <Plus size={ICON.xs} /> Add
