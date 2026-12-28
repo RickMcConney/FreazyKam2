@@ -21,6 +21,16 @@ function block(name: string, atMM: number, turnDeg = 0): CarveModel {
   return { name, positions: new Float32Array(quads.flatMap(([a, b, d, e]) => [a, b, d, a, d, e].flatMap(c))), indices: null,
     bounds: { minX: 0, maxX: X, minY: 0, maxY: Y, minZ: 0, maxZ: Z }, place: { up: 'z+', turnDeg, scale: 1, atMM, across: true } }
 }
+/** A turned foot: Ø16 for 6 mm, then a square shoulder down to Ø8 for 10 more. Its base looks to the chuck. */
+function foot(atMM: number): CarveModel {
+  const n = 180, prof = [[0, 0], [0, 8], [6, 8], [6, 4], [16, 4], [16, 0]], pos: number[] = []
+  const at = ([z, r]: number[], k: number) => [r * Math.cos(k / n * 2 * Math.PI), r * Math.sin(k / n * 2 * Math.PI), z]
+  for (let i = 0; i + 1 < prof.length; i++) for (let k = 0; k < n; k++) {
+    const a = at(prof[i], k), b = at(prof[i], k + 1), c = at(prof[i + 1], k + 1), d = at(prof[i + 1], k)
+    pos.push(...a, ...c, ...b, ...a, ...d, ...c)
+  }
+  return { name: 'foot', positions: new Float32Array(pos), indices: null, bounds: { minX: -8, maxX: 8, minY: -8, maxY: 8, minZ: 0, maxZ: 16 }, place: { up: 'z+', turnDeg: 0, scale: 1, atMM, across: true } }
+}
 /** The block's own surface on the ray at `th`, away from its ends. */
 const blockRadius = (th: number) => Math.min(6 / Math.max(1e-9, Math.abs(Math.sin(th))), 4 / Math.max(1e-9, Math.abs(Math.cos(th))))
 
@@ -32,13 +42,13 @@ const params = (over: Partial<RotaryCarveParams> = {}, bar: Partial<RotaryCarveP
 
 /** The bar after the program, the deepest an entry went straight down into it, and the most any rapid took off it. A rapid down beside a wall runs its
  *  side along it exactly, so rapids are judged with the tool a hair slimmer, as the app's own check does. */
-function carve(segs: MotionSegment[], p: RotaryCarveParams, across = true) {
-  const field = new RotaryField(p.bar, 0.25), swept = p.bar.shape === 'round' ? p.bar.sizeMM / 2 : p.bar.sizeMM * Math.SQRT1_2
+function carve(segs: MotionSegment[], p: RotaryCarveParams, across = true, finish = BALL, cellMM = 0.25) {
+  const field = new RotaryField(p.bar, cellMM), swept = p.bar.shape === 'round' ? p.bar.sizeMM / 2 : p.bar.sizeMM * Math.SQRT1_2
   const HAIR = 0.1
-  let t = surface(p.roughing ? MILL : BALL), slim = surface(p.roughing ? MILL : BALL, HAIR), rapidTook = 0, plungeTook = 0
+  let t = surface(p.roughing ? MILL : finish), slim = surface(p.roughing ? MILL : finish, HAIR), rapidTook = 0, plungeTook = 0
   for (let i = 1; i < segs.length; i++) {
     const s = segs[i], q = segs[i - 1]
-    if (s.toolChange) { t = surface(BALL); slim = surface(BALL, HAIR); continue }
+    if (s.toolChange) { t = surface(finish); slim = surface(finish, HAIR); continue }
     if (s.z >= 0 && q.z >= 0) continue
     const go = (tool: ToolSurface) => field.carve(across ? q.x : q.y, q.a! * Math.PI / 180, swept + q.z, across ? s.x : s.y, s.a! * Math.PI / 180, swept + s.z, tool, s.rapid)
     if (s.rapid) rapidTook = Math.max(rapidTook, go(slim))
@@ -149,4 +159,34 @@ describe('a model carved on the bar', () => {
     expect(() => generateRotaryCarve([block('b', 12)], BALL, true, params())).toThrow(/end of the bar that is held/)
     expect(() => generateRotaryCarve([], BALL, true, params())).toThrow(/no model/)
   })
+
+  // A taper's side leans 5 degrees, so what it finishes square across the bar comes out a cone.
+  const TAPER = { ...tool('taper', 'taper', 1), vbitAngleDeg: 5, maxDepthMM: 25 } as Tool
+  /** Where along the bar the wood of a face stands at each radius, all round: the spread is how far it is from flat. */
+  const face = (f: RotaryField, from: number, to: number, radii: number[]) => {
+    const at: number[] = [], step = Math.sign(to - from)
+    for (const r of radii) for (let k = 0; k < f.na; k += 9) {
+      let i = Math.round(from / f.du)
+      while (i !== Math.round(to / f.du) && f.r[i * f.na + k] < r) i += step
+      at.push(i * f.du)
+    }
+    return { min: Math.min(...at), max: Math.max(...at) }
+  }
+  for (const direction of ['around', 'along'] as const) for (const climb of [false, true]) {
+    it(`has a flat base and flat shoulders under a tapered finish: the mill cuts them to size, passes ${direction}${climb ? ', climbing' : ''}`, () => {
+      const p = params({ direction, climb, stepoverPercent: 30 }); p.roughing!.climb = climb
+      const { field, rapidTook } = carve(generateRotaryCarve([foot(30)], TAPER, true, p), p, true, TAPER, 0.1)
+      const base = face(field, 18, 26, [3, 4, 5, 6, 7, 7.7]), shoulder = face(field, 34, 24, [5, 6, 7, 7.7])
+      expect(base.min).toBeGreaterThan(21.85); expect(base.max).toBeLessThan(22.15)
+      expect(shoulder.min).toBeGreaterThan(27.85); expect(shoulder.max).toBeLessThan(28.15)
+      expect(rapidTook).toBeLessThan(0.05)
+    }, 20000)
+  }
+
+  it('is finished past a flat end after all where a held end leaves no room for the mill beside it', () => {
+    const p = params({ stepoverPercent: 30 }), near = foot(20)   // its base 4 mm from the chuck's stock, the mill 6 across
+    const { field } = carve(generateRotaryCarve([near], TAPER, true, p), p, true, TAPER, 0.1)
+    expect(Math.min(...row(field, 14))).toBeGreaterThan(7.8)
+    expect(Math.max(...row(field, 11.4))).toBeLessThan(7.5)   // the finish has been down beside the base
+  }, 20000)
 })

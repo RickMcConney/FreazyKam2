@@ -14,6 +14,12 @@
 //     has already cut is kept as tip heights on the same lattice, so air is skipped and a move
 //     between cuts clears the stock that stands there now, not the whole bar.
 //
+// SQUARE FACES ARE THE ROUGHING'S TO FINISH: a base, a shoulder, anything square across the bar. A tapered bit
+// cannot leave one flat, as its side leans: it cut the skin the roughing had left flat into a cone. A straight
+// mill can. So the allowance is left outwards and round the bar but NOT ALONG it (`Envelope`), and the mill then
+// goes once round each square face with its side on it, since the spiral's own turns stop anywhere short of it.
+// The finish has only the outside left to take, and does not go past a square end.
+//
 // Heights are radii: the tip's distance from the centreline. In a segment, Z is that less the
 // radius the bare stock sweeps (rotarySweptRadiusMM), so Z0 is the outside of the turning stock as
 // it is the top of a board, and travel at the safe height clears a square bar's corners.
@@ -131,27 +137,30 @@ const LUT = 1024
 /** Surfaces this far apart on one ray are two, not one steep one. */
 const HIDDEN_MM = 0.3
 
-/** The tool's surface over its tip by distance from its axis, grown by `growMM` all over: the
- *  shape that leaves an allowance on the walls as well as the floors. */
-function profileTable(tool: Tool, growMM: number): { R: number; f: Float32Array } {
-  const r = maxCutRadiusMM(tool), R = r + growMM
+/** The tool's surface over its tip by distance from its axis. */
+function profileTable(tool: Tool): { R: number; f: Float32Array } {
+  const R = maxCutRadiusMM(tool)
   const f = new Float32Array(LUT + 2)
-  for (let i = 0; i <= LUT + 1; i++) f[i] = toolProfileHeightMM(tool, Math.max(0, Math.min(R, (i / LUT) * R) - growMM))
+  for (let i = 0; i <= LUT + 1; i++) f[i] = toolProfileHeightMM(tool, Math.min(R, (i / LUT) * R))
   return { R, f }
 }
 
+/** With `growMM` an allowance is left outwards and ROUND the bar, and none along it: the tool counts as that
+ *  much wider across the bar only, and stands that much higher. */
 export class Envelope {
+  /** How far the tool reaches, allowance and all. */
   readonly R: number
+  private along: number
   private f: Float32Array
   constructor(private map: RadialMap, tool: Tool, private growMM = 0) {
-    const t = profileTable(tool, growMM)
-    this.R = t.R; this.f = t.f
+    const t = profileTable(tool)
+    this.along = t.R; this.R = t.R + growMM; this.f = t.f
   }
 
   /** The lowest radius the tip may stand at over (u, theta). */
   at(u: number, th: number): number {
-    const { map: m, R, f } = this
-    const k = LUT / R, R2 = R * R
+    const { map: m, R: wide, along: R, f } = this
+    const k = LUT / R, R2 = R * R, narrow = R / wide
     const row = Math.floor((u - m.u0) / m.du), reach = Math.ceil(R / m.du) + 1
     let best = 0
     // Nearest rows first: they settle the answer, and the rest are then passed over at a glance.
@@ -160,7 +169,7 @@ export class Envelope {
       if (i < 0 || i >= m.nu || m.rowMax[i] <= 0) continue
       const near = Math.max(0, Math.abs(m.u0 + (i + 0.5) * m.du - u) - m.du / 2)
       if (near > R || m.rowMax[i] - f[(near * k) | 0] <= best) continue
-      const half = m.rowMin[i] > R ? Math.asin(R / m.rowMin[i]) : Math.PI / 2
+      const half = m.rowMin[i] > wide ? Math.asin(wide / m.rowMin[i]) : Math.PI / 2
       const base = i * m.na, span = Math.ceil(half / m.dth) + 1
       const mid = Math.floor(th / m.dth)
       for (let j = -span; j <= span; j++) {
@@ -170,7 +179,7 @@ export class Envelope {
         if (r <= best) continue
         const d = m.sth[base + c] - th, h = r * Math.cos(d)
         if (h > best) {
-          const across = r * Math.sin(d), along = m.su[base + c] - u
+          const across = r * Math.sin(d) * narrow, along = m.su[base + c] - u
           const d2 = across * across + along * along
           if (d2 <= R2) {
             const v = h - f[(Math.sqrt(d2) * k) | 0]
@@ -183,7 +192,7 @@ export class Envelope {
         if (n === 0 || r - n < HIDDEN_MM) continue
         const e = m.innerTh[base + c] - th, h2 = n * Math.cos(e)
         if (h2 <= best) continue
-        const across = n * Math.sin(e), along = m.innerU[base + c] - u
+        const across = n * Math.sin(e) * narrow, along = m.innerU[base + c] - u
         const d2 = across * across + along * along
         if (d2 > R2) continue
         const v = h2 - f[(Math.sqrt(d2) * k) | 0]
@@ -200,7 +209,7 @@ export class Envelope {
 function stockTips(bar: RotaryCarveParams['bar'], tool: Tool): (th: number) => number {
   const half = bar.sizeMM / 2
   if (bar.shape === 'round') return () => half
-  const { R, f } = profileTable(tool, 0)
+  const { R, f } = profileTable(tool)
   const table = new Float32Array(361)
   for (let q = 0; q <= 360; q++) {
     const th = (q / 360) * (Math.PI / 2)
@@ -222,6 +231,39 @@ function stockTips(bar: RotaryCarveParams['bar'], tool: Tool): (th: number) => n
 /** The bar's own surface, by angle. */
 export const barSurface = (shape: RotaryShape, sizeMM: number) => (th: number): number =>
   shape === 'round' ? sizeMM / 2 : sizeMM / 2 / Math.max(Math.abs(Math.cos(th)), Math.abs(Math.sin(th)))
+
+// ─── Square faces ─────────────────────────────────────────────────────────────
+
+/** Within about 4 degrees of square across the bar. A face leaning by a taper's own 5 is not one. */
+const SQUARE = 0.9975
+
+/** A face square across the bar: where along it, which way it looks (1: towards the tail), how far out it reaches. */
+interface SquareFace { u: number; out: 1 | -1; rim: number; area: number }
+
+/** The square faces of a piece in the bar's frame, read off its triangles: those of one plane together, and only
+ *  what is worth a turn of the bar. */
+export function squareFaces(p: Float32Array, idx: Uint32Array | null): SquareFace[] {
+  const planes = new Map<string, SquareFace>(), n = idx ? idx.length : p.length / 3
+  // From inside a closed model a triangle looks out by the way it is wound; the sum over all of it says which way that is.
+  let volume = 0
+  for (let t = 0; t + 2 < n; t += 3) {
+    const a = (idx ? idx[t] : t) * 3, b = (idx ? idx[t + 1] : t + 1) * 3, c = (idx ? idx[t + 2] : t + 2) * 3
+    const e1u = p[b] - p[a], e1v = p[b + 1] - p[a + 1], e1w = p[b + 2] - p[a + 2]
+    const e2u = p[c] - p[a], e2v = p[c + 1] - p[a + 1], e2w = p[c + 2] - p[a + 2]
+    const nu = e1v * e2w - e1w * e2v, nv = e1w * e2u - e1u * e2w, nw = e1u * e2v - e1v * e2u, len = Math.hypot(nu, nv, nw)
+    volume += p[a] * nu + p[a + 1] * nv + p[a + 2] * nw
+    if (len === 0 || Math.abs(nu) < SQUARE * len) continue
+    const u = (p[a] + p[b] + p[c]) / 3, out = nu > 0 ? 1 : -1, key = `${out} ${Math.round(u / 0.02)}`
+    const f = planes.get(key) ?? { u, out, rim: 0, area: 0 }
+    // Their furthest out along the bar, so the mill's side is never asked into the wood behind it.
+    f.u = out > 0 ? Math.max(f.u, u) : Math.min(f.u, u)
+    f.rim = Math.max(f.rim, Math.hypot(p[a + 1], p[a + 2]), Math.hypot(p[b + 1], p[b + 2]), Math.hypot(p[c + 1], p[c + 2]))
+    f.area += len / 2
+    planes.set(key, f)
+  }
+  return [...planes.values()].map((f) => (volume < 0 ? { ...f, out: -f.out as 1 | -1 } : f))
+    .filter((f) => f.area > Math.max(3, 0.1 * Math.PI * f.rim * f.rim)).sort((s, t) => s.u - t.u)
+}
 
 // ─── Lattices ─────────────────────────────────────────────────────────────────
 
@@ -277,6 +319,8 @@ const LINK_CLEAR_MM = 1
 /** The tip sets down at a rapid to this above the stock and feeds the rest. */
 const APPROACH_MM = 1
 const RAMP = Math.tan(8 * DEG)
+/** The mill's side stands this far off a square face: on it exactly, the face would lift the tool over itself. */
+const FACE_CLEAR_MM = 0.01
 /** A rib of stock this thin between two pieces is cleared with them: standing, it would snap off. */
 const THIN_RIB_MM = 6
 
@@ -421,6 +465,19 @@ export function generateRotaryCarve(models: CarveModel[], tool: Tool, across: bo
   const rowThin = (i: number) => { let n = 0; for (let k = 0; k < na; k++) if (map.rho[i * na + k] < stem) n++; return n > na / 50 }
   const rowOf = (u: number) => Math.max(0, Math.min(map.nu - 1, Math.floor((u - u0) / map.du)))
   const stemRow = (i: number) => map.fill(i, () => stem)
+  // The square faces, for a roughing bit with straight sides to cut to size, and which ends of the pieces are one.
+  const straight = !!rough && rough.tool.type !== 'taper' && rough.tool.type !== 'vbit'
+  const faces = straight ? pieces.flatMap((q) => squareFaces(q.v, q.m.indices).filter((f) => f.rim > stem + 0.3)) : []
+  const flatEnd = (q: { a: number; b: number }, u: number, out: 1 | -1) => {
+    let near = 0
+    for (let i = rowOf(Math.min(u, u - out)); i <= rowOf(Math.max(u, u - out)); i++) if (u - out > q.a - 1 && u - out < q.b + 1) for (let k = 0; k < na; k++) near = Math.max(near, map.rho[i * na + k])
+    // With room beside it for the mill: a neighbour or a held end too near, and the finish does what it can.
+    const from = Math.max(lo, ...pieces.map((o) => (o.b < u ? o.b : -Infinity))), to = Math.min(bar.freeEnd ? Infinity : hi, ...pieces.map((o) => (o.a > u ? o.a : Infinity)))
+    if ((out > 0 ? to - u : u - from) < 2 * roughR + 0.1) return false
+    // All but a small chamfer of the end, and whole.
+    return faces.some((f) => f.out === out && Math.abs(f.u - u) < 0.01 && f.rim >= 0.8 * near && f.area >= 0.75 * Math.PI * f.rim * f.rim)
+  }
+  const ends = pieces.map((q) => ({ a: flatEnd(q, q.a, -1), b: flatEnd(q, q.b, 1) }))
   for (const q of pieces) {
     const mid = rowOf((q.a + q.b) / 2)
     for (let i = rowOf(q.a); i < mid && rowThin(i); i++) stemRow(i)
@@ -514,6 +571,25 @@ export function generateRotaryCarve(models: CarveModel[], tool: Tool, across: bo
       sky.relevel(lat.map((_, z) => zones[z]), lat, prev)
       if (at <= deepest) break
     }
+    // ── The square faces ──
+    for (const f of faces) {
+      const u = f.u + f.out * (roughR + FACE_CLEAR_MM), n = perTurnOf(0.6), over = Math.ceil(n / 36)
+      if (!zones.some(([a, b]) => u >= a && u <= b)) continue
+      const ring: Lattice = { n: n + over + 1, u: new Float32Array(n + over + 1).fill(u), pass: new Int32Array(n + over + 1), joined: true,
+        turn: Float64Array.from({ length: n + over + 1 }, (_, i) => (rough.climb ? -1 : 1) * (i / n) * TAU) }
+      const low = Float32Array.from(ring.turn, (a) => env.at(u, ((a % TAU) + TAU) % TAU))
+      // The skin on the face reaches no further out than its rim and the allowance on that.
+      const top = Math.min(swept, f.rim + rough.allowanceMM)
+      let was = new Float32Array(ring.n).fill(top), floor = Infinity
+      for (const v of low) if (v < floor) floor = v
+      if (floor > top - 0.05) continue
+      for (let level = top - down; ; level -= down) {
+        const at = Math.max(level, floor), cur = low.map((v) => Math.max(v, at))
+        layer([ring], [cur], [was], 0.02, true, 0.02, roughR)
+        was = was.map((v, i) => Math.min(v, cur[i]))
+        if (at <= floor) break
+      }
+    }
     if (rough.tool.id !== tool.id) out.toolChange(tool.id)
   }
 
@@ -523,7 +599,8 @@ export function generateRotaryCarve(models: CarveModel[], tool: Tool, across: bo
     const stock = stockTips(bar, tool)
     const step = Math.max(0.03, tool.diameterMM * p.stepoverPercent / 100)
     // Only what each piece needs: the room beside it has been cleared and is thrown away.
-    const spans = merge(pieces.map((q): Zone => [Math.max(lo + toolR, q.a - toolR - 0.2), Math.min(bar.freeEnd && q === last ? bar.lengthMM + toolR : hi - toolR, q.b + toolR + 0.2)]))
+    const spans = merge(pieces.map((q, i): Zone => [Math.max(lo + toolR, ends[i].a ? q.a : q.a - toolR - 0.2),
+      Math.min(bar.freeEnd && q === last ? bar.lengthMM + toolR : hi - toolR, ends[i].b ? q.b : q.b + toolR + 0.2)]))
     const lat = spans.map((z) => {
       if (p.direction === 'along') return lines(z, Math.max(8, Math.ceil((TAU * Math.min(swept, reach)) / step)), Math.min(0.12, step))
       // STEPS CLOSE UP WHERE THE SIDE IS STEEP, so the ridges stay as low on a collar's face as on

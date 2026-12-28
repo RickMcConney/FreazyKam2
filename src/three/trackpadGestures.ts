@@ -16,6 +16,12 @@
 // ahead as it was, at the depth of the stock under the cursor — its top face, or its bottom
 // from below it — and a step is a share of the real distance. The view does not move; the
 // orbit then turns about what was zoomed into.
+//
+// ON A BAR the top face is no measure: a turned neck lies far under it, so the target closed on that
+// plane while the wood was still well off, and pan and zoom both crawled; a step further and the camera
+// was through the plane, the bottom counted instead, and the same view panned fast again. `bar` gives
+// the wood itself (three/barDepth), and a PAN is measured from it too, not from wherever the last zoom
+// left the target. A board has none of this and keeps its plane.
 
 import * as THREE from 'three'
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -24,9 +30,11 @@ import { panDelta, wheelClassifier } from '../canvas/wheelGesture'
 // How far an orbit turns per pixel of scroll — about what a mouse drag over the same
 // distance turns.
 const ORBIT_RAD_PER_PX = 0.006
+/** Scroll events further apart than this are two gestures. */
+const SCROLL_GAP_MS = 200
 
 export function installTrackpadGestures(el: HTMLElement, camera: THREE.PerspectiveCamera, controls: OrbitControls,
-  stockTopY: () => number): () => void {
+  stockTopY: () => number, bar: () => ((ray: THREE.Ray) => THREE.Vector3 | null) | null = () => null): () => void {
   const classify = wheelClassifier()
   const offset = new THREE.Vector3()
   const move = new THREE.Vector3()
@@ -66,14 +74,42 @@ export function installTrackpadGestures(el: HTMLElement, camera: THREE.Perspecti
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
   const hit = new THREE.Vector3()
   const ahead = new THREE.Vector3()
+  /** The wood of a bar under a point of the view, or nearest to it on screen where that is off the bar.
+   *  Null: no wood in view. */
+  const barWood = (woodAt: (ray: THREE.Ray) => THREE.Vector3 | null, x: number, y: number): THREE.Vector3 | null => {
+    const under = woodAt(ray.ray)
+    if (under) return under
+    const N = 9, spots: { x: number; y: number; d: number }[] = []
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const sx = (2 * i + 1) / N - 1, sy = (2 * j + 1) / N - 1
+      spots.push({ x: sx, y: sy, d: Math.hypot((sx - x) * camera.aspect, sy - y) })
+    }
+    for (const s of spots.sort((a, b) => a.d - b.d)) {
+      ray.setFromCamera(ndc.set(s.x, s.y), camera)
+      const p = woodAt(ray.ray)
+      if (p) return p
+    }
+    return null
+  }
   /** The orbit target, still straight ahead, at the depth of the stock under (x, y). */
-  const retarget = (clientX: number, clientY: number) => {
+  let held: { wood: THREE.Vector3; x: number; y: number; at: number } | null = null
+  const retarget = (clientX: number, clientY: number, zooming = false, now = 0) => {
     const r = el.getBoundingClientRect()
     if (r.width <= 0 || r.height <= 0) return
     ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1)
     camera.updateMatrixWorld()
     ray.setFromCamera(ndc, camera)
     camera.getWorldDirection(ahead)
+    const woodAt = bar()
+    if (woodAt) {
+      // Zooming on one spot keeps the point it began on: the zoom holds that point under the cursor anyway.
+      const same = zooming && held && now - held.at < SCROLL_GAP_MS && Math.hypot(clientX - held.x, clientY - held.y) < 3
+      const wood = same ? held!.wood : barWood(woodAt, ndc.x, ndc.y)
+      held = zooming && wood ? { wood, x: clientX, y: clientY, at: now } : null
+      const depth = wood ? hit.copy(wood).sub(camera.position).dot(ahead) : 0
+      if (depth > camera.near) controls.target.copy(camera.position).addScaledVector(ahead, depth)
+      return
+    }
     for (const y of [stockTopY(), 0]) {
       plane.constant = -y
       if (!ray.ray.intersectPlane(plane, hit)) continue
@@ -84,16 +120,28 @@ export function installTrackpadGestures(el: HTMLElement, camera: THREE.Perspecti
     }
   }
 
+  let lastScroll = -Infinity
   const onWheel = (e: WheelEvent) => {
     if (controls.enabled === false) return
     // Never the page: Ctrl + wheel (a pinch, on Windows and in Chrome) would zoom it.
     e.preventDefault()
     const kind = classify(e as WheelEvent & { wheelDeltaY?: number })
-    if (kind !== 'pan') { retarget(e.clientX, e.clientY); return }   // a pinch or a mouse wheel: the controls zoom
+    if (kind !== 'pan') { retarget(e.clientX, e.clientY, true, e.timeStamp); return }   // a pinch or a mouse wheel: the controls zoom
     e.stopPropagation()
     const { dx, dy } = panDelta(e, el.clientHeight)
-    if (e.shiftKey) orbit(dx, dy)
-    else pan(dx, dy)
+    // Measured once, as the fingers start: over relief it would change speed under them.
+    const began = e.timeStamp - lastScroll > SCROLL_GAP_MS
+    lastScroll = e.timeStamp
+    if (e.shiftKey) { orbit(dx, dy); return }
+    if (began && bar()) retarget(e.clientX, e.clientY)
+    pan(dx, dy)
+  }
+
+  // A drag the controls take for a pan: the middle or right button, the left with a modifier, or a second finger.
+  const onDown = (e: PointerEvent) => {
+    if (controls.enabled === false || !bar()) return
+    const pans = e.pointerType === 'touch' ? !e.isPrimary : e.button === 1 || e.button === 2 || (e.button === 0 && (e.ctrlKey || e.metaKey || e.shiftKey))
+    if (pans) retarget(e.clientX, e.clientY)
   }
 
   // Safari: each change carries the scale since the pinch began.
@@ -116,11 +164,13 @@ export function installTrackpadGestures(el: HTMLElement, camera: THREE.Perspecti
 
   const opts = { passive: false, capture: true } as AddEventListenerOptions
   el.addEventListener('wheel', onWheel, opts)
+  el.addEventListener('pointerdown', onDown, { capture: true })
   el.addEventListener('gesturestart', gStart, opts)
   el.addEventListener('gesturechange', gChange, opts)
   el.addEventListener('gestureend', gStart, opts)
   return () => {
     el.removeEventListener('wheel', onWheel, opts)
+    el.removeEventListener('pointerdown', onDown, { capture: true })
     el.removeEventListener('gesturestart', gStart, opts)
     el.removeEventListener('gesturechange', gChange, opts)
     el.removeEventListener('gestureend', gStart, opts)

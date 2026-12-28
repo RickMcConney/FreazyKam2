@@ -222,7 +222,16 @@ export default function ThreeView() {
     // Zoom towards what is under the cursor, as the 2D canvas does.
     controls.zoomToCursor = true
     // Trackpad: two fingers pan, Shift + two fingers orbit, a pinch zooms (trackpadGestures.ts).
-    const removeTrackpadGestures = installTrackpadGestures(container, camera, controls, () => useWorkpieceStore.getState().thicknessMM)
+    const removeTrackpadGestures = installTrackpadGestures(container, camera, controls, () => useWorkpieceStore.getState().thicknessMM, () => {
+      const r = sceneRef.current, view = r?.bar
+      if (!r || !view) return null
+      return (ray) => {
+        // With no program loaded the models are looked at, through the bar they lie in.
+        const model = r.barModels.visible && r.barModels.children.length > 0
+          ? new THREE.Raycaster(ray.origin, ray.direction).intersectObject(r.barModels, true)[0] : undefined
+        return model?.point ?? view.woodAt(ray)
+      }
+    })
 
     const workpieceGroup = new THREE.Group()
     const toolpathGroup  = new THREE.Group()

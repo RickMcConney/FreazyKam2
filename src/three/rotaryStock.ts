@@ -10,6 +10,7 @@ import { heldTailMM, type RotaryFrame, type RotaryStock } from '../cam/rotary'
 import { barSurface } from '../cam/rotaryCarve'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { SimSegment, ToolState } from '../sim/gcodeParser'
+import { GONE_MM, rayToBar } from './barDepth' // what a tip run along the centreline leaves is under GONE_MM
 import { carveMove, RotaryField, surfaceOf, type ToolSurface } from '../sim/rotaryField'
 
 const RAD = Math.PI / 180
@@ -41,8 +42,6 @@ export interface RotaryLook { map: THREE.Texture; tileMM: [number, number]; opac
 
 const MAX_CELLS = 1_100_000
 const CHECKPOINTS = 14
-/** Wood thinner than this is gone: what a tip run along the centreline leaves in the arithmetic. */
-const GONE_MM = 0.08
 
 export class RotaryStockView {
   readonly group = new THREE.Group()
@@ -94,6 +93,13 @@ export class RotaryStockView {
       new THREE.LineBasicMaterial({ color: look.lineColor, depthTest: false, transparent: true, opacity: 0.6 }))
     this.line.renderOrder = 5
     this.group.add(this.line)
+  }
+
+  /** Where a ray in the scene meets the wood as it is cut now. */
+  woodAt(ray: THREE.Ray): THREE.Vector3 | null {
+    this.group.updateMatrixWorld()
+    const t = rayToBar(ray.clone().applyMatrix4(this.group.matrixWorld.clone().invert()), this.field, this.bar.lengthMM, this.frame.sweptMM)
+    return t === null ? null : ray.at(t, new THREE.Vector3())
   }
 
   /** Seen through while the models inside it are what there is to look at. */

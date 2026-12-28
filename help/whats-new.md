@@ -8,6 +8,9 @@ Newest first. The date at the bottom right of the app is the version you have.
 - **Align** is a tool of its own under **Modify**, with the buttons that were in Properties.
 - A toolpath's estimated cut time is at the top right of its form. The Estimate section and the simulate button at the foot are gone.
 - Fixed: with every path clicked out of a toolpath's **Paths** list, each was shown twice, as in and as out.
+- **Rotary Carve** leaves flat bases and square shoulders flat. The roughing end mill cuts them to size, and leaves its allowance only on the outside for the finishing bit. A tapered bit used to turn them into a cone.
+- Fixed: the simulated finish of rotary stock changed a little with the playback speed.
+- Fixed: in the 3D view of rotary stock, panning and zooming slowed to a crawl close to a turned part. The part now follows the pointer at any zoom.
 - With the grid locked, the locked size is the finest line on the canvas. Zoomed out, heavier numbered lines help you count squares; zoomed in, every line is one locked square and has its number.
 - The canvas grid is easier to see, in both themes.
 - A toolpath's feed, plunge and spindle override opens in the form, under the line you click, and folds away with **Done**. It was a window.

@@ -35,6 +35,9 @@ For a round or square bar held between a chuck and a tailstock, and turned by an
 
 Every model on the bar is carved. Hide one to leave it out. Saw the stems off afterwards.
 
+Flat bases and square shoulders are cut to size by the roughing bit, so a tapered finishing bit does not turn them into
+a cone. This needs a straight-sided roughing bit, and room for it beside the piece.
+
 The tool stays over the middle of the bar, so undercuts can't be carved.
 
 **Zero the machine:** on the **Machine** step, zero across the bar on its centreline, along it at the distance from the chuck

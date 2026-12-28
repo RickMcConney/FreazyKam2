@@ -103,7 +103,7 @@ Click **CAM → Rotary Carve**. One operation carves every model on the bar. Hid
 | **Direction** | For **Around** passes, set for each bit. **Conventional** pushes against the way the bar turns. **Climb** turns the bar the other way (see below) |
 | **Stem Diameter** | The stem left at each end of a piece to hold it. Saw it off afterwards |
 | **Finishing** | A taper, or a ball nose |
-| **Roughing** | Usually an end mill. It takes the bar down in layers and leaves an **Allowance** for the finish |
+| **Roughing** | Usually an end mill. It takes the bar down in layers and leaves an **Allowance** on the outside for the finish. Flat bases and square shoulders it cuts to size itself, so a taper does not turn them into a cone |
 
 A **taper** is a good finishing bit: it reaches down beside a tall part and still cuts fine detail. The form
 warns when a bit is shorter than the deepest cut.

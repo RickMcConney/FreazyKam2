@@ -73,21 +73,30 @@ export class RotaryField {
    * One move: the tip from (u0, a0, r0) to (u1, a1, r1), angles in radians, radii from the
    * centreline. Returns the most it took off any one cell. `rapid` marks what it lowers; a cut
    * clears the mark wherever it reaches.
+   *
+   * `from` and `to` cut only that stretch of the move, as playback does frame by frame. THE STAMPS ARE THE WHOLE
+   * MOVE'S, wherever it is cut in two: laid out afresh over each stretch they fell in other places at every
+   * playback speed, and the finish of the wood changed with it. So the wood trails the tool by up to a stamp.
    */
-  carve(u0: number, a0: number, r0: number, u1: number, a1: number, r1: number, tool: ToolSurface, rapid: boolean): number {
+  carve(u0: number, a0: number, r0: number, u1: number, a1: number, r1: number, tool: ToolSurface, rapid: boolean, from = 0, to = 1): number {
     const far = Math.max(r0, r1, 1)
     const len = Math.hypot(u1 - u0, r1 - r0, (a1 - a0) * far)
     // Stamped closely enough that the ridges between stamps are microns.
     const n = Math.max(1, Math.ceil(len / Math.max(this.cellMM * 0.75, tool.R * 0.12)))
     let most = 0
-    for (let s = n === 1 && len === 0 ? 1 : 0; s <= n; s++) {
+    const first = from > 0 ? Math.floor(from * n + 1e-9) + 1 : len === 0 ? 1 : 0, last = to >= 1 ? n : Math.floor(to * n + 1e-9)
+    // Half of what lies between two stamps: at the very edge of the tool a stamp is a sliver narrower than that,
+    // and the row there, a flat face's, came out in teeth. Taken at the outside of the bar, where they lie furthest apart.
+    const outside = this.bar.shape === 'round' ? this.bar.sizeMM / 2 : this.bar.sizeMM * Math.SQRT1_2
+    const between = Math.hypot(u1 - u0, r1 - r0, (a1 - a0) * outside) / n / 2
+    for (let s = first; s <= last; s++) {
       const t = s / n
-      most = Math.max(most, this.stamp(u0 + (u1 - u0) * t, a0 + (a1 - a0) * t, r0 + (r1 - r0) * t, tool, rapid))
+      most = Math.max(most, this.stamp(u0 + (u1 - u0) * t, a0 + (a1 - a0) * t, r0 + (r1 - r0) * t, tool, rapid, between))
     }
     return most
   }
 
-  private stamp(u: number, a: number, tipR: number, { R, f }: ToolSurface, rapid: boolean): number {
+  private stamp(u: number, a: number, tipR: number, { R, f }: ToolSurface, rapid: boolean, between: number): number {
     const { nu, na, du, dth, r, mark, sin, cos } = this
     const tip = Math.max(0.02, tipR), k = LUT / R
     const i0 = Math.max(0, Math.ceil((u - R) / du)), i1 = Math.min(nu - 1, Math.floor((u + R) / du))
@@ -95,7 +104,7 @@ export class RotaryField {
     const so = Math.sin(off), co = Math.cos(off)
     let most = 0
     for (let i = i0; i <= i1; i++) {
-      const x = Math.abs(i * du - u), half = Math.sqrt(Math.max(0, R * R - x * x)), base = i * na
+      const x = Math.abs(i * du - u), half = Math.max(Math.min(between, R), Math.sqrt(Math.max(0, R * R - x * x))), base = i * na
       const start = tip + f[(x * k) | 0]
       for (let side = -1; side <= 1; side += 2) {
         for (let j = side < 0 ? 1 : 0; j < na / 4; j++) {
@@ -113,12 +122,12 @@ export class RotaryField {
           for (let it = 0; it < 4; it++) {
             const y = s * sd
             if (y > half) { s = Infinity; break }
-            s = (tip + f[(Math.sqrt(x * x + y * y) * k) | 0]) / cd
+            s = (tip + f[Math.min(LUT, (Math.sqrt(x * x + y * y) * k) | 0)]) / cd
           }
           // Further out than the tool's side the ray is in wood again: what is there still stands
           // (an ear beside the centreline, with the tool cutting between them). A radius cannot
           // say there is a gap under it, so the cell waits until the tool takes the outside too.
-          if (s < had && (had * sd > half || had * cd < tip + f[(Math.sqrt(x * x + had * sd * had * sd) * k) | 0])) continue
+          if (s < had && (had * sd > half || had * cd < tip + f[Math.min(LUT, (Math.sqrt(x * x + had * sd * had * sd) * k) | 0)])) continue
           if (s < had) {
             if (had - s > most) most = had - s
             r[at] = s
@@ -159,8 +168,7 @@ export function carveMove(field: RotaryField, s: SimSegment, frame: RotaryFrame,
   if (s.z >= 0 && s.prevZ >= 0) return 0
   const u0 = alongBar(s.prevX, s.prevY, frame), u1 = alongBar(s.x, s.y, frame)
   const a0 = s.prevA! * RAD, a1 = s.a! * RAD, r0 = frame.sweptMM + s.prevZ, r1 = frame.sweptMM + s.z
-  const at = (p: number, q: number, t: number) => p + (q - p) * t
-  return field.carve(at(u0, u1, from), at(a0, a1, from), at(r0, r1, from), at(u0, u1, to), at(a0, a1, to), at(r0, r1, to), tool, s.rapid)
+  return field.carve(u0, a0, r0, u1, a1, r1, tool, s.rapid, from, to)
 }
 
 /** The rapids that go into the bar, as sim/rapidGouge finds a board's: each is JUDGED with the tool
