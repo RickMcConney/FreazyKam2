@@ -1,6 +1,11 @@
 import * as opentype from 'opentype.js'
 import { loadSvgStrokeShim } from './svgStrokeFont'
 import { fmt4 as f } from '../util/num'
+import { areaPathsD, FillRule, unionD } from 'clipper2-ts'
+import { flattenPath, signedArea } from '../cam/pathFlattener'
+import { fromCP, toCP, type CPRing } from '../cam/clipperAdapters'
+import { ringToD } from './polyOps'
+import { DEFAULT_FONT_FAMILY, fontDef, replacedFontSize } from './fontLibrary'
 
 export interface TextParams {
   type: 'text'
@@ -10,38 +15,6 @@ export interface TextParams {
   fontSize: number
   fontFamily: string
 }
-
-const BASE = import.meta.env.BASE_URL
-
-// `svg` marks a single-stroke font in the SVG-font format (value = asset URL). It
-// renders as open strokes — ideal for engraving — and flows through the same
-// getPath() interface as the TTF/WOFF outline fonts loaded from `url`.
-export interface FontDef { label: string; family: string; url?: string; svg?: string }
-
-// The single-stroke face, named so anything that needs engravable text for its
-// own reasons (the gear's tooth-count number) asks for it by this constant rather
-// than by a string literal that can drift from the AVAILABLE_FONTS entry.
-export const SINGLE_LINE_FONT_FAMILY = 'Relief SingleLine'
-
-export const AVAILABLE_FONTS: FontDef[] = [
-  { label: 'Roboto', family: 'Roboto', url: `${BASE}fonts/Roboto-Regular.ttf` },
-  { label: 'AV Hershey Complex Heavy', family: 'AV Hershey Complex Heavy', url: `${BASE}fonts/AVHersheyComplexHeavy.ttf` },
-  { label: 'AV Hershey Simplex Light', family: 'AV Hershey Simplex Light', url: `${BASE}fonts/AVHersheySimplexLight.ttf` },
-{ label: 'Comic Sans MS', family: 'Comic Sans MS', url: `${BASE}fonts/Comic%20Sans%20MS.ttf` },
-  { label: 'Courier New Bold', family: 'Courier New Bold', url: `${BASE}fonts/Courier%20New%20Bold.ttf` },
-  { label: 'Times New Roman', family: 'Times New Roman', url: `${BASE}fonts/Times%20New%20Roman.ttf` },
-  { label: 'Roboto Mono', family: 'Roboto Mono', url: `${BASE}fonts/roboto-mono-regular.woff` },
-  { label: 'Open Sans', family: 'Open Sans', url: `${BASE}fonts/open-sans-regular.woff` },
-  // Single-stroke engraving font (Relief SingleLine, OFL) — open strokes ideal for V-bit/engrave
-  { label: 'Relief SingleLine (single-line)', family: SINGLE_LINE_FONT_FAMILY, svg: `${BASE}fonts/ReliefSingleLineSVG-Regular.svg` },
-]
-
-/** True for single-stroke faces (SVG-stroke) — text renders as open strokes. */
-export function isSingleStrokeFont(family: string): boolean {
-  return !!AVAILABLE_FONTS.find((f) => f.family === family)?.svg
-}
-
-export const DEFAULT_FONT_FAMILY = 'Roboto'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const fontCache = new Map<string, any>()
@@ -55,13 +28,31 @@ export const fontsVersion = (): number => fontsLanded
 export const onFontsLanded = (f: () => void): (() => void) => { fontListeners.add(f); return () => { fontListeners.delete(f) } }
 function fontLanded() { fontsLanded++; for (const f of fontListeners) f() }
 
-export async function loadFont(family: string): Promise<void> {
-  if (fontCache.has(family)) return
-  const existing = fontPromises.get(family)
-  if (existing) return existing
+/** opentype.js throws on letter substitutions it does not know, for the whole text (Oswald, Lora,
+ *  Great Vibes). Such a font is drawn without substitutions: plain letters, kerning kept. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function survivesSubstitutions(font: any): any {
+  const own = font.stringToGlyphs
+  font.stringToGlyphs = function (...args: unknown[]) {
+    try {
+      return own.apply(this, args)
+    } catch (err) {
+      if (!font.tables.gsub) throw err
+      font.tables.gsub = undefined
+      return own.apply(this, args)
+    }
+  }
+  return font
+}
 
-  const def = AVAILABLE_FONTS.find((f) => f.family === family)
-  if (!def) return
+/** The font file's bytes as a font. Throws when it is not one opentype.js reads. */
+export const parseFont = (bytes: ArrayBuffer) => survivesSubstitutions(opentype.parse(bytes))
+
+export async function loadFont(family: string): Promise<void> {
+  const def = fontDef(family)
+  if (!def || fontCache.has(def.family)) return
+  const existing = fontPromises.get(def.family)
+  if (existing) return existing
 
   const p = (async () => {
     try {
@@ -69,49 +60,53 @@ export async function loadFont(family: string): Promise<void> {
       if (def.svg) {
         const shim = await loadSvgStrokeShim(def.svg)
         if (!shim) throw new Error(`SVG stroke font "${def.svg}" not found`)
-        fontCache.set(family, shim)
+        fontCache.set(def.family, shim)
         fontLanded()
         return
       }
       const res = await fetch(def.url!)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const buf = await res.arrayBuffer()
-      const font = opentype.parse(buf)
-      fontCache.set(family, font)
+      fontCache.set(def.family, parseFont(await res.arrayBuffer()))
       fontLanded()
     } catch (err) {
       console.warn(`[textGenerator] Failed to load font "${family}":`, err)
       // Forget the attempt, or every later loadFont returns this settled promise and a
       // transient failure (offline before the fonts were cached) lasts the whole session.
-      fontPromises.delete(family)
+      fontPromises.delete(def.family)
     }
   })()
 
-  fontPromises.set(family, p)
+  fontPromises.set(def.family, p)
   return p
-}
-
-export function isFontLoaded(family: string): boolean {
-  return fontCache.has(family)
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function getFont(family: string): any | null {
-  return fontCache.get(family) ?? null
+  const def = fontDef(family)
+  return (def && fontCache.get(def.family)) ?? null
 }
 
-export function preloadFonts(): void {
-  for (const { family } of AVAILABLE_FONTS) {
-    loadFont(family)
-  }
+export const isFontLoaded = (family: string): boolean => getFont(family) !== null
+
+/** The characters of `text` a loaded font has no letter for: they come out as a box or a gap. */
+export function missingLetters(family: string, text: string): string[] {
+  const font = getFont(family)
+  if (!font) return []
+  return [...new Set(text)].filter((ch) => ch.trim() && !font.hasChar(ch))
 }
 
+/** The font a text is drawn with: its own, or while that is not here the default as a stand-in. */
+const drawnWith = (family: string) => getFont(family) ?? getFont(DEFAULT_FONT_FAMILY)
 
-/** Cap-height scaling: the font size the font is asked for so `fontSize` is the CAP height. */
-function scaledSizeFor(font: any, fontSize: number): number {
+/** Cap-height scaling: the font size the font is asked for so the text's size is the CAP height. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function scaledSizeFor(font: any, { fontFamily, fontSize }: TextParams): number {
   // sCapHeight is in font units; fall back to ascender if absent.
-  const capHeight: number = font.tables?.os2?.sCapHeight || font.ascender
-  return fontSize * (font.unitsPerEm / capHeight)
+  let capHeight: number = font.tables?.os2?.sCapHeight || font.ascender
+  // Some fonts state it wrong (Rye 363 for an H of 1550), so the H itself has the last word.
+  const h: number = font.charToGlyph && font.hasChar('H') ? font.charToGlyph('H').getBoundingBox().y2 : 0
+  if (h > 0 && Math.abs(capHeight - h) > 0.02 * h) capHeight = h
+  return fontSize * replacedFontSize(fontFamily) * (font.unitsPerEm / capHeight)
 }
 
 /** A font path's commands (screen Y-down, as opentype.js and the stroke shim both give them)
@@ -142,13 +137,66 @@ function commandsToD(commands: any[], bx: number, by: number): string {
   return cmds.join(' ')
 }
 
+// ─── Letters that run into each other ─────────────────────────────────────────
+//
+// A script font joins its letters by overlapping them. Filled as a font is, that is one shape;
+// everything here reads a path by even-odd, where the overlap is a hole. So letters that overlap
+// are made one outline. Only those: the rest keep their curves exactly as the font has them.
+
+/** Chord tolerance of a merged outline, mm. */
+const MERGE_TOL = 0.01
+
+interface Letter { d: string; rings: CPRing[]; x1: number; y1: number; x2: number; y2: number }
+
+function letterOf(d: string): Letter {
+  const rings = flattenPath(d, MERGE_TOL).filter((r) => r.length >= 3).map(toCP)
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity
+  for (const r of rings) for (const p of r) {
+    x1 = Math.min(x1, p.x); x2 = Math.max(x2, p.x); y1 = Math.min(y1, p.y); y2 = Math.max(y2, p.y)
+  }
+  return { d, rings, x1, y1, x2, y2 }
+}
+
+/** The rings as the font fills them, or null when even-odd fills them the same. */
+function mergedRings(rings: CPRing[]): CPRing[] | null {
+  const filled = unionD(rings, [], FillRule.NonZero, 4)
+  const area = Math.abs(areaPathsD(filled))
+  const evenOdd = Math.abs(areaPathsD(unionD(rings, [], FillRule.EvenOdd, 4)))
+  return Math.abs(area - evenOdd) > 1e-5 * area ? filled : null
+}
+
+function joinLetters(ds: string[]): string {
+  const letters = ds.filter(Boolean).map(letterOf)
+  // Runs of letters that overlap, each letter tried against every one its box touches.
+  const group = letters.map((_, i) => i)
+  const root = (i: number): number => (group[i] === i ? i : (group[i] = root(group[i])))
+  letters.forEach((a, i) => {
+    for (let j = i + 1; j < letters.length; j++) {
+      const b = letters[j]
+      if (a.x2 <= b.x1 || b.x2 <= a.x1 || a.y2 <= b.y1 || b.y2 <= a.y1) continue
+      if (root(i) !== root(j) && mergedRings([...a.rings, ...b.rings])) group[root(j)] = root(i)
+    }
+  })
+  return letters.map((letter, i) => {
+    if (root(i) !== i) return ''
+    const members = letters.filter((_, j) => root(j) === i)
+    const merged = mergedRings(members.flatMap((m) => m.rings))
+    if (!merged) return letter.d
+    // Wound as the font winds its letters, which is not the way clipper does.
+    const same = areaPathsD(letter.rings) > 0
+    return merged.map(fromCP).map((r) => ringToD(r, signedArea(r) > 0 === same)).join(' ')
+  }).filter(Boolean).join(' ')
+}
+
 /** Generate SVG d string from TextParams in CNC Y-up space. Returns '' if font not loaded yet. */
 export function generateTextD(params: TextParams): string {
-  const font = fontCache.get(params.fontFamily) ?? fontCache.get(DEFAULT_FONT_FAMILY)
+  const font = drawnWith(params.fontFamily)
   if (!font || !params.text.trim()) return ''
-  // getPath returns path in screen Y-down coords; we flip Y for CNC Y-up
-  const path = font.getPath(params.text, 0, 0, scaledSizeFor(font, params.fontSize))
-  return commandsToD(path.commands, params.x, params.y)
+  const size = scaledSizeFor(font, params)
+  // The path is in screen Y-down coords; we flip Y for CNC Y-up. Single strokes have no fill to join.
+  if (!font.getPaths) return commandsToD(font.getPath(params.text, 0, 0, size).commands, params.x, params.y)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return joinLetters(font.getPaths(params.text, 0, 0, size).map((p: any) => commandsToD(p.commands, params.x, params.y)))
 }
 
 /**
@@ -161,9 +209,9 @@ export interface GlyphRun { x: number; advance: number; d: string }
 
 /** The letters of `params.text`, or null while its font is not loaded. */
 export function textGlyphRuns(params: TextParams): GlyphRun[] | null {
-  const font = fontCache.get(params.fontFamily) ?? fontCache.get(DEFAULT_FONT_FAMILY)
+  const font = drawnWith(params.fontFamily)
   if (!font) return null
-  const size = scaledSizeFor(font, params.fontSize)
+  const size = scaledSizeFor(font, params)
   if (typeof font.getGlyphRuns === 'function') {
     return font.getGlyphRuns(params.text, size).map((g: any) => ({ x: g.x, advance: g.advance, d: commandsToD(g.path.commands, 0, 0) }))
   }

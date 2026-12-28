@@ -7,7 +7,7 @@ import { placeShape } from './placeShape'
 import { usePathsStore } from '../store/pathsStore'
 import { useTimelineStore } from '../timeline/timelineStore'
 import { shapeParamsFromConfig, DEFAULT_SHAPE_CONFIG, type ShapeParams } from './shapeGenerators'
-import { SINGLE_LINE_FONT_FAMILY } from './textGenerator'
+import { SINGLE_LINE_FONT_FAMILY } from './fontLibrary'
 
 vi.mock('../cam/regenerate', () => ({
   regenerateAffectedMany: vi.fn(), regenerateAffected: vi.fn(), regenerateMany: vi.fn(),

@@ -2,6 +2,14 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 28, 2026
+
+- The **Text** tool has some fifty fonts, in groups: stencil, sans, serif, script, display, mono and engraving. Search the list by name or by kind. They are part of the app, so they work offline and nothing is fetched from a font service.
+- **Stencil** fonts have bridges that hold the middle of letters such as O and A, to cut them right through.
+- Comic Sans MS, Courier New Bold and Times New Roman are gone, as their license does not allow us to pass them on. Text made with them stays as it is until you edit it. It is then redrawn in Comic Neue, Cousine Bold or Tinos.
+- Fixed: where two letters of a text overlapped, the overlap was cut as a hole. They are now one outline.
+- Fixed: resizing a text whose font was not loaded could redraw it in Roboto, or empty it.
+
 ## December 27, 2026
 
 - **Boolean** and **Along Path** take toolpaths and holding tabs along to the result. They stayed on the hidden originals, cutting the old outline, and said "Toolpath Up to Date".

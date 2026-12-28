@@ -14,7 +14,8 @@ import { getMultiBBox, placedAngleDeg, type TransformStep } from '../canvas/sele
 import { MODEL_UPS, modelOnBar, type ModelUp } from '../cam/rotaryModel'
 import { setRotaryPlace } from '../store/rotarySeat'
 import { spirographLoops, SPIRO_RATIO_RANGE, scaleShapeParams, isScaleLocked, type ShapeParams } from '../shapes/shapeGenerators'
-import { loadFont, isFontLoaded, SINGLE_LINE_FONT_FAMILY } from '../shapes/textGenerator'
+import { loadFont, isFontLoaded } from '../shapes/textGenerator'
+import { fontDef, isReplacedFont, SINGLE_LINE_FONT_FAMILY } from '../shapes/fontLibrary'
 import { carriedPinion, gearDims, gearHubOf, gearLabel, gearMesh, gearRimW, gearRotationSense, gearSpokeW, pinionDims, pinionLabel, TOOTH_LABEL_SIZE } from '../shapes/gearGenerator'
 import { hubGrownWhy } from '../shapes/spokedWheel'
 import { holdShapeDefaults } from '../shapes/shapeDefaults'
@@ -259,6 +260,9 @@ function CommitField({ label, unit, value, step, min, title, onCommit }: {
 // live bbox and angle), and this is the part whose size is a gear's worth of fields and
 // derived readouts. Its props hold still through a move — see liveShapeParams — so a drag
 // costs it nothing; a resize still updates it, since the sizes it shows are changing.
+/** Texts already said to have changed font (isReplacedFont), so typing does not say it per letter. */
+const toldReplaced = new Set<string>()
+
 const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, fromCenter }: { id: string; params: ShapeParams; units: string; fromCenter?: boolean }) {
   const updateShapeParams = usePathsStore((s) => s.updateShapeParams)
   // Subscribed rather than read once, so the escapement's Animate button knows
@@ -968,7 +972,18 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
       </>)
     case 'text': {
       const updateText = (newParams: ShapeParams) => {
-        if (newParams.type === 'text') loadFont(newParams.fontFamily).then(() => update(newParams))
+        if (newParams.type !== 'text') return
+        const family = newParams.fontFamily
+        loadFont(family).then(() => {
+          const { showStatus } = useUIStore.getState()
+          // Drawn anyway, the text would turn into the default font under its own font's name.
+          if (!isFontLoaded(family)) { showStatus(`The font ${family} is not available, so the text stays as it was. Pick another font to change it.`, 'warn'); return }
+          update(newParams)
+          if (isReplacedFont(family) && !toldReplaced.has(id)) {
+            toldReplaced.add(id)
+            showStatus(`${family} is no longer in the app. This text is now drawn in ${fontDef(family)!.label}.`, 'info')
+          }
+        })
       }
       return (<>
         <div className="flex items-center gap-1.5 col-span-2" data-inspector-field="text">
