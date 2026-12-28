@@ -2,19 +2,22 @@
 // icon of the one in use. Choosing one puts it in use; there is only ever one to
 // edit, the one in use.
 import { useState } from 'react'
-import { CopyPlus, Plus, Trash2 } from 'lucide-react'
+import { CopyPlus, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
 import ConfirmSettingsDialog from '../components/ConfirmSettingsDialog'
 import { useMachineStore } from '../machine/machineStore'
 import { MACHINE_LOOK_LABEL, MachineIcon } from '../icons/MachineIcon'
 import { MACHINE_LOOKS, machineLabel, useMachineLibraryStore, type MachineDef } from '../store/machineLibraryStore'
 import { newMachine, switchBlocked, switchMachine } from '../store/machineSwitch'
-import { cx, IconButton } from '../ui'
+import { useUIStore } from '../store/uiStore'
+import { cx, IconButton, type MenuItem } from '../ui'
 import { sideBtn } from './libraryParts'
 
 export function MachineList() {
   const { machines, activeId, deleteMachine } = useMachineLibraryStore()
   const blocked = switchBlocked(useMachineStore((s) => s.link))
   const [deleting, setDeleting] = useState<MachineDef | null>(null)
+  // One machine is nothing to choose from; AddMachine, in the sheet's head, adds the second.
+  if (machines.length < 2) return null
   return (
     <aside className="w-[210px] flex-shrink-0 flex flex-col border-r border-subtle bg-app" aria-label="Machines">
       {deleting && (
@@ -61,6 +64,34 @@ export function MachineList() {
       </div>
     </aside>
   )
+}
+
+/** The way to a second machine, while there is one and so no list. */
+export function AddMachine() {
+  const one = useMachineLibraryStore((s) => s.machines.length < 2)
+  const blocked = switchBlocked(useMachineStore((s) => s.link))
+  if (!one) return null
+  return (
+    <button type="button" disabled={!!blocked} onClick={() => newMachine()} title={blocked ?? 'Add another machine, with settings of its own, and use it'}
+      className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-default text-body text-secondary hover:bg-hover hover:text-primary disabled:opacity-50">
+      <Plus size={15} className="text-icon" />Add machine
+    </button>
+  )
+}
+
+/** The menu a machine is chosen from, wherever one can be. */
+export function useMachineMenu(choose: (id: string) => void = switchMachine): MenuItem[] {
+  const { machines, activeId } = useMachineLibraryStore()
+  const blocked = switchBlocked(useMachineStore((s) => s.link))
+  return [
+    { kind: 'label', label: blocked ? 'Disconnect to change machine' : 'Machine' },
+    ...machines.map((m): MenuItem => ({
+      kind: 'item', label: machineLabel(m), icon: <MachineIcon look={m.look} size={16} />, note: m.id === activeId ? 'in use' : m.controller.address,
+      disabled: m.id !== activeId && !!blocked, onSelect: () => choose(m.id),
+    })),
+    { kind: 'separator' },
+    { kind: 'item', label: 'Manage machines…', icon: <SlidersHorizontal size={16} />, onSelect: () => useUIStore.getState().setSheet('machine') },
+  ]
 }
 
 /** The icon of the machine in use, chosen beside its name. */

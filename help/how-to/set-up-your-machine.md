@@ -21,7 +21,8 @@ Open it from any of these:
 
 ## More than one machine
 
-The list on the left of the machine profile holds all your machines. Click one to use it: the
+Click **Add machine**, top right. From then on, the machine profile lists your machines on the
+left. Click one to use it: the
 profile shows its settings, and every change you make is kept with it.
 
 - **New machine** adds one with the default settings. **Duplicate** copies the one in use.

@@ -34,8 +34,8 @@ import { asciiFileName } from '../io/filename'
 import { Button, ChevronDown, IconButton, Menu, cx } from '../ui'
 import MacrosSection from './MacrosSection'
 import { MachineIcon } from '../icons/MachineIcon'
-import { machineLabel, useMachineLibraryStore } from '../store/machineLibraryStore'
-import { switchBlocked, switchMachine } from '../store/machineSwitch'
+import { useMachineMenu } from './MachineList'
+import { useMachineLibraryStore } from '../store/machineLibraryStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { willReachProgram } from '../cam/programOps'
 
@@ -49,7 +49,7 @@ function MachineCard() {
   const wp = useWorkpieceStore(useShallow((s) => ({ name: s.machineName, rigidity: s.machineRigidity, spindle: s.spindleType, w: s.tableLimitWidthMM, h: s.tableLimitHeightMM, units: s.units })))
   useSpindleStore((s) => s.spindles)
   const { machines, activeId } = useMachineLibraryStore()
-  const blocked = switchBlocked(useMachineStore((s) => s.link))
+  const menu = useMachineMenu()
   const several = machines.length > 1
   const n = (mm: number) => String(Number(lenValue(mm, wp.units, 1)))
   const facts = `${n(wp.w)} × ${n(wp.h)} ${wp.units} · ${rigidityInfo(wp.rigidity).label} · ${spindleInfo(wp.spindle).label}`
@@ -77,15 +77,7 @@ function MachineCard() {
   return (
     <section aria-label="Machine in use" className={cx(sectionCls, 'flex items-center gap-1 p-2')}>
       <Menu className="flex-1 min-w-0" buttonClassName="w-full !gap-3 p-1.5" title={`Choose another machine. ${facts}`} trigger={face}
-        items={[
-          { kind: 'label', label: blocked ? 'Disconnect to change machine' : 'Machine' },
-          ...machines.map((m) => ({
-            kind: 'item' as const, label: machineLabel(m), icon: <MachineIcon look={m.look} size={16} />, note: m.id === activeId ? 'in use' : m.controller.address,
-            disabled: m.id !== activeId && !!blocked, onSelect: () => { switchMachine(m.id) },
-          })),
-          { kind: 'separator' },
-          { kind: 'item', label: 'Manage machines…', icon: <SlidersHorizontal size={16} />, onSelect: openProfile },
-        ]} />
+        items={menu} />
       <IconButton label="Machine profile: limits, spindle and motion" onClick={openProfile}><SlidersHorizontal size={16} /></IconButton>
     </section>
   )

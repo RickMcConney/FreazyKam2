@@ -65,6 +65,11 @@ describe('the list of machines', () => {
     expect(wp().autoFeedEnabled).toBe(false)
   })
 
+  it('gives each new machine a name of its own', () => {
+    newMachine(); newMachine(); newMachine()
+    expect(lib().machines.map((m) => m.name)).toEqual(['Big', 'New machine', 'New machine 2', 'New machine 3'])
+  })
+
   it('changes the workpiece once, so toolpaths are generated again once', () => {
     const big = lib().activeId
     newMachine()

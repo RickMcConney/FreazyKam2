@@ -113,7 +113,10 @@ export function newMachine(copy = false): void {
   if (!usePostProcessorStore.getState().profiles.some((p) => p.id === from.postProcessorId)) {
     from.postProcessorId = usePostProcessorStore.getState().getActiveProfile().id
   }
-  const name = copy ? `${from.name || 'Machine'} copy` : 'New machine'
+  const base = copy ? `${from.name || 'Machine'} copy` : 'New machine'
+  const taken = new Set(useMachineLibraryStore.getState().machines.map((m) => m.name))
+  let name = base
+  for (let n = 2; taken.has(name); n++) name = `${base} ${n}`
   switchMachine(useMachineLibraryStore.getState().addMachine({ ...from, name }))
 }
 
