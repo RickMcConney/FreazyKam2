@@ -28,6 +28,8 @@ export interface DesktopFiles {
   onClosing(act: (answer: 'save' | 'discard') => Promise<boolean>): () => void
 }
 
+export interface NewDesktopVersion { version: string; current: string }
+
 export interface DesktopBridge {
   /** Node's name for the system: 'darwin', 'win32' or 'linux'. */
   platform: string
@@ -38,6 +40,15 @@ export interface DesktopBridge {
   files?: DesktopFiles
   /** How an AI app starts the MCP server this app carries, or why it cannot (desktop/mcp.js). */
   mcpServer?(): Promise<ServerCommand | { problem: 'appimage' | 'move' }>
+  /** A newer desktop app, for the bar under the top bar. FreazyKam itself updates with the site. */
+  updates?: {
+    /** Null when there is none, when the user skipped it, or without internet. */
+    find(): Promise<NewDesktopVersion | null>
+    /** Open the download page of the one found in the browser. */
+    download(): void
+    /** Do not offer the one found again. */
+    skip(): void
+  }
   /** Called with the name of a command picked from the menu bar. Returns its undoing. */
   onCommand?(run: (id: string) => void): () => void
 }

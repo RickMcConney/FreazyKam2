@@ -21,6 +21,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - Desktop app: closing with unsaved work asks whether to save it, and after a crash your work comes back.
 - Desktop app on Linux: packages for Debian and Ubuntu (`.deb`) and Fedora and openSUSE (`.rpm`), beside the AppImage.
 - Desktop app: connecting an AI assistant no longer needs Node.js. The server comes with the app, and the **AI assistant (MCP)** dialog has the lines to copy. (Not in the Linux AppImage.)
+- Desktop app: a bar at the top says when an update is ready, and whether to reload FreazyKam or download a new desktop app.
 - **File → Open** takes a settings file (`.fkset`) too, and asks what to bring in. A tool set asks for its folder.
 - Search (**Ctrl+K**, **⌘K** on a Mac) finds Import, Export SVG or DXF, Undo, Redo and Select all.
 - Machine step: on rotary stock, **CCW** and **CW** under the picture of the bar keep it turning at the rpm you set, for sanding. **unwinds** marks the way that undoes the turns a carve has made.
