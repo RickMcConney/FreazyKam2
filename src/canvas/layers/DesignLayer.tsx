@@ -196,7 +196,7 @@ function buildHeightMapCanvas(p: ImportedPath): HTMLCanvasElement | null {
   // Turned to stand as the outline does, as it is cut (cam/stlPlacement.ts). The picture is
   // the height map over the outline's axis-aligned box, so the turn is in its pixels.
   // On a bar it is the model from the side, turned as it is held there (cam/rotaryModel).
-  const placed = p.rotaryPlace ? fromTheSide(positions, p.stlModelBounds, p.rotaryPlace, bbox) : placeStlModel(positions, p.stlModelBounds, p.d)
+  const placed = p.rotaryPlace ? fromTheSide(positions, p.stlModelBounds, p.rotaryPlace, bbox) : placeStlModel(positions, p.stlModelBounds, p.d, p.modelUp)
 
   const grid = buildHeightMap(placed.positions, indices, placed.bounds, bbox, HM_SIZE, HM_SIZE)
 
@@ -250,7 +250,7 @@ const StlPath = memo(function StlPath({ p, isSelected, liveTransform, followTran
       setHmCanvas(buildHeightMapCanvas(p))
     }, 0)
     return () => clearTimeout(timer)
-  }, [p.id, p.stlSrc, p.stlModelBounds, shapeKey, p.rotaryPlace?.up, p.rotaryPlace?.turnDeg]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [p.id, p.stlSrc, p.stlModelBounds, shapeKey, p.modelUp, p.rotaryPlace?.up, p.rotaryPlace?.turnDeg]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const attrs = liveTransformToNodeAttrs(lt)
   const strokeWidth = liveStrokeWidth(lt, attrs, isSelected, scale)

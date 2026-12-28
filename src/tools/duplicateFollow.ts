@@ -44,7 +44,12 @@ export type TransformPath = (p: ImportedPath, steps: TransformStep[]) => Importe
 /** What a path carries as its SHAPE — taken from the original when a copy follows it.
  *  Everything else (id, name, colour, groups, its own recipe and link) is the copy's.
  *  A NEW FIELD THAT DESCRIBES A SHAPE BELONGS HERE, and it is the only place it has to go. */
-const SHAPE_FIELDS = ['d', 'shapeParams', 'placement', 'corners', 'scalePct', 'fromCenter'] as const
+const SHAPE_FIELDS = ['d', 'shapeParams', 'placement', 'corners', 'scalePct', 'fromCenter', 'modelUp'] as const
+
+/** Two models the same way up. Turned over, a model has the outline it had. */
+const sameUp = (a: ImportedPath, b: ImportedPath) => (a.modelUp ?? 'z+') === (b.modelUp ?? 'z+')
+/** `p` is `orig`'s shape, wherever it stands. */
+const matches = (orig: ImportedPath, p: ImportedPath) => sameUp(orig, p) && isRigidImage(orig.d, p.d)
 
 /** The original `p` was copied from, and whether it has been unlinked. */
 export function linkOf(p: ImportedPath): { sourceId: string; unlinked: boolean } | null {
@@ -105,7 +110,7 @@ export function linkedOriginalOf(paths: readonly ImportedPath[], p: ImportedPath
   const l = linkOf(p)
   if (!l || l.unlinked) return null
   const orig = paths.find((q) => q.id === l.sourceId)
-  return orig && isRigidImage(orig.d, p.d) ? orig : null
+  return orig && matches(orig, p) ? orig : null
 }
 
 /** The copies that follow `originalId` right now — directly, not through a copy. */
@@ -114,7 +119,7 @@ export function linkedCopiesOf(paths: readonly ImportedPath[], originalId: strin
   if (!orig) return []
   return paths.filter((p) => {
     const l = linkOf(p)
-    return !!l && !l.unlinked && l.sourceId === originalId && isRigidImage(orig.d, p.d)
+    return !!l && !l.unlinked && l.sourceId === originalId && matches(orig, p)
   })
 }
 
@@ -198,7 +203,7 @@ export function followDuplicates(
   const added: ImportedPath[] = []
   const deleted = new Set<string>()
 
-  const reshaped = (b: ImportedPath, a: ImportedPath) => a.d !== b.d && !isRigidImage(b.d, a.d)
+  const reshaped = (b: ImportedPath, a: ImportedPath) => !sameUp(a, b) || (a.d !== b.d && !isRigidImage(b.d, a.d))
 
   // A copy the user reshaped stops following — unless it still matches its original
   // as the original now stands (the two were resized together).
@@ -215,7 +220,7 @@ export function followDuplicates(
       const l = p && linkOf(p)
       if (!p || !was || !l || l.unlinked || !reshaped(was, p)) continue
       const orig = now.get(l.sourceId)
-      if (orig && isRigidImage(orig.d, p.d)) continue
+      if (orig && matches(orig, p)) continue
       unlink(p)
     }
     // A copied gear given parameters of its own is unlinked WHOLE: the bore a new tooth
@@ -236,8 +241,8 @@ export function followDuplicates(
         return orig && isRigidImage(orig.d, p.d) ? orig : null
       })
       const og = origs[0] && partGroupOf(origs[0])
-      const matches = !!og && origs.every((o) => o) && cut(groupsAfter.get(og)!).length === origs.length
-      if (!matches) is.forEach(unlink)
+      const together = !!og && origs.every((o) => o) && cut(groupsAfter.get(og)!).length === origs.length
+      if (!together) is.forEach(unlink)
     }
   }
 
@@ -299,7 +304,7 @@ export function followDuplicates(
       // not linked at all, if it was not the original's shape.
       const stood = copies.flatMap((c) => {
         const o = was.get(linkOf(c)!.sourceId)
-        const steps = o && rigidSteps(o.d, (prev.get(c.id) ?? c).d)
+        const steps = o && sameUp(o, c) && rigidSteps(o.d, (prev.get(c.id) ?? c).d)
         return o && steps ? [{ c, o, steps }] : []
       })
       const carried = (o: ImportedPath, steps: TransformStep[], like: ImportedPath, base: ImportedPath, wasParams = o.shapeParams) => {
@@ -319,13 +324,13 @@ export function followDuplicates(
         if (!fresh.has(a.id) && !(redefined && !sameParams(o, a))) continue
         // An outline the edit left alone stays exactly as it was drawn, and a copy already
         // stated in its original's parameters only takes the new ones.
-        const next = a.d !== o.d ? carried(a, steps, c, c, o.shapeParams)
+        const next = a.d !== o.d || !sameUp(a, o) ? carried(a, steps, c, c, o.shapeParams)
           : sameParams(o, c) ? { ...c, shapeParams: paramsForCopy(o.shapeParams, a.shapeParams, c.shapeParams) }
           : { ...carried(a, steps, c, c, o.shapeParams), d: c.d }
-        if (next.d === c.d && (!redefined || sameParams(next, c))) continue
+        if (next.d === c.d && sameUp(next, c) && (!redefined || sameParams(next, c))) continue
         replace.set(c.id, next)
         changed = true
-        if (next.d !== c.d) refreshed.push(c.id)
+        if (next.d !== c.d || !sameUp(next, c)) refreshed.push(c.id)
       }
       // A part the original gained — for a copy of the whole shape, not of one part of it.
       const linkedTo = new Set(stood.map((s) => s.o.id))
