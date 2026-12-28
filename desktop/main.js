@@ -14,6 +14,7 @@ const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, s
 const fs = require('fs')
 const path = require('path')
 const { checkForUpdate } = require('./updates')
+const { template } = require('./menu')
 const windowState = require('./windowState')
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3)
@@ -30,21 +31,34 @@ const RELAY_FILE = app.isPackaged
 const originOf = (url) => { try { return new URL(url).origin } catch { return null } }
 const openInBrowser = (url) => { if (/^https?:/i.test(url)) shell.openExternal(url) }
 
+const MAC = process.platform === 'darwin'
+
 let win = null
 let relay = null // the hidden relay window: open exactly while a machine is linked
 
 const updateContext = { window: () => win, machineLinked: () => relay !== null }
 
-/** Electron's own menu, but for Help, which would otherwise link to Electron's site. */
+const DEV = !app.isPackaged || process.argv.includes('--dev')
+
 function setMenu() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
-    { role: 'fileMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
-    { role: 'help', submenu: [
-      { label: 'Check for a New Desktop Version…', click: () => checkForUpdate({ ...updateContext, asked: true }) },
-      { label: 'FreazyKam Help', click: () => shell.openExternal('https://freazykam.com/help/') },
-    ] },
-  ]))
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template({
+    mac: MAC, dev: DEV, dark: theme.dark, run: runInPage,
+    help: () => shell.openExternal('https://freazykam.com/help/'),
+    checkForUpdate: () => checkForUpdate({ ...updateContext, asked: true }),
+  })))
+}
+
+/** A menu command, for the page. `window`: the one in front, which can be a help page. */
+async function runInPage(id, window) {
+  const own = { undo: 'undo', redo: 'redo', 'select-all': 'selectAll' }[id]
+  if (own && window && window !== win) { window.webContents[own](); return }
+  if (!win) return
+  if (window !== win) win.focus()
+  // A page may only open a file dialog on a user's action, and does not see this one happen:
+  // running anything as a user gesture says so.
+  await win.webContents.executeJavaScript('0', true).catch(() => {})
+  win?.webContents.send('command', id)
+  if (id === 'theme') setMenu() // the tick follows the theme the page reports, not the click
 }
 
 // The name the menus show. Electron also files the user's data under the name, so that folder
@@ -79,7 +93,6 @@ function isRelayUrl(url) {
 
 // THE TITLE BAR IS THE PAGE'S OWN TOP BAR (.app-titlebar in src/index.css): the system draws
 // only its window buttons over it, and the page keeps clear of them.
-const MAC = process.platform === 'darwin'
 const STATE_FILE = path.join(userData, 'window.json')
 const FIRST_THEME = { dark: true, background: '#0b0c0e', symbols: '#a3a9b1' }
 let theme = FIRST_THEME
@@ -91,6 +104,7 @@ function applyTheme(next) {
   theme = next
   // Dialogs and menus follow the app's theme, not the system's.
   nativeTheme.themeSource = theme.dark ? 'dark' : 'light'
+  setMenu()
   if (!win) return
   win.setBackgroundColor(theme.background)
   if (!MAC) win.setTitleBarOverlay(buttonStrip())
@@ -100,6 +114,10 @@ function applyTheme(next) {
 function fromApp(e) {
   return !!win && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && originOf(e.senderFrame.url) === ORIGIN
 }
+
+ipcMain.on('check-for-update', (e) => {
+  if (fromApp(e)) void checkForUpdate({ ...updateContext, asked: true })
+})
 
 ipcMain.on('theme', (e, t) => {
   const next = fromApp(e) && windowState.validTheme(t)
@@ -117,6 +135,7 @@ function createWindow() {
     titleBarStyle: MAC ? 'hiddenInset' : 'hidden',
     titleBarOverlay: buttonStrip(),
     ...(MAC ? { trafficLightPosition: { x: 16, y: 17 } } : {}),
+    autoHideMenuBar: true, // Windows and Linux: the page has the same menus
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       additionalArguments: [`--fkam-origin=${ORIGIN}`],
@@ -191,7 +210,6 @@ else {
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, done, details) =>
       done(originOf(details.requestingUrl) === ORIGIN))
     session.defaultSession.setPermissionCheckHandler((_wc, _perm, origin) => originOf(origin) === ORIGIN)
-    setMenu()
     createWindow()
   })
 }

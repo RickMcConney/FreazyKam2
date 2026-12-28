@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useUIStore, type Step, type LibraryTab } from '../store/uiStore'
 import { useTimelineStore } from '../timeline/timelineStore'
+import { undo, redo } from '../timeline/undoRedo'
 import { useToolpathStore } from '../store/toolpathStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useMachineStore } from '../machine/machineStore'
@@ -189,8 +190,6 @@ export default function TopBar() {
   const nodeEditRedo = useUIStore((s) => s.nodeEditRedo)
   const nodeEditCanUndo = useUIStore((s) => s.nodeEditCanUndo)
   const nodeEditCanRedo = useUIStore((s) => s.nodeEditCanRedo)
-  const mainUndo = useTimelineStore((s) => s.undo)
-  const mainRedo = useTimelineStore((s) => s.redo)
   const canUndo = useTimelineStore((s) => s.cursor > 0)
   const canRedo = useTimelineStore((s) => s.cursor < s.events.length)
   const hasToolpaths = useToolpathStore((s) => s.operations.some((o) => (o.status === 'done' && o.visible) || willReachProgram(o)))
@@ -240,9 +239,9 @@ export default function TopBar() {
 
       <div className="flex items-center justify-end gap-1">
         <IconButton label={`Undo (${shortcutLabel('undo')})`} {...helpAttr('undo-redo')} size={28}
-          onClick={localUndo ? nodeEditUndo! : mainUndo} disabled={!localUndo && !canUndo}><Undo2 size={16} /></IconButton>
+          onClick={undo} disabled={!localUndo && !canUndo}><Undo2 size={16} /></IconButton>
         <IconButton label={`Redo (${shortcutLabel('redo')})`} {...helpAttr('undo-redo')} size={28}
-          onClick={localRedo ? nodeEditRedo! : mainRedo} disabled={!localRedo && !canRedo}><Redo2 size={16} /></IconButton>
+          onClick={redo} disabled={!localRedo && !canRedo}><Redo2 size={16} /></IconButton>
         <Divider vertical className="mx-1.5" />
         <IconButton label={`Search commands, objects, operations and tools (${shortcutLabel('palette')})`} size={28} onClick={openPalette}><Search size={16} /></IconButton>
         <Units />

@@ -10,6 +10,10 @@ export interface DesktopBridge {
   platform: string
   /** The colours of the window behind the page and of the system's buttons over the top bar. */
   setTheme(theme: { dark: boolean; background: string; symbols: string }): void
+  /** Look for a new desktop version and say what came of it. */
+  checkForUpdate?(): void
+  /** Called with the name of a command picked from the menu bar. Returns its undoing. */
+  onCommand?(run: (id: string) => void): () => void
 }
 
 export const desktop: DesktopBridge | undefined =

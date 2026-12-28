@@ -3,6 +3,8 @@ import { useEffect, lazy, Suspense } from 'react'
 import { preloadFonts, loadFont, SINGLE_LINE_FONT_FAMILY } from './shapes/textGenerator'
 import TopBar from './components/TopBar'
 import { reportTheme } from './desktop/bridge'
+import { installMenuCommands } from './desktop/menuCommands'
+import { undo, redo } from './timeline/undoRedo'
 import { ProjectSheet } from './components/ProjectSettings'
 import { selectAllOnSheet } from './canvas/useSheets'
 import { Sheet, IconButton } from './ui'
@@ -186,21 +188,8 @@ function useKeyboardShortcuts() {
         case 'save': e.preventDefault(); void triggerProjectSave(); return
         case 'open': e.preventDefault(); void openProjectFile(); return
         case 'new': e.preventDefault(); requestNewProject(); return
-        case 'undo': {
-          e.preventDefault()
-          // Local (node-edit/pen/drill) undo only while it has something to undo;
-          // otherwise fall through to timeline undo — e.g. a cross-path join clears
-          // the local stack and is undone via the timeline event it wrote.
-          if (ui.nodeEditUndo && ui.nodeEditCanUndo) { ui.nodeEditUndo(); return }
-          useTimelineStore.getState().undo()
-          return
-        }
-        case 'redo': case 'redo-alt': {
-          e.preventDefault()
-          if (ui.nodeEditRedo && ui.nodeEditCanRedo) { ui.nodeEditRedo(); return }
-          useTimelineStore.getState().redo()
-          return
-        }
+        case 'undo': e.preventDefault(); undo(); return
+        case 'redo': case 'redo-alt': e.preventDefault(); redo(); return
         // Duplicate is a STAMP: copies follow the cursor and each click places one (useStampTool);
         // Cmd+D again, Esc or another tool ends it.
         case 'duplicate': e.preventDefault(); ui.toggleStamp(usePathsStore.getState().selectedIds); return
@@ -244,6 +233,11 @@ function useKeyboardShortcuts() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+}
+
+// The desktop app's menu bar.
+function useMenuCommands() {
+  useEffect(() => installMenuCommands(), [])
 }
 
 function useStockDependentSync() {
@@ -476,6 +470,7 @@ function useTheme() {
 export default function App() {
   useSimClock()
   useKeyboardShortcuts()
+  useMenuCommands()
   useStockDependentSync()
   useToolShapeSync()
   useSpindleHandSync()
