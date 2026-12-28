@@ -279,6 +279,30 @@ describe('machines in a settings file', () => {
     expect(machinesOnly(parseSettings(JSON.stringify({ ...JSON.parse(buildSettings()), sections: { machines: [null, 3], spindles: [null] } }))).sections.spindles).toBeUndefined()
   })
 
+  it('come from a file made before there was a list, beside the machine in use', () => {
+    const def: SpindleDef = { id: 'spn-old', name: 'Kress', kind: 'dial', minRpm: 5200, maxRpm: 24100, dialRpm: [5200, 11800, 24100] }
+    const file = machinesOnly(parseSettings(JSON.stringify({
+      format: 'freazykam-settings', version: 1,
+      sections: { machine: { machineName: 'Old router', maxFeedMmMin: 4321, spindleType: 'spn-old', minSpindleRpm: 5200, maxSpindleRpm: 24100 }, spindles: [def] },
+    })))
+    expect(libraryPlan(file, 'machines')).toMatchObject({ added: ['Old router'], copied: [], same: 0 })
+    applySettings(file, ['postProcessors', 'spindles', 'machines'])
+    expect(useWorkpieceStore.getState().machineName).toBe('Mine')
+    expect(lib().machines[1]).toMatchObject({ name: 'Old router', postProcessorId: 'fluidnc-mm', settings: { maxFeedMmMin: 4321, spindleType: 'spn-old' } })
+    expect(libraryPlan(file, 'machines')).toMatchObject({ added: [], copied: [], same: 1 })
+  })
+
+  it('take the post-processor that was active in a full backup from then', () => {
+    usePostProcessorStore.getState().addProfile()
+    const pp = usePostProcessorStore.getState().activeId
+    const old = JSON.parse(buildSettings())
+    delete old.sections.machines
+    elsewhere('Other')
+    const file = machinesOnly(parseSettings(JSON.stringify(old)))
+    applySettings(file, ['postProcessors', 'spindles', 'machines'])
+    expect(lib().machines[1]).toMatchObject({ name: 'Mine', postProcessorId: pp })
+  })
+
   it('exported alone, are the same machine here whatever its address, and a copy when changed', () => {
     useMachineStore.getState().setAddress('10.0.0.9')
     const file = alone()

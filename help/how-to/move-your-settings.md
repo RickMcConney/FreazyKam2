@@ -27,7 +27,7 @@ In **Workshop → Machines**, **Share or Reset → Export this machine…** save
 post-processor if they are your own. **Export machines**, under the list,
 saves them all. Someone else loads either with **Import**, at the top of **Workshop → Machines**, and finds
 them in their list. Your tools, the controller's address and the
-probe settings are not in the file.
+probe settings are not in the file. A machine file from before there was a list of machines loads the same way.
 
 ## Reset the machine settings
 
