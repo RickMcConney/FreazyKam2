@@ -290,13 +290,15 @@ export function planMachineMerge(sections: SettingsFile['sections']): MergeResul
       settings: { ...read.settings, spindleType: spindleHere(spindleType, sections.spindles) ?? `gone:${spindleType}` },
       postProcessorId: postHere(read.postProcessorId, sections.postProcessors) ?? `gone:${read.postProcessorId}`,
     }
-    // Exported alone, it says nothing of the controller: the same machine but for that is the same.
+    // Another icon does not make it another machine; nor, exported alone, does saying nothing of
+    // the controller.
     if (!(raw as { controller?: unknown }).controller) {
       const same = mine.find((x) => x.name === m.name && settled(x) === settled(m))
-      if (same) return [{ ...m, controller: same.controller }]
+      if (same) return [{ ...m, look: same.look, controller: same.controller }]
     }
-    const known = mine.some((x) => x.name === m.name && settled(x) === settled(m) && JSON.stringify(x.controller) === JSON.stringify(m.controller))
-    return [m.name || known ? m : { ...m, name: 'Imported machine' }]
+    const known = mine.find((x) => x.name === m.name && settled(x) === settled(m) && JSON.stringify(x.controller) === JSON.stringify(m.controller))
+    if (known) return [{ ...m, look: known.look }]
+    return [m.name ? m : { ...m, name: 'Imported machine' }]
   })
   return mergeByName(mine, incoming, () => uid('mch'))
 }

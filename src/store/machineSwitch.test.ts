@@ -135,6 +135,18 @@ describe('the list of machines', () => {
     expect(lib().machines).toHaveLength(1)
   })
 
+  it('keeps its icon through edits and switches', () => {
+    const big = lib().activeId
+    lib().setLook(big, 'mill')
+    wp().setMaxFeed(999)
+    expect(active().look).toBe('mill')
+    newMachine()
+    expect(active().look).toBe('gantry')
+    switchMachine(big)
+    expect(active().look).toBe('mill')
+    expect(normalizeMachineDef({ ...active(), look: 'spaceship' })!.look).toBe('gantry')
+  })
+
   it('never deletes the one in use', () => {
     lib().deleteMachine(lib().activeId)
     expect(lib().machines).toHaveLength(1)

@@ -25,6 +25,8 @@ The list on the left of the machine profile holds all your machines. Click one t
 profile shows its settings, and every change you make is kept with it.
 
 - **New machine** adds one with the default settings. **Duplicate** copies the one in use.
+- Beside the name, pick an icon to tell your machines apart: a gantry router, a desktop router,
+  a column mill or a rotary. It changes nothing else.
 - To delete one, first use another, then press the bin beside its name.
 
 Each machine also keeps its own post-processor, controller address, limit switches and probe

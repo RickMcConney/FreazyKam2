@@ -33,6 +33,7 @@ import { useToolStore } from '../store/toolStore'
 import { asciiFileName } from '../io/filename'
 import { Button, cx } from '../ui'
 import MacrosSection from './MacrosSection'
+import { MachineIcon } from '../icons/MachineIcon'
 import { MachineSelect } from './MachineList'
 import { useMachineLibraryStore } from '../store/machineLibraryStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -47,13 +48,14 @@ function MachineProfileCard() {
   const wp = useWorkpieceStore(useShallow((s) => ({ name: s.machineName, rigidity: s.machineRigidity, spindle: s.spindleType, w: s.tableLimitWidthMM, h: s.tableLimitHeightMM, units: s.units })))
   useSpindleStore((s) => s.spindles)
   const rig = rigidityInfo(wp.rigidity)
+  const look = useMachineLibraryStore((s) => s.machines.find((m) => m.id === s.activeId)?.look ?? 'gantry')
   const several = useMachineLibraryStore((s) => s.machines.length > 1)
   const table = `${fmtLen(wp.w, wp.units)} × ${fmtLen(wp.h, wp.units)}`
   const card = (
     <button type="button" onClick={() => useUIStore.getState().setSheet('machine')}
       title="Machine profile: limits, spindle and motion. Kept in this browser, not in projects."
       className={cx(sectionCls, 'flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:border-default')}>
-      <rig.Icon size={20} className={cx(rig.color, 'flex-shrink-0')} />
+      <MachineIcon look={look} size={22} className="text-icon flex-shrink-0" />
       <span className="flex-1 min-w-0 flex flex-col gap-0.5">
         <span className="text-body font-semibold text-primary truncate">{wp.name || 'Machine profile'}</span>
         <span className="text-label text-tertiary truncate">{rig.label} · {spindleInfo(wp.spindle).label} · {table}</span>

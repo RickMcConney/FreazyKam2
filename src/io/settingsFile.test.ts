@@ -256,6 +256,8 @@ describe('machines in a settings file', () => {
     useMachineStore.getState().setAddress('10.0.0.9')
     const file = alone()
     expect(libraryPlan(file, 'machines')).toMatchObject({ added: [], copied: [], same: 1 })
+    lib().setLook(lib().activeId, 'rotary')
+    expect(libraryPlan(file, 'machines')).toMatchObject({ added: [], copied: [], same: 1 })
     useWorkpieceStore.getState().setMaxFeed(1234)
     expect(libraryPlan(file, 'machines')).toMatchObject({ added: [], copied: ['Mine (imported)'], same: 0 })
   })

@@ -30,10 +30,16 @@ const PROFILE_KEYS = MACHINE_KEYS.filter((k): k is Exclude<typeof MACHINE_KEYS[n
   k !== 'machineName' && k !== 'autoFeedEnabled')
 export type MachineProfile = Pick<WorkpieceState, typeof PROFILE_KEYS[number]>
 
+/** The drawings a machine can be shown with (icons/MachineIcon). */
+export const MACHINE_LOOKS = ['gantry', 'desktop', 'mill', 'rotary'] as const
+export type MachineLook = typeof MACHINE_LOOKS[number]
+
 export interface MachineDef {
   id: string
   /** Empty: unnamed, as a machine is until the user names it (it goes into the G-code). */
   name: string
+  /** Its icon. Only the list has it: nothing that cuts asks what the machine looks like. */
+  look: MachineLook
   settings: MachineProfile
   postProcessorId: string
   controller: ControllerSettings
@@ -46,7 +52,7 @@ export const machineLabel = (m: Pick<MachineDef, 'name'>): string => m.name || '
 /** A machine as FreazyKam comes with it. */
 export function defaultMachine(): Omit<MachineDef, 'id'> {
   return {
-    name: '', postProcessorId: 'fluidnc-mm',
+    name: '', look: 'gantry', postProcessorId: 'fluidnc-mm',
     settings: profileOf(useWorkpieceStore.getInitialState()),
     controller: controllerOf(useMachineStore.getInitialState()),
   }
@@ -67,6 +73,7 @@ export function normalizeMachineDef(v: unknown): MachineDef | null {
   return {
     id: o.id, settings, controller,
     name: typeof o.name === 'string' ? o.name.trim() : '',
+    look: MACHINE_LOOKS.find((l) => l === o.look) ?? d.look,
     postProcessorId: typeof o.postProcessorId === 'string' && o.postProcessorId ? o.postProcessorId : d.postProcessorId,
   }
 }
@@ -77,6 +84,7 @@ interface MachineLibraryState {
   activeId: string
   /** Puts a machine in the list, without using it, and gives its id. */
   addMachine: (def: Omit<MachineDef, 'id'>) => string
+  setLook: (id: string, look: MachineLook) => void
   /** Never the one in use, so never the last. */
   deleteMachine: (id: string) => void
 }
@@ -91,6 +99,7 @@ export const useMachineLibraryStore = create<MachineLibraryState>()(
         set((s) => ({ machines: [...s.machines, { ...structuredClone(def), id }] }))
         return id
       },
+      setLook: (id, look) => set((s) => ({ machines: s.machines.map((m) => (m.id === id ? { ...m, look } : m)) })),
       deleteMachine: (id) => set((s) => (id === s.activeId ? s : { machines: s.machines.filter((m) => m.id !== id) })),
     }),
     {

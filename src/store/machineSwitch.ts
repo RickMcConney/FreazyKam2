@@ -19,8 +19,10 @@ import { useWorkpieceStore } from './workpieceStore'
 /** The machine in use, as the stores have it now. */
 export function machineNow(): Omit<MachineDef, 'id'> {
   const w = useWorkpieceStore.getState()
+  const { machines, activeId } = useMachineLibraryStore.getState()
   return {
     name: w.machineName,
+    look: machines.find((m) => m.id === activeId)?.look ?? defaultMachine().look,
     settings: profileOf(w),
     postProcessorId: usePostProcessorStore.getState().activeId,
     controller: controllerOf(useMachineStore.getState()),
@@ -36,8 +38,8 @@ function keepUp(): void {
   const i = machines.findIndex((m) => m.id === activeId)
   if (i < 0) return
   const now: MachineDef = { id: activeId, ...machineNow() }
-  const { id, name, settings, postProcessorId, controller } = machines[i]
-  if (JSON.stringify({ id, name, settings, postProcessorId, controller }) === JSON.stringify(now)) return
+  const { id, name, look, settings, postProcessorId, controller } = machines[i]
+  if (JSON.stringify({ id, name, look, settings, postProcessorId, controller }) === JSON.stringify(now)) return
   useMachineLibraryStore.setState({ machines: machines.map((m, j) => (j === i ? now : m)) })
 }
 
