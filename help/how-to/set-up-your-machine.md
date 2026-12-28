@@ -21,9 +21,8 @@ Open it from any of these:
 
 ## More than one machine
 
-Click **Add machine**, top right. From then on, the machine profile lists your machines on the
-left. Click one to use it: the
-profile shows its settings, and every change you make is kept with it.
+**Workshop → Machines** lists your machines on the left. Click one to use it: its settings are shown
+beside the list, and every change you make is kept with it.
 
 - **New machine** adds one with the default settings. **Duplicate** copies the one in use.
 - Before the name, pick an icon to tell your machines apart: a gantry router, a desktop router,

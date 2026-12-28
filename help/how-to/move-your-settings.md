@@ -24,7 +24,7 @@ Click **Export a backup** first if offered. Settings can't be undone.
 ## Share your machines
 
 In **Workshop → Machines**, **Share or Reset → Export this machine…** saves the machine in use alone, with its spindle and
-post-processor if they are your own. With more than one machine, **Export machines**, under the list,
+post-processor if they are your own. **Export machines**, under the list,
 saves them all. Someone else loads either with **Import**, at the top of **Workshop → Machines**, and finds
 them in their list. Your tools, the controller's address and the
 probe settings are not in the file.

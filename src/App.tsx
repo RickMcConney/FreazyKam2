@@ -46,9 +46,8 @@ import { safeHeightDrifted } from './cam/programOps'
 import { useMaterialStore, materialInfo, sameMaterial } from './store/materialStore'
 import { useSpindleStore } from './store/spindleStore'
 import { migrateCustomSpindle, syncActiveSpindleRange } from './store/spindleMigrate'
-import { useMachineLibraryStore } from './store/machineLibraryStore'
 import { installMachineLibrary } from './store/machineSwitch'
-import { AddMachine, ImportMachines, MachineList, MachineLookPicker } from './panels/MachineList'
+import { ImportMachines, MachineList, MachineLookPicker } from './panels/MachineList'
 import { opsAffectedByStockChange } from './cam/stockDependents'
 import { useSimStore } from './store/simStore'
 import { installSimAutoReload } from './sim/simAutoReload'
@@ -138,7 +137,6 @@ function Sheets() {
   const sheet = useUIStore((s) => s.sheet)
   const setSheet = useUIStore((s) => s.setSheet)
   const close = useUIStore((s) => s.closeSheet)
-  const severalMachines = useMachineLibraryStore((s) => s.machines.length > 1)
   return (
     <>
       <ToolLibrarySheet open={sheet === 'tools'} onClose={close} />
@@ -149,10 +147,10 @@ function Sheets() {
       {/* The router on the desk (issue #7): this browser's, never a project's. A sheet, so the
           Machine step, the Workshop menu and the link under an operation's feeds all open it
           where they are. */}
-      <Sheet open={sheet === 'machine'} onClose={close} width={severalMachines ? 1080 : 1000}
+      <Sheet open={sheet === 'machine'} onClose={close} width={1080}
         title={<span className="flex items-center gap-3 mb-1.5">Machine:<MachineLookPicker /><MachineNameField /></span>}
         subtitle="The machine in use. Kept in this browser, not in projects."
-        actions={<><ImportMachines /><AddMachine /><button type="button" onClick={() => setSheet('post')}
+        actions={<><ImportMachines /><button type="button" onClick={() => setSheet('post')}
           className="inline-flex items-center gap-2 h-8 px-3 rounded-md border border-default text-body text-tint-select-fg whitespace-nowrap hover:bg-hover">
           Post-processor…</button></>}>
         <div className="flex-1 min-w-0 flex" {...helpAttr('machine-profile')}><MachineList /><MachineSettings /></div>

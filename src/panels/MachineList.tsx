@@ -19,8 +19,6 @@ export function MachineList() {
   const { machines, activeId, deleteMachine } = useMachineLibraryStore()
   const blocked = switchBlocked(useMachineStore((s) => s.link))
   const [deleting, setDeleting] = useState<MachineDef | null>(null)
-  // One machine is nothing to choose from; AddMachine, in the sheet's head, adds the second.
-  if (machines.length < 2) return null
   return (
     <aside className="w-[210px] flex-shrink-0 flex flex-col border-r border-subtle bg-app" aria-label="Machines">
       {deleting && (
@@ -70,18 +68,6 @@ export function MachineList() {
         </button>
       </div>
     </aside>
-  )
-}
-
-/** The way to a second machine, while there is one and so no list. */
-export function AddMachine() {
-  const one = useMachineLibraryStore((s) => s.machines.length < 2)
-  const blocked = switchBlocked(useMachineStore((s) => s.link))
-  if (!one) return null
-  return (
-    <Button icon={<Plus size={15} />} disabled={!!blocked} onClick={() => newMachine()} title={blocked ?? 'Add another machine, with settings of its own, and use it'}>
-      Add machine
-    </Button>
   )
 }
 
