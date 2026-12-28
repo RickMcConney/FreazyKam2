@@ -27,9 +27,39 @@ import { runInWorkerFor } from '../workers/workerClient'
 import { traceColors } from './traceColors'
 import { tabOutline } from '../cam/stlOutline'
 import { ringToD } from '../shapes/polyOps'
+import { useToolpathStore } from '../store/toolpathStore'
+import { useTabStore } from '../store/tabStore'
+import { useUIStore } from '../store/uiStore'
+import { remapOpsForMerge, remapTabsForMerge } from '../ops/mergeOps'
+import { regenerateAffected } from '../cam/regenerate'
 
 /** A path tool's answer: what it added, or why it added nothing — said in the form's words. */
 export type ToolResult = { paths: ImportedPath[] } | { error: string }
+
+/**
+ * Move the operations and holding tabs of `sources` onto `result`, the path that takes their
+ * place while they are hidden (ops/mergeOps). Call it BEFORE the edit that adds the result is
+ * recorded, so one undo takes both back; the function it returns, called AFTER, generates the
+ * operations on their new outline and says what was moved.
+ */
+function moveCutsTo(sources: ImportedPath[], result: ImportedPath): () => void {
+  const { operations, replaceOperations } = useToolpathStore.getState()
+  const { tabs, replaceTabs } = useTabStore.getState()
+  const cuts = remapOpsForMerge(operations, sources, result)
+  const held = remapTabsForMerge(tabs, sources, result)
+  if (cuts.ops !== operations) replaceOperations(cuts.ops)
+  if (held.tabs !== tabs) replaceTabs(held.tabs)
+  return () => {
+    if (cuts.moved > 0) regenerateAffected(result.id)
+    const said = [
+      cuts.moved > 0 && `${cuts.moved} toolpath${cuts.moved === 1 ? ' now cuts' : 's now cut'} ${result.name}`
+        + (cuts.duplicates > 0 ? ` (${cuts.duplicates} duplicate${cuts.duplicates === 1 ? '' : 's'} removed)` : '')
+        + '. Check before you cut.',
+      held.lost > 0 && `${held.lost} holding tab${held.lost === 1 ? ' was' : 's were'} on a line that is gone and ${held.lost === 1 ? 'was' : 'were'} removed.`,
+    ].filter(Boolean)
+    if (said.length > 0) useUIStore.getState().showStatus(said.join(' '), held.lost > 0 ? 'warn' : 'info')
+  }
+}
 
 // ─── Offset ────────────────────────────────────────────────────────────────────
 
@@ -71,7 +101,7 @@ export const booleanLabel = (op: BooleanOpType) => op.charAt(0).toUpperCase() + 
 /**
  * Combine the sources into one result path, IN ORDER (subtract keeps the first and cuts
  * the rest away). ONE atomic edit — one chip, one undo step: add the result, soft-hide the
- * sources, select the result.
+ * sources, select the result. What cut the sources cuts the result.
  */
 export function createBoolean(sources: ImportedPath[], op: BooleanOpType): ToolResult {
   if (sources.length < 2) return { error: 'A boolean needs 2 or more paths' }
@@ -82,12 +112,14 @@ export function createBoolean(sources: ImportedPath[], op: BooleanOpType): ToolR
     id: uid('path-bool'), name: `${booleanLabel(op)} result`, d: result.resultD, visible: true, color: nextPathColor(),
     definition: { id: uid('def'), kind: 'boolean', op, sourceIds: sources.map((p) => p.id) },
   }
+  const cutResult = moveCutsTo(sources, newPath)
   usePathsStore.getState().applyPathEdit({
     gesture: 'boolean',
     add: [newPath],
     updates: sources.map((p) => ({ id: p.id, d: p.d, hidden: true })),
     selectAfter: [newPath.id],
   })
+  cutResult()
   return { paths: [newPath] }
 }
 
@@ -205,12 +237,14 @@ export function addTextAlong(text: ImportedPath, guide: ImportedPath, opts: Alon
     id: uid('path-along'), name: `${text.name} on path`, d, visible: true, color: text.color,
     groupId: uid('grp-along'), groupName: `${text.name} on path`, definition,
   }
+  const cutResult = moveCutsTo([text], made)
   usePathsStore.getState().applyPathEdit({
     gesture: 'along',
     add: [made],
     updates: [{ id: text.id, d: text.d, hidden: true }],
     selectAfter: [made.id],
   })
+  cutResult()
   return made
 }
 

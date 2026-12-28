@@ -81,7 +81,7 @@ export type GenerateReason = 'settings' | 'paths' | 'stale' | null
 // Not settings: the automatic name, and what a generation works out for itself.
 const NOT_COMPARED = new Set<string>(['name', ...DERIVED_OP_KEYS])
 
-function sameValue(a: unknown, b: unknown): boolean {
+export function sameValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true
   // Inches typed back come out of the conversion a few ulps off the mm they went in as.
   if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-6
