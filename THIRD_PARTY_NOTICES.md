@@ -110,3 +110,11 @@ SOFTWARE.
 Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 ```
+
+---
+
+## The MCP server in the desktop app
+
+The desktop app carries the FreazyKam MCP server (`mcp/`) bundled with the npm packages it uses,
+among them the Model Context Protocol SDK and `ws`. Their licenses are collected when the app is
+built (`desktop/bundle-mcp.js`) and are in the app as `resources/mcp/LICENSES.txt`.

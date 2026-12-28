@@ -1,7 +1,7 @@
 name: Desktop apps
 
-# The app loads the live site, so it only needs a release when desktop/, controller/relay.html
-# or Electron changes. To make one: set the version in desktop/package.json, commit, then
+# The app loads the live site, so it only needs a release when desktop/, controller/relay.html,
+# mcp/ or Electron changes. To make one: set the version in desktop/package.json, commit, then
 #   git tag desktop-v0.2.0 && git push origin desktop-v0.2.0
 # That leaves a DRAFT release to look over and publish. Run by hand from the Actions page it
 # only builds: the files are on the run's own page, and no release is made.
@@ -33,7 +33,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: |
+            desktop/package-lock.json
+            mcp/package-lock.json
       - name: The tag must match the version in desktop/package.json
         if: github.ref_type == 'tag'
         run: |
@@ -44,6 +46,9 @@ jobs:
           fi
       # No install scripts: electron-builder fetches Electron itself.
       - run: npm ci --ignore-scripts
+      # The MCP server goes into the app (desktop/bundle-mcp.js).
+      - run: npm ci --ignore-scripts
+        working-directory: mcp
       - name: rpmbuild, for the .rpm
         if: matrix.name == 'linux'
         run: sudo apt-get update && sudo apt-get install -y rpm

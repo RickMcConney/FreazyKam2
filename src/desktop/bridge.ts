@@ -4,6 +4,7 @@
  * without it. Not the same question as DIRECT_CONTROLLER (desktopApp.ts), which 0.2.x answers.
  */
 import { token, type Theme } from '../tokens'
+import type { ServerCommand } from '../mcp/setup'
 
 /** A file read from disk. `id` stands for its path (desktop/files.js). */
 export type OpenedFile = { id: string; name: string; text: string } | { name: string; error: string }
@@ -35,6 +36,8 @@ export interface DesktopBridge {
   /** Look for a new desktop version and say what came of it. */
   checkForUpdate?(): void
   files?: DesktopFiles
+  /** How an AI app starts the MCP server this app carries, or why it cannot (desktop/mcp.js). */
+  mcpServer?(): Promise<ServerCommand | { problem: 'appimage' | 'move' }>
   /** Called with the name of a command picked from the menu bar. Returns its undoing. */
   onCommand?(run: (id: string) => void): () => void
 }

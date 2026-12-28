@@ -3,6 +3,10 @@
 Let Claude, ChatGPT, Cursor or another AI app that supports **MCP** work with the project
 open in FreazyKam. Do steps 1–3 once per computer.
 
+**Using the desktop app?** On a Mac, Windows, or Linux from the `.deb` or `.rpm`, the server comes
+with it. Skip step 1, and in step 2 copy the lines from the **AI assistant (MCP)** dialog instead
+of the ones here: they start the server inside the app. (The AppImage needs all the steps.)
+
 ## 1. Install Node.js
 
 Get [Node.js](https://nodejs.org) 18 or later, if you don't have it. The FreazyKam MCP server

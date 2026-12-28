@@ -15,6 +15,7 @@ const fs = require('fs')
 const path = require('path')
 const { createFiles, filesIn } = require('./files')
 const { checkForUpdate } = require('./updates')
+const { serverCommand } = require('./mcp')
 const { template } = require('./menu')
 const windowState = require('./windowState')
 
@@ -182,6 +183,15 @@ hear('files:ready', () => {
   waiting = []
   all.forEach((f) => void openInPage(f))
 })
+
+// ─── The MCP server ──────────────────────────────────────────────────────────
+
+answer('mcp:server', () => serverCommand({
+  appImage: process.env.APPIMAGE,
+  movable: MAC && app.isPackaged && !app.isInApplicationsFolder(),
+  execPath: process.execPath,
+  mcpDir: app.isPackaged ? path.join(process.resourcesPath, 'mcp') : path.join(__dirname, 'dist', 'mcp'),
+}))
 
 // ─── The document, and closing on unsaved work ───────────────────────────────
 

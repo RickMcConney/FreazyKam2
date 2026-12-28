@@ -17,6 +17,7 @@ if (origin && location.origin === origin && !window.opener) {
     setTheme: (theme) => ipcRenderer.send('theme', theme),
     checkForUpdate: () => ipcRenderer.send('check-for-update'),
     onCommand: (run) => listen('command', (_e, id) => run(id)),
+    mcpServer: () => ipcRenderer.invoke('mcp:server'),
     files: {
       open: () => ipcRenderer.invoke('files:open'),
       chooseSave: (suggestedName) => ipcRenderer.invoke('files:choose-save', suggestedName),
