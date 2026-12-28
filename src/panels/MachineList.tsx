@@ -1,5 +1,5 @@
 // The machines of this browser: the list down the side of the Machine profile sheet, and the
-// picker used wherever one is chosen. Choosing one puts it in use; there is only ever one to
+// icon of the one in use. Choosing one puts it in use; there is only ever one to
 // edit, the one in use.
 import { useState } from 'react'
 import { CopyPlus, Plus, Trash2 } from 'lucide-react'
@@ -76,19 +76,5 @@ export function MachineLookPicker() {
         </IconButton>
       ))}
     </span>
-  )
-}
-
-/** Choose the machine to use. */
-export function MachineSelect() {
-  const machines = useMachineLibraryStore((s) => s.machines)
-  const activeId = useMachineLibraryStore((s) => s.activeId)
-  const blocked = switchBlocked(useMachineStore((s) => s.link))
-  return (
-    <select aria-label="Machine in use" value={activeId} disabled={!!blocked} title={blocked ?? 'The machine in use'}
-      onChange={(e) => switchMachine(e.target.value)}
-      className="w-full min-w-0 bg-raised border border-strong rounded px-2 py-1.5 text-body text-primary focus:border-tint-select-fg focus:outline-none disabled:opacity-50">
-      {machines.map((m) => <option key={m.id} value={m.id}>{machineLabel(m)}</option>)}
-    </select>
   )
 }
