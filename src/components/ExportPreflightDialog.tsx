@@ -7,6 +7,7 @@ import { useProjectStore } from '../store/projectStore'
 import { useUIStore } from '../store/uiStore'
 import type { ExportPreflight } from '../cam/exportPreflight'
 import { fmtLen, fmtFeed, useWorkpieceStore } from '../store/workpieceStore'
+import { switchMachine } from '../store/machineSwitch'
 import { Modal } from '../ui'
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -102,7 +103,12 @@ export default function ExportPreflightDialog({
                       ].join(' ')}
                     >
                       {w.level === 'warn' ? <AlertTriangle size={ICON.sm} className="mt-0.5 flex-shrink-0" /> : <Info size={ICON.sm} className="mt-0.5 flex-shrink-0" />}
-                      <span className="leading-relaxed">{w.text}</span>
+                      <span className="leading-relaxed">
+                        {w.text}
+                        {/* The review is of the program for this machine, so it closes. */}
+                        {w.switchTo && <>{' '}<button type="button" className="font-semibold underline"
+                          onClick={() => { if (switchMachine(w.switchTo!)) onCancel() }}>Switch machine</button></>}
+                      </span>
                     </div>
                   ))}
                 </div>

@@ -15,6 +15,7 @@ import { CONTROLLER_KEYS, useMachineStore, type ControllerSettings } from '../ma
 import { uid } from '../uid'
 import { pick } from '../util/pick'
 import { normalizeCustomDial } from './spindle'
+import { useProjectStore } from './projectStore'
 import { useWorkpieceStore, type WorkpieceState } from './workpieceStore'
 
 /** The machine's part of workpieceStore, as a settings file carries it. */
@@ -121,4 +122,12 @@ export function neededBy(what: { spindle: string } | { post: string }, s = useMa
     .filter((m) => m.id !== s.activeId && ('spindle' in what ? m.settings.spindleType === what.spindle : m.postProcessorId === what.post))
     .map(machineLabel)
   return names.length ? names.join(', ') : null
+}
+
+/** The machine the open project is for, when that is one of the user's and another is in use. */
+export function projectsOtherMachine(
+  projectMachineId = useProjectStore.getState().machineId, s = useMachineLibraryStore.getState(),
+): MachineDef | null {
+  if (!projectMachineId || projectMachineId === s.activeId) return null
+  return s.machines.find((m) => m.id === projectMachineId) ?? null
 }

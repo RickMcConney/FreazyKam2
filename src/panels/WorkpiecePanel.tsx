@@ -217,8 +217,8 @@ export function ElsewhereNote({ here }: { here: 'project' | 'machine' }) {
   const ui = () => useUIStore.getState()
   return (
     <p className="flex-shrink-0 px-5 py-2 border-t border-subtle text-label text-tertiary [&>button]:text-label">
-      {here === 'project' && <>Limits, spindle and motion are under <button type="button" className={linkCls} onClick={() => ui().setSheet('machine')}>Machines</button>, which stay with this browser, not the project.</>}
-      {here === 'machine' && <>These belong to your machine and stay in this browser: opening a project never changes them, and they are not saved in one. Stock size, material, safe height and Auto Feeds are in the <button type="button" className={linkCls} onClick={openProjectSettings}>project settings</button>.</>}
+      {here === 'project' && <>Limits, spindle and motion are under <button type="button" className={linkCls} onClick={() => ui().setSheet('machine')}>Machines</button>, which stay with this browser. The project only notes which machine it is for.</>}
+      {here === 'machine' && <>These belong to your machine and stay in this browser: opening a project never changes them. Stock size, material, safe height and Auto Feeds are in the <button type="button" className={linkCls} onClick={openProjectSettings}>project settings</button>.</>}
     </p>
   )
 }

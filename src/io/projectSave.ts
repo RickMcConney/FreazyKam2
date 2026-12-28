@@ -2,6 +2,7 @@ import { useProjectStore } from '../store/projectStore'
 import { materialInfo } from '../store/materialStore'
 import { librarySpindle } from '../store/spindleStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
+import { useMachineLibraryStore } from '../store/machineLibraryStore'
 import { useToolStore } from '../store/toolStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
@@ -29,7 +30,7 @@ import { downloadText } from './download'
 export const PROJECT_VERSION = 7
 
 export function buildProjectData() {
-  const { name } = useProjectStore.getState()
+  const { name, machineId } = useProjectStore.getState()
   const {
     widthMM, heightMM, thicknessMM, units, origin, zOrigin, material, doubleSided, tiling, bridges, rotary,
     tableLimitWidthMM, tableLimitHeightMM, tableLimitDepthMM,
@@ -65,6 +66,8 @@ export function buildProjectData() {
       tableLimitWidthMM, tableLimitHeightMM, tableLimitDepthMM,
       machineRigidity, maxFeedMmMin, minSpindleRpm, maxSpindleRpm, autoFeedEnabled,
       safeHeightMM, spindleType, customDialRpm,
+      // Which machine it is for, by id alone: a name would tell whoever it is sent to.
+      machineId: machineId ?? (useMachineLibraryStore.getState().activeId || undefined),
       // A spindle of the user's own library travels with the project, so the file names
       // a spindle the other computer can add (never select: see projectLoad).
       ...(librarySpindle(spindleType) ? { spindleDef: librarySpindle(spindleType) } : {}),

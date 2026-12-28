@@ -1,8 +1,8 @@
 # Set up your machine
 
 The **machine profile** describes your router: how far and how fast it moves, how stiff it
-is, and its spindle. It stays in this browser. Opening a project never changes it, and it
-is not saved in one, so a project you share does not carry your machine's settings.
+is, and its spindle. It stays in this browser. Opening a project never changes it. A
+project notes which machine it is for, and offers to switch when another is in use.
 
 Open it from any of these:
 
@@ -36,7 +36,7 @@ Controller addresses and probe settings are not in the file.
 Each machine also keeps its own post-processor, controller address, limit switches and probe
 settings. Your tools, materials, spindles, macros and jog steps are shared by all of them.
 
-With two or more machines, you can also choose one at the top of the **Machine** step, or search
+With two or more machines, you can also choose one in the **project settings**, at the top of the **Machine** step, or search
 for its name with **Ctrl+K** (**⌘K** on a Mac). Disconnect first: while a controller is
 connected, the machine cannot be changed.
 

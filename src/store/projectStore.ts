@@ -10,6 +10,10 @@ interface ProjectState {
   documentEpoch: number
   bumpDocumentEpoch: () => void
   setName: (name: string) => void
+  /** The machine this project is for (machineLibraryStore), or null: whichever is in use. A note,
+   *  not a setting: opening a project never changes the machine, only offers to. */
+  machineId: string | null
+  setMachineId: (id: string | null) => void
 }
 
 export const useProjectStore = create<ProjectState>()((set) => ({
@@ -17,4 +21,6 @@ export const useProjectStore = create<ProjectState>()((set) => ({
   documentEpoch: 0,
   bumpDocumentEpoch: () => set((s) => ({ documentEpoch: s.documentEpoch + 1 })),
   setName: (name) => set({ name }),
+  machineId: null,
+  setMachineId: (machineId) => set({ machineId }),
 }))

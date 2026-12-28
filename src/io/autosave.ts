@@ -403,6 +403,7 @@ export function installAutosave(): () => void {
     // user has changed the document and can see no difference.
     watch(useConstraintsStore, (s) => s.constraints, schedule),
     watch(useProjectStore, (s) => s.name, schedule),
+    watch(useProjectStore, (s) => s.machineId, schedule),
     // Not a document change, but it flips `dirty` — rewrite so a project saved
     // and then discarded is not offered back as unsaved work.
     watch(useTimelineStore, (s) => s.savedSeq, schedule),
