@@ -19,8 +19,8 @@ describe('a font file', () => {
   })
   it.each([
     ['WOFF2', ascii('wOF2'), /WOFF2/], ['a collection', ascii('ttcf'), /several fonts/],
-    ['no font', ascii('hello'), /not a TTF/], ['an empty file', new ArrayBuffer(0), /not a TTF/],
-    ['a font cut short', bytesOf(RYE).slice(0, 3000), /not a TTF|no letters/],
+    ['no font', ascii('hello'), /cannot read/], ['an empty file', new ArrayBuffer(0), /cannot read/],
+    ['a font cut short', bytesOf(RYE).slice(0, 3000), /cannot read|no letters/],
     ['one too large', new ArrayBuffer(10 * 1024 * 1024 + 1), /10 MB/],
   ])('%s is refused, saying why', (_, bytes, why) => {
     expect(() => checkFontFile(bytes, 'x.ttf')).toThrow(why)

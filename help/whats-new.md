@@ -6,6 +6,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 - The **Text** tool has some fifty fonts, in groups: stencil, sans, serif, script, display, mono and engraving. Search the list by name or by kind. They are part of the app, so they work offline and nothing is fetched from a font service.
 - **Add font…** at the foot of the font list adds a TTF, OTF or WOFF file of your own. It stays in your browser: the project holds the letters as drawn, not the font.
+- **From this computer…**, below it, takes a font installed on your computer. Chrome, Edge and the desktop app can do this, after asking for permission.
 - **Stencil** fonts have bridges that hold the middle of letters such as O and A, to cut them right through.
 - Comic Sans MS, Courier New Bold and Times New Roman are gone, as their license does not allow us to pass them on. Text made with them stays as it is until you edit it. It is then redrawn in Comic Neue, Cousine Bold or Tinos.
 - Fixed: where two letters of a text overlapped, the overlap was cut as a hole. They are now one outline.

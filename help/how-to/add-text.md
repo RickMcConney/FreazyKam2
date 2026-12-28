@@ -36,6 +36,11 @@ In script fonts such as Pacifico the letters run into each other. They are drawn
 1. Click the font to open the list, then **Add font…** at its foot.
 2. Pick a `.ttf`, `.otf` or `.woff` file. It is added under **My fonts** and used at once.
 
+To use a font installed on your computer, click **From this computer…** instead. Your browser asks
+for permission the first time. Search the list and pick one: the app keeps a copy under **My fonts**.
+This works in Chrome, Edge and the desktop app. Safari and Firefox do not offer it, so use
+**Add font…** there. Of a variable font, only the default style can be used.
+
 The bin beside a font under **My fonts** deletes it. Text made with it stays as it is.
 
 Your fonts stay in this browser. They are not in the project file or in exported settings, as most

@@ -1,14 +1,15 @@
-import { Fragment, useId, useMemo, useState, useRef, useEffect, useCallback, useSyncExternalStore } from 'react'
+import { useMemo, useState, useRef, useEffect, useCallback, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Plus, Search, Trash2 } from 'lucide-react'
+import { ArrowLeft, Monitor, Plus, Trash2 } from 'lucide-react'
 import { loadFont, getFont, isFontLoaded, missingLetters, fontsVersion, onFontsLanded } from '../shapes/textGenerator'
 import { allFonts, FONT_CATEGORIES, fontDef, fontLabel, isOwnFont, isSingleStrokeFont, type FontDef } from '../shapes/fontLibrary'
 import { listOwnFonts } from '../shapes/ownFontStore'
 import { addOwnFont, deleteOwnFont } from '../shapes/ownFonts'
+import { addSystemFont, hasSystemFonts, listSystemFonts, readSystemFont, type SystemFont } from '../shapes/systemFonts'
+import { FontMenu } from './FontMenu'
 
-function buildPreviewSVG(family: string, text: string): string {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const font: any = getFont(family)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function buildPreviewSVG(font: any, text: string, strokes: boolean): string {
   if (!font) return ''
   try {
     const size = 32
@@ -20,7 +21,7 @@ function buildPreviewSVG(family: string, text: string): string {
     const vh = bb.y2 - bb.y1 + pad * 2
     const d: string = path.toPathData(1)
     // Single-stroke fonts are open polylines — stroke them; outline fonts fill.
-    const paint = isSingleStrokeFont(family)
+    const paint = strokes
       ? `fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"`
       : `fill="currentColor"`
     return (
@@ -43,8 +44,10 @@ interface Props {
 }
 
 /** Every word typed is in the font's name or its category: "stencil", "saira one". */
-function matches(f: FontDef, query: string): boolean {
-  const hay = `${f.label} ${f.category}`.toLowerCase()
+const matches = (f: FontDef, query: string) => hasWords(`${f.label} ${f.category}`, query)
+
+function hasWords(text: string, query: string): boolean {
+  const hay = text.toLowerCase()
   return query.toLowerCase().split(/\s+/).every((w) => hay.includes(w))
 }
 
@@ -54,13 +57,15 @@ function MissingNote({ family, text }: { family: string; text: string }) {
   return <p className="text-label text-yellow-500">Not in this font: {missing.join(' ')}</p>
 }
 
-// Approximate height of the search field, the preview strip, Add font and the menu's borders, reserved
+// Approximate height of the search field, the preview strip, the buttons and the menu's borders, reserved
 // when sizing the scrollable list against the available viewport space.
-const AROUND_LIST = 136
+const AROUND_LIST = 168
 const LIST_MAX = 288
 /** The field is a narrow column in a panel; the menu may be wider than it. */
 const MENU_MIN_W = 300
 const MARGIN = 8
+/** Of the hundreds of fonts a computer may have, as many as are worth scrolling through. */
+const SYSTEM_SHOWN = 200
 
 export default function FontSelect({ value, onChange, previewText, className = '' }: Props) {
   const [open, setOpen] = useState(false)
@@ -74,8 +79,10 @@ export default function FontSelect({ value, onChange, previewText, className = '
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  const listId = useId()
+  // The computer's own fonts, while the menu lists those instead.
+  const [system, setSystem] = useState<SystemFont[] | null>(null)
+  // The one of them previewed; null is one the app cannot draw with.
+  const [systemFont, setSystemFont] = useState<{ id: string; font: Awaited<ReturnType<typeof readSystemFont>> } | null>(null)
   // A font that lands is one the preview or the missing-letters note may be waiting for.
   const landed = useSyncExternalStore(onFontsLanded, fontsVersion)
   // Fixed-viewport placement so the menu escapes the sidebar's scroll clipping
@@ -107,6 +114,7 @@ export default function FontSelect({ value, onChange, previewText, className = '
     setQuery('')
     setCurrent(selected?.family ?? null)
     setArmed(null)
+    setSystem(null)
     setOpen(true)
     void listOwnFonts().then(() => setListed((n) => n + 1))
   }
@@ -119,6 +127,26 @@ export default function FontSelect({ value, onChange, previewText, className = '
     close(true)
     const family = await addOwnFont()
     // For a text whose own font was missing it is that font again: nothing to change.
+    if (family && family !== value) onChange(family)
+  }
+
+  const showSystem = async () => {
+    const fonts = await listSystemFonts()
+    if (!fonts) return
+    setQuery('')
+    setCurrent(null)
+    setSystem(fonts)
+  }
+  const showLibrary = () => {
+    setQuery('')
+    setCurrent(selected?.family ?? null)
+    setSystem(null)
+  }
+  const chooseSystem = async (id: string) => {
+    const font = system?.find((f) => f.postscriptName === id)
+    if (!font) return
+    close(true)
+    const family = await addSystemFont(font)
     if (family && family !== value) onChange(family)
   }
 
@@ -153,54 +181,48 @@ export default function FontSelect({ value, onChange, previewText, className = '
   const groups = useMemo(() => FONT_CATEGORIES
     .map((category) => ({ category, fonts: allFonts().filter((f) => f.category === category && matches(f, query.trim())) }))
     .filter((g) => g.fonts.length > 0), [query, landed, listed]) // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = groups.flatMap((g) => g.fonts)
+  const systemHits = useMemo(() => system?.filter((f) => hasWords(`${f.fullName} ${f.family}`, query.trim())) ?? [], [system, query])
 
   const search = (q: string) => {
     setQuery(q)
+    if (system) { setCurrent(null); return }
     const hits = allFonts().filter((f) => matches(f, q.trim()))
     if (!hits.some((f) => f.family === current)) setCurrent(FONT_CATEGORIES.flatMap((c) => hits.filter((f) => f.category === c))[0]?.family ?? null)
   }
 
-  // The option the keys are on stays in sight; one under the pointer already is.
-  const optionId = (family: string) => `${listId}-${family.replace(/\W/g, '-')}`
-  const reveal = (family: string | null) => {
-    if (family) listRef.current?.querySelector(`#${CSS.escape(optionId(family))}`)?.scrollIntoView({ block: 'nearest' })
-  }
-  useEffect(() => { if (open) reveal(selected?.family ?? null) }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      if (shown.length === 0) return
-      const at = shown.findIndex((f) => f.family === current)
-      const next = shown[(at + (e.key === 'ArrowDown' ? 1 : at < 0 ? 0 : -1) + shown.length) % shown.length].family
-      setCurrent(next)
-      reveal(next)
-    } else if (e.key === 'Enter') {
-      if (current) choose(current)
-    } else if (e.key === 'Escape') {
-      close(true)
-    } else if (e.key === 'Tab') {
-      close(true)
-      return
-    } else return
-    e.preventDefault()
-    // The app's own keys: Escape would put the Text tool down as well.
-    e.nativeEvent.stopPropagation()
-  }
-
   // Fetched only once the pointer or the keys rest on it: running down the list loads nothing.
   useEffect(() => {
-    if (!open || !current || isFontLoaded(current)) return
+    if (!open || !current || system || isFontLoaded(current)) return
     const t = setTimeout(() => { void loadFont(current) }, 60)
     return () => clearTimeout(t)
-  }, [open, current])
+  }, [open, current, system])
+  useEffect(() => {
+    const font = open && system?.find((f) => f.postscriptName === current)
+    if (!font) return
+    let wanted = true
+    const t = setTimeout(() => {
+      void readSystemFont(font).then((read) => { if (wanted) setSystemFont({ id: font.postscriptName, font: read }) })
+    }, 100)
+    return () => { wanted = false; clearTimeout(t) }
+  }, [open, current, system])
+  const systemRead = system && systemFont?.id === current ? systemFont : null
 
   const sampleText = previewText?.trim() || 'AaBbCc'
   const previewSVG = useMemo(
-    () => (open && current ? buildPreviewSVG(current, sampleText) : ''),
-    [open, current, sampleText, landed], // eslint-disable-line react-hooks/exhaustive-deps
+    () => {
+      if (!open || !current) return ''
+      return system ? buildPreviewSVG(systemRead?.font, sampleText, false) : buildPreviewSVG(getFont(current), sampleText, isSingleStrokeFont(current))
+    },
+    [open, current, sampleText, landed, system, systemRead], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
+  const deleteButton = (f: FontDef) => (armed === f.family
+    ? <button type="button" tabIndex={-1} className="absolute right-1 inset-y-0 px-1.5 text-label text-red-500"
+        onClick={() => { setArmed(null); void deleteOwnFont(f.family) }}>Delete?</button>
+    : <button type="button" tabIndex={-1} aria-label={`Delete ${f.label}`} title="Delete from this browser. Text made with it stays as it is."
+        className="absolute right-1 inset-y-0 px-1.5 text-icon hover:text-primary" onClick={() => setArmed(f.family)}><Trash2 size={14} /></button>)
+
+  const footCls = 'w-full flex items-center gap-1.5 border-t border-subtle px-2 py-1.5 text-body text-secondary hover:text-primary hover:bg-hover'
   const btnCls =
     'w-full flex items-center justify-between gap-1 bg-raised ' +
     'border border-default rounded px-1.5 py-0.5 text-body ' +
@@ -233,49 +255,18 @@ export default function FontSelect({ value, onChange, previewText, className = '
             ...(pos.top != null ? { top: pos.top } : { bottom: pos.bottom ?? 0 }),
           }}
         >
-          <div className="flex items-center gap-1.5 px-2 py-1.5 border-b border-subtle">
-            <Search size={14} className="text-icon flex-shrink-0" aria-hidden />
-            <input
-              autoFocus type="text" value={query} onChange={(e) => search(e.target.value)} onKeyDown={onKeyDown}
-              placeholder="Search fonts, or stencil, script…"
-              role="combobox" aria-label="Search fonts" aria-expanded aria-controls={listId}
-              aria-activedescendant={current ? optionId(current) : undefined}
-              className="flex-1 min-w-0 bg-transparent text-body text-primary outline-none"
-            />
-          </div>
-
-          <div ref={listRef} id={listId} role="listbox" aria-label="Fonts" className="overflow-y-auto" style={{ maxHeight: pos.listMaxH }}>
-            {shown.length === 0 && <p className="px-2 py-2 text-body text-secondary">No font matches.</p>}
-            {groups.map((g) => (
-              <Fragment key={g.category}>
-                <p className="px-2 pt-2 pb-0.5 text-label font-medium text-secondary">{g.category}</p>
-                {g.fonts.map((f) => (
-                  <div key={f.family} className="relative">
-                  <button
-                    id={optionId(f.family)}
-                    type="button" role="option" aria-selected={f.family === selected?.family} tabIndex={-1}
-                    onMouseMove={() => { if (current !== f.family) setCurrent(f.family) }}
-                    onClick={() => choose(f.family)}
-                    className={[
-                      'w-full px-2 py-1 text-body text-left',
-                      f.family === selected?.family
-                        ? 'bg-tint-select-bg text-tint-select-fg'
-                        : f.family === current ? 'bg-raised text-primary' : 'text-primary',
-                      f.family === current ? 'outline outline-1 -outline-offset-1 outline-tint-select-fg' : '',
-                    ].join(' ')}
-                  >
-                    {f.label}
-                  </button>
-                  {isOwnFont(f.family) && (armed === f.family
-                    ? <button type="button" tabIndex={-1} className="absolute right-1 inset-y-0 px-1.5 text-label text-red-500"
-                        onClick={() => { setArmed(null); void deleteOwnFont(f.family) }}>Delete?</button>
-                    : <button type="button" tabIndex={-1} aria-label={`Delete ${f.label}`} title="Delete from this browser. Text made with it stays as it is."
-                        className="absolute right-1 inset-y-0 px-1.5 text-icon hover:text-primary" onClick={() => setArmed(f.family)}><Trash2 size={14} /></button>)}
-                  </div>
-                ))}
-              </Fragment>
-            ))}
-          </div>
+          {system
+            ? <FontMenu
+                key="system" query={query} onQuery={search} placeholder="Search the fonts on this computer"
+                groups={systemHits.length === 0 ? [] : [{ title: 'On this computer', items: systemHits.slice(0, SYSTEM_SHOWN).map((f) => ({ id: f.postscriptName, label: f.fullName })) }]}
+                current={current} onCurrent={setCurrent} onChoose={(id) => void chooseSystem(id)} onClose={() => close(true)}
+                maxHeight={pos.listMaxH}
+                note={systemHits.length > SYSTEM_SHOWN && `${systemHits.length - SYSTEM_SHOWN} more. Type a name to find one.`} />
+            : <FontMenu
+                key="library" query={query} onQuery={search} placeholder="Search fonts, or stencil, script…"
+                groups={groups.map((g) => ({ title: g.category, items: g.fonts.map((f) => ({ id: f.family, label: f.label, aside: isOwnFont(f.family) && deleteButton(f) })) }))}
+                current={current} onCurrent={setCurrent} selected={selected?.family} onChoose={choose} onClose={() => close(true)}
+                maxHeight={pos.listMaxH} />}
 
           {/* Preview zone */}
           <div className="border-t border-subtle px-2 py-1.5 min-h-[52px] flex flex-col justify-center">
@@ -283,15 +274,24 @@ export default function FontSelect({ value, onChange, previewText, className = '
               ? <span className="text-primary"
                   dangerouslySetInnerHTML={{ __html: previewSVG }} />
               : <span className="text-label text-secondary italic">
-                  {current ? 'Loading…' : 'Point at a font to preview it'}
+                  {!current ? 'Point at a font to preview it' : systemRead && !systemRead.font ? 'The app cannot draw with this font' : 'Loading…'}
                 </span>
             }
-            {current && <MissingNote family={current} text={sampleText} />}
+            {current && !system && <MissingNote family={current} text={sampleText} />}
           </div>
-          <button type="button" onClick={() => void add()} title="Add a TTF, OTF or WOFF file. It stays in this browser."
-            className="w-full flex items-center gap-1.5 border-t border-subtle px-2 py-1.5 text-body text-secondary hover:text-primary hover:bg-hover">
-            <Plus size={14} className="text-icon" aria-hidden />Add font…
-          </button>
+          {system
+            ? <button type="button" onClick={showLibrary} className={footCls}>
+                <ArrowLeft size={14} className="text-icon" aria-hidden />Back to the library
+              </button>
+            : <>
+              <button type="button" onClick={() => void add()} title="Add a TTF, OTF or WOFF file. It stays in this browser." className={footCls}>
+                <Plus size={14} className="text-icon" aria-hidden />Add font…
+              </button>
+              {hasSystemFonts() && <button type="button" onClick={() => void showSystem()} className={footCls}
+                title="Pick a font installed on this computer. Your browser asks for permission. The font stays in this browser.">
+                <Monitor size={14} className="text-icon" aria-hidden />From this computer…
+              </button>}
+            </>}
         </div>,
         document.body
       )}
