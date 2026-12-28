@@ -347,7 +347,8 @@ number you actually turn** — `dial 2`, `dial 2.5` — shown in the tool table,
 simulation and the G-code comments. G-code `S18000` is no use if your router has no idea
 what an S-word is. Any other router or spindle: click
 **Manage spindles…** (or **Workshop → Spindles**), add it with its speed at each dial setting
-from the chart in its manual, and pick it here.
+from the chart in its manual, and pick it here. **Export spindles** there saves your own as a
+`.fkset` file, to share or keep; **Import** adds the ones in a file beside yours.
 
 Choosing a dial router also sets Min and Max Spindle to its dial 1 and dial 6 speeds, so
 auto feeds never asks for a speed the dial cannot reach. You can still lower the max if you

@@ -125,17 +125,27 @@ export function exportMaterials() {
   useUIStore.getState().showStatus(`Exported ${n} material${n === 1 ? '' : 's'} — the file is in your downloads.`, 'info')
 }
 
+/** The user's own spindles as a file to share or keep. The built-ins are in every FreazyKam. */
+export function exportSpindles() {
+  const { spindles } = useSpindleStore.getState()
+  const n = spindles.length
+  if (!n) { useUIStore.getState().showStatus('No spindles to export — add one, or duplicate a built-in, first.', 'warn'); return }
+  const day = new Date().toISOString().slice(0, 10)
+  downloadText(fileOf({ spindles }), `freazykam-spindles-${day}${SETTINGS_EXT}`, 'application/json')
+  useUIStore.getState().showStatus(`Exported ${n} spindle${n === 1 ? '' : 's'} — the file is in your downloads.`, 'info')
+}
+
 /** One post-processor alone, for sharing: a settings file with just that section. */
 export function exportPostProcessor(profile: PostProcessorProfile) {
   downloadText(fileOf({ postProcessors: { profiles: [profile] } }), `${sanitizeFileName(profile.name, 'post-processor')}${SETTINGS_EXT}`, 'application/json')
   useUIStore.getState().showStatus(`Exported "${profile.name}" — the file is in your downloads.`, 'info')
 }
 
-const SECTION_NOUN = { tools: 'tools', postProcessors: 'post-processors', materials: 'materials' } as const
+const SECTION_NOUN = { tools: 'tools', postProcessors: 'post-processors', materials: 'materials', spindles: 'spindles' } as const
 export type LibrarySection = keyof typeof SECTION_NOUN
 
 /**
- * Pick a file for ONE section's own tab — the tool library's, the post-processors' or the materials'.
+ * Pick a file for ONE section's own tab — the tool library's, the post-processors', the materials' or the spindles'.
  * Null (after saying why) when it has none of that section; a file with other sections
  * in it gives only this one up from there, the rest being the machine profile's business.
  */
@@ -230,7 +240,7 @@ export function planSummary(r: { added: string[]; copied: string[]; same: number
 }
 
 /** What importing one library section WOULD do, changing nothing. */
-export function libraryPlan(file: SettingsFile, key: 'tools' | 'postProcessors' | 'materials' | 'spindles') {
+export function libraryPlan(file: SettingsFile, key: LibrarySection) {
   return key === 'materials' ? planMaterialMerge(file.sections.materials)
     : key === 'spindles' ? planSpindleMerge(file.sections.spindles)
       : planMerge(file, key)
@@ -260,7 +270,7 @@ export function describeReplace(file: SettingsFile, key: 'tools' | 'postProcesso
 }
 
 /** Whether importing this merge section would add anything at all. */
-export function sectionAddsAnything(file: SettingsFile, key: 'tools' | 'postProcessors' | 'materials' | 'spindles'): boolean {
+export function sectionAddsAnything(file: SettingsFile, key: LibrarySection): boolean {
   const r = libraryPlan(file, key)
   return r.added.length + r.copied.length > 0
 }

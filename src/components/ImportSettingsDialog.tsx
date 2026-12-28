@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useUIStore } from '../store/uiStore'
-import { applySettings, describeReplace, describeSection, exportSettings, sectionAddsAnything, type MergeMode } from '../io/settingsFile'
+import { applySettings, describeReplace, describeSection, exportSettings, sectionAddsAnything, type LibrarySection, type MergeMode } from '../io/settingsFile'
 import { SETTINGS_SECTIONS, type SectionKey, type SettingsFile } from '../io/settingsMerge'
 import { Modal } from '../ui'
 
@@ -16,7 +16,7 @@ export default function ImportSettingsDialog({ file, onClose }: { file: Settings
   // Merge sections start ticked only when they would add something: one that would add
   // nothing has nothing to tick for.
   const [chosen, setChosen] = useState<Set<SectionKey>>(() => new Set(present
-    .filter((s) => s.mode === 'merge' && sectionAddsAnything(file, s.key as 'tools' | 'postProcessors' | 'materials' | 'spindles'))
+    .filter((s) => s.mode === 'merge' && sectionAddsAnything(file, s.key as LibrarySection))
     .map((s) => s.key)))
 
   const [modes, setModes] = useState<Record<'tools' | 'postProcessors', MergeMode>>({ tools: 'merge', postProcessors: 'merge' })

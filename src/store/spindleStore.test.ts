@@ -66,7 +66,7 @@ describe('spindles from files', () => {
     expect(useWorkpieceStore.getState().spindleType).toBe('vfd')
   })
 
-  it('merges a settings file without overwriting: same id, other numbers come in as a copy', () => {
+  it('merges a settings file without overwriting: other numbers under the same name come in as a renamed copy', () => {
     useSpindleStore.setState({ spindles: [{ id: 'spn-a', name: 'A', kind: 'vfd', minRpm: 1000, maxRpm: 2000 }] })
     const plan = planSpindleMerge([
       { id: 'spn-a', name: 'A', kind: 'vfd', minRpm: 1000, maxRpm: 2000 },
@@ -75,8 +75,17 @@ describe('spindles from files', () => {
       'junk',
     ])
     expect(plan.same).toBe(1)
-    expect(plan.copied).toEqual(['A'])
+    expect(plan.copied).toEqual(['A (imported)'])
     expect(plan.added).toEqual(['B'])
     expect(plan.spindles).toHaveLength(3)
+    expect(new Set(plan.spindles.map((d) => d.id)).size).toBe(3)
+    expect(plan.spindles[0].maxRpm).toBe(2000)
+  })
+
+  it('renames a router of the same name with another dial, whatever its id', () => {
+    const dial = (id: string, top: number) => ({ id, name: 'Kress', kind: 'dial' as const, minRpm: 5000, maxRpm: top, dialRpm: [5000, 12000, top] })
+    const plan = planSpindleMerge([dial('spn-theirs', 24000)], [dial('spn-mine', 25000)])
+    expect(plan.copied).toEqual(['Kress (imported)'])
+    expect(planSpindleMerge([dial('spn-theirs', 25000)], [dial('spn-mine', 25000)]).same).toBe(1)
   })
 })

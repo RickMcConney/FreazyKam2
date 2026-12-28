@@ -4,11 +4,11 @@ import { applySettings, libraryPlan, planSummary, type LibrarySection } from '..
 import type { SettingsFile } from '../io/settingsMerge'
 import { Modal } from '../ui'
 
-// The check before a tool set, post-processors or materials come in from their own tab: what the
+// The check before a tool set, post-processors, materials or spindles come in from their own tab: what the
 // import WOULD add, worked out by the same merge it then runs, with OK and Cancel. A
 // re-import that would add nothing says so and offers only Close — the "two of each
 // tool" surprise is exactly what this is here to catch before it lands.
-const NOUN: Record<LibrarySection, string> = { tools: 'tool', postProcessors: 'post-processor', materials: 'material' }
+const NOUN: Record<LibrarySection, string> = { tools: 'tool', postProcessors: 'post-processor', materials: 'material', spindles: 'spindle' }
 
 export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
   file: SettingsFile

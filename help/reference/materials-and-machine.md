@@ -80,6 +80,11 @@ Rigidity scales both chip size and depth per pass.
 Choosing a router with a dial sets **Min Spindle** and **Max Spindle** to its slowest and fastest
 dial speeds. **Manage spindles…** opens your spindle library.
 
+To share your own spindles, use **Export spindles** in **Workshop → Spindles**. It saves them as a `.fkset`
+file. **Import** reads the spindles from a `.fkset` and shows what it would add first. One with
+the name of yours but other speeds comes in beside it as "… (imported)". Importing never changes
+which spindle is in use.
+
 ## Machine profile fields
 
 Open it with **Workshop → Machine profile**. Each section lists its values while it is

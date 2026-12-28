@@ -10,7 +10,7 @@
 | `.stl` | 3D model | Binary or ASCII |
 | `.png` `.jpg` `.webp` | Depth map or photo | PNG preferred |
 | `.gcode` | Program | For simulation |
-| `.fkset` | Settings, tools or post-processors | **File → Open** shows what is in it first. Your drawing stays |
+| `.fkset` | Settings, tools, post-processors, materials or spindles | **File → Open** shows what is in it first. Your drawing stays |
 | `.json` | Fusion 360 tool library | Imported into its own folder |
 
 ## DXF
@@ -26,7 +26,7 @@
 | `.fkam` | Whole project | Yes |
 | `.gcode` / `.nc` | Machine program | No |
 | `.svg` / `.dxf` | Outlines in mm (SVG: stock as page) | Outlines only |
-| `.fkset` | Settings, tool folder or post-processor | — |
+| `.fkset` | Settings, tool folder, post-processor, materials or spindles | — |
 
 ## Fusion 360 import
 
