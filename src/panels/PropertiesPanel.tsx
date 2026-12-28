@@ -15,7 +15,7 @@ import { MODEL_UPS, modelOnBar, type ModelUp } from '../cam/rotaryModel'
 import { setRotaryPlace } from '../store/rotarySeat'
 import { spirographLoops, SPIRO_RATIO_RANGE, scaleShapeParams, isScaleLocked, type ShapeParams } from '../shapes/shapeGenerators'
 import { loadFont, isFontLoaded } from '../shapes/textGenerator'
-import { fontDef, isReplacedFont, SINGLE_LINE_FONT_FAMILY } from '../shapes/fontLibrary'
+import { fontDef, fontLabel, isReplacedFont, SINGLE_LINE_FONT_FAMILY } from '../shapes/fontLibrary'
 import { carriedPinion, gearDims, gearHubOf, gearLabel, gearMesh, gearRimW, gearRotationSense, gearSpokeW, pinionDims, pinionLabel, TOOTH_LABEL_SIZE } from '../shapes/gearGenerator'
 import { hubGrownWhy } from '../shapes/spokedWheel'
 import { holdShapeDefaults } from '../shapes/shapeDefaults'
@@ -977,7 +977,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
         loadFont(family).then(() => {
           const { showStatus } = useUIStore.getState()
           // Drawn anyway, the text would turn into the default font under its own font's name.
-          if (!isFontLoaded(family)) { showStatus(`The font ${family} is not available, so the text stays as it was. Pick another font to change it.`, 'warn'); return }
+          if (!isFontLoaded(family)) { showStatus(`The font ${fontLabel(family)} is not available, so the text stays as it was. Pick another font to change it.`, 'warn'); return }
           update(newParams)
           if (isReplacedFont(family) && !toldReplaced.has(id)) {
             toldReplaced.add(id)
@@ -991,7 +991,7 @@ const ShapeParamsEditor = memo(function ShapeParamsEditor({ id, params, units, f
           <input type="text" value={params.text} onChange={(e) => updateText({ ...params, text: e.target.value })} className={fieldCls} />
         </div>
         <EditField label="Sz" valueMM={params.fontSize} units={u} min={0.1} onChange={(fontSize) => updateText({ ...params, fontSize })} />
-        <div className="flex items-center gap-1.5" data-inspector-field="font">
+        <div className="flex items-baseline gap-1.5" data-inspector-field="font">
           <span className={labelCls}>Fnt</span>
           <FontSelect
             value={params.fontFamily}

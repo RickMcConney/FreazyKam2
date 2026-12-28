@@ -1,15 +1,16 @@
-// The Text tool's fonts. All are files of the app itself (public/fonts), also offline: none is
-// ever fetched from a font service, which would see who draws what. To add one, run
-// build/add-font.mjs and list it here.
+// The Text tool's fonts: the app's own files (public/fonts), and those the user added, which stay
+// in this browser (ownFontStore.ts). None is ever fetched from a font service, which would see who
+// draws what. To add one to the app, run build/add-font.mjs and list it here.
 
 const BASE = import.meta.env.BASE_URL
 
-export const FONT_CATEGORIES = ['Stencil', 'Sans', 'Serif', 'Script', 'Display', 'Mono', 'Engraving'] as const
+export const FONT_CATEGORIES = ['My fonts', 'Stencil', 'Sans', 'Serif', 'Script', 'Display', 'Mono', 'Engraving'] as const
 export type FontCategory = typeof FONT_CATEGORIES[number]
 
 // `svg` marks a single-stroke font in the SVG-font format (value = asset URL). It
 // renders as open strokes — ideal for engraving — and flows through the same
 // getPath() interface as the TTF/WOFF outline fonts loaded from `url`.
+// Neither: the user's own.
 export interface FontDef { label: string; family: string; category: FontCategory; url?: string; svg?: string }
 
 // The single-stroke face, named so anything that needs engravable text for its
@@ -94,10 +95,27 @@ const REPLACED: Record<string, { by: string; size: number }> = {
   'Times New Roman': { by: 'Tinos', size: 1 },
 }
 
+// The user's own go by their full name behind a prefix, so a project made with one finds it on
+// another computer once the same font is added there, and none is mistaken for the app's.
+const OWN = 'own:'
+export const ownFontFamily = (name: string): string => OWN + name
+export const isOwnFont = (family: string): boolean => family.startsWith(OWN)
+
+let own: FontDef[] = []
+export function setOwnFonts(families: string[]): void {
+  own = families.map((family) => ({ family, label: fontLabel(family), category: 'My fonts' }))
+}
+/** Every font there is to choose. */
+export const allFonts = (): FontDef[] => [...own, ...AVAILABLE_FONTS]
+
+/** What to call a font, also one that is not here. */
+export const fontLabel = (family: string): string =>
+  isOwnFont(family) ? family.slice(OWN.length) : fontDef(family)?.label ?? family
+
 /** The font that draws `family`; undefined when this app does not have it. */
 export function fontDef(family: string): FontDef | undefined {
   const name = isReplacedFont(family) ? REPLACED[family].by : family
-  return AVAILABLE_FONTS.find((f) => f.family === name)
+  return (isOwnFont(name) ? own : AVAILABLE_FONTS).find((f) => f.family === name)
 }
 export const isReplacedFont = (family: string): boolean => Object.prototype.hasOwnProperty.call(REPLACED, family)
 export const replacedFontSize = (family: string): number => (isReplacedFont(family) ? REPLACED[family].size : 1)

@@ -31,6 +31,18 @@ field names it.
 In script fonts such as Pacifico the letters run into each other. They are drawn as one outline.
 
 
+## Use a font of your own
+
+1. Click the font to open the list, then **Add font…** at its foot.
+2. Pick a `.ttf`, `.otf` or `.woff` file. It is added under **My fonts** and used at once.
+
+The bin beside a font under **My fonts** deletes it. Text made with it stays as it is.
+
+Your fonts stay in this browser. They are not in the project file or in exported settings, as most
+fonts may not be passed on. The project does hold the letters as drawn, so on another computer the
+text and its toolpaths are the same. To change that text there, add the font there too. Its
+**Properties** say when a font is missing.
+
 ## Change it later
 
 Click the text. Its **T** (text), **Sz** (size) and **Fnt** (font) fields are in its

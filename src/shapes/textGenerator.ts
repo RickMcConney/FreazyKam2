@@ -5,7 +5,8 @@ import { areaPathsD, FillRule, unionD } from 'clipper2-ts'
 import { flattenPath, signedArea } from '../cam/pathFlattener'
 import { fromCP, toCP, type CPRing } from '../cam/clipperAdapters'
 import { ringToD } from './polyOps'
-import { DEFAULT_FONT_FAMILY, fontDef, replacedFontSize } from './fontLibrary'
+import { DEFAULT_FONT_FAMILY, fontDef, isOwnFont, replacedFontSize } from './fontLibrary'
+import { listOwnFonts, readOwnFont } from './ownFontStore'
 
 export interface TextParams {
   type: 'text'
@@ -49,6 +50,8 @@ function survivesSubstitutions(font: any): any {
 export const parseFont = (bytes: ArrayBuffer) => survivesSubstitutions(opentype.parse(bytes))
 
 export async function loadFont(family: string): Promise<void> {
+  // The list of the user's own is read when one is first asked for.
+  if (isOwnFont(family) && !fontDef(family)) await listOwnFonts()
   const def = fontDef(family)
   if (!def || fontCache.has(def.family)) return
   const existing = fontPromises.get(def.family)
@@ -64,9 +67,16 @@ export async function loadFont(family: string): Promise<void> {
         fontLanded()
         return
       }
-      const res = await fetch(def.url!)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      fontCache.set(def.family, parseFont(await res.arrayBuffer()))
+      let bytes: ArrayBuffer | undefined
+      if (def.url) {
+        const res = await fetch(def.url)
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        bytes = await res.arrayBuffer()
+      } else {
+        bytes = await readOwnFont(def.family)
+        if (!bytes) throw new Error('no longer stored')
+      }
+      fontCache.set(def.family, parseFont(bytes))
       fontLanded()
     } catch (err) {
       console.warn(`[textGenerator] Failed to load font "${family}":`, err)
@@ -78,6 +88,13 @@ export async function loadFont(family: string): Promise<void> {
 
   fontPromises.set(def.family, p)
   return p
+}
+
+/** One of the user's own was deleted, or another file came in under its name. */
+export function forgetFont(family: string): void {
+  fontCache.delete(family)
+  fontPromises.delete(family)
+  fontLanded()
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

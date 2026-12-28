@@ -34,7 +34,7 @@ import { useTimelineStore } from '../timeline/timelineStore'
 import { getMultiBBox, type TransformStep } from '../canvas/selectionUtils'
 import { shapeParamsFromConfig, generateShapeD, generateShapeParts, SCALE_LOCKED_SHAPES, type ShapeParams, type ShapeToolConfig, type ShapeType } from '../shapes/shapeGenerators'
 import { placeShape } from '../shapes/placeShape'
-import { AVAILABLE_FONTS, fontDef, SINGLE_LINE_FONT_FAMILY } from '../shapes/fontLibrary'
+import { allFonts, fontDef, SINGLE_LINE_FONT_FAMILY } from '../shapes/fontLibrary'
 import { withoutShapeDefaults } from '../shapes/shapeDefaults'
 import { BUILTIN_MATERIALS, type Material } from '../store/workpieceStore'
 import { materialExists, useMaterialStore } from '../store/materialStore'
@@ -427,8 +427,8 @@ async function fontsFor(type: ShapeType, settings: Record<string, unknown>): Pro
   if (type !== 'text' && !(type === 'gear' && settings.toothLabel)) return
   const { loadFont, isFontLoaded } = await import('../shapes/textGenerator')
   const family = type === 'text' ? String(settings.fontFamily) : SINGLE_LINE_FONT_FAMILY
-  if (!fontDef(family)) throw new Error(`No font "${family}". Fonts: ${AVAILABLE_FONTS.map((f) => f.family).join(', ')}.`)
   await loadFont(family)
+  if (!fontDef(family)) throw new Error(`No font "${family}". Fonts: ${allFonts().map((f) => f.family).join(', ')}.`)
   if (type === 'text' && !isFontLoaded(family)) throw new Error(`The font "${family}" could not be loaded, so nothing was changed.`)
 }
 
@@ -501,11 +501,12 @@ function toolFields(p: Record<string, unknown>, type: ToolType): Partial<Omit<To
 }
 
 const editCommands: Record<string, Command> = {
-  list_shape_types: () => {
+  list_shape_types: async () => {
+    await (await import('../shapes/ownFontStore')).listOwnFonts()
     const config = useUIStore.getState().shapeToolConfig
     return {
       note: 'settings are the shape tool\'s current defaults, in mm and degrees; scaleLocked shapes are a fit and cannot be resized after placing',
-      fonts: AVAILABLE_FONTS.map(({ family, category }) => ({ family, category })),
+      fonts: allFonts().map(({ family, category }) => ({ family, category })),
       shapes: (Object.keys(config) as ShapeType[]).map((type) => ({
         type, scaleLocked: SCALE_LOCKED_SHAPES.has(type), settings: config[type],
       })),

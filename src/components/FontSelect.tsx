@@ -1,8 +1,10 @@
 import { Fragment, useId, useMemo, useState, useRef, useEffect, useCallback, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Search } from 'lucide-react'
+import { Plus, Search, Trash2 } from 'lucide-react'
 import { loadFont, getFont, isFontLoaded, missingLetters, fontsVersion, onFontsLanded } from '../shapes/textGenerator'
-import { AVAILABLE_FONTS, FONT_CATEGORIES, fontDef, isSingleStrokeFont, type FontDef } from '../shapes/fontLibrary'
+import { allFonts, FONT_CATEGORIES, fontDef, fontLabel, isOwnFont, isSingleStrokeFont, type FontDef } from '../shapes/fontLibrary'
+import { listOwnFonts } from '../shapes/ownFontStore'
+import { addOwnFont, deleteOwnFont } from '../shapes/ownFonts'
 
 function buildPreviewSVG(family: string, text: string): string {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -52,9 +54,9 @@ function MissingNote({ family, text }: { family: string; text: string }) {
   return <p className="text-label text-yellow-500">Not in this font: {missing.join(' ')}</p>
 }
 
-// Approximate height of the search field, the preview strip and the menu's borders, reserved
+// Approximate height of the search field, the preview strip, Add font and the menu's borders, reserved
 // when sizing the scrollable list against the available viewport space.
-const AROUND_LIST = 104
+const AROUND_LIST = 136
 const LIST_MAX = 288
 /** The field is a narrow column in a panel; the menu may be wider than it. */
 const MENU_MIN_W = 300
@@ -65,6 +67,10 @@ export default function FontSelect({ value, onChange, previewText, className = '
   const [query, setQuery] = useState('')
   // The font under the pointer or the arrow keys: the one previewed, and the one Enter takes.
   const [current, setCurrent] = useState<string | null>(null)
+  // Own font whose Delete was clicked once.
+  const [armed, setArmed] = useState<string | null>(null)
+  // Bumped when the list of own fonts has been read, which draws nothing by itself.
+  const [listed, setListed] = useState(0)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -100,13 +106,30 @@ export default function FontSelect({ value, onChange, previewText, className = '
     recalc()
     setQuery('')
     setCurrent(selected?.family ?? null)
+    setArmed(null)
     setOpen(true)
+    void listOwnFonts().then(() => setListed((n) => n + 1))
   }
   const close = (refocus: boolean) => {
     setOpen(false)
     if (refocus) buttonRef.current?.focus()
   }
   const choose = (family: string) => { onChange(family); close(true) }
+  const add = async () => {
+    close(true)
+    const family = await addOwnFont()
+    // For a text whose own font was missing it is that font again: nothing to change.
+    if (family && family !== value) onChange(family)
+  }
+
+  // An own font is known to be missing only once the list of them has been read.
+  const [missing, setMissing] = useState(false)
+  useEffect(() => {
+    let current = true
+    setMissing(false)
+    if (isOwnFont(value)) void loadFont(value).then(() => { if (current) setMissing(!fontDef(value)) })
+    return () => { current = false }
+  }, [value, landed])
 
   useEffect(() => {
     if (!open) return
@@ -128,13 +151,13 @@ export default function FontSelect({ value, onChange, previewText, className = '
   }, [open, recalc])
 
   const groups = useMemo(() => FONT_CATEGORIES
-    .map((category) => ({ category, fonts: AVAILABLE_FONTS.filter((f) => f.category === category && matches(f, query.trim())) }))
-    .filter((g) => g.fonts.length > 0), [query])
+    .map((category) => ({ category, fonts: allFonts().filter((f) => f.category === category && matches(f, query.trim())) }))
+    .filter((g) => g.fonts.length > 0), [query, landed, listed]) // eslint-disable-line react-hooks/exhaustive-deps
   const shown = groups.flatMap((g) => g.fonts)
 
   const search = (q: string) => {
     setQuery(q)
-    const hits = AVAILABLE_FONTS.filter((f) => matches(f, q.trim()))
+    const hits = allFonts().filter((f) => matches(f, q.trim()))
     if (!hits.some((f) => f.family === current)) setCurrent(FONT_CATEGORIES.flatMap((c) => hits.filter((f) => f.category === c))[0]?.family ?? null)
   }
 
@@ -188,13 +211,17 @@ export default function FontSelect({ value, onChange, previewText, className = '
     <div ref={rootRef} className={`relative ${className}`}>
       <button ref={buttonRef} type="button" onClick={() => (open ? close(false) : show())} className={btnCls}
         aria-haspopup="listbox" aria-expanded={open}>
-        <span className="truncate">{selected?.label ?? value}</span>
+        <span className="truncate">{selected?.label ?? fontLabel(value)}</span>
         <svg className="shrink-0 w-3 h-3 opacity-50" viewBox="0 0 12 12" fill="none"
           stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
           <path d="M2 4l4 4 4-4" />
         </svg>
       </button>
       <MissingNote family={value} text={previewText ?? ''} />
+      {missing && <p className="text-label text-yellow-500" title="The text stays as it is. To change it, add the font or pick another.">
+        Not in this browser.{' '}
+        <button type="button" onClick={() => void add()} className="underline hover:text-primary">Add font…</button>
+      </p>}
 
       {open && createPortal(
         <div
@@ -223,8 +250,8 @@ export default function FontSelect({ value, onChange, previewText, className = '
               <Fragment key={g.category}>
                 <p className="px-2 pt-2 pb-0.5 text-label font-medium text-secondary">{g.category}</p>
                 {g.fonts.map((f) => (
+                  <div key={f.family} className="relative">
                   <button
-                    key={f.family}
                     id={optionId(f.family)}
                     type="button" role="option" aria-selected={f.family === selected?.family} tabIndex={-1}
                     onMouseMove={() => { if (current !== f.family) setCurrent(f.family) }}
@@ -239,6 +266,12 @@ export default function FontSelect({ value, onChange, previewText, className = '
                   >
                     {f.label}
                   </button>
+                  {isOwnFont(f.family) && (armed === f.family
+                    ? <button type="button" tabIndex={-1} className="absolute right-1 inset-y-0 px-1.5 text-label text-red-500"
+                        onClick={() => { setArmed(null); void deleteOwnFont(f.family) }}>Delete?</button>
+                    : <button type="button" tabIndex={-1} aria-label={`Delete ${f.label}`} title="Delete from this browser. Text made with it stays as it is."
+                        className="absolute right-1 inset-y-0 px-1.5 text-icon hover:text-primary" onClick={() => setArmed(f.family)}><Trash2 size={14} /></button>)}
+                  </div>
                 ))}
               </Fragment>
             ))}
@@ -255,6 +288,10 @@ export default function FontSelect({ value, onChange, previewText, className = '
             }
             {current && <MissingNote family={current} text={sampleText} />}
           </div>
+          <button type="button" onClick={() => void add()} title="Add a TTF, OTF or WOFF file. It stays in this browser."
+            className="w-full flex items-center gap-1.5 border-t border-subtle px-2 py-1.5 text-body text-secondary hover:text-primary hover:bg-hover">
+            <Plus size={14} className="text-icon" aria-hidden />Add font…
+          </button>
         </div>,
         document.body
       )}
