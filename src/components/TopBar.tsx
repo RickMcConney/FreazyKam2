@@ -129,7 +129,7 @@ function ProjectName({ onRename }: { onRename: () => void }) {
   return (
     <button type="button" onClick={onRename} title="Rename the project"
       className="group h-7 flex items-center gap-1.5 px-2 rounded-md text-body text-primary hover:bg-hover min-w-0">
-      <span className="max-w-[220px] truncate">{name}</span>
+      <span className="app-project-name max-w-[220px] truncate">{name}</span>
       <Pencil size={12} className="text-icon opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
     </button>
   )
@@ -224,10 +224,10 @@ export default function TopBar() {
   return (
     // Three columns: the steps stay centred while both sides fit beside them, and move over
     // rather than run under a side on a narrow window.
-    <header className="relative h-12 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-3 px-3 bg-app border-b border-subtle flex-shrink-0 select-none">
+    <header className="app-titlebar relative h-12 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-3 px-3 bg-app border-b border-subtle flex-shrink-0 select-none">
       <div className="flex items-center gap-2.5 min-w-0">
         <Logo size={22} className="text-primary flex-shrink-0" />
-        <span className="text-body font-semibold text-primary">FreazyKam</span>
+        <span className="app-wordmark text-body font-semibold text-primary">FreazyKam</span>
         <Divider vertical />
         <FileMenu />
         <WorkshopMenu />

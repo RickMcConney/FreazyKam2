@@ -2,6 +2,7 @@ import { FileCode, PanelLeftOpen } from 'lucide-react'
 import { useEffect, lazy, Suspense } from 'react'
 import { preloadFonts, loadFont, SINGLE_LINE_FONT_FAMILY } from './shapes/textGenerator'
 import TopBar from './components/TopBar'
+import { reportTheme } from './desktop/bridge'
 import { ProjectSheet } from './components/ProjectSettings'
 import { selectAllOnSheet } from './canvas/useSheets'
 import { Sheet, IconButton } from './ui'
@@ -468,6 +469,7 @@ function useTheme() {
   useEffect(() => {
     document.documentElement.dataset.theme = darkMode ? 'dark' : 'light'
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', token('bg/app', darkMode ? 'dark' : 'light'))
+    reportTheme(darkMode ? 'dark' : 'light')
   }, [darkMode])
 }
 

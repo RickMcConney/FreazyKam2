@@ -15,6 +15,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - The canvas grid is easier to see, in both themes.
 - A toolpath's feed, plunge and spindle override opens in the form, under the line you click, and folds away with **Done**. It was a window.
 - A [desktop app](how-to/install-the-desktop-app.md) for Mac, Windows and Linux. It connects to a FluidNC controller with no relay file to install.
+- **Desktop app**, from the next version: the top bar is the window's title bar, and drags it. The window opens where you left it, and dialogs and window buttons follow the light or dark theme.
 - Machine step: on rotary stock, **CCW** and **CW** under the picture of the bar keep it turning at the rpm you set, for sanding. **unwinds** marks the way that undoes the turns a carve has made.
 - **Rotary Carve**: choose **Conventional** or **Climb** for passes round the bar, for each bit.
 - **Project settings** on rotary stock: the picture of the bar shows the origin where you put it, and the canvas says more clearly where Z0 is.

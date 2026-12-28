@@ -61,3 +61,19 @@ body.help-mode [data-help-ui], body.help-mode [data-help-ui] * { cursor: pointer
 /* A disabled control gets no mouse events, so in help mode it lets them through to what is
    behind it, and HelpMode finds it by its box (helpAt). */
 body.help-mode :disabled { pointer-events: none; }
+
+/* The desktop app has no title bar of its own: the top bar is it (desktop/main.js). It moves
+   the window, except on its controls, and keeps clear of the system's window buttons, whose
+   place the browser engine gives (none in full screen). A layer over the page takes its own
+   clicks: without that, the strip of it over the top bar would drag the window. */
+html[data-desktop] .app-titlebar {
+  -webkit-app-region: drag;
+  padding-left: max(12px, calc(env(titlebar-area-x, 0px) + 4px));
+  padding-right: max(12px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px));
+}
+html[data-desktop] .app-titlebar :is(button, input, nav, a, [role='radiogroup'], [role='group']),
+html[data-desktop] .fixed { -webkit-app-region: no-drag; }
+/* The window buttons take room from the bar: on a narrow window the logo stands for the name,
+   and a long project name is cut shorter, so Export stays on the bar (minWidth in main.js). */
+@media (max-width: 1699px) { html[data-desktop] .app-project-name { max-width: 100px; } }
+@media (max-width: 1439px) { html[data-desktop] .app-wordmark { display: none; } }

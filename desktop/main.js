@@ -10,10 +10,11 @@
 // AT the controller's address in a hidden window (serveRelay), so its requests go straight
 // to the controller and the site's relayClient.ts needs no second transport.
 
-const { app, BrowserWindow, dialog, Menu, net, protocol, session, shell } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, screen, session, shell } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { checkForUpdate } = require('./updates')
+const windowState = require('./windowState')
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3)
 const START = arg('url') ?? (process.argv.includes('--dev') ? 'http://localhost:5173/app/' : 'https://freazykam.com/app/')
@@ -76,11 +77,55 @@ function isRelayUrl(url) {
   try { const u = new URL(url); return u.protocol === 'http:' && u.pathname === RELAY_PATH } catch { return false }
 }
 
+// THE TITLE BAR IS THE PAGE'S OWN TOP BAR (.app-titlebar in src/index.css): the system draws
+// only its window buttons over it, and the page keeps clear of them.
+const MAC = process.platform === 'darwin'
+const STATE_FILE = path.join(userData, 'window.json')
+const FIRST_THEME = { dark: true, background: '#0b0c0e', symbols: '#a3a9b1' }
+let theme = FIRST_THEME
+
+/** The buttons' strip; a pixel short of the bar, so the bar's bottom line runs on under them. */
+const buttonStrip = () => MAC ? true : { color: theme.background, symbolColor: theme.symbols, height: windowState.TITLE_BAR - 1 }
+
+function applyTheme(next) {
+  theme = next
+  // Dialogs and menus follow the app's theme, not the system's.
+  nativeTheme.themeSource = theme.dark ? 'dark' : 'light'
+  if (!win) return
+  win.setBackgroundColor(theme.background)
+  if (!MAC) win.setTitleBarOverlay(buttonStrip())
+}
+
+/** Is this message from the app's own page: this window, its top frame, still on the site? */
+function fromApp(e) {
+  return !!win && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && originOf(e.senderFrame.url) === ORIGIN
+}
+
+ipcMain.on('theme', (e, t) => {
+  const next = fromApp(e) && windowState.validTheme(t)
+  if (next) applyTheme(next)
+})
+
 function createWindow() {
+  const last = windowState.read(STATE_FILE)
+  applyTheme(last.theme ?? FIRST_THEME)
   win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 900, minHeight: 600,
-    backgroundColor: '#171717',
+    ...windowState.usableBounds(last.bounds, screen.getAllDisplays().map((d) => d.workArea)),
+    minWidth: MAC ? 1120 : 1170, minHeight: 600, // the top bar's own width beside the window buttons
+    ...(last.fullScreen ? { fullscreen: true } : {}), // an explicit false takes full screen away on a Mac
+    backgroundColor: theme.background,
+    titleBarStyle: MAC ? 'hiddenInset' : 'hidden',
+    titleBarOverlay: buttonStrip(),
+    ...(MAC ? { trafficLightPosition: { x: 16, y: 17 } } : {}),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      additionalArguments: [`--fkam-origin=${ORIGIN}`],
+    },
   })
+  if (last.maximized) win.maximize()
+  win.on('close', () => windowState.write(STATE_FILE, {
+    bounds: win.getNormalBounds(), maximized: win.isMaximized(), fullScreen: win.isFullScreen(), theme,
+  }))
   const page = win.webContents
 
   // The controller's relay and the site's own help open as windows here, since the relay
@@ -88,7 +133,7 @@ function createWindow() {
   page.setWindowOpenHandler(({ url, frameName }) => {
     if (frameName === RELAY_WINDOW && isRelayUrl(url)) {
       serveRelay(url)
-      return { action: 'allow', overrideBrowserWindowOptions: { show: false, webPreferences: { backgroundThrottling: false } } }
+      return { action: 'allow', overrideBrowserWindowOptions: { show: false, webPreferences: { backgroundThrottling: false, preload: undefined } } }
     }
     if (originOf(url) === ORIGIN) return { action: 'allow' }
     openInBrowser(url)
