@@ -2,6 +2,10 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 28, 2026
+
+- An imported file lands on the work zero, not in the middle of the stock. The next one goes beside it, 10 mm away, and onto a new sheet when the stock is full. See [Import a drawing or model](how-to/import-a-file.md).
+
 ## December 27, 2026
 
 - **Boolean** and **Along Path** take toolpaths and holding tabs along to the result. They stayed on the hidden originals, cutting the old outline, and said "Toolpath Up to Date".

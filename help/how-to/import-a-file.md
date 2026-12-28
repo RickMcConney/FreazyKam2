@@ -11,6 +11,16 @@
 | **PNG, JPG, WebP** | A picture for 3D carving or photo V-carving |
 | **G-code** | A program you can simulate |
 
+## Where it lands
+
+On the [work zero](set-your-work-origin.md): with the zero at the bottom left, the drawing's
+bottom left corner is at X0 Y0. The next import goes beside what is already there, 10 mm away, and onto a new
+sheet when the stock is full. On rotary stock it is centred on the bar.
+
+A drawing on the zero lies against the edge of the stock, so a profile cut **outside** it runs off the stock by
+the width of the bit. If you need that room, move the drawing in, or use [Align](align-parts.md) to **Sheet**
+with a **Margin**.
+
 ## If nothing appears
 
 - **SVG:** convert text to outlines in your drawing program, then export again.
