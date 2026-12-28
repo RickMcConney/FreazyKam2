@@ -6,9 +6,9 @@ is not saved in one, so a project you share does not carry your machine's settin
 
 Open it from any of these:
 
-- the **Machine profile** card on the **Machine** step;
-- **Workshop → Machine profile**;
-- the **Machine profile** link under an operation's feeds.
+- the machine's card, at the top of the **Machine** step;
+- **Workshop → Machines**;
+- the machine link under an operation's feeds.
 
 | Section | Holds |
 |---|---|
@@ -29,6 +29,10 @@ profile shows its settings, and every change you make is kept with it.
 - Beside the name, pick an icon to tell your machines apart: a gantry router, a desktop router,
   a column mill or a rotary. It changes nothing else.
 - To delete one, first use another, then press the bin beside its name.
+
+**Export machines** saves them all in one file, with the spindles and post-processors of your own that
+they run on. **Import**, top right, adds the machines in a file beside yours, and shows what comes in first.
+Controller addresses and probe settings are not in the file.
 
 Each machine also keeps its own post-processor, controller address, limit switches and probe
 settings. Your tools, materials, spindles, macros and jog steps are shared by all of them.

@@ -1,15 +1,18 @@
-// The machines of this browser: the list down the side of the Machine profile sheet, and the
+// The machines of this browser: the list down the side of the Machines sheet, and the
 // icon of the one in use. Choosing one puts it in use; there is only ever one to
 // edit, the one in use.
 import { useState } from 'react'
-import { CopyPlus, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { CopyPlus, Import, Plus, Share, SlidersHorizontal, Trash2 } from 'lucide-react'
 import ConfirmSettingsDialog from '../components/ConfirmSettingsDialog'
+import ImportPreviewDialog from '../components/ImportPreviewDialog'
+import { exportMachines, pickSectionFile } from '../io/settingsFile'
+import type { SettingsFile } from '../io/settingsMerge'
 import { useMachineStore } from '../machine/machineStore'
 import { MACHINE_LOOK_LABEL, MachineIcon } from '../icons/MachineIcon'
 import { MACHINE_LOOKS, machineLabel, useMachineLibraryStore, type MachineDef } from '../store/machineLibraryStore'
 import { newMachine, switchBlocked, switchMachine } from '../store/machineSwitch'
 import { useUIStore } from '../store/uiStore'
-import { cx, IconButton, type MenuItem } from '../ui'
+import { Button, cx, IconButton, type MenuItem } from '../ui'
 import { sideBtn } from './libraryParts'
 
 export function MachineList() {
@@ -61,6 +64,10 @@ export function MachineList() {
         <button className={sideBtn} disabled={!!blocked} onClick={() => newMachine(true)} title="Add a copy of the machine in use, and use it">
           <CopyPlus size={15} className="text-icon" /> Duplicate
         </button>
+        <button className={sideBtn} onClick={exportMachines}
+          title="Export all your machines to a .fkset file, with their own spindles and post-processors. Controller addresses and probe settings stay out of it">
+          <Share size={15} className="text-icon" /> Export machines
+        </button>
       </div>
     </aside>
   )
@@ -72,10 +79,24 @@ export function AddMachine() {
   const blocked = switchBlocked(useMachineStore((s) => s.link))
   if (!one) return null
   return (
-    <button type="button" disabled={!!blocked} onClick={() => newMachine()} title={blocked ?? 'Add another machine, with settings of its own, and use it'}
-      className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-default text-body text-secondary hover:bg-hover hover:text-primary disabled:opacity-50">
-      <Plus size={15} className="text-icon" />Add machine
-    </button>
+    <Button icon={<Plus size={15} />} disabled={!!blocked} onClick={() => newMachine()} title={blocked ?? 'Add another machine, with settings of its own, and use it'}>
+      Add machine
+    </Button>
+  )
+}
+
+/** Machines from a file, added beside the ones here. None of them is put in use, so it can be
+ *  done while connected. */
+export function ImportMachines() {
+  const [importing, setImporting] = useState<SettingsFile | null>(null)
+  return (
+    <>
+      <Button icon={<Import size={15} />} onClick={async () => { const f = await pickSectionFile('machines'); if (f) setImporting(f) }}
+        title="Import machines from a .fkset file — added beside yours, never over them">
+        Import
+      </Button>
+      {importing && <ImportPreviewDialog file={importing} sectionKey="machines" onClose={() => setImporting(null)} />}
+    </>
   )
 }
 

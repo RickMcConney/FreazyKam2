@@ -3,7 +3,7 @@
 The app works out feeds and speeds for you. Tell it about your machine once.
 
 1. Click the stock at the top of the tool list and leave **Auto Feeds** on, on the **Job** card.
-2. Open the [machine profile](set-up-your-machine.md): **Workshop → Machine profile**.
+2. Open the [machine profile](set-up-your-machine.md): **Workshop → Machines**.
 3. Under **Spindle & Rigidity**, set **Machine Rigidity** honestly:
 
    | Setting | Machine |

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 vi.mock('../cam/regenerate')
 vi.mock('./download', () => ({ downloadText: vi.fn() }))
 
-import { buildSettings, applySettings, exportMachineProfile, libraryPlan, planMerge } from './settingsFile'
+import { buildSettings, applySettings, exportMachineProfile, exportMachines, machinesOnly, libraryPlan, planMerge } from './settingsFile'
 import { downloadText } from './download'
 import { parseSettings } from './settingsMerge'
 import { useToolStore } from '../store/toolStore'
@@ -250,6 +250,33 @@ describe('machines in a settings file', () => {
     switchMachine(lib().machines[1].id)
     expect(useWorkpieceStore.getState().spindleType).toBe('vfd')
     expect(useUIStore.getState().statusMessage?.kind).toBe('warn')
+  })
+
+  it('exported together, take along what they run on and nothing else, and no address', () => {
+    const id = useSpindleStore.getState().addSpindle({ name: 'S', kind: 'vfd', minRpm: 5000, maxRpm: 9000 })
+    useSpindleStore.getState().addSpindle({ name: 'Unused', kind: 'vfd', minRpm: 5000, maxRpm: 9000 })
+    useWorkpieceStore.getState().setSpindleType(id)
+    newMachine()
+    useMachineStore.getState().setAddress('secret.local')
+    exportMachines()
+    const text = vi.mocked(downloadText).mock.lastCall![0]
+    const { sections } = parseSettings(text)
+    expect(Object.keys(sections).sort()).toEqual(['machines', 'spindles'])
+    expect(sections.machines).toHaveLength(2)
+    expect(sections.spindles).toEqual([useSpindleStore.getState().spindles.find((d) => d.id === id)])
+    expect(text).not.toContain('secret.local')
+    expect(libraryPlan(parseSettings(text), 'machines')).toMatchObject({ added: [], copied: [], same: 2 })
+  })
+
+  it('taken from a full backup, leave the libraries they do not use behind', () => {
+    const id = useSpindleStore.getState().addSpindle({ name: 'S', kind: 'vfd', minRpm: 5000, maxRpm: 9000 })
+    useSpindleStore.getState().addSpindle({ name: 'Unused', kind: 'vfd', minRpm: 5000, maxRpm: 9000 })
+    useWorkpieceStore.getState().setSpindleType(id)
+    const { sections } = machinesOnly(parseSettings(buildSettings()))
+    expect(Object.keys(sections).sort()).toEqual(['machines', 'postProcessors', 'spindles'])
+    expect(sections.spindles).toHaveLength(1)
+    expect((sections.postProcessors as { profiles: { id: string }[] }).profiles.map((p) => p.id)).toEqual(['fluidnc-mm'])
+    expect(machinesOnly(parseSettings(JSON.stringify({ ...JSON.parse(buildSettings()), sections: { machines: [null, 3], spindles: [null] } }))).sections.spindles).toBeUndefined()
   })
 
   it('exported alone, are the same machine here whatever its address, and a copy when changed', () => {

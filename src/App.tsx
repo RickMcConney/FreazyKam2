@@ -48,7 +48,7 @@ import { useSpindleStore } from './store/spindleStore'
 import { migrateCustomSpindle, syncActiveSpindleRange } from './store/spindleMigrate'
 import { useMachineLibraryStore } from './store/machineLibraryStore'
 import { installMachineLibrary } from './store/machineSwitch'
-import { AddMachine, MachineList, MachineLookPicker } from './panels/MachineList'
+import { AddMachine, ImportMachines, MachineList, MachineLookPicker } from './panels/MachineList'
 import { opsAffectedByStockChange } from './cam/stockDependents'
 import { useSimStore } from './store/simStore'
 import { installSimAutoReload } from './sim/simAutoReload'
@@ -149,11 +149,11 @@ function Sheets() {
       {/* The router on the desk (issue #7): this browser's, never a project's. A sheet, so the
           Machine step, the Workshop menu and the link under an operation's feeds all open it
           where they are. */}
-      <Sheet open={sheet === 'machine'} onClose={close} width={severalMachines ? 1080 : 880}
-        title={<span className="flex items-center gap-3 mb-1.5">Machine profile:<MachineNameField /><MachineLookPicker /></span>}
+      <Sheet open={sheet === 'machine'} onClose={close} width={severalMachines ? 1080 : 1000}
+        title={<span className="flex items-center gap-3 mb-1.5">Machine:<MachineNameField /><MachineLookPicker /></span>}
         subtitle="The machine in use: limits, spindle and motion. Kept in this browser, not in projects."
-        actions={<><AddMachine /><button type="button" onClick={() => setSheet('post')}
-          className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-default text-body text-tint-select-fg hover:bg-hover">
+        actions={<><ImportMachines /><AddMachine /><button type="button" onClick={() => setSheet('post')}
+          className="inline-flex items-center gap-2 h-8 px-3 rounded-md border border-default text-body text-tint-select-fg whitespace-nowrap hover:bg-hover">
           Post-processor…</button></>}>
         <div className="flex-1 min-w-0 flex" {...helpAttr('machine-profile')}><MachineList /><MachineSettings /></div>
       </Sheet>

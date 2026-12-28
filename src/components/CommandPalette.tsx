@@ -112,7 +112,7 @@ export function commands(): Item[] {
     { id: 'lib-tools', label: 'Tool library', group: 'Workshop', icon: I(Wrench), keywords: 'bits cutters end mill', run: () => ui.openLibrary('tools') },
     { id: 'lib-materials', label: 'Materials', group: 'Workshop', icon: I(Layers), keywords: 'wood mdf plywood feeds', run: () => ui.openLibrary('materials') },
     { id: 'lib-spindles', label: 'Spindles', group: 'Workshop', icon: I(Gauge), keywords: 'router rpm dial', run: () => ui.openLibrary('spindles') },
-    { id: 'machine', label: 'Machine profile', group: 'Workshop', icon: I(Joystick), keywords: `limits rigidity motion settings ${useWorkpieceStore.getState().machineName}`, run: () => ui.setSheet('machine') },
+    { id: 'machine', label: 'Machines', group: 'Workshop', icon: I(Joystick), keywords: `machine profile limits rigidity motion settings ${useWorkpieceStore.getState().machineName}`, run: () => ui.setSheet('machine') },
     ...useMachineLibraryStore.getState().machines.filter((m) => m.id !== useMachineLibraryStore.getState().activeId).map((m): Item => (
       { id: `machine-${m.id}`, label: `Switch to ${machineLabel(m)}`, group: 'Workshop', icon: I(Joystick), keywords: 'machine router use', run: () => { switchMachine(m.id) } })),
     { id: 'post', label: 'Post-processor', group: 'Workshop', icon: I(FileCode2), keywords: 'grbl fluidnc mach3 dialect', run: () => ui.setSheet('post') },

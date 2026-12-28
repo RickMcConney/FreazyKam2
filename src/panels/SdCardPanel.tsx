@@ -61,7 +61,7 @@ function MachineCard() {
       </span>
       <span className="flex-1 min-w-0 flex flex-col text-left">
         <span className="flex items-center gap-1 text-body font-semibold text-primary">
-          <span className="truncate">{wp.name || 'Machine profile'}</span>
+          <span className="truncate">{wp.name || 'Unnamed machine'}</span>
           {several && <ChevronDown size={14} className="text-icon flex-shrink-0" />}
         </span>
         <span className="text-label text-tertiary truncate">{facts}</span>
@@ -69,7 +69,7 @@ function MachineCard() {
     </>
   )
   if (!several) return (
-    <button type="button" onClick={openProfile} title={`Machine profile: limits, spindle and motion. ${facts}`}
+    <button type="button" onClick={openProfile} title={`Machine settings: limits, spindle and motion. ${facts}`}
       className={cx(sectionCls, 'flex items-center gap-3 p-3.5 hover:border-default')}>
       {face}<SlidersHorizontal size={16} className="text-icon flex-shrink-0" />
     </button>
@@ -78,7 +78,7 @@ function MachineCard() {
     <section aria-label="Machine in use" className={cx(sectionCls, 'flex items-center gap-1 p-2')}>
       <Menu className="flex-1 min-w-0" buttonClassName="w-full !gap-3 p-1.5" title={`Choose another machine. ${facts}`} trigger={face}
         items={menu} />
-      <IconButton label="Machine profile: limits, spindle and motion" onClick={openProfile}><SlidersHorizontal size={16} /></IconButton>
+      <IconButton label="Machine settings: limits, spindle and motion" onClick={openProfile}><SlidersHorizontal size={16} /></IconButton>
     </section>
   )
 }

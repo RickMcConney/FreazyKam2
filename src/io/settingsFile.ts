@@ -115,19 +115,34 @@ export function exportSettings() {
   useUIStore.getState().showStatus('Settings exported — the file is in your downloads.', 'info')
 }
 
+/** What machines run on that not every FreazyKam has: their library spindles, and their
+ *  post-processors but for a built-in as it ships. */
+function partsOf(machines: Pick<MachineDef, 'settings' | 'postProcessorId'>[]): Pick<SettingsFile['sections'], 'spindles' | 'postProcessors'> {
+  const { spindles } = useSpindleStore.getState()
+  const own = spindles.filter((d) => machines.some((m) => m.settings.spindleType === d.id))
+  const profiles = usePostProcessorStore.getState().profiles.filter((p) => machines.some((m) => m.postProcessorId === p.id)
+    && !BUILTIN_PROFILES.some((b) => b.id === p.id && profilePrint(b) === profilePrint(p)))
+  return { ...(own.length ? { spindles: own } : {}), ...(profiles.length ? { postProcessors: { profiles } } : {}) }
+}
+
 /** The machine in use alone, for someone with the same one: its settings, and its spindle and
  *  post-processor unless every FreazyKam has them. The controller's address and probe stay here. */
 export function exportMachineProfile() {
   const machine = pick(useWorkpieceStore.getState(), MACHINE_KEYS)
-  const spindle = librarySpindle(machine.spindleType)
   const { controller: _, ...def } = machineNow()
-  const post = usePostProcessorStore.getState().getActiveProfile()
-  const shipped = BUILTIN_PROFILES.some((b) => b.id === post.id && profilePrint(b) === profilePrint(post))
   downloadText(fileOf({
-    machines: [{ id: useMachineLibraryStore.getState().activeId || uid('mch'), ...def }], machine,
-    ...(spindle ? { spindles: [spindle] } : {}), ...(shipped ? {} : { postProcessors: { profiles: [post] } }),
+    machines: [{ id: useMachineLibraryStore.getState().activeId || uid('mch'), ...def }], machine, ...partsOf([def]),
   }), `${sanitizeFileName(machine.machineName, 'machine')}${SETTINGS_EXT}`, 'application/json')
-  useUIStore.getState().showStatus('Machine profile exported — the file is in your downloads.', 'info')
+  useUIStore.getState().showStatus('Machine exported — the file is in your downloads.', 'info')
+}
+
+/** All the machines as a file to share or keep, each as `exportMachineProfile` has the one in use. */
+export function exportMachines() {
+  const { machines } = useMachineLibraryStore.getState()
+  const n = machines.length
+  const day = new Date().toISOString().slice(0, 10)
+  downloadText(fileOf({ machines: machines.map(({ controller: _, ...m }) => m), ...partsOf(machines) }), `freazykam-machines-${day}${SETTINGS_EXT}`, 'application/json')
+  useUIStore.getState().showStatus(`Exported ${n} machine${n === 1 ? '' : 's'} — the file is in your downloads.`, 'info')
 }
 
 /** The material library as a file to share or keep: the user's own materials and their
@@ -171,18 +186,28 @@ const SECTION_NOUN = { tools: 'tools', postProcessors: 'post-processors', materi
 export type LibrarySection = keyof typeof SECTION_NOUN
 
 /**
- * Pick a file for ONE section's own tab — the tool library's, the post-processors', the materials', the spindles' or the macros'.
+ * Pick a file for ONE section's own tab — the tool library's, the post-processors', the materials', the spindles', the macros' or the machines'.
  * Null (after saying why) when it has none of that section; a file with other sections
- * in it gives only this one up from there, the rest being the machine profile's business.
+ * in it gives only this one up from there, the rest being the Settings File section's business. Machines keep the
+ * spindles and post-processors they name, and no others.
  */
 export async function pickSectionFile(key: LibrarySection): Promise<SettingsFile | null> {
   const file = await pickSettingsFile()
   if (!file) return null
   if (!file.sections[key]) {
-    useUIStore.getState().showStatus(`That settings file has no ${SECTION_NOUN[key]} in it — import it from Machine profile → Settings File to bring in the rest.`, 'warn')
+    useUIStore.getState().showStatus(`That settings file has no ${SECTION_NOUN[key]} in it — import it from Machines → Settings File to bring in the rest.`, 'warn')
     return null
   }
-  return file
+  return key === 'machines' ? machinesOnly(file) : file
+}
+
+/** A file cut down to its machines and what they run on. */
+export function machinesOnly(file: SettingsFile): SettingsFile {
+  const { machines, spindles, postProcessors } = file.sections
+  const read = (Array.isArray(machines) ? machines : []).flatMap((m) => normalizeMachineDef(m) ?? [])
+  const own = (Array.isArray(spindles) ? spindles : []).filter((d) => read.some((m) => m.settings.spindleType === d?.id))
+  const profiles = profilesIn(postProcessors).filter((p) => read.some((m) => m.postProcessorId === p.id))
+  return { ...file, sections: { machines, ...(own.length ? { spindles: own } : {}), ...(profiles.length ? { postProcessors: { profiles } } : {}) } }
 }
 
 /** Ask for a `.fkset` and parse it. Resolves null (after saying why) when there is nothing usable. */

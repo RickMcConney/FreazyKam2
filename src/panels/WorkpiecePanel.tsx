@@ -219,13 +219,13 @@ export function ElsewhereNote({ here }: { here: 'project' | 'machine' }) {
   const ui = () => useUIStore.getState()
   return (
     <p className="flex-shrink-0 px-5 py-2 border-t border-subtle text-label text-tertiary [&>button]:text-label">
-      {here === 'project' && <>Limits, spindle and motion are in the <button type="button" className={linkCls} onClick={() => ui().setSheet('machine')}>Machine profile</button>, which stays with this browser, not the project.</>}
+      {here === 'project' && <>Limits, spindle and motion are under <button type="button" className={linkCls} onClick={() => ui().setSheet('machine')}>Machines</button>, which stay with this browser, not the project.</>}
       {here === 'machine' && <>These belong to your machine and stay in this browser: opening a project never changes them, and they are not saved in one. Stock size, material, safe height and Auto Feeds are in the <button type="button" className={linkCls} onClick={openProjectSettings}>project settings</button>.</>}
     </p>
   )
 }
 
-/** The machine's own name, in the Machine profile's title; blank leaves it unnamed. */
+/** The machine's own name, in the Machines sheet's title; blank leaves it unnamed. */
 export function MachineNameField() {
   const name = useWorkpieceStore((s) => s.machineName)
   return <TitleField value={name} label="Machine name" placeholder="Name your machine"
