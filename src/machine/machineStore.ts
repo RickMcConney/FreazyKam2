@@ -177,6 +177,9 @@ interface MachineState {
   setAddress: (a: string) => void
   connect: () => Promise<void>
   disconnect: () => void
+  /** Drive another machine: its address and probe settings, and nothing left of the last one's
+   *  job, card or zeros. Only while there is no link. */
+  changeController: (settings: Partial<ControllerSettings>) => void
   command: (cmd: string) => void
   clearLog: () => void
   /** Remember a command the user TYPED (buttons are not history). */
@@ -353,6 +356,13 @@ export const PERSISTED_MACHINE_KEYS = [
   'address', 'jogStepIndex', 'jogStepIndexZ', 'jogFeedXY', 'jogFeedZ', 'hasHoming', 'cmdHistory', 'macros', 'mapRotation',
   'probePlateMM', 'probeSearchMM', 'probeFeedMmMin', 'probeSlowMmMin', 'spinRpm',
 ] as const satisfies readonly (keyof MachineState)[]
+
+/** Of those, what belongs to one machine rather than to the user: kept with each machine of the
+ *  list (store/machineLibraryStore). The rest, macros and jog steps among it, all machines share. */
+export const CONTROLLER_KEYS = [
+  'address', 'hasHoming', 'mapRotation', 'probePlateMM', 'probeSearchMM', 'probeFeedMmMin', 'probeSlowMmMin',
+] as const satisfies readonly (typeof PERSISTED_MACHINE_KEYS)[number][]
+export type ControllerSettings = Pick<MachineState, typeof CONTROLLER_KEYS[number]>
 
 export const useMachineStore = create<MachineState>()(
   persist(
@@ -982,6 +992,21 @@ export const useMachineStore = create<MachineState>()(
             endSpin()
             void send(JOG_CANCEL, false).finally(close)
           } else close()
+        },
+
+        changeController: (settings) => {
+          if (get().link !== 'disconnected') return
+          // Zeros waiting to come back were set on the other machine.
+          restoreOnConnect = null
+          droppedAt = null
+          homed = { x: false, y: false, z: false }
+          for (const k of Object.keys(restorable) as Axis[]) delete restorable[k]
+          set({
+            ...settings,
+            error: null, relayMissing: false, info: null, position: EMPTY_POSITION, motorsCommanded: null,
+            zeroed: { x: false, y: false, z: false }, probeError: null, probeView: null,
+            job: null, sdPath: '/', sdListing: null, sdError: null,
+          })
         },
 
         command: (cmd) => void send(cmd, true),

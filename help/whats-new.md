@@ -2,6 +2,11 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 28, 2026
+
+- **More than one machine:** **Workshop → Machine profile** lists your machines. Add, duplicate or delete them, and click one to use it. Each has its own limits, spindle, motion, post-processor, controller address and probe settings. The **Machine** step and Search can switch too.
+- **Machine profile** has the controller's address, a host name such as `fluidnc.local` or an IP address.
+
 ## December 27, 2026
 
 - **Boolean** and **Along Path** take toolpaths and holding tabs along to the result. They stayed on the hidden originals, cutting the old outline, and said "Toolpath Up to Date".

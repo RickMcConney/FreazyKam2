@@ -33,6 +33,8 @@ import { useToolStore } from '../store/toolStore'
 import { asciiFileName } from '../io/filename'
 import { Button, cx } from '../ui'
 import MacrosSection from './MacrosSection'
+import { MachineSelect } from './MachineList'
+import { useMachineLibraryStore } from '../store/machineLibraryStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { willReachProgram } from '../cam/programOps'
 
@@ -45,8 +47,9 @@ function MachineProfileCard() {
   const wp = useWorkpieceStore(useShallow((s) => ({ name: s.machineName, rigidity: s.machineRigidity, spindle: s.spindleType, w: s.tableLimitWidthMM, h: s.tableLimitHeightMM, units: s.units })))
   useSpindleStore((s) => s.spindles)
   const rig = rigidityInfo(wp.rigidity)
+  const several = useMachineLibraryStore((s) => s.machines.length > 1)
   const table = `${fmtLen(wp.w, wp.units)} × ${fmtLen(wp.h, wp.units)}`
-  return (
+  const card = (
     <button type="button" onClick={() => useUIStore.getState().setSheet('machine')}
       title="Machine profile: limits, spindle and motion. Kept in this browser, not in projects."
       className={cx(sectionCls, 'flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:border-default')}>
@@ -58,6 +61,7 @@ function MachineProfileCard() {
       <SlidersHorizontal size={16} className="text-icon flex-shrink-0" />
     </button>
   )
+  return several ? <div className="flex flex-col gap-2"><MachineSelect />{card}</div> : card
 }
 const headCls = 'px-3.5 pt-3 pb-1.5 text-section uppercase text-tertiary'
 

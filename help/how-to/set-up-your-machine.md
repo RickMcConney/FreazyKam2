@@ -14,9 +14,27 @@ Open it from any of these:
 |---|---|
 | **Spindle & Rigidity** | Machine rigidity, the spindle or router, its speed range and dial |
 | **Machine Limits** | Table width and height, and Z travel |
+| **Controller** | The address of its FluidNC controller: a host name such as `fluidnc.local`, or an IP address. It is the one on the **Machine** step |
 | **Machine Axes** | Which way the machine's axes run: press **Rotate** until the picture matches |
 | **Machine Motion** | Max feed, rapid rate, accelerations, Z max rate, junction deviation, and the A axis's max rate and acceleration |
 | **Settings File** | Export or import everything this browser keeps, or restore the machine defaults |
+
+## More than one machine
+
+The list on the left of the machine profile holds all your machines. Click one to use it: the
+profile shows its settings, and every change you make is kept with it.
+
+- **New machine** adds one with the default settings. **Duplicate** copies the one in use.
+- To delete one, first use another, then press the bin beside its name.
+
+Each machine also keeps its own post-processor, controller address, limit switches and probe
+settings. Your tools, materials, spindles, macros and jog steps are shared by all of them.
+
+With two or more machines, you can also choose one at the top of the **Machine** step, or search
+for its name with **Ctrl+K** (**⌘K** on a Mac). Disconnect first: while a controller is
+connected, the machine cannot be changed.
+
+Toolpaths that depend on the machine's rigidity are generated again when you change machine.
 
 **Post-processor…**, top right, opens the post-processor.
 

@@ -9,6 +9,7 @@ import {
   linksAsRapids,
   omitsModalWords,
 } from '../store/postProcessorStore'
+import { neededBy, useMachineLibraryStore } from '../store/machineLibraryStore'
 import { templateLongLines, templateSwapsAxes, MAX_GCODE_LINE } from '../cam/gcode'
 import { exportPostProcessor, pickSectionFile } from '../io/settingsFile'
 import type { SettingsFile } from '../io/settingsMerge'
@@ -189,7 +190,8 @@ export default function PostProcessorPanel() {
   const active = profiles.find((p) => p.id === activeId) ?? profiles[0]
   const [importing, setImporting] = useState<SettingsFile | null>(null)
 
-  const canDelete = profiles.length > 1
+  const elsewhere = useMachineLibraryStore((s) => neededBy({ post: activeId }, s))
+  const canDelete = profiles.length > 1 && !elsewhere
 
   return (
     <div className="flex flex-col h-full bg-raised">
@@ -229,7 +231,7 @@ export default function PostProcessorPanel() {
             Add Profile
           </button>
           <button onClick={() => deleteProfile(activeId)} disabled={!canDelete}
-            title={canDelete ? `Delete "${active.name}"` : 'Cannot delete the last profile'}
+            title={canDelete ? `Delete "${active.name}"` : elsewhere ? `In use on ${elsewhere}` : 'Cannot delete the last profile'}
             className={headBtnCls + ' hover:text-danger disabled:opacity-40 disabled:cursor-not-allowed'}>
             <Trash2 size={ICON.sm} />
             Delete

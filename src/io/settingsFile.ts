@@ -13,6 +13,7 @@ import { materialExists, materialLibrarySection, planMaterialMerge, useMaterialS
 import { useWorkpieceStore, type FeedTime } from '../store/workpieceStore'
 import { normalizeCustomDial, clampToChartedRange, isBuiltinSpindle, spindleInfo } from '../store/spindle'
 import { librarySpindle, normalizeSpindleDef, planSpindleMerge, sameSpindle, useSpindleStore } from '../store/spindleStore'
+import { MACHINE_KEYS } from '../store/machineLibraryStore'
 import { migrateCustomSpindle } from '../store/spindleMigrate'
 import { useToolStore, DEFAULT_TOOLS, MY_TOOLS, folderOf, withFolder, withRatedChip, type Tool } from '../store/toolStore'
 import { usePostProcessorStore, BUILTIN_PROFILES, type PostProcessorProfile } from '../store/postProcessorStore'
@@ -36,11 +37,6 @@ import {
 
 export const SETTINGS_EXT = '.fkset'
 
-const MACHINE_KEYS = [
-  'machineName', 'tableLimitWidthMM', 'tableLimitHeightMM', 'tableLimitDepthMM',
-  'machineRigidity', 'maxFeedMmMin', 'minSpindleRpm', 'maxSpindleRpm', 'spindleType', 'customDialRpm', 'autoFeedEnabled',
-  'accelXYMmS2', 'accelZMmS2', 'rapidRateXYMmMin', 'maxRateZMmMin', 'maxRateADegMin', 'accelADegS2', 'junctionDeviationMM', 'machineXDir',
-] as const
 const STOCK_KEYS = ['widthMM', 'heightMM', 'thicknessMM', 'units', 'origin', 'zOrigin', 'material', 'safeHeightMM'] as const
 // Everything the Machine tab and the interface keep between visits, by the stores' own lists,
 // but for what is this browser's alone. A key added to a store travels unless it is named here.

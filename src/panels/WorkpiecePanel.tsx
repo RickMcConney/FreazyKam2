@@ -232,6 +232,26 @@ export function MachineNameField() {
     onCommit={(n) => useWorkpieceStore.getState().setMachineName(n)} />
 }
 
+/** Where Connect finds this machine: the address on the Machine step's card, set here too. */
+function ControllerSection() {
+  const { address, setAddress, link } = useMachineStore(useShallow((s) => ({ address: s.address, setAddress: s.setAddress, link: s.link })))
+  const id = useId()
+  return (
+    <Section id="controller" defaultOpen title="Controller" values={[{ label: 'Address', value: address, wide: true }]}>
+      <div className="flex items-center gap-2 mb-1.5">
+        <label htmlFor={id} className="text-tertiary text-body w-24 shrink-0">Address</label>
+        <input id={id} value={address} onChange={(e) => setAddress(e.target.value)} onBlur={() => setAddress(address.trim())}
+          disabled={link !== 'disconnected'} placeholder="fluidnc.local" spellCheck={false} autoCapitalize="off"
+          title={link === 'disconnected' ? 'Host name or IP address of the controller' : 'Disconnect to change the address'}
+          className="w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:border-tint-select-fg focus:outline-none font-mono disabled:opacity-50" />
+      </div>
+      <p className="text-body text-secondary">
+        The FluidNC controller's host name or IP address, such as fluidnc.local or 192.168.1.50. Connect, on the Machine step, uses it.
+      </p>
+    </Section>
+  )
+}
+
 /** THE MACHINE PROFILE — the router on the desk: how stiff it is, its spindle, how far and
  *  how fast it moves. Kept in this browser and in .fkset files, never in a project. */
 export function MachineSettings() {
@@ -390,6 +410,8 @@ export function MachineSettings() {
         />
       </Section>
 
+      <ControllerSection />
+
     </>
   )
   const moves = (
@@ -506,7 +528,7 @@ export function MachineSettings() {
     </>
   )
   return (
-    <div className="flex-1 min-h-0 flex flex-col">
+    <div className="flex-1 min-w-0 min-h-0 flex flex-col">
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="grid grid-cols-2 gap-x-6 px-2">
           <div className="flex flex-col min-w-0">{router}</div>
