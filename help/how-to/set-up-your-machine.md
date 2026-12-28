@@ -26,7 +26,7 @@ left. Click one to use it: the
 profile shows its settings, and every change you make is kept with it.
 
 - **New machine** adds one with the default settings. **Duplicate** copies the one in use.
-- Beside the name, pick an icon to tell your machines apart: a gantry router, a desktop router,
+- Before the name, pick an icon to tell your machines apart: a gantry router, a desktop router,
   a column mill or a rotary. It changes nothing else.
 - To delete one, first use another, then press the bin beside its name.
 

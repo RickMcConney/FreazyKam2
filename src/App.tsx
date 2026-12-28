@@ -150,8 +150,8 @@ function Sheets() {
           Machine step, the Workshop menu and the link under an operation's feeds all open it
           where they are. */}
       <Sheet open={sheet === 'machine'} onClose={close} width={severalMachines ? 1080 : 1000}
-        title={<span className="flex items-center gap-3 mb-1.5">Machine:<MachineNameField /><MachineLookPicker /></span>}
-        subtitle="The machine in use: limits, spindle and motion. Kept in this browser, not in projects."
+        title={<span className="flex items-center gap-3 mb-1.5">Machine:<MachineLookPicker /><MachineNameField /></span>}
+        subtitle="The machine in use. Kept in this browser, not in projects."
         actions={<><ImportMachines /><AddMachine /><button type="button" onClick={() => setSheet('post')}
           className="inline-flex items-center gap-2 h-8 px-3 rounded-md border border-default text-body text-tint-select-fg whitespace-nowrap hover:bg-hover">
           Post-processor…</button></>}>

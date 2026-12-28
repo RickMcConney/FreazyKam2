@@ -2,7 +2,7 @@
 // icon of the one in use. Choosing one puts it in use; there is only ever one to
 // edit, the one in use.
 import { useState } from 'react'
-import { CopyPlus, Import, Plus, Share, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { ChevronDown, CopyPlus, Import, Plus, Share, SlidersHorizontal, Trash2 } from 'lucide-react'
 import ConfirmSettingsDialog from '../components/ConfirmSettingsDialog'
 import ImportPreviewDialog from '../components/ImportPreviewDialog'
 import { exportMachines, pickSectionFile } from '../io/settingsFile'
@@ -12,7 +12,7 @@ import { MACHINE_LOOK_LABEL, MachineIcon } from '../icons/MachineIcon'
 import { MACHINE_LOOKS, machineLabel, useMachineLibraryStore, type MachineDef } from '../store/machineLibraryStore'
 import { newMachine, switchBlocked, switchMachine } from '../store/machineSwitch'
 import { useUIStore } from '../store/uiStore'
-import { Button, cx, IconButton, type MenuItem } from '../ui'
+import { Button, cx, Menu, type MenuItem } from '../ui'
 import { sideBtn } from './libraryParts'
 
 export function MachineList() {
@@ -115,18 +115,17 @@ export function useMachineMenu(choose: (id: string) => void = switchMachine): Me
   ]
 }
 
-/** The icon of the machine in use, chosen beside its name. */
+/** The icon of the machine in use, before its name: a button that opens the others. */
 export function MachineLookPicker() {
   const activeId = useMachineLibraryStore((s) => s.activeId)
-  const look = useMachineLibraryStore((s) => s.machines.find((m) => m.id === s.activeId)?.look)
+  const look = useMachineLibraryStore((s) => s.machines.find((m) => m.id === s.activeId)?.look) ?? 'gantry'
   return (
-    <span className="flex gap-0.5" role="group" aria-label="Machine icon">
-      {MACHINE_LOOKS.map((l) => (
-        <IconButton key={l} label={`Icon: ${MACHINE_LOOK_LABEL[l]}`} size={32} active={l === look} aria-pressed={l === look}
-          onClick={() => useMachineLibraryStore.getState().setLook(activeId, l)}>
-          <MachineIcon look={l} size={20} />
-        </IconButton>
-      ))}
-    </span>
+    <Menu title={`Icon: ${MACHINE_LOOK_LABEL[look]}. Choose another to tell your machines apart`}
+      buttonClassName="h-8 !gap-1 px-2 border border-default bg-raised"
+      items={MACHINE_LOOKS.map((l) => ({
+        label: MACHINE_LOOK_LABEL[l], icon: <MachineIcon look={l} size={18} />, note: l === look ? 'in use' : undefined,
+        onSelect: () => useMachineLibraryStore.getState().setLook(activeId, l),
+      }))}
+      trigger={<><MachineIcon look={look} size={20} className="text-primary" /><ChevronDown size={14} className="text-icon" /></>} />
   )
 }
