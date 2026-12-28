@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 
 vi.mock('../cam/regenerate')
 vi.mock('./download', () => ({ downloadText: vi.fn() }))
@@ -12,6 +12,9 @@ import { useSpindleStore, type SpindleDef } from '../store/spindleStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { PERSISTED_UI_KEYS, useUIStore } from '../store/uiStore'
 import { PERSISTED_MACHINE_KEYS, useMachineStore } from '../machine/machineStore'
+import { useMachineLibraryStore } from '../store/machineLibraryStore'
+import { installMachineLibrary, newMachine, switchMachine } from '../store/machineSwitch'
+import { spindleInfo } from '../store/spindle'
 
 describe('settings file round trip', () => {
   it('brings back replaced machine settings exactly as they were exported', () => {
@@ -147,12 +150,14 @@ describe('the machine profile alone', () => {
     useWorkpieceStore.setState({ machineName: 'Shop router', maxFeedMmMin: 4321, spindleType: 'spn-k', minSpindleRpm: 5200, maxSpindleRpm: 24100 })
     return exported()
   }
+  // A built-in as it ships, which every FreazyKam has.
+  beforeEach(() => usePostProcessorStore.setState(usePostProcessorStore.getInitialState(), true))
   const used = () => useSpindleStore.getState().spindles.find((d) => d.id === useWorkpieceStore.getState().spindleType)
 
   it('holds the machine and the spindle it runs, and never the controller\'s address', () => {
     useMachineStore.setState({ address: 'secret.local' })
     const { file, name, text } = profile()
-    expect(Object.keys(file.sections).sort()).toEqual(['machine', 'spindles'])
+    expect(Object.keys(file.sections).sort()).toEqual(['machine', 'machines', 'spindles'])
     expect(file.sections.spindles).toEqual([mine])
     expect(name).toBe('Shop router.fkset')
     expect(text).not.toContain('secret.local')
@@ -160,7 +165,7 @@ describe('the machine profile alone', () => {
 
   it('has no spindles in it when the machine runs a built-in', () => {
     useWorkpieceStore.setState({ spindleType: 'dewalt-compact' })
-    expect(Object.keys(exported().file.sections)).toEqual(['machine'])
+    expect(Object.keys(exported().file.sections).sort()).toEqual(['machine', 'machines'])
   })
 
   it.each([
@@ -183,6 +188,76 @@ describe('the machine profile alone', () => {
     useWorkpieceStore.setState({ spindleType: 'vfd' })
     applySettings(file, ['machine'])
     expect(useWorkpieceStore.getState().spindleType).toBe('vfd')
+  })
+})
+
+describe('machines in a settings file', () => {
+  const lib = () => useMachineLibraryStore.getState()
+  const reset = () => {
+    useWorkpieceStore.setState(useWorkpieceStore.getInitialState(), true)
+    useMachineStore.setState(useMachineStore.getInitialState(), true)
+    usePostProcessorStore.setState(usePostProcessorStore.getInitialState(), true)
+    useSpindleStore.setState({ spindles: [] })
+    useMachineLibraryStore.setState({ machines: [], activeId: '' })
+  }
+  let off = () => {}
+  beforeEach(() => { reset(); useWorkpieceStore.setState({ machineName: 'Mine' }); off = installMachineLibrary() })
+  afterEach(() => { off(); reset() })
+  const elsewhere = (name: string) => { off(); reset(); useWorkpieceStore.setState({ machineName: name }); off = installMachineLibrary() }
+  const alone = () => { exportMachineProfile(); return parseSettings(vi.mocked(downloadText).mock.lastCall![0]) }
+
+  it('come back whole from a backup, and a second time add nothing', () => {
+    newMachine()
+    useMachineStore.getState().setAddress('10.0.0.9')
+    const all = lib().machines
+    const file = parseSettings(buildSettings())
+    applySettings(file, ['machines'])
+    expect(lib().machines).toEqual(all)
+    elsewhere('Other')
+    const { activeId } = lib()
+    applySettings(file, ['machines'])
+    expect(lib().machines.slice(1)).toEqual(all)
+    expect(lib().activeId).toBe(activeId)
+    expect(useMachineStore.getState().address).toBe('fluidnc.local')
+  })
+
+  it('bring their own spindle and post-processor, and leave the machine in use its own', () => {
+    const id = useSpindleStore.getState().addSpindle({ name: 'S', kind: 'vfd', minRpm: 5000, maxRpm: 9000 })
+    useWorkpieceStore.getState().setSpindleType(id)
+    usePostProcessorStore.getState().addProfile()
+    const pp = usePostProcessorStore.getState().activeId
+    usePostProcessorStore.getState().updateProfile(pp, { name: 'Shop post' })
+    const file = alone()
+    elsewhere('Other')
+    // Both ids are something else here.
+    useSpindleStore.setState({ spindles: [{ id, name: 'Not it', kind: 'fixed', minRpm: 1, maxRpm: 2 }] })
+    usePostProcessorStore.setState((s) => ({ profiles: [...s.profiles, { ...s.profiles[0], id: pp, name: 'Not it either' }] }))
+    applySettings(file, ['postProcessors', 'spindles', 'machines'])
+    expect(usePostProcessorStore.getState().activeId).toBe('fluidnc-mm')
+    const m = lib().machines.find((x) => x.name === 'Mine')!
+    expect(switchMachine(m.id)).toBe(true)
+    expect(spindleInfo(useWorkpieceStore.getState().spindleType).label).toBe('S copy')
+    expect(usePostProcessorStore.getState().getActiveProfile().name).toBe('Shop post')
+  })
+
+  it('never take another spindle for their own when it was left out', () => {
+    const id = useSpindleStore.getState().addSpindle({ name: 'S', kind: 'vfd', minRpm: 5000, maxRpm: 9000 })
+    useWorkpieceStore.getState().setSpindleType(id)
+    const file = alone()
+    elsewhere('Other')
+    useSpindleStore.setState({ spindles: [{ id, name: 'Not it', kind: 'fixed', minRpm: 1, maxRpm: 2 }] })
+    applySettings(file, ['machines'])
+    switchMachine(lib().machines[1].id)
+    expect(useWorkpieceStore.getState().spindleType).toBe('vfd')
+    expect(useUIStore.getState().statusMessage?.kind).toBe('warn')
+  })
+
+  it('exported alone, are the same machine here whatever its address, and a copy when changed', () => {
+    useMachineStore.getState().setAddress('10.0.0.9')
+    const file = alone()
+    expect(libraryPlan(file, 'machines')).toMatchObject({ added: [], copied: [], same: 1 })
+    useWorkpieceStore.getState().setMaxFeed(1234)
+    expect(libraryPlan(file, 'machines')).toMatchObject({ added: [], copied: ['Mine (imported)'], same: 0 })
   })
 })
 

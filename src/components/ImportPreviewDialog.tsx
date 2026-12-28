@@ -9,7 +9,7 @@ import { Modal } from '../ui'
 // import WOULD add, worked out by the same merge it then runs, with OK and Cancel. A
 // re-import that would add nothing says so and offers only Close — the "two of each
 // tool" surprise is exactly what this is here to catch before it lands.
-const NOUN: Record<LibrarySection, string> = { tools: 'tool', postProcessors: 'post-processor', materials: 'material', spindles: 'spindle', macros: 'macro' }
+const NOUN: Record<LibrarySection, string> = { tools: 'tool', postProcessors: 'post-processor', materials: 'material', spindles: 'spindle', macros: 'macro', machines: 'machine' }
 
 export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
   file: SettingsFile

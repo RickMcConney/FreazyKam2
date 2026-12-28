@@ -5,6 +5,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 ## December 28, 2026
 
 - **More than one machine:** **Workshop → Machine profile** lists your machines. Add, duplicate or delete them, and click one to use it. Each has its own limits, spindle, motion, post-processor, controller address and probe settings. The **Machine** step and Search can switch too.
+- A settings file holds all your machines. Importing one adds its machines beside yours, also from **Export machine only…**, which now includes the post-processor when it is your own.
 - **Machine profile** has the controller's address, a host name such as `fluidnc.local` or an IP address.
 
 ## December 27, 2026

@@ -1,6 +1,6 @@
 # Move your settings to another computer
 
-Your machine settings, tools, post-processors and form defaults live in your browser. Save
+Your machines, tools, post-processors and form defaults live in your browser. Save
 them to a file to move or back them up.
 
 ## Save
@@ -14,18 +14,21 @@ You get a `.fkset` file.
 
 1. On the other computer, open **Workshop → Machine profile**, then **Settings File → Import…**.
 2. Tick the parts you want.
-3. For your own backup, tick **Machine**, **stock defaults**, **form values**, **Machine tab**
+3. **Machines** adds the file's machines beside yours. **Machine in use** overwrites the one you
+   are using.
+4. For your own backup, tick **stock defaults**, **form values**, **Machine tab**
    and **interface** too. Leave them unticked for someone else's file.
-4. To avoid duplicate tools, set **Tools** to **Replace**.
-5. Click **Import**.
+5. To avoid duplicate tools, set **Tools** to **Replace**.
+6. Click **Import**.
 
 Click **Export a backup** first if offered. Settings can't be undone.
 
 ## Share your machine profile
 
-**Settings File → Export machine only…** saves the machine profile alone, with its spindle if you
-added that yourself. Someone with the same machine loads it with **Import…** and ticks
-**Spindle library** and **Machine**. Your tools and the controller's address are not in it.
+**Settings File → Export machine only…** saves the machine in use alone, with its spindle and
+post-processor if they are your own. Someone else loads it with **Import…**, leaves the ticks as
+they are, and finds it in their list of machines. Your tools, the controller's address and the
+probe settings are not in it.
 
 ## Reset the machine settings
 

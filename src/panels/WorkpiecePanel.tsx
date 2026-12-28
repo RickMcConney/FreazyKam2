@@ -504,7 +504,7 @@ export function MachineSettings() {
       <Section id="settings-file" title="Settings File">
         {importing && <ImportSettingsDialog file={importing} onClose={() => setImporting(null)} />}
         <p className="text-body text-secondary mb-2">
-          Your machine, tools, post-processors and preferences in one file — to move them to
+          Your machines, tools, post-processors and preferences in one file — to move them to
           another browser, keep a backup, or send with a problem report.
         </p>
         <div className="flex gap-2">
@@ -517,7 +517,7 @@ export function MachineSettings() {
           </button>
         </div>
         <button onClick={exportMachineProfile} className={`${settingsBtnCls} mt-2 w-full`}
-          title="Download this machine profile alone, with its spindle, as a .fkset file — for someone with the same machine. Your tools and the controller's address stay out of it">
+          title="Download the machine in use alone, with its spindle and post-processor, as a .fkset file — for someone with the same machine. Your tools and the controller's address stay out of it">
           <Share size={ICON.sm} /> Export machine only…
         </button>
         <RestoreMachineButton className={`${settingsBtnCls} mt-2 w-full`}
