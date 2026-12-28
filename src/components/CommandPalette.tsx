@@ -24,18 +24,19 @@ import { openHoldDown, type HoldDownForm } from '../design/openHoldDown'
 import { openOperation } from '../design/OpTags'
 import { openProjectSettings } from '../design/openProjectSettings'
 import { goSimulate } from '../sim/startSimulation'
-import { triggerProjectSave } from '../io/fileSystem'
+import { triggerProjectSave, triggerProjectSaveAs } from '../io/fileSystem'
+import { openProjectFile } from '../io/openFile'
+import { desktop } from '../desktop/bridge'
 import { pickImportFile } from '../io/importFile'
 import { useSaveDialogStore } from '../store/saveDialogStore'
 import { selectAllOnSheet } from '../canvas/useSheets'
 import { undo, redo } from '../timeline/undoRedo'
-import { openProjectFile, requestNewProject } from '../io/projectLoad'
+import { requestNewProject } from '../io/projectLoad'
 import { onCanvas } from '../canvas/pathHit'
 import { getBBox } from '../canvas/selectionUtils'
 import { pathVisual } from '../panels/pathVisual'
 import { compactOpName } from '../design/format'
 import { shortcutLabel } from '../shortcuts'
-import { desktop } from '../desktop/bridge'
 import { cx } from '../ui'
 import { useLayer, dialogOpen, modalOpen } from '../ui/layers'
 
@@ -72,6 +73,7 @@ export function commands(): Item[] {
     { id: 'go-machine', label: 'Machine', group: 'Go to', icon: I(Joystick), run: () => ui.setStep('machine') },
     { id: 'export', label: 'Export G-code…', group: 'File', icon: I(Download), run: () => ui.setExportOpen(true) },
     { id: 'save', label: 'Save project', group: 'File', icon: I(Save), hint: shortcutLabel('save'), run: () => void triggerProjectSave() },
+    ...(desktop?.files ? [{ id: 'save-as', label: 'Save project as…', group: 'File', icon: I(Save), hint: shortcutLabel('save-as'), run: () => void triggerProjectSaveAs() }] : []),
     { id: 'open', label: 'Open project…', group: 'File', icon: I(FolderOpen), hint: shortcutLabel('open'), run: () => void openProjectFile() },
     { id: 'new', label: 'New project', group: 'File', icon: I(FilePlus), hint: shortcutLabel('new'), run: () => requestNewProject() },
     { id: 'import', label: 'Import file…', group: 'File', icon: I(Import), keywords: 'svg dxf stl image picture g-code', run: pickImportFile },

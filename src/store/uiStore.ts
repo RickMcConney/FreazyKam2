@@ -21,6 +21,9 @@ interface StatusMessage {
 // THE WORKFLOW (top bar): draw and plan the cut, check it, run it. Design holds the program
 // too (the Program section of its project panel; there is no separate Toolpaths step).
 // Simulate shows the 2D canvas or the 3D view (simView). The Tool library, the post-processor, the machine profile and the project settings are sheets over any step.
+/** Something that would throw unsaved work away, waiting for the user's word (ConfirmDiscardDialog). */
+export type DiscardRequest = { kind: 'new'; proceed: () => void } | { kind: 'open'; name: string; proceed: () => void }
+
 export type Step = 'design' | 'simulate' | 'machine'
 export type SimView = '2d' | '3d'
 /** 'project' is the PROJECT SETTINGS (issue #7): its name, the STOCK, which is the document,
@@ -364,8 +367,8 @@ interface UIState {
   // New Project waiting on its discard confirmation. Same reason as pendingDxfImport:
   // both entry points (toolbar button, Ctrl+N) go through requestNewProject
   // (io/projectLoad.ts) and ConfirmNewProjectDialog renders when this is true.
-  confirmNewProject: boolean
-  setConfirmNewProject: (open: boolean) => void
+  confirmDiscard: DiscardRequest | null
+  setConfirmDiscard: (request: DiscardRequest | null) => void
   // The Calibrate screen dialog (canvas/screenScale.ts) — opened from the canvas's 1:1
   // button on an uncalibrated display and from the status bar's scale readout.
   screenCalibrationOpen: boolean
@@ -594,8 +597,8 @@ export const useUIStore = create<UIState>()(
   pendingDxfImport: null,
   pendingSvgImports: [],
   setPendingDxfImport: (p) => set({ pendingDxfImport: p }),
-  confirmNewProject: false,
-  setConfirmNewProject: (open) => set({ confirmNewProject: open }),
+  confirmDiscard: null,
+  setConfirmDiscard: (request) => set({ confirmDiscard: request }),
   screenCalibrationOpen: false,
   setScreenCalibrationOpen: (open) => set({ screenCalibrationOpen: open }),
   setMachineFormActive: (active) => set(active ? { machineFormActive: true, formDirty: false } : { machineFormActive: false, formDirty: false, formOrigin: null }),

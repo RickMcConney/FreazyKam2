@@ -1,4 +1,4 @@
-import { isSettingsData } from './settingsMerge'
+import { setCurrentFile } from './currentFile'
 import { regenerateAll } from '../cam/regenerate'
 import { abortGeneration } from '../workers/abortGeneration'
 import { useProjectStore } from '../store/projectStore'
@@ -10,7 +10,7 @@ import { usePathsStore } from '../store/pathsStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import type { PostProcessorProfile } from '../store/postProcessorStore'
 import { useSimStore } from '../store/simStore'
-import { showDrawing, useUIStore } from '../store/uiStore'
+import { useUIStore } from '../store/uiStore'
 import { useCanvasStore } from '../store/canvasStore'
 import { useTabStore, type Tab } from '../store/tabStore'
 import { PROJECT_VERSION } from './projectSave'
@@ -210,7 +210,7 @@ export function loadProject(data: ProjectData | unknown, fileName?: string) {
   installProject(parseProject(data), fileName)
 }
 
-function installProject(project: ParsedProject, fileName?: string) {
+export function installProject(project: ParsedProject, fileName?: string) {
   leaveDocument()
   // The old document goes BEFORE the new one's stock and safe height arrive, as New Project has
   // it: App regenerates what those change, and would set about rebuilding toolpaths that are
@@ -352,6 +352,7 @@ function leaveDocument(): void {
   // project's program is not a change to this one, so it must not arm the auto-reload
   // (sim/simAutoReload.ts).
   useSimStore.getState().clearSim()
+  setCurrentFile(null)
   useProjectStore.getState().bumpDocumentEpoch()
   useUIStore.getState().closeDocumentUi()
 }
@@ -386,7 +387,7 @@ export function hasUnsavedWork(): boolean {
  */
 export function requestNewProject(): void {
   if (!hasUnsavedWork()) { newProject(); return }
-  useUIStore.getState().setConfirmNewProject(true)
+  useUIStore.getState().setConfirmDiscard({ kind: 'new', proceed: newProject })
 }
 
 /**
@@ -418,7 +419,7 @@ export function reloadWouldLoseWork(): boolean {
 }
 
 export function newProject() {
-  useUIStore.getState().setConfirmNewProject(false)
+  useUIStore.getState().setConfirmDiscard(null)
   leaveDocument()
   useUIStore.setState({ step: 'design', sheet: null, sheetBack: null })
   useUIStore.setState({ activeTool: 'select' })
@@ -433,43 +434,4 @@ export function newProject() {
   useCanvasStore.getState().requestFit()
   // Workpiece settings (size, origin, thickness, material) are persisted in
   // localStorage and intentionally kept across new projects.
-}
-
-/**
- * Ask for a .fkam and open it. Always RESOLVES — a file that cannot be opened is reported on
- * the status bar here, in one place, and the open document is left exactly as it was. (The
- * Toolbar used to swallow the rejection and Ctrl+O left it unhandled, so a damaged file did
- * nothing at all as far as the user could see.)
- */
-export function openProjectFile(): Promise<void> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = '.fkam,.json'
-    // Closing the picker without choosing fires `cancel`, not `change`.
-    input.oncancel = () => resolve()
-    input.onchange = async () => {
-      const file = input.files?.[0]
-      if (!file) { resolve(); return }
-      try {
-        const text = await file.text()
-        let data: unknown
-        try {
-          data = JSON.parse(text)
-        } catch {
-          throw new ProjectFileError('this is not a FreazyKam project')
-        }
-        if (isSettingsData(data)) throw new ProjectFileError('this is a settings file (.fkset) — import it from Machine profile → Settings File')
-        loadProject(data, file.name)
-        // Here, not in the load: opened by Claude, it leaves the Machine step on screen.
-        showDrawing()
-      } catch (err) {
-        console.error('Project load failed:', err)
-        const why = err instanceof ProjectFileError ? err.message : 'it could not be read'
-        useUIStore.getState().showStatus(`Could not open ${file.name} — ${why}.`, 'error')
-      }
-      resolve()
-    }
-    input.click()
-  })
 }

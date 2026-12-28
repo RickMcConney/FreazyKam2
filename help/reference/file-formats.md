@@ -10,7 +10,7 @@
 | `.stl` | 3D model | Binary or ASCII |
 | `.png` `.jpg` `.webp` | Depth map or photo | PNG preferred |
 | `.gcode` | Program | For simulation |
-| `.fkset` | Settings, tools or post-processors | Shows contents before importing |
+| `.fkset` | Settings, tools or post-processors | **File → Open** shows what is in it first. Your drawing stays |
 | `.json` | Fusion 360 tool library | Imported into its own folder |
 
 ## DXF

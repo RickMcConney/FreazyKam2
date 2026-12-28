@@ -19,9 +19,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, name: mac, files: '*.dmg' }
-          - { os: windows-latest, name: win, files: '*.exe' }
-          - { os: ubuntu-latest, name: linux, files: '*.AppImage' }
+          - { os: macos-latest, name: mac }
+          - { os: windows-latest, name: win }
+          - { os: ubuntu-latest, name: linux }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -44,11 +44,19 @@ jobs:
           fi
       # No install scripts: electron-builder fetches Electron itself.
       - run: npm ci --ignore-scripts
+      - name: rpmbuild, for the .rpm
+        if: matrix.name == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
       - run: npm run release:${{ matrix.name }}
       - uses: actions/upload-artifact@v6
         with:
           name: FreazyKam-${{ matrix.name }}
-          path: desktop/dist/${{ matrix.files }}
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/*.exe
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
+            desktop/dist/*.rpm
           if-no-files-found: error
 
   release:
@@ -74,7 +82,7 @@ jobs:
 
           - **Mac:** `mac-arm64.dmg` for Apple Silicon, `mac-x64.dmg` for Intel. The first time, macOS blocks it: allow it in System Settings → Privacy & Security → Open Anyway.
           - **Windows:** `win-x64.exe`. If SmartScreen appears: More info → Run anyway.
-          - **Linux:** `linux-x86_64.AppImage`. Make it executable, then run it.
+          - **Linux:** `linux-amd64.deb` for Debian, Ubuntu and Mint; `linux-x86_64.rpm` for Fedora and openSUSE. On anything else, `linux-x86_64.AppImage`: make it executable, then run it. The AppImage opens `.fkam` files on a double-click only with a helper such as AppImageLauncher.
 
           The warnings appear because the apps are not signed with a paid certificate.
           EOF

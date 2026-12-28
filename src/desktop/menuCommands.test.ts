@@ -2,10 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { createRequire } from 'module'
 import { commands } from '../components/CommandPalette'
 
+vi.mock('./bridge', () => ({ desktop: { files: {} }, reportTheme() {} }))
+
 interface Entry { id?: string; label?: string; role?: string; accelerator?: string; submenu?: Entry[]; click?: (item: unknown, window: unknown) => void }
 const { template } = createRequire(import.meta.url)('../../desktop/menu.js')
 const run = vi.fn()
-const menu = (o: object): Entry[] => template({ mac: true, dev: false, dark: true, run, help() {}, checkForUpdate() {}, ...o })
+const menu = (o: object): Entry[] => template({ mac: true, dev: false, dark: true, recent: ['/a/Door & frame.fkam'], openRecent() {}, clearRecent() {}, run, help() {}, checkForUpdate() {}, ...o })
 const flat = (items: Entry[]): Entry[] => items.flatMap((i) => [i, ...flat(i.submenu ?? [])])
 
 describe('the desktop menu bar', () => {

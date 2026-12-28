@@ -1,6 +1,9 @@
 import { buildProjectData } from './projectSave'
 import { useTimelineStore } from '../timeline/timelineStore'
 import { sanitizeFileName } from './filename'
+import { desktop } from '../desktop/bridge'
+import { fileToSaveTo, setCurrentFile, stripExt, useCurrentFile } from './currentFile'
+import { useUIStore } from '../store/uiStore'
 import { useProjectStore } from '../store/projectStore'
 import { useSaveDialogStore } from '../store/saveDialogStore'
 import { generateGcode, generateGcodePerTool, downloadGcode } from '../cam/gcode'
@@ -45,8 +48,6 @@ async function writeFile(handle: FsFileHandle, content: string) {
   await w.close()
 }
 
-const stripExt = (name: string): string => name.replace(/\.[^.]+$/, '')
-
 // True if the user cancelled the native picker — treat as "handled, do nothing".
 const isAbort = (e: unknown): boolean => (e as DOMException)?.name === 'AbortError'
 
@@ -76,6 +77,35 @@ async function saveProjectNative(): Promise<boolean> {
     console.error('Native project save failed:', e)
     return false
   }
+}
+
+/**
+ * Save in the desktop app: to the project's own file, or `asNew` (or without one, or renamed) to
+ * one the user picks. True when it is on disk; false when the user cancelled or it failed, which
+ * is said on the status bar.
+ */
+export async function saveProjectToDisk(asNew = false): Promise<boolean> {
+  const files = desktop!.files!
+  const project = useProjectStore.getState()
+  const file = (!asNew && fileToSaveTo(useCurrentFile.getState().file, project.name))
+    || await files.chooseSave(`${sanitizeFileName(project.name || 'project')}.fkam`)
+  if (!file || useProjectStore.getState().documentEpoch !== project.documentEpoch) return false
+  // Before the write, so the name is in it; put back if there is no such file after all.
+  if (!fileToSaveTo(file, project.name)) project.setName(stripExt(file.name))
+  // What is saved is the document as it is NOW: an edit made during the write is not.
+  const { cursor } = useTimelineStore.getState()
+  const error = await files.write(file.id, JSON.stringify(buildProjectData(), null, 2))
+  if (error) {
+    if (useProjectStore.getState().documentEpoch === project.documentEpoch) project.setName(project.name)
+    useUIStore.getState().showStatus(`Could not save ${file.name} — ${error}.`, 'error')
+    return false
+  }
+  if (useProjectStore.getState().documentEpoch === project.documentEpoch) {
+    setCurrentFile(file)
+    useTimelineStore.setState({ savedSeq: cursor })
+    useUIStore.getState().showStatus(`Saved ${file.name}`)
+  }
+  return true
 }
 
 async function exportGcodeNative(): Promise<boolean> {
@@ -109,8 +139,15 @@ async function exportGcodeNative(): Promise<boolean> {
 // always prompt for the filename, so either can be written somewhere new at any time.
 
 export async function triggerProjectSave(): Promise<void> {
+  if (desktop?.files) { await saveProjectToDisk(); return }
   if (supportsFsAccess() && await saveProjectNative()) return
   useSaveDialogStore.getState().openSaveDialog('project')
+}
+
+/** Save under another name. In a browser every save asks for one. */
+export async function triggerProjectSaveAs(): Promise<void> {
+  if (desktop?.files) await saveProjectToDisk(true)
+  else await triggerProjectSave()
 }
 
 export async function triggerGcodeExport(): Promise<void> {

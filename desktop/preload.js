@@ -8,14 +8,31 @@ const { contextBridge, ipcRenderer } = require('electron')
 const origin = process.argv.find((a) => a.startsWith('--fkam-origin='))?.slice('--fkam-origin='.length)
 
 if (origin && location.origin === origin && !window.opener) {
+  const listen = (channel, heard) => {
+    ipcRenderer.on(channel, heard)
+    return () => { ipcRenderer.off(channel, heard) }
+  }
   contextBridge.exposeInMainWorld('freazykamDesktop', {
     platform: process.platform,
     setTheme: (theme) => ipcRenderer.send('theme', theme),
     checkForUpdate: () => ipcRenderer.send('check-for-update'),
-    onCommand: (run) => {
-      const heard = (_e, id) => run(id)
-      ipcRenderer.on('command', heard)
-      return () => { ipcRenderer.off('command', heard) }
+    onCommand: (run) => listen('command', (_e, id) => run(id)),
+    files: {
+      open: () => ipcRenderer.invoke('files:open'),
+      chooseSave: (suggestedName) => ipcRenderer.invoke('files:choose-save', suggestedName),
+      write: (id, text) => ipcRenderer.invoke('files:write', id, text),
+      used: (id) => ipcRenderer.send('files:used', id),
+      recent: () => ipcRenderer.invoke('files:recent'),
+      openRecent: (id) => ipcRenderer.invoke('files:open-recent', id),
+      setDocument: (doc) => ipcRenderer.send('document', doc),
+      onOpen: (open) => {
+        const off = listen('open-file', (_e, file) => open(file))
+        ipcRenderer.send('files:ready')
+        return off
+      },
+      onClosing: (act) => listen('closing', async (_e, answer) => {
+        ipcRenderer.send('closing-done', await act(answer).catch(() => false))
+      }),
     },
   })
 }

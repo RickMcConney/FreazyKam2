@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.2.1",
   "description": "FreazyKam as a desktop app",
+  "homepage": "https://freazykam.com",
   "author": "Rick McConney",
   "license": "SEE LICENSE IN ../LICENSE.md",
   "main": "main.js",
@@ -10,12 +11,13 @@
     "build:mac": "electron-builder --mac dir --arm64 --publish never",
     "release:mac": "electron-builder --mac dmg --arm64 --x64 --publish never",
     "release:win": "electron-builder --win nsis --x64 --publish never",
-    "release:linux": "electron-builder --linux AppImage --x64 --publish never"
+    "release:linux": "electron-builder --linux AppImage deb rpm --x64 --publish never"
   },
   "build": {
     "appId": "com.freazykam.desktop",
     "productName": "FreazyKam",
     "files": [
+      "files.js",
       "main.js",
       "menu.js",
       "preload.js",
@@ -49,8 +51,25 @@
     "artifactName": "FreazyKam-${version}-${os}-${arch}.${ext}",
     "icon": "resources/icon.png",
     "linux": {
-      "category": "Graphics"
-    }
+      "category": "Graphics",
+      "maintainer": "FreazyKam <noreply@freazykam.com>"
+    },
+    "fileAssociations": [
+      {
+        "ext": "fkam",
+        "name": "FreazyKam project",
+        "description": "FreazyKam project",
+        "mimeType": "application/x-freazykam-project",
+        "role": "Editor"
+      },
+      {
+        "ext": "fkset",
+        "name": "FreazyKam settings",
+        "description": "FreazyKam settings",
+        "mimeType": "application/x-freazykam-settings",
+        "role": "Editor"
+      }
+    ]
   },
   "devDependencies": {
     "electron": "45.8.2",

@@ -7,10 +7,13 @@
 // alone (undo inside a text field) does reach the menu, which is how fields undo there. On
 // Windows and Linux the browser engine does that itself, so nothing is registered.
 
+const path = require('path')
+
 /**
  * The template. `run(id, window)` gets a command of the page. `dark`: the app's theme.
+ * `recent`: the paths of the recent projects.
  */
-function template({ mac, dev, dark, run, help, checkForUpdate }) {
+function template({ mac, dev, dark, recent, openRecent, clearRecent, run, help, checkForUpdate }) {
   const cmd = (label, id, accelerator, more) => ({
     label, id, ...(accelerator ? { accelerator, registerAccelerator: mac } : {}),
     click: (_item, window) => run(id, window), ...more,
@@ -22,7 +25,14 @@ function template({ mac, dev, dark, run, help, checkForUpdate }) {
     { label: top('File'), submenu: [
       cmd('New Project', 'new', 'CmdOrCtrl+N'),
       cmd('Open…', 'open', 'CmdOrCtrl+O'),
-      cmd('Save As…', 'save', 'CmdOrCtrl+S'),
+      { label: 'Open Recent', enabled: recent.length > 0, submenu: [
+        ...recent.map((file) => ({ label: path.basename(file).replace(/&/g, '&&'), toolTip: file, click: () => openRecent(file) })),
+        line,
+        { label: 'Clear Menu', click: clearRecent },
+      ] },
+      line,
+      cmd('Save', 'save', 'CmdOrCtrl+S'),
+      cmd('Save As…', 'save-as', 'Shift+CmdOrCtrl+S'),
       line,
       cmd('Import File…', 'import'),
       cmd('Export SVG or DXF…', 'export-drawing'),
