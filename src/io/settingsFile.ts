@@ -188,14 +188,14 @@ export type LibrarySection = keyof typeof SECTION_NOUN
 /**
  * Pick a file for ONE section's own tab — the tool library's, the post-processors', the materials', the spindles', the macros' or the machines'.
  * Null (after saying why) when it has none of that section; a file with other sections
- * in it gives only this one up from there, the rest being the Settings File section's business. Machines keep the
+ * in it gives only this one up from there, the rest being for Workshop › Import settings…. Machines keep the
  * spindles and post-processors they name, and no others.
  */
 export async function pickSectionFile(key: LibrarySection): Promise<SettingsFile | null> {
   const file = await pickSettingsFile()
   if (!file) return null
   if (!file.sections[key]) {
-    useUIStore.getState().showStatus(`That settings file has no ${SECTION_NOUN[key]} in it — import it from Machines → Settings File to bring in the rest.`, 'warn')
+    useUIStore.getState().showStatus(`That settings file has no ${SECTION_NOUN[key]} in it — choose Workshop → Import settings… to bring in the rest.`, 'warn')
     return null
   }
   return key === 'machines' ? machinesOnly(file) : file

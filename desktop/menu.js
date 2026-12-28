@@ -69,6 +69,8 @@ function template({ mac, dev, dark, recent, openRecent, clearRecent, run, help, 
       cmd('Tool Library', 'lib-tools'), cmd('Materials', 'lib-materials'), cmd('Spindles', 'lib-spindles'),
       line,
       cmd('Machines', 'machine'), cmd('Post-processor', 'post'),
+      line,
+      cmd('Export All Settings…', 'export-settings'), cmd('Import Settings…', 'import-settings'),
     ] },
     { role: 'windowMenu' },
     { role: 'help', submenu: [

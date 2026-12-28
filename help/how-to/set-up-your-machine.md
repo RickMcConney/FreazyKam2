@@ -17,7 +17,7 @@ Open it from any of these:
 | **Controller** | The address of its FluidNC controller: a host name such as `fluidnc.local`, or an IP address. It is the one on the **Machine** step |
 | **Machine Axes** | Which way the machine's axes run: press **Rotate** until the picture matches |
 | **Machine Motion** | Max feed, rapid rate, accelerations, Z max rate, junction deviation, and the A axis's max rate and acceleration |
-| **Settings File** | Export or import everything this browser keeps, or restore the machine defaults |
+| **Share or Reset** | Export this machine to a file, or restore the machine defaults |
 
 ## More than one machine
 

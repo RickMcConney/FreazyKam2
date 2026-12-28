@@ -1,8 +1,8 @@
-import { useState, useId } from 'react'
+import { useId } from 'react'
 import { SectionTitle, useOpenSection, ValueList, type SectionValue } from './sections'
 import { useShallow } from 'zustand/react/shallow'
 import { ICON } from '../theme'
-import { Import, RotateCcw, Share } from 'lucide-react'
+import { RotateCcw, Share } from 'lucide-react'
 import { RestoreMachineButton } from '../components/RestoreButtons'
 import InfoPopover from '../components/InfoPopover'
 import { TitleField } from '../ui'
@@ -26,15 +26,13 @@ import { NumericInput } from '../components/NumericInput'
 import { LengthField } from '../components/LengthField'
 import { NUMERIC_HINT } from '../components/parseNumeric'
 import { rigidityInfo } from '../rigidity'
-import { exportMachineProfile, exportSettings, pickSettingsFile } from '../io/settingsFile'
-import type { SettingsFile } from '../io/settingsMerge'
+import { exportMachineProfile } from '../io/settingsFile'
 import { fromMachine, nextMachineXDir, drawingAxes, type MachineXDir } from '../cam/machineFrame'
 import { usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
 import { useMachineStore } from '../machine/machineStore'
 import { AXIS_COLORS } from '../colors'
 import { mapRotationFor } from '../machine/mapRotation'
-import ImportSettingsDialog from '../components/ImportSettingsDialog'
 import { openProjectSettings } from '../design/openProjectSettings'
 
 function DimInput({
@@ -271,7 +269,6 @@ export function MachineSettings() {
   const len = (mm: number) => fmtLen(mm, units)
   const feed = (mmMin: number) => fmtFeed(mmMin, units, feedTime)
   const accel = (mm: number) => (mm > 0 ? `${units === 'in' ? fromMM(mm, units).toFixed(1) : Math.round(mm)} ${units}/s²` : 'Ignored')
-  const [importing, setImporting] = useState<SettingsFile | null>(null)
 
   const router = (
     <>
@@ -499,26 +496,11 @@ export function MachineSettings() {
         </p>
       </Section>
 
-      {/* Here rather than on the toolbar, which has enough import/export buttons:
-          these are about the user's setup, so they sit with it. */}
-      <Section id="settings-file" title="Settings File">
-        {importing && <ImportSettingsDialog file={importing} onClose={() => setImporting(null)} />}
-        <p className="text-body text-secondary mb-2">
-          Your machines, tools, post-processors and preferences in one file — to move them to
-          another browser, keep a backup, or send with a problem report.
-        </p>
-        <div className="flex gap-2">
-          <button onClick={exportSettings} className={settingsBtnCls} title="Download every setting this browser keeps, as a .fkset file">
-            <Share size={ICON.sm} /> Export…
-          </button>
-          <button onClick={async () => { const f = await pickSettingsFile(); if (f) setImporting(f) }} className={settingsBtnCls}
-            title="Open a .fkset file and choose which of its settings to bring in">
-            <Import size={ICON.sm} /> Import…
-          </button>
-        </div>
-        <button onClick={exportMachineProfile} className={`${settingsBtnCls} mt-2 w-full`}
+      {/* Everything this browser keeps is saved and loaded from the Workshop menu. */}
+      <Section id="this-machine" title="Share or Reset">
+        <button onClick={exportMachineProfile} className={`${settingsBtnCls} w-full`}
           title="Download the machine in use alone, with its spindle and post-processor, as a .fkset file — for someone with the same machine. Your tools and the controller's address stay out of it">
-          <Share size={ICON.sm} /> Export machine only…
+          <Share size={ICON.sm} /> Export this machine…
         </button>
         <RestoreMachineButton className={`${settingsBtnCls} mt-2 w-full`}
           title="Put the machine limits, feeds & speeds, motion and spindle back to their defaults — lists every change first">

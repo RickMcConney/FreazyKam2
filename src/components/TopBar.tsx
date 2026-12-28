@@ -20,7 +20,8 @@ import { triggerProjectSave, triggerProjectSaveAs, triggerGcodeExport, triggerGc
 import { buildExportPreflight, checkExport, type ExportPreflight } from '../cam/exportPreflight'
 import { pickImportFile } from '../io/importFile'
 import { requestNewProject } from '../io/projectLoad'
-import { openOpenedFile, openProjectFile } from '../io/openFile'
+import { importSettings, openOpenedFile, openProjectFile } from '../io/openFile'
+import { exportSettings } from '../io/settingsFile'
 import { useCurrentFile } from '../io/currentFile'
 import { desktop } from '../desktop/bridge'
 import { openPalette } from './CommandPalette'
@@ -146,6 +147,9 @@ function WorkshopMenu() {
     { kind: 'separator' },
     { label: 'Machines', icon: <Joystick size={14} />, title: 'Your routers: limits, spindle and motion. Kept in this browser, not in projects.', onSelect: () => useUIStore.getState().setSheet('machine') },
     { label: 'Post-processor', icon: <FileCode2 size={14} />, onSelect: () => useUIStore.getState().setSheet('post') },
+    { kind: 'separator' },
+    { label: 'Export all settings…', icon: <Share size={14} />, title: 'Save everything this browser keeps in one .fkset file: a backup, or to move to another computer', onSelect: exportSettings },
+    { label: 'Import settings…', icon: <Import size={14} />, title: 'Open a .fkset file and choose which of its settings to bring in', onSelect: () => void importSettings() },
   ]
   return (
     <Menu items={items} title="Workshop: your tools, materials, spindles, machines and post-processor — kept in this browser, not in projects" help={helpAttr('tool-library')}

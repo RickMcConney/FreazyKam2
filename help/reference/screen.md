@@ -16,7 +16,7 @@
 | Control | Does |
 |---|---|
 | File | New project, Open, Save as ([save and reopen a project](../how-to/save-a-project.md)), Import file ([a drawing or model](../how-to/import-a-file.md)), Export SVG or DXF (the selected paths, or all of them, for another program), and [Project settings](#project-settings) |
-| Workshop | Your own shop, kept in this browser rather than in a project: the tool library, materials, spindles, machines and the post-processor |
+| Workshop | Your own shop, kept in this browser rather than in a project: the tool library, materials, spindles, machines and the post-processor. **Export all settings** and **Import settings** [back them up or move them](../how-to/move-your-settings.md) |
 | Project name | Click to rename the project. The dot beside it is amber when there are changes you have not saved to a file; they are kept in this browser |
 | Design · Simulate · Machine | The [three steps](#the-three-steps) |
 | Undo, Redo | Step back and forward through your edits |
