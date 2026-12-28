@@ -202,8 +202,8 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
   /** The grey line under the name: how it cuts and how deep (design/programChecks). */
   summary: string
   tool: Tool | undefined
-  /** Which half of a two-tool operation this row is. The roughing row has no buttons: they
-   *  act on the whole operation, and the finishing row carries them. */
+  /** Which half of a two-tool operation this row is. The buttons act on the whole operation, so the
+   *  finishing row carries them; the roughing row has Delete alone. */
   stage?: 'rough' | 'finish'
   /** Its sheet's key — a drag only drops among rows of the sheet it started on. */
   sheet: string
@@ -283,23 +283,25 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
       {op.status === 'error' && <AlertCircle size={12} className="text-danger flex-shrink-0" />}
       {noCut && <CircleSlash size={12} className="text-tertiary flex-shrink-0" />}
       {timed && (
-        <span className={cx('flex-shrink-0 font-mono text-[12px] tabular text-secondary', stage !== 'rough' && 'group-hover:hidden')}>
+        <span className="flex-shrink-0 font-mono text-[12px] tabular text-secondary group-hover:hidden">
           {fmtMinSec(timeS)}
         </span>
       )}
-      <span className={renaming || stage === 'rough' ? 'hidden' : 'hidden group-hover:flex items-center gap-1'}>
+      <span className={renaming ? 'hidden' : 'hidden group-hover:flex items-center gap-1'}>
         {/* In Simulate a click goes to the operation in the playback, so the form has a button. */}
-        {play && op.type !== 'gcode' && (
+        {stage !== 'rough' && play && op.type !== 'gcode' && (
           <RowButton title={`Edit "${op.name}" — its settings open in this panel's place, the simulation stays in view`}
             onClick={() => openOperation(op)} className="hover:text-primary">
             <SlidersHorizontal size={14} />
           </RowButton>
         )}
-        <RowButton title="Rename — the name the G-code and the machine's display show for this toolpath"
-          onClick={() => { setDraft(op.name); setRenaming(true) }} className="hover:text-primary">
-          <Pencil size={14} />
-        </RowButton>
-        <RowButton title={`Delete "${op.name}"`} onClick={() => useToolpathStore.getState().deleteOperation(op.id)}
+        {stage !== 'rough' && (
+          <RowButton title="Rename — the name the G-code and the machine's display show for this toolpath"
+            onClick={() => { setDraft(op.name); setRenaming(true) }} className="hover:text-primary">
+            <Pencil size={14} />
+          </RowButton>
+        )}
+        <RowButton title={`Delete "${op.name}"${stage ? ' — roughing and finishing both' : ''}`} onClick={() => useToolpathStore.getState().deleteOperation(op.id)}
           className="hover:text-danger">
           <Trash2 size={14} />
         </RowButton>

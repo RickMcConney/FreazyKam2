@@ -222,8 +222,8 @@ blocks.
 
 A **3D profile that roughs with a different bit** uses two tools, so it has two rows:
 **Roughing** in the roughing tool's band and **Finishing** in the finishing tool's, each
-with its own time. They are one operation — dragging either moves both, and the hide,
-rename and delete buttons are on the Finishing row.
+with its own time. They are one operation — dragging either moves both, and
+deleting either deletes both. The hide and rename buttons are on the Finishing row.
 
 The ops list is flat and new operations append to it, so a program can easily read
 A, B, A — three tool changes, two of them avoidable. When that happens, a **Group by

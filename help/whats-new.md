@@ -6,6 +6,8 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 - An imported file lands on the work zero, not in the middle of the stock. The next one goes beside it, 10 mm away, and onto a new sheet when the stock is full. See [Import a drawing or model](how-to/import-a-file.md).
 - An STL on a flat board can be stood another way up: select it, and pick **Model axis facing up** in Properties. See [Turn a model the right way up](how-to/import-a-file.md#turn-a-model-the-right-way-up).
+- In the Program list, the roughing row of a **3D Profile** or **Rotary Carve** has a delete button too. It deletes both passes, as the one on the finishing row does.
+- **Rotary Carve** generates about five to ten times faster.
 
 ## December 27, 2026
 
