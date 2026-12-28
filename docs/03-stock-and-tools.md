@@ -407,6 +407,10 @@ backup, or to send along with a problem report.
   yours, so they start unticked — tick them when restoring your own backup, leave them
   when the file came from someone else.
 
+**Export machine only…** saves just the machine profile, and its spindle when that is one you added,
+for someone with the same machine. They bring it in with **Import…**, ticking **Spindle
+library** and **Machine**. Your tools and the controller's address stay out of it.
+
 Any replace turns the button red (*Import and replace*) and offers **Export a backup**
 first: settings aren't covered by Undo.
 

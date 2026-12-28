@@ -1,12 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('../cam/regenerate')
+vi.mock('./download', () => ({ downloadText: vi.fn() }))
 
-import { buildSettings, applySettings, libraryPlan, planMerge } from './settingsFile'
+import { buildSettings, applySettings, exportMachineProfile, libraryPlan, planMerge } from './settingsFile'
+import { downloadText } from './download'
 import { parseSettings } from './settingsMerge'
 import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
-import { useSpindleStore } from '../store/spindleStore'
+import { useSpindleStore, type SpindleDef } from '../store/spindleStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { PERSISTED_UI_KEYS, useUIStore } from '../store/uiStore'
 import { PERSISTED_MACHINE_KEYS, useMachineStore } from '../machine/machineStore'
@@ -129,6 +131,58 @@ describe('macros', () => {
   it('are left out without a name or anything to send', () => {
     const file = fileWith({ macros: ['junk', null, { name: ' ', gcode: 'G28' }, { name: 'Note', gcode: '; nothing' }, { name: 'Number', gcode: 5 }] })
     expect(libraryPlan(file, 'macros')).toMatchObject({ added: [], copied: [], same: 0 })
+  })
+})
+
+describe('the machine profile alone', () => {
+  const mine: SpindleDef = { id: 'spn-k', name: 'Kress, measured', kind: 'dial', minRpm: 5200, maxRpm: 24100, dialRpm: [5200, 11800, 24100] }
+  const other: SpindleDef = { id: 'spn-k', name: 'Something else', kind: 'fixed', minRpm: 10000, maxRpm: 30000 }
+  const exported = () => {
+    exportMachineProfile()
+    const [text, name] = vi.mocked(downloadText).mock.lastCall!
+    return { file: parseSettings(text), name, text }
+  }
+  const profile = () => {
+    useSpindleStore.setState({ spindles: [mine, { ...other, id: 'spn-unused' }] })
+    useWorkpieceStore.setState({ machineName: 'Shop router', maxFeedMmMin: 4321, spindleType: 'spn-k', minSpindleRpm: 5200, maxSpindleRpm: 24100 })
+    return exported()
+  }
+  const used = () => useSpindleStore.getState().spindles.find((d) => d.id === useWorkpieceStore.getState().spindleType)
+
+  it('holds the machine and the spindle it runs, and never the controller\'s address', () => {
+    useMachineStore.setState({ address: 'secret.local' })
+    const { file, name, text } = profile()
+    expect(Object.keys(file.sections).sort()).toEqual(['machine', 'spindles'])
+    expect(file.sections.spindles).toEqual([mine])
+    expect(name).toBe('Shop router.fkset')
+    expect(text).not.toContain('secret.local')
+  })
+
+  it('has no spindles in it when the machine runs a built-in', () => {
+    useWorkpieceStore.setState({ spindleType: 'dewalt-compact' })
+    expect(Object.keys(exported().file.sections)).toEqual(['machine'])
+  })
+
+  it.each([
+    ['a browser without it', []],
+    ['a browser that uses its id for another spindle', [other]],
+    ['a browser that has it under another id', [{ ...mine, id: 'spn-z' }]],
+    ['a browser with another of its name', [{ ...mine, id: 'spn-z', maxRpm: 25000, dialRpm: [5200, 11800, 25000] }]],
+  ] as [string, SpindleDef[]][])('runs the right spindle in %s', (_, spindles) => {
+    const { file } = profile()
+    useSpindleStore.setState({ spindles })
+    useWorkpieceStore.setState({ maxFeedMmMin: 1000, spindleType: 'vfd' })
+    applySettings(file, ['spindles', 'machine'])
+    expect(used()?.dialRpm).toEqual(mine.dialRpm)
+    expect(useWorkpieceStore.getState()).toMatchObject({ maxFeedMmMin: 4321, maxSpindleRpm: 24100 })
+  })
+
+  it('keeps the spindle in use when its own was not brought in, though another has its id', () => {
+    const { file } = profile()
+    useSpindleStore.setState({ spindles: [other] })
+    useWorkpieceStore.setState({ spindleType: 'vfd' })
+    applySettings(file, ['machine'])
+    expect(useWorkpieceStore.getState().spindleType).toBe('vfd')
   })
 })
 

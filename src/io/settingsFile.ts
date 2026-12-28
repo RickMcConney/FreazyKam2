@@ -12,7 +12,7 @@
 import { materialExists, materialLibrarySection, planMaterialMerge, useMaterialStore } from '../store/materialStore'
 import { useWorkpieceStore, type FeedTime } from '../store/workpieceStore'
 import { normalizeCustomDial, clampToChartedRange, isBuiltinSpindle, spindleInfo } from '../store/spindle'
-import { librarySpindle, planSpindleMerge, useSpindleStore } from '../store/spindleStore'
+import { librarySpindle, normalizeSpindleDef, planSpindleMerge, sameSpindle, useSpindleStore } from '../store/spindleStore'
 import { migrateCustomSpindle } from '../store/spindleMigrate'
 import { useToolStore, DEFAULT_TOOLS, MY_TOOLS, folderOf, withFolder, withRatedChip, type Tool } from '../store/toolStore'
 import { usePostProcessorStore, BUILTIN_PROFILES, type PostProcessorProfile } from '../store/postProcessorStore'
@@ -114,6 +114,15 @@ export function exportSettings() {
   const day = new Date().toISOString().slice(0, 10)
   downloadText(buildSettings(), `freazykam-settings-${day}${SETTINGS_EXT}`, 'application/json')
   useUIStore.getState().showStatus('Settings exported — the file is in your downloads.', 'info')
+}
+
+/** The machine alone, for someone with the same one: its settings, and the spindle in use when
+ *  that is one of the user's own. Not the Machine tab: the controller's address stays here. */
+export function exportMachineProfile() {
+  const machine = pick(useWorkpieceStore.getState(), MACHINE_KEYS)
+  const spindle = librarySpindle(machine.spindleType)
+  downloadText(fileOf({ machine, ...(spindle ? { spindles: [spindle] } : {}) }), `${sanitizeFileName(machine.machineName, 'machine')}${SETTINGS_EXT}`, 'application/json')
+  useUIStore.getState().showStatus('Machine profile exported — the file is in your downloads.', 'info')
 }
 
 /** The material library as a file to share or keep: the user's own materials and their
@@ -439,6 +448,22 @@ export function applyRestoreMachine() {
   useWorkpieceStore.setState(pick(useWorkpieceStore.getInitialState(), RESTORE_KEYS))
 }
 
+/**
+ * The spindle here that a file's machine runs, or undefined when this library has none like it.
+ * Found by what it is, since an import may have given it a new id or name, and the
+ * file's id may be another spindle here. The same id and name with other speeds is the user's own,
+ * edited since the file was saved.
+ */
+function spindleHere(type: string, section: unknown): string | undefined {
+  if (isBuiltinSpindle(type)) return type
+  const theirs = (Array.isArray(section) ? section : []).map((v) => normalizeSpindleDef(v)).find((d) => d?.id === type)
+  if (!theirs) return librarySpindle(type)?.id
+  const alike = useSpindleStore.getState().spindles.filter((d) => sameSpindle({ ...d, name: theirs.name }, theirs))
+  const mine = librarySpindle(type)
+  return (alike.find((d) => d.id === type) ?? alike.find((d) => d.name === theirs.name) ?? alike[0]
+    ?? (mine?.name === theirs.name ? mine : undefined))?.id
+}
+
 /** Install the chosen sections. Returns one line per section saying what happened. */
 export function applySettings(file: SettingsFile, keys: SectionKey[], modes: Partial<Record<'tools' | 'postProcessors', MergeMode>> = {}): string[] {
   const out: string[] = []
@@ -505,7 +530,10 @@ export function applySettings(file: SettingsFile, keys: SectionKey[], modes: Par
           const v = pickKnown(pick(useWorkpieceStore.getState(), MACHINE_KEYS), s.machine)
           // A spindle of a library this browser does not have (its section left out): keep
           // the one in use rather than name one that is not here.
-          if (typeof v.spindleType === 'string' && !isBuiltinSpindle(v.spindleType) && !librarySpindle(v.spindleType)) delete v.spindleType
+          if (typeof v.spindleType === 'string') {
+            const here = spindleHere(v.spindleType, s.spindles)
+            if (here) v.spindleType = here; else delete v.spindleType
+          }
           // pickKnown checks it is an array, not that it holds six speeds.
           if ('customDialRpm' in v) v.customDialRpm = normalizeCustomDial(v.customDialRpm)
           useWorkpieceStore.setState(v)
