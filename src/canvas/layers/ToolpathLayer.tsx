@@ -307,10 +307,16 @@ function drawStartLabel(c: CanvasRenderingContext2D, [x, y]: [number, number], p
   c.font = '600 10px Inter, system-ui, sans-serif'
   const w = c.measureText('Start').width + 12
   const h = 16
-  const left = -w - 10
+  const left = -w - 10, right = left + w, top = -h / 2, bottom = h / 2, r = 3
   c.fillStyle = '#1EAA52'
+  // Not roundRect: Safari has it only from 16.
   c.beginPath()
-  c.roundRect(left, -h / 2, w, h, 3)
+  c.moveTo(left + r, top)
+  c.arcTo(right, top, right, bottom, r)
+  c.arcTo(right, bottom, left, bottom, r)
+  c.arcTo(left, bottom, left, top, r)
+  c.arcTo(left, top, right, top, r)
+  c.closePath()
   c.fill()
   c.fillStyle = '#04140A'
   c.textBaseline = 'middle'
