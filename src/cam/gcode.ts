@@ -329,6 +329,16 @@ function controllerMessage(kind: 'MSG' | 'PRINT', text: string, prefix = ''): st
   return `${head}${body.slice(0, Math.max(0, MAX_GCODE_LINE - head.length - 1)).trim()})`
 }
 
+/** How the message naming the FIRST bit ends. The Machine step knows it by this: no M0 waits on it. */
+export const FIRST_TOOL_NOTE = 'start with this tool'
+// The name gives way to the length limit, never the note.
+function firstToolMessage(tool: Tool): string {
+  const tail = ` - ${FIRST_TOOL_NOTE}`
+  const room = MAX_GCODE_LINE - controllerMessage('MSG', `T1 ${tail}`).length
+  const name = oneLine(commentSafe(tool.name, 'parenthesis')).slice(0, Math.max(0, room)).trim()
+  return controllerMessage('MSG', `T1 ${name}${tail}`)
+}
+
 // The tool-change template's bare `M0` with a comment naming the tool — which is what the
 // viewer above counts as a tool change, and (as a MSG) what FluidNC shows the operator while
 // it waits. Any other line, or a template without an M0, is left exactly as the user wrote it.
@@ -742,7 +752,7 @@ export function* writeProgram(
       } else if (!lastToolId && profile.commentStyle === 'parenthesis') {
         // Every later bit is named by the M0 that waits for it; the first has no M0, so
         // without this the operator is never told what to load before pressing Start.
-        lines.push(controllerMessage('MSG', `T1 ${firstTool.name} - start with this tool`))
+        lines.push(firstToolMessage(firstTool))
       }
       if (profile.spindleOnTemplate.trim()) {
         // The first tool's dial setting is in the header; later ones are given at the change.

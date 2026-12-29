@@ -12,7 +12,15 @@
 
 ## Machine states
 
-Idle · Run · Jog · Hold · Home · Alarm (shows **Unlock**)
+Idle · Run · Jog · Hold · Home · Alarm
+
+In **Alarm**, the connection card says what happened and what to do:
+
+| Button | When |
+|---|---|
+| **Unlock** | Most alarms. Sends `$X` |
+| **Reset** | A limit switch hit, a move past the machine's travel, or an emergency stop. The controller ignores `$X` there. It may then ask for homing, with **Unlock** |
+| Both | The machine was in Alarm before you connected, so the reason is not known |
 
 ## WiFi signal
 
@@ -167,6 +175,9 @@ or spindle set by hand, it also shows **Router speed**: the dial setting and rpm
 loaded job starts at. Set it, then click the line to tick it. Like the tool reminder, it does not hold
 Start back. A job that changes speed lists every speed in order, and keeps the list in view while it runs.
 
+At a tool change the card says **Waiting for you**, with the bit to fit. It is the `(MSG, …)` comment
+beside the program's `M0`, so a job from another CAM program can show one too.
+
 While a job runs the card shows how far it is, large, with how long it has run and about how long is left. The G-code holds no times, so "left" carries on the pace so far; it appears after about 20 seconds and starts over if the page is reloaded.
 
 ## Overrides
@@ -182,7 +193,7 @@ While a job runs the card shows how far it is, large, with how long it has run a
 
 | Command | Does |
 |---|---|
-| `$X` | Clear alarm |
+| `$X` | Clear alarm (not one that needs **Reset**) |
 | `$C` | Check mode (run without moving). Again to exit |
 | `[ESP420]` | Status and WiFi signal |
 | `[ESP410]` | WiFi networks in range |

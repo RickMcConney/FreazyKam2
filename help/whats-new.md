@@ -2,6 +2,11 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 29, 2026
+
+- Machine step: at a tool change the **Job** card says **Waiting for you** and names the bit to fit.
+- Machine step: in **Alarm**, the card says what happened and what to do. After a limit switch, a move past the machine's travel or an emergency stop the button is **Reset**, as FluidNC ignores **Unlock** there.
+
 ## December 28, 2026
 
 - **More than one machine:** **Workshop → Machines**, which was Machine profile, lists your machines. Add, duplicate or delete them, and click one to use it. Each has its own limits, spindle, motion, post-processor, controller address and probe settings, and an icon you choose. The **Machine** step and Search can switch too.

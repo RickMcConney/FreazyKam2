@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Wifi, WifiLow, WifiOff, Download, Cable } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useMachineStore } from '../machine/machineStore'
+import { alarmInfo } from '../machine/fluidnc/messages'
 import type { WifiStatus } from '../machine/fluidnc/esp800'
 import RelaySetupDialog, { downloadRelay } from './RelaySetupDialog'
 import { RELAY_FILE_NAME } from '../machine/relayClient'
@@ -36,11 +37,13 @@ const STATE_TONE: Record<string, string> = {
 export default function MachineConnectionCard() {
   const m = useMachineStore(useShallow((s) => ({
     link: s.link, address: s.address, setAddress: s.setAddress, connect: s.connect, disconnect: s.disconnect,
-    position: s.position, info: s.info, wifi: s.wifi, error: s.error, relayMissing: s.relayMissing, command: s.command,
+    position: s.position, info: s.info, wifi: s.wifi, error: s.error, relayMissing: s.relayMissing,
+    alarmCode: s.alarmCode, clearAlarm: s.clearAlarm, softReset: s.softReset,
   })))
   const [setupOpen, setSetupOpen] = useState(false)
   const connected = m.link === 'connected'
   const p = m.position
+  const alarm = alarmInfo(m.alarmCode)
   const state = connected ? p.state + (p.subState ? `:${p.subState}` : '') : m.link === 'connecting' ? 'Connecting…' : 'Offline'
   const tone = connected ? STATE_TONE[p.state] ?? 'bg-hover text-secondary' : 'bg-hover text-secondary'
   const [WifiIcon, wifiCls] = m.wifi ? signalTone(m.wifi.signalPct) : [Cable, 'text-icon']
@@ -64,13 +67,25 @@ export default function MachineConnectionCard() {
         </span>
       </div>
 
+      {connected && p.state === 'Alarm' && (
+        <div role="alert" className="rounded-lg bg-danger/10 border border-danger/30 px-3 py-2.5 space-y-1.5">
+          <p className="text-body font-semibold text-danger">{alarm.title}</p>
+          <p className="text-label text-secondary">{alarm.todo}</p>
+          {alarm.action !== 'restart' && (
+            <div className="flex gap-2 pt-0.5">
+              {/* $X does nothing in the alarms that need a reset, so the button is the one that works. */}
+              {alarm.action === 'reset'
+                ? <Button size="sm" onClick={m.clearAlarm} title="Reset the controller (Ctrl-X) to leave this alarm">Reset</Button>
+                : <Button size="sm" onClick={m.clearAlarm} title="Clear the alarm ($X)">Unlock</Button>}
+              {alarm.action === 'unknown' && <Button size="sm" onClick={m.softReset} title="Reset the controller (Ctrl-X)">Reset</Button>}
+            </div>
+          )}
+        </div>
+      )}
       {connected ? (
         <div className="flex items-center gap-3 font-mono text-label text-secondary">
           {m.wifi && <span title={wifiTitle(m.wifi)}>Wi-Fi <span className={wifiCls}>{Math.round(m.wifi.signalPct)}%</span></span>}
           <span className="flex-1" />
-          {p.state === 'Alarm' && (
-            <button className="font-sans text-danger hover:underline" onClick={() => m.command('$X')} title="Clear the alarm ($X)">Unlock</button>
-          )}
           <button className="font-sans text-tertiary hover:text-primary" onClick={m.disconnect}>Disconnect</button>
         </div>
       ) : (
