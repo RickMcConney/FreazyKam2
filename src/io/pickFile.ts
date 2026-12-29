@@ -1,16 +1,19 @@
-// THE BROWSER'S FILE PICKER, for every file FreazyKam reads. An iPad needs two things of it:
-//  - No list of extensions. iPadOS greys out every file whose extension it does not know, .fkam,
-//    .fkset, .gcode and .dxf among them. What a file is, is judged on reading it all the same.
+// THE BROWSER'S FILE PICKER, for every file FreazyKam reads. A tablet needs two things of it:
+//  - No list of extensions. iPadOS and Android grey out every file whose extension they do not know,
+//    .fkam, .fkset, .gcode and .dxf among them. What a file is, is judged on reading it all the same.
 //  - An input that is IN the page: Safari may drop a loose one while the picker is open, and the
 //    choice with it.
 
-/** An iPad calls itself a Mac; a Mac has no touch screen. */
-export const isIPadOrPhone = (nav: Pick<Navigator, 'platform' | 'maxTouchPoints'>): boolean =>
-  /iPhone|iPad|iPod/.test(nav.platform) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1)
+type Device = Pick<Navigator, 'platform' | 'maxTouchPoints' | 'userAgent'>
+
+/** iPadOS, iOS or Android. An iPad calls itself a Mac, which has no touch screen; Chrome on an
+ *  Android tablet asks for desktop sites, and then only `platform` gives it away. */
+export const isMobileSystem = (nav: Device = navigator): boolean =>
+  /iPhone|iPad|iPod/.test(nav.platform) || /Android/.test(nav.userAgent)
+  || (nav.maxTouchPoints > 1 && /^(MacIntel|Linux armv8)/.test(nav.platform))
 
 /** `accept` for a file input: the extensions, or nothing at all where they would hide the file. */
-export const acceptFor = (extensions: string, nav: Pick<Navigator, 'platform' | 'maxTouchPoints'> = navigator): string =>
-  isIPadOrPhone(nav) ? '' : extensions
+export const acceptFor = (extensions: string, nav: Device = navigator): string => (isMobileSystem(nav) ? '' : extensions)
 
 let open: HTMLInputElement | null = null
 
