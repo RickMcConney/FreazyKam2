@@ -7,7 +7,8 @@ import { usePathsStore } from '../store/pathsStore'
 import { nextPathColor, type ImportedPath } from '../importers/svgImporter'
 import { uid } from '../uid'
 import { generateShapeD, generateShapeParts, shapeDisplayName, type ShapeParams } from './shapeGenerators'
-import { loadFont, isFontLoaded, SINGLE_LINE_FONT_FAMILY } from './textGenerator'
+import { loadFont, isFontLoaded } from './textGenerator'
+import { SINGLE_LINE_FONT_FAMILY } from './fontLibrary'
 
 /** Once `family` has loaded, regenerate the shape from the params it has NOW — never the
  *  ones it was placed with: an edit made while the font was in flight (teeth 24 → 30,

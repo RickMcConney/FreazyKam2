@@ -5,6 +5,8 @@ import { generateShapeD, translateShapeParams, scaleShapeParams, shapeDisplayNam
 
 import { outerGroupOf, transformObjects } from '../store/pathGroups'
 import { cellOfPoint, cellOffset, cellKey, STOCK_CELL, type Cell, type Stock } from '../cam/sheets'
+import { isFontLoaded } from '../shapes/textGenerator'
+import { isReplacedFont } from '../shapes/fontLibrary'
 
 // ─── Drag-box selection ───────────────────────────────────────────────────────
 //
@@ -503,7 +505,10 @@ export function applyTransformStep(
         ? scaleShapeParams(path.shapeParams, anchor.x, anchor.y, step.sx, step.sy)
         : path.shapeParams ? null : undefined
       // When params are valid, regenerate d from them to preserve exact geometry (arcs stay circular)
-      const d = newShapeParams != null
+      // — except a text whose own font is not here to draw it: another font would take its place.
+      const canDraw = newShapeParams?.type !== 'text'
+        || (isFontLoaded(newShapeParams.fontFamily) && !isReplacedFont(newShapeParams.fontFamily))
+      const d = newShapeParams != null && canDraw
         ? applyPlacementD(generateShapeD(newShapeParams), path.placement)
         : scaleAroundD(path.d, step.ax, step.ay, step.sx, step.sy)
       const typeChanged = newShapeParams && path.shapeParams && newShapeParams.type !== path.shapeParams.type

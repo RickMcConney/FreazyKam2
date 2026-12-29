@@ -26,7 +26,8 @@ import { usePathsStore } from '../../store/pathsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { regenerateAffectedMany } from '../../cam/regenerate'
 import { generateShapeParts, translateShapeParams, carryAnnotationSwitches } from '../../shapes/shapeGenerators'
-import { loadFont, SINGLE_LINE_FONT_FAMILY } from '../../shapes/textGenerator'
+import { loadFont } from '../../shapes/textGenerator'
+import { SINGLE_LINE_FONT_FAMILY } from '../../shapes/fontLibrary'
 import {
   DEFAULT_CLOCK_SPEC, designClock, layoutClock, MAX_WHEEL_DIA, MODULE_TAPER, MOTION_CENTRE_MM,
   clockAssemblyFromPaths, clockMotionFromPaths, holdCutModules, meshCountOf, trainWheelsOf,

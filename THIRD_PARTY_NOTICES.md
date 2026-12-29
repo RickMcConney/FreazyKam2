@@ -113,6 +113,14 @@ Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/
 
 ---
 
+## Fonts of the Text tool
+
+- Used in: `public/fonts/`, listed in `src/shapes/fontLibrary.ts`
+- License: SIL Open Font License 1.1 for most, Apache License 2.0 or CC0 for a few. The copyright
+  and full license of each file are in `public/fonts/LICENSES.txt`, which is served with them.
+
+---
+
 ## The MCP server in the desktop app
 
 The desktop app carries the FreazyKam MCP server (`mcp/`) bundled with the npm packages it uses,

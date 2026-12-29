@@ -1,4 +1,5 @@
 import { generateTextD } from './textGenerator'
+import { fontDef } from './fontLibrary'
 import { generateMazeD } from './mazeGenerator'
 import { generateCuttingBoardD, type BoardShape, type BoardHandle } from './cuttingBoardGenerator'
 import { generateGearD, generateGearParts, moduleForRadius, type ToothProfile } from './gearGenerator'
@@ -979,6 +980,8 @@ export function defaultsFromParams(config: ShapeToolConfig, params: ShapeParams)
   const next: Record<string, unknown> = { ...(config[type] ?? DEFAULT_SHAPE_CONFIG[type]) }
   for (const k of keys) if (src[k] !== undefined) next[k] = src[k]
   for (const k of auto) if (src[k] === undefined) delete next[k]
+  // A font this app does not have draws no new text.
+  if (params.type === 'text' && !fontDef(params.fontFamily)) next.fontFamily = config.text.fontFamily
   return { ...config, [type]: next }
 }
 

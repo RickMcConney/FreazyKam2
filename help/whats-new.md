@@ -10,6 +10,13 @@ Newest first. The date at the bottom right of the app is the version you have.
 - A settings file holds all your machines. Importing one adds its machines beside yours, also from **Export this machine…** (was Export machine only), which now includes the post-processor when it is your own.
 - **Workshop → Machines** has **Import** and **Export machines**. The spindles and post-processors of your own that they run on go along. Controller addresses and probe settings do not.
 - **Machines** has the controller's address, a host name such as `fluidnc.local` or an IP address.
+- The **Text** tool has some fifty fonts, in groups: stencil, sans, serif, script, display, mono and engraving. Search the list by name or by kind. They are part of the app, so they work offline and nothing is fetched from a font service.
+- **Add font…** at the foot of the font list adds a TTF, OTF or WOFF file of your own. It stays in your browser: the project holds the letters as drawn, not the font.
+- **From this computer…**, below it, takes a font installed on your computer. Chrome, Edge and the desktop app can do this, after asking for permission.
+- **Stencil** fonts have bridges that hold the middle of letters such as O and A, to cut them right through.
+- Comic Sans MS, Courier New Bold and Times New Roman are gone, as their license does not allow us to pass them on. Text made with them stays as it is until you edit it. It is then redrawn in Comic Neue, Cousine Bold or Tinos.
+- Fixed: where two letters of a text overlapped, the overlap was cut as a hole. They are now one outline.
+- Fixed: resizing a text whose font was not loaded could redraw it in Roboto, or empty it.
 - An imported file lands on the work zero, not in the middle of the stock. The next one goes beside it, 10 mm away, and onto a new sheet when the stock is full. See [Import a drawing or model](how-to/import-a-file.md).
 - An STL on a flat board can be stood another way up: select it, and pick **Model axis facing up** in Properties. See [Turn a model the right way up](how-to/import-a-file.md#turn-a-model-the-right-way-up).
 - In the Program list, the roughing row of a **3D Profile** or **Rotary Carve** has a delete button too. It deletes both passes, as the one on the finishing row does.
