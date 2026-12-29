@@ -47,7 +47,7 @@ export function IconButton({ label, active, size = 32, className, children, ...r
       aria-label={label}
       aria-pressed={active}
       {...rest}
-      style={{ width: size, height: size, ...rest.style }}
+      style={{ width: `${size / 16}rem`, height: `${size / 16}rem`, ...rest.style }}
       className={cx(
         'inline-flex items-center justify-center rounded-md transition-colors flex-shrink-0',
         'disabled:opacity-40 disabled:cursor-not-allowed',
@@ -183,16 +183,17 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, action
   useLayer(open, 'sheet', onClose)
   if (!open) return null
   return createPortal(
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-6" role="dialog" aria-modal>
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-6 max-[1119px]:p-2" role="dialog" aria-modal>
       <div className="absolute inset-0 bg-black/55" onClick={onClose} />
-      <div className="relative flex flex-col max-h-full w-full rounded-lg bg-panel border border-default shadow-2xl overflow-hidden"
-        style={{ maxWidth: width, height: 'min(100%, 780px)' }}>
+      <div className="relative flex flex-col h-[min(100%,780px)] max-[899px]:h-full w-full rounded-lg bg-panel border border-default shadow-2xl overflow-hidden"
+        style={{ maxWidth: width }}>
         <header className="flex items-center gap-3 min-h-[60px] px-5 py-3 border-b border-subtle flex-shrink-0">
-          <div className="min-w-0">
+          {/* On an upright tablet the tabs name the sheet; the title gives its room to the search. */}
+          <div className={cx('min-w-0', !!tabs && 'max-[1239px]:flex-shrink-0 max-[899px]:sr-only')}>
             <h2 className="text-title text-primary truncate">{title}</h2>
-            {subtitle && <p className="text-label text-tertiary truncate">{subtitle}</p>}
+            {subtitle && <p className={cx('text-label text-tertiary truncate', !!tabs && 'max-[1239px]:hidden')}>{subtitle}</p>}
           </div>
-          {tabs && <div className="ml-3 flex-shrink-0">{tabs}</div>}
+          {tabs && <div className="ml-3 max-[899px]:ml-0 flex-shrink-0">{tabs}</div>}
           <div className="flex-1" />
           {actions}
           <IconButton label="Close (Esc)" onClick={onClose}><X size={16} /></IconButton>
@@ -350,7 +351,7 @@ export function ContextMenu({ x, y, items, onClose, label }: { x: number; y: num
  *  longest one-word name (Escapement) room on its line. */
 export const TILE_INNER = 'flex flex-col items-center justify-start gap-0.5 px-px pt-[7px] pb-[5px]'
 /** A tile's box. */
-export const TILE_CLS = `h-[64px] min-w-0 ${TILE_INNER} rounded-md border transition-colors`
+export const TILE_CLS = `h-16 min-w-0 ${TILE_INNER} rounded-md border transition-colors`
 /** A tile's look, on (the tool in use, the choice made) or not. */
 export const tileLook = (on: boolean) => on
   ? 'bg-hover border-default text-primary font-semibold'
@@ -368,7 +369,7 @@ export function TileName({ name }: { name: string }) {
  *  with the middle of a two-line one beside it. */
 export function TileLabel({ name }: { name: ReactNode }) {
   return (
-    <span className="w-full h-[28px] flex items-center justify-center">
+    <span className="w-full h-7 flex items-center justify-center">
       <span className="text-center text-label leading-[14px] line-clamp-2">{typeof name === 'string' ? <TileName name={name} /> : name}</span>
     </span>
   )

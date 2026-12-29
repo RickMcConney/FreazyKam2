@@ -17,7 +17,7 @@ import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 // tools this form can cut with — the same `tools` the dropdown gets — can be picked.
 
 const BROWSE = '\u0000browse'
-const selectCls = 'w-full h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong disabled:opacity-60'
+const selectCls = 'w-full h-[1.875rem] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong disabled:opacity-60'
 
 export function ToolPicker({ id, tools, value, onChange, none, emptyText, label, purpose }: {
   id?: string

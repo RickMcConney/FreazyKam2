@@ -134,7 +134,7 @@ export default function StatusBar() {
         )}
       </div>
 
-      <div className="flex items-center gap-3 flex-shrink-0 whitespace-nowrap">
+      <div className="flex items-center gap-3 h-full flex-shrink-0 whitespace-nowrap">
         {showCanvas && (
           <span className="font-mono text-secondary tabular-nums" title="Pointer position from the origin">
             X <span className="inline-block min-w-[7ch] text-right">{cnc ? coord(cnc.x) : '–'}</span>
@@ -154,7 +154,7 @@ export default function StatusBar() {
         {/* The 1:1 button zooms against real size; this shows how close the view is to it, and
             recalibrates — on a display never calibrated it is the way in. */}
         {showCanvas && (
-          <button className="font-mono hover:text-primary" {...helpAttr('actual-size')}
+          <button className="h-full font-mono hover:text-primary" {...helpAttr('actual-size')}
             title={realPx === null ? 'Calibrate this screen so the 1:1 button shows parts at real size' : 'Zoom against real size on this screen — click to recalibrate'}
             onClick={() => setScreenCalibrationOpen(true)}>
             {realPx === null ? 'Calibrate' : <>Scale <span className="inline-block min-w-[5ch] text-right">{scaleLabel(viewScale, realPx)}</span></>}
@@ -164,7 +164,7 @@ export default function StatusBar() {
         {/* The stock, in view in every step (the tool list's stock row is Design's only): a
             click opens the project settings. From Rick's icon-panel. */}
         <button type="button" onClick={openProjectSettings} title="Stock material and size: open the project settings"
-          className="flex items-center gap-1.5 hover:text-primary">
+          className="h-full flex items-center gap-1.5 hover:text-primary">
           <span className="inline-block w-3 h-3 rounded-sm border border-strong"
             style={{ background: swatchFill(swatch) }} />
           <span>{materialInfo(material).label}</span>

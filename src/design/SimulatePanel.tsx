@@ -411,7 +411,7 @@ export default function SimulatePanel() {
   const collapsed = folded && (narrow || !formActive)
 
   return (
-    <aside className={cx('flex-shrink-0 flex flex-col bg-panel border-l border-subtle overflow-hidden', collapsed ? 'w-[48px] items-center pt-3.5 pb-0.5' : 'w-[384px]')}
+    <aside className={cx('flex-shrink-0 flex flex-col bg-panel border-l border-subtle overflow-hidden', collapsed ? 'w-12 items-center pt-3.5 pb-0.5' : 'w-[384px]')}
       aria-label={collapsed ? 'Simulation (folded)' : formActive ? 'Form' : 'Simulation'}>
       <div className={formActive && collapsed ? 'hidden' : formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
         <FormHost />
@@ -489,9 +489,9 @@ export function SimViewBar() {
   const set = useUIStore((s) => s.setSim3d)
   const v2 = useUIStore((s) => s.sim2d)
   const set2 = useUIStore((s) => s.setSim2d)
-  const seg = (on: boolean) => cx('h-[26px] px-2.5 rounded-md text-label transition-colors',
+  const seg = (on: boolean) => cx('h-[1.625rem] px-2.5 rounded-md text-label transition-colors',
     on ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover')
-  const tog = (on: boolean) => cx('h-[26px] px-2.5 rounded-md text-label transition-colors',
+  const tog = (on: boolean) => cx('h-[1.625rem] px-2.5 rounded-md text-label transition-colors',
     on ? 'bg-tint-select-bg text-tint-select-fg font-medium' : 'text-secondary hover:text-primary hover:bg-hover')
   return (
     // With the controls hidden the bar is too, until the pointer comes to where it is.

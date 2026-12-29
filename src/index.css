@@ -20,6 +20,14 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* UNDER A FINGER everything is a quarter bigger: heights, padding and icons go by the rem, so the
+   28 and 32 px controls become 35 and 40. The type and the panels' widths are in px and stay. */
+@media (pointer: coarse) {
+  html { font-size: 20px; }
+  /* Safari on an iPad zooms the page in on a field with smaller type than this. */
+  input, select, textarea { font-size: 16px !important; }
+}
+
 /* Numbers line up in columns everywhere (readouts, fields, tables). */
 input, .tabular { font-variant-numeric: tabular-nums; }
 

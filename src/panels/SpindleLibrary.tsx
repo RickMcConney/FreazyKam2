@@ -77,7 +77,7 @@ export default function SpindleLibrarySheet({ onClose }: { onClose: () => void }
       }>
       {importing && <ImportPreviewDialog file={importing} sectionKey="spindles" onClose={() => setImporting(null)} />}
       {/* ── Groups ── */}
-      <aside className="w-[200px] flex-shrink-0 flex flex-col border-r border-subtle bg-app overflow-y-auto">
+      <aside className="w-[200px] max-[899px]:w-[160px] flex-shrink-0 flex flex-col border-r border-subtle bg-app overflow-y-auto">
         <div className="px-4 pt-4 pb-2 text-section uppercase text-tertiary">Spindles</div>
         <div className="px-2 space-y-0.5">
           <SideRow on={filter === 'all'} icon={<Cylinder size={15} className="text-icon" />} label="All" count={builtins.length + spindles.length} onClick={() => setFilter('all')} />
@@ -109,8 +109,8 @@ export default function SpindleLibrarySheet({ onClose }: { onClose: () => void }
                   <th className={th} style={{ width: 36 }} />
                   <th className={th}>Name</th>
                   <th className={th} style={{ width: 96 }}>Speed set</th>
-                  <th className={th} style={{ width: 150 }}>Range rpm</th>
-                  <th className={th} style={{ width: 76 }}>Detents</th>
+                  <th className={cx(th, 'max-[899px]:hidden')} style={{ width: 150 }}>Range rpm</th>
+                  <th className={cx(th, 'max-[1239px]:hidden')} style={{ width: 76 }}>Detents</th>
                 </tr>
               </thead>
               <tbody>
@@ -131,10 +131,10 @@ export default function SpindleLibrarySheet({ onClose }: { onClose: () => void }
                         {def && <span className="ml-2 text-label text-tertiary">yours</span>}
                       </td>
                       <td className="px-2 text-secondary">{KIND_LABEL[info.kind]}</td>
-                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary">
+                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary max-[899px]:hidden">
                         {range ? `${thousands(range[0])} – ${thousands(range[1])}` : 'as in the machine profile'}
                       </td>
-                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary">
+                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary max-[1239px]:hidden">
                         {info.kind === 'dial' ? (def?.dialRpm?.length ?? table?.length ?? '—') : '—'}
                       </td>
                     </tr>

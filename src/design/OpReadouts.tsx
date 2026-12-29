@@ -42,7 +42,7 @@ function RateField({ label, value, unit, step, integer, title, onValue, onPercen
       <label htmlFor={id} className="text-[11px] leading-tight text-secondary whitespace-nowrap">{label} <span className="block text-[10px] text-tertiary">{unit}</span></label>
       <NumericInput id={id} value={value} onChange={(v) => { if (v > 0) onValue(v) }} step={step} integer={integer} live={false} steppers={false} title={title}
         onTypedUnit={(v, typed) => { if (typed !== '%') return false; if (v > 0) onPercent(v); return true }}
-        className="w-full h-[30px] px-2 rounded-md bg-app border border-default focus:border-tint-select-fg font-mono text-[12px] text-primary tabular" />
+        className="w-full h-[1.875rem] px-2 rounded-md bg-app border border-default focus:border-tint-select-fg font-mono text-[12px] text-primary tabular" />
     </div>
   )
 }

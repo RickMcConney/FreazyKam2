@@ -237,7 +237,7 @@ export default function ToolRail() {
           <TileLabel name={r.name} />
         </button>
         <button type="button" aria-label="Pick another shape or part" title={more.label} onClick={pick}
-          className="h-[20px] flex-shrink-0 flex items-center justify-center gap-0.5 border-t border-subtle text-[11px] font-normal text-tertiary hover:text-primary hover:bg-hover transition-colors">
+          className="h-5 touch:h-8 flex-shrink-0 flex items-center justify-center gap-0.5 border-t border-subtle text-[11px] font-normal text-tertiary hover:text-primary hover:bg-hover transition-colors">
           {more.count} more<ChevronDown size={11} />
         </button>
       </div>
@@ -262,7 +262,7 @@ export default function ToolRail() {
     <>
       <nav aria-label="Tools"
         className={cx('flex-shrink-0 flex-col min-h-0 bg-panel border-r border-default overflow-hidden pt-1.5', replaced ? 'hidden' : 'flex',
-          collapsed ? 'w-[48px] items-center' : tiles ? 'w-[256px] px-1.5' : 'w-[184px] px-1.5')}>
+          collapsed ? 'w-12 items-center' : tiles ? 'w-[256px] px-1.5' : 'w-[184px] px-1.5')}>
         {/* Tiles / List and the fold of the whole list, without a title: the list
             speaks for itself, and a title did not fit beside them in the narrow list. Under it
             the stock, then the Draw / CAM switch, then Measure and Constrain: always in

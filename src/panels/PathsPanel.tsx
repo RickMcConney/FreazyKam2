@@ -27,13 +27,13 @@ import { pathVisual } from './pathVisual'
 import type { AnyOperation } from '../store/toolpathStore'
 import { sourceTree, type SourceItem } from './sourceTree'
 import { selectionItems } from '../design/CanvasContextMenu'
-import { openContextMenu } from '../ui/contextMenu'
+import { openContextMenu, RowMenuButton } from '../ui/contextMenu'
 
-// A row's buttons show on hover — and STAY while the row is selected, since a tablet has no
-// hover: there a tap selects the row, and its buttons are then there to be tapped.
-const reveal = (shown: boolean) => (shown ? 'opacity-100' : 'opacity-0 group-hover:opacity-100')
-const iconBtn = (shown: boolean) => `${reveal(shown)} p-0.5 rounded hover:bg-hover text-tertiary hover:text-primary transition-opacity`
-const deleteBtn = (shown: boolean) => `${reveal(shown)} p-0.5 rounded hover:bg-danger/40 text-tertiary hover:text-danger transition-opacity`
+// A row's buttons show on hover, and stay while the row is selected. A tablet has no hover: a
+// folder's few are always there, and a row with more has them in a menu (RowMenuButton).
+const reveal = (shown: boolean) => (shown ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 touch:opacity-100')
+const iconBtn = (shown: boolean) => `${reveal(shown)} p-0.5 touch:p-2 rounded hover:bg-hover text-tertiary hover:text-primary transition-opacity`
+const deleteBtn = (shown: boolean) => `${reveal(shown)} p-0.5 touch:p-2 rounded hover:bg-danger/40 text-tertiary hover:text-danger transition-opacity`
 // The list is ALPHABETICAL at every level, folders before rows — natural order, so
 // "Part 2" comes before "Part 10". The top level is in creation order (PathTree).
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
@@ -183,7 +183,7 @@ function PathRow({ p }: { p: ImportedPath }) {
       {p.hidden ? (
         <button title="Restore (un-hide from boolean op)"
           onClick={(e) => { e.stopPropagation(); showPath(p.id) }}
-          className={`${reveal(true)} p-0.5 rounded hover:bg-hover text-warn transition-opacity`}>
+          className={`${reveal(true)} p-0.5 touch:p-2 rounded hover:bg-hover text-warn transition-opacity`}>
           <Eye size={ICON.sm} />
         </button>
       ) : (
@@ -196,6 +196,7 @@ function PathRow({ p }: { p: ImportedPath }) {
         <Trash2 size={ICON.sm} />
       </button>
       </span>}
+      {!renaming && <RowMenuButton onOpen={(e) => rowMenu(e, [p.id], () => setRenaming(true))} />}
     </li>
   )
 }
@@ -324,6 +325,7 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
           <Trash2 size={ICON.sm} />
         </button>
         </span>}
+        {!renaming && <RowMenuButton onOpen={(e) => rowMenu(e, ids, () => setRenaming(true))} />}
       </div>
       {/* Member paths, in the file's own groups where it had any */}
       {!collapsed && <SourceItems items={tree} open={openSource} onToggle={toggleSource} />}
@@ -383,6 +385,7 @@ function OperationFolder({ folder, openSource, toggleSource }: {
           <Trash2 size={ICON.sm} />
         </button>
         </span>
+        <RowMenuButton onOpen={(e) => rowMenu(e, ids)} />
       </div>
       {open && <ul className="ml-5 space-y-0.5 mt-0.5"><PathTree paths={folder.paths} openSource={openSource} toggleSource={toggleSource} nested /></ul>}
     </li>

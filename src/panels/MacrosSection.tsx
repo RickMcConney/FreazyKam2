@@ -16,8 +16,8 @@ import { useMachineStore, macroLines, type Macro } from '../machine/machineStore
 
 interface Props { sectionCls: string; headCls: string }
 
-const btnCls = 'flex items-center gap-1 px-2 py-0.5 rounded text-xs border border-strong text-secondary hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent'
-const iconBtn = 'p-1 rounded text-secondary hover:bg-hover hover:text-primary'
+const btnCls = 'flex items-center gap-1 px-2 py-0.5 touch:min-h-8 rounded text-xs border border-strong text-secondary hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent'
+const iconBtn = 'p-1 touch:p-2 rounded text-secondary hover:bg-hover hover:text-primary'
 const inputCls = 'w-full px-2 py-1 rounded border border-strong bg-panel text-primary text-xs'
 
 export default function MacrosSection({ sectionCls, headCls }: Props) {
@@ -76,7 +76,7 @@ export default function MacrosSection({ sectionCls, headCls }: Props) {
               <Play size={ICON.xs} className="flex-shrink-0" />
               <span className="truncate">{m.macroRunning === mac.id ? `${mac.name} — sending…` : mac.name}</span>
             </button>
-            <button className={`${iconBtn} opacity-0 group-hover:opacity-100 focus:opacity-100`} title="Edit"
+            <button className={`${iconBtn} opacity-0 group-hover:opacity-100 touch:opacity-100 focus:opacity-100`} title="Edit"
               onClick={() => setEditing(mac.id)} disabled={editing !== null}>
               <Pencil size={ICON.sm} />
             </button>
@@ -84,7 +84,7 @@ export default function MacrosSection({ sectionCls, headCls }: Props) {
               <button className="px-1.5 h-7 rounded text-xs bg-danger-fill text-white" onMouseLeave={() => setArmed(null)}
                 onClick={() => { setArmed(null); m.deleteMacro(mac.id) }}>Delete?</button>
             ) : (
-              <button className={`${iconBtn} opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-danger`} title="Delete"
+              <button className={`${iconBtn} opacity-0 group-hover:opacity-100 touch:opacity-100 focus:opacity-100 hover:text-danger`} title="Delete"
                 onClick={() => setArmed(mac.id)}>
                 <Trash2 size={ICON.sm} />
               </button>

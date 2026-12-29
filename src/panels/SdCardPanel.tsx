@@ -39,7 +39,7 @@ import { useMachineLibraryStore } from '../store/machineLibraryStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { willReachProgram } from '../cam/programOps'
 
-const iconBtn = 'p-1 rounded text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-transparent'
+const iconBtn = 'p-1 touch:p-2 rounded text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-transparent'
 const sectionCls = 'rounded-xl border border-subtle bg-raised'
 
 // THE MACHINE IN USE, at the head of the Machine step: the router this screen drives. With more
@@ -241,7 +241,7 @@ export default function SdCardPanel() {
                     onClick={() => { setArmed(null); void m.sdDelete(f.name) }}>Delete?</button>
                 )
                 : (
-                  <button className={`${iconBtn} opacity-0 group-hover:opacity-100 focus:opacity-100`} title="Delete"
+                  <button className={`${iconBtn} opacity-0 group-hover:opacity-100 touch:opacity-100 focus:opacity-100`} title="Delete"
                     disabled={busy || running} onClick={() => setArmed(f.name)}>
                     <Trash2 size={ICON.sm} />
                   </button>

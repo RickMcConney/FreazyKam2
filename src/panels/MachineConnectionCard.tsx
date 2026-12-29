@@ -86,13 +86,13 @@ export default function MachineConnectionCard() {
         <div className="flex items-center gap-3 font-mono text-label text-secondary">
           {m.wifi && <span title={wifiTitle(m.wifi)}>Wi-Fi <span className={wifiCls}>{Math.round(m.wifi.signalPct)}%</span></span>}
           <span className="flex-1" />
-          <button className="font-sans text-tertiary hover:text-primary" onClick={m.disconnect}>Disconnect</button>
+          <button className="touch:h-8 touch:px-2 font-sans text-tertiary hover:text-primary" onClick={m.disconnect}>Disconnect</button>
         </div>
       ) : (
         <div className="space-y-2">
-          <div className="flex gap-2">
+          <div className="flex touch:flex-col gap-2">
             <input
-              className="min-w-0 flex-1 h-8 rounded-md bg-app border border-default px-2.5 font-mono text-[12px] text-primary focus:outline-none focus:border-strong disabled:opacity-50"
+              className="min-w-0 flex-1 touch:flex-none h-8 rounded-md bg-app border border-default px-2.5 font-mono text-[12px] text-primary focus:outline-none focus:border-strong disabled:opacity-50"
               value={m.address} onChange={(e) => m.setAddress(e.target.value)}
               disabled={m.link !== 'disconnected'} placeholder="fluidnc.local" title="Controller address (host name or IP)" />
             {m.link === 'disconnected'
@@ -104,11 +104,11 @@ export default function MachineConnectionCard() {
           {m.link === 'disconnected' && !DIRECT_CONTROLLER && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-tertiary">
               <span>First time on this controller?</span>
-              <button className="inline-flex items-center gap-1 text-tint-select-fg hover:underline"
+              <button className="touch:h-8 inline-flex items-center gap-1 text-tint-select-fg hover:underline"
                 onClick={() => downloadRelay()} title={`Download the relay, already named ${RELAY_FILE_NAME}, to copy onto the controller's flash (FluidNC v4+; for v3 see How to install)`}>
                 <Download size={12} /> {RELAY_FILE_NAME}
               </button>
-              <button className="text-tint-select-fg hover:underline" onClick={() => setSetupOpen(true)}>How to install</button>
+              <button className="touch:h-8 text-tint-select-fg hover:underline" onClick={() => setSetupOpen(true)}>How to install</button>
             </div>
           )}
         </div>

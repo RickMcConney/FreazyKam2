@@ -197,7 +197,7 @@ export function TabsForm({ onClose }: { onClose: () => void }) {
     regenerateAffectedMany(targets.map((p) => p.id))
   }
 
-  const inputCls = 'flex-1 h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0'
+  const inputCls = 'flex-1 h-[1.875rem] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0'
   const labelCls = 'block text-section uppercase text-tertiary mb-1'
   const clearBtnCls = 'w-full py-1 rounded text-label border border-strong text-secondary hover:text-danger hover:border-red-400 transition-colors'
   const lineCount = bridges?.lines.length ?? 0

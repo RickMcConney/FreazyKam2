@@ -135,11 +135,11 @@ export function SelectionBar() {
       {/* What to do with the selection: cut it, change it, copy it. The rest of the edits
           (group, delete) wait under ⋯; Add toolpath and Modify are the tool list's groups, as menus (design/toolMenus). */}
       <Menu title="Add a toolpath that cuts the selection" align="right" help={helpAttr('toolpaths-list')}
-        buttonClassName="h-[26px] flex items-center gap-1 pl-1.5 pr-1 rounded-[5px] text-label text-secondary hover:bg-hover hover:text-primary"
+        buttonClassName="h-[1.625rem] flex items-center gap-1 pl-1.5 pr-1 rounded-[5px] text-label text-secondary hover:bg-hover hover:text-primary"
         trigger={<><Route size={14} className="text-icon" />Add toolpath<ChevronDown size={14} className="text-icon" /></>}
         items={groupMenuItems('toolpaths')} />
       <Menu title="Modify" align="right"
-        buttonClassName="h-[26px] flex items-center gap-1 pl-1.5 pr-1 rounded-[5px] text-label text-secondary hover:bg-hover hover:text-primary"
+        buttonClassName="h-[1.625rem] flex items-center gap-1 pl-1.5 pr-1 rounded-[5px] text-label text-secondary hover:bg-hover hover:text-primary"
         trigger={<><Spline size={14} className="text-icon" />Modify<ChevronDown size={14} className="text-icon" /></>}
         items={groupMenuItems('pathtools').filter((it) => it.kind !== 'item' || it.label !== 'Duplicate')} />
       {text && <>
@@ -150,7 +150,7 @@ export function SelectionBar() {
       </>}
       <BarButton onClick={() => openForm('duplicate', undefined, 'left')} help="duplicate">Duplicate</BarButton>
       <Menu title="More" align="right"
-        buttonClassName="w-7 h-[26px] flex items-center justify-center rounded-[5px] text-icon hover:bg-hover"
+        buttonClassName="w-7 h-[1.625rem] flex items-center justify-center rounded-[5px] text-icon hover:bg-hover"
         trigger={<Ellipsis size={16} />}
         items={[
           { label: 'Group', shortcut: shortcutLabel('group'), onSelect: () => paths.groupSelected(), disabled: n < 2 },

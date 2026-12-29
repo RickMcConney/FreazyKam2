@@ -61,7 +61,7 @@ export default function StartPanel() {
   // 256 px, as the tool list's tiles: the narrowest every form, shape, part and the clock
   // still fit without a cut-off label or value (the closed tool settings go to one per row here).
   // Folded on a narrow window it is hidden, not unmounted: the form in it stays open.
-  const column = cx('w-[256px] flex-shrink-0 flex-col bg-panel border-r border-default min-h-0 overflow-hidden', narrow && folded ? 'hidden' : 'flex')
+  const column = cx('w-[256px] touch:w-[288px] flex-shrink-0 flex-col bg-panel border-r border-default min-h-0 overflow-hidden', narrow && folded ? 'hidden' : 'flex')
 
   if (kind === 'form') return <aside className={column} aria-label="Form"><FormSlot /></aside>
   if (kind === 'clock') return <aside className={column} aria-label="Clock"><ClockPanel /></aside>

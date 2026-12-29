@@ -75,7 +75,7 @@ function FoldedStrip({ beside = false }: { beside?: boolean }) {
   const toolText = (id: string) => { const t = tools.find((x) => x.id === id); return t ? `${t.name} Ø${t.diameterMM}` : 'Unknown tool' }
   if (beside && operations.length === 0) return null
   return (
-    <aside className="w-[48px] flex-shrink-0 flex flex-col items-center pt-1.5 pb-0.5 gap-0.5 bg-panel border-l border-default min-h-0"
+    <aside className="w-12 flex-shrink-0 flex flex-col items-center pt-1.5 pb-0.5 gap-0.5 bg-panel border-l border-default min-h-0"
       aria-label={beside ? 'Program, beside the form' : 'Project (folded)'}>
       {!beside && (
         <>
@@ -166,7 +166,7 @@ function ExtraRow({ chip }: { chip: ObjectChip }) {
       <span className="flex-1 truncate text-body text-secondary">{chip.label}</span>
       {del && (
         <button type="button" aria-label={`Remove ${chip.label}`}
-          className="opacity-0 group-hover:opacity-100 text-tertiary hover:text-danger px-1"
+          className="opacity-0 group-hover:opacity-100 touch:opacity-100 text-tertiary hover:text-danger px-1"
           onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); del() }}>×</button>
       )}
     </div>
