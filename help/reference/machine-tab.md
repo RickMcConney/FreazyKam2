@@ -59,6 +59,18 @@ jog pad. **Homing, probe and motors** under them opens the rest:
 | Motors | Enable · Disable | Power steppers on/off |
 | Go | Safe Z, then X0 Y0 | Needs all three zeroed |
 
+## Type a position
+
+Click the X, Y or Z position on its card, while the machine is Idle, and type a number.
+
+| Button | Does |
+|---|---|
+| Set | The spot where the tool stands becomes that number. Nothing moves |
+| Go | Moves that axis there, at the jog feed. Needs the axis zeroed |
+
+With Z zeroed, **Go** on X or Y goes up to the safe height first. On Z it goes straight there, and is
+outlined when that is below the stock surface. **Enter** only takes the number.
+
 ## Rotary axis
 
 With rotary stock, or a controller that reports an A axis, there is an **A** card beside X, Y and Z, and an A column beside

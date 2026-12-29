@@ -20,6 +20,12 @@ below it. There, home **X**, **Y** or **Z**, or untick **Limit switches**.
 
 **Work zero X Y** and **Z zero** on the Job card are ticked.
 
+## Zero beside an edge
+
+With an edge finder, the tool's centre stands half its diameter from the edge. Touch the left edge,
+click the **X** position, type minus that half (`-3` for a 6 mm finder) and click **Set**. X0 is
+now on the edge itself.
+
 ## Zeros cleared?
 
 Disconnecting, disabling motors or an alarm clears the ticks. Home that axis again. If
