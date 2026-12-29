@@ -13,6 +13,7 @@ import { transformPathBy } from './pathUpdate'
 import { useUIStore } from './uiStore'
 import { modelOnBar, type RotaryPlace } from '../cam/rotaryModel'
 import { rotaryRunsAcross, type RotaryStock } from '../cam/rotary'
+import { standingBounds } from '../cam/stlPlacement'
 import type { MachineXDir } from '../cam/machineFrame'
 import { centredRectD } from '../util/rectD'
 import { usePathsStore } from './pathsStore'
@@ -44,14 +45,15 @@ export function seatModels(paths: ImportedPath[], rotary: RotaryStock | null, di
       if (!p.rotaryPlace) return p
       const { rotaryPlace, ...rest } = p
       changed = true
-      const k = rotaryPlace.scale
-      return { ...rest, placement: undefined, d: centredRectD(flatSize.widthMM / 2, flatSize.heightMM / 2, (b.maxX - b.minX) * k / 2, (b.maxY - b.minY) * k / 2) }
+      const k = rotaryPlace.scale, s = standingBounds(b, p.modelUp)
+      return { ...rest, placement: undefined, d: centredRectD(flatSize.widthMM / 2, flatSize.heightMM / 2, (s.maxX - s.minX) * k / 2, (s.maxY - s.minY) * k / 2) }
     }
     const across = rotaryRunsAcross(rotary.axis, dir)
     let place: RotaryPlace
     if (!p.rotaryPlace) {
       // An outline is rounded to a ten-thousandth: full size is full size.
-      const k = box.width / (b.maxX - b.minX), scale = Math.abs(k - 1) < 1e-4 ? 1 : k
+      const s = standingBounds(b, p.modelUp)
+      const k = box.width / (s.maxX - s.minX), scale = Math.abs(k - 1) < 1e-4 ? 1 : k
       const half = modelOnBar(b, 'z+').lengthMM * scale / 2
       // A revolved line goes where it is drawn; an import, after what is there.
       const drawn = p.definition?.kind === 'revolve'

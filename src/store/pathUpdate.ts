@@ -47,6 +47,8 @@ export type PathUpdate = {
   copyOf?: { sourceId: string; unlinked?: boolean }
   // How a model is held on rotary stock (cam/rotaryModel).
   rotaryPlace?: ImportedPath['rotaryPlace']
+  // Which way of a model is up on a flat board (cam/stlPlacement).
+  modelUp?: ImportedPath['modelUp']
 }
 
 // The factor the UNIFORM scales in `steps` multiply a size by. A stretch (sx ≠ sy)
@@ -176,6 +178,7 @@ export function applyUpdateToPath(p: ImportedPath, upd: PathUpdate): ImportedPat
   if (upd.definition !== undefined) newPath.definition = upd.definition
   if (upd.copyOf !== undefined) newPath.copyOf = upd.copyOf
   if (upd.rotaryPlace !== undefined) newPath.rotaryPlace = upd.rotaryPlace
+  if (upd.modelUp !== undefined) newPath.modelUp = upd.modelUp
   if (upd.groupLabels !== undefined) newPath.groupLabels = upd.groupLabels
   if (upd.hidden !== undefined) {
     newPath.hidden = upd.hidden

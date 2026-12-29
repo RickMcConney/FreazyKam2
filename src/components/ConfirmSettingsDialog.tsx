@@ -62,7 +62,7 @@ export default function ConfirmSettingsDialog({ title, intro, groups, confirmLab
           </button>
           {changes && (
             <button onClick={() => { onConfirm(); onClose() }}
-              className="px-3 py-1.5 text-body rounded bg-danger hover:bg-danger text-on-inverse transition-colors">
+              className="px-3 py-1.5 text-body rounded bg-danger-fill hover:bg-danger-fill/90 text-white transition-colors">
               {confirmLabel}
             </button>
           )}

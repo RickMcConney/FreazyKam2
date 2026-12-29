@@ -29,6 +29,9 @@ color.light['three/bg'] = '#ffffff'; color.light['three/grid'] = '#c3c8d0'
 // the axis lines have to stay clear of a stronger one (tokens.test.ts).
 Object.assign(color.dark, { 'canvas/axis-x': '#74343a', 'canvas/axis-y': '#2c5f3e', 'canvas/grid-major': '#43474f', 'canvas/grid-minor': '#2a2d33' })
 Object.assign(color.light, { 'canvas/axis-x': '#e08f8f', 'canvas/axis-y': '#7fc096', 'canvas/grid-major': '#a9afb9', 'canvas/grid-minor': '#cfd3da' })
+// A filled red button, white on it, the same red in both themes: status/danger is a text colour, and in the
+// dark one light enough to be read there, which as a fill is pink.
+color.dark['status/danger-fill'] = color.light['status/danger-fill'] = '#b91c1c'
 const ts = `// GENERATED from the FigCraft file "FreazyKam redesign" (collections Color and Space) by
 // build/gen-tokens.mjs, plus three/bg and three/grid, which the design leaves out,
 // and canvas/grid-* and canvas/axis-*, set there: the design's were all but invisible.

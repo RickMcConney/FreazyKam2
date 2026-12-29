@@ -9,10 +9,11 @@ import { splitCompoundPath } from '../canvas/nodeUtils'
 import { regenerateAffectedMany } from '../cam/regenerate'
 import { useCanvasStore } from '../store/canvasStore'
 import { parseNumeric, NUMERIC_HINT, shouldCommitDraft } from '../components/parseNumeric'
-import { useWorkpieceStore, fromMM, type Units, lenValue } from '../store/workpieceStore'
+import { useWorkpieceStore, fromMM, fmtLen, type Units, lenValue } from '../store/workpieceStore'
 import { getMultiBBox, placedAngleDeg, type TransformStep } from '../canvas/selectionUtils'
 import { MODEL_UPS, modelOnBar, type ModelUp } from '../cam/rotaryModel'
 import { setRotaryPlace } from '../store/rotarySeat'
+import { modelStands, setModelUp } from '../store/modelUp'
 import { spirographLoops, SPIRO_RATIO_RANGE, scaleShapeParams, isScaleLocked, type ShapeParams } from '../shapes/shapeGenerators'
 import { loadFont, isFontLoaded } from '../shapes/textGenerator'
 import { fontDef, isReplacedFont, SINGLE_LINE_FONT_FAMILY } from '../shapes/fontLibrary'
@@ -1071,6 +1072,38 @@ const DuplicateLink = memo(function DuplicateLink({ selected }: { selected: Impo
 
 const UP_LABEL: Record<ModelUp, string> = { 'z+': 'Z', 'z-': 'Z, flipped', 'x+': 'X', 'x-': 'X, flipped', 'y+': 'Y', 'y-': 'Y, flipped' }
 
+/** A model's axis picked from its six ways. */
+function ModelAxisSelect({ label, value, title, onChange }: { label: string; value: ModelUp; title: string; onChange: (up: ModelUp) => void }) {
+  return (
+    <label className="col-span-2 flex items-center gap-2">
+      <span className="text-label text-tertiary shrink-0">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value as ModelUp)} title={title}
+        className="flex-1 min-w-0 h-7 bg-app border border-default rounded-md px-2 text-label text-primary focus:outline-none focus:border-strong">
+        {MODEL_UPS.map((u) => <option key={u} value={u}>{UP_LABEL[u]}</option>)}
+      </select>
+    </label>
+  )
+}
+
+/** A model on a flat board: which way up it lies (store/modelUp). Where it is, its size and its turn
+ *  are the ordinary Transform fields. */
+function BoardModelSection({ path, units }: { path: ImportedPath; units: Units }) {
+  const thicknessMM = useWorkpieceStore((s) => s.thicknessMM)
+  const { heightMM } = modelStands({ ...path, stlModelBounds: path.stlModelBounds! })
+  return (
+    <>
+      <SectionLabel>On the board</SectionLabel>
+      <div className="grid grid-cols-2 gap-1.5 space-y-0">
+        <ModelAxisSelect label="Model axis facing up" value={path.modelUp ?? 'z+'} onChange={(up) => setModelUp(path.id, up)}
+          title="Which way of the model points up, towards the tool. Flipped: that side is underneath." />
+      </div>
+      <p className="mt-1 text-label text-tertiary">
+        {fmtLen(heightMM, units)} from top to bottom{heightMM > thicknessMM + 1e-3 ? `, more than the ${fmtLen(thicknessMM, units)} stock` : ''}
+      </p>
+    </>
+  )
+}
+
 /** A model on rotary stock: how it is held on the bar (store/rotarySeat). It has one size, stays on
  *  the centreline, and turns about it, so the ordinary Transform fields do not apply. */
 function BarModelSection({ path, units }: { path: ImportedPath; units: Units }) {
@@ -1081,14 +1114,8 @@ function BarModelSection({ path, units }: { path: ImportedPath; units: Units }) 
     <>
       <SectionLabel>On the bar</SectionLabel>
       <div className="grid grid-cols-2 gap-1.5 space-y-0">
-        <label className="col-span-2 flex items-center gap-2">
-          <span className="text-label text-tertiary shrink-0">Model axis along the bar</span>
-          <select value={place.up} onChange={(e) => set({ up: e.target.value as ModelUp })}
-            title="Which way of the model runs from the chuck to the tail. Flipped: its top is at the chuck."
-            className="flex-1 min-w-0 h-7 bg-app border border-default rounded-md px-2 text-label text-primary focus:outline-none focus:border-strong">
-            {MODEL_UPS.map((u) => <option key={u} value={u}>{UP_LABEL[u]}</option>)}
-          </select>
-        </label>
+        <ModelAxisSelect label="Model axis along the bar" value={place.up} onChange={(up) => set({ up })}
+          title="Which way of the model runs from the chuck to the tail. Flipped: its top is at the chuck." />
         <EditField label="Length" valueMM={size.lengthMM * place.scale} units={units} onChange={(v) => set({ scale: v / size.lengthMM })} />
         <EditField label="Width" valueMM={size.widthMM * place.scale} units={units} onChange={(v) => set({ scale: v / size.widthMM })} />
         <EditField label="From chuck" valueMM={place.atMM - size.lengthMM * place.scale / 2} units={units} min={-1e6}
@@ -1294,6 +1321,7 @@ export default function PropertiesPanel() {
   // all, which matches how the resize itself treats a group.
   const fromCentre = selectedPaths.length > 0 && selectedPaths.every((p) => p.fromCenter)
   const barModel = selectedPaths.length === 1 && selectedPaths[0].rotaryPlace && selectedPaths[0].stlModelBounds ? selectedPaths[0] : null
+  const boardModel = !rotary && !barModel && selectedPaths.length === 1 && selectedPaths[0].stlSrc && selectedPaths[0].stlModelBounds ? selectedPaths[0] : null
   // Beside the ratio lock, by the W and H whose resize both of them shape.
   const resizeToggles = (
     <div className="flex items-center gap-0.5">
@@ -1331,6 +1359,7 @@ export default function PropertiesPanel() {
       {/* The name is in the Properties section's header (design/LeftPanel). */}
       <DuplicateLink selected={selectedPaths} />
       {barModel && <BarModelSection path={barModel} units={units} />}
+      {boardModel && <BoardModelSection path={boardModel} units={units} />}
 
       {/* ONE PANEL, TWO SECTIONS: what the thing IS, then where it SITS.
           There used to be four presentations of this — the shape's own fields,

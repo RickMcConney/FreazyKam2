@@ -85,11 +85,10 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(binary)
 }
 
+/** The model as its footprint, a rectangle about (0, 0): the caller places it. */
 export function importStl(
   buffer: ArrayBuffer,
   fileName: string,
-  workpieceCX: number,
-  workpieceCY: number,
 ): ImportedPath {
   const geo = parseStlGeometry(buffer)
   geo.computeBoundingBox()
@@ -111,7 +110,7 @@ export function importStl(
 
   const hw = modelW / 2
   const hh = modelH / 2
-  const d = centredRectD(workpieceCX, workpieceCY, hw, hh)
+  const d = centredRectD(0, 0, hw, hh)
 
   return {
     id: uid('stl'),

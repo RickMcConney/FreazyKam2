@@ -16,7 +16,7 @@ const BUTTON: Record<ButtonVariant, string> = {
   primary: 'bg-inverse text-on-inverse hover:bg-inverse/90 font-semibold',
   secondary: 'bg-raised text-primary border border-default hover:bg-hover font-medium',
   ghost: 'text-secondary hover:text-primary hover:bg-hover',
-  danger: 'bg-danger text-on-inverse hover:bg-danger/90 font-semibold',
+  danger: 'bg-danger-fill text-white hover:bg-danger-fill/90 font-semibold',
 }
 
 export function Button({ variant = 'secondary', size = 'md', icon, children, className, ...rest }:
