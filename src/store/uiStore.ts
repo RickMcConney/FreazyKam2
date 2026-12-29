@@ -23,6 +23,8 @@ interface StatusMessage {
 // Simulate shows the 2D canvas or the 3D view (simView). The Tool library, the post-processor, the machine profile and the project settings are sheets over any step.
 /** Something that would throw unsaved work away, waiting for the user's word (ConfirmDiscardDialog). */
 export type DiscardRequest = { kind: 'new'; proceed: () => void } | { kind: 'open'; name: string; proceed: () => void }
+  /** The Back button (io/backGuard). */
+  | { kind: 'leave'; proceed: () => void }
 
 export type Step = 'design' | 'simulate' | 'machine'
 export type SimView = '2d' | '3d'

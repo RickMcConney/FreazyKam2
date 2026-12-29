@@ -622,7 +622,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
                 setConfirmRun(null)
                 useToolpathStore.getState().deleteOperations(runIds)
               }}
-              className={confirmRun === confirmKey ? '!flex text-on-inverse bg-danger' : 'hidden group-hover/run:flex hover:text-danger'}>
+              className={confirmRun === confirmKey ? '!flex !text-white bg-danger-fill' : 'hidden group-hover/run:flex hover:text-danger'}>
               <Trash2 size={15} />
             </RowButton>}
             {runTimeS > 0 && (
@@ -712,7 +712,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
                       setConfirmRun(null)
                       useToolpathStore.getState().deleteOperations(ids)
                     }}
-                    className={confirmRun === confirmKey2 ? '!flex text-on-inverse bg-danger' : 'hidden group-hover/batch:flex hover:text-danger'}>
+                    className={confirmRun === confirmKey2 ? '!flex !text-white bg-danger-fill' : 'hidden group-hover/batch:flex hover:text-danger'}>
                     <Trash2 size={15} />
                   </RowButton>
                   {timeS > 0 && <span className="flex-shrink-0 font-mono text-[12px] tabular text-secondary group-hover/batch:hidden">{fmtMinSec(timeS)}</span>}

@@ -50,6 +50,7 @@
   --op-tabs: 245 158 11;
   --op-vcarve: 236 72 153;
   --status-danger: 248 113 113;
+  --status-danger-fill: 185 28 28;
   --status-info: 56 189 248;
   --status-ok: 34 197 94;
   --status-warn: 245 158 11;
@@ -108,6 +109,7 @@
   --op-tabs: 180 83 9;
   --op-vcarve: 219 39 119;
   --status-danger: 185 28 28;
+  --status-danger-fill: 185 28 28;
   --status-info: 3 105 161;
   --status-ok: 21 128 61;
   --status-warn: 180 83 9;

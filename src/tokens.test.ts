@@ -99,6 +99,7 @@ describe('contrast', () => {
       for (const fg of text) for (const bg of ['bg/panel', 'bg/raised', 'bg/app'] as const) {
         expect(ratio(t[fg], t[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
       }
+      expect(ratio('#ffffff', t['status/danger-fill']), 'white on a red button').toBeGreaterThanOrEqual(4.5)
       expect(ratio(t['text/tertiary'], t['bg/canvas']), 'text/tertiary on bg/canvas').toBeGreaterThanOrEqual(4.5)
     })
 
