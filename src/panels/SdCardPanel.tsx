@@ -15,7 +15,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, DraftingCompass, Send, CircleCheck, Circle, TriangleAlert, SlidersHorizontal } from 'lucide-react'
+import { Bell, BellOff, RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, DraftingCompass, Send, CircleCheck, Circle, TriangleAlert, SlidersHorizontal } from 'lucide-react'
 import { ICON } from '../theme'
 import { thousands } from '../thousands'
 import { hasRotaryAxis, needsAZero, useMachineStore, wholeTurns } from '../machine/machineStore'
@@ -319,7 +319,7 @@ function JobProgress({ pct, held }: { pct: number; held: boolean }) {
 }
 
 function JobBox() {
-  const m = useMachineStore(useShallow((s) => ({ link: s.link, position: s.position, holdMessage: s.holdMessage, job: s.job, zeroed: s.zeroed, unloadJob: s.unloadJob, sdBusy: s.sdBusy, runJob: s.runJob, resume: s.resume, feedHold: s.feedHold, cancelJob: s.cancelJob, softReset: s.softReset })))
+  const m = useMachineStore(useShallow((s) => ({ link: s.link, position: s.position, holdMessage: s.holdMessage, job: s.job, jobSound: s.jobSound, setJobSound: s.setJobSound, zeroed: s.zeroed, unloadJob: s.unloadJob, sdBusy: s.sdBusy, runJob: s.runJob, resume: s.resume, feedHold: s.feedHold, cancelJob: s.cancelJob, softReset: s.softReset })))
   const origin = useWorkpieceStore((s) => s.origin)
   const zOrigin = useWorkpieceStore((s) => s.zOrigin)
   const spindleType = useWorkpieceStore((s) => s.spindleType)
@@ -371,6 +371,10 @@ function JobBox() {
       <div className="flex items-center pl-3.5 pr-2.5 pt-3 pb-1.5">
         <span className="flex-1 text-section uppercase text-tertiary">Job</span>
         {fromProject && <span className="text-label text-tertiary">from this project</span>}
+        <IconButton size={28} className="ml-1" label={m.jobSound ? 'Sound when a job ends: on' : 'Sound when a job ends: off'} aria-pressed={m.jobSound}
+          onClick={() => m.setJobSound(!m.jobSound)}>
+          {m.jobSound ? <Bell size={15} /> : <BellOff size={15} />}
+        </IconButton>
       </div>
       <div className="px-3.5 pb-3.5 space-y-3">
         <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-hover/60 border border-subtle">

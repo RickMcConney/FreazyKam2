@@ -25,6 +25,8 @@ A progress bar shows how far through the job you are.
 At a tool change the card says **Waiting for you** and names the bit to fit. Click **Resume** when
 you are done.
 
+A sound tells you when the job ends. The **bell** on the Job card turns it off.
+
 ## Start job is greyed out?
 
 | Check | Fix |
