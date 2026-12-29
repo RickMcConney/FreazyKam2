@@ -679,7 +679,7 @@ export function nest(items: NestItem[], params: NestParams, onPass?: (done: numb
   // A fresh sheet with everything already spoken for stamped into it. One per
   // pack pass, since a pass fills its own grid up — but the obstacles are the same for
   // every pass, so they are rasterised and stamped ONCE and each pass gets a copy. (They
-  // were re-rasterised for each of up to 18 passes, and again on every sheet.)
+  // were re-rasterised for every pass, and again on every sheet.)
   let stamped: BitGrid | null = null
   const freshGrid = (): BitGrid => {
     if (!stamped) {
@@ -727,7 +727,7 @@ export function nest(items: NestItem[], params: NestParams, onPass?: (done: numb
   // Two caps, and the first is the real one: every stamp covers at least the
   // part's own cells and no two overlap, so the sheet cannot hold more than its
   // cells divided by the part's. The second is a ceiling on the WORK. A fill runs
-  // the whole multi-start — up to four rotation grids × three orientations × two
+  // the whole multi-start — up to four rotation grids × three orientations × three
   // pass types, each of which fills the sheet from scratch — so a 4 mm part on a
   // full sheet is thousands of placements a dozen times over, and a job with four
   // hundred parts on one sheet is not one a router is about to cut anyway.
@@ -839,7 +839,17 @@ export function nest(items: NestItem[], params: NestParams, onPass?: (done: numb
     return { placements, unplaced, placedCells, usedCols, usedRows, fillLimited: fill && !refused && !stoppedAtCount }
   }
 
-  const packPass = (orient: Orient, gridStep: number): PackOutcome => {
+  /**
+   * BOTTOM-LEFT, by one of two rules for which orientation a part takes. 'bottom' takes the
+   * lowest spot. 'top' takes the one whose far side ends up lowest.
+   *
+   * The lowest spot alone stands parts on their points: a 200 × 250 rectangle dips a corner
+   * into the gap between two neighbours, which puts its lowest point a millimetre under where
+   * it would lie flat, and its top 110 mm higher. So the more ways a part might turn, the
+   * longer the nest came out. Neither rule wins on every sheet, so both are run and the
+   * shorter nest kept.
+   */
+  const packPass = (orient: Orient, gridStep: number, rule: 'bottom' | 'top'): PackOutcome => {
     const grid = freshGrid()
     const placements: NestPlacement[] = []
     const unplaced: PreparedItem[] = []
@@ -855,7 +865,9 @@ export function nest(items: NestItem[], params: NestParams, onPass?: (done: numb
 
       let best: { cand: Candidate; ox: number; oy: number } | null = null
       for (const cand of candidates) {
-        const spot = findSpot(grid, cand.mask, cMin, cMax, rMin, rMax, best)
+        // The spot to beat: `best` itself, or the row that would put this top level with its top.
+        const beat = !best || rule === 'bottom' ? best : { ox: best.ox, oy: best.oy + best.cand.mask.rows - cand.mask.rows }
+        const spot = findSpot(grid, cand.mask, cMin, cMax, rMin, rMax, beat)
         if (spot) best = { cand, ox: spot.ox, oy: spot.oy }
       }
 
@@ -899,14 +911,14 @@ export function nest(items: NestItem[], params: NestParams, onPass?: (done: numb
 
   let better: PackOutcome | null = null
   const grids = angleGrids(params.rotationStepDeg)
-  const totalPasses = grids.length * orients.length * 2
+  const totalPasses = grids.length * orients.length * 3
   let passesDone = 0
   const passDone = onPass ?? ((d: number, t: number) => reportProgress(d / t, 'Nesting'))
   for (const gridStep of grids) {
     for (const orient of orients) {
       // One pass at a time, so each can be reported as it finishes — `beats` is pure, so
       // comparing in between changes nothing about which wins.
-      for (const runPass of [() => packPass(orient, gridStep), () => shelfPass(orient, gridStep)]) {
+      for (const runPass of [() => packPass(orient, gridStep, 'bottom'), () => packPass(orient, gridStep, 'top'), () => shelfPass(orient, gridStep)]) {
         const pass = runPass()
         if (beats(pass, better)) better = pass
         passDone(++passesDone, totalPasses)

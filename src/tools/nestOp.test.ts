@@ -776,3 +776,21 @@ describe('nest progress', () => {
     expect(seen[seen.length - 1].frac).toBe(1)
   })
 })
+
+describe('a part standing on its point', () => {
+  // Five plates and a triangle: at 45° the 200 × 250 one dipped a corner into the gap between
+  // two neighbours, and the nest came out longer than with no turning at all.
+  const box = (id: string, w: number, h: number): NestItem => ({ id, rings: [[[0, 0], [w, 0], [w, h], [0, h]]] })
+  const items: NestItem[] = [
+    box('a', 450, 450), box('b', 250, 400), box('c', 200, 250), box('d', 50, 500), box('e', 50, 100),
+    { id: 'tri', rings: [[[0, 400], [200, 0], [300, 400]]] },
+  ]
+  const lengthAt = (rotationStepDeg: number) => nest(items, {
+    sheetWidthMM: 1220, sheetHeightMM: 2440, spacingMM: 6.95, marginMM: 50, rotationStepDeg, packFrom: 'bottom', useHoles: false,
+  }).usedHeightMM
+
+  it('nests no longer for being allowed to turn', () => {
+    const still = lengthAt(0)
+    for (const step of [90, 45, 15]) expect(lengthAt(step)).toBeLessThanOrEqual(still)
+  })
+})
