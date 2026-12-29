@@ -60,6 +60,20 @@
       "category": "Graphics",
       "maintainer": "FreazyKam <noreply@freazykam.com>"
     },
+    "deb": {
+      "fpm": [
+        "resources/freazykam-file-icons.xml=/usr/share/mime/packages/freazykam-file-icons.xml",
+        "resources/fkam.svg=/usr/share/icons/hicolor/scalable/mimetypes/application-x-freazykam-project.svg",
+        "resources/fkset.svg=/usr/share/icons/hicolor/scalable/mimetypes/application-x-freazykam-settings.svg"
+      ]
+    },
+    "rpm": {
+      "fpm": [
+        "resources/freazykam-file-icons.xml=/usr/share/mime/packages/freazykam-file-icons.xml",
+        "resources/fkam.svg=/usr/share/icons/hicolor/scalable/mimetypes/application-x-freazykam-project.svg",
+        "resources/fkset.svg=/usr/share/icons/hicolor/scalable/mimetypes/application-x-freazykam-settings.svg"
+      ]
+    },
     "fileAssociations": [
       {
         "ext": "fkam",

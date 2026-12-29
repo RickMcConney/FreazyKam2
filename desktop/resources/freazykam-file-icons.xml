@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The .deb and .rpm install this beside electron-builder's own freazykam-desktop.xml, which gives
+     both types a generic document icon. The last file by name wins, so this name must sort after it. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-freazykam-project">
+    <comment>FreazyKam project</comment>
+    <glob pattern="*.fkam"/>
+    <icon name="application-x-freazykam-project"/>
+  </mime-type>
+  <mime-type type="application/x-freazykam-settings">
+    <comment>FreazyKam settings</comment>
+    <glob pattern="*.fkset"/>
+    <icon name="application-x-freazykam-settings"/>
+  </mime-type>
+</mime-info>
