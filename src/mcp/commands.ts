@@ -328,7 +328,7 @@ export const commands: Record<string, Command> = {
   }),
 
   // The server read the file (a page cannot) and passes its text. Same import as the
-  // toolbar's: centred on the stock, one group, selected.
+  // toolbar's: placed at the work zero or the free place nearest it, one group, selected.
   import_file: (p) => {
     const text = str(p, 'fileText')
     const fileName = str(p, 'fileName')
@@ -355,14 +355,14 @@ export const commands: Record<string, Command> = {
     return { imported: pathsById(r.pathIds).map((x) => pathSummary(x, false)), ...(r.problem ? { warning: r.problem } : {}) }
   },
 
-  // A picture, read by the server as base64 — sized and centred as the toolbar's Import does.
+  // A picture, read by the server as base64 — sized and placed as the toolbar's Import does.
   import_image: async (p) => {
     const fileName = str(p, 'fileName')
     const ext = fileName.toLowerCase().split('.').pop()
     const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg'
     const r = await importImageDataUrl(`data:${mime};base64,${str(p, 'fileBase64')}`, fileName)
     if (r.pathIds.length === 0) throw new Error(`Nothing imported: ${r.problem}.`)
-    return { imported: pathsById(r.pathIds).map((x) => pathSummary(x, false)), note: 'Trace it (trace_image), carve it (photovcarve), or use it as a depth map (profile3d).' }
+    return { imported: pathsById(r.pathIds).map((x) => pathSummary(x, false)), ...(r.problem ? { warning: r.problem } : {}), note: 'Trace it (trace_image), carve it (photovcarve), or use it as a depth map (profile3d).' }
   },
 
   // The server writes the file; this hands it the program — the same text Export writes.

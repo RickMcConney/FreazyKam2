@@ -10,6 +10,11 @@ Newest first. The date at the bottom right of the app is the version you have.
 - A settings file holds all your machines. Importing one adds its machines beside yours, also from **Export this machine…** (was Export machine only), which now includes the post-processor when it is your own.
 - **Workshop → Machines** has **Import** and **Export machines**. The spindles and post-processors of your own that they run on go along. Controller addresses and probe settings do not.
 - **Machines** has the controller's address, a host name such as `fluidnc.local` or an IP address.
+- An imported file lands on the work zero, not in the middle of the stock. The next one goes beside it, 10 mm away, and onto a new sheet when the stock is full. See [Import a drawing or model](how-to/import-a-file.md).
+- An STL on a flat board can be stood another way up: select it, and pick **Model axis facing up** in Properties. See [Turn a model the right way up](how-to/import-a-file.md#turn-a-model-the-right-way-up).
+- In the Program list, the roughing row of a **3D Profile** or **Rotary Carve** has a delete button too. It deletes both passes, as the one on the finishing row does.
+- The browser's **Back** button, or a swipe back, asks before it leaves, and offers to save first. It was the browser's own "Leave site?".
+- **Rotary Carve** generates about five to ten times faster.
 
 ## December 27, 2026
 

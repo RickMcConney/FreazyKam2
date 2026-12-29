@@ -4,7 +4,6 @@ import type { ImportedPath } from '../store/pathsStore'
 import { PATH_COLOR } from '../colors'
 import { colorByLayer } from './layers'
 import { uid } from '../uid'
-import { getMultiBBox, translateD } from '../canvas/selectionUtils'
 import { parseD, stringifyD, applyMat, matMul as mul, IDENTITY, type Mat6 } from './svgImporter'
 import { douglasPeucker } from '../cam/pathFlattener'
 import { round4 } from '../util/num'
@@ -498,7 +497,6 @@ export function importDxf(
   text: string,
   groupName: string,
   unitsOverride?: DxfUnitsChoice,
-  centerMM?: { x: number; y: number },
 ): DxfImportResult {
   const groupId = uid('dxf-group')
 
@@ -699,20 +697,6 @@ export function importDxf(
   // Stitch collected LINE and ARC edges into connected paths, each layer on its own
   for (const set of edgeSets.values()) for (const d of stitchEdges(set.edges)) pushPath(d, 'Path', set.layer, set.groups, set.groupNames)
   colorByLayer(paths, layerTableColors(dxf))
-
-  // Translate all paths so the group bbox center lands on centerMM (workpiece center)
-  if (centerMM && paths.length > 0) {
-    const bbox = getMultiBBox(paths.map((p) => p.d))
-    if (bbox) {
-      const dx = centerMM.x - (bbox.minX + bbox.maxX) / 2
-      const dy = centerMM.y - (bbox.minY + bbox.maxY) / 2
-      if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) {
-        for (const path of paths) {
-          path.d = translateD(path.d, dx, dy)
-        }
-      }
-    }
-  }
 
   return { paths, needsUnitsPrompt, groupId, skipped }
 }

@@ -26,6 +26,7 @@ import { placeStlModel } from './stlPlacement'
 import { decodeStlMesh } from '../importers/stlImporter'
 import { getBBox } from '../canvas/selectionUtils'
 import type { StlModelBounds } from '../importers/svgImporter'
+import type { ModelUp } from './rotaryModel'
 
 const CELLS_ACROSS = 1000
 const MIN_CELL_MM = 0.1, MAX_CELL_MM = 0.25
@@ -233,7 +234,7 @@ function dp(pts: Pt2[], tol: number): Pt2[] {
 
 // ─── The outline tabs go on, for any path ─────────────────────────────────────
 
-interface TabPathLike { d: string; stlSrc?: string; stlModelBounds?: StlModelBounds }
+interface TabPathLike { d: string; stlSrc?: string; stlModelBounds?: StlModelBounds; modelUp?: ModelUp }
 
 // One silhouette per (model, outline): the canvas asks on every render, and a big STL is a
 // million triangles.
@@ -248,7 +249,7 @@ const FLAT_MEMO_SIZE = 4096
  */
 export function tabOutline(p: TabPathLike): Pt2[][] {
   if (p.stlSrc && p.stlModelBounds) {
-    const key = p.d + '\u0000' + JSON.stringify(p.stlModelBounds)
+    const key = p.d + '\u0000' + JSON.stringify(p.stlModelBounds) + (p.modelUp ?? 'z+')
     const hit = memo.get(key)
     if (hit && hit.src === p.stlSrc) return hit.rings
     let rings: Pt2[][] = []
@@ -258,7 +259,7 @@ export function tabOutline(p: TabPathLike): Pt2[][] {
     if (bbox) {
       try {
         const mesh = decodeStlMesh(p.stlSrc)
-        const placed = placeStlModel(mesh.positions, p.stlModelBounds, p.d)
+        const placed = placeStlModel(mesh.positions, p.stlModelBounds, p.d, p.modelUp)
         rings = meshSilhouette(placed.positions, mesh.indices, placed.bounds, bbox)
       } catch { rings = [] }
     }

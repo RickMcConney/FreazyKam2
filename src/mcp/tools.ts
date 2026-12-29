@@ -183,7 +183,8 @@ export const TOOLS: ToolDef[] = [
     file: { param: 'path', mode: 'read', ext: ['.svg', '.dxf'] },
     description:
       'Import a drawing from this computer into the open project, as the toolbar\'s Import does: ' +
-      'centred on the stock, as one group, selected. A DXF that does not state its units, or an ' +
+      'its corner on the work zero (centred on it for a centre zero), or in the free place nearest it, ' +
+      'on the next sheet when the stock is full; as one group, selected. A DXF that does not state its units, or an ' +
       'SVG that does not state its size, is refused until `units` (or `ppi`, SVG only) is given — ask ' +
       'the user rather than guessing. Text in a DXF is not ' +
       'imported (it has to be exploded to outlines first); the answer says so.',
@@ -198,7 +199,7 @@ export const TOOLS: ToolDef[] = [
     file: { param: 'path', mode: 'read', ext: ['.png', '.jpg', '.jpeg', '.webp'], binary: true },
     description:
       'Import a picture (PNG, JPEG or WebP) from this computer, as the toolbar\'s Import does: ' +
-      'sized at 96 DPI, scaled down to fit 80% of the stock, centred on it. Then trace it ' +
+      'sized at 96 DPI, scaled down to fit 80% of the stock, placed as import_file places a drawing. Then trace it ' +
       '(trace_image), photo-carve it (create_toolpath photovcarve) or carve it as a depth map ' +
       '(create_toolpath profile3d).',
     inputSchema: input({ path: str('Absolute path to a .png, .jpg, .jpeg or .webp file') }, ['path']),
