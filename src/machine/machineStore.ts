@@ -28,6 +28,8 @@ import { rotarySurfaceZMM } from '../cam/rotary'
 import { parseSdListing, sdDownloadPath, sdJoin, sdRunCommand, sdUploadForm, type SdListing } from './fluidnc/sdFiles'
 import { jobPreview, type JobPreview } from './jobPreview'
 import { parsePrb, probeDownCommand, zOffsetFromProbe, probeAlarmMessage, type ProbeResult } from './fluidnc/probe'
+import { jobWatch, type JobEnd } from './jobEnd'
+import { playJobSound, unlockSound } from './jobSound'
 import { buildGcodeInputs, programFileName } from '../io/gcodeExport'
 import { reachesProgram } from '../cam/programOps'
 import { generateGcode } from '../cam/gcode'
@@ -152,6 +154,8 @@ interface MachineState {
   // the user sits — someone beside the machine sees its X axis running up or down, not
   // across. Display only: positions and clicks stay in work X/Y. Kept between sessions.
   mapRotation: 0 | 90 | 180 | 270
+  // A sound when a job ends (jobSound). Kept between sessions.
+  jobSound: boolean
   // The macro whose lines are being sent, if any — one at a time.
   macroRunning: string | null
   // Z touch plate: its thickness, how far down to search, the fast and slow probe feeds
@@ -181,6 +185,8 @@ interface MachineState {
   clearLog: () => void
   /** Remember a command the user TYPED (buttons are not history). */
   rememberCommand: (cmd: string) => void
+  /** Turning it on plays the sound, to hear that it works and how loud. */
+  setJobSound: (on: boolean) => void
   /** Turn the go-to map a further 90° clockwise. */
   rotateMap: () => void
   addMacro: (macro: Omit<Macro, 'id'>) => void
@@ -335,6 +341,7 @@ const SPIN_JOG_MIN = 10, SPIN_CHECK_MS = 10000, SPIN_START_MS = 3000
 let spinTimer: ReturnType<typeof setInterval> | undefined
 let spinStartTimer: ReturnType<typeof setTimeout> | undefined
 let spinEnd = 0, spinSeen = false, spinAgain = false
+const watch = jobWatch()
 // A probe cycle under way, and the step of it waiting on the controller: for the PRB line
 // a G38.2 ends with, or for the machine to come to rest where a back-off jog was sent.
 // Anything that stops the machine rejects it, which ends the cycle there.
@@ -351,7 +358,7 @@ const failProbeWait = (why: string) => {
  *  default thickness and set Z zero wrong by the difference. */
 export const PERSISTED_MACHINE_KEYS = [
   'address', 'jogStepIndex', 'jogStepIndexZ', 'jogFeedXY', 'jogFeedZ', 'hasHoming', 'cmdHistory', 'macros', 'mapRotation',
-  'probePlateMM', 'probeSearchMM', 'probeFeedMmMin', 'probeSlowMmMin', 'spinRpm',
+  'probePlateMM', 'probeSearchMM', 'probeFeedMmMin', 'probeSlowMmMin', 'spinRpm', 'jobSound',
 ] as const satisfies readonly (keyof MachineState)[]
 
 export const useMachineStore = create<MachineState>()(
@@ -468,7 +475,13 @@ export const useMachineStore = create<MachineState>()(
         else if (state !== 'Idle' || spinSeen) endSpin()
       }
 
+      // Straight from the report that says so, not from an effect: a page behind another tab does
+      // not render.
+      const jobEnded = (end: JobEnd | null) => { if (end && get().jobSound) playJobSound(end) }
+
+      // `error` null: the user closed it.
       const teardown = (error: string | null) => {
+        jobEnded(watch.lost(error === null))
         endSpin()
         liftAfterCancel = false
         failProbeWait('Probing stopped — the connection was lost')
@@ -547,6 +560,7 @@ export const useMachineStore = create<MachineState>()(
           const next = applyStatus(prev, r)
           set({ position: next })
           followSpin(next.state)
+          jobEnded(watch.report(next.state, next.sd !== null))
           if (ovHeading.feed === next.ov.feed) ovHeading.feed = null
           if (ovHeading.spindle === next.ov.spindle) ovHeading.spindle = null
           if (restoreOnConnect && r.wco) {
@@ -619,6 +633,7 @@ export const useMachineStore = create<MachineState>()(
           if (next.state !== prev.state || next.subState !== prev.subState) showStateInTitle(next)
           return
         }
+        watch.line(line)
         log(line)
       }
 
@@ -676,6 +691,7 @@ export const useMachineStore = create<MachineState>()(
             droppedAt = { mpos: [...p.mpos] as [number, number, number], moving: ['Run', 'Jog', 'Home'].includes(p.state) || !!p.sd }
           }
           reconnectTries++
+          watch.dropped()
           sessionId = ''
           log(`Controller connection ${why}${upFor} — reconnecting (${reconnectTries}/${RECONNECT_TRIES})`)
           set({ link: 'connecting', error: `Connection ${why} — reconnecting (${reconnectTries}/${RECONNECT_TRIES})…` })
@@ -771,6 +787,7 @@ export const useMachineStore = create<MachineState>()(
         cmdHistory: [],
         macros: [],
         mapRotation: 0,
+        jobSound: true,
         macroRunning: null,
         probePlateMM: 10,
         probeSearchMM: 25,
@@ -872,6 +889,10 @@ export const useMachineStore = create<MachineState>()(
           }
         },
 
+        setJobSound: (jobSound) => {
+          set({ jobSound })
+          if (jobSound) playJobSound('finished')
+        },
         rotateMap: () => set((s) => ({ mapRotation: ((s.mapRotation + 90) % 360) as 0 | 90 | 180 | 270 })),
 
         addMacro: (macro) => set((s) => ({ macros: [...s.macros, { ...macro, id: uid('macro') }] })),
@@ -1234,6 +1255,8 @@ export const useMachineStore = create<MachineState>()(
           // loaded one, so Run would start the file being replaced, not the one just
           // clicked; during an upload the file on the card is still being written.
           if (get().sdBusy) return
+          // Inside the click, or the browser will not let it sound later.
+          if (get().jobSound) unlockSound()
           if (job && get().position.state === 'Idle') void send(sdRunCommand(job.dir, job.name), true)
         },
         // Realtime bytes: acted on at once, not queued behind the program.
@@ -1253,11 +1276,12 @@ export const useMachineStore = create<MachineState>()(
           void send('!', false)
         },
         resume: () => void send('~', true),
-        softReset: () => { macroAbort = true; endSpin(); failProbeWait('Probing stopped by a reset'); logAction('Soft reset', '\x18'); void send('\x18', false) },
+        softReset: () => { watch.endedByUser(); macroAbort = true; endSpin(); failProbeWait('Probing stopped by a reset'); logAction('Soft reset', '\x18'); void send('\x18', false) },
         cancelJob: () => {
           if (!holdComplete(get().position)) return
           logAction('Cancel job (reset at Hold:0 — no alarm, position kept)', '\x18')
           liftAfterCancel = true
+          watch.endedByUser()
           void send('\x18', false)
         },
       }
