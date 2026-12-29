@@ -1,4 +1,4 @@
-import type { RotaryPlace } from '../cam/rotaryModel'
+import type { ModelUp, RotaryPlace } from '../cam/rotaryModel'
 import { parseNums, parseD, type AbsCmd } from '../cam/pathFlattener'
 // The parser moved to `cam/pathFlattener` — the leaf this file already imports from, and
 // one that no worker bundle has to drag `DOMParser` along with. Re-exported so the
@@ -165,6 +165,9 @@ export interface ImportedPath {
   // …or a revolved line's profile, 'revolve:…' (cam/revolve): decodeStlMesh reads either.
   stlSrc?: string            // base64-encoded STL file — path acts as 2D bounding box
   stlModelBounds?: StlModelBounds  // original STL bounding box in model space (mm)
+  /** An STL on a flat board: which way of the model points up out of it (cam/stlPlacement). Absent: Z.
+   *  Kept, and not read, while the stock is a bar (`rotaryPlace`). */
+  modelUp?: ModelUp
 }
 
 // A generated path's provenance. A parametric SHAPE carries `shapeParams`

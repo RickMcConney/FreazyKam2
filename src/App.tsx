@@ -27,6 +27,7 @@ import { usePostProcessorStore } from './store/postProcessorStore'
 import { activeSpindleReversed, opsWithSpindleHand } from './cam/spindleHand'
 import { usePathsStore } from './store/pathsStore'
 import { requestNewProject, clearDocumentStock, reloadWouldLoseWork } from './io/projectLoad'
+import { installBackGuard, leavingByChoice } from './io/backGuard'
 import { triggerProjectSave, triggerProjectSaveAs } from './io/fileSystem'
 import { openProjectFile } from './io/openFile'
 import { connectDocument } from './desktop/document'
@@ -439,18 +440,20 @@ function useAutosave() {
 // ASK BEFORE A RELOAD THROWS THE UNDO HISTORY AWAY. The drawing survives a reload (the
 // autosave, or the file it was saved to) but the history does not, and a reload is easy to
 // hit by mistake. The browser shows its own "Leave site?" dialog — a page can ask for it,
-// not word it — and only once the user has interacted with the page. It also asks on
+// not word it — and only once the user has interacted with the page. Back is caught before it
+// comes to that, and asks in our own (io/backGuard). It also asks on
 // closing the tab, and on the dev server's full reload, which loses the history just the
 // same. A tab DISCARD fires no beforeunload, which is what the autosave is for.
 function useLeaveGuard() {
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!reloadWouldLoseWork()) return
+      if (leavingByChoice() || !reloadWouldLoseWork()) return
       e.preventDefault()
       e.returnValue = ''
     }
     window.addEventListener('beforeunload', onBeforeUnload)
-    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+    const offBack = installBackGuard()
+    return () => { offBack(); window.removeEventListener('beforeunload', onBeforeUnload) }
   }, [])
 }
 

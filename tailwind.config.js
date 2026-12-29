@@ -35,6 +35,7 @@ export default {
         ok:     v('status-ok'),
         warn:   v('status-warn'),
         danger: v('status-danger'),
+        'danger-fill': v('status-danger-fill'), // a filled button, under text-white
         info:   v('status-info'),
         axis: { x: v('axis-x'), y: v('axis-y'), z: v('axis-z') },
         tint: {

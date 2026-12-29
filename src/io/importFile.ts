@@ -2,8 +2,11 @@ import { workOriginXY } from '../cam/rotary'
 import { importSvg } from '../importers/svgImporter'
 import { importDxf, describeSkipped, type DxfUnitsChoice, type DxfImportResult } from '../importers/dxfImporter'
 import { importStl } from '../importers/stlImporter'
-import { getMultiBBox, translateD } from '../canvas/selectionUtils'
-import { usePathsStore } from '../store/pathsStore'
+import { getMultiBBox } from '../canvas/selectionUtils'
+import { sheetLayoutNow } from '../canvas/useSheets'
+import { sameCell, STOCK_CELL } from '../cam/sheets'
+import { placeImported } from './importPlacement'
+import { usePathsStore, type ImportedPath } from '../store/pathsStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useUIStore, showDrawing } from '../store/uiStore'
 import { useSimStore, parseGcodeForDrawing } from '../store/simStore'
@@ -28,6 +31,16 @@ function selectImported(paths: { id: string }[]) {
   if (paths.length > 0) usePathsStore.getState().setSelectedIds(paths.map((p) => p.id))
 }
 
+/** Put an import on the canvas, where imports land (importPlacement.ts), as one undo step. Returns
+ *  what to tell the user when that is not the stock itself. */
+function addImported(paths: ImportedPath[], label: string): string | undefined {
+  const cell = placeImported(paths)
+  usePathsStore.getState().addPaths(paths, { source: 'import', label })
+  if (sameCell(cell, STOCK_CELL)) return undefined
+  const k = sheetLayoutNow().findIndex((c) => sameCell(c, cell))
+  return `No room left on the stock, so it is ${k < 0 ? 'beside it' : `on Sheet ${k + 1}`}.`
+}
+
 /** A file the user opened or dropped is in: show it, from whatever step or sheet they were on.
  *  Not part of the imports below, which the MCP bridge shares: Claude adding a part must not take
  *  the Machine step off the screen under a running job. */
@@ -35,38 +48,30 @@ export function showImported(r: TextImportResult): void {
   if (r.pathIds.length > 0) showDrawing()
 }
 
-/** What a text import added, or why it added nothing — for a caller that is not a person
- *  watching the status bar (the MCP bridge). The status bar is told either way. */
+/** What an import added, or why it added nothing — for a caller that is not a person watching the
+ *  status bar (the MCP bridge). A `problem` beside paths is what to know about them. The status bar
+ *  is told either way. */
 export interface TextImportResult { pathIds: string[]; problem?: string }
 
-/** Import an SVG's text: centred on the stock, one group, selected. `ppi`: drawing units to the inch,
+/** Import an SVG's text: placed as every import is, one group, selected. `ppi`: drawing units to the inch,
  *  for a file that does not state a real size. Without it such a file is not imported but handed to
  *  `ask`, with how big its drawing comes out at 96 to the inch. */
 export function importSvgText(text: string, fileName: string, ppi: number | undefined, ask: (sizeAt96: { widthMM: number; heightMM: number }) => void): TextImportResult {
   try {
-    const { widthMM, heightMM } = useWorkpieceStore.getState()
     const gn = fileName.replace(/\.svg$/i, '')
     const result = importSvg(text, { ppi }, gn)
     if (result.paths.length > 0) {
-      // Center on workpiece by actual path bbox (handles SVGs where content
-      // is smaller than the declared page size, e.g. tiny art on an A4 canvas)
-      const bbox = getMultiBBox(result.paths.map(p => p.d))
       if (result.needsUnits) {
+        const bbox = getMultiBBox(result.paths.map(p => p.d))
         ask({ widthMM: bbox?.width ?? 0, heightMM: bbox?.height ?? 0 })
         return { pathIds: [], problem: 'the file does not say how big it is' }
       }
-      if (bbox) {
-        const dx = widthMM / 2 - (bbox.minX + bbox.maxX) / 2
-        const dy = heightMM / 2 - (bbox.minY + bbox.maxY) / 2
-        if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001)
-          for (const path of result.paths) path.d = translateD(path.d, dx, dy)
-      }
-      const store = usePathsStore.getState()
-      store.addPaths(result.paths, { source: 'import', label: `Import SVG (${fileName})` })
-      store.toggleGroupCollapsed(result.groupId)
+      const elsewhere = addImported(result.paths, `Import SVG (${fileName})`)
+      usePathsStore.getState().toggleGroupCollapsed(result.groupId)
       selectImported(result.paths)
       useUIStore.setState({ activeTool: 'select' })
-      return { pathIds: result.paths.map((p) => p.id) }
+      if (elsewhere) useUIStore.getState().showStatus(elsewhere)
+      return { pathIds: result.paths.map((p) => p.id), ...(elsewhere ? { problem: elsewhere } : {}) }
     }
     useUIStore.getState().showStatus('SVG import failed — no usable paths in the file', 'warn')
     return { pathIds: [], problem: 'no usable paths in the file' }
@@ -79,7 +84,7 @@ export function importSvgText(text: string, fileName: string, ppi: number | unde
 
 /**
  * Import a picture from its data URL: sized at 96 DPI and scaled down to fit 80% of the
- * stock, centred on it. Resolves once the picture has decoded and its path is added.
+ * stock, placed as every import is. Resolves once the picture has decoded and its path is added.
  */
 export function importImageDataUrl(src: string, fileName: string): Promise<TextImportResult> {
   return new Promise((resolve) => {
@@ -93,21 +98,19 @@ export function importImageDataUrl(src: string, fileName: string): Promise<TextI
       const scl = Math.min((widthMM * 0.8) / naturalW, (heightMM * 0.8) / naturalH, 1)
       const imgW = naturalW * scl
       const imgH = naturalH * scl
-      // Center on the workpiece
-      const cx = widthMM / 2, cy = heightMM / 2
-      const hw = imgW / 2, hh = imgH / 2
-      const d = centredRectD(cx, cy, hw, hh)
+      const d = centredRectD(0, 0, imgW / 2, imgH / 2)
       const id = uid('img')
-      usePathsStore.getState().addPaths([{
+      const elsewhere = addImported([{
         id,
         name: fileName.replace(/\.[^.]+$/, ''),
         d,
         visible: true,
         color: '#94a3b8',
         imageSrc: src,
-      }], { source: 'import', label: `Import image (${fileName})` })
+      }], `Import image (${fileName})`)
+      if (elsewhere) useUIStore.getState().showStatus(elsewhere)
       useUIStore.setState({ activeTool: 'select' })
-      resolve({ pathIds: [id] })
+      resolve({ pathIds: [id], ...(elsewhere ? { problem: elsewhere } : {}) })
     }
     img.onerror = () => {
       useUIStore.getState().showStatus(`Image import failed — could not decode ${fileName}`, 'error')
@@ -120,27 +123,22 @@ export function importImageDataUrl(src: string, fileName: string): Promise<TextI
 // Finish a DXF import once units are known — either straight from the file's
 // $INSUNITS or from the units-prompt dialog (DxfUnitsDialog) after the user
 // picks. Exported for that dialog.
-// `parsed`: the file already run through importDxf with no units override and centred on
-// the stock, as `importFile` does to learn whether it must ask for the units. Handing it
-// over saves parsing and expanding the whole file a second time when it need not ask.
-const stockCentre = () => {
-  const { widthMM, heightMM } = useWorkpieceStore.getState()
-  return { x: widthMM / 2, y: heightMM / 2 }
-}
+// `parsed`: the file already run through importDxf with no units override, as `importFile`
+// does to learn whether it must ask for the units. Handing it over saves parsing and
+// expanding the whole file a second time when it need not ask.
 
 /** The DXF parsed as an import with no units override would parse it — pass the result to
  *  `completeDxfImport` unless it `needsUnitsPrompt`, and the file is parsed only once. */
 export function parseDxfForImport(text: string, fileName: string): DxfImportResult {
-  return importDxf(text, fileName, undefined, stockCentre())
+  return importDxf(text, fileName)
 }
 
 export function completeDxfImport(text: string, fileName: string, units?: DxfUnitsChoice, parsed?: DxfImportResult): TextImportResult {
   useUIStore.getState().setPendingDxfImport(null)
-  const result = parsed && !units ? parsed : importDxf(text, fileName, units, stockCentre())
+  const result = parsed && !units ? parsed : importDxf(text, fileName, units)
   if (result.paths.length > 0) {
-    const store = usePathsStore.getState()
-    store.addPaths(result.paths, { source: 'import', label: `Import DXF (${fileName})` })
-    store.toggleGroupCollapsed(result.groupId)
+    const elsewhere = addImported(result.paths, `Import DXF (${fileName})`)
+    usePathsStore.getState().toggleGroupCollapsed(result.groupId)
     selectImported(result.paths)
     useUIStore.setState({ activeTool: 'select' })
     // Text, hatches and dimensions have no outline to cut, so they are not imported —
@@ -148,9 +146,12 @@ export function completeDxfImport(text: string, fileName: string, units?: DxfUni
     const left = describeSkipped(result.skipped)
     if (left) {
       useUIStore.getState().showStatus(
-        `Imported ${result.paths.length} path${result.paths.length === 1 ? '' : 's'}. Not imported: ${left} — convert text to outlines (explode) in your CAD program to cut it.`, 'warn')
+        `Imported ${result.paths.length} path${result.paths.length === 1 ? '' : 's'}. Not imported: ${left} — convert text to outlines (explode) in your CAD program to cut it.${elsewhere ? ` ${elsewhere}` : ''}`, 'warn')
+    } else if (elsewhere) {
+      useUIStore.getState().showStatus(elsewhere)
     }
-    return { pathIds: result.paths.map((p) => p.id), ...(left ? { problem: `not imported: ${left} — text has to be exploded to outlines in the CAD program` } : {}) }
+    const problem = [left && `not imported: ${left} — text has to be exploded to outlines in the CAD program`, elsewhere].filter(Boolean).join('. ')
+    return { pathIds: result.paths.map((p) => p.id), ...(problem ? { problem } : {}) }
   } else if (result.error) {
     useUIStore.getState().showStatus(`DXF import failed — ${result.error}`, 'error')
     return { pathIds: [], problem: result.error }
@@ -288,7 +289,7 @@ export function importFile(file: File): void {
     reader.onload = (ev) => {
       const text = ev.target?.result as string
       const fileName = file.name.replace(/\.dxf$/i, '')
-      // Parsed ONCE, centred as the import will be: when the file states its units this is
+      // Parsed ONCE: when the file states its units this is
       // the import, and only a file that needs asking is parsed again with the answer.
       const result = parseDxfForImport(text, fileName)
       if (result.needsUnitsPrompt) {
@@ -307,11 +308,10 @@ export function importFile(file: File): void {
     reader.onload = (ev) => {
       const buffer = ev.target?.result as ArrayBuffer
       try {
-        const { widthMM, heightMM } = useWorkpieceStore.getState()
-        const path = importStl(buffer, file.name.replace(/\.stl$/i, ''), widthMM / 2, heightMM / 2)
-        const store = usePathsStore.getState()
-        store.addPaths([path], { source: 'import', label: `Import STL (${file.name})` })
-        store.selectPath(path.id)
+        const path = importStl(buffer, file.name.replace(/\.stl$/i, ''))
+        const elsewhere = addImported([path], `Import STL (${file.name})`)
+        if (elsewhere) useUIStore.getState().showStatus(elsewhere)
+        usePathsStore.getState().selectPath(path.id)
         useUIStore.setState({ activeTool: 'select' })
         showDrawing()
       } catch (err) {

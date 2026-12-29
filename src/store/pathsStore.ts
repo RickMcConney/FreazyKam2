@@ -367,8 +367,12 @@ function regenerateEdited(ids: string[], opIds: string[] = []): void {
  */
 function changedIds(before: ImportedPath[], updates: PathUpdate[]): string[] {
   if (updates.length === 0) return []
-  const old = new Map(before.map((p) => [p.id, p.d]))
-  return updates.filter((u) => old.has(u.id) && old.get(u.id) !== u.d).map((u) => u.id)
+  const old = new Map(before.map((p) => [p.id, p]))
+  // A model turned over is another cut inside the same outline.
+  return updates.filter((u) => {
+    const p = old.get(u.id)
+    return !!p && (p.d !== u.d || (u.modelUp !== undefined && u.modelUp !== p.modelUp))
+  }).map((u) => u.id)
 }
 
 export const usePathsStore = create<PathsState>()((set, get) => ({

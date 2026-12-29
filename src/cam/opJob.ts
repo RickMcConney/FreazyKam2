@@ -431,7 +431,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
     if (!cncBbox) throw new Error('Could not read the model outline — the model may be empty')
     // Turned to stand as its outline does (cam/stlPlacement.ts); untouched when it is not turned.
     const placedStl = stlPath.stlSrc && stlPath.stlModelBounds
-      ? placeStlModel(decodeStlMesh(stlPath.stlSrc).positions, stlPath.stlModelBounds, stlPath.d)
+      ? placeStlModel(decodeStlMesh(stlPath.stlSrc).positions, stlPath.stlModelBounds, stlPath.d, stlPath.modelUp)
       : null
     // Roughing runs with a ball nose, a bull nose or a flat end mill. A rough tool since deleted or retyped in the library is simply no roughing pass —
     // and then no roughing id either, so nothing downstream announces a tool that never
