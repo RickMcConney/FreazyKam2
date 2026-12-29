@@ -40,6 +40,7 @@
 // Pure, so it runs in the worker and under the node tests.
 import { flattenPath, ptSegDist } from './pathFlattener'
 import { pointInPolygon, arcLengths } from './geom'
+import { filletSpans } from './fillets'
 import type { MotionSegment } from '../store/toolpathStore'
 import { cellOfPoint, cellOffset, cellKey, type Cell } from './sheets'
 import { tabRampShape, tabRampReachMM, type TabRamp, type RampShape } from './tabRamp'
@@ -126,12 +127,13 @@ export const FRAME_STUB_MM = 20
 // A CORNER is where the outline turns by more than CORNER_DEG within CORNER_WINDOW_MM either
 // side of a vertex. Measured over a window, not vertex to vertex, so it does not depend on
 // how finely the outline was flattened: at 0.25 mm a 3 mm fillet turns 47° per facet and
-// would read as a corner by its facets, though over 1 mm it turns 38° and is a curve.
+// would read as a corner by its facets, though over 1 mm it turns 38°. A tight bend between
+// straighter stretches is a corner too, all the way round it (cam/fillets).
 const CORNER_DEG = 40
 const CORNER_WINDOW_MM = 1
 
 /**
- * The corners of one flattened ring (see CORNER_DEG). A join whose strip lands on one holds
+ * The corners of one flattened ring (see CORNER_DEG), a rounded one as points along its bend. A join whose strip lands on one holds
  * the part by a point, lifts the cut round a turn, and leaves a tab to trim that wraps the
  * corner — so the network keeps joins off them (`cornerClearMM`).
  */
@@ -164,7 +166,23 @@ export function ringCorners(r: [number, number][]): [number, number][] {
     if (la < 1e-9 || lb < 1e-9) continue
     if ((ax * bx + ay * by) / (la * lb) < cos) out.push(p)
   }
+  const spans = filletSpans(r)
+  if (spans.length > 0) {
+    const { lens, total } = arcLengths(r)
+    for (const [s0, s1] of spans) {
+      const steps = Math.max(1, Math.ceil((s1 - s0) / CORNER_WINDOW_MM))
+      for (let k = 0; k <= steps; k++) out.push(pointOn(r, lens, (s0 + (k / steps) * (s1 - s0)) % total))
+    }
+  }
   return out
+}
+
+/** The point `s` mm along a polyline whose arc lengths are `cum`. */
+function pointOn(r: [number, number][], cum: number[], s: number): [number, number] {
+  let i = 0
+  while (i < r.length - 2 && cum[i + 1] < s) i++
+  const l = cum[i + 1] - cum[i], u = l > 0 ? (s - cum[i]) / l : 0
+  return [r[i][0] + u * (r[i + 1][0] - r[i][0]), r[i][1] + u * (r[i + 1][1] - r[i][1])]
 }
 
 /**
@@ -194,16 +212,29 @@ export function targetSpots(rings: [number, number][][], count: number, clearMM:
     // Corner positions as arc length along the ring.
     const cs = ringCorners(r).map(([cx, cy]) => {
       let best = 0, bd = Infinity
-      for (let i = 0; i < r.length - 1; i++) { const d = Math.hypot(r[i][0] - cx, r[i][1] - cy); if (d < bd) { bd = d; best = cum[i] } }
+      for (let i = 0; i < r.length - 1; i++) {
+        const l = cum[i + 1] - cum[i]
+        if (l <= 0) continue
+        const u = Math.max(0, Math.min(1, ((cx - r[i][0]) * (r[i + 1][0] - r[i][0]) + (cy - r[i][1]) * (r[i + 1][1] - r[i][1])) / (l * l)))
+        const d = Math.hypot(r[i][0] + u * (r[i + 1][0] - r[i][0]) - cx, r[i][1] + u * (r[i + 1][1] - r[i][1]) - cy)
+        if (d < bd - 1e-9) { bd = d; best = cum[i] + u * l }
+      }
       return best
     }).sort((a, b) => a - b)
     // Corners within a window of each other are one corner (a tight curve reads as several).
-    const merged: number[] = []
-    for (const c of cs) if (merged.length === 0 || c - merged[merged.length - 1] > 2) merged.push(c)
-    if (merged.length > 1 && merged[0] + len - merged[merged.length - 1] <= 2) merged.pop()
+    // Each as the stretch it covers, a rounded corner's points running on into one.
+    const merged: [number, number][] = []
+    for (const c of cs) {
+      const last = merged[merged.length - 1]
+      if (last && c - last[1] <= 2) last[1] = c
+      else merged.push([c, c])
+    }
+    if (merged.length > 1 && merged[0][0] + len - merged[merged.length - 1][1] <= 2) {
+      merged[0][0] = merged.pop()![0] - len
+    }
     if (merged.length === 0) { runs.push({ ring: r, cum, len, s0: 0, s1: len, use: len }); continue }
     for (let i = 0; i < merged.length; i++) {
-      const s0 = merged[i], s1 = i + 1 < merged.length ? merged[i + 1] : merged[0] + len
+      const s0 = merged[i][1], s1 = i + 1 < merged.length ? merged[i + 1][0] : merged[0][0] + len
       runs.push({ ring: r, cum, len, s0: s0 + clearMM, s1: s1 - clearMM, use: s1 - s0 - 2 * clearMM })
     }
   }
