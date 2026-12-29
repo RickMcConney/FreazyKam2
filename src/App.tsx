@@ -66,6 +66,9 @@ import { ContextMenuHost } from './ui/contextMenu'
 import { dialogOpen, modalOpen } from './ui/layers'
 import { stepProgram } from './design/stepProgram'
 import { usePanelFold } from './design/panelRoom'
+import { installWakeLock } from './machine/wakeLock'
+import { isPhone } from './util/phone'
+import { PhoneMachine, PhoneNotice } from './components/PhoneNotice'
 import { CommandPalette, togglePalette } from './components/CommandPalette'
 import { setActiveTheme } from './colors'
 
@@ -96,7 +99,7 @@ function MainWorkspace() {
           </Suspense>
         )}
         {step === 'simulate' && <SimViewBar />}
-        {step === 'machine' && <div className="contents" {...helpAttr('machine-tab')}><MachineControlPanel /></div>}
+        {step === 'machine' && <div className="contents" {...helpAttr('machine-tab')}>{isPhone() ? <PhoneMachine /> : <MachineControlPanel />}</div>}
       </div>
     </main>
   )
@@ -110,11 +113,12 @@ function LeftColumn() {
   const hasGcode = useSimStore((s) => !!s.gcode)
   const { folded, setFolded: fold } = usePanelFold('left')
   const column = 'flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
+  if (step === 'machine' && isPhone()) return null
   if (step === 'machine') return <aside className={`w-[280px] xl:w-[320px] ${column}`} aria-label="Machine and job"><SdCardPanel /></aside>
   if (step === 'simulate') {
     if (!hasGcode) return null
     return folded ? (
-      <aside className={`w-[48px] items-center pt-2.5 gap-1 ${column}`} aria-label="G-code (folded)">
+      <aside className={`w-12 items-center pt-2.5 gap-1 ${column}`} aria-label="G-code (folded)">
         <IconButton label="Show the G-code" size={28} onClick={() => fold(false)}><PanelLeftOpen size={16} /></IconButton>
         <span className="w-6 h-px bg-default my-1" />
         <IconButton label="G-code" size={36} onClick={() => fold(false)}><FileCode size={18} /></IconButton>
@@ -366,6 +370,11 @@ function useWorkshopSync() {
   }, [])
 }
 
+// The screen stays on while a job runs — see machine/wakeLock.ts.
+function useWakeLock() {
+  useEffect(() => installWakeLock(), [])
+}
+
 // While the simulator is up, keep it in step with the program — see sim/simAutoReload.ts.
 function useSimAutoReload() {
   useEffect(() => installSimAutoReload(), [])
@@ -493,6 +502,7 @@ export default function App() {
   useSpindleHandSync()
   useWorkshopSync()
   useSimAutoReload()
+  useWakeLock()
   useRegistrationSync()
   usePathClipboard()
   useAutosave()
@@ -519,6 +529,7 @@ export default function App() {
       <Sheets />
       <SaveDialog />
       <OpenedSettingsDialog />
+      <PhoneNotice />
       <HelpMode />
       {/* Floats over everything and takes no focus — it is a readout being
           watched while a spinner is held down, not a dialog. */}

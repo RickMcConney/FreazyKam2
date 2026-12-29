@@ -29,6 +29,7 @@ import { parseSdListing, sdDownloadPath, sdJoin, sdRunCommand, sdUploadForm, typ
 import { jobPreview, type JobPreview } from './jobPreview'
 import { parsePrb, probeDownCommand, zOffsetFromProbe, probeAlarmMessage, type ProbeResult } from './fluidnc/probe'
 import { alarmInfo, isFirstToolNote, parseAlarm, parseProgramMessage } from './fluidnc/messages'
+import { isPhone } from '../util/phone'
 import { jobWatch, type JobEnd } from './jobEnd'
 import { playJobSound, unlockSound } from './jobSound'
 import { buildGcodeInputs, programFileName } from '../io/gcodeExport'
@@ -999,6 +1000,8 @@ export const useMachineStore = create<MachineState>()(
 
         connect: async () => {
           if (link) return
+          // The Machine step is off there too (components/PhoneNotice).
+          if (isPhone()) { set({ error: 'A phone is too small to run a machine from. Use a tablet or a computer.' }); return }
           set({ link: 'connecting', error: null, relayMissing: false, info: null, position: EMPTY_POSITION })
           lineBuf = ''
           decoder = new TextDecoder()
