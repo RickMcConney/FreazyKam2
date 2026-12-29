@@ -57,6 +57,20 @@
           var t = e.target;
           if (t && t !== window && (t.src || t.href)) failed.push(t.src || t.href);
         }, true);
+        // A browser without these cannot run the app at all, so reloading is no help. Safari has
+        // had both since 15.4, the oldest the build is made for (vite.config.ts, build.target).
+        // Plain old JavaScript, as the browsers it is for read nothing newer.
+        if (!('noModule' in document.createElement('script')) || typeof structuredClone !== 'function') {
+          var old = document.getElementById('root');
+          // Some of them do load the app, which would then draw a crash over this: with no #root it can't.
+          old.removeAttribute('id');
+          old.innerHTML =
+            '<div style="font:14px system-ui,sans-serif;padding:24px;max-width:40em">' +
+            '<p><b>This browser is too old for FreazyKam.</b></p>' +
+            '<p>It needs a recent Chrome, Edge or Firefox, or Safari 15.4 or later. On an iPad or iPhone ' +
+            'that means iPadOS or iOS 15.4 or later, whichever browser you use.</p></div>';
+          return;
+        }
         window.addEventListener('load', function () {
           setTimeout(function () {
             var root = document.getElementById('root');

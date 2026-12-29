@@ -1072,10 +1072,11 @@ export function shiftEndBlockZ(line: string, zOffOut: number, decs: number): str
   const tail = semi < 0 ? '' : line.slice(semi)
   // Split into code and (...) comment pieces; only the code pieces are rewritten.
   const parts = code.split(/(\([^)]*\)?)/)
-  if (/(?<![A-Za-z\d.])[Gg]0*53(?![\d.])/.test(parts.filter((_, i) => i % 2 === 0).join(' '))) return line
+  // No lookbehind, (?<!…): Safari before 16.4 cannot read a file that has one, and shows nothing at all.
+  if (/(?:^|[^A-Za-z\d.])[Gg]0*53(?![\d.])/.test(parts.filter((_, i) => i % 2 === 0).join(' '))) return line
   return parts.map((p, i) => i % 2 === 1 ? p
-    : p.replace(/(?<![A-Za-z])([Zz])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g,
-        (_, z, n) => `${z}${f(parseFloat(n) + zOffOut, decs)}`)).join('') + tail
+    : p.replace(/([A-Za-z]?)([Zz])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g,
+        (all, before, z, n) => before ? all : `${z}${f(parseFloat(n) + zOffOut, decs)}`)).join('') + tail
 }
 
 // ─── Split-by-tool export ──────────────────────────────────────────────────
