@@ -15,7 +15,8 @@ For a round or square bar held between a chuck and a tailstock, and turned by an
 
 4. Click **File → Import file…** and pick the `.stl`. It is laid on the bar, standing on its Z axis.
    Import more models to carve several in a row.
-5. Select a model to set its length, its place on the bar and how far it is turned.
+5. Select a model to set its length, its place on the bar and how far it is turned. If it lies across the bar, change
+   **Model axis along the bar**: see [Turn a model the right way up](import-a-file.md#turn-a-model-the-right-way-up).
    To size the bar to the models, go back to the **project settings** and click **Fit to parts**, under **Stock**.
    **Margin** is the wood left outside the widest model. The held ends, and room for the stems and cutter, are added.
 6. In the tool list, click **CAM**, then **Rotary Carve**.

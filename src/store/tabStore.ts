@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { tabOutline } from '../cam/stlOutline'
-import type { StlModelBounds } from '../importers/svgImporter'
+import type { ImportedPath, StlModelBounds } from '../importers/svgImporter'
 import { tabPositions } from '../cam/tabPlacement'
 import { useTimelineStore } from '../timeline/timelineStore'
 import { uid } from '../uid'
@@ -40,7 +40,7 @@ const withRamp = (tab: Tab, deg: number | undefined): Tab => {
 }
 
 /** A path tabs are applied to: its outline, and the model when it is an STL. */
-export interface TabTarget { id: string; d: string; stlSrc?: string; stlModelBounds?: StlModelBounds }
+export interface TabTarget { id: string; d: string; stlSrc?: string; stlModelBounds?: StlModelBounds; modelUp?: ImportedPath['modelUp'] }
 
 interface TabState {
   tabs: Tab[]

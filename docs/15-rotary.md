@@ -78,7 +78,7 @@ Select a model to change how it is held, under **On the bar** in Properties:
 
 | Field | Does |
 |---|---|
-| **Model axis along the bar** | Which way of the model points from the chuck to the tail |
+| **Model axis along the bar** | Which way of the model points from the chuck to the tail. Change it if the model lies across the bar. **Flipped** puts its other end at the chuck |
 | **Length**, **Width** | Its size. The model keeps its proportions |
 | **From chuck** | How far along the bar it starts |
 | **Turn** | Turns it about the bar |

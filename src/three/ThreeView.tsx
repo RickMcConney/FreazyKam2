@@ -23,7 +23,7 @@ import { HeightfieldMaterial } from './HeightfieldMaterial'
 import { buildToolMesh } from './toolMesh'
 import { poseBar, rotaryToolpathPositions, RotaryStockView } from './rotaryStock'
 import { rotaryFrame, rotaryRunsAcross, rotarySweptRadiusMM, workOriginXY } from '../cam/rotary'
-import { barVertices, type RotaryPlace } from '../cam/rotaryModel'
+import { barVertices, type ModelUp, type RotaryPlace } from '../cam/rotaryModel'
 import { getWoodTexture, setWoodTextureListener, woodTileMM } from './woodTexture'
 import SimulationPlayer from '../sim/SimulationPlayer'
 // M3 (clockwise viewed from above) is negative rotation about three's +Y.
@@ -1011,10 +1011,10 @@ function rebuildShapes(refs: SceneRefs) {
       }
       // Shown as it is CUT: sunk and trimmed by the 3D Profile on it (modelPreviewTrim).
       const trim = modelPreviewTrim(useToolpathStore.getState().operations as never, path.id, T)
-      const bakedKey = `${path.d}|${T}|${trim?.topMM}|${trim?.depthMM}`
+      const bakedKey = `${path.d}|${path.modelUp}|${T}|${trim?.topMM}|${trim?.depthMM}`
       if (!cached.bakedGeo || cached.bakedKey !== bakedKey) {
         cached.bakedGeo?.dispose()
-        cached.bakedGeo = buildStlGeo(cached.mesh, path.stlModelBounds, path.d, T, trim)
+        cached.bakedGeo = buildStlGeo(cached.mesh, path.stlModelBounds, path.d, path.modelUp, T, trim)
         cached.bakedKey = bakedKey
       }
       if (!cached.bakedGeo) continue
@@ -1081,13 +1081,14 @@ function buildStlGeo(
   mesh: StlMesh,
   bounds: StlModelBounds,
   d: string,
+  up: ModelUp | undefined,
   T: number,
   trim: { topMM: number; depthMM: number } | null = null,
 ): THREE.BufferGeometry | null {
   const bbox = getBBox(d)
   if (!bbox) return null
   // Turned to stand as the outline does, as it is cut (cam/stlPlacement.ts).
-  const placed = placeStlModel(mesh.positions, bounds, d)
+  const placed = placeStlModel(mesh.positions, bounds, d, up)
   bounds = placed.bounds
 
   const modelW = bounds.maxX - bounds.minX

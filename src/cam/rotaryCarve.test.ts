@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { barSurface, generateRotaryCarve, type CarveModel, type RotaryCarveParams } from './rotaryCarve'
+import { barSurface, Envelope, generateRotaryCarve, RadialMap, type CarveModel, type RotaryCarveParams } from './rotaryCarve'
 import { maxCutRadiusMM, toolProfileHeightMM } from './geom'
 import { RotaryField, type ToolSurface } from '../sim/rotaryField'
 import type { Tool } from '../store/toolStore'
@@ -189,4 +189,64 @@ describe('a model carved on the bar', () => {
     expect(Math.min(...row(field, 14))).toBeGreaterThan(7.8)
     expect(Math.max(...row(field, 11.4))).toBeLessThan(7.5)   // the finish has been down beside the base
   }, 20000)
+})
+
+describe('the sliced target', () => {
+  const TAU = 2 * Math.PI
+  const near = (a: number, b: number) => { const d = Math.abs(a - b) % TAU; return Math.min(d, TAU - d) }
+  /** The foot (see above) lying on the bar from u = 5, in the bar's frame: along, V, W. */
+  const lying = () => { const p = foot(0).positions, q = new Float32Array(p.length); for (let i = 0; i < p.length; i += 3) { q[i] = p[i + 2] + 5; q[i + 1] = p[i]; q[i + 2] = p[i + 1] } return q }
+  const sliced = (p: Float32Array) => { const m = new RadialMap(0, 26, 600, 0.09); m.addMesh(p, null); m.finish(); return m }
+
+  it('has every cell the surface runs through, at the radius it has there', () => {
+    const m = sliced(lying())
+    for (let i = 0; i < m.nu; i++) {
+      const u = (i + 0.5) * m.du, want = u < 5 || u > 21 ? 0 : u < 11 ? 8 : 4
+      if (Math.min(...[5, 11, 21].map((e) => Math.abs(u - e))) < m.du) continue
+      for (let k = 0; k < m.na; k++) expect(Math.abs(m.rho[i * m.na + k] - want)).toBeLessThan(0.01)
+    }
+  })
+
+  it('keeps the rim of a face square across the bar where it is drawn, though no slice meets it', () => {
+    const at = 5.02, n = 90, p: number[] = []
+    for (let k = 0; k < n; k++) p.push(at, 0, 0, at, 8 * Math.cos(k / n * TAU), 8 * Math.sin(k / n * TAU), at, 8 * Math.cos((k + 1) / n * TAU), 8 * Math.sin((k + 1) / n * TAU))
+    const m = sliced(new Float32Array(p)), i = Math.floor(at / m.du)
+    expect(Math.abs((i + 0.5) * m.du - at)).toBeGreaterThan(1e-3)
+    for (let k = 0; k < m.na; k++) { expect(m.su[i * m.na + k]).toBeCloseTo(at, 4); expect(Math.abs(m.rho[i * m.na + k] - 8)).toBeLessThan(0.01) }
+  })
+
+  it('reads a face that hides another from the centreline as both of them', () => {
+    // Two square plates across one ray, one above the other.
+    const plate = (w: number) => [[5, -3, w], [9, -3, w], [9, 3, w], [5, -3, w], [9, 3, w], [5, 3, w]].flat()
+    const m = sliced(new Float32Array([...plate(6), ...plate(3)])), at = Math.floor(7 / m.du) * m.na
+    expect(m.rho[at]).toBeCloseTo(6, 2); expect(m.inner[at]).toBeCloseTo(3, 2)
+  })
+
+  for (const [name, t, grow] of [['a taper', { ...tool('t', 'taper', 1), vbitAngleDeg: 5, maxDepthMM: 25 } as Tool, 0], ['a ball', BALL, 0], ['a mill with its allowance', MILL, 0.4]] as const) {
+    it(`gives ${name} the height that looking at every cell gives, wherever it is asked and in any order`, () => {
+      // Lumps of every size with gaps between, a second surface under some: nothing for a bound to be lucky with.
+      let seed = 7
+      const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
+      const m = new RadialMap(0, 12, 250, 0.2)
+      for (let n = 0; n < 9000; n++) { const th = rnd() * TAU, r = 1 + 6 * rnd() * (Math.sin(3 * th) > 0 ? 1 : 0.4); m.add(rnd() * 12, -r * Math.sin(th), r * Math.cos(th)) }
+      m.finish()
+      const env = new Envelope(m, t, grow), R = maxCutRadiusMM(t), narrow = R / (R + grow)
+      const f = new Float32Array(1026)
+      for (let i = 0; i < 1026; i++) f[i] = toolProfileHeightMM(t, Math.min(R, (i / 1024) * R))
+      const every = (u: number, th: number) => {
+        let best = 0
+        for (let q = 0; q < m.rho.length; q++) for (const [r, a, w] of [[m.rho[q], m.sth[q], m.su[q]], [m.inner[q], m.innerTh[q], m.innerU[q]]]) {
+          // A near surface a hair behind the far one is the same one, steep (HIDDEN_MM).
+          if (r === 0 || near(a, th) >= Math.PI / 2 || (r === m.inner[q] && r !== m.rho[q] && m.rho[q] - r < 0.3)) continue
+          const d = Math.hypot(r * Math.sin(near(a, th)) * narrow, w - u)
+          if (d <= R) best = Math.max(best, r * Math.cos(near(a, th)) - f[Math.floor((d / R) * 1024)])
+        }
+        return best > 0 ? best + grow : 0
+      }
+      for (let n = 0; n < 1500; n++) {
+        const u = rnd() * 13 - 0.5, th = n % 5 === 0 ? TAU - 1e-3 * rnd() : rnd() * TAU
+        expect(Math.abs(env.at(u, th) - every(u, th))).toBeLessThan(1e-4)
+      }
+    })
+  }
 })
