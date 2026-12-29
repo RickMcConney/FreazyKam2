@@ -345,9 +345,12 @@ export function ContextMenu({ x, y, items, onClose, label }: { x: number; y: num
 // raised block, one size, tall enough for a two-line name, so a row of them lines up: the
 // icon at a fixed height from the top, the name centred in a two-line box under it.
 
-/** A tile's box. 1 px of padding and the 1 px border leave the longest one-word name
- *  (Escapement) room on its line. */
-export const TILE_CLS = 'h-[64px] min-w-0 flex flex-col items-center justify-start gap-1 px-px pt-2.5 rounded-md border transition-colors'
+/** How a tile lays out its icon and name: 7 px over the icon and 5 px under the name's box, so
+ *  a two-line name stays clear of the edge. 1 px at the sides, with the 1 px border, leaves the
+ *  longest one-word name (Escapement) room on its line. */
+export const TILE_INNER = 'flex flex-col items-center justify-start gap-0.5 px-px pt-[7px] pb-[5px]'
+/** A tile's box. */
+export const TILE_CLS = `h-[64px] min-w-0 ${TILE_INNER} rounded-md border transition-colors`
 /** A tile's look, on (the tool in use, the choice made) or not. */
 export const tileLook = (on: boolean) => on
   ? 'bg-hover border-default text-primary font-semibold'

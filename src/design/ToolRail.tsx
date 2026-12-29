@@ -34,14 +34,14 @@ import { useSetupFacts } from './setupFacts'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { forStock, HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
-import { useUIStore, openForm, CAM_GROUPS, railModeOf, type RailMode } from '../store/uiStore'
+import { useUIStore, openForm, railModeOf, type RailMode } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, RAIL_ICONS, type IconComponent } from '../icons/registry'
 import { SHAPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
 import { opColor } from '../colors'
 import { withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
-import { cx, Segmented, TILE_CLS, TileLabel, tileLook } from '../ui'
+import { cx, Segmented, TILE_CLS, TILE_INNER, TileLabel, tileLook } from '../ui'
 import { selectAllOnSheet } from '../canvas/useSheets'
 import { armShape, showToolGroup } from './toolMenus'
 import { useStartPanel } from './StartPanel'
@@ -228,7 +228,7 @@ export default function ToolRail() {
         r.active ? 'bg-hover border-default text-primary font-semibold' : 'bg-raised border-subtle text-secondary')}
         {...(r.help ? helpAttr(r.help) : {})}>
         <button type="button" data-row onClick={() => { hideTip(); r.onClick() }} aria-label={r.name} aria-pressed={r.active} title={r.title}
-          className="flex-1 flex flex-col items-center justify-start gap-1 px-px pt-2.5 hover:text-primary hover:bg-hover transition-colors">
+          className={cx('flex-1 hover:text-primary hover:bg-hover transition-colors', TILE_INNER)}>
           {icon(r)}
           {/* The same name box as every tile's (ui TileLabel), so a one-line name sits level with its neighbours'. */}
           <TileLabel name={r.name} />
@@ -308,13 +308,13 @@ export default function ToolRail() {
           collapsed ? 'items-center w-full' : '-mx-1.5 px-1.5')}>
         {groups.map((g, i) => (
           // 20 px under a group's rows, and 6 px between its title and them, so the next title
-          // reads as the start of a new group rather than one more row. In CAM, Toolpaths, Hold-down and Job are each a step of
-          // their own, set further apart. Folded to icons, a rule stands for the title.
+          // reads as the start of a new group rather than one more row. The title starts where its rows
+          // do: at the tiles' edge, or at the list's icons. Folded to icons, a rule stands for the title.
           <div key={g.key} data-group={g.key} role="group" aria-label={g.label}
-            className={cx('flex flex-col flex-shrink-0', collapsed ? 'items-center' : 'mb-5', !collapsed && i > 0 && CAM_GROUPS.has(g.key) && 'mt-4')}>
+            className={cx('flex flex-col flex-shrink-0', collapsed ? 'items-center' : 'mb-5')}>
             {collapsed
               ? i > 0 && <span className="w-6 h-px bg-default my-1.5" />
-              : <div className="flex items-center h-7 mb-1.5 px-2 text-section uppercase text-primary"><span className="truncate">{g.label}</span></div>}
+              : <div className={cx('flex items-center h-7 mb-1.5 text-section uppercase text-primary', !tiles && 'px-2')}><span className="truncate">{g.label}</span></div>}
             {rows(g.rows)}
           </div>
         ))}
