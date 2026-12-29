@@ -260,7 +260,7 @@ function ProjectLists() {
         </IconButton>
       </div>
       {tab === 'objects'
-        ? <div role="tabpanel" className="flex-1 min-h-[7.5rem] overflow-y-auto px-3 pt-2 pb-3" {...helpAttr('paths-list')}>
+        ? <div role="tabpanel" className="flex-1 min-h-[7.5rem] scroll-steady pl-3 pr-0.5 pt-2 pb-3" {...helpAttr('paths-list')}>
             {extras.map((c) => <ExtraRow key={c.key} chip={c} />)}
             <PathsPanel />
           </div>

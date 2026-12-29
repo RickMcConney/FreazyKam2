@@ -156,11 +156,13 @@ function FormHeader({ title, onClose }: { title: string; onClose: () => void }) 
 export function FormShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useExcludedPathsScope()
   return (
-    <div className="flex flex-col">
-      {/* The head stays at the top while the form scrolls, so what is open and its × are
-          always in view; the Generate button stays at the foot the same way (GenerateBtn). */}
-      <div className="sticky top-0 z-10 bg-panel"><FormHeader title={title} onClose={onClose} /></div>
-      <div className="px-4 py-3.5 space-y-3">{children}</div>
+    <div className="flex-1 min-h-0 flex flex-col">
+      {/* Only the settings scroll, so what is open and its × are always in view; the Generate
+          button stays at their foot (GenerateBtn). */}
+      <FormHeader title={title} onClose={onClose} />
+      <div data-form-scroll className="flex-1 min-h-0 scroll-steady">
+        <div className="pl-4 pr-1.5 py-3.5 space-y-3">{children}</div>
+      </div>
     </div>
   )
 }
@@ -600,9 +602,7 @@ export function stepDownValue({ valueMM, manual, autoMM, freshMM, units, onManua
   }
 }
 
-/** The form's head, which stays at the top over what scrolls (FormShell), and a little room. */
-const FORM_HEAD_PX = 64
-/** …and of its foot, the Generate button, which stays over the end of it. */
+/** The height of a form's foot, the Generate button, which stays over the end of it. */
 const FORM_FOOT_PX = 72
 
 /**
@@ -639,10 +639,10 @@ export function ToolSection({ id, title, pickerId, picker, values, oneOf, feedsO
   const box = useRef<HTMLDivElement>(null)
   const toggle = () => {
     flip()
-    // The box above folding up can carry this one off the top, under the form's head.
+    // The box above folding up can carry this one off the top.
     if (!open && oneOf) requestAnimationFrame(() => {
-      const el = box.current, scroller = el?.closest('.overflow-y-auto')
-      if (el && scroller && el.getBoundingClientRect().top < scroller.getBoundingClientRect().top + FORM_HEAD_PX) el.scrollIntoView({ block: 'start' })
+      const el = box.current, scroller = el?.closest('[data-form-scroll]')
+      if (el && scroller && el.getBoundingClientRect().top < scroller.getBoundingClientRect().top) el.scrollIntoView({ block: 'start' })
     })
   }
   const toggleFeeds = () => {
@@ -653,7 +653,7 @@ export function ToolSection({ id, title, pickerId, picker, values, oneOf, feedsO
   const bodyId = useId()
   const changed = values.flatMap((v) => (v.changed ? [{ label: v.label, ...v.changed }] : []))
   return (
-    <div ref={box} className="border border-default rounded-md" style={{ scrollMarginTop: FORM_HEAD_PX }}>
+    <div ref={box} className="border border-default rounded-md">
       {/* The title line opens and closes the settings; with none to open it is only a title.
           The whole line is the target, not just its arrow. */}
       {opens ? (
@@ -994,9 +994,9 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
     </button>
   )
   // Fixed at the foot of the form while the rest scrolls under it, on the form's own ground
-  // and across its full width (the FormShell body's 16 px padding), so it is always in reach.
+  // and across its full width (the FormShell body's padding), so it is always in reach.
   // Scrolled down it sits where it is written, after the settings and before the path list.
-  const foot = 'sticky bottom-0 z-10 -mx-4 px-4 py-2 bg-panel border-t border-subtle'
+  const foot = 'sticky bottom-0 z-10 -ml-4 -mr-1.5 pl-4 pr-1.5 py-2 bg-panel border-t border-subtle'
   if (!generating) return (
     <div className={`${foot} flex`}>{main}</div>
   )

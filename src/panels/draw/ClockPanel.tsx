@@ -413,7 +413,7 @@ export default function ClockPanel() {
       {/* Inputs only. Everything derived went to the floating readout — see
           clockReadout.ts — which is what stopped this list pushing the button
           that builds the clock off the bottom of the tab. */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+      <div className="flex-1 scroll-steady py-3 pl-3 pr-0.5 space-y-3">
         <div className="space-y-1">
           <p className={noteCls + ' font-medium uppercase tracking-wider'}>Pendulum</p>
           {/* The beat is HALF a period — the number a clock is described by. */}

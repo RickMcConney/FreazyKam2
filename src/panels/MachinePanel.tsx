@@ -122,10 +122,11 @@ export default function MachinePanel() {
   return (
     // Typing in a field, ticking a box or pressing a choice marks the form changed, so it is
     // not put away unasked (uiStore formMayClose). Applying it clears the mark (GenerateBtn).
-    <div className="flex-1 overflow-y-auto"
+    <div className="flex-1 min-h-0 flex flex-col"
       onChangeCapture={markFormDirty}
       onClickCapture={(e) => { if ((e.target as HTMLElement).closest('button[aria-pressed]')) markFormDirty() }}>
-      <SelectionKindsBar />
+      {/* A drawing with many layers has a tall bar: it scrolls rather than push the form out. */}
+      <div className="flex-shrink-0 max-h-[30vh] overflow-y-auto"><SelectionKindsBar /></div>
       {/* An open form explains its own operation in help mode. */}
       <div className="contents" {...helpAttr(activeForm)}>
       {activeForm === 'profile' ? (

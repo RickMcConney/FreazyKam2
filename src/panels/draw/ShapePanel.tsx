@@ -833,7 +833,7 @@ export default function ShapePanel({ card = false }: { card?: boolean }) {
 
   return (
     <div className={card ? '' : 'px-3 py-2 space-y-2 border-b border-default'} {...helpAttr(activeTool === 'pen' ? 'pen' : activeTool === 'text' ? 'text' : 'shape')}>
-      <div className={card ? 'px-3 pt-1 pb-3 space-y-2' : 'contents'}>
+      <div className={card ? 'pl-3 pr-0.5 pt-1 pb-3 space-y-2' : 'contents'}>
 
       {isShapeTool && (
         <div className="space-y-1.5 pt-0.5">

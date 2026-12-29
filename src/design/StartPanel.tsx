@@ -73,7 +73,7 @@ export function ConstrainPage() {
       <PanelHeader title="Constrain" subtitle="Hold one part to another"
         lead={<HeadTile color="rgb(var(--status-ok))"><Link2 /></HeadTile>}
         onClose={() => { const ui = useUIStore.getState(); ui.setFocusConstraint(null); ui.setActiveTool('select') }} />
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-3"><ConstraintsSection /></div>
+      <div className="flex-1 min-h-0 scroll-steady pl-3 pr-0.5 pb-3"><ConstraintsSection /></div>
     </>
   )
 }
@@ -91,7 +91,7 @@ export function ToolSettings() {
         lead={<HeadTile color={PATH_COLOR}>{meta.icon}</HeadTile>}
         onBack={isShape && side === 'left' ? () => showToolGroup(PART_TYPES.has(activeTool) ? 'parts' : 'shapes') : undefined} backLabel="Pick another shape or part"
         onClose={() => useUIStore.getState().setActiveTool('select')} />
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col pt-2"><ShapePanel card /></div>
+      <div className="flex-1 min-h-0 scroll-steady flex flex-col pt-2"><ShapePanel card /></div>
     </>
   )
 }
