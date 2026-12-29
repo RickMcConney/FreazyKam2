@@ -44,6 +44,7 @@ export interface SvgStrokeShimFont {
   descender: number
   tables: { os2: { sCapHeight: number } }
   getPath(text: string, x: number, y: number, fontSize: number): StrokePath
+  hasChar(ch: string): boolean
   /** One entry per character, laid out as getPath lays them: `x` is the pen position, `path`
    *  the glyph alone with its pen at the origin (empty for a space). What text-on-path needs
    *  to place each letter on its own — the same shape opentype.js's forEachGlyph gives. */
@@ -84,6 +85,7 @@ function buildShim(doc: Document): SvgStrokeShimFont {
     ascender: cap,
     descender: desc,
     tables: { os2: { sCapHeight: cap } },
+    hasChar: (ch) => glyphs.has(ch),
     // Matches opentype.js getPath: baseline at (px,py), scaled to fontSize, with
     // above-baseline points at NEGATIVE y (SVG fonts are y-up, so we negate).
     getPath(text: string, px: number, py: number, fontSize: number): StrokePath {

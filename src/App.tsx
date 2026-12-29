@@ -1,6 +1,7 @@
 import { FileCode, PanelLeftOpen } from 'lucide-react'
 import { useEffect, lazy, Suspense } from 'react'
-import { preloadFonts, loadFont, SINGLE_LINE_FONT_FAMILY } from './shapes/textGenerator'
+import { loadFont } from './shapes/textGenerator'
+import { SINGLE_LINE_FONT_FAMILY } from './shapes/fontLibrary'
 import TopBar from './components/TopBar'
 import UpdateBar from './components/UpdateBar'
 import { reportTheme } from './desktop/bridge'
@@ -500,7 +501,6 @@ export default function App() {
   useTheme()
   const activeTool = useUIStore(s => s.activeTool)
   useEffect(() => {
-    if (activeTool === 'text') preloadFonts()
     // A gear carries its tooth count in the single-stroke face, so fetch just
     // that one when the gear tool is picked — it is needed before the first gear
     // is drawn, not after.

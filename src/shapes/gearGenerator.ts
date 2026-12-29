@@ -48,7 +48,8 @@ import {
   roundConcave, repeatSector, ringToD,
 } from './polyOps'
 import { seatHub, spokeWindows, pinRing, pinRingHoles, type HubFit, type PinRing } from './spokedWheel'
-import { generateTextD, isFontLoaded, SINGLE_LINE_FONT_FAMILY } from './textGenerator'
+import { generateTextD, isFontLoaded } from './textGenerator'
+import { SINGLE_LINE_FONT_FAMILY } from './fontLibrary'
 import { flattenPath, douglasPeucker } from '../cam/pathFlattener'
 import { ringsBBox } from '../cam/geom'
 

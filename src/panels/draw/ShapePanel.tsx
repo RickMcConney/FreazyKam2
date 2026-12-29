@@ -1,5 +1,5 @@
 import { PickerTile } from '../../ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { ICON } from '../../theme'
 import { Square, Circle, Ellipse, Hexagon, Star as StarIcon, PenTool, Type, Squircle, Heart, Shield, Orbit, Grid3x3, Cog, Cloud, Dices, Weight, TrainTrack, Webhook, Package } from 'lucide-react'
@@ -18,7 +18,8 @@ import EscapementInfoButton from '../EscapementInfoButton'
 import { pendulumDims } from '../../shapes/pendulumGenerator'
 import { trackDims, BRIO } from '../../shapes/trackGenerator'
 import { BOARD_EDGE_LABEL, BOARD_HANDLE_LABELS, BOARD_HANDLE_HAS_INSET, BOARD_HANDLE_DEFAULTS } from '../../shapes/cuttingBoardGenerator'
-import { loadFont, isFontLoaded, SINGLE_LINE_FONT_FAMILY } from '../../shapes/textGenerator'
+import { loadFont, isFontLoaded, fontsVersion, onFontsLanded } from '../../shapes/textGenerator'
+import { DEFAULT_FONT_FAMILY, fontDef, SINGLE_LINE_FONT_FAMILY } from '../../shapes/fontLibrary'
 import { PATH_COLOR } from '../../colors'
 import { LinearIcon, BezierIcon, CatmullRomIcon, SplineIcon, ArcIcon } from './penCurveIcons'
 import { helpAttr } from '../../help/helpTopics'
@@ -705,7 +706,7 @@ function ShapeConfig({ type, config, onChange, units }: {
           <UnitSpacer />
         </div>
         <NumInput label="Size" valueMM={c.text.fontSize} units={u} min={0.1} onChange={(fontSize) => onChange({ ...c, text: { ...c.text, fontSize } })} />
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-baseline gap-1.5">
           <span className={labelCls}>Font</span>
           <FontSelect
             value={c.text.fontFamily}
@@ -790,7 +791,15 @@ export default function ShapePanel({ card = false }: { card?: boolean }) {
     return () => { current = false }
   }, [activeTool, shapeToolConfig.text.fontFamily])
 
-  useEffect(() => { loadFont(shapeToolConfig.text.fontFamily) }, [shapeToolConfig.text.fontFamily])
+  // One of the user's own that is deleted, here or since the last visit, draws nothing new.
+  const fonts = useSyncExternalStore(onFontsLanded, fontsVersion)
+  useEffect(() => {
+    const family = shapeToolConfig.text.fontFamily
+    void loadFont(family).then(() => {
+      const { shapeToolConfig: now, setShapeToolConfig: set } = useUIStore.getState()
+      if (!fontDef(family) && now.text.fontFamily === family) set({ ...now, text: { ...now.text, fontFamily: DEFAULT_FONT_FAMILY } })
+    })
+  }, [shapeToolConfig.text.fontFamily, fonts])
 
   // A gear's tooth-count number is set in the single-stroke face, so it has to be
   // in hand before one is drawn — and this panel's fit readout needs a re-render

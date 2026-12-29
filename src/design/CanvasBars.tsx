@@ -20,6 +20,7 @@ import { FLOAT_INSET, ZOOM_BAR_ROOM } from '../canvas/types'
 import { groupMenuItems } from './toolMenus'
 import { ToolpathViewButton } from './ToolpathsBars'
 import { useProgramShown } from './useProgramShown'
+import { fontDef, fontLabel } from '../shapes/fontLibrary'
 
 /** A floating bar: raised, bordered, a soft shadow so it reads above the drawing. */
 export const floatCls = 'flex items-center gap-0.5 p-[3px] rounded-lg bg-raised border border-default shadow-[0_8px_24px_rgb(0_0_0/0.35)]'
@@ -144,7 +145,7 @@ export function SelectionBar() {
       {text && <>
         <BarButton onClick={() => focusInspector('text')} help="text">Edit text</BarButton>
         <BarButton onClick={() => focusInspector('font')} title="Font" className="pr-1.5">
-          <span className="truncate max-w-[110px]">{text.fontFamily}</span><ChevronDown size={14} className="text-icon" />
+          <span className="truncate max-w-[110px]">{fontDef(text.fontFamily)?.label ?? fontLabel(text.fontFamily)}</span><ChevronDown size={14} className="text-icon" />
         </BarButton>
       </>}
       <BarButton onClick={() => openForm('duplicate', undefined, 'left')} help="duplicate">Duplicate</BarButton>
