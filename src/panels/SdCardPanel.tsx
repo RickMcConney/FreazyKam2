@@ -319,7 +319,7 @@ function JobProgress({ pct, held }: { pct: number; held: boolean }) {
 }
 
 function JobBox() {
-  const m = useMachineStore(useShallow((s) => ({ link: s.link, position: s.position, job: s.job, zeroed: s.zeroed, unloadJob: s.unloadJob, sdBusy: s.sdBusy, runJob: s.runJob, resume: s.resume, feedHold: s.feedHold, cancelJob: s.cancelJob, softReset: s.softReset })))
+  const m = useMachineStore(useShallow((s) => ({ link: s.link, position: s.position, holdMessage: s.holdMessage, job: s.job, zeroed: s.zeroed, unloadJob: s.unloadJob, sdBusy: s.sdBusy, runJob: s.runJob, resume: s.resume, feedHold: s.feedHold, cancelJob: s.cancelJob, softReset: s.softReset })))
   const origin = useWorkpieceStore((s) => s.origin)
   const zOrigin = useWorkpieceStore((s) => s.zOrigin)
   const spindleType = useWorkpieceStore((s) => s.spindleType)
@@ -433,6 +433,14 @@ function JobBox() {
           </div>
         )}
 
+        {/* Which bit to fit, at a tool change: the program's own message, sent with its M0. */}
+        {held && m.holdMessage && (
+          <div role="status" className="rounded-lg bg-tint-warn-bg text-tint-warn-fg px-3 py-2.5">
+            <p className="text-label font-medium">Waiting for you</p>
+            <p className="text-body font-semibold break-words">{m.holdMessage}</p>
+          </div>
+        )}
+
         {running && sd && <JobProgress pct={pct} held={held} />}
 
         {!running ? (
@@ -466,7 +474,7 @@ function JobBox() {
         {/* TODO(redesign): Dry run (the design's button beside Pause) is not built yet. */}
         {!running && job && !allZeroed && <p className="text-label text-warn">Zero {unzeroed} before running.</p>}
         {held && stopped && (
-          <p className="text-label text-secondary">Paused. Resume, or Cancel to end the job here — the spindle stops and Z lifts to the safe height.</p>
+          <p className="text-label text-secondary">{m.holdMessage ? 'Resume when you are ready' : 'Paused. Resume'}, or Cancel to end the job here — the spindle stops and Z lifts to the safe height.</p>
         )}
       </div>
     </section>

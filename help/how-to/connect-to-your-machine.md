@@ -15,7 +15,7 @@ Pop-up blocked? Allow pop-ups for FreazyKam and click Connect again.
 ## Connected
 
 - **Machine** at the top of the window shows a green dot.
-- The state shows **Idle**. In **Alarm**, click **Unlock**.
+- The state shows **Idle**. In **Alarm**, the card says why and what to do. Click **Unlock**, or **Reset** when it shows that.
 - The WiFi signal should be **green** (60 % or more).
 
 ## Good to know
