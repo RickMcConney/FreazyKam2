@@ -8,7 +8,7 @@ leftover as **one useful piece**, not scraps.
 ## Pack From shapes the offcut
 
 ```
-  Left Edge                    Bottom Edge
+  Vertical                     Horizontal
   ┌───────────┬──────┐         ┌──────────────────┐
   │ parts     │      │         │     offcut       │
   │ packed    │offcut│         ├──────────────────┤
@@ -16,6 +16,12 @@ leftover as **one useful piece**, not scraps.
   └───────────┴──────┘         └──────────────────┘
   long strip left over         wide band left over
 ```
+
+Click a corner of the little board to say where the first part goes. The parts fill away from it,
+and the offcut is left on the opposite side. Start in the corner that is clamped, or where the
+board is good. Click the middle of an edge and the parts stand centred on it, away from clamps
+in the corners. Click the middle and they stand clear of every edge, but the offcut is then a border
+all round, which is rarely of use.
 
 Same waste, different shape. A strip is good for rails; a band suits panels.
 

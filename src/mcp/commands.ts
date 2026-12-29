@@ -1154,6 +1154,7 @@ const pathToolCommands: Record<string, Command> = {
       marginMM: optNum(p, 'marginMM') ?? base.marginMM,
       rotation: choice(p, 'rotation', ['none', '90', '45', '15'] as const, base.rotation),
       packFrom: choice(p, 'packFrom', ['left', 'bottom'] as const, base.packFrom),
+      packStart: choice(p, 'packStart', ['bottom-left', 'bottom', 'bottom-right', 'left', 'centre', 'right', 'top-left', 'top', 'top-right'] as const, base.packStart),
       useHoles: optBool(p, 'useHoles', base.useHoles),
       avoidOthers: optBool(p, 'avoidOthers', base.avoidOthers),
       multiSheet: optBool(p, 'multiSheet', base.multiSheet),
