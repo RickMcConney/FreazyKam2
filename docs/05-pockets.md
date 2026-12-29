@@ -41,7 +41,9 @@ Other fields:
   its tabs still hold it — without tabs, hold the part down some other way. It finishes to
   the stock allowance, not to the line. **Spring Pass** goes round the wall a second time
   without lifting, to take off what the tool's flex left on the first. Not on a centerline
-  cut, which has no wall, or with Optimize Path.
+  cut, which has no wall. With **Optimize Path**, the joined toolpaths are the depth passes, and
+  each part then gets a finishing lap of its own. Nest the parts with
+  [Gap: Toolpaths](09-nesting.md#a-gap-from-the-toolpaths), so there is room for it.
 - **Ramp in** enters each pass on a slope instead of plunging. Leave it on unless you
   have a reason.
 - **Direction** — climb for a clean edge on a rigid enough machine, conventional if the

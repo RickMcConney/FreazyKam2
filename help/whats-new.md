@@ -14,6 +14,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - **Nest** can take the gap between parts from their **Toolpaths**: the cutter's width, plus the stock allowance and the finishing pass on both walls. It is one **Gap** choice now: **Set**, **Cutter** (which was **Shared lines**) or **Toolpaths**. See [Nest parts](how-to/nest-parts.md#take-the-gap-from-the-toolpaths).
 - After nesting, the form says when a tab is cut away by the part next to it, and offers **Place Holding Strips**. Such a tab no longer counts as holding the part, in the project settings and the export check.
 - **Nest** is also under **Job** in the **CAM** half of the tool list.
+- **Profile** → **Optimize Path** can have a **Finishing Pass**. The line between two parts is roughed once, then each part gets a finishing lap of its own.
 - **Align** → **Distribute** has the same gap, under **Toolpaths**.
 
 ## December 28, 2026

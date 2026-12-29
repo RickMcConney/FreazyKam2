@@ -28,13 +28,18 @@
 // whether the waste it cuts off will stay put — hold the sheet down (tape, clamps). Bridge
 // moves carry `bridge: true` so the preview can show them.
 //
+// FINISHING PASS (`params.finishPassMM`). The network is then only the depth passes, that much
+// further off every wall, and a shared line is one where both parts' depth passes coincide:
+// parts nested one cutter plus twice the finish apart (tools/cutGap). After the whole network
+// each part gets a lap of its own at full depth along its finished wall, which nobody shares.
+//
 // THE PLAN IS ALL OR NOTHING. If the detection refuses the layout — two cut paths that
 // cross, parts that overlap, a line with three owners — every part is cut as an ordinary
 // outside profile instead (still in one operation, nearest part next) and a note says why.
 
 import { flattenPath, isOpenSubpath, splitSelfIntersecting, ensureWinding, signedArea, type Pt2 } from './pathFlattener'
 import {
-  generateProfile, offsetClosedSubpaths, emitProfilePath, designPathAtT, nearestArcLen, tabClearRadiusMM, withBridges, fitPassCoarse, holdTopZ,
+  generateProfile, offsetClosedSubpaths, emitProfilePath, designPathAtT, nearestArcLen, tabClearRadiusMM, withBridges, fitPassCoarse, holdTopZ, distToPolyline,
   type ProfileParams, type PathEmitContext, type TabRange,
 } from './profile'
 import { planCommonLineCut, segmentLength, type CommonLineIssue } from './commonLine'
@@ -440,10 +445,12 @@ export function generateSharedLineProfile(
 
   if (params.side !== 'outside' || parts.length < 2) return plain('')
 
-  // The cut paths, offset exactly as generateProfile offsets them — stock allowance
-  // included. Corner rounding is not applied: it moves a corner of one part's path off the
+  // The cut paths, offset exactly as generateProfile offsets them — stock allowance and
+  // finishing stock included. Corner rounding is not applied: it moves a corner of one part's path off the
   // line its neighbour shares.
-  const delta = toolRadiusAtHeight(tool, params.depthMM) + (params.allowanceMM ?? 0)
+  const finish = Math.max(0, params.finishPassMM ?? 0)
+  const wallDelta = toolRadiusAtHeight(tool, params.depthMM) + (params.allowanceMM ?? 0)
+  const delta = wallDelta + finish
   const prepared = parts.map((part) => {
     const flat = flattenPath(part.d, 0.05)
     const closedSubs = splitSelfIntersecting(flat.filter((sp) => !isOpenSubpath(sp)))
@@ -463,7 +470,11 @@ export function generateSharedLineProfile(
     if (ip && rings.some((b) => b !== a && pointInPolygon(ip[0], ip[1], b.ring))) inside.add(a.id)
   }
   const plan = planCommonLineCut(rings.filter((r) => !inside.has(r.id)).map((r) => ({ id: r.id, points: r.ring })), MATCH_TOLERANCE_MM)
-  if (plan.issues.length) return plain(`Shared lines off: ${ISSUE_TEXT[plan.issues[0].code]}`)
+  if (plan.issues.length) {
+    const { code } = plan.issues[0]
+    const tight = finish > 0 && (code === 'crossing' || code === 'area_overlap')
+    return plain(`Shared lines off: ${tight ? 'two parts are closer than the cutter and finishing pass need' : ISSUE_TEXT[code]}`)
+  }
   const sharedLengthMM = plan.sharedSegments.reduce((s, x) => s + segmentLength(x), 0)
 
   // Every tab, as the point on its OWN part's cut path — whichever toolpath runs over that
@@ -641,6 +652,38 @@ export function generateSharedLineProfile(
     for (const s of emitted) segments.push(s)
     for (const e of next.edges) if (!tabbed(e)) cut[e] = 1
     at = lastXY(segments) ?? at
+  }
+
+  // THE FINISHING LAPS, after every depth pass, so a part is finished while its tabs still
+  // hold it. A lap is held up by every tab on the depth-pass line beside it, the NEIGHBOUR'S
+  // too: on a shared line one tab holds both parts, and a lap that cut through it along this
+  // wall would leave it holding only the other.
+  if (finish > 0) {
+    // A tab's point stands `finish` out from the lap, and further at a mitred corner.
+    const reach = 4 * finish + TAB_SNAP_MM
+    const lapTabs = (pts: Pt2[]) => tabPoints.filter((t) => distToPolyline(t.q, pts, true) <= reach)
+    const laps = prepared.flatMap((p) => offsetClosedSubpaths(p.closedSubs, wallDelta))
+    while (laps.length) {
+      const from = at
+      let k = 0
+      if (from) {
+        const near = laps.map((r) => distToPolyline([from.x, from.y], r, true))
+        k = near.indexOf(Math.min(...near))
+      }
+      const [lap] = laps.splice(k, 1)
+      const held = lapTabs(lap)
+      emitProfilePath(segments, lap, false, {
+        ...baseCtx,
+        params: { ...params, startNear: from },
+        passes: params.springPass ? [finalZ, finalZ] : [finalZ],
+        hasTabs: held.length > 0,
+        tabRangesOn: (pts, lens) => held.map((t) => {
+          const c = nearestArcLen(pts, lens, t.q[0], t.q[1])
+          return { start: c - t.half, end: c + t.half, tabZ: t.tabZ }
+        }),
+      })
+      at = lastXY(segments) ?? at
+    }
   }
 
   // Mark the cutting moves that run along a bridge, so the preview can show them.

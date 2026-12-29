@@ -42,7 +42,7 @@ function outlineIds(part: ImportedPath[]): Set<string> {
 export function reachOf(op: AnyOperation, paths: ImportedPath[], tools: Tool[]): { reach: number; keep: number } | null {
   if (op.type === 'profile') {
     const reach = startInputForOp(op, paths, tools)?.cutMarginMM ?? 0
-    const finish = op.sharedLines ? 0 : Math.max(0, op.finishPassMM ?? 0)
+    const finish = Math.max(0, op.finishPassMM ?? 0)
     return { reach, keep: op.side === 'outside' ? (op.allowanceMM ?? 0) + finish : 0 }
   }
   if (op.type === 'trochoidal') {

@@ -117,7 +117,7 @@ export interface ProfileOperation extends BaseOperation {
   cornerToleranceMM?: number
   /** FINISHING PASS: the depth passes stay this much (mm) further off the wall and one
    *  full-depth pass at the end takes it off (cam/profile.ts). Absent/0 = off — what every
-   *  profile saved before it existed reads as. Not with `sharedLines`. */
+   *  profile saved before it existed reads as. */
   finishPassMM?: number
   /** With a finishing pass: cut it twice (a spring pass). */
   springPass?: boolean

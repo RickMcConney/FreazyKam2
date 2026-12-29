@@ -376,7 +376,7 @@ function allowanceDesc(mm: number | undefined): string {
 // A profile with a finishing pass cuts the wall twice over, which the operator watching the
 // run should expect.
 function finishDesc(op: ProfileOperation): string {
-  if (op.side === 'centerline' || op.sharedLines || !(op.finishPassMM && op.finishPassMM > 0)) return ''
+  if (op.side === 'centerline' || !(op.finishPassMM && op.finishPassMM > 0)) return ''
   return ` · ${op.finishPassMM}mm finishing pass${op.springPass ? ' + spring pass' : ''}`
 }
 

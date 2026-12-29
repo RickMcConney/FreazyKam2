@@ -49,6 +49,7 @@ describe('the gap the toolpaths need', () => {
 
   it('reads every part of an Optimize Path profile', () => {
     expect(gap(op('a', { sharedLines: true, pathIds: ['b'], allowanceMM: 0.2 }))).toEqual({ gapMM: 6.4, uncut: 0 })
+    expect(gap(op('a', { sharedLines: true, pathIds: ['b'], finishPassMM: 0.3 }))!.gapMM).toBeCloseTo(6.6, 9)
   })
 
   it('a trochoidal cut swings its loops out past the cutter', () => {

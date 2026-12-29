@@ -57,6 +57,9 @@ because there are two walls.
 - **One gap for the whole nest.** The widest cutter and the most stock among the parts set it. With
   **Avoid other paths** on, the cuts of the parts you nest around count too.
 - **Parts without an outside cut** get the same gap, and the form says how many there are.
+- **With Optimize Path**, the line between two neighbours is roughed once, and each part then gets
+  its own finishing lap. Hold the parts with tabs or strips: the depth passes have cut them free
+  by the time the finishing laps run.
 - **Gap: Cutter**, which was **Shared lines**, does the same for parts that have no toolpaths yet, from the cutter's width alone.
   It leaves no room for an allowance or a finishing pass.
 

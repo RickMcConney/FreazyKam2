@@ -758,7 +758,7 @@ export function startInputForOp(
   // A drill stays inside its own circle: the bore's wall IS the path.
   const cutMarginMM = op.type === 'profile'
     ? Math.max(
-      profileCutMarginMM(op.side, tools.find((t) => t.id === op.toolId), op.allowanceMM ?? 0, op.sharedLines ? 0 : op.finishPassMM ?? 0),
+      profileCutMarginMM(op.side, tools.find((t) => t.id === op.toolId), op.allowanceMM ?? 0, op.finishPassMM ?? 0),
       profileReliefMarginMM(op, tools.find((t) => t.id === op.toolId), path.d))
     : op.type === 'pocket' ? pocketMarginOf(op, path.d, tools)
     : 0

@@ -322,6 +322,69 @@ describe('generateSharedLineProfile — staying down in cut kerf', () => {
   })
 })
 
+describe('with a finishing pass', () => {
+  // 0.5 mm of finish: the depth passes run 3.5 out and coincide with parts 7 mm apart.
+  const F = 0.5
+  const fin = { ...params, finishPassMM: F }
+  const two = parts(sq(0, 0), sq(27, 0))
+  /** The cutting moves at full depth on the line x, as [y0, y1] stretches. */
+  const onX = (segs: MotionSegment[], x: number) => segs.flatMap((s, i) => {
+    const a = segs[i - 1]
+    return a && !s.rapid && [a, s].every((q) => Math.abs(q.x - x) < 1e-6 && Math.abs(q.z - DEPTH) < 1e-9) && a.y !== s.y
+      ? [[Math.min(a.y, s.y), Math.max(a.y, s.y)]] : []
+  })
+  const len = (ss: number[][]) => ss.reduce((n, [a, b]) => n + b - a, 0)
+
+  it('roughs the shared line once, then laps each wall on its own', () => {
+    const r = cut(two, fin)
+    expect(r.sharedLengthMM).toBeCloseTo(27, 6)
+    expect(len(onX(r.segments, 23.5))).toBeCloseTo(27, 6)
+    expect(len(onX(r.segments, 23))).toBeCloseTo(26, 6)
+    expect(len(onX(r.segments, 24))).toBeCloseTo(26, 6)
+    expect(everyCutPathCut(two, r.segments)).toBe(true)
+  })
+
+  it('laps come after every depth pass, and twice with a spring pass', () => {
+    const { segments } = cut(two, fin)
+    const lap = segments.findIndex((s) => !s.rapid && Math.abs(s.x - 23) < 1e-6)
+    expect(segments.slice(lap).some((s) => !s.rapid && Math.abs(s.x - 23.5) < 1e-6)).toBe(false)
+    expect(len(onX(cut(two, { ...fin, springPass: true }).segments, 23))).toBeCloseTo(52, 6)
+  })
+
+  it('never comes nearer a wall than the cutter\'s radius', () => {
+    for (const s of cut(two, fin).segments) {
+      if (s.rapid) continue
+      for (const x0 of [0, 27]) {
+        const d = Math.hypot(Math.max(x0 - s.x, s.x - x0 - 20, 0), Math.max(-s.y, s.y - 20, 0))
+        expect(d).toBeGreaterThanOrEqual(3 - 1e-6)
+      }
+    }
+  })
+
+  it('a tab on the shared line holds BOTH laps up', () => {
+    // Halfway up the left part's right side: t = (20 + 10) / 80.
+    const tab = { id: 'k', pathId: 'a', t: 30 / 80, lengthMM: 4, heightMM: 3 } as Tab
+    const { segments } = cut([{ ...two[0], tabs: [tab] }, two[1]], fin)
+    for (const x of [23, 23.5, 24]) {
+      expect(onX(segments, x).length).toBeGreaterThan(0)
+      expect(onX(segments, x).some(([a, b]) => a < 10 + 2 && b > 10 - 2)).toBe(false)
+    }
+  })
+
+  it('parts only one cutter apart are cut one by one, and the note says why', () => {
+    const close = parts(sq(0, 0), sq(26, 0))
+    const r = cut(close, fin)
+    expect(r.sharedLengthMM).toBe(0)
+    expect(takeNotes().map((n) => n.short).join()).toContain('finishing pass')
+    expect(everyCutPathCut(close, r.segments)).toBe(true)
+  })
+
+  it('a finish of 0 changes nothing', () => {
+    const at6 = parts(sq(0, 0), sq(26, 0))
+    expect(cut(at6, { ...params, finishPassMM: 0, springPass: true }).segments).toEqual(cut(at6).segments)
+  })
+})
+
 describe('routeNetwork', () => {
   const corner = (c: number) => cornerSeconds(c, 2000, rates)
 
