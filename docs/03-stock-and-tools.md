@@ -215,7 +215,7 @@ material, on your machine. **Delete** is at the bottom.
 
 | Tool | Offered to |
 |---|---|
-| End mill | Profile, Pocket, Trochoidal, Surface, Inlay (roughing and finishing), peck and helical drilling, 3D Profile (roughing), Nest's Shared lines |
+| End mill | Profile, Pocket, Trochoidal, Surface, Inlay (roughing and finishing), peck and helical drilling, 3D Profile (roughing), Nest's Gap: Cutter |
 | Bull nose | Profile, Pocket, Trochoidal, peck drilling, 3D Profile (finishing and roughing) |
 | Ball nose | Profile, Pocket, Trochoidal, peck drilling, 3D Profile (finishing and roughing), Fluting |
 | V-bit | Profile, V-Carve, Photo V-Carve, Inlay walls, Fluting, peck drilling |

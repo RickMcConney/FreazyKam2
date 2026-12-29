@@ -1,6 +1,6 @@
 // THE GAP THE TOOLPATHS NEED: how far apart two parts must stand so that neither one's cut
 // touches the other's finished wall — read off the operations the parts already have, for
-// Nest (Part Gap: From toolpaths) and Distribute (Toolpaths).
+// Nest (Gap: Toolpaths) and Distribute (Toolpaths).
 //
 //     gap = the widest REACH + the most stock KEPT on a wall
 //

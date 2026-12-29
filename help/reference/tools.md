@@ -24,7 +24,7 @@ right.
 
 | Type | Offered to |
 |---|---|
-| End Mill | Profile, Pocket, Trochoidal, Surface, Drill (peck and helical), Inlay (roughing and finishing), 3D Profile and Rotary Carve (finishing and roughing), Nest (Shared lines) |
+| End Mill | Profile, Pocket, Trochoidal, Surface, Drill (peck and helical), Inlay (roughing and finishing), 3D Profile and Rotary Carve (finishing and roughing), Nest (Gap: Cutter) |
 | Bull Nose | Profile, Pocket, Trochoidal, Drill (peck), 3D Profile and Rotary Carve (finishing and roughing) |
 | Ball Nose | Profile, Pocket, Trochoidal, Drill (peck), 3D Profile and Rotary Carve (finishing and roughing), Fluting |
 | V-bit | Profile, V-Carve, Photo V-Carve, Drill (peck), Inlay (finishing), Fluting |
@@ -48,7 +48,7 @@ The same, by operation:
 | 3D Profile, Rotary Carve: Finishing | Ball Nose, Bull Nose, Taper, End Mill |
 | 3D Profile, Rotary Carve: Roughing | Ball Nose, Bull Nose, End Mill, or None |
 | Fluting | V-bit, Taper, Ball Nose |
-| Nest: Shared lines | End Mill |
+| Nest: Gap: Cutter | End Mill |
 
 **Max depth never hides a tool.** Going too deep shows *Exceeds tool Max Z*.
 

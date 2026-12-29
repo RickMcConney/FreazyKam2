@@ -80,6 +80,14 @@ export const NEST_DEFAULTS: NestFormState = {
   gapFromToolpaths: false,
 }
 
+/** Where the gap between parts comes from: typed, one cutter's width, or the parts' own toolpaths. */
+export type GapSource = 'set' | 'cutter' | 'toolpaths'
+export const gapSourceOf = (f: Pick<NestFormState, 'sharedLines' | 'gapFromToolpaths'>): GapSource =>
+  f.sharedLines ? 'cutter' : f.gapFromToolpaths ? 'toolpaths' : 'set'
+/** `gapSourceOf` the other way round: the two settings a choice is stored as, never both on. */
+export const gapSettings = (source: GapSource): Pick<NestFormState, 'sharedLines' | 'gapFromToolpaths'> =>
+  ({ sharedLines: source === 'cutter', gapFromToolpaths: source === 'toolpaths' })
+
 export interface NestReport {
   placed: number
   total: number

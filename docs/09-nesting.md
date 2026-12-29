@@ -34,8 +34,7 @@ ticked, carried onto another sheet of the same stock. See
 
 | Setting | What it does |
 |---|---|
-| **Shared lines** | Place parts exactly one cutter apart, so neighbours share a cut. Pick the end mill; then cut the sheet with Profile's **Optimize Path** |
-| **Gap** | **Set** a gap yourself, or take it **From Toolpaths**. Shown when a part has an outside cut. See [A gap from the toolpaths](#a-gap-from-the-toolpaths) |
+| **Gap** | Where the space between parts comes from. **Set**: type it. **Cutter**: exactly one cutter, for parts without toolpaths yet; pick the end mill, then cut the sheet with Profile's **Optimize Path**. **Toolpaths**: what the parts' own cuts need, see [A gap from the toolpaths](#a-gap-from-the-toolpaths) |
 | **Part Gap** | Space between parts. At minimum, leave room for the cutter plus tabs |
 | **Edge Margin** | Space kept clear at the edge of the stock — for clamps, and for the fact that the edge of a board is rarely straight |
 | **Rotation Step** | How freely parts may be turned |
@@ -47,7 +46,7 @@ ticked, carried onto another sheet of the same stock. See
 
 ### A gap from the toolpaths
 
-Once the parts have their outside profiles, **Gap: From Toolpaths** works out the space between them:
+Once the parts have their outside profiles, **Gap: Toolpaths** works out the space between them:
 
 > cutter diameter + 2 × (stock allowance + finishing pass)
 
@@ -58,7 +57,7 @@ because there are two walls.
 - **One gap for the whole nest.** The widest cutter and the most stock among the parts set it. With
   **Avoid other paths** on, the cuts of the parts you nest around count too.
 - **Parts without an outside cut** get the same gap, and the form says how many there are.
-- **Shared lines** does the same for parts that have no toolpaths yet, from the cutter's width alone.
+- **Gap: Cutter**, which was **Shared lines**, does the same for parts that have no toolpaths yet, from the cutter's width alone.
   It leaves no room for an allowance or a finishing pass.
 
 Change the tool, the allowance or the finishing pass, and nest again.
