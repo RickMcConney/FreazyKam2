@@ -77,7 +77,8 @@ const m = {
 // touching. Further below than that, the plate has been taken away.
 const PLATE_TOUCH_MM = 0.02
 const PLATE_PRESS_MM = 0.5
-const probeTouching = () => m.touchByHand || (m.mpos[2] <= PLATE_Z + PLATE_TOUCH_MM && m.mpos[2] >= PLATE_Z - PLATE_PRESS_MM)
+// Nor while a job runs, which cuts straight through that height: the plate is off by then.
+const probeTouching = () => m.touchByHand || (!m.job && m.mpos[2] <= PLATE_Z + PLATE_TOUCH_MM && m.mpos[2] >= PLATE_Z - PLATE_PRESS_MM)
 // A real axis cannot stop dead at the trigger: it decelerates past it, v²/2a, and the PRB line
 // reports the TRIGGER, not where it stopped. An MPCNC Z (acceleration 50 mm/s²) at 100 mm/min
 // overshoots 0.03 mm — enough that waiting to come to rest at exactly trigger + back-off never
