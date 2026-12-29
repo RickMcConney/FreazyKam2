@@ -13,6 +13,7 @@
 // the card, and Run runs exactly that.
 // An upload — through the button or dropped on the file list — becomes the job too.
 
+import { acceptFor } from '../io/pickFile'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Bell, BellOff, RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, DraftingCompass, Send, CircleCheck, Circle, TriangleAlert, SlidersHorizontal } from 'lucide-react'
@@ -149,7 +150,7 @@ export default function SdCardPanel() {
         <button className={`${iconBtn} flex items-center gap-1`} title="Read the card's file list again" disabled={!connected || busy} onClick={() => void m.sdRefresh()}>
           <RefreshCw size={ICON.sm} className={busy ? 'animate-spin' : ''} />
         </button>
-        <input ref={fileRef} type="file" multiple className="hidden" accept=".nc,.gcode,.gc,.ngc,.tap,.txt"
+        <input ref={fileRef} type="file" multiple className="hidden" accept={acceptFor('.nc,.gcode,.gc,.ngc,.tap,.txt')}
           onChange={(e) => {
             const files = Array.from(e.target.files ?? [])
             e.target.value = ''

@@ -1,4 +1,5 @@
 import { workOriginXY } from '../cam/rotary'
+import { pickFile } from './pickFile'
 import { importSvg } from '../importers/svgImporter'
 import { importDxf, describeSkipped, type DxfUnitsChoice, type DxfImportResult } from '../importers/dxfImporter'
 import { importStl } from '../importers/stlImporter'
@@ -340,9 +341,5 @@ export const IMPORT_ACCEPT = '.svg,.dxf,.stl,.png,.jpg,.jpeg,.webp,.gcode,.nc,.n
 
 /** Import from anywhere: the browser's file picker, then importFile on the file chosen. */
 export function pickImportFile(): void {
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = IMPORT_ACCEPT
-  input.onchange = () => { const f = input.files?.[0]; if (f) importFile(f) }
-  input.click()
+  void pickFile(IMPORT_ACCEPT).then((f) => { if (f) importFile(f) })
 }

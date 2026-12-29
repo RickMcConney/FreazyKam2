@@ -10,7 +10,7 @@ export interface DiskFile { id: string; name: string }
 export const useCurrentFile = create<{ file: DiskFile | null }>(() => ({ file: null }))
 export const setCurrentFile = (file: DiskFile | null) => useCurrentFile.setState({ file })
 
-export const stripExt = (name: string): string => name.replace(/\.[^.]+$/, '')
+export const stripExt = (name: string): string => name.replace(/(\.(fkam|fkset))?\.[^.]+$/i, '')
 
 /**
  * The file Save may write to without asking, or null to ask. A project RENAMED in the app asks:

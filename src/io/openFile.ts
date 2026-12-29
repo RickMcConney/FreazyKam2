@@ -10,6 +10,7 @@ import { desktop, type OpenedFile } from '../desktop/bridge'
 import { showDrawing, useUIStore } from '../store/uiStore'
 import { setCurrentFile, type DiskFile } from './currentFile'
 import { hasUnsavedWork, installProject, parseProject, ProjectFileError } from './projectLoad'
+import { pickFile } from './pickFile'
 import { pickSettingsFile, readToolFile, type ToolFileImport } from './settingsFile'
 import { isSettingsData, parseSettings, SettingsFileError, type SettingsFile } from './settingsMerge'
 
@@ -71,19 +72,7 @@ export async function openProjectFile(): Promise<void> {
     if (f) openOpenedFile(f)
     return
   }
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = '.fkam,.fkset,.json'
-    // Closing the picker without choosing fires `cancel`, not `change`.
-    input.oncancel = () => resolve()
-    input.onchange = async () => {
-      const file = input.files?.[0]
-      if (file) {
-        try { openFreazyKamText(await file.text(), file.name) } catch { report(file.name, 'it could not be read') }
-      }
-      resolve()
-    }
-    input.click()
-  })
+  const file = await pickFile('.fkam,.fkset,.json')
+  if (!file) return
+  try { openFreazyKamText(await file.text(), file.name) } catch { report(file.name, 'it could not be read') }
 }

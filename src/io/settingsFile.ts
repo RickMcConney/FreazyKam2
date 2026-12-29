@@ -29,6 +29,8 @@ import { pick } from '../util/pick'
 import { BUILD_DATE } from '../version'
 import { uid } from '../uid'
 import { downloadText } from './download'
+import { pickFile } from './pickFile'
+import { stripExt } from './currentFile'
 import { sanitizeFileName } from './filename'
 import { fromFusionLibrary, isFusionLibrary } from './fusionTools'
 import {
@@ -111,7 +113,7 @@ export function buildSettings(): string {
 
 export function exportSettings() {
   const day = new Date().toISOString().slice(0, 10)
-  downloadText(buildSettings(), `freazykam-settings-${day}${SETTINGS_EXT}`, 'application/json')
+  downloadText(buildSettings(), `freazykam-settings-${day}${SETTINGS_EXT}`)
   useUIStore.getState().showStatus('Settings exported — the file is in your downloads.', 'info')
 }
 
@@ -132,7 +134,7 @@ export function exportMachineProfile() {
   const { controller: _, ...def } = machineNow()
   downloadText(fileOf({
     machines: [{ id: useMachineLibraryStore.getState().activeId || uid('mch'), ...def }], machine, ...partsOf([def]),
-  }), `${sanitizeFileName(machine.machineName, 'machine')}${SETTINGS_EXT}`, 'application/json')
+  }), `${sanitizeFileName(machine.machineName, 'machine')}${SETTINGS_EXT}`)
   useUIStore.getState().showStatus('Machine exported — the file is in your downloads.', 'info')
 }
 
@@ -141,7 +143,7 @@ export function exportMachines() {
   const { machines } = useMachineLibraryStore.getState()
   const n = machines.length
   const day = new Date().toISOString().slice(0, 10)
-  downloadText(fileOf({ machines: machines.map(({ controller: _, ...m }) => m), ...partsOf(machines) }), `freazykam-machines-${day}${SETTINGS_EXT}`, 'application/json')
+  downloadText(fileOf({ machines: machines.map(({ controller: _, ...m }) => m), ...partsOf(machines) }), `freazykam-machines-${day}${SETTINGS_EXT}`)
   useUIStore.getState().showStatus(`Exported ${n} machine${n === 1 ? '' : 's'} — the file is in your downloads.`, 'info')
 }
 
@@ -152,7 +154,7 @@ export function exportMaterials() {
   const n = lib.custom.length + Object.keys(lib.overrides).length
   if (!n) { useUIStore.getState().showStatus('No materials to export — add one, or edit a built-in, first.', 'warn'); return }
   const day = new Date().toISOString().slice(0, 10)
-  downloadText(fileOf({ materials: lib }), `freazykam-materials-${day}${SETTINGS_EXT}`, 'application/json')
+  downloadText(fileOf({ materials: lib }), `freazykam-materials-${day}${SETTINGS_EXT}`)
   useUIStore.getState().showStatus(`Exported ${n} material${n === 1 ? '' : 's'} — the file is in your downloads.`, 'info')
 }
 
@@ -162,7 +164,7 @@ export function exportSpindles() {
   const n = spindles.length
   if (!n) { useUIStore.getState().showStatus('No spindles to export — add one, or duplicate a built-in, first.', 'warn'); return }
   const day = new Date().toISOString().slice(0, 10)
-  downloadText(fileOf({ spindles }), `freazykam-spindles-${day}${SETTINGS_EXT}`, 'application/json')
+  downloadText(fileOf({ spindles }), `freazykam-spindles-${day}${SETTINGS_EXT}`)
   useUIStore.getState().showStatus(`Exported ${n} spindle${n === 1 ? '' : 's'} — the file is in your downloads.`, 'info')
 }
 
@@ -172,13 +174,13 @@ export function exportMacros() {
   const n = macros.length
   if (!n) { useUIStore.getState().showStatus('No macros to export — add one first.', 'warn'); return }
   const day = new Date().toISOString().slice(0, 10)
-  downloadText(fileOf({ macros }), `freazykam-macros-${day}${SETTINGS_EXT}`, 'application/json')
+  downloadText(fileOf({ macros }), `freazykam-macros-${day}${SETTINGS_EXT}`)
   useUIStore.getState().showStatus(`Exported ${n} macro${n === 1 ? '' : 's'} — the file is in your downloads.`, 'info')
 }
 
 /** One post-processor alone, for sharing: a settings file with just that section. */
 export function exportPostProcessor(profile: PostProcessorProfile) {
-  downloadText(fileOf({ postProcessors: { profiles: [profile] } }), `${sanitizeFileName(profile.name, 'post-processor')}${SETTINGS_EXT}`, 'application/json')
+  downloadText(fileOf({ postProcessors: { profiles: [profile] } }), `${sanitizeFileName(profile.name, 'post-processor')}${SETTINGS_EXT}`)
   useUIStore.getState().showStatus(`Exported "${profile.name}" — the file is in your downloads.`, 'info')
 }
 
@@ -211,24 +213,15 @@ export function machinesOnly(file: SettingsFile): SettingsFile {
 }
 
 /** Ask for a `.fkset` and parse it. Resolves null (after saying why) when there is nothing usable. */
-export function pickSettingsFile(): Promise<SettingsFile | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = `${SETTINGS_EXT},.json`
-    input.oncancel = () => resolve(null)
-    input.onchange = async () => {
-      const file = input.files?.[0]
-      if (!file) { resolve(null); return }
-      try {
-        resolve(parseSettings(await file.text()))
-      } catch (e) {
-        useUIStore.getState().showStatus(`Could not import ${file.name} — ${(e as Error).message}.`, 'error')
-        resolve(null)
-      }
-    }
-    input.click()
-  })
+export async function pickSettingsFile(): Promise<SettingsFile | null> {
+  const file = await pickFile(`${SETTINGS_EXT},.json`)
+  if (!file) return null
+  try {
+    return parseSettings(await file.text())
+  } catch (e) {
+    useUIStore.getState().showStatus(`Could not import ${file.name} — ${(e as Error).message}.`, 'error')
+    return null
+  }
 }
 
 // A tool or profile from a file is only installed whole: every field the app's own has,
@@ -689,7 +682,7 @@ export interface ToolFileImport {
  * into tools. Pure apart from `mintId`; throws SettingsFileError with a status-bar message.
  */
 export function readToolFile(fileName: string, text: string): ToolFileImport {
-  const stem = fileName.replace(/\.[^.]*$/, '').trim() || 'Imported'
+  const stem = stripExt(fileName).trim() || 'Imported'
   let data: unknown
   try { data = JSON.parse(text) } catch { throw new SettingsFileError('it is not a tool set FreazyKam can read (a .fkset or a Fusion 360 tool library)') }
   if (isFusionLibrary(data)) {
@@ -703,24 +696,15 @@ export function readToolFile(fileName: string, text: string): ToolFileImport {
 }
 
 /** Ask for a tool file and read it. Null (after saying why) when there is nothing usable. */
-export function pickToolFile(): Promise<ToolFileImport | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = `${SETTINGS_EXT},.json`
-    input.oncancel = () => resolve(null)
-    input.onchange = async () => {
-      const file = input.files?.[0]
-      if (!file) { resolve(null); return }
-      try {
-        resolve(readToolFile(file.name, await file.text()))
-      } catch (e) {
-        useUIStore.getState().showStatus(`Could not import ${file.name} — ${(e as Error).message}.`, 'error')
-        resolve(null)
-      }
-    }
-    input.click()
-  })
+export async function pickToolFile(): Promise<ToolFileImport | null> {
+  const file = await pickFile(`${SETTINGS_EXT},.json`)
+  if (!file) return null
+  try {
+    return readToolFile(file.name, await file.text())
+  } catch (e) {
+    useUIStore.getState().showStatus(`Could not import ${file.name} — ${(e as Error).message}.`, 'error')
+    return null
+  }
 }
 
 /** The folder name as stored: '' for My Tools, however it was typed. */
@@ -769,6 +753,6 @@ export function applyDeleteFolder(plan: FolderDeletePlan): boolean {
 export function exportToolFolder(folder: string) {
   const tools = useToolStore.getState().tools.filter((t) => folderOf(t) === folder).map((t) => withFolder(t, ''))
   const name = folder || 'my-tools'
-  downloadText(fileOf({ tools }), `${sanitizeFileName(name, 'tools')}${SETTINGS_EXT}`, 'application/json')
+  downloadText(fileOf({ tools }), `${sanitizeFileName(name, 'tools')}${SETTINGS_EXT}`)
   useUIStore.getState().showStatus(`Exported ${tools.length} tool${tools.length === 1 ? '' : 's'} from "${folder || MY_TOOLS}" — the file is in your downloads.`, 'info')
 }

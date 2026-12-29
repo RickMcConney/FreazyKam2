@@ -11,9 +11,9 @@ import { round4 as mm } from '../util/num'
 
 export type DrawingFormat = 'svg' | 'dxf'
 
-export const DRAWING_FORMATS: Record<DrawingFormat, { label: string; ext: string; mime: string; hint: string }> = {
-  svg: { label: 'SVG', ext: '.svg', mime: 'image/svg+xml', hint: 'Inkscape, Illustrator, browsers — the stock is the page' },
-  dxf: { label: 'DXF', ext: '.dxf', mime: 'application/dxf', hint: 'CAD, CAM and laser software — arcs kept exact' },
+export const DRAWING_FORMATS: Record<DrawingFormat, { label: string; ext: string; hint: string }> = {
+  svg: { label: 'SVG', ext: '.svg', hint: 'Inkscape, Illustrator, browsers — the stock is the page' },
+  dxf: { label: 'DXF', ext: '.dxf', hint: 'CAD, CAM and laser software — arcs kept exact' },
 }
 
 /** Write the selection (or the whole drawing) as `name` + the format's extension. */
@@ -28,7 +28,7 @@ export function exportDrawing(name: string, format: DrawingFormat) {
   const { widthMM, heightMM } = useWorkpieceStore.getState()
   const content = format === 'svg' ? pathsToSvg(paths, { widthMM, heightMM }) : pathsToDxf(paths)
   const filename = name.toLowerCase().endsWith(meta.ext) ? name : `${name}${meta.ext}`
-  downloadText(content, filename, meta.mime)
+  downloadText(content, filename)
   ui.showStatus(
     `Exported ${paths.length} path${paths.length > 1 ? 's' : ''}`
     + `${fromSelection ? ' (selection)' : ''} as ${meta.label}, in mm`
