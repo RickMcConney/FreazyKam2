@@ -12,7 +12,7 @@ usable piece**, rather than as scraps between parts.
 
 ## Using it
 
-Select the parts, open **Nest** under **Modify** in the tool list, set the options, and press **Nest on
+Select the parts, open **Nest** under **Modify** in the tool list (or under **Job** in its **CAM** half), set the options, and press **Nest on
 Stock**.
 
 ![Nine parts packed into the left of the stock, leaving a full-height offcut down the right-hand side](images/09-nest.png)

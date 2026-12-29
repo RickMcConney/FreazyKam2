@@ -3,7 +3,7 @@
 **Nest** packs parts onto the stock to save material.
 
 1. Select the parts.
-2. In the tool list, under **Modify**, click **Nest**.
+2. In the tool list, under **Modify**, click **Nest**. In the **CAM** half it is under **Job**.
 3. Set:
 
    | Setting | Typical |

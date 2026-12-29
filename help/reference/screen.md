@@ -60,7 +60,7 @@ the **×** above its settings.
 | **Modify** | Boolean · Weld · [Revolve](../how-to/revolve-a-line.md) (rotary stock) · Offset · Pattern · Nest · Corners · Along Path · Trace · Duplicate |
 | **Toolpaths** | Profile · Pocket · Drill · V-Carve · Surface · Inlay · Trochoidal · Photo V-Carve · 3D Profile · Fluting. With rotary stock, [Rotary Carve](../how-to/carve-on-a-rotary.md) alone |
 | **Hold-down** | Tabs · Holding Strips |
-| **Job** | [Double-Sided](../how-to/cut-both-sides.md) · [Tiling](../how-to/cut-a-long-board-in-tiles.md) |
+| **Job** | [Nest](../how-to/nest-parts.md) · [Double-Sided](../how-to/cut-both-sides.md) · [Tiling](../how-to/cut-a-long-board-in-tiles.md) |
 
 With something selected, a bar at the bottom of the canvas offers the same **Add toolpath** and **Modify**,
 and **Duplicate**.
