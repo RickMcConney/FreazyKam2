@@ -258,8 +258,9 @@ Nesting moves your parts. Two things follow:
 - **Operations that referenced those paths need regenerating** — they'll be marked amber
   in the **Program**.
 - **Check your holding tabs.** Tabs travel with the path — and are copied onto filled
-  copies — but a tab that was in a sensible place before may now be facing a neighbour with
-  3 mm between them.
+  copies — but a tab may now be facing a neighbour whose cut goes straight through it. The form
+  says how many are lost that way, and **Place Holding Strips** joins the parts instead. The
+  project settings and the export check count a part with only such tabs as not held.
 
 **On a tight nest, use holding strips instead of tabs.** Between closely packed parts, the
 waste a tab holds a part to is itself cut loose by the neighbouring cuts, and the two come

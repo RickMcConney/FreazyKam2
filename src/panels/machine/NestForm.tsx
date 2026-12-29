@@ -11,6 +11,10 @@ import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { useUIStore } from '../../store/uiStore'
 import { groupPathsForNesting } from '../../tools/nestOp'
 import { useToolpathStore, referencedPathIds } from '../../store/toolpathStore'
+import { useHeldParts } from '../../design/HoldDown'
+import { stripHeldIds } from '../../tools/holdStatus'
+import { applyBridges } from '../../tools/bridgesRun'
+import { BRIDGE_DEFAULTS } from '../../cam/bridges'
 import { NumericInput } from '../../components/NumericInput'
 import { cancelWork, isWorkCancelled } from '../../workers/workerClient'
 import { runNest, nestCutGap, NEST_JOB, NEST_DEFAULTS, ROT_LABEL, rotOptionOf, FINE_ROTATION_MAX_PARTS, type NestFormState, type NestReport, type RotOption } from '../../tools/nestRun'
@@ -48,6 +52,8 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
   const widthMM = useWorkpieceStore((s) => s.widthMM)
   const heightMM = useWorkpieceStore((s) => s.heightMM)
   const doubleSided = useWorkpieceStore((s) => s.doubleSided)
+  const bridges = useWorkpieceStore((s) => s.bridges)
+  const stripped = useMemo(() => stripHeldIds(bridges), [bridges, livePaths]) // eslint-disable-line react-hooks/exhaustive-deps
   const tiled = useWorkpieceStore((s) => !!s.tiling)
 
   // A NEST CHIP reopens this form on the SELECTION it has just made — every part of one
@@ -123,6 +129,25 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
 
   const up = <K extends keyof NestFormState>(k: K, v: NestFormState[K]) =>
     setForm((f) => ({ ...f, [k]: v }))
+
+  // TABS THE NEST PUT IN A NEIGHBOUR'S WAY (tools/sweptTabs), on the parts just nested. Read off
+  // the document, so it goes when strips hold them, or the parts are moved apart.
+  const held = useHeldParts()
+  const nested = new Set(selection.map((p) => p.id))
+  const unheld = report ? held.filter((h) => nested.has(h.path.id) && h.swept > 0 && !stripped.has(h.path.id)) : []
+  const sweptCount = unheld.reduce((n, h) => n + h.swept, 0)
+
+  // The Tabs form's own strips, at the size it was last used with. Parts that have strips
+  // already are laid out again with these: an Apply replaces the set (tools/bridgesRun).
+  function placeStrips() {
+    const saved = load('tabs') as { count?: number; heightMM?: number; bridgeWidthMM?: number; rampOn?: boolean; rampDeg?: number } | null
+    const had = new Set(bridges?.pathIds ?? [])
+    const parts = livePaths.filter((p) => (nested.has(p.id) || had.has(p.id)) && !p.stlSrc && !p.imageSrc)
+    const set = applyBridges(parts, bridges?.widthMM ?? saved?.bridgeWidthMM ?? BRIDGE_DEFAULTS.widthMM,
+      bridges?.heightMM ?? saved?.heightMM ?? BRIDGE_DEFAULTS.heightMM, saved?.count ?? BRIDGE_DEFAULTS.count,
+      bridges ? undefined : saved?.rampOn ? saved.rampDeg : 0)
+    useUIStore.getState().showStatus(set ? `${set.lines.length} holding strip${set.lines.length === 1 ? '' : 's'} placed` : 'No room for a holding strip', set ? 'info' : 'warn')
+  }
 
   function handleNest() {
     setError(null)
@@ -358,6 +383,15 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
               + (report.sheets > 1 || form.multiSheet ? ' even on an empty sheet' : '')
               + ' — parked above the stock.'
             : null} />
+      {sweptCount > 0 && (
+        <div className="space-y-1.5">
+          <FormNotice msg={`${sweptCount} tab${sweptCount === 1 ? ' is' : 's are'} cut away by the part next to ${sweptCount === 1 ? 'it' : 'them'}. Holding strips join the parts instead, and every cut lifts over them.`} />
+          <button type="button" onClick={placeStrips}
+            className="w-full py-1.5 rounded text-body font-medium bg-raised border border-strong text-primary hover:bg-hover transition-colors">
+            Place Holding Strips
+          </button>
+        </div>
+      )}
       {error && (
         <p className="text-body text-danger flex items-start gap-1.5">
           <AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}

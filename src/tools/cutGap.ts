@@ -39,7 +39,7 @@ function outlineIds(part: ImportedPath[]): Set<string> {
 }
 
 /** How far `op` cuts past the line, and how much stock its depth passes leave on the wall. */
-function reachOf(op: AnyOperation, paths: ImportedPath[], tools: Tool[]): { reach: number; keep: number } | null {
+export function reachOf(op: AnyOperation, paths: ImportedPath[], tools: Tool[]): { reach: number; keep: number } | null {
   if (op.type === 'profile') {
     const reach = startInputForOp(op, paths, tools)?.cutMarginMM ?? 0
     const finish = op.sharedLines ? 0 : Math.max(0, op.finishPassMM ?? 0)

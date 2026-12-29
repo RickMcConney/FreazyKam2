@@ -10,6 +10,7 @@ import { useToolpathStore } from '../store/toolpathStore'
 import { useTabStore } from '../store/tabStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { holdStatus, stripHeldIds } from '../tools/holdStatus'
+import { sweptTabsNow } from '../tools/sweptTabs'
 import { HOLD_DOWN_ICONS } from '../icons/registry'
 import { openHoldDown } from './openHoldDown'
 
@@ -32,7 +33,7 @@ export function selectionHold(ids: readonly string[]): SelectionHold | null {
   const ws = useWorkpieceStore.getState()
   const n = tabs.reduce((k, t) => k + (sel.has(t.pathId) ? 1 : 0), 0)
   const paths = usePathsStore.getState().paths.filter((p) => sel.has(p.id))
-  const parts = holdStatus(paths, useToolpathStore.getState().operations, ws.thicknessMM, tabs, stripHeldIds(ws.bridges))
+  const parts = holdStatus(paths, useToolpathStore.getState().operations, ws.thicknessMM, tabs, stripHeldIds(ws.bridges), sweptTabsNow())
   if (!parts.length && !n) return null
   return {
     tabs: n,

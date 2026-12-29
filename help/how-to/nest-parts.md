@@ -34,6 +34,14 @@ neither takes the finishing stock off the other. The part that needs most sets t
 
 After you change the tool, the allowance or the finishing pass, nest again.
 
+## If a neighbour cuts your tabs away
+
+A part's profile lifts over its own tabs, not over those of the part next to it. After nesting, the form
+says how many tabs are lost that way. Click **Place Holding Strips** to
+[join the parts with strips](hold-a-nested-sheet.md) instead. Every cut lifts over those.
+
+With **Optimize Path**, a tab on a line two parts share stays.
+
 ## More options
 
 | Option | Use when |

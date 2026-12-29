@@ -12,6 +12,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - Fixed: with a tool-change block that parks the tool, a finish that started right where roughing ended could come down at a slant through the stock. It now goes back over the start point first.
 - An emulator to practise the **Machine** step on, with no machine. See [Practise without a machine](how-to/practise-on-the-emulator.md).
 - **Nest** can take the gap between parts **From Toolpaths**: the cutter's width, plus the stock allowance and the finishing pass on both walls. See [Nest parts](how-to/nest-parts.md#take-the-gap-from-the-toolpaths).
+- After nesting, the form says when a tab is cut away by the part next to it, and offers **Place Holding Strips**. Such a tab no longer counts as holding the part, in the project settings and the export check.
 - **Nest** is also under **Job** in the **CAM** half of the tool list.
 - **Align** → **Distribute** has the same gap, under **Toolpaths**.
 

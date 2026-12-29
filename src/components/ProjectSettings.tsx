@@ -661,6 +661,8 @@ function JobCard() {
   const strips = bridges?.lines.length ?? 0
   const parts = useHeldParts()
   const loose = parts.filter((p) => p.heldBy === 'none')
+  // Tabs that a neighbour cuts away: more tabs go the same way, strips do not (tools/sweptTabs).
+  const swept = loose.some((p) => p.swept > 0)
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
@@ -690,14 +692,15 @@ function JobCard() {
         <JobRow label="Holding strips" value={strips > 0 ? `${strips}` : 'None'}
           action={strips > 0 ? 'Edit…' : 'Add…'} onAction={() => openHoldDown('bridges')} />
         {/* Every part a cut sets free, in one line: the one that comes loose is what matters,
-            and its button puts tabs on exactly those. */}
+            and its button puts tabs on exactly those — or strips between all the parts, where
+            a neighbour's cut goes through the tabs. */}
         <JobRow label="Parts cut free"
           value={parts.length === 0 ? 'None yet'
             : loose.length > 0 ? <span className="inline-flex items-center gap-1.5 text-warn"><span className="w-1.5 h-1.5 rounded-full bg-warn" />{loose.length} of {parts.length} not held</span>
               : <span className="inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-ok" />all {parts.length} held</span>}
-          action={loose.length > 0 ? 'Add tabs…' : undefined}
-          onAction={() => openHoldDown('tabs', loose.map((p) => p.path.id))}
-          title={loose.length > 0 ? `Not held: ${loose.map((p) => p.path.name).join(', ')}. The cutter throws a loose part on its last pass.` : undefined} />
+          action={loose.length > 0 ? (swept ? 'Add strips…' : 'Add tabs…') : undefined}
+          onAction={() => (swept ? openHoldDown('bridges', parts.map((p) => p.path.id)) : openHoldDown('tabs', loose.map((p) => p.path.id)))}
+          title={loose.length > 0 ? `Not held: ${loose.map((p) => p.path.name).join(', ')}. ${swept ? 'The cut of the part beside it goes through its tabs. ' : ''}The cutter throws a loose part on its last pass.` : undefined} />
       </div>
       <div className="border-t border-subtle pt-3 flex flex-col gap-0.5">
         <span className="text-section uppercase text-tertiary mb-1">Layout</span>
