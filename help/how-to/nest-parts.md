@@ -44,7 +44,8 @@ between two parts is cut once. It leaves no room for a stock allowance or a fini
 
 A part's profile lifts over its own tabs, not over those of the part next to it. After nesting, the form
 says how many tabs are lost that way. Click **Place Holding Strips** to
-[join the parts with strips](hold-a-nested-sheet.md) instead. Every cut lifts over those.
+[join the parts with strips](hold-a-nested-sheet.md) instead. Every cut lifts over those, and the parts' own tabs go.
+One undo brings them back.
 
 With **Optimize Path**, a tab on a line two parts share stays.
 

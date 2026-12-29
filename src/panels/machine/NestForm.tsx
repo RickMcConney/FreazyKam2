@@ -147,7 +147,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
     const parts = livePaths.filter((p) => (nested.has(p.id) || had.has(p.id)) && !p.stlSrc && !p.imageSrc)
     const set = applyBridges(parts, bridges?.widthMM ?? saved?.bridgeWidthMM ?? BRIDGE_DEFAULTS.widthMM,
       bridges?.heightMM ?? saved?.heightMM ?? BRIDGE_DEFAULTS.heightMM, saved?.count ?? BRIDGE_DEFAULTS.count,
-      bridges ? undefined : saved?.rampOn ? saved.rampDeg : 0)
+      bridges ? undefined : saved?.rampOn ? saved.rampDeg : 0, true)
     useUIStore.getState().showStatus(set ? `${set.lines.length} holding strip${set.lines.length === 1 ? '' : 's'} placed` : 'No room for a holding strip', set ? 'info' : 'warn')
   }
 
@@ -368,7 +368,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
             : null} />
       {sweptCount > 0 && (
         <div className="space-y-1.5">
-          <FormNotice msg={`${sweptCount} tab${sweptCount === 1 ? ' is' : 's are'} cut away by the part next to ${sweptCount === 1 ? 'it' : 'them'}. Holding strips join the parts instead, and every cut lifts over them.`} />
+          <FormNotice msg={`${sweptCount} tab${sweptCount === 1 ? ' is' : 's are'} cut away by the part next to ${sweptCount === 1 ? 'it' : 'them'}. Holding strips take the place of the tabs, and every cut lifts over them.`} />
           <button type="button" onClick={placeStrips}
             className="w-full py-1.5 rounded text-body font-medium bg-raised border border-strong text-primary hover:bg-hover transition-colors">
             Place Holding Strips

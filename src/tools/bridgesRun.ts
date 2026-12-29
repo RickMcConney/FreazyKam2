@@ -8,6 +8,7 @@ import { useToolpathStore, pathIdsOf, type AnyOperation } from '../store/toolpat
 import { regenerateMany } from '../cam/regenerate'
 import { placeBridges, planSlugStrips, BRIDGE_DEFAULTS, distToBridgeLine, type BridgeSet, type BridgeLine } from '../cam/bridges'
 import { useUIStore } from '../store/uiStore'
+import { useTabStore } from '../store/tabStore'
 import { bridgedOps, holdableParts, holdableHoles, cutterRadiusFor } from './bridgeParts'
 export { bridgedOps, holdableParts, holdableHoles, cutterRadiusFor }
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
@@ -18,8 +19,9 @@ import { buildHoldIndex, stripEnds, type HoldIndex } from '../cam/bridgePick'
  *  the ones an earlier Apply laid. Strips placed or moved BY HAND (`manual`) stay exactly
  *  where they are — a new strip that would land on one is left out — and take the new width
  *  and height, which belong to the set. `rampDeg` is the set's ramp (0 = square; absent keeps
- *  the one it had). Returns the set, or null when there was nothing to hold. */
-export function applyBridges(paths: ImportedPath[], widthMM: number, heightMM: number, count: number, rampDeg?: number): BridgeSet | null {
+ *  the one it had). `replaceTabs` takes the tabs off the paths the strips now hold, in the
+ *  same undo step. Returns the set, or null when there was nothing to hold. */
+export function applyBridges(paths: ImportedPath[], widthMM: number, heightMM: number, count: number, rampDeg?: number, replaceTabs = false): BridgeSet | null {
   const wp = useWorkpieceStore.getState()
   const ops = useToolpathStore.getState().operations
   const parts = holdableParts(paths, ops, wp.thicknessMM, heightMM)
@@ -38,6 +40,12 @@ export function applyBridges(paths: ImportedPath[], widthMM: number, heightMM: n
   const pathIds = [...new Set([...(kept.length > 0 ? wp.bridges!.pathIds : []), ...parts.map((p) => p.id), ...slugs.map((s) => s.hole)])]
   const deg = rampDeg ?? wp.bridges?.rampDeg ?? 0
   const set: BridgeSet = { lines, widthMM, heightMM, pathIds, ...(deg > 0 ? { rampDeg: deg } : {}) }
+  // Before the strips are recorded, so the tabs going lands in their step.
+  if (replaceTabs) {
+    const { tabs, replaceTabs: write } = useTabStore.getState()
+    const held = new Set(pathIds)
+    if (tabs.some((t) => held.has(t.pathId))) write(tabs.filter((t) => !held.has(t.pathId)))
+  }
   wp.setBridges(set)
   regenerateMany(bridgedOps(useToolpathStore.getState().operations))
   return set

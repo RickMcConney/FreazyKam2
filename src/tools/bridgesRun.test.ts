@@ -3,6 +3,8 @@ import { holdableParts, applyBridges, addStrip, moveStrip } from './bridgesRun'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { usePathsStore } from '../store/pathsStore'
+import { useTabStore } from '../store/tabStore'
+import { useTimelineStore } from '../timeline/timelineStore'
 import type { AnyOperation } from '../store/toolpathStore'
 import type { ImportedPath } from '../store/pathsStore'
 
@@ -108,5 +110,36 @@ describe('applying strips again over hand-placed ones', () => {
     const same = lines().filter((l) => Math.hypot((l.x1 + l.x2 - first.x1 - first.x2) / 2, (l.y1 + l.y2 - first.y1 - first.y2) / 2) < 5)
     expect(same).toHaveLength(1)
     expect(same[0].manual).toBe(true)
+  })
+})
+
+describe('strips that take the place of tabs', () => {
+  const A = path('A', rect(10, 10, 60, 60)), B = path('B', rect(76, 10, 60, 60)), far = path('far', rect(160, 10, 20, 20))
+  const step = () => new Promise((r) => setTimeout(r, 0))
+  const tabbed = () => useTabStore.getState().tabs.map((t) => t.pathId)
+  const reset = async () => {
+    usePathsStore.setState({ paths: [A, B, far], selectedIds: [] })
+    useToolpathStore.setState({ operations: [] })
+    useWorkpieceStore.setState({ widthMM: 200, heightMM: 100, thicknessMM: 18, bridges: null })
+    useTabStore.setState({ tabs: [] })
+    useTabStore.getState().applyTabsMany([A, B, far], 2, 5, 2)
+    await step()
+  }
+
+  it('takes the tabs off the parts it holds and no others, and one undo gives them back', async () => {
+    await reset()
+    applyBridges([A, B], 5, 2, 2, undefined, true)
+    await step()
+    expect(tabbed()).toEqual(['far', 'far'])
+    useTimelineStore.getState().undo()
+    await step()
+    expect(useWorkpieceStore.getState().bridges).toBeNull()
+    expect(tabbed()).toHaveLength(6)
+  })
+
+  it('leaves tabs alone unless asked', async () => {
+    await reset()
+    applyBridges([A, B], 5, 2, 2)
+    expect(tabbed()).toHaveLength(6)
   })
 })
