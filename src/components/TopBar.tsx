@@ -164,7 +164,7 @@ function ProjectName({ onRename }: { onRename: () => void }) {
   return (
     <button type="button" onClick={onRename} title="Rename the project"
       className="group h-7 flex items-center gap-1.5 px-2 rounded-md text-body text-primary hover:bg-hover min-w-0">
-      <span className="app-project-name max-w-[80px] min-[1120px]:max-w-[220px] truncate">{name}</span>
+      <span className="app-project-name max-w-[80px] min-[1120px]:max-w-[140px] min-[1366px]:max-w-[220px] truncate">{name}</span>
       <Pencil size={12} className="text-icon max-[899px]:hidden opacity-0 group-hover:opacity-100 touch:opacity-100 transition-opacity flex-shrink-0" />
     </button>
   )
@@ -216,14 +216,15 @@ function Units() {
 }
 
 /** On a narrow bar (a tablet, a small window) what is set once and left alone is one menu, so
- *  Undo, Search and Export G-code always fit. */
-function MoreMenu({ onMcp }: { onMcp: () => void }) {
+ *  Undo and Export G-code always fit. */
+function MoreMenu({ onMcp, search }: { onMcp: () => void; search: boolean }) {
   const units = useWorkpieceStore((s) => s.units)
   const feedTime = useWorkpieceStore((s) => s.feedTime)
   const darkMode = useUIStore((s) => s.darkMode)
   const { setUnits, setFeedTime } = useWorkpieceStore.getState()
   const u = units === 'in' ? 'in' : 'mm'
   const items: MenuItem[] = [
+    ...(search ? [{ label: 'Search', icon: <Search size={14} />, title: 'Search commands, objects, operations and tools', shortcut: shortcutLabel('palette'), onSelect: openPalette }] : []),
     { kind: 'label', label: 'Units' },
     { label: 'Millimetres', checked: units !== 'in', help: helpAttr('units'), onSelect: () => setUnits('mm') },
     { label: 'Inches', checked: units === 'in', help: helpAttr('units'), onSelect: () => setUnits('in') },
@@ -242,7 +243,10 @@ function MoreMenu({ onMcp }: { onMcp: () => void }) {
 }
 
 export default function TopBar() {
-  const compact = useMedia('(max-width: 1119.98px)')
+  // Below xl, where the step names go too; on a touch screen always, its controls being bigger.
+  const compact = useMedia('(max-width: 1279.98px), (pointer: coarse)')
+  // An upright tablet: Search goes in the menu as well.
+  const tight = useMedia('(max-width: 899.98px)')
   const darkMode = useUIStore((s) => s.darkMode)
   const toggleDarkMode = useUIStore((s) => s.toggleDarkMode)
   const helpMode = useUIStore((s) => s.helpMode)
@@ -287,7 +291,7 @@ export default function TopBar() {
     <header className="app-titlebar relative h-12 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-3 px-3 max-[899px]:gap-1.5 max-[899px]:px-2 bg-app border-b border-subtle flex-shrink-0 select-none">
       <div className="flex items-center gap-2.5 min-w-0">
         <Logo size={22} className="text-primary flex-shrink-0 max-[899px]:hidden" />
-        <span className="app-wordmark hidden min-[1120px]:inline text-body font-semibold text-primary">FreazyKam</span>
+        <span className="app-wordmark hidden xl:inline text-body font-semibold text-primary">FreazyKam</span>
         <Divider vertical className="max-[899px]:hidden" />
         <FileMenu />
         <WorkshopMenu />
@@ -303,9 +307,9 @@ export default function TopBar() {
           onClick={undo} disabled={!localUndo && !canUndo}><Undo2 size={16} /></IconButton>
         <IconButton label={`Redo (${shortcutLabel('redo')})`} {...helpAttr('undo-redo')} size={28}
           onClick={redo} disabled={!localRedo && !canRedo}><Redo2 size={16} /></IconButton>
-        <Divider vertical className="mx-1.5" />
-        <IconButton label={`Search commands, objects, operations and tools (${shortcutLabel('palette')})`} size={28} onClick={openPalette}><Search size={16} /></IconButton>
-        {compact ? <MoreMenu onMcp={() => setMcpOpen(true)} /> : <>
+        {!tight && <Divider vertical className="mx-1.5" />}
+        {!tight && <IconButton label={`Search commands, objects, operations and tools (${shortcutLabel('palette')})`} size={28} onClick={openPalette}><Search size={16} /></IconButton>}
+        {compact ? <MoreMenu search={tight} onMcp={() => setMcpOpen(true)} /> : <>
         <Units />
         <McpButton onClick={() => setMcpOpen(true)} />
         <IconButton label={darkMode ? 'Light theme' : 'Dark theme'} {...helpAttr('theme')} size={28} onClick={toggleDarkMode}>
@@ -319,7 +323,7 @@ export default function TopBar() {
             active={helpMode} size={28} onClick={() => setHelpMode(!helpMode)}><CircleHelp size={16} /></IconButton>
         </span>
         </>}
-        <span className="w-1 min-[1120px]:w-3" />
+        <span className="w-1 xl:w-3" />
         <button type="button" {...helpAttr('export-gcode')} onClick={() => setExportOpen(true)}
           title={hasToolpaths ? 'Export G-code' : 'Export G-code (no toolpaths yet)'}
           className="flex items-center gap-2 h-8 px-3 rounded-md bg-inverse text-on-inverse text-body font-semibold hover:bg-inverse/90 transition-colors">
