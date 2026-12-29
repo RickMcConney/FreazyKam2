@@ -128,7 +128,7 @@ function scaledSizeFor(font: any, { fontFamily, fontSize }: TextParams): number 
 
 /** A font path's commands (screen Y-down, as opentype.js and the stroke shim both give them)
  *  as a CNC Y-up d string, moved by (bx, by). */
-function commandsToD(commands: any[], bx: number, by: number): string {
+export function commandsToD(commands: any[], bx: number, by: number): string {
   const cmds: string[] = []
   for (const cmd of commands) {
     switch (cmd.type) {

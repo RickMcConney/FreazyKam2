@@ -37,6 +37,22 @@ describe('the page zoom guard', () => {
     }
   })
 
+  it('stops a touch of two fingers, and leaves one finger to scroll and tap', () => {
+    const { win, doc } = fakePage()
+    const remove = installPageZoomGuard(doc)
+    const touch = (type: string, fingers: number) => {
+      const e = Object.assign(new Event(type, { cancelable: true }), { touches: { length: fingers } })
+      win.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    for (const t of ['touchstart', 'touchmove']) {
+      expect(touch(t, 1), t).toBe(false)
+      expect(touch(t, 2), t).toBe(true)
+    }
+    remove()
+    expect(touch('touchmove', 2)).toBe(false)
+  })
+
   it('lets a finger scroll the page but not pinch it, and puts everything back when removed', () => {
     const { win, doc } = fakePage()
     const remove = installPageZoomGuard(doc)

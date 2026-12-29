@@ -411,6 +411,28 @@ describe('generateGcode — tool changes', () => {
   })
 })
 
+describe('generateGcode — a tool-change block that parks the tool', () => {
+  const PARK = { ...POST, toolChangeGcode: 'M5\nG0 Z{safeZ}\nG0 X0 Y0\nM0' }
+  const change = { x: 10, y: 20, z: 5, rapid: true, toolChange: 't2' }
+  const firstMoves = (post: PostProcessorProfile, ...after: MotionSegment[]) => {
+    const lines = gen([makeOp([rapid(0, 0, 5), cut(0, 0, -1), cut(10, 20, -1), change, ...after])], post).split('\n')
+    return lines.slice(lines.findIndex((l) => l.startsWith('M0'))).filter((l) => /^G[0-3] /.test(l)).slice(0, 2)
+  }
+
+  it('goes back over the start point before a cut that begins right there', () => {
+    expect(firstMoves(PARK, cut(10, 20, -1), cut(30, 20, -1))).toEqual(['G0 X10.000 Y20.000 Z5.000', 'G1 X10.000 Y20.000 Z-1.000 F200'])
+  })
+  it('goes back over it when the finish opens with a rapid to the same spot, which is left out', () => {
+    expect(firstMoves(PARK, rapid(10, 20, 5), cut(10, 20, -1))).toEqual(['G0 X10.000 Y20.000 Z5.000', 'G1 X10.000 Y20.000 Z-1.000 F200'])
+  })
+  it('goes back over it before a rapid that comes down there', () => {
+    expect(firstMoves(PARK, rapid(10, 20, 1), cut(10, 20, -1))).toEqual(['G0 X10.000 Y20.000 Z5.000', 'G0 X10.000 Y20.000 Z1.000'])
+  })
+  it('goes straight to a start point elsewhere, at the safe height', () => {
+    expect(firstMoves(PARK, rapid(40, 20, 5), cut(40, 20, -1))).toEqual(['G0 X40.000 Y20.000 Z5.000', 'G1 X40.000 Y20.000 Z-1.000 F200'])
+  })
+})
+
 describe('generateGcode — stock-simulation header for the CNC GCode Tools viewer', () => {
   const twoTools = () => gen([makeOp([
     rapid(0, 0, 5), cut(0, 0, -1), cut(10, 0, -1),

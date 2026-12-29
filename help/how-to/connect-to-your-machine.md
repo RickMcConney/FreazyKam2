@@ -2,6 +2,8 @@
 
 **First time?** [Install the relay file](install-the-relay.md), or use the [desktop app](install-the-desktop-app.md), which doesn't need it.
 
+**No machine at hand?** [Practise on the emulator](practise-on-the-emulator.md).
+
 1. Click **Machine** at the top of the window.
 2. In the card at the top left, type the address: `fluidnc.local` or the IP address. Just the address.
 3. Click **Connect**.

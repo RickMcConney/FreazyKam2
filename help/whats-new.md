@@ -9,12 +9,15 @@ Newest first. The date at the bottom right of the app is the version you have.
 - **Machine** step on a tablet held upright: position, bed, overrides and jog are one column, with **STOP** always in view.
 - On a touch screen, buttons, rows and fields are bigger. What a mouse finds by hovering is always there, or under **⋯** on the row.
 - In **Program**, drag an operation by its grip with a finger. Anywhere else on the list, a finger scrolls.
-- The screen stays on while a job runs, where the browser allows it. It needs FreazyKam opened over https.
+- The screen stays on while a job runs, where the browser allows it. It needs FreazyKam opened over https, and on an iPad iPadOS 16.4 or later.
 - On a phone, FreazyKam says it does not fit, and the **Machine** step is off: that screen is too small to run a machine from.
+- Works in Safari from version 15.4, so on iPads that stop at iPadOS 15 too. It needed 16.4. A browser that is too old now says so, instead of asking you to reload.
 - Machine step: at a tool change the **Job** card says **Waiting for you** and names the bit to fit.
 - Machine step: in **Alarm**, the card says what happened and what to do. After a limit switch, a move past the machine's travel or an emergency stop the button is **Reset**, as FluidNC ignores **Unlock** there.
 - Machine step: click the X, Y or Z position to type one. **Set** makes the spot where the tool stands that number, **Go** moves the axis there. See [Type a position](reference/machine-tab.md#type-a-position).
 - Machine step: a sound when a job is done, and another when it stops early. The **bell** on the **Job** card turns it off.
+- Fixed: with a tool-change block that parks the tool, a finish that started right where roughing ended could come down at a slant through the stock. It now goes back over the start point first.
+- An emulator to practise the **Machine** step on, with no machine. See [Practise without a machine](how-to/practise-on-the-emulator.md).
 
 ## December 28, 2026
 
@@ -57,6 +60,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - **Desktop app**, from the next version: the top bar is the window's title bar, and drags it. The window opens where you left it, and dialogs and window buttons follow the light or dark theme.
 - Desktop app: a real menu bar, with File, Edit, View and Workshop as in the app. On Windows and Linux it stays hidden, as the top bar has the same menus.
 - Desktop app: double-click a `.fkam` or `.fkset` to open it. **Save** writes to the open file, **Save as…** to a new one, and the File menu lists recent projects.
+- Desktop app: `.fkam` and `.fkset` files have their own icons. (Not with the Linux AppImage.)
 - Desktop app: closing with unsaved work asks whether to save it, and after a crash your work comes back.
 - Desktop app on Linux: packages for Debian and Ubuntu (`.deb`) and Fedora and openSUSE (`.rpm`), beside the AppImage.
 - Desktop app: connecting an AI assistant no longer needs Node.js. The server comes with the app, and the **AI assistant (MCP)** dialog has the lines to copy. (Not in the Linux AppImage.)

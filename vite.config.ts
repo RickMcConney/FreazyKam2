@@ -136,6 +136,9 @@ export default defineConfig({
     plugins: () => [jspolyPlugin],
   },
   build: {
+    // Vite's own list, but Safari from 15.4 and not 16.4: iPads that stop at iPadOS 15 are still in
+    // use. It rewrites syntax only; oldBrowsers.test.ts keeps out what it cannot rewrite.
+    target: ['chrome111', 'edge111', 'firefox114', 'safari15.4'],
     rollupOptions: {
       // Two HTML entries. The landing page is listed first so it is the site root.
       input: {

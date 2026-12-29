@@ -858,7 +858,7 @@ export function* writeProgram(
         // the spindle and paused for the swap wherever the last cut left the tool — still in
         // the stock — and the new tool's first rapid then ran diagonally out of the cut.
         // Lift there FIRST, with the old tool still in, then change.
-        if (seg.x !== prevX || seg.y !== prevY || seg.z !== prevZ || (onBar && seg.a !== prevA)) {
+        const toMarker = () => {
           const [mx, my] = mach(seg.x, seg.y)
           const xn = rnd(toOut(mx, profile))
           const yn = rnd(toOut(my, profile))
@@ -868,6 +868,7 @@ export function* writeProgram(
           }))
           emitX = xn; emitY = yn
         }
+        if (seg.x !== prevX || seg.y !== prevY || seg.z !== prevZ || (onBar && seg.a !== prevA)) toMarker()
         const newTool = toolsById[seg.toolChange]
         if (newTool && seg.toolChange !== lastToolId) {
           toolSeq.push(newTool)
@@ -889,6 +890,13 @@ export function* writeProgram(
           lastRpm = newFeeds.rpm
           lastToolId = seg.toolChange
           Object.assign(modal, unknownModal())
+          // The user's tool-change block may have parked the tool elsewhere. A first move that goes
+          // off at the marker's height or above is safe from anywhere; one that starts AT the
+          // marker is not: it would come down on a slant from the parking place, through the stock.
+          const next = segs[i + 1]
+          const goesOff = next?.rapid && next.z >= seg.z
+            && (next.x !== seg.x || next.y !== seg.y || next.z !== seg.z || (onBar !== null && next.a !== seg.a))
+          if (next && !goesOff) toMarker()
         }
         prevX = seg.x; prevY = seg.y; prevZ = seg.z; prevA = seg.a ?? NaN
         continue
@@ -1064,10 +1072,11 @@ export function shiftEndBlockZ(line: string, zOffOut: number, decs: number): str
   const tail = semi < 0 ? '' : line.slice(semi)
   // Split into code and (...) comment pieces; only the code pieces are rewritten.
   const parts = code.split(/(\([^)]*\)?)/)
-  if (/(?<![A-Za-z\d.])[Gg]0*53(?![\d.])/.test(parts.filter((_, i) => i % 2 === 0).join(' '))) return line
+  // No lookbehind, (?<!…): Safari before 16.4 cannot read a file that has one, and shows nothing at all.
+  if (/(?:^|[^A-Za-z\d.])[Gg]0*53(?![\d.])/.test(parts.filter((_, i) => i % 2 === 0).join(' '))) return line
   return parts.map((p, i) => i % 2 === 1 ? p
-    : p.replace(/(?<![A-Za-z])([Zz])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g,
-        (_, z, n) => `${z}${f(parseFloat(n) + zOffOut, decs)}`)).join('') + tail
+    : p.replace(/([A-Za-z]?)([Zz])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g,
+        (all, before, z, n) => before ? all : `${z}${f(parseFloat(n) + zOffOut, decs)}`)).join('') + tail
 }
 
 // ─── Split-by-tool export ──────────────────────────────────────────────────

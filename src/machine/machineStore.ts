@@ -1362,12 +1362,12 @@ export const useMachineStore = create<MachineState>()(
           void send('!', false)
         },
         resume: () => void send('~', true),
-        softReset: () => { watch.endedByUser(); macroAbort = true; endSpin(); failProbeWait('Probing stopped by a reset'); logAction('Soft reset', '\x18'); void send('\x18', false) },
         clearAlarm: () => {
           if (get().link !== 'connected') return
           if (alarmInfo(get().alarmCode).action === 'reset') get().softReset()
           else void send('$X', true)
         },
+        softReset: () => { watch.endedByUser(); macroAbort = true; endSpin(); failProbeWait('Probing stopped by a reset'); logAction('Soft reset', '\x18'); void send('\x18', false) },
         cancelJob: () => {
           if (!holdComplete(get().position)) return
           logAction('Cancel job (reset at Hold:0 — no alarm, position kept)', '\x18')

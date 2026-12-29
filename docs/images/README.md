@@ -44,7 +44,7 @@ A recipe opens a fixture project (`docs/01-circles.fkam` for chapter 1), clicks 
 app the way the guide tells the reader to, and keeps either the whole app or a panel found
 by what is in it — so a panel that grows or moves is still found. When a shot fails, the
 screen at the failure is saved beside it as `*-FAILED.png`. The machine pictures
-(`12-`) use the stand-in controller, `scripts/mock-fluidnc.mjs`, and need the app on port 5173,
+(`12-`) use the stand-in controller, `controller/mock-fluidnc.mjs`, and need the app on port 5173,
 the one the relay answers: `npm run dev`, then
 `npm run shots -- 12- --url http://localhost:5173/app/`. Add a recipe whenever you add a
 picture; the manual routine below is for the shots that have none yet, and for gestures a
