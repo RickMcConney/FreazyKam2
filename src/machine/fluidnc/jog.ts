@@ -49,11 +49,12 @@ export type ZeroAxis = Axis | 'a'
 /**
  * `G10 L20 P0 X0` — make the current position the work zero on the named axes.
  * P0 is the ACTIVE coordinate system (G54 unless the user picked another), so
- * zeroing never silently writes to a system the job will not run in.
+ * zeroing never silently writes to a system the job will not run in. With `at`, the position
+ * becomes that instead of 0 (mm): the edge finder's radius, say.
  */
-export function zeroCommand(axes: ZeroAxis[]): string | null {
-  if (!axes.length) return null
-  return `G10 L20 P0 ${axes.map((a) => `${a.toUpperCase()}0`).join(' ')}`
+export function zeroCommand(axes: ZeroAxis[], at = 0): string | null {
+  if (!axes.length || !Number.isFinite(at)) return null
+  return `G10 L20 P0 ${axes.map((a) => `${a.toUpperCase()}${fmt(at)}`).join(' ')}`
 }
 
 /** Whole turns A stands from its zero. */
@@ -80,17 +81,19 @@ export function dropTurnsCommand(workA: number): string | null {
  * The jogs that take the tool to work position (x, y): an absolute (G90) jog in
  * work coordinates, so the stop button cancels it like any other jog. When
  * `liftToZ` is given, Z rises to it FIRST, so the tool is not dragged across the
- * stock — the caller passes it only when the tool is below that height.
+ * stock — the caller passes it only when the tool is below that height. An axis given as
+ * null stays where it is.
  */
 export function goToCommands(
-  x: number, y: number, feedXY: number,
+  x: number | null, y: number | null, feedXY: number,
   lift?: { z: number; feedZ: number },
 ): string[] {
-  if (!(feedXY > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return []
+  const words = [['X', x], ['Y', y]].filter((w): w is [string, number] => w[1] !== null)
+  if (!(feedXY > 0) || !words.length || words.some(([, v]) => !Number.isFinite(v))) return []
   const cmds: string[] = []
   const l = lift && zMoveCommand(lift.z, lift.feedZ)
   if (l) cmds.push(l)
-  cmds.push(`$J=G90 G21 X${fmt(x)} Y${fmt(y)} F${Math.round(feedXY)}`)
+  cmds.push(`$J=G90 G21 ${words.map(([a, v]) => a + fmt(v)).join(' ')} F${Math.round(feedXY)}`)
   return cmds
 }
 

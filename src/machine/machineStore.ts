@@ -220,6 +220,8 @@ interface MachineState {
   setSpinRpm: (rpm: number) => void
   /** Make the current position the work zero on these axes (active coordinate system). */
   zero: (axes: ZeroAxis[]) => void
+  /** Make the current position work `mm` on this axis: `zero`, at another number. */
+  setWork: (axis: Axis, mm: number) => void
   /** Forget A's whole turns without moving it (see dropTurnsCommand). */
   dropTurns: () => void
   setHasHoming: (v: boolean) => void
@@ -237,6 +239,8 @@ interface MachineState {
    * the safe height, it is raised to the safe height first.
    */
   goTo: (x: number, y: number) => Promise<void>
+  /** The same for one axis alone, which must be zeroed; Z goes straight there, at the Z feed. */
+  goToAxis: (axis: Axis, mm: number) => Promise<void>
   /**
    * Z to the safe height (up OR down — it is a height above the stock either way),
    * then X0 Y0. Needs all three axes zeroed: without a Z zero there is no knowing
@@ -512,6 +516,22 @@ export const useMachineStore = create<MachineState>()(
         if (now !== 'Run' && now !== 'Jog') { ourHold = false; pendingMessage = null }
       }
       const markOurHold = () => { if (['Run', 'Jog'].includes(get().position.state)) ourHold = true }
+      const setOffset = (axes: ZeroAxis[], at: number) => {
+        const cmd = zeroCommand(axes, at)
+        if (!cmd || get().link !== 'connected') return
+        void send(cmd, true)
+        const zeroed = { ...get().zeroed }
+        const mpos = get().position.mpos
+        for (const a of axes) {
+          zeroed[a] = true
+          if (a === 'a') continue
+          // G10 L20 makes the offset the current machine position, less `at`. Only a homed
+          // axis's machine position means the same thing after the next homing.
+          if (homed[a]) restorable[a] = mpos[a === 'x' ? 0 : a === 'y' ? 1 : 2] - at
+          else delete restorable[a]
+        }
+        set({ zeroed })
+      }
 
       const teardown = (error: string | null) => {
         endSpin()
@@ -1089,22 +1109,8 @@ export const useMachineStore = create<MachineState>()(
           if (spin) restartSpin(spin)
         },
 
-        zero: (axes) => {
-          const cmd = zeroCommand(axes)
-          if (!cmd || get().link !== 'connected') return
-          void send(cmd, true)
-          const zeroed = { ...get().zeroed }
-          const mpos = get().position.mpos
-          for (const a of axes) {
-            zeroed[a] = true
-            if (a === 'a') continue
-            // G10 L20 makes the offset the current machine position. Only a homed
-            // axis's machine position means the same thing after the next homing.
-            if (homed[a]) restorable[a] = mpos[a === 'x' ? 0 : a === 'y' ? 1 : 2]
-            else delete restorable[a]
-          }
-          set({ zeroed })
-        },
+        zero: (axes) => setOffset(axes, 0),
+        setWork: (axis, mm) => { if (get().position.state === 'Idle') setOffset([axis], mm) },
 
         dropTurns: () => {
           const { position, link: up } = get()
@@ -1172,11 +1178,16 @@ export const useMachineStore = create<MachineState>()(
         },
 
         goTo: async (x, y) => {
-          const { zeroed, position, jogFeedXY, jogFeedZ } = get()
+          const { zeroed, jogFeedXY } = get()
           if (!zeroed.x || !zeroed.y) return
-          const safeZ = safeWorkZ()
-          const lift = zeroed.z && position.wpos[2] < safeZ - 1e-3 ? { z: safeZ, feedZ: jogFeedZ } : undefined
-          for (const cmd of goToCommands(x, y, jogFeedXY, lift)) await send(cmd, true)
+          for (const cmd of goToCommands(x, y, jogFeedXY, liftFirst())) await send(cmd, true)
+        },
+        goToAxis: async (axis, mm) => {
+          const { zeroed, position, jogFeedXY, jogFeedZ, link: up } = get()
+          if (up !== 'connected' || !zeroed[axis] || position.state !== 'Idle') return
+          const cmds = axis === 'z' ? [zMoveCommand(mm, jogFeedZ)]
+            : goToCommands(axis === 'x' ? mm : null, axis === 'y' ? mm : null, jogFeedXY, liftFirst())
+          for (const cmd of cmds) if (cmd) await send(cmd, true)
         },
 
         sdRefresh: async (path) => {
@@ -1363,6 +1374,15 @@ export function safeWorkZ(): number {
   const ws = useWorkpieceStore.getState()
   return ws.safeHeightMM + stockZOffsetMM(ws)
 }
+
+/** The lift that comes before a move across: only when Z is zeroed and the tool is below the safe height. */
+function liftFirst(): { z: number; feedZ: number } | undefined {
+  const { zeroed, position, jogFeedZ } = useMachineStore.getState()
+  const z = safeWorkZ()
+  return zeroed.z && position.wpos[2] < z - 1e-3 ? { z, feedZ: jogFeedZ } : undefined
+}
+/** Will goToAxis lift Z first? */
+export const goAxisLifts = (axis: Axis): boolean => axis !== 'z' && !!liftFirst()
 
 // The relay window follows the toolbar's light/dark toggle while it is open.
 useUIStore.subscribe((s, prev) => {
