@@ -45,6 +45,7 @@ import { cx, Segmented, TILE_CLS, TILE_INNER, TileLabel, tileLook } from '../ui'
 import { selectAllOnSheet } from '../canvas/useSheets'
 import { armShape, showToolGroup } from './toolMenus'
 import { useStartPanel } from './StartPanel'
+import { usePanelFold } from './panelRoom'
 
 type Row = {
   key: string
@@ -161,8 +162,9 @@ export default function ToolRail() {
   // While something new is set up its panel stands in the list's place. The list is hidden,
   // not unmounted: it still switches to the half of what is active, and comes back
   // scrolled where it was.
-  const replaced = useStartPanel() !== null
-  const collapsed = useUIStore((s) => s.railCollapsed)
+  // On a narrow window with the right panel open, both are folded, and the strip shows.
+  const { folded: collapsed, narrow, setFolded } = usePanelFold('left')
+  const replaced = useStartPanel() !== null && !(narrow && collapsed)
   const mode = useUIStore((s) => s.railMode)
   const tiles = useUIStore((s) => s.railView) === 'tiles' && !collapsed
   const groups = allGroups.filter((g) => railModeOf(g.key) === mode)
@@ -268,7 +270,7 @@ export default function ToolRail() {
         <div className={cx('flex items-center gap-1 flex-shrink-0 h-8 mb-[11px]', collapsed ? 'justify-center' : 'pr-0.5')}>
           {/* First, in the same spot folded or not, so folding and unfolding is one click with
               the pointer left where it is. */}
-          <button type="button" onClick={() => { hideTip(); ui().setRailCollapsed(!collapsed) }}
+          <button type="button" onClick={() => { hideTip(); setFolded(!collapsed) }}
             title={collapsed ? 'Show the tools\' names' : 'Fold the list to its icons'}
             aria-label={collapsed ? 'Expand the tool list' : 'Collapse the tool list'}
             className={cx('flex items-center justify-center w-7 h-7 rounded-md text-icon hover:text-primary hover:bg-hover flex-shrink-0', !collapsed && 'ml-1')}>

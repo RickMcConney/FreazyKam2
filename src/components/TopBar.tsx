@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import {
   ChevronDown, DraftingCompass, Box, Joystick, Undo2, Redo2, Moon, Sun, CircleHelp, Download, Search,
   FilePlus, FolderOpen, Save, Import, Share, Pencil, Plug, Wrench, FileCode2, Check, Gauge, SlidersHorizontal,
-  Layers,
+  Layers, Ellipsis, Sparkles,
 } from 'lucide-react'
 import { useUIStore, type Step, type LibraryTab } from '../store/uiStore'
 import { useTimelineStore } from '../timeline/timelineStore'
@@ -35,7 +35,9 @@ import ConfirmDiscardDialog from './ConfirmDiscardDialog'
 import ScreenCalibrationDialog from './ScreenCalibrationDialog'
 import HelpPanel from '../panels/HelpPanel'
 import { McpDialog, DOT } from '../panels/McpPanel'
-import { helpAttr } from '../help/helpTopics'
+import { helpAttr, WHATS_NEW } from '../help/helpTopics'
+import { openHelp } from '../help/HelpMode'
+import { useMedia } from '../util/useMedia'
 import Logo from './Logo'
 import { openProjectSettings } from '../design/openProjectSettings'
 import { useProjectStore } from '../store/projectStore'
@@ -162,7 +164,7 @@ function ProjectName({ onRename }: { onRename: () => void }) {
   return (
     <button type="button" onClick={onRename} title="Rename the project"
       className="group h-7 flex items-center gap-1.5 px-2 rounded-md text-body text-primary hover:bg-hover min-w-0">
-      <span className="app-project-name max-w-[220px] truncate">{name}</span>
+      <span className="app-project-name max-w-[90px] min-[1120px]:max-w-[220px] truncate">{name}</span>
       <Pencil size={12} className="text-icon opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
     </button>
   )
@@ -213,7 +215,34 @@ function Units() {
   )
 }
 
+/** On a narrow bar (a tablet, a small window) what is set once and left alone is one menu, so
+ *  Undo, Search and Export G-code always fit. */
+function MoreMenu({ onMcp }: { onMcp: () => void }) {
+  const units = useWorkpieceStore((s) => s.units)
+  const feedTime = useWorkpieceStore((s) => s.feedTime)
+  const darkMode = useUIStore((s) => s.darkMode)
+  const { setUnits, setFeedTime } = useWorkpieceStore.getState()
+  const u = units === 'in' ? 'in' : 'mm'
+  const items: MenuItem[] = [
+    { kind: 'label', label: 'Units' },
+    { label: 'Millimetres', checked: units !== 'in', help: helpAttr('units'), onSelect: () => setUnits('mm') },
+    { label: 'Inches', checked: units === 'in', help: helpAttr('units'), onSelect: () => setUnits('in') },
+    { kind: 'label', label: 'Feeds shown per' },
+    { label: `${u}/min`, checked: feedTime !== 's', help: helpAttr('feed-time'), onSelect: () => setFeedTime('min') },
+    { label: `${u}/s`, checked: feedTime === 's', help: helpAttr('feed-time'), title: 'Display only: the G-code is always per minute', onSelect: () => setFeedTime('s') },
+    { kind: 'separator' },
+    { label: 'AI assistant (MCP)', icon: <Plug size={14} />, help: helpAttr('mcp'), onSelect: onMcp },
+    { label: darkMode ? 'Light theme' : 'Dark theme', icon: darkMode ? <Sun size={14} /> : <Moon size={14} />, help: helpAttr('theme'), onSelect: () => useUIStore.getState().toggleDarkMode() },
+    { kind: 'separator' },
+    { label: 'Help', icon: <CircleHelp size={14} />, title: 'Then click any button or panel to read about it', onSelect: () => useUIStore.getState().setHelpMode(true) },
+    { label: "What's new", icon: <Sparkles size={14} />, onSelect: () => openHelp(WHATS_NEW) },
+  ]
+  return <Menu align="right" title="More: units, assistant, theme, help" buttonClassName="h-7 w-7 justify-center text-icon hover:text-primary"
+    items={items} trigger={<Ellipsis size={16} />} />
+}
+
 export default function TopBar() {
+  const compact = useMedia('(max-width: 1119.98px)')
   const darkMode = useUIStore((s) => s.darkMode)
   const toggleDarkMode = useUIStore((s) => s.toggleDarkMode)
   const helpMode = useUIStore((s) => s.helpMode)
@@ -258,7 +287,7 @@ export default function TopBar() {
     <header className="app-titlebar relative h-12 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-3 px-3 bg-app border-b border-subtle flex-shrink-0 select-none">
       <div className="flex items-center gap-2.5 min-w-0">
         <Logo size={22} className="text-primary flex-shrink-0" />
-        <span className="app-wordmark text-body font-semibold text-primary">FreazyKam</span>
+        <span className="app-wordmark hidden min-[1120px]:inline text-body font-semibold text-primary">FreazyKam</span>
         <Divider vertical />
         <FileMenu />
         <WorkshopMenu />
@@ -276,6 +305,7 @@ export default function TopBar() {
           onClick={redo} disabled={!localRedo && !canRedo}><Redo2 size={16} /></IconButton>
         <Divider vertical className="mx-1.5" />
         <IconButton label={`Search commands, objects, operations and tools (${shortcutLabel('palette')})`} size={28} onClick={openPalette}><Search size={16} /></IconButton>
+        {compact ? <MoreMenu onMcp={() => setMcpOpen(true)} /> : <>
         <Units />
         <McpButton onClick={() => setMcpOpen(true)} />
         <IconButton label={darkMode ? 'Light theme' : 'Dark theme'} {...helpAttr('theme')} size={28} onClick={toggleDarkMode}>
@@ -288,12 +318,13 @@ export default function TopBar() {
           <IconButton label={helpMode ? 'Leave help mode (Esc)' : 'Help (?) — then click any button or panel to read about it'}
             active={helpMode} size={28} onClick={() => setHelpMode(!helpMode)}><CircleHelp size={16} /></IconButton>
         </span>
-        <span className="w-3" />
+        </>}
+        <span className="w-1 min-[1120px]:w-3" />
         <button type="button" {...helpAttr('export-gcode')} onClick={() => setExportOpen(true)}
           title={hasToolpaths ? 'Export G-code' : 'Export G-code (no toolpaths yet)'}
           className="flex items-center gap-2 h-8 px-3 rounded-md bg-inverse text-on-inverse text-body font-semibold hover:bg-inverse/90 transition-colors">
           <Download size={16} />
-          Export G-code
+          {compact ? 'Export' : 'Export G-code'}
         </button>
       </div>
 

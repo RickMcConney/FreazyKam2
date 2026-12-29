@@ -65,6 +65,7 @@ import { matchShortcut } from './shortcuts'
 import { ContextMenuHost } from './ui/contextMenu'
 import { dialogOpen, modalOpen } from './ui/layers'
 import { stepProgram } from './design/stepProgram'
+import { usePanelFold } from './design/panelRoom'
 import { CommandPalette, togglePalette } from './components/CommandPalette'
 import { setActiveTheme } from './colors'
 
@@ -107,12 +108,11 @@ function MainWorkspace() {
 function LeftColumn() {
   const step = useUIStore((s) => s.step)
   const hasGcode = useSimStore((s) => !!s.gcode)
-  const folded = useUIStore((s) => s.simGcodeCollapsed)
+  const { folded, setFolded: fold } = usePanelFold('left')
   const column = 'flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
   if (step === 'machine') return <aside className={`w-[280px] xl:w-[320px] ${column}`} aria-label="Machine and job"><SdCardPanel /></aside>
   if (step === 'simulate') {
     if (!hasGcode) return null
-    const fold = useUIStore.getState().setSimGcodeCollapsed
     return folded ? (
       <aside className={`w-[48px] items-center pt-2.5 gap-1 ${column}`} aria-label="G-code (folded)">
         <IconButton label="Show the G-code" size={28} onClick={() => fold(false)}><PanelLeftOpen size={16} /></IconButton>
@@ -507,7 +507,7 @@ export default function App() {
     if (activeTool === 'gear') loadFont(SINGLE_LINE_FONT_FAMILY)
   }, [activeTool])
   return (
-    <div className="h-screen w-screen flex flex-col bg-app text-primary overflow-hidden">
+    <div className="h-dvh w-screen flex flex-col bg-app text-primary overflow-hidden">
       <TopBar />
       <UpdateBar />
       <div className="flex flex-1 overflow-hidden">

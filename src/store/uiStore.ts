@@ -48,6 +48,7 @@ export type RegionPickOp = 'pocket' | 'vcarve' | 'profile' | 'trochoidal' | 'inl
 export type PickerPanel = 'toolpaths' | 'pathtools' | 'holddown'
 
 /** The tool list's two halves: Draw (pen, text and shapes, Modify) and CAM (the groups below). */
+export type PanelSide = 'left' | 'right'
 export type RailMode = 'draw' | 'cam'
 export const CAM_GROUPS: ReadonlySet<string> = new Set(['toolpaths', 'holddown', 'job'])
 export const railModeOf = (group: string): RailMode => CAM_GROUPS.has(group) ? 'cam' : 'draw'
@@ -309,6 +310,12 @@ interface UIState {
   projectCollapsed: boolean
   setProjectCollapsed: (collapsed: boolean) => void
   /** Simulate's two sides folded to strips: the G-code on the left, the run on the right. Remembered. */
+  /** The one side panel unfolded on a narrow window (design/panelRoom), in Design and in Simulate.
+   *  Not remembered: it follows the window, not the user's taste. */
+  narrowPanel: PanelSide | null
+  narrowSimPanel: PanelSide | null
+  /** Sets it for the step on show. */
+  setNarrowPanel: (side: PanelSide | null) => void
   simGcodeCollapsed: boolean
   simPanelCollapsed: boolean
   setSimGcodeCollapsed: (collapsed: boolean) => void
@@ -577,6 +584,8 @@ export const useUIStore = create<UIState>()(
   projectTab: 'objects',
   programOpen: true,
   projectCollapsed: false,
+  narrowPanel: 'left',
+  narrowSimPanel: null,
   simGcodeCollapsed: false,
   simPanelCollapsed: false,
   requestEditOpId: null,
@@ -647,6 +656,7 @@ export const useUIStore = create<UIState>()(
   setProjectTab: (projectTab) => set({ projectTab }),
   setProgramOpen: (open) => set({ programOpen: open }),
   setProjectCollapsed: (projectCollapsed) => set({ projectCollapsed }),
+  setNarrowPanel: (side) => set((s) => (s.step === 'simulate' ? { narrowSimPanel: side } : { narrowPanel: side })),
   setSimGcodeCollapsed: (simGcodeCollapsed) => set({ simGcodeCollapsed }),
   setSimPanelCollapsed: (simPanelCollapsed) => set({ simPanelCollapsed }),
   setRequestEditOpId: (id) => set(id ? { requestEditOpId: id, formSide: 'right' } : { requestEditOpId: id }),

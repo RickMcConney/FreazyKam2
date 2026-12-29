@@ -56,6 +56,8 @@ const XY_PAD: { dx: number; dy: number; icon: React.ReactNode }[] = [
   { dx: 1, dy: -1, icon: <ArrowDownRight size={JOG_ICON} strokeWidth={JOG_STROKE} /> },
 ]
 
+// Dropped where three cards share the least width (1024 to 1180 px), so a position is not cut short.
+const ROOMY = 'lg:hidden min-[1180px]:inline'
 const sectionCls = 'rounded-xl border border-subtle bg-raised'
 const paneHeadCls = 'flex items-center gap-2 px-4 pt-4 pb-3 text-section uppercase text-tertiary'
 const headCls = 'flex items-center gap-2 px-4 pt-3 pb-2 text-section uppercase text-tertiary'
@@ -144,7 +146,7 @@ export default function MachineControlPanel() {
   const hasA = hasRotaryAxis(p)
   const showA = !!rotary || hasA
   // Four cards in the room of three: a position is never cut short.
-  const droSize = showA ? 'text-[20px] leading-[34px] xl:text-[26px] xl:leading-[42px]' : 'text-[26px] leading-[34px] xl:text-[34px] xl:leading-[42px]'
+  const droSize = showA ? 'text-[20px] leading-[34px] xl:text-[26px] xl:leading-[42px]' : 'text-[26px] leading-[34px] lg:text-[20px] min-[1180px]:text-[26px] xl:text-[34px] xl:leading-[42px]'
   const droCard = (a: string, i: number) => {
     const axis = a.toLowerCase() as Axis
     const zeroed = m.zeroed[axis]
@@ -169,7 +171,7 @@ export default function MachineControlPanel() {
           {/* Only while Idle: open, it lies over STOP. */}
           {typing === axis && idle && <AxisPositionPopover axis={axis} onClose={() => setTyping(null)} />}
         </div>
-        <div className="mt-1.5 font-mono text-label text-tertiary tabular-nums truncate">Machine&nbsp;&nbsp;{len(p.mpos[i])} {units}</div>
+        <div className="mt-1.5 font-mono text-label text-tertiary tabular-nums truncate">Mach<span className={ROOMY}>ine&nbsp;</span>&nbsp;{len(p.mpos[i])}<span className={ROOMY}> {units}</span></div>
       </div>
     )
   }
@@ -214,12 +216,15 @@ export default function MachineControlPanel() {
   )
 
   return (
-    <div className="flex h-full min-h-0 text-body">
+    // Below 1024 px (a tablet upright) one column that scrolls: position, bed, overrides, jog,
+    // console. The right pane is then no box of its own (`contents`), so STOP sticks to the foot
+    // of the whole column.
+    <div className="flex h-full min-h-0 text-body max-lg:flex-col max-lg:overflow-y-auto">
       {/* ── Centre: position, the bed, the overrides ───────────────────────── */}
-      <div className="flex-1 min-w-0 flex flex-col gap-3 p-3 overflow-y-auto">
+      <div className="flex-1 min-w-0 flex flex-col gap-3 p-3 overflow-y-auto max-lg:flex-none max-lg:overflow-visible">
         <div className="flex gap-3 flex-shrink-0">{AXES.map(droCard)}{showA && aCard}</div>
 
-        <section className={`${sectionCls} flex-1 min-h-[280px] flex flex-col`}>
+        <section className={`${sectionCls} flex-1 min-h-[280px] max-lg:flex-none max-lg:h-[270px] max-lg:min-h-0 flex flex-col`}>
           <div className={headCls}>
             <span>Bed</span>
             <span className="normal-case tracking-normal font-normal text-label text-tertiary">Click to move there</span>
@@ -245,8 +250,8 @@ export default function MachineControlPanel() {
       </div>
 
       {/* ── Right: jog, STOP, console ──────────────────────────────────────── */}
-      <div className="w-[300px] xl:w-[344px] flex-shrink-0 flex flex-col min-h-0 overflow-y-auto bg-panel border-l border-subtle">
-        <section className="border-b border-subtle">
+      <div className="w-[300px] xl:w-[344px] flex-shrink-0 flex flex-col min-h-0 overflow-y-auto bg-panel border-l border-subtle max-lg:contents">
+        <section className="flex-shrink-0 bg-panel border-b border-subtle max-lg:border-t">
           <div className={paneHeadCls}>
             <span className="flex-1">Jog</span>
             <span className="font-mono normal-case tracking-normal font-normal text-label" title={`Jog feeds, ${feedUnit} — change them under More`}>
@@ -373,7 +378,7 @@ export default function MachineControlPanel() {
             carry on that always works too: a hold can come from a STOP, a Pause, a program's
             M0 or the controller itself, and Resume was only on the Job card after a Pause, so
             any other hold left typing ~ in the console (issue #13). */}
-        <div className="p-4 border-b border-subtle flex gap-2">
+        <div className="sticky bottom-0 z-20 flex-shrink-0 bg-panel p-4 border-y -mt-px border-subtle flex gap-2">
           <StopButton className="flex-1 min-w-0" />
           <button type="button" onClick={(e) => { e.stopPropagation(); m.resume() }} disabled={!connected}
             title="Resume (~, cycle start): carry on after any hold — a STOP, a Pause or a program's M0. Harmless when nothing is held."
@@ -383,7 +388,7 @@ export default function MachineControlPanel() {
           </button>
         </div>
 
-        <section className="flex-1 min-h-[220px] flex flex-col">
+        <section className="flex-1 min-h-[220px] max-lg:flex-none max-lg:h-[260px] bg-panel flex flex-col">
           <div className={paneHeadCls}>
             <span className="flex-1">Console</span>
             <button className="normal-case tracking-normal font-normal text-label hover:text-primary" onClick={m.clearLog}>Clear</button>

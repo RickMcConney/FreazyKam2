@@ -4,6 +4,9 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 ## December 29, 2026
 
+- On a tablet or in a narrow window, one side panel is open at a time and the other folds to a strip, so the drawing keeps its room.
+- In a narrow window, units, the assistant, the theme and help are in the **…** menu at the top right, and **Export** always fits.
+- **Machine** step on a tablet held upright: position, bed, overrides and jog are one column, with **STOP** always in view.
 - Machine step: at a tool change the **Job** card says **Waiting for you** and names the bit to fit.
 - Machine step: in **Alarm**, the card says what happened and what to do. After a limit switch, a move past the machine's travel or an emergency stop the button is **Reset**, as FluidNC ignores **Unlock** there.
 - Machine step: click the X, Y or Z position to type one. **Set** makes the spot where the tool stands that number, **Go** moves the axis there. See [Type a position](reference/machine-tab.md#type-a-position).

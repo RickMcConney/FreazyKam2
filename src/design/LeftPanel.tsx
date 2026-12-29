@@ -5,6 +5,7 @@
 // is no separate Toolpaths step any more. Objects and Program are two tabs, one list at a
 // time. The stock and the job are the project's settings, a sheet opened from the project's
 // name in the top bar (components/ProjectSettings).
+import { usePanelFold, useTakePanelRoom } from './panelRoom'
 import { useMemo, useRef, useState } from 'react'
 import { Plus, X, Type, PenTool, Shapes, Settings2, Import, ListOrdered, RefreshCw, PanelRightClose, PanelRightOpen, Layers } from 'lucide-react'
 import { useWorkpieceStore } from '../store/workpieceStore'
@@ -50,6 +51,7 @@ import { useSimStore } from '../store/simStore'
 // place). Only the operations and the preflight then; the one being edited is marked.
 type StripTip = { title: string; lines: React.ReactNode[]; top: number }
 function FoldedStrip({ beside = false }: { beside?: boolean }) {
+  const { setFolded } = usePanelFold('right')
   const operations = useToolpathStore((s) => s.operations)
   const editOpId = useUIStore((s) => s.editOpId)
   const editBatch = useToolpathStore((s) => {
@@ -77,13 +79,13 @@ function FoldedStrip({ beside = false }: { beside?: boolean }) {
       aria-label={beside ? 'Program, beside the form' : 'Project (folded)'}>
       {!beside && (
         <>
-          <IconButton label="Show the panel" size={28} onClick={() => { hide(); ui().setProjectCollapsed(false) }}>
+          <IconButton label="Show the panel" size={28} onClick={() => { hide(); setFolded(false) }}>
             <PanelRightOpen size={16} />
           </IconButton>
           <span className="w-6 h-px bg-default my-1" />
           {/* Straight to either tab, in the tabs' order: Objects, then Program. */}
           <button type="button" aria-label="Objects" className={btn + ' text-icon'}
-            onClick={() => { hide(); ui().setProjectTab('objects'); ui().setProjectCollapsed(false) }}
+            onClick={() => { hide(); ui().setProjectTab('objects'); setFolded(false) }}
             onMouseEnter={show('Objects', [`${objectCount} object${objectCount === 1 ? '' : 's'} on the stock`])} onMouseLeave={hide}>
             <Layers size={18} />
           </button>
@@ -92,7 +94,7 @@ function FoldedStrip({ beside = false }: { beside?: boolean }) {
       {operations.length > 0 && (
         <>
           {!beside && <button type="button" aria-label="Program" className={btn + ' text-icon'}
-            onClick={() => { hide(); ui().setProjectTab('program'); ui().setProjectCollapsed(false) }}
+            onClick={() => { hide(); ui().setProjectTab('program'); setFolded(false) }}
             onMouseEnter={show('Program', [
               `${operations.length} operation${operations.length === 1 ? '' : 's'} · ${runs.length} tool${runs.length === 1 ? '' : 's'}`,
               totalS > 0 ? `${fmtDuration(totalS)} to run` : null,
@@ -212,6 +214,7 @@ function AddMenu() {
 // list does not fold: it is what the panel is for. The Program tab brings its canvas bars
 // (useProgramShown).
 function ProjectLists() {
+  const { setFolded } = usePanelFold('right')
   const tab = useUIStore((s) => s.projectTab)
   const objectCount = usePathsStore((s) => s.paths.length)
   const opCount = useToolpathStore((s) => s.operations.length)
@@ -255,7 +258,7 @@ function ProjectLists() {
           )}
           {tab === 'objects' ? <AddMenu /> : <AddOperation />}
         </span>
-        <IconButton label="Fold the panel" size={28} onClick={() => ui().setProjectCollapsed(true)}>
+        <IconButton label="Fold the panel" size={28} onClick={() => setFolded(true)}>
           <PanelRightClose size={16} />
         </IconButton>
       </div>
@@ -376,18 +379,23 @@ export default function LeftPanel() {
   // was. It opens by itself while something is open in it (a form, the clock,
   // G-code), as that was asked for and has nowhere else to show.
   const busy = formHere || clockOpen || constrain || drawing || gcodeOpen
-  const collapsed = useUIStore((s) => s.projectCollapsed) && !busy
+  // On a narrow window it takes the one unfolded place, and can still be folded: it is then
+  // hidden, not unmounted, so the form in it stays open.
+  useTakePanelRoom('right', busy)
+  const { folded, narrow } = usePanelFold('right')
+  const collapsed = folded && (narrow || !busy)
   // The form host stays in one place whichever way the panel shows: unmounting it closes
   // the form, so one mounted in the strip would close the very form whose opening unfolds it.
   return (
     <>
       <FormHost />
-      {collapsed ? <FoldedStrip /> : (
-        <aside data-project-panel className="w-[384px] flex-shrink-0 flex flex-col bg-panel border-l border-default min-h-0 overflow-hidden" aria-label={label}>
+      {collapsed && <FoldedStrip />}
+      {(!collapsed || busy) && (
+        <aside data-project-panel className={cx('w-[384px] flex-shrink-0 flex-col bg-panel border-l border-default min-h-0 overflow-hidden', collapsed ? 'hidden' : 'flex')} aria-label={label}>
           {formHere ? <FormSlot /> : body}
         </aside>
       )}
-      {formHere && <FoldedStrip beside />}
+      {formHere && !narrow && <FoldedStrip beside />}
     </>
   )
 }
