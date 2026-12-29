@@ -1,7 +1,8 @@
 // Golden check for the Tab Ramp move (issue #6): a project saved while the ramp was a
 // profile setting must cut exactly as it did before. The fixture is an old-format project
 // (a rectangle with four tabs, two circles on holding strips, every profile at 20°); the
-// .nc next to it was generated from it by the code before the move.
+// .nc next to it was generated from it by the code before the move, and once more when outside
+// profiles began to roll round sharp points (cam/rollPoints): only the rectangle's corners changed.
 import { it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'

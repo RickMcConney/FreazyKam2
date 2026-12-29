@@ -35,6 +35,12 @@ function cutLength(segs: MotionSegment[]): number {
   return len
 }
 
+/** The same for every part cut on its own along its mitred path, corners and all. */
+function squareCornered(ps: SharedLinePart[]): number {
+  return PASSES * ps.reduce((sum, p) => sum + offsetClosedSubpaths(flattenPath(p.d, 0.05), 3)
+    .reduce((s, r) => s + r.reduce((l, q, i) => l + Math.hypot(q[0] - r[(i + 1) % r.length][0], q[1] - r[(i + 1) % r.length][1]), 0), 0), 0)
+}
+
 /** Is `q` on a cutting move at full depth? */
 function cutAtDepth(q: Pt2, segs: MotionSegment[]): boolean {
   for (let i = 1; i < segs.length; i++) {
@@ -95,7 +101,7 @@ describe('generateSharedLineProfile — two parts one cutter apart', () => {
   it('the shared line is cut once per depth pass, so the job is that much shorter', () => {
     const r = cut(two)
     expect(r.sharedLengthMM).toBeCloseTo(26, 9)
-    const plain = two.reduce((s, p) => s + cutLength(generateProfile(p.d, tool, params)), 0)
+    const plain = squareCornered(two)
     expect(cutLength(r.segments)).toBeCloseTo(plain - 26 * PASSES, 6)
   })
 
@@ -177,7 +183,7 @@ describe('generateSharedLineProfile — when nothing is shared', () => {
     expect(r.sharedLengthMM).toBe(0)
     expect(r.toolpaths).toBe(2)
     expect(everyCutPathCut(ps, r.segments)).toBe(true)
-    expect(cutLength(r.segments)).toBeCloseTo(ps.reduce((s, p) => s + cutLength(generateProfile(p.d, tool, params)), 0), 6)
+    expect(cutLength(r.segments)).toBeCloseTo(squareCornered(ps), 6)
     expect(takeNotes()).toEqual([])
   })
 
