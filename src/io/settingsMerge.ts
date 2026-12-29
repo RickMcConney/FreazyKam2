@@ -2,6 +2,8 @@
 // how one is recognised, and how its tools and post-processors join the user's own.
 // No stores here, so all of it is testable as plain data.
 
+import { uid } from '../uid'
+
 export const SETTINGS_FORMAT = 'freazykam-settings'
 export const SETTINGS_VERSION = 1
 
@@ -15,7 +17,8 @@ export const SETTINGS_SECTIONS = [
   { key: 'materials', label: 'Material library', mode: 'merge' },
   { key: 'spindles', label: 'Spindle library', mode: 'merge' },
   { key: 'macros', label: 'Macros', mode: 'merge' },
-  { key: 'machine', label: 'Machine (limits, feeds & speeds, motion, spindle)', mode: 'replace' },
+  { key: 'machines', label: 'Machines', mode: 'merge' },
+  { key: 'machine', label: 'Machine in use (limits, feeds & speeds, motion, spindle)', mode: 'replace' },
   { key: 'stock', label: 'Stock defaults (size, units, origin, material, safe height)', mode: 'replace' },
   { key: 'formDefaults', label: 'Last-used form values (what each form opens with)', mode: 'replace' },
   { key: 'machineTab', label: 'Machine tab (address, jogging, probing, limit switches)', mode: 'replace' },
@@ -57,6 +60,15 @@ export function parseSettings(text: string): SettingsFile {
   // Macros travelled inside the Machine tab's section before they had one of their own.
   if (sections.macros === undefined && isObj(sections.machineTab) && Array.isArray(sections.machineTab.macros)) {
     sections.macros = sections.machineTab.macros
+  }
+  // Before there was a list of machines a file had one, with its post-processor only by being the
+  // active one: it can join the list here as well as replace the machine in use.
+  const { machine, postProcessors } = sections
+  if (sections.machines === undefined && isObj(machine) && Object.keys(machine).length) {
+    sections.machines = [{
+      id: uid('mch'), name: machine.machineName, settings: machine,
+      postProcessorId: isObj(postProcessors) ? postProcessors.activeId : undefined,
+    }]
   }
   return {
     format: SETTINGS_FORMAT,

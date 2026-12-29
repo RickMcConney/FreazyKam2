@@ -11,6 +11,8 @@ import {
 } from 'lucide-react'
 import { create } from 'zustand'
 import { useUIStore, openForm, goDesign, showsCanvas } from '../store/uiStore'
+import { machineLabel, useMachineLibraryStore } from '../store/machineLibraryStore'
+import { switchMachine } from '../store/machineSwitch'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { showToolGroup } from '../design/toolMenus'
 import { usePathsStore } from '../store/pathsStore'
@@ -25,7 +27,8 @@ import { openOperation } from '../design/OpTags'
 import { openProjectSettings } from '../design/openProjectSettings'
 import { goSimulate } from '../sim/startSimulation'
 import { triggerProjectSave, triggerProjectSaveAs } from '../io/fileSystem'
-import { openProjectFile } from '../io/openFile'
+import { importSettings, openProjectFile } from '../io/openFile'
+import { exportSettings } from '../io/settingsFile'
 import { desktop } from '../desktop/bridge'
 import { pickImportFile } from '../io/importFile'
 import { useSaveDialogStore } from '../store/saveDialogStore'
@@ -110,8 +113,12 @@ export function commands(): Item[] {
     { id: 'lib-tools', label: 'Tool library', group: 'Workshop', icon: I(Wrench), keywords: 'bits cutters end mill', run: () => ui.openLibrary('tools') },
     { id: 'lib-materials', label: 'Materials', group: 'Workshop', icon: I(Layers), keywords: 'wood mdf plywood feeds', run: () => ui.openLibrary('materials') },
     { id: 'lib-spindles', label: 'Spindles', group: 'Workshop', icon: I(Gauge), keywords: 'router rpm dial', run: () => ui.openLibrary('spindles') },
-    { id: 'machine', label: 'Machine profile', group: 'Workshop', icon: I(Joystick), keywords: `limits rigidity motion settings ${useWorkpieceStore.getState().machineName}`, run: () => ui.setSheet('machine') },
+    { id: 'machine', label: 'Machines', group: 'Workshop', icon: I(Joystick), keywords: `machine profile limits rigidity motion settings ${useWorkpieceStore.getState().machineName}`, run: () => ui.setSheet('machine') },
+    ...useMachineLibraryStore.getState().machines.filter((m) => m.id !== useMachineLibraryStore.getState().activeId).map((m): Item => (
+      { id: `machine-${m.id}`, label: `Switch to ${machineLabel(m)}`, group: 'Workshop', icon: I(Joystick), keywords: 'machine router use', run: () => { switchMachine(m.id) } })),
     { id: 'post', label: 'Post-processor', group: 'Workshop', icon: I(FileCode2), keywords: 'grbl fluidnc mach3 dialect', run: () => ui.setSheet('post') },
+    { id: 'export-settings', label: 'Export all settings…', group: 'Workshop', icon: I(Share), keywords: 'backup back up save move computer fkset', run: exportSettings },
+    { id: 'import-settings', label: 'Import settings…', group: 'Workshop', icon: I(Import), keywords: 'backup restore load move computer fkset', run: () => void importSettings() },
     { id: 'snap', label: ui.snapEnabled ? 'Snap to grid: turn off' : 'Snap to grid: turn on', group: 'Canvas', icon: I(Magnet), hint: shortcutLabel('snap'), run: () => ui.toggleSnap() },
     { id: 'lock', label: ui.moveLocked ? 'Lock dragging: turn off' : 'Lock dragging: turn on', group: 'Canvas', icon: I(Lock), hint: shortcutLabel('lock'), run: () => ui.toggleMoveLock() },
     { id: 'fit', label: 'Zoom to fit', group: 'Canvas', icon: I(Maximize), run: inDesign(() => useCanvasStore.getState().requestFit(), true) },

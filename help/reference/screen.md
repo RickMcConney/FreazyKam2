@@ -16,7 +16,7 @@
 | Control | Does |
 |---|---|
 | File | New project, Open, Save as ([save and reopen a project](../how-to/save-a-project.md)), Import file ([a drawing or model](../how-to/import-a-file.md)), Export SVG or DXF (the selected paths, or all of them, for another program), and [Project settings](#project-settings) |
-| Workshop | Your own shop, kept in this browser rather than in a project: the tool library, materials, spindles, the machine profile and the post-processor |
+| Workshop | Your own shop, kept in this browser rather than in a project: the tool library, materials, spindles, machines and the post-processor. **Export all settings** and **Import settings** [back them up or move them](../how-to/move-your-settings.md) |
 | Project name | Click to rename the project. The dot beside it is amber when there are changes you have not saved to a file; they are kept in this browser |
 | Design · Simulate · Machine | The [three steps](#the-three-steps) |
 | Undo, Redo | Step back and forward through your edits |
@@ -135,7 +135,7 @@ Project settings…**. They are saved with the project.
 | **Material** | What the stock is made of. **Manage materials…** opens the library |
 | **Job** | [Safe height, Auto Feeds, what holds the parts, double-sided and tiling](../how-to/set-up-the-job.md) |
 
-Limits, spindle and motion are in the machine profile (**Workshop → Machine profile**), which
+Limits, spindle and motion are in the machine profile (**Workshop → Machines**), which
 stays in this browser.
 
 ## Status bar

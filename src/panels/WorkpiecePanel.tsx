@@ -1,8 +1,8 @@
-import { useState, useId } from 'react'
+import { useId } from 'react'
 import { SectionTitle, useOpenSection, ValueList, type SectionValue } from './sections'
 import { useShallow } from 'zustand/react/shallow'
 import { ICON } from '../theme'
-import { Import, RotateCcw, Share } from 'lucide-react'
+import { RotateCcw, Share } from 'lucide-react'
 import { RestoreMachineButton } from '../components/RestoreButtons'
 import InfoPopover from '../components/InfoPopover'
 import { TitleField } from '../ui'
@@ -26,15 +26,13 @@ import { NumericInput } from '../components/NumericInput'
 import { LengthField } from '../components/LengthField'
 import { NUMERIC_HINT } from '../components/parseNumeric'
 import { rigidityInfo } from '../rigidity'
-import { exportMachineProfile, exportSettings, pickSettingsFile } from '../io/settingsFile'
-import type { SettingsFile } from '../io/settingsMerge'
+import { exportMachineProfile } from '../io/settingsFile'
 import { fromMachine, nextMachineXDir, drawingAxes, type MachineXDir } from '../cam/machineFrame'
 import { usePathsStore } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
 import { useMachineStore } from '../machine/machineStore'
 import { AXIS_COLORS } from '../colors'
 import { mapRotationFor } from '../machine/mapRotation'
-import ImportSettingsDialog from '../components/ImportSettingsDialog'
 import { openProjectSettings } from '../design/openProjectSettings'
 
 function DimInput({
@@ -219,17 +217,37 @@ export function ElsewhereNote({ here }: { here: 'project' | 'machine' }) {
   const ui = () => useUIStore.getState()
   return (
     <p className="flex-shrink-0 px-5 py-2 border-t border-subtle text-label text-tertiary [&>button]:text-label">
-      {here === 'project' && <>Limits, spindle and motion are in the <button type="button" className={linkCls} onClick={() => ui().setSheet('machine')}>Machine profile</button>, which stays with this browser, not the project.</>}
-      {here === 'machine' && <>These belong to your machine and stay in this browser: opening a project never changes them, and they are not saved in one. Stock size, material, safe height and Auto Feeds are in the <button type="button" className={linkCls} onClick={openProjectSettings}>project settings</button>.</>}
+      {here === 'project' && <>Limits, spindle and motion are under <button type="button" className={linkCls} onClick={() => ui().setSheet('machine')}>Machines</button>, which stay with this browser. The project only notes which machine it is for.</>}
+      {here === 'machine' && <>These belong to your machine and stay in this browser: opening a project never changes them. Stock size, material, safe height and Auto Feeds are in the <button type="button" className={linkCls} onClick={openProjectSettings}>project settings</button>.</>}
     </p>
   )
 }
 
-/** The machine's own name, in the Machine profile's title; blank leaves it unnamed. */
+/** The machine's own name, in the Machines sheet's title; blank leaves it unnamed. */
 export function MachineNameField() {
   const name = useWorkpieceStore((s) => s.machineName)
   return <TitleField value={name} label="Machine name" placeholder="Name your machine"
     onCommit={(n) => useWorkpieceStore.getState().setMachineName(n)} />
+}
+
+/** Where Connect finds this machine: the address on the Machine step's card, set here too. */
+function ControllerSection() {
+  const { address, setAddress, link } = useMachineStore(useShallow((s) => ({ address: s.address, setAddress: s.setAddress, link: s.link })))
+  const id = useId()
+  return (
+    <Section id="controller" defaultOpen title="Controller" values={[{ label: 'Address', value: address, wide: true }]}>
+      <div className="flex items-center gap-2 mb-1.5">
+        <label htmlFor={id} className="text-tertiary text-body w-24 shrink-0">Address</label>
+        <input id={id} value={address} onChange={(e) => setAddress(e.target.value)} onBlur={() => setAddress(address.trim())}
+          disabled={link !== 'disconnected'} placeholder="fluidnc.local" spellCheck={false} autoCapitalize="off"
+          title={link === 'disconnected' ? 'Host name or IP address of the controller' : 'Disconnect to change the address'}
+          className="w-full bg-raised border border-strong rounded px-2 py-1 text-body text-primary focus:border-tint-select-fg focus:outline-none font-mono disabled:opacity-50" />
+      </div>
+      <p className="text-body text-secondary">
+        The FluidNC controller's host name or IP address, such as fluidnc.local or 192.168.1.50. Connect, on the Machine step, uses it.
+      </p>
+    </Section>
+  )
 }
 
 /** THE MACHINE PROFILE — the router on the desk: how stiff it is, its spindle, how far and
@@ -251,7 +269,6 @@ export function MachineSettings() {
   const len = (mm: number) => fmtLen(mm, units)
   const feed = (mmMin: number) => fmtFeed(mmMin, units, feedTime)
   const accel = (mm: number) => (mm > 0 ? `${units === 'in' ? fromMM(mm, units).toFixed(1) : Math.round(mm)} ${units}/s²` : 'Ignored')
-  const [importing, setImporting] = useState<SettingsFile | null>(null)
 
   const router = (
     <>
@@ -390,6 +407,8 @@ export function MachineSettings() {
         />
       </Section>
 
+      <ControllerSection />
+
     </>
   )
   const moves = (
@@ -477,26 +496,11 @@ export function MachineSettings() {
         </p>
       </Section>
 
-      {/* Here rather than on the toolbar, which has enough import/export buttons:
-          these are about the user's setup, so they sit with it. */}
-      <Section id="settings-file" title="Settings File">
-        {importing && <ImportSettingsDialog file={importing} onClose={() => setImporting(null)} />}
-        <p className="text-body text-secondary mb-2">
-          Your machine, tools, post-processors and preferences in one file — to move them to
-          another browser, keep a backup, or send with a problem report.
-        </p>
-        <div className="flex gap-2">
-          <button onClick={exportSettings} className={settingsBtnCls} title="Download every setting this browser keeps, as a .fkset file">
-            <Share size={ICON.sm} /> Export…
-          </button>
-          <button onClick={async () => { const f = await pickSettingsFile(); if (f) setImporting(f) }} className={settingsBtnCls}
-            title="Open a .fkset file and choose which of its settings to bring in">
-            <Import size={ICON.sm} /> Import…
-          </button>
-        </div>
-        <button onClick={exportMachineProfile} className={`${settingsBtnCls} mt-2 w-full`}
-          title="Download this machine profile alone, with its spindle, as a .fkset file — for someone with the same machine. Your tools and the controller's address stay out of it">
-          <Share size={ICON.sm} /> Export machine only…
+      {/* Everything this browser keeps is saved and loaded from the Workshop menu. */}
+      <Section id="this-machine" title="Share or Reset">
+        <button onClick={exportMachineProfile} className={`${settingsBtnCls} w-full`}
+          title="Download the machine in use alone, with its spindle and post-processor, as a .fkset file — for someone with the same machine. Your tools and the controller's address stay out of it">
+          <Share size={ICON.sm} /> Export this machine…
         </button>
         <RestoreMachineButton className={`${settingsBtnCls} mt-2 w-full`}
           title="Put the machine limits, feeds & speeds, motion and spindle back to their defaults — lists every change first">
@@ -506,7 +510,7 @@ export function MachineSettings() {
     </>
   )
   return (
-    <div className="flex-1 min-h-0 flex flex-col">
+    <div className="flex-1 min-w-0 min-h-0 flex flex-col">
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="grid grid-cols-2 gap-x-6 px-2">
           <div className="flex flex-col min-w-0">{router}</div>

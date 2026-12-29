@@ -16,11 +16,14 @@ import { slowedCuts } from './programFacts'
 import { isRead, programOf, readLater, readNow, type Reading } from './programAnalysis'
 import { cutsIntoParts, repeatedCuts } from './overlapCheck'
 import { usePathsStore } from '../store/pathsStore'
+import { machineLabel, projectsOtherMachine } from '../store/machineLibraryStore'
 import { materialInfo } from '../store/materialStore'
 
 export interface PreflightWarning {
   level: 'warn' | 'info'
   text: string
+  /** The machine (machineLibraryStore) that using would settle it. */
+  switchTo?: string
 }
 
 interface PreflightTool {
@@ -248,6 +251,15 @@ function reportOn(job: ReturnType<typeof jobNow>, readings: readonly Reading[]):
   const toolChanges = Math.max(0, toolLoads.length - 1)
 
   const warnings: PreflightWarning[] = []
+
+  // First: with the wrong machine, everything below is judged against the wrong limits.
+  const madeFor = projectsOtherMachine()
+  if (madeFor) {
+    warnings.push({
+      level: 'warn', switchTo: madeFor.id,
+      text: `This project is for ${machineLabel(madeFor)}, but the machine in use is ${machineLabel({ name: useWorkpieceStore.getState().machineName })}. The G-code is written for the machine in use.`,
+    })
+  }
 
   // Operations that will NOT be in the file. `doneOps` is the export filter, so anything
   // an operation-shaped thing that isn't in it is silently missing from the job — a pocket

@@ -47,7 +47,7 @@ end that **Origin** shows, and Z where **Origin** says. For a square bar, turn i
 
 ![The Machine step: the A card, the bar in its chuck beside the map with the CCW and CW buttons under it, and the A buttons beside Z](../../docs/images/15-rotary-machine.png)
 
-**Before the first cut:** in **Machine profile → Machine Motion**, set **A Max Rate** and **Accel A** from your
+**Before the first cut:** in **Machines → Machine Motion**, set **A Max Rate** and **Accel A** from your
 controller's config. Then run the program in the air and check that the bar turns the right way. Turning the wrong
 way carves a mirror image.
 

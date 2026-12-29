@@ -13,9 +13,11 @@ import { materialExists, materialLibrarySection, planMaterialMerge, useMaterialS
 import { useWorkpieceStore, type FeedTime } from '../store/workpieceStore'
 import { normalizeCustomDial, clampToChartedRange, isBuiltinSpindle, spindleInfo } from '../store/spindle'
 import { librarySpindle, normalizeSpindleDef, planSpindleMerge, sameSpindle, useSpindleStore } from '../store/spindleStore'
+import { MACHINE_KEYS, normalizeMachineDef, useMachineLibraryStore, type MachineDef } from '../store/machineLibraryStore'
+import { machineNow } from '../store/machineSwitch'
 import { migrateCustomSpindle } from '../store/spindleMigrate'
 import { useToolStore, DEFAULT_TOOLS, MY_TOOLS, folderOf, withFolder, withRatedChip, type Tool } from '../store/toolStore'
-import { usePostProcessorStore, BUILTIN_PROFILES, type PostProcessorProfile } from '../store/postProcessorStore'
+import { usePostProcessorStore, BUILTIN_PROFILES, profilePrint, type PostProcessorProfile } from '../store/postProcessorStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { toolIdsOf } from './toolMerge'
 import { useFormDefaultsStore } from '../store/formDefaultsStore'
@@ -36,11 +38,6 @@ import {
 
 export const SETTINGS_EXT = '.fkset'
 
-const MACHINE_KEYS = [
-  'machineName', 'tableLimitWidthMM', 'tableLimitHeightMM', 'tableLimitDepthMM',
-  'machineRigidity', 'maxFeedMmMin', 'minSpindleRpm', 'maxSpindleRpm', 'spindleType', 'customDialRpm', 'autoFeedEnabled',
-  'accelXYMmS2', 'accelZMmS2', 'rapidRateXYMmMin', 'maxRateZMmMin', 'maxRateADegMin', 'accelADegS2', 'junctionDeviationMM', 'machineXDir',
-] as const
 const STOCK_KEYS = ['widthMM', 'heightMM', 'thicknessMM', 'units', 'origin', 'zOrigin', 'material', 'safeHeightMM'] as const
 // Everything the Machine tab and the interface keep between visits, by the stores' own lists,
 // but for what is this browser's alone. A key added to a store travels unless it is named here.
@@ -102,6 +99,8 @@ export function buildSettings(): string {
     materials: materialLibrarySection(),
     spindles: useSpindleStore.getState().spindles,
     macros: useMachineStore.getState().macros,
+    machines: useMachineLibraryStore.getState().machines,
+    // The one in use again, for a FreazyKam from before there was a list.
     machine: pick(useWorkpieceStore.getState(), MACHINE_KEYS),
     stock: pick(useWorkpieceStore.getState(), STOCK_KEYS),
     formDefaults: useFormDefaultsStore.getState().defaults,
@@ -116,13 +115,34 @@ export function exportSettings() {
   useUIStore.getState().showStatus('Settings exported — the file is in your downloads.', 'info')
 }
 
-/** The machine alone, for someone with the same one: its settings, and the spindle in use when
- *  that is one of the user's own. Not the Machine tab: the controller's address stays here. */
+/** What machines run on that not every FreazyKam has: their library spindles, and their
+ *  post-processors but for a built-in as it ships. */
+function partsOf(machines: Pick<MachineDef, 'settings' | 'postProcessorId'>[]): Pick<SettingsFile['sections'], 'spindles' | 'postProcessors'> {
+  const { spindles } = useSpindleStore.getState()
+  const own = spindles.filter((d) => machines.some((m) => m.settings.spindleType === d.id))
+  const profiles = usePostProcessorStore.getState().profiles.filter((p) => machines.some((m) => m.postProcessorId === p.id)
+    && !BUILTIN_PROFILES.some((b) => b.id === p.id && profilePrint(b) === profilePrint(p)))
+  return { ...(own.length ? { spindles: own } : {}), ...(profiles.length ? { postProcessors: { profiles } } : {}) }
+}
+
+/** The machine in use alone, for someone with the same one: its settings, and its spindle and
+ *  post-processor unless every FreazyKam has them. The controller's address and probe stay here. */
 export function exportMachineProfile() {
   const machine = pick(useWorkpieceStore.getState(), MACHINE_KEYS)
-  const spindle = librarySpindle(machine.spindleType)
-  downloadText(fileOf({ machine, ...(spindle ? { spindles: [spindle] } : {}) }), `${sanitizeFileName(machine.machineName, 'machine')}${SETTINGS_EXT}`, 'application/json')
-  useUIStore.getState().showStatus('Machine profile exported — the file is in your downloads.', 'info')
+  const { controller: _, ...def } = machineNow()
+  downloadText(fileOf({
+    machines: [{ id: useMachineLibraryStore.getState().activeId || uid('mch'), ...def }], machine, ...partsOf([def]),
+  }), `${sanitizeFileName(machine.machineName, 'machine')}${SETTINGS_EXT}`, 'application/json')
+  useUIStore.getState().showStatus('Machine exported — the file is in your downloads.', 'info')
+}
+
+/** All the machines as a file to share or keep, each as `exportMachineProfile` has the one in use. */
+export function exportMachines() {
+  const { machines } = useMachineLibraryStore.getState()
+  const n = machines.length
+  const day = new Date().toISOString().slice(0, 10)
+  downloadText(fileOf({ machines: machines.map(({ controller: _, ...m }) => m), ...partsOf(machines) }), `freazykam-machines-${day}${SETTINGS_EXT}`, 'application/json')
+  useUIStore.getState().showStatus(`Exported ${n} machine${n === 1 ? '' : 's'} — the file is in your downloads.`, 'info')
 }
 
 /** The material library as a file to share or keep: the user's own materials and their
@@ -162,22 +182,32 @@ export function exportPostProcessor(profile: PostProcessorProfile) {
   useUIStore.getState().showStatus(`Exported "${profile.name}" — the file is in your downloads.`, 'info')
 }
 
-const SECTION_NOUN = { tools: 'tools', postProcessors: 'post-processors', materials: 'materials', spindles: 'spindles', macros: 'macros' } as const
+const SECTION_NOUN = { tools: 'tools', postProcessors: 'post-processors', materials: 'materials', spindles: 'spindles', macros: 'macros', machines: 'machines' } as const
 export type LibrarySection = keyof typeof SECTION_NOUN
 
 /**
- * Pick a file for ONE section's own tab — the tool library's, the post-processors', the materials', the spindles' or the macros'.
+ * Pick a file for ONE section's own tab — the tool library's, the post-processors', the materials', the spindles', the macros' or the machines'.
  * Null (after saying why) when it has none of that section; a file with other sections
- * in it gives only this one up from there, the rest being the machine profile's business.
+ * in it gives only this one up from there, the rest being for Workshop › Import settings…. Machines keep the
+ * spindles and post-processors they name, and no others.
  */
 export async function pickSectionFile(key: LibrarySection): Promise<SettingsFile | null> {
   const file = await pickSettingsFile()
   if (!file) return null
   if (!file.sections[key]) {
-    useUIStore.getState().showStatus(`That settings file has no ${SECTION_NOUN[key]} in it — import it from Machine profile → Settings File to bring in the rest.`, 'warn')
+    useUIStore.getState().showStatus(`That settings file has no ${SECTION_NOUN[key]} in it — choose Workshop → Import settings… to bring in the rest.`, 'warn')
     return null
   }
-  return file
+  return key === 'machines' ? machinesOnly(file) : file
+}
+
+/** A file cut down to its machines and what they run on. */
+export function machinesOnly(file: SettingsFile): SettingsFile {
+  const { machines, spindles, postProcessors } = file.sections
+  const read = (Array.isArray(machines) ? machines : []).flatMap((m) => normalizeMachineDef(m) ?? [])
+  const own = (Array.isArray(spindles) ? spindles : []).filter((d) => read.some((m) => m.settings.spindleType === d?.id))
+  const profiles = profilesIn(postProcessors).filter((p) => read.some((m) => m.postProcessorId === p.id))
+  return { ...file, sections: { machines, ...(own.length ? { spindles: own } : {}), ...(profiles.length ? { postProcessors: { profiles } } : {}) } }
 }
 
 /** Ask for a `.fkset` and parse it. Resolves null (after saying why) when there is nothing usable. */
@@ -255,6 +285,49 @@ export function planMacroMerge(section: unknown): MergeResult<Macro> {
   return mergeByName(useMachineStore.getState().macros, macrosIn(section), () => uid('macro'))
 }
 
+/** The post-processor here that a file's machine takes, found by what it does, as `spindleHere`
+ *  finds its spindle. Undefined when there is none like it. */
+function postHere(id: string, section: unknown): string | undefined {
+  const { profiles } = usePostProcessorStore.getState()
+  const mine = profiles.find((p) => p.id === id)
+  const theirs = profilesIn(section).find((p) => p.id === id)
+  if (!theirs) return mine?.id
+  const alike = profiles.filter((p) => contentOf(p) === contentOf(theirs))
+  return (alike.find((p) => p.id === id) ?? alike.find((p) => p.name === theirs.name) ?? alike[0]
+    ?? (mine?.name === theirs.name ? mine : undefined))?.id
+}
+
+/**
+ * The user's machines with a file's joined to them; never overwrites one, and uses none. Its
+ * spindle and post-processor are looked up in the libraries as they are, so those sections come
+ * in first. One that is not here is named so that nothing here answers to it: the id could be
+ * another's, and choosing the machine then says what it lacks.
+ */
+export function planMachineMerge(sections: SettingsFile['sections']): MergeResult<MachineDef> {
+  const mine = useMachineLibraryStore.getState().machines
+  const settled = (m: MachineDef) => JSON.stringify([m.settings, m.postProcessorId])
+  const incoming = (Array.isArray(sections.machines) ? sections.machines : []).flatMap((raw): MachineDef[] => {
+    const read = normalizeMachineDef(raw)
+    if (!read) return []
+    const { spindleType } = read.settings
+    const m: MachineDef = {
+      ...read,
+      settings: { ...read.settings, spindleType: spindleHere(spindleType, sections.spindles) ?? `gone:${spindleType}` },
+      postProcessorId: postHere(read.postProcessorId, sections.postProcessors) ?? `gone:${read.postProcessorId}`,
+    }
+    // Another icon does not make it another machine; nor, exported alone, does saying nothing of
+    // the controller.
+    if (!(raw as { controller?: unknown }).controller) {
+      const same = mine.find((x) => x.name === m.name && settled(x) === settled(m))
+      if (same) return [{ ...m, look: same.look, controller: same.controller }]
+    }
+    const known = mine.find((x) => x.name === m.name && settled(x) === settled(m) && JSON.stringify(x.controller) === JSON.stringify(m.controller))
+    if (known) return [{ ...m, look: known.look }]
+    return [m.name ? m : { ...m, name: 'Imported machine' }]
+  })
+  return mergeByName(mine, incoming, () => uid('mch'))
+}
+
 /**
  * What importing a merge section WOULD do, worked out against the library as it is and
  * changing nothing — the same merge `applySettings` then runs, so the preview and the
@@ -280,12 +353,13 @@ export function libraryPlan(file: SettingsFile, key: LibrarySection) {
   return key === 'materials' ? planMaterialMerge(file.sections.materials)
     : key === 'spindles' ? planSpindleMerge(file.sections.spindles)
       : key === 'macros' ? planMacroMerge(file.sections.macros)
-        : planMerge(file, key)
+        : key === 'machines' ? planMachineMerge(file.sections)
+          : planMerge(file, key)
 }
 
 /** What each section of `file` holds, as the import dialog lists it. */
 export function describeSection(file: SettingsFile, key: SectionKey): string {
-  if (key !== 'tools' && key !== 'postProcessors' && key !== 'materials' && key !== 'spindles' && key !== 'macros') return ''
+  if (key !== 'tools' && key !== 'postProcessors' && key !== 'materials' && key !== 'spindles' && key !== 'macros' && key !== 'machines') return ''
   const r = libraryPlan(file, key)
   const adds = r.added.length + r.copied.length
   // Always both counts, the to-add one even at 0: "13 already in yours · 0 to add" is
@@ -501,8 +575,9 @@ export function applySettings(file: SettingsFile, keys: SectionKey[], modes: Par
           break
         }
         const r = planMerge(file, 'postProcessors')
-        // Show the first one that came in, so a shared profile is on screen at once.
-        const first = r.list.find((p) => p.name === (r.added[0] ?? r.copied[0]))
+        // Show the first one that came in, so a shared profile is on screen at once. Not when it
+        // came with a machine: it is that one's, and choosing it here would give it to the one in use.
+        const first = keys.includes('machines') ? undefined : r.list.find((p) => p.name === (r.added[0] ?? r.copied[0]))
         usePostProcessorStore.setState({ profiles: r.list as PostProcessorProfile[], ...(first ? { activeId: first.id } : {}) })
         merged('Post-processors', r)
         break
@@ -525,6 +600,12 @@ export function applySettings(file: SettingsFile, keys: SectionKey[], modes: Par
         merged('Macros', r)
         break
       }
+      case 'machines': {
+        const r = planMachineMerge(s)
+        useMachineLibraryStore.setState({ machines: r.list })
+        merged('Machines', r)
+        break
+      }
       case 'machine':
         {
           const v = pickKnown(pick(useWorkpieceStore.getState(), MACHINE_KEYS), s.machine)
@@ -541,7 +622,7 @@ export function applySettings(file: SettingsFile, keys: SectionKey[], modes: Par
           useWorkpieceStore.setState(clampToChartedRange(w.spindleType, w.minSpindleRpm, w.maxSpindleRpm))
           migrateCustomSpindle()
         }
-        out.push('Machine settings replaced')
+        out.push('Settings of the machine in use replaced')
         break
       case 'stock': {
         // Through the setters, which record the change: the stock is part of the open

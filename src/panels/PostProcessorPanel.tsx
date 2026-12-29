@@ -9,6 +9,7 @@ import {
   linksAsRapids,
   omitsModalWords,
 } from '../store/postProcessorStore'
+import { neededBy, useMachineLibraryStore } from '../store/machineLibraryStore'
 import { templateLongLines, templateSwapsAxes, MAX_GCODE_LINE } from '../cam/gcode'
 import { exportPostProcessor, pickSectionFile } from '../io/settingsFile'
 import type { SettingsFile } from '../io/settingsMerge'
@@ -29,7 +30,7 @@ function lengthWarning(template: string, multiline: boolean): string | undefined
 // A motion template that swaps the axes — said here, because the program it writes looks
 // fine and only the part on the machine shows it is mirrored.
 const SWAP_WARNING = 'Swaps the axes — this mirrors the part and runs every arc the wrong way. ' +
-  'Put the placeholders back ({x} after X, {y} after Y) and set Machine profile → Machine Axes instead.'
+  'Put the placeholders back ({x} after X, {y} after Y) and set Machines → Machine Axes instead.'
 
 function motionWarning(template: string): string | undefined {
   return [lengthWarning(template, false), templateSwapsAxes(template) ? SWAP_WARNING : undefined]
@@ -189,7 +190,8 @@ export default function PostProcessorPanel() {
   const active = profiles.find((p) => p.id === activeId) ?? profiles[0]
   const [importing, setImporting] = useState<SettingsFile | null>(null)
 
-  const canDelete = profiles.length > 1
+  const elsewhere = useMachineLibraryStore((s) => neededBy({ post: activeId }, s))
+  const canDelete = profiles.length > 1 && !elsewhere
 
   return (
     <div className="flex flex-col h-full bg-raised">
@@ -229,7 +231,7 @@ export default function PostProcessorPanel() {
             Add Profile
           </button>
           <button onClick={() => deleteProfile(activeId)} disabled={!canDelete}
-            title={canDelete ? `Delete "${active.name}"` : 'Cannot delete the last profile'}
+            title={canDelete ? `Delete "${active.name}"` : elsewhere ? `In use on ${elsewhere}` : 'Cannot delete the last profile'}
             className={headBtnCls + ' hover:text-danger disabled:opacity-40 disabled:cursor-not-allowed'}>
             <Trash2 size={ICON.sm} />
             Delete
