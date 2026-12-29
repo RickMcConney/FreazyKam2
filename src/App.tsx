@@ -518,6 +518,7 @@ export default function App() {
   }, [activeTool])
   return (
     <div className="h-dvh w-screen flex flex-col bg-app text-primary overflow-hidden">
+      <div className="top-edge" aria-hidden />
       <TopBar />
       <UpdateBar />
       <div className="flex flex-1 overflow-hidden">

@@ -28,6 +28,20 @@ body {
   input, select, textarea { font-size: 16px !important; }
 }
 
+/* From iPadOS 26 an installed web app is blurred and darkened under the status bar, unless something
+   FIXED in one solid colour runs along the top edge: then the system uses that colour. The top bar
+   is not fixed (its dialogs would end up behind the canvas), so this strip is. It has the bar's
+   colour and is clipped to text it does not have, so it is never seen. Over 10 px high, or the
+   system passes it by. */
+.top-edge { display: none; }
+@media (pointer: coarse) {
+  .top-edge {
+    display: block; position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 30;
+    pointer-events: none;
+    background-color: rgb(var(--bg-app)); -webkit-background-clip: text; background-clip: text;
+  }
+}
+
 /* Numbers line up in columns everywhere (readouts, fields, tables). */
 input, .tabular { font-variant-numeric: tabular-nums; }
 
