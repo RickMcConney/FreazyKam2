@@ -5,11 +5,11 @@ import { applySettings, libraryPlan, planMacroMerge, planSummary, type LibrarySe
 import type { SettingsFile } from '../io/settingsMerge'
 import { Modal } from '../ui'
 
-// The check before a tool set, post-processors, materials, spindles or macros come in from their own tab: what the
+// The check before a tool set, post-processors, materials, spindles, macros or machines come in from their own tab: what the
 // import WOULD add, worked out by the same merge it then runs, with OK and Cancel. A
 // re-import that would add nothing says so and offers only Close — the "two of each
 // tool" surprise is exactly what this is here to catch before it lands.
-const NOUN: Record<LibrarySection, string> = { tools: 'tool', postProcessors: 'post-processor', materials: 'material', spindles: 'spindle', macros: 'macro' }
+const NOUN: Record<LibrarySection, string> = { tools: 'tool', postProcessors: 'post-processor', materials: 'material', spindles: 'spindle', macros: 'macro', machines: 'machine' }
 
 export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
   file: SettingsFile
@@ -29,8 +29,12 @@ export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
   const sends = useMemo(() => new Map(sectionKey === 'macros'
     ? planMacroMerge(file.sections.macros).list.map((m) => [m.name, macroLines(m.gcode).join('\n')]) : []), [file, sectionKey])
 
+  const alongside = useMemo(() => sectionKey !== 'machines' ? [] : (['spindles', 'postProcessors'] as const)
+    .flatMap((k) => { const p = libraryPlan(file, k); return [...p.added, ...p.copied] }), [file, sectionKey])
+
   const doImport = () => {
-    const [line] = applySettings(file, [sectionKey])
+    // A machine's own spindle and post-processor go first, for it to find them.
+    const line = applySettings(file, sectionKey === 'machines' ? ['postProcessors', 'spindles', 'machines'] : [sectionKey]).pop()
     useUIStore.getState().showStatus(line ? `Imported — ${line}.` : 'Nothing imported.', 'info')
     onClose()
   }
@@ -66,6 +70,10 @@ export default function ImportPreviewDialog({ file, sectionKey, onClose }: {
           {plan.copied.length > 0 && (<>
             <p><span className="font-medium text-primary">{plural(plan.copied.length)}</span> share a name with one of yours but differ, so {plan.copied.length === 1 ? 'it comes' : 'they come'} in beside {plan.copied.length === 1 ? 'it' : 'them'} as a copy — yours {plan.copied.length === 1 ? 'is' : 'are'} not changed:</p>
             {list(plan.copied)}
+          </>)}
+          {adds > 0 && alongside.length > 0 && (<>
+            <p>What they run on that you don't have comes with them:</p>
+            {list(alongside)}
           </>)}
           {plan.same > 0 && (
             <p className="mt-1">{plural(plan.same)} in the file {plan.same === 1 ? 'is' : 'are'} already in yours exactly, and will be skipped.</p>

@@ -85,9 +85,9 @@ file. **Import** reads the spindles from a `.fkset` and shows what it would add 
 the name of yours but other speeds comes in beside it as "… (imported)". Importing never changes
 which spindle is in use.
 
-## Machine profile fields
+## Machine fields
 
-Open it with **Workshop → Machine profile**. Each section lists its values while it is
+Open it with **Workshop → Machines**. Each section lists its values while it is
 closed. Click its title line to change them. **Safe height** is on the project settings' [Job](../how-to/set-up-the-job.md) card.
 
 | Section | Field | Meaning |

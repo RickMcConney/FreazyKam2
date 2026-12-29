@@ -68,7 +68,9 @@ function template({ mac, dev, dark, recent, openRecent, clearRecent, run, help, 
     { label: top('Workshop'), submenu: [
       cmd('Tool Library', 'lib-tools'), cmd('Materials', 'lib-materials'), cmd('Spindles', 'lib-spindles'),
       line,
-      cmd('Machine Profile', 'machine'), cmd('Post-processor', 'post'),
+      cmd('Machines', 'machine'), cmd('Post-processor', 'post'),
+      line,
+      cmd('Export All Settings…', 'export-settings'), cmd('Import Settings…', 'import-settings'),
     ] },
     { role: 'windowMenu' },
     { role: 'help', submenu: [

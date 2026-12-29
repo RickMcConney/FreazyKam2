@@ -4,6 +4,12 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 ## December 28, 2026
 
+- **More than one machine:** **Workshop → Machines**, which was Machine profile, lists your machines. Add, duplicate or delete them, and click one to use it. Each has its own limits, spindle, motion, post-processor, controller address and probe settings, and an icon you choose. The **Machine** step and Search can switch too.
+- With more than one machine, **Project settings** has the **Machine** beside the project's name. A project remembers which one it is for. Opened with another machine in use, it says so there and in the export check, and offers to switch. It never switches by itself.
+- **Workshop → Export all settings…** and **Import settings…** save and load everything this browser keeps, as a backup or for another computer. They were under Settings File in the machine profile.
+- A settings file holds all your machines. Importing one adds its machines beside yours, also from **Export this machine…** (was Export machine only), which now includes the post-processor when it is your own.
+- **Workshop → Machines** has **Import** and **Export machines**. The spindles and post-processors of your own that they run on go along. Controller addresses and probe settings do not.
+- **Machines** has the controller's address, a host name such as `fluidnc.local` or an IP address.
 - An imported file lands on the work zero, not in the middle of the stock. The next one goes beside it, 10 mm away, and onto a new sheet when the stock is full. See [Import a drawing or model](how-to/import-a-file.md).
 - An STL on a flat board can be stood another way up: select it, and pick **Model axis facing up** in Properties. See [Turn a model the right way up](how-to/import-a-file.md#turn-a-model-the-right-way-up).
 - In the Program list, the roughing row of a **3D Profile** or **Rotary Carve** has a delete button too. It deletes both passes, as the one on the finishing row does.

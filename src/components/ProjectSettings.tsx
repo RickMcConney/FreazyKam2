@@ -1,5 +1,5 @@
 // THE PROJECT SETTINGS: a sheet over whatever step is on show, as the machine profile is —
-// the name, then four cards in reach at once: the Stock and where its origin is, what it is
+// the name and the machine it is for in its title, then four cards: the Stock and where its origin is, what it is
 // made of and how the Job is cut. Each setting is shown as a picture of what it sets (the
 // block with its axes, the origin on it, the zero on its side) beside the numbers. Opened from
 // File › Project settings…, from the stock's label on the canvas (canvas/StockLabel), from the
@@ -9,7 +9,7 @@ import { AlertTriangle, Shrink } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useProjectStore } from '../store/projectStore'
 import { useUIStore, openForm } from '../store/uiStore'
-import { useWorkpieceStore, fmtLen, ORIGIN_NAME, type OriginPosition, type Material } from '../store/workpieceStore'
+import { useWorkpieceStore, fmtLen, lenValue, ORIGIN_NAME, type OriginPosition, type Material } from '../store/workpieceStore'
 import { materialGroups, materialInfo, materialColors, swatchFill, useMaterialLibrary } from '../store/materialStore'
 import { useTabStore } from '../store/tabStore'
 import { drawingAxes, type MachineXDir } from '../cam/machineFrame'
@@ -20,13 +20,19 @@ import { useConstraintsStore } from '../store/constraintsStore'
 import { fitViewTo } from '../store/canvasStore'
 import { barFit, fitBarToModels, fitBlocker, fitStockToParts, stockFit } from '../tools/fitStock'
 import { ElsewhereNote } from '../panels/WorkpiecePanel'
+import { MachineIcon } from '../icons/MachineIcon'
+import { useMachineMenu } from '../panels/MachineList'
+import { machineLabel, projectsOtherMachine, useMachineLibraryStore } from '../store/machineLibraryStore'
+import { switchBlocked, switchMachine } from '../store/machineSwitch'
+import { usePostProcessorStore } from '../store/postProcessorStore'
+import { useMachineStore } from '../machine/machineStore'
 import { LengthField } from './LengthField'
 import { NUMERIC_HINT } from './parseNumeric'
 import InfoPopover from './InfoPopover'
 import { openHoldDown } from '../design/openHoldDown'
 import { useHeldParts } from '../design/HoldDown'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
-import { Sheet, Segmented, Switch, TitleField, cx } from '../ui'
+import { ChevronDown, Menu, Sheet, Segmented, Switch, TitleField, cx } from '../ui'
 
 export function ProjectSheet() {
   const open = useUIStore((s) => s.sheet === 'project')
@@ -34,10 +40,11 @@ export function ProjectSheet() {
   return (
     // The name in the title: "Project: [its name]", edited where it stands.
     <Sheet open={open} onClose={close} width={980}
-      title={<span className="flex items-center gap-3 mb-1.5">Project:<NameField /></span>}
-      subtitle="Saved with the project: its name, the stock it is cut from and how it is cut.">
+      title={<span className="flex items-center gap-3 mb-1.5">Project:<NameField /><MachinePicker /></span>}
+      subtitle="Saved with the project: its name, the stock it is cut from, how it is cut and which machine it is for.">
       <div className="flex-1 min-w-0 flex flex-col">
       <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
+        <OtherMachineNote />
         <div className="grid grid-cols-2 gap-4">
           <Card title="Stock" help="setup"><StockCard /></Card>
           <Card title="Origin"><OriginCard /></Card>
@@ -51,6 +58,53 @@ export function ProjectSheet() {
       <ElsewhereNote here="project" />
       </div>
     </Sheet>
+  )
+}
+
+/** Choosing a machine for the project also puts it in use. */
+const chooseMachine = (id: string) => { if (switchMachine(id)) useProjectStore.getState().setMachineId(id) }
+
+/** The machine the project is for, beside its name; not there at all with only one to choose. */
+function MachinePicker() {
+  const lib = useMachineLibraryStore()
+  const units = useWorkpieceStore((s) => s.units)
+  const post = usePostProcessorStore((s) => s.profiles.find((p) => p.id === s.activeId)?.name ?? '')
+  const menu = useMachineMenu(chooseMachine)
+  const active = lib.machines.find((m) => m.id === lib.activeId)
+  if (lib.machines.length < 2 || !active) return null
+  const { tableLimitWidthMM: w, tableLimitHeightMM: h, tableLimitDepthMM: z } = active.settings
+  const n = (mm: number) => String(Number(lenValue(mm, units, 1)))
+  return (
+    <span className="flex items-center gap-3 min-w-0 ml-3" {...helpAttr('machine-profile')}>
+      Machine:
+      <Menu className="min-w-0" items={menu}
+        title={`The machine this project is for: choose another. ${n(w)} × ${n(h)} × ${n(z)} ${units} · ${post}`}
+        buttonClassName="max-w-[320px] h-8 !gap-2 px-2.5 border border-default bg-raised text-title"
+        trigger={<>
+          <MachineIcon look={active.look} size={18} className="text-icon flex-shrink-0" />
+          <span className="text-primary truncate">{machineLabel(active)}</span>
+          <ChevronDown size={14} className="text-icon flex-shrink-0" />
+        </>} />
+    </span>
+  )
+}
+
+/** A project opened for another machine says so and leaves the choice, since a project never
+ *  changes the machine by itself. */
+function OtherMachineNote() {
+  const lib = useMachineLibraryStore()
+  const other = projectsOtherMachine(useProjectStore((s) => s.machineId), lib)
+  const blocked = switchBlocked(useMachineStore((s) => s.link))
+  const active = lib.machines.find((m) => m.id === lib.activeId)
+  if (!other || !active) return null
+  const btn = 'h-7 px-2.5 rounded-md border border-strong bg-raised text-body text-primary hover:bg-hover disabled:opacity-50'
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-2 mb-4 px-2.5 py-2 rounded-md bg-tint-warn-bg text-tint-warn-fg text-body">
+      <AlertTriangle size={15} className="flex-shrink-0" />
+      <span className="flex-1 min-w-0">This project is for <b className="font-semibold">{machineLabel(other)}</b>.{blocked ? ` ${blocked}.` : ''}</span>
+      <button type="button" className={btn} disabled={!!blocked} onClick={() => chooseMachine(other.id)}>Switch to {machineLabel(other)}</button>
+      <button type="button" className={btn} onClick={() => useProjectStore.getState().setMachineId(lib.activeId)}>Use {machineLabel(active)} for this project</button>
+    </div>
   )
 }
 

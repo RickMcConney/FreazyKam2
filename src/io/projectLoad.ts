@@ -59,6 +59,8 @@ interface SavedWorkpiece {
   customDialRpm?: number[]
   /** Since the spindle library: the library spindle it was made with. */
   spindleDef?: unknown
+  /** Since the list of machines: the id of the one it is for. */
+  machineId?: unknown
 }
 
 export interface ProjectData {
@@ -248,7 +250,9 @@ export function installProject(project: ParsedProject, fileName?: string) {
   // A file still CARRIES them — it is written by the same `buildProjectData` the
   // autosave uses — but opening one no longer installs them: a project a friend sent
   // used to make their machine yours from then on. The tool library likewise is merged,
-  // never replaced — see mergeProjectTools.
+  // never replaced — see mergeProjectTools. Which machine it is FOR is noted, and offered in
+  // the project settings and the export check when another is in use.
+  useProjectStore.getState().setMachineId(typeof wp.machineId === 'string' && wp.machineId ? wp.machineId : null)
   const merged = mergeProjectTools(useToolStore.getState().tools, project.tools, project.operations)
   if (merged.added > 0) useToolStore.setState({ tools: merged.tools })
   usePathsStore.getState().replacePaths(project.paths)
@@ -430,6 +434,7 @@ export function newProject() {
   useConstraintsStore.getState().replaceConstraints([])
   clearDocumentStock()
   useProjectStore.getState().setName('Untitled Project')
+  useProjectStore.getState().setMachineId(null)
   useTimelineStore.getState().resetToCurrentState()
   useCanvasStore.getState().requestFit()
   // Workpiece settings (size, origin, thickness, material) are persisted in

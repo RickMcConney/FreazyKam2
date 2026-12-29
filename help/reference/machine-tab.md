@@ -6,7 +6,7 @@
 
 | Area | Holds |
 |---|---|
-| Left | Connection, Machine profile, Job, SD card with the Current design, macros |
+| Left | The machine in use, Connection, Job, SD card with the Current design, macros |
 | Middle | A card per axis with its **Zero**, the **Bed** (map, Z bar, probe light), overrides |
 | Right | Jog pad, Home all, Probe Z, **Homing, probe and motors**, **STOP** and **Resume**, console |
 

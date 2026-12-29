@@ -14,6 +14,7 @@ import ImportPreviewDialog from '../components/ImportPreviewDialog'
 import { exportSpindles, pickSectionFile } from '../io/settingsFile'
 import type { SettingsFile } from '../io/settingsMerge'
 import { useUIStore } from '../store/uiStore'
+import { neededBy, useMachineLibraryStore } from '../store/machineLibraryStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { BUILTIN_SPINDLES, SPINDLE_INFO, dialValid, isBuiltinSpindle, spindleDialTable, spindleInfo, type BuiltinSpindle, type SpindleType } from '../store/spindle'
 import { MAX_DETENTS, MIN_DETENTS, useSpindleStore, type SpindleDef, type SpindleKind } from '../store/spindleStore'
@@ -176,6 +177,7 @@ function SpindleDetail({ id, onCopied, onDeleted }: { id: SpindleType; onCopied:
   const inUse = useWorkpieceStore((s) => s.spindleType)
   const customDialRpm = useWorkpieceStore((s) => s.customDialRpm)
   const def = lib.spindles.find((d) => d.id === id)
+  const elsewhere = useMachineLibraryStore((s) => neededBy({ spindle: id }, s))
   const info = spindleInfo(id)
   const table = spindleDialTable(id, customDialRpm)
   const up = (patch: Partial<Omit<SpindleDef, 'id'>>) => def && lib.updateSpindle(def.id, patch)
@@ -279,8 +281,8 @@ function SpindleDetail({ id, onCopied, onDeleted }: { id: SpindleType; onCopied:
           Duplicate
         </Button>
         {def && (
-          <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} disabled={id === inUse}
-            title={id === inUse ? 'This machine runs it — choose another spindle first' : 'Delete this spindle'}
+          <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} disabled={id === inUse || !!elsewhere}
+            title={id === inUse ? 'This machine runs it — choose another spindle first' : elsewhere ? `In use on ${elsewhere}` : 'Delete this spindle'}
             onClick={() => { lib.deleteSpindle(def.id); onDeleted() }}>
             Delete
           </Button>

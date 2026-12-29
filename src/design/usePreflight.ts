@@ -10,6 +10,8 @@ import { useToolStore } from '../store/toolStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { useMaterialStore } from '../store/materialStore'
 import { useSpindleStore } from '../store/spindleStore'
+import { useProjectStore } from '../store/projectStore'
+import { projectsOtherMachine, useMachineLibraryStore } from '../store/machineLibraryStore'
 import { afterSettled } from '../util/settled'
 import { checkExport, exportIsRead, type ExportPreflight } from '../cam/exportPreflight'
 
@@ -29,6 +31,8 @@ export function usePreflight(): PreflightState {
   const activeId = usePostProcessorStore((s) => s.activeId)
   const materials = useMaterialStore((s) => s)
   const spindles = useSpindleStore((s) => s)
+  const projectMachine = useProjectStore((s) => s.machineId)
+  const otherMachine = useMachineLibraryStore((s) => projectsOtherMachine(projectMachine, s)?.name)
   const [result, setResult] = useState<PreflightState>({ state: 'checking' })
 
   const busy = operations.some((o) => o.status === 'pending' || o.status === 'generating')
@@ -44,7 +48,7 @@ export function usePreflight(): PreflightState {
       }).catch(() => { if (live) setResult({ state: 'empty' }) })
     })
     return () => { live = false; cancel() }
-  }, [operations, workpiece, tools, profiles, activeId, materials, spindles, busy])
+  }, [operations, workpiece, tools, profiles, activeId, materials, spindles, otherMachine, busy])
 
   return result
 }

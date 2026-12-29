@@ -10,11 +10,17 @@ import { desktop, type OpenedFile } from '../desktop/bridge'
 import { showDrawing, useUIStore } from '../store/uiStore'
 import { setCurrentFile, type DiskFile } from './currentFile'
 import { hasUnsavedWork, installProject, parseProject, ProjectFileError } from './projectLoad'
-import { readToolFile, type ToolFileImport } from './settingsFile'
+import { pickSettingsFile, readToolFile, type ToolFileImport } from './settingsFile'
 import { isSettingsData, parseSettings, SettingsFileError, type SettingsFile } from './settingsMerge'
 
 /** A settings file waiting for the user's choice (components/OpenedSettingsDialog.tsx). */
 export const useOpenedSettings = create<{ settings: SettingsFile | null; tools: ToolFileImport | null }>(() => ({ settings: null, tools: null }))
+
+/** Workshop › Import settings…: pick a settings file, then choose what to bring in. */
+export async function importSettings(): Promise<void> {
+  const settings = await pickSettingsFile()
+  if (settings) useOpenedSettings.setState({ settings, tools: null })
+}
 
 function report(name: string, why: string) {
   useUIStore.getState().showStatus(`Could not open ${name} — ${why}.`, 'error')
