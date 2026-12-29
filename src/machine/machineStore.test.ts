@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { HttpRequest, HttpResponse, RelayHandlers } from './relayClient'
 
 vi.mock('../cam/regenerate')
+const played = vi.hoisted(() => [] as string[])
+vi.mock('./jobSound', () => ({ playJobSound: (end: string) => { played.push(end) }, unlockSound: () => {} }))
 
 // THE CONTROLLER, FAKED AT THE RELAY. The store talks to a RelayLink; this one answers
 // as FluidNC does over the relay — [ESP800] names the socket port, commands answer "ok",
@@ -505,6 +507,34 @@ describe('running a job', () => {
     report('<Jog|MPos:0.000,0.000,0.000|FS:500,0>')
     store().runJob(); await flush()
     expect(sent()).toEqual([])
+  })
+})
+
+describe('the sound when a job ends', () => {
+  const run = () => report('<Run|MPos:0.000,0.000,0.000|FS:500,0|SD:10.00,/a.nc>')
+  const idle = () => report('<Idle|MPos:0.000,0.000,0.000|FS:0,0>')
+  beforeEach(() => { played.length = 0 })
+
+  it('tells done from stopped early', async () => {
+    await connect(); run(); idle()
+    expect(played).toEqual(['finished'])
+    run(); report('<Alarm|MPos:0.000,0.000,0.000|FS:0,0>')
+    expect(played).toEqual(['finished', 'interrupted'])
+  })
+  it('is silent when turned off', async () => {
+    await connect(); store().setJobSound(false); run(); idle()
+    expect(played).toEqual([])
+  })
+  it('is silent for a job the user stopped or cancelled, and for a Disconnect', async () => {
+    await connect(); run(); store().softReset(); report('<Alarm|MPos:0.000,0.000,0.000|FS:0,0>')
+    idle(); run(); report('<Hold:0|MPos:0.000,0.000,0.000|FS:0,0>'); store().cancelJob(); idle()
+    run(); store().disconnect(); await flush()
+    expect(played).toEqual([])
+  })
+  it('sounds when the connection is given up while a job runs', async () => {
+    await connect(); run()
+    link().handlers.onClosed!()
+    expect(played).toEqual(['interrupted'])
   })
 })
 

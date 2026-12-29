@@ -192,6 +192,14 @@ beside the program's `M0`, so a job from another CAM program can show one too.
 
 While a job runs the card shows how far it is, large, with how long it has run and about how long is left. The G-code holds no times, so "left" carries on the pace so far; it appears after about 20 seconds and starts over if the page is reloaded.
 
+### Sound
+
+A sound plays when a job is done, and a lower one when it stops on an alarm, an error or a lost
+connection. Not when you stop it yourself. It also plays with another browser tab in front.
+
+The **bell** on the Job card turns it off and on. Turning it on plays it once. If you reload the page
+during a job, click anywhere in it once, or the browser keeps it silent.
+
 ## Overrides
 
 | Control | Range |
