@@ -9,6 +9,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - Machine step: click the X, Y or Z position to type one. **Set** makes the spot where the tool stands that number, **Go** moves the axis there. See [Type a position](reference/machine-tab.md#type-a-position).
 - Machine step: a sound when a job is done, and another when it stops early. The **bell** on the **Job** card turns it off.
 - Fixed: with a tool-change block that parks the tool, a finish that started right where roughing ended could come down at a slant through the stock. It now goes back over the start point first.
+- An emulator to practise the **Machine** step on, with no machine. See [Practise without a machine](how-to/practise-on-the-emulator.md).
 
 ## December 28, 2026
 
