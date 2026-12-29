@@ -11,8 +11,11 @@ import { Segmented } from '../../ui'
 import { LengthField } from '../../components/LengthField'
 import { usePathsStore, useSelectedPaths, bakePathsSteps } from '../../store/pathsStore'
 import { useConstraintsStore } from '../../store/constraintsStore'
-import { useWorkpieceStore } from '../../store/workpieceStore'
+import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { useUIStore } from '../../store/uiStore'
+import { useToolStore } from '../../store/toolStore'
+import { useToolpathStore } from '../../store/toolpathStore'
+import { cutGapMM } from '../../tools/cutGap'
 import {
   alignMoves, alignUnits, asOneBlock, blockingConstraints, distributeMinimum, distributeMoves, insetBox, sheetBoxOf, unionBox,
   EDGE_AXIS, type AlignEdge, type AlignResult, type Axis, type Box,
@@ -46,7 +49,10 @@ export function AlignForm({ onClose }: { onClose: () => void }) {
   const heightMM = useWorkpieceStore((s) => s.heightMM)
   const alignTo = useUIStore((s) => s.alignTo)
   const asBlock = useUIStore((s) => s.alignAsBlock)
-  const gapMM = useUIStore((s) => s.distributeGapMM)
+  const gapSetting = useUIStore((s) => s.distributeGapMM)
+  const lengthUnits = useWorkpieceStore((s) => s.units)
+  const operations = useToolpathStore((s) => s.operations)
+  const tools = useToolStore((s) => s.tools)
   const marginMM = useUIStore((s) => s.sheetMarginMM)
   const setOptions = useUIStore((s) => s.setAlignOptions)
   const setBlockers = useUIStore((s) => s.setAlignBlockers)
@@ -56,6 +62,14 @@ export function AlignForm({ onClose }: { onClose: () => void }) {
 
   const stock = useMemo(() => ({ widthMM, heightMM }), [widthMM, heightMM])
   const units = useMemo(() => alignUnits(selectedPaths, paths, constraints, stock), [selectedPaths, paths, constraints, stock])
+  // TOOLPATHS: the gap the objects' own cuts need; null when none is cut round its outside.
+  const fromToolpaths = gapSetting === 'toolpaths'
+  const cutGap = useMemo(() => {
+    if (!fromToolpaths) return null
+    const byId = new Map(selectedPaths.map((p) => [p.id, p]))
+    return cutGapMM(units.map((u) => u.pathIds.flatMap((id) => byId.get(id) ?? [])), operations, paths, tools)
+  }, [fromToolpaths, units, selectedPaths, operations, paths, tools])
+  const gapMM = fromToolpaths ? cutGap?.gapMM ?? 0 : gapSetting
   if (units.length === 0) return (
     <FormShell title="Align" onClose={onClose}>
       <p className="text-body text-warn flex items-center gap-1">
@@ -110,7 +124,10 @@ export function AlignForm({ onClose }: { onClose: () => void }) {
   ].filter((w): w is string => !!w)
   const allBlockers = () => setBlockers([...new Set([...blockingConstraints(units, 'x', false), ...blockingConstraints(units, 'y', false)])])
 
-  const canDistribute = units.length >= distributeMinimum(gapMM, toSheet ? unionBox(units.map((u) => u.box)) : null)
+  const noCut = fromToolpaths && !cutGap
+  const canDistribute = !noCut && units.length >= distributeMinimum(gapMM, toSheet ? unionBox(units.map((u) => u.box)) : null)
+  const cannotDistribute = noCut ? 'None of these objects has an outside cut to take the gap from'
+    : `Distribute needs ${distributeMinimum(gapMM, toSheet ? units[0].box : null)} objects or more`
   const against = toSheet ? 'its sheet' : 'the selection'
 
   return (
@@ -168,28 +185,34 @@ export function AlignForm({ onClose }: { onClose: () => void }) {
       <div className={headCls}>Distribute</div>
       <div className="flex flex-wrap items-center gap-0.5">
         <button type="button" aria-label="Distribute across" disabled={!canDistribute} onClick={() => distribute('x')} className={btnCls + ' -ml-1'} {...showsBlockers('x', false)}
-          title={canDistribute ? 'Space the objects evenly from left to right' : `Distribute needs ${toSheet ? 2 : 3} objects or more`}>
+          title={canDistribute ? 'Space the objects evenly from left to right' : cannotDistribute}>
           <AlignHorizontalSpaceAround size={ICON.md} />
         </button>
         <button type="button" aria-label="Distribute up and down" disabled={!canDistribute} onClick={() => distribute('y')} className={btnCls} {...showsBlockers('y', false)}
-          title={canDistribute ? 'Space the objects evenly from top to bottom' : `Distribute needs ${toSheet ? 2 : 3} objects or more`}>
+          title={canDistribute ? 'Space the objects evenly from top to bottom' : cannotDistribute}>
           <AlignVerticalSpaceAround size={ICON.md} />
         </button>
         {/* Left, after the buttons, so the gap field appearing to its right moves nothing. */}
-        <Segmented size="sm" className="ml-2" value={gapMM === null ? 'even' : 'gap'}
-          onChange={(v) => setOptions({ distributeGapMM: v === 'even' ? null : 6 })}
+        <Segmented size="sm" className="ml-2" value={gapSetting === null ? 'even' : fromToolpaths ? 'toolpaths' : 'gap'}
+          onChange={(v) => setOptions({ distributeGapMM: v === 'even' ? null : v === 'toolpaths' ? v : 6 })}
           options={[
             { value: 'even', label: 'Even', title: toSheet ? 'Spread them over the sheet: the outer two at the margin, the rest evenly between' : 'Keep the outer two where they are and even out the gaps between' },
             { value: 'gap', label: 'Gap', title: `This exact gap between the objects, ${toSheet ? 'centred on the sheet' : 'about the middle of the row'} — at least the cutter's width to cut between them` },
+            { value: 'toolpaths', label: 'Toolpaths', title: 'The gap their outside cuts need: the cutter, and the stock allowance and finishing pass on both walls' },
           ]} />
-        {gapMM !== null && (
+        {cutGap && <span className="ml-1 text-label text-secondary font-mono tabular-nums">{fmtLen(cutGap.gapMM, lengthUnits)}</span>}
+        {typeof gapSetting === 'number' && (
           // The same box as the Properties panel's fields.
           <label className="flex items-center gap-1 h-7 w-20 ml-1 px-1.5 rounded bg-raised border border-strong focus-within:border-tint-select-fg">
-            <LengthField valueMM={gapMM} minMM={0} onChangeMM={(mm) => setOptions({ distributeGapMM: mm })} title="The gap between the objects"
+            <LengthField valueMM={gapSetting} minMM={0} onChangeMM={(mm) => setOptions({ distributeGapMM: mm })} title="The gap between the objects"
               steppers={false} className="flex-1 min-w-0 w-0 text-body text-primary font-mono tabular-nums bg-transparent outline-none" />
           </label>
         )}
       </div>
+      {noCut && <p className="mt-1 text-label text-warn">Give the objects an outside profile first.</p>}
+      {cutGap && cutGap.uncut > 0 && (
+        <p className="mt-1 text-label text-secondary">{cutGap.uncut} of these {units.length} objects {cutGap.uncut === 1 ? 'has' : 'have'} no outside cut yet.</p>
+      )}
       </div>
       <PathListSection count={selectedPaths.length} toggle>
         {selectedPaths.map((p) => <PathChip key={p.id} path={p} />)}

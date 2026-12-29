@@ -214,6 +214,8 @@ export interface NestStamp {
   multiSheet: boolean
   /** The end mill whose diameter is the gap, when parts share cut lines. */
   sharedToolId?: string
+  /** The gap was the one the parts' toolpaths need (tools/cutGap); `spacingMM` is then unused. */
+  gapFromToolpaths?: boolean
 }
 
 /** The Nest settings a fill was made with — what its chip reopens the form on. */
@@ -229,6 +231,8 @@ export interface FillParams {
   avoidOthers: boolean
   /** The end mill whose diameter is the gap, when parts share cut lines. */
   sharedToolId?: string
+  /** The gap was the one the part's toolpaths need (tools/cutGap); `spacingMM` is then unused. */
+  gapFromToolpaths?: boolean
   copyToolpaths: boolean
 }
 

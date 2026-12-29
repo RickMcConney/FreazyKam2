@@ -401,13 +401,15 @@ export const TOOLS: ToolDef[] = [
       'as one. One undo step. multiSheet carries what will not fit onto more sheets. fillStock ' +
       'repeats ONE part until the stock is full (fillCount limits it), copying its toolpaths ' +
       'if copyToolpaths. sharedLines places parts one cutter apart so outside profiles can share ' +
-      'cuts. avoidOthers keeps clear of paths not being nested.',
+      'cuts. gapFromToolpaths takes the gap from the outside cuts the parts already have: cutter, ' +
+      'stock allowance and finishing pass. avoidOthers keeps clear of paths not being nested.',
     inputSchema: input({
       ids: ids(), spacingMM: num(undefined, { minimum: 0 }), marginMM: num(undefined, { minimum: 0 }),
       rotation: oneOf(['none', '90', '45', '15'], 'How finely parts may be turned; none keeps the grain'),
       packFrom: oneOf(['left', 'bottom']), useHoles: bool('Put small parts inside the holes of big ones'),
       avoidOthers: bool(), multiSheet: bool(), fillStock: bool(), fillCount: int(undefined, { minimum: 0 }),
       copyToolpaths: bool(), sharedLines: bool(), sharedToolId: str('The end mill whose diameter is the gap, with sharedLines'),
+      gapFromToolpaths: bool('Instead of spacingMM or sharedLines'),
     }, ['ids']),
   },
   {

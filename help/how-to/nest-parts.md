@@ -8,7 +8,8 @@
 
    | Setting | Typical |
    |---|---|
-   | Part Gap | Tool diameter plus a little |
+   | Gap | **From Toolpaths** if the parts have an outside profile already, else **Set** |
+   | Part Gap | With **Set**: tool diameter plus a little |
    | Edge Margin | Room for clamps |
    | Rotation Step | **15°** for plywood/MDF, **None** if grain matters |
    | Pack From | **Left Edge** or **Bottom Edge** |
@@ -21,6 +22,17 @@
 
 Parts that don't fit go onto more sheets of the same stock (**Use more sheets**, on by
 default). Untick it and they're parked above the stock instead.
+
+## Take the gap from the toolpaths
+
+Give the parts their outside profiles first. **Gap** then offers **From Toolpaths**, and **Part Gap** shows
+the room those cuts need: the cutter's width, plus the stock allowance and the finishing pass on both walls.
+A 6 mm end mill with a 0.3 mm finishing pass makes 6.6 mm.
+
+Neighbours stand exactly that far apart, so along straight edges their cuts run down the same line and
+neither takes the finishing stock off the other. The part that needs most sets the gap for all.
+
+After you change the tool, the allowance or the finishing pass, nest again.
 
 ## More options
 
