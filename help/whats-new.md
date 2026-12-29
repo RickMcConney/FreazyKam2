@@ -4,7 +4,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 ## December 29, 2026
 
-- On a tablet or in a narrow window, one side panel is open at a time and the other folds to a strip, so the drawing keeps its room.
+- On a tablet or in a narrow window, one side panel is open at a time and the other folds to a strip, so the drawing keeps its room. The tools start as a list there; **Tiles** is one click away, and is remembered apart from your choice on a wide window.
 - In a narrow window, units, the assistant, the theme and help are in the **…** menu at the top right, and **Export** always fits.
 - **Machine** step on a tablet held upright: position, bed, overrides and jog are one column, with **STOP** always in view.
 - Machine step: at a tool change the **Job** card says **Waiting for you** and names the bit to fit.

@@ -63,7 +63,7 @@ const CHECKS: Partial<Record<typeof MACHINE_TAB_KEYS[number] | typeof INTERFACE_
   jogStepIndex: stepOf(JOG_STEPS_MM.mm.length), jogStepIndexZ: stepOf(JOG_STEPS_Z_MM.mm.length),
   penCurveType: oneOf('linear', 'bezier', 'catmull-rom', 'cubic-spline', 'arc-fit'),
   lastShapeType: oneOf(...Object.keys(DEFAULT_SHAPE_CONFIG)),
-  railView: oneOf('list', 'tiles'), alignTo: oneOf('selection', 'sheet'),
+  railView: oneOf('list', 'tiles'), narrowRailView: oneOf('list', 'tiles'), alignTo: oneOf('selection', 'sheet'),
   // Null is a setting of its own (spread evenly), so its type is not the one it has now.
   distributeGapMM: (v) => v === null || atLeast(0)(v),
   sheetMarginMM: atLeast(0), stockMarginMM: atLeast(0), barMarginMM: atLeast(0), feedTime: oneOf('min', 's'),

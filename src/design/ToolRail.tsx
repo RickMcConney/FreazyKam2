@@ -22,7 +22,8 @@
 // Draw puts it back as it was. Beside the list's title, Tiles / List sets the rows as tiles
 // (icon over name, three across, in a wider panel; the first choice and the default) or as a
 // list (icon and name on a line). All of it is remembered (uiStore railCollapsed,
-// railMode, railView).
+// railMode, railView). On a narrow window, a tablet, the list is the default, and the choice
+// there is remembered on its own (narrowRailView).
 //
 // A row arms its tool or opens its form in the start panel, which takes the list's place
 // until it is done or closed (design/StartPanel): something new is set up where it was started. The same rows open as a small menu by the part from a right
@@ -166,7 +167,7 @@ export default function ToolRail() {
   const { folded: collapsed, narrow, setFolded } = usePanelFold('left')
   const replaced = useStartPanel() !== null && !(narrow && collapsed)
   const mode = useUIStore((s) => s.railMode)
-  const tiles = useUIStore((s) => s.railView) === 'tiles' && !collapsed
+  const tiles = useUIStore((s) => (narrow ? s.narrowRailView : s.railView)) === 'tiles' && !collapsed
   const groups = allGroups.filter((g) => railModeOf(g.key) === mode)
   // A tool armed or a form opened from elsewhere (⌘K, a menu, a key) shows in the list, in
   // its half. Only when what is active changes, so switching half by hand stays switched.
@@ -277,7 +278,7 @@ export default function ToolRail() {
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </button>
           {!collapsed && (
-            <Segmented size="sm" value={tiles ? 'tiles' : 'list'} onChange={(v) => ui().setRailView(v)} title="Show the tools as"
+            <Segmented size="sm" value={tiles ? 'tiles' : 'list'} onChange={(v) => (narrow ? ui().setNarrowRailView : ui().setRailView)(v)} title="Show the tools as"
               className="[&>button]:px-1.5 mr-auto"
               options={[
                 { value: 'tiles', label: '', icon: <LayoutGrid size={14} aria-label="Tiles" />, title: 'Tiles: three across' },

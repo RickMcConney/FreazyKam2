@@ -190,6 +190,9 @@ interface UIState {
   moveLockedBeforeCam: boolean | null
   /** The tool list's rows as a list (icon and name on a line) or as tiles (icon over name, three across). Remembered. */
   railView: 'list' | 'tiles'
+  /** The same on a narrow window (design/panelRoom), a tablet: a choice of its own, a list to start
+   *  with, as it leaves the drawing 72 px more. Remembered. */
+  narrowRailView: 'list' | 'tiles'
   pendingDrillPoints: { x: number; y: number }[]
   penNodes: PenNode[]
   penCurveType: PenCurveType
@@ -450,6 +453,7 @@ interface UIState {
   showRailGroup: (key: string) => void
   setRailMode: (mode: RailMode) => void
   setRailView: (view: 'list' | 'tiles') => void
+  setNarrowRailView: (view: 'list' | 'tiles') => void
   addDrillPoint: (pt: { x: number; y: number }) => void
   setDrillPoints: (pts: { x: number; y: number }[]) => void
   clearDrillPoints: () => void
@@ -492,7 +496,7 @@ export function migrateUI(persisted: unknown, version: number): UIState {
  *  so a new one here travels, or is named there as one that should not. */
 export const PERSISTED_UI_KEYS = [
   'penCurveType', 'lastShapeType', 'shapeFromCenter', 'darkMode',
-  'railCollapsed', 'railMode', 'railView', 'projectTab', 'programOpen', 'projectCollapsed',
+  'railCollapsed', 'railMode', 'railView', 'narrowRailView', 'projectTab', 'programOpen', 'projectCollapsed',
   'simGcodeCollapsed', 'simPanelCollapsed',
   'moveLocked', 'moveLockedBeforeCam', 'aspectLocked',
   'gridLock', 'stockMarginMM', 'barMarginMM',
@@ -539,6 +543,7 @@ export const useUIStore = create<UIState>()(
   railMode: 'draw',
   moveLockedBeforeCam: null,
   railView: 'tiles',
+  narrowRailView: 'list',
   pendingDrillPoints: [],
   penNodes: [],
   penCurveType: 'catmull-rom',
@@ -711,6 +716,7 @@ export const useUIStore = create<UIState>()(
   showRailGroup: (key) => set((s) => railModeChange(s, railModeOf(key))),
   setRailMode: (railMode) => set((s) => railModeChange(s, railMode)),
   setRailView: (railView) => set({ railView }),
+  setNarrowRailView: (narrowRailView) => set({ narrowRailView }),
   addDrillPoint: (pt) => set((s) => ({ pendingDrillPoints: [...s.pendingDrillPoints, pt] })),
   setDrillPoints: (pts) => set({ pendingDrillPoints: pts }),
   clearDrillPoints: () => set({ pendingDrillPoints: [] }),
