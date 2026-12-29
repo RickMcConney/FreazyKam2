@@ -10,7 +10,7 @@
 **Pause then Cancel** is the best way to end early. It keeps your zeros.
 
 **■ Stop** on the Job card resets the controller. The machine alarms and may lose position.
-Click **Unlock** and check the machine before continuing.
+Click **Unlock**, on the card at the top left, and check the machine before continuing.
 
 ## Safety
 

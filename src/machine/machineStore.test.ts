@@ -511,6 +511,62 @@ describe('stopping and cancelling', () => {
   })
 })
 
+describe('why the machine stands still', () => {
+  const run = () => report('<Run|MPos:0.000,0.000,0.000|FS:500,0|SD:10.00,/a.nc>')
+  const hold = () => report('<Hold:0|MPos:0.000,0.000,0.000|FS:0,0>')
+  const change = '[MSG:INFO: MSG, T2 V-bit - change tool]'
+
+  it('a tool change shows the program\'s message until it is resumed', async () => {
+    await connect(); run(); report(change)
+    expect(store().holdMessage).toBeNull()
+    hold()
+    expect(store().holdMessage).toBe('T2 V-bit - change tool')
+    run()
+    expect(store().holdMessage).toBeNull()
+  })
+  it('takes a message that comes just after the hold', async () => {
+    await connect(); run(); hold(); report(change)
+    expect(store().holdMessage).toBe('T2 V-bit - change tool')
+  })
+  it('our own pause shows none, and keeps it for the M0 still to come', async () => {
+    await connect(); run(); report(change)
+    store().feedHold(); hold()
+    expect(store().holdMessage).toBeNull()
+    run(); hold()
+    expect(store().holdMessage).toBe('T2 V-bit - change tool')
+  })
+  it('a pause that came to nothing does not hide the next job\'s message', async () => {
+    await connect(); run(); store().stopMotion()
+    report('<Idle|MPos:0.000,0.000,0.000|FS:0,0>')
+    run(); report(change); hold()
+    expect(store().holdMessage).toBe('T2 V-bit - change tool')
+  })
+  it('is not the first tool\'s note, nor a message the program has gone on from', async () => {
+    await connect(); run(); report('[MSG:INFO: MSG, T1 V-bit - start with this tool]'); hold()
+    expect(store().holdMessage).toBeNull()
+    run(); report(change); report('[MSG:INFO: PRINT, Op 2 of 2: Pocket]'); hold()
+    expect(store().holdMessage).toBeNull()
+  })
+
+  const alarm = (code: number) => { report('<Alarm|MPos:0.000,0.000,0.000|FS:0,0>'); report(`ALARM:${code}`) }
+  it('leaves a soft limit by a reset, and the unhomed alarm that follows by $X', async () => {
+    await connect(); alarm(2)
+    expect(store().alarmCode).toBe(2)
+    store().clearAlarm(); await flush()
+    expect(sent()).toEqual(['\x18'])
+    alarm(14)
+    store().clearAlarm(); await flush()
+    expect(sent()).toEqual(['$X'])
+    report('<Idle|MPos:0.000,0.000,0.000|FS:0,0>')
+    expect(store().alarmCode).toBeNull()
+  })
+  it('keeps the reason when it comes before the report that says Alarm', async () => {
+    await connect(); report('ALARM:1'); run()
+    report('<Alarm|MPos:0.000,0.000,0.000|FS:0,0>')
+    expect(store().alarmCode).toBe(1)
+  })
+})
+
 describe('overrides', () => {
   it('a step goes to the next multiple of 10 — one +10 byte from a round number', async () => {
     await connect()

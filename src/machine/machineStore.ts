@@ -28,6 +28,7 @@ import { rotarySurfaceZMM } from '../cam/rotary'
 import { parseSdListing, sdDownloadPath, sdJoin, sdRunCommand, sdUploadForm, type SdListing } from './fluidnc/sdFiles'
 import { jobPreview, type JobPreview } from './jobPreview'
 import { parsePrb, probeDownCommand, zOffsetFromProbe, probeAlarmMessage, type ProbeResult } from './fluidnc/probe'
+import { alarmInfo, isFirstToolNote, parseAlarm, parseProgramMessage } from './fluidnc/messages'
 import { buildGcodeInputs, programFileName } from '../io/gcodeExport'
 import { reachesProgram } from '../cam/programOps'
 import { generateGcode } from '../cam/gcode'
@@ -108,6 +109,11 @@ interface MachineState {
   // mode, or before the first reading.
   wifi: WifiStatus | null
   position: Position
+  // Why the machine is in Alarm (fluidnc/messages alarmInfo); null when it is not, or when it
+  // went into Alarm before we were connected.
+  alarmCode: number | null
+  // What the program says it is waiting for, while an M0 holds it: which bit to fit.
+  holdMessage: string | null
   log: string[]
   // Jog settings, kept between sessions. The step is an INDEX into JOG_STEPS_MM
   // for the current units, so flipping mm/in lands on the matching row (10 mm ↔
@@ -260,6 +266,8 @@ interface MachineState {
   resume: () => void
   /** Soft reset (Ctrl-X): stops everything at once, the running job included. */
   softReset: () => void
+  /** Leave Alarm the way this one needs: `$X`, or a soft reset for those `$X` does nothing in. */
+  clearAlarm: () => void
   /**
    * Abandon a paused job without an alarm: the same reset, but sent only once the
    * hold has come to a complete stop (Hold:0). Does nothing at any other time.
@@ -335,6 +343,11 @@ const SPIN_JOG_MIN = 10, SPIN_CHECK_MS = 10000, SPIN_START_MS = 3000
 let spinTimer: ReturnType<typeof setInterval> | undefined
 let spinStartTimer: ReturnType<typeof setTimeout> | undefined
 let spinEnd = 0, spinSeen = false, spinAgain = false
+// The program's last MSG, until the M0 it belongs to holds the machine: it comes when the line is
+// read, with moves still to run. `ourHold`: the hold under way was asked for here, so it is not
+// that M0, whose message is kept for when it comes.
+let pendingMessage: string | null = null
+let ourHold = false
 // A probe cycle under way, and the step of it waiting on the controller: for the PRB line
 // a G38.2 ends with, or for the machine to come to rest where a back-off jog was sent.
 // Anything that stops the machine rejects it, which ends the cycle there.
@@ -468,8 +481,32 @@ export const useMachineStore = create<MachineState>()(
         else if (state !== 'Idle' || spinSeen) endSpin()
       }
 
+      const onProgramMessage = (line: string) => {
+        const msg = parseProgramMessage(line)
+        if (!msg) return
+        // PRINT is the program moving on: whatever was said before it is not what a later hold waits for.
+        pendingMessage = msg.kind === 'MSG' && !isFirstToolNote(msg.text) ? msg.text : null
+        if (pendingMessage && get().position.state === 'Hold' && !ourHold) {
+          set({ holdMessage: pendingMessage })
+          pendingMessage = null
+        }
+      }
+      const followHold = (was: string, now: string) => {
+        if (now === 'Hold') {
+          if (was === 'Hold' || ourHold) return
+          set({ holdMessage: pendingMessage })
+          pendingMessage = null
+          return
+        }
+        if (was === 'Hold') { ourHold = false; if (get().holdMessage) set({ holdMessage: null }) }
+        if (now !== 'Run' && now !== 'Jog') { ourHold = false; pendingMessage = null }
+      }
+      const markOurHold = () => { if (['Run', 'Jog'].includes(get().position.state)) ourHold = true }
+
       const teardown = (error: string | null) => {
         endSpin()
+        pendingMessage = null
+        ourHold = false
         liftAfterCancel = false
         failProbeWait('Probing stopped — the connection was lost')
         if (keepAliveTimer) clearInterval(keepAliveTimer)
@@ -499,7 +536,7 @@ export const useMachineStore = create<MachineState>()(
         if (anyZeroed(z)) log(restoreOnConnect
           ? 'Disconnected — zeros will be restored on reconnect only if the machine is exactly where it is now'
           : 'Disconnected — X, Y and Z zeros no longer trusted; home or zero again after reconnecting')
-        set({ link: 'disconnected', error, wifi: null, zeroed: { x: false, y: false, z: false }, probeView: null })
+        set({ link: 'disconnected', error, wifi: null, alarmCode: null, holdMessage: null, zeroed: { x: false, y: false, z: false }, probeView: null })
       }
 
       const readWifi = async () => {
@@ -531,6 +568,9 @@ export const useMachineStore = create<MachineState>()(
           w?.resolve(prb)
           return
         }
+        const alarmed = parseAlarm(line)
+        if (alarmed !== null) set({ alarmCode: alarmed })
+        onProgramMessage(line)
         if (probeWait) {
           const alarm = /^ALARM:(\d+)/.exec(line)
           if (alarm) failProbeWait(probeAlarmMessage(Number(alarm[1]), get().probeSearchMM) ?? `The controller alarmed while probing (${line})`)
@@ -547,6 +587,8 @@ export const useMachineStore = create<MachineState>()(
           const next = applyStatus(prev, r)
           set({ position: next })
           followSpin(next.state)
+          followHold(prev.state, next.state)
+          if (prev.state === 'Alarm' && next.state !== 'Alarm') set({ alarmCode: null })
           if (ovHeading.feed === next.ov.feed) ovHeading.feed = null
           if (ovHeading.spindle === next.ov.spindle) ovHeading.spindle = null
           if (restoreOnConnect && r.wco) {
@@ -662,6 +704,8 @@ export const useMachineStore = create<MachineState>()(
       // the controller is unreachable, and retrying would only delay saying so.
       const socketLost = (why: string) => {
         socketGen++
+        // What the program says meanwhile is not heard, so this may be an M0 already passed.
+        pendingMessage = null
         // A bar turning turns on, but nothing starts by itself on a link that comes back.
         if (spinAgain) endSpin()
         const info = get().info
@@ -755,6 +799,8 @@ export const useMachineStore = create<MachineState>()(
         info: null,
         wifi: null,
         position: EMPTY_POSITION,
+        alarmCode: null,
+        holdMessage: null,
         log: [],
         jogStepIndex: 2,
         jogStepIndexZ: 2,
@@ -1237,7 +1283,7 @@ export const useMachineStore = create<MachineState>()(
           if (job && get().position.state === 'Idle') void send(sdRunCommand(job.dir, job.name), true)
         },
         // Realtime bytes: acted on at once, not queued behind the program.
-        feedHold: () => { macroAbort = true; endSpin(); failProbeWait('Probing stopped by a feed hold'); void send('!', true) },
+        feedHold: () => { markOurHold(); macroAbort = true; endSpin(); failProbeWait('Probing stopped by a feed hold'); void send('!', true) },
         stopMotion: () => {
           macroAbort = true
           endSpin()
@@ -1249,11 +1295,17 @@ export const useMachineStore = create<MachineState>()(
             void send('\x18', false)
             return
           }
+          markOurHold()
           logAction('STOP (feed hold)', '!')
           void send('!', false)
         },
         resume: () => void send('~', true),
         softReset: () => { macroAbort = true; endSpin(); failProbeWait('Probing stopped by a reset'); logAction('Soft reset', '\x18'); void send('\x18', false) },
+        clearAlarm: () => {
+          if (get().link !== 'connected') return
+          if (alarmInfo(get().alarmCode).action === 'reset') get().softReset()
+          else void send('$X', true)
+        },
         cancelJob: () => {
           if (!holdComplete(get().position)) return
           logAction('Cancel job (reset at Hold:0 — no alarm, position kept)', '\x18')

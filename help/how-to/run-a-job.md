@@ -22,6 +22,9 @@
 
 A progress bar shows how far through the job you are.
 
+At a tool change the card says **Waiting for you** and names the bit to fit. Click **Resume** when
+you are done.
+
 ## Start job is greyed out?
 
 | Check | Fix |
