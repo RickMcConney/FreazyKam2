@@ -352,6 +352,40 @@ describe('jogging and Go to', () => {
   })
 })
 
+describe('typing a position', () => {
+  it('Set makes the spot that number and ticks the axis, moving nothing', async () => {
+    await connect('100.000,0.000,0.000')
+    store().setWork('x', 3.175); await flush()
+    expect(sent()).toEqual(['G10 L20 P0 X3.175'])
+    expect(store().zeroed).toEqual({ x: true, y: false, z: false })
+  })
+  it('a Set on a homed axis comes back when re-homing finds its offset unchanged', async () => {
+    await connect('100.000,0.000,0.000')
+    const home = (wcoX: string) => { store().home('x'); report('<Home|MPos:0,0,0|FS:0,0>'); report(`<Idle|MPos:100.000,0.000,0.000|FS:0,0|WCO:${wcoX},0.000,0.000>`) }
+    home('0.000')
+    store().setWork('x', 3); await flush()
+    report('<Alarm|MPos:100.000,0.000,0.000|FS:0,0>')
+    expect(store().zeroed.x).toBe(false)
+    home('97.000')
+    expect(store().zeroed.x).toBe(true)
+  })
+  it('Go moves that axis alone, up to the safe height first', async () => {
+    await connect('0.000,0.000,1.000'); useMachineStore.setState({ zeroed: { x: true, y: false, z: true } })
+    await store().goToAxis('x', -20)
+    expect(sent()).toEqual(['$J=G90 G21 Z5 F300', '$J=G90 G21 X-20 F1000'])
+    await store().goToAxis('z', 2)
+    expect(sent()).toEqual(['$J=G90 G21 Z2 F300'])
+  })
+  it('Go does nothing on an axis that is not zeroed, nor while moving', async () => {
+    await connect()
+    await store().goToAxis('y', 5)
+    useMachineStore.setState({ zeroed: { x: true, y: true, z: true } })
+    report('<Jog|MPos:0.000,0.000,0.000|FS:500,0>')
+    await store().goToAxis('y', 5); store().setWork('y', 5); await flush()
+    expect(sent()).toEqual([])
+  })
+})
+
 describe('homing', () => {
   it('a homing cycle that ends Idle asks for the axes to be zeroed — homing alone zeroes nothing', async () => {
     await connect()

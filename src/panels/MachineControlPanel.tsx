@@ -21,6 +21,7 @@ import { screenDirToWork } from '../machine/mapRotation'
 import HomeZeroSection from './HomeZeroSection'
 import StopButton from './StopButton'
 import { useMachineKeys } from '../machine/useMachineKeys'
+import AxisPositionPopover from './AxisPositionPopover'
 import ProbeLight from './ProbeLight'
 import OverrideCards from './OverrideCards'
 import { AXIS_A_COLOR, AXIS_COLORS } from '../colors'
@@ -82,6 +83,8 @@ export default function MachineControlPanel() {
   const [draft, setDraft] = useState('')
   // Homing per axis, motors, the probe's settings, Safe Z and the jog feeds: one click away.
   const [moreOpen, setMoreOpen] = useState(false)
+  // The axis whose position is being typed.
+  const [typing, setTyping] = useState<Axis | null>(null)
   const [stockBox, setStockBox] = useState<StockBox | null>(null)
   const logRef = useRef<HTMLDivElement>(null)
 
@@ -114,6 +117,7 @@ export default function MachineControlPanel() {
   const zDownCuts = connected && m.zeroed.z && p.wpos[2] - stepZMM < stockTopZ - 1e-3
   // Zeroing (G10) and go-to are refused mid-motion, so both wait for Idle.
   const idle = connected && p.state === 'Idle'
+  useEffect(() => { if (!idle) setTyping(null) }, [idle])
   const held = connected && (p.state === 'Hold' || p.state === 'Door')
   // 0.01, not lenValue's fixed 0.010: these are labels on buttons.
   const stepLabel = (mm: number) => String(Number(lenValue(mm, units, 1)))
@@ -156,9 +160,14 @@ export default function MachineControlPanel() {
         </div>
         {/* Not zeroed on this connection: the controller's stored offset, which may no longer
             be where the stock is — shown, but dimmed so it is not read as one. */}
-        <div className={cx('mt-2.5 font-mono tabular-nums truncate', droSize, connected ? (zeroed ? 'text-primary' : 'text-tertiary') : 'text-tertiary opacity-50')}
-          title={zeroed ? undefined : `${a} is not zeroed on this connection — the controller's stored work offset, not checked against the stock. Zero ${a} or home to trust it.`}>
-          {len(p.wpos[i])}
+        <div className="relative mt-2.5">
+          <button type="button" disabled={!idle} onClick={() => setTyping(axis)} aria-haspopup="dialog" aria-expanded={typing === axis && idle}
+            className={cx('block w-full text-left rounded font-mono tabular-nums truncate enabled:hover:bg-hover', droSize, connected ? (zeroed ? 'text-primary' : 'text-tertiary') : 'text-tertiary opacity-50')}
+            title={`${zeroed ? '' : `${a} is not zeroed on this connection — the controller's stored work offset, not checked against the stock. Zero ${a} or home to trust it. `}${idle ? `Click to type a ${a} position` : ''}`.trim() || undefined}>
+            {len(p.wpos[i])}
+          </button>
+          {/* Only while Idle: open, it lies over STOP. */}
+          {typing === axis && idle && <AxisPositionPopover axis={axis} onClose={() => setTyping(null)} />}
         </div>
         <div className="mt-1.5 font-mono text-label text-tertiary tabular-nums truncate">Machine&nbsp;&nbsp;{len(p.mpos[i])} {units}</div>
       </div>
