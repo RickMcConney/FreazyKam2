@@ -30,6 +30,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - **Desktop app**, from the next version: the top bar is the window's title bar, and drags it. The window opens where you left it, and dialogs and window buttons follow the light or dark theme.
 - Desktop app: a real menu bar, with File, Edit, View and Workshop as in the app. On Windows and Linux it stays hidden, as the top bar has the same menus.
 - Desktop app: double-click a `.fkam` or `.fkset` to open it. **Save** writes to the open file, **Save as…** to a new one, and the File menu lists recent projects.
+- Desktop app: `.fkam` and `.fkset` files have their own icons. (Not with the Linux AppImage.)
 - Desktop app: closing with unsaved work asks whether to save it, and after a crash your work comes back.
 - Desktop app on Linux: packages for Debian and Ubuntu (`.deb`) and Fedora and openSUSE (`.rpm`), beside the AppImage.
 - Desktop app: connecting an AI assistant no longer needs Node.js. The server comes with the app, and the **AI assistant (MCP)** dialog has the lines to copy. (Not in the Linux AppImage.)
