@@ -10,7 +10,10 @@ Newest first. The date at the bottom right of the app is the version you have.
 - On a touch screen, buttons, rows and fields are bigger. What a mouse finds by hovering is always there, or under **⋯** on the row.
 - In **Program**, drag an operation by its grip with a finger. Anywhere else on the list, a finger scrolls.
 - The screen stays on while a job runs, where the browser allows it. It needs FreazyKam opened over https, and on an iPad iPadOS 16.4 or later.
-- On an iPad, files are saved as `.fkam`, `.fkset` and `.gcode`, no longer as `.fkam.json`, and **Open** and **Import** take them. Files saved as `.fkam.json` open too.
+- On an iPad or an Android tablet, files are saved as `.fkam`, `.fkset` and `.gcode`, not as `.fkam.json`, and **Open** and **Import** take them. Files saved as `.fkam.json` open too.
+- On a touch screen, **⋯** → **Select several** on a row in **Objects** lets you tap more rows to add or remove them.
+- **Tool library:** a folder has a pencil to rename it. On a touch screen, open the folder and use its **⋯**.
+- FreazyKam asks the browser to keep your machines, tools and unsaved work when the device runs low on space. The browser may say no, so do keep a copy with **Export all settings…**.
 - Installed on an iPad with iPadOS 26, the top bar is no longer blurred under the clock.
 - On a phone, FreazyKam says it does not fit, and the **Machine** step is off: that screen is too small to run a machine from.
 - Works in Safari from version 15.4, so on iPads that stop at iPadOS 15 too. It needed 16.4. A browser that is too old now says so, instead of asking you to reload.

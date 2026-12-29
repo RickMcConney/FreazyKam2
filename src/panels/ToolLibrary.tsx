@@ -10,7 +10,8 @@
 // and Use. Editing a tool there edits the library, as it would from the top bar.
 
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, CircleHelp, CopyPlus, Folder, FolderInput, FolderOpen, FolderPlus, Import, ListRestart, Plus, Search, Share, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, CircleHelp, CopyPlus, Folder, FolderInput, FolderOpen, FolderPlus, Import, ListRestart, Plus, Search, Share, Trash2, Pencil } from 'lucide-react'
+import { openContextMenu, RowMenuButton } from '../ui/contextMenu'
 import { NumericInput } from '../components/NumericInput'
 import { NUMERIC_HINT } from '../components/parseNumeric'
 import { RestoreToolsButton } from '../components/RestoreButtons'
@@ -220,11 +221,21 @@ function ToolLibrary({ onClose, chooser }: { onClose: () => void; chooser?: Tool
                   <span className="truncate">{f || MY_TOOLS}</span>
                 </button>
                 {f && !chooser && (
+                  <button onClick={() => setRenaming(f)} title={`Rename the folder "${f}"`}
+                    className="p-1 touch:hidden rounded text-icon hover:text-primary opacity-0 group-hover/f:opacity-100 focus:opacity-100">
+                    <Pencil size={13} />
+                  </button>
+                )}
+                {f && !chooser && (
                   <button onClick={() => setDeleting(planDeleteFolder(f))} title={`Delete the folder "${f}" and its tools`}
-                    className="p-1 rounded text-icon hover:text-danger opacity-0 group-hover/f:opacity-100 touch:opacity-100 focus:opacity-100">
+                    className="p-1 touch:hidden rounded text-icon hover:text-danger opacity-0 group-hover/f:opacity-100 focus:opacity-100">
                     <Trash2 size={13} />
                   </button>
                 )}
+                {f && !chooser && isOpen && <RowMenuButton onOpen={(e) => openContextMenu(e, [
+                  { label: 'Rename', icon: <Pencil size={14} />, onSelect: () => setRenaming(f) },
+                  { label: 'Delete', icon: <Trash2 size={14} />, danger: true, onSelect: () => setDeleting(planDeleteFolder(f)) },
+                ], 'Folder')} />}
                 <span className="w-7 pr-2.5 text-right font-mono text-label text-tertiary tabular-nums">{n}</span>
               </div>
             )
