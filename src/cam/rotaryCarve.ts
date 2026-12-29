@@ -3,12 +3,14 @@
 //
 // Three steps.
 //  1. THE TARGET, as a RadialMap: how far out the finished surface stands at every (u, theta), the
-//     furthest where a model folds back on itself. Round the models it also holds what must be left
+//     furthest where a model folds back on itself. The model is sliced for it once, at a finer step than any pass
+//     takes, and roughing and finish are both read off those slices. Round the models it also holds what must be left
 //     standing: the stems the pieces hang on, and the stock past the cut's ends. So one question,
 //     "how low may the tip go here", answers all of it, and no pass needs a rule of its own.
 //  2. TIP HEIGHTS (`Envelope`): the lowest the tip can stand at (u, theta) without any of the tool
-//     inside the target. Read off the map's own sample points, each kept where it really lies and
-//     not at its cell's middle, or an edge would move by up to half a cell.
+//     inside the target. Read off the map's own sample points, an edge's kept where it
+//     really lies and not at its cell's middle, or it would move by up to half a cell. Nearly all the time goes here,
+//     a question for every point of every pass, so what is under the tool is bounded by blocks and not gone through.
 //  3. PASSES over a lattice of (u, theta), either spiralling round the bar or running along it.
 //     Roughing goes down in layers from the stock as it is, square corners and all. What the tool
 //     has already cut is kept as tip heights on the same lattice, so air is skipped and a move
@@ -54,6 +56,8 @@ export interface RotaryCarveParams {
 
 // ─── The target ───────────────────────────────────────────────────────────────
 
+const BLOCK_U = 8, BLOCK_TH = 8
+
 export class RadialMap {
   readonly nu: number
   readonly du: number
@@ -65,29 +69,42 @@ export class RadialMap {
   /** …and the nearest, where the model folds back on itself: under a knight's ear there is a surface
    *  that the ear hides from the centreline's side, and a tool coming past at an angle can reach it. */
   readonly inner: Float32Array
+  /** Of the ray down the middle of each column. */
+  private readonly sin: Float64Array
+  private readonly cos: Float64Array
   readonly innerU: Float32Array
   readonly innerTh: Float32Array
   rowMax!: Float32Array
-  rowMin!: Float32Array
+  /** Blocks of cells, and bands of them all round: the furthest and the nearest in each. */
+  readonly nb: number
+  readonly nbu: number
+  blockMax!: Float32Array
+  blockMin!: Float32Array
+  bandMax!: Float32Array
+  bandMin!: Float32Array
   /** Half as long as it is wide: a collar's face is steep along the bar, and samples a whole cell
    *  apart there leave gaps in height that a fine tip dips into. */
   constructor(readonly u0: number, u1: number, readonly na: number, cellMM: number) {
     this.nu = Math.max(2, Math.ceil((u1 - u0) / (cellMM / 2)))
     this.du = (u1 - u0) / this.nu
     this.dth = TAU / na
+    this.nb = Math.ceil(na / BLOCK_TH); this.nbu = Math.ceil(this.nu / BLOCK_U)
     const n = this.nu * na
+    this.sin = Float64Array.from({ length: na }, (_, k) => Math.sin((k + 0.5) * this.dth))
+    this.cos = Float64Array.from({ length: na }, (_, k) => Math.cos((k + 0.5) * this.dth))
     this.rho = new Float32Array(n); this.su = new Float32Array(n); this.sth = new Float32Array(n)
     this.inner = new Float32Array(n); this.innerU = new Float32Array(n); this.innerTh = new Float32Array(n)
   }
 
   add(u: number, v: number, w: number): void {
-    const i = Math.floor((u - this.u0) / this.du)
-    if (i < 0 || i >= this.nu) return
-    const r = Math.sqrt(v * v + w * w)
     let th = Math.atan2(-v, w)
     if (th < 0) th += TAU
-    let k = Math.floor(th / this.dth)
-    if (k >= this.na) k = this.na - 1
+    this.put(u, Math.sqrt(v * v + w * w), Math.min(this.na - 1, Math.floor(th / this.dth)), th)
+  }
+
+  private put(u: number, r: number, k: number, th: number): void {
+    const i = Math.floor((u - this.u0) / this.du)
+    if (i < 0 || i >= this.nu) return
     const at = i * this.na + k
     if (r > this.rho[at]) { this.rho[at] = r; this.su[at] = u; this.sth[at] = th }
     if (this.inner[at] === 0 || r < this.inner[at]) { this.inner[at] = r; this.innerU[at] = u; this.innerTh[at] = th }
@@ -102,31 +119,75 @@ export class RadialMap {
     }
   }
 
-  /** Every triangle, sampled finely enough that no cell it crosses is missed. Its corners and
-   *  edges are sampled exactly, so a sharp edge keeps its place. */
-  addMesh(p: Float32Array, idx: Uint32Array | null, stepMM: number): void {
+  /** THE MODEL IS SLICED, ONCE. Every row of cells is a slice across the bar and every column a ray from its
+   *  centreline, and what is kept is where the triangles cross them: each triangle by its slices, and along
+   *  each slice by the rays, so nothing is asked about but what lands in a cell. Its corners, and its edges
+   *  where a slice or a ray crosses them, are kept exactly where they lie, so a sharp edge keeps its place and
+   *  a face square across the bar, which no slice need meet, still has its rim. */
+  addMesh(p: Float32Array, idx: Uint32Array | null): void {
     const n = idx ? idx.length : p.length / 3
     for (let t = 0; t + 2 < n; t += 3) {
       const a = (idx ? idx[t] : t) * 3, b = (idx ? idx[t + 1] : t + 1) * 3, c = (idx ? idx[t + 2] : t + 2) * 3
-      const e1u = p[b] - p[a], e1v = p[b + 1] - p[a + 1], e1w = p[b + 2] - p[a + 2]
-      const e2u = p[c] - p[a], e2v = p[c + 1] - p[a + 1], e2w = p[c + 2] - p[a + 2]
-      const longest = Math.sqrt(Math.max(e1u * e1u + e1v * e1v + e1w * e1w, e2u * e2u + e2v * e2v + e2w * e2w,
-        (e1u - e2u) ** 2 + (e1v - e2v) ** 2 + (e1w - e2w) ** 2))
-      const m = Math.max(1, Math.ceil(longest / stepMM))
-      for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) {
-        const s = i / m, q = j / m
-        this.add(p[a] + e1u * s + e2u * q, p[a + 1] + e1v * s + e2v * q, p[a + 2] + e1w * s + e2w * q)
+      const au = p[a], av = p[a + 1], aw = p[a + 2], bu = p[b], bv = p[b + 1], bw = p[b + 2], cu = p[c], cv = p[c + 1], cw = p[c + 2]
+      this.add(au, av, aw); this.add(bu, bv, bw); this.add(cu, cv, cw)
+      this.edge(au, av, aw, bu, bv, bw); this.edge(bu, bv, bw, cu, cv, cw); this.edge(cu, cv, cw, au, av, aw)
+      const from = Math.max(0, Math.ceil((Math.min(au, bu, cu) - this.u0) / this.du - 0.5))
+      const to = Math.min(this.nu - 1, Math.floor((Math.max(au, bu, cu) - this.u0) / this.du - 0.5))
+      for (let i = from; i <= to; i++) {
+        const u = this.u0 + (i + 0.5) * this.du
+        // Where the slice enters the triangle and where it leaves it: on two of its edges.
+        let got = 0, pv = 0, pw = 0, qv = 0, qw = 0
+        if ((au < u) !== (bu < u)) { const s = (u - au) / (bu - au); pv = av + (bv - av) * s; pw = aw + (bw - aw) * s; got = 1 }
+        if ((bu < u) !== (cu < u)) { const s = (u - bu) / (cu - bu), v = bv + (cv - bv) * s, w = bw + (cw - bw) * s; if (got) { qv = v; qw = w } else { pv = v; pw = w } got++ }
+        if (got === 1) { const s = (u - cu) / (au - cu); qv = cv + (av - cv) * s; qw = cw + (aw - cw) * s; got = 2 }
+        if (got < 2) continue
+        this.add(u, pv, pw); this.add(u, qv, qw)
+        this.rays(u, pv, pw, u, qv, qw)
       }
     }
   }
 
-  /** Once filled: each row's furthest and nearest, which bound every search over it. */
+  /** An edge, where slices cross it is taken with the slices: here where the rays do. */
+  private edge(au: number, av: number, aw: number, bu: number, bv: number, bw: number): void { this.rays(au, av, aw, bu, bv, bw) }
+
+  /** A straight line, where the rays cross it. */
+  private rays(au: number, av: number, aw: number, bu: number, bv: number, bw: number): void {
+    // Seen from the centreline a straight line never spans more than half a turn.
+    const ta = Math.atan2(-av, aw)
+    let span = Math.atan2(-bv, bw) - ta
+    if (span > Math.PI) span -= TAU; else if (span < -Math.PI) span += TAU
+    const x = ta / this.dth - 0.5, y = (ta + span) / this.dth - 0.5
+    const from = Math.ceil(Math.min(x, y)), to = Math.floor(Math.max(x, y))
+    const dv = bv - av, dw = bw - aw
+    for (let q = from; q <= to; q++) {
+      let k = q % this.na
+      if (k < 0) k += this.na
+      // Along the ray (-sin, cos): how far out the line crosses it, and how far along itself.
+      const sin = this.sin[k], cos = this.cos[k], div = dv * cos + dw * sin
+      if (div === 0) continue
+      const s = Math.max(0, Math.min(1, -(av * cos + aw * sin) / div))
+      const r = (aw + dw * s) * cos - (av + dv * s) * sin
+      if (r > 0) this.put(au + (bu - au) * s, r, k, (k + 0.5) * this.dth)
+    }
+  }
+
+  /** Once filled: what bounds every search over it. */
   finish(): void {
-    this.rowMax = new Float32Array(this.nu); this.rowMin = new Float32Array(this.nu)
+    this.rowMax = new Float32Array(this.nu)
+    this.blockMax = new Float32Array(this.nbu * this.nb); this.blockMin = new Float32Array(this.nbu * this.nb).fill(Infinity)
+    this.bandMax = new Float32Array(this.nbu); this.bandMin = new Float32Array(this.nbu).fill(Infinity)
     for (let i = 0; i < this.nu; i++) {
-      let lo = Infinity, hi = 0
-      for (let k = 0; k < this.na; k++) { const r = this.rho[i * this.na + k]; const n = this.inner[i * this.na + k]; if (n > 0 && n < lo) lo = n; if (r > 0) { if (r < lo) lo = r; if (r > hi) hi = r } }
-      this.rowMax[i] = hi; this.rowMin[i] = lo === Infinity ? 0 : lo
+      const bi = Math.floor(i / BLOCK_U)
+      for (let k = 0; k < this.na; k++) {
+        const at = i * this.na + k, r = this.rho[at]
+        if (r === 0) continue
+        const n = this.inner[at] > 0 ? Math.min(r, this.inner[at]) : r, b = bi * this.nb + Math.floor(k / BLOCK_TH)
+        if (r > this.rowMax[i]) this.rowMax[i] = r
+        if (r > this.blockMax[b]) this.blockMax[b] = r
+        if (n < this.blockMin[b]) this.blockMin[b] = n
+        if (r > this.bandMax[bi]) this.bandMax[bi] = r
+        if (n < this.bandMin[bi]) this.bandMin[bi] = n
+      }
     }
   }
 }
@@ -157,51 +218,88 @@ export class Envelope {
     this.along = t.R; this.R = t.R + growMM; this.f = t.f
   }
 
-  /** The lowest radius the tip may stand at over (u, theta). */
+  /** The lowest radius the tip may stand at over (u, theta).
+   *
+   *  ALL THE CELLS UNDER THE TOOL ARE ASKED ABOUT, FEW ARE LOOKED AT. The map is cut into blocks that know
+   *  their furthest and nearest, which bounds how high anything in them can hold the tool; a block that
+   *  cannot beat the best so far is passed over whole. And the search starts from the cell that held the
+   *  tool at the last point asked about, which is next door and nearly always holds it still. */
   at(u: number, th: number): number {
     const { map: m, R: wide, along: R, f } = this
-    const k = LUT / R, R2 = R * R, narrow = R / wide
-    const row = Math.floor((u - m.u0) / m.du), reach = Math.ceil(R / m.du) + 1
-    let best = 0
-    // Nearest rows first: they settle the answer, and the rest are then passed over at a glance.
+    const k = LUT / R, R2 = R * R, narrow = R / wide, na = m.na
+    this.best = 0
+    if (this.held >= 0) this.look(this.held, u, th)
+    const row = Math.floor((u - m.u0) / m.du / BLOCK_U), reach = Math.ceil(R / (m.du * BLOCK_U)) + 1
+    const cell = Math.floor(th / m.dth), mid = Math.floor((((cell % na) + na) % na) / BLOCK_TH)
+    const wideTh = BLOCK_TH * m.dth, lap = m.nb
+    // Nearest first: they settle the answer.
     for (let n = 0; n <= 2 * reach; n++) {
-      const i = row + (n & 1 ? (n + 1) >> 1 : -(n >> 1))
-      if (i < 0 || i >= m.nu || m.rowMax[i] <= 0) continue
-      const near = Math.max(0, Math.abs(m.u0 + (i + 0.5) * m.du - u) - m.du / 2)
-      if (near > R || m.rowMax[i] - f[(near * k) | 0] <= best) continue
-      const half = m.rowMin[i] > wide ? Math.asin(wide / m.rowMin[i]) : Math.PI / 2
-      const base = i * m.na, span = Math.ceil(half / m.dth) + 1
-      const mid = Math.floor(th / m.dth)
-      for (let j = -span; j <= span; j++) {
-        let c = (mid + j) % m.na
-        if (c < 0) c += m.na
-        const r = m.rho[base + c]
-        if (r <= best) continue
-        const d = m.sth[base + c] - th, h = r * Math.cos(d)
-        if (h > best) {
-          const across = r * Math.sin(d) * narrow, along = m.su[base + c] - u
-          const d2 = across * across + along * along
-          if (d2 <= R2) {
-            const v = h - f[(Math.sqrt(d2) * k) | 0]
-            if (v > best) best = v
-            continue
-          }
+      const bi = row + (n & 1 ? (n + 1) >> 1 : -(n >> 1))
+      if (bi < 0 || bi >= m.nbu || m.bandMax[bi] <= 0) continue
+      const i0 = bi * BLOCK_U, i1 = Math.min(m.nu, i0 + BLOCK_U)
+      const near = Math.max(0, m.u0 + i0 * m.du - u, u - (m.u0 + i1 * m.du)), near2 = near * near
+      if (near > R || m.bandMax[bi] - f[(near * k) | 0] <= this.best) continue
+      const nearest = m.bandMin[bi] * narrow, turn = th - Math.floor(th / TAU) * TAU
+      // Out from the middle both ways. The further round, the lower anything stands under the tool.
+      for (let j = 0; j <= lap; j++) {
+        const s = j & 1 ? (j + 1) >> 1 : -(j >> 1)
+        let b = mid + s
+        if (b < 0) b += lap; else if (b >= lap) b -= lap
+        // The angle from the ray asked about to the block's nearer side.
+        let away = 0
+        if (j > 0) {
+          const d = s > 0 ? b * wideTh - turn : turn - Math.min(TAU, (b + 1) * wideTh)
+          away = d < -1e-6 ? d + TAU : Math.max(0, d)
         }
-        // The far surface is clear of the tool; the near one behind it may not be.
-        const n = m.inner[base + c]
-        if (n === 0 || r - n < HIDDEN_MM) continue
-        const e = m.innerTh[base + c] - th, h2 = n * Math.cos(e)
-        if (h2 <= best) continue
-        const across = n * Math.sin(e) * narrow, along = m.innerU[base + c] - u
-        const d2 = across * across + along * along
-        if (d2 > R2) continue
-        const v = h2 - f[(Math.sqrt(d2) * k) | 0]
-        if (v > best) best = v
+        if (away >= Math.PI / 2) { if (this.shut(s > 0 ? 1 : 2)) break; continue }
+        const c = Math.cos(away), sin = Math.sin(away)
+        const off = nearest * sin, d2 = off * off + near2
+        // No block further round this way in the band can do better either; the other way, one step on.
+        if (d2 > R2 || m.bandMax[bi] * c - f[(Math.sqrt(d2) * k) | 0] <= this.best) { if (this.shut(s > 0 ? 1 : 2)) break; continue }
+        const at = bi * lap + b, top = m.blockMax[at]
+        if (top * c <= this.best) continue
+        const o2 = m.blockMin[at] * narrow * sin, e2 = o2 * o2 + near2
+        if (e2 > R2 || top * c - f[(Math.sqrt(e2) * k) | 0] <= this.best) continue
+        const c0 = b * BLOCK_TH, c1 = Math.min(na, c0 + BLOCK_TH)
+        for (let i = i0; i < i1; i++) {
+          if (m.rowMax[i] <= this.best) continue
+          for (let q = i * na + c0; q < i * na + c1; q++) if (m.rho[q] > this.best) this.look(q, u, th)
+        }
       }
+      this.sides = 0
     }
     // Over nothing at all the tip goes to the centreline, with no allowance: a thread of that
     // thickness past a free end would only whip about.
-    return best > 0 ? best + this.growMM : 0
+    return this.best > 0 ? this.best + this.growMM : 0
+  }
+
+  private best = 0
+  private held = -1
+  private sides = 0
+  /** One way round is done with; true when both are. */
+  private shut(side: 1 | 2): boolean { this.sides |= side; return this.sides === 3 }
+
+  /** How high the cell `q` holds the tip. */
+  private look(q: number, u: number, th: number): void {
+    const { map: m, R: wide, along: R, f } = this
+    const k = LUT / R, R2 = R * R, narrow = R / wide
+    const r = m.rho[q], d = m.sth[q] - th, h = r * Math.cos(d)
+    if (h > this.best) {
+      const across = r * Math.sin(d) * narrow, along = m.su[q] - u, d2 = across * across + along * along
+      if (d2 <= R2) {
+        const v = h - f[(Math.sqrt(d2) * k) | 0]
+        if (v > this.best) { this.best = v; this.held = q }
+      }
+    }
+    // The near surface behind the far one can hold the tool higher, being nearer its axis, or where the far one is clear of it.
+    const n = m.inner[q]
+    if (n === 0 || r - n < HIDDEN_MM) return
+    const e = m.innerTh[q] - th, h2 = n * Math.cos(e)
+    if (h2 <= this.best) return
+    const across = n * Math.sin(e) * narrow, along = m.innerU[q] - u, d2 = across * across + along * along
+    if (d2 > R2) return
+    const v = h2 - f[(Math.sqrt(d2) * k) | 0]
+    if (v > this.best) { this.best = v; this.held = q }
   }
 }
 
@@ -457,7 +555,7 @@ export function generateRotaryCarve(models: CarveModel[], tool: Tool, across: bo
   const u0 = Math.max(0, zones[0][0] - 2 * wide), u1 = Math.min(bar.lengthMM, zones[zones.length - 1][1] + 2 * wide)
   const na = Math.min(4096, Math.ceil((TAU * Math.min(swept, Math.max(reach, 1))) / cell))
   const map = new RadialMap(u0, u1, na, cell)
-  for (const q of pieces) map.addMesh(q.v, q.m.indices, cell / 3)
+  for (const q of pieces) map.addMesh(q.v, q.m.indices)
   const stem = Math.max(0.5, p.stemMM / 2)
   // THE STEM RUNS INTO THE PIECE until the piece is as thick as it is ALL ROUND. Stopped at its end,
   // a pawn's round head would hang on the point where the two touch, and a knight's ears, off to one

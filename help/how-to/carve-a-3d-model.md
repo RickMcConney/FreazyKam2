@@ -3,6 +3,8 @@
 1. Click **File → Import file…** and pick the `.stl`.
 2. The model appears as a shaded relief with its box round it. Move and resize it to place the carve.
    **Resize evenly** (corner handle) or the depth will be distorted.
+   Lying on its side, or upside down? In **Properties**, change **Model axis facing up**: see
+   [Turn a model the right way up](import-a-file.md#turn-a-model-the-right-way-up).
 3. In the tool list, click **CAM**, then **3D Profile**.
 4. Set:
 

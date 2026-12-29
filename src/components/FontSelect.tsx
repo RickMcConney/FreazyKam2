@@ -217,7 +217,7 @@ export default function FontSelect({ value, onChange, previewText, className = '
   )
 
   const deleteButton = (f: FontDef) => (armed === f.family
-    ? <button type="button" tabIndex={-1} className="absolute right-1 inset-y-0 px-1.5 text-label text-red-500"
+    ? <button type="button" tabIndex={-1} className="absolute right-1 inset-y-0.5 px-1.5 rounded text-label bg-danger-fill text-white" onMouseLeave={() => setArmed(null)}
         onClick={() => { setArmed(null); void deleteOwnFont(f.family) }}>Delete?</button>
     : <button type="button" tabIndex={-1} aria-label={`Delete ${f.label}`} title="Delete from this browser. Text made with it stays as it is."
         className="absolute right-1 inset-y-0 px-1.5 text-icon hover:text-primary" onClick={() => setArmed(f.family)}><Trash2 size={14} /></button>)
