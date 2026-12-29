@@ -14,6 +14,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - On a touch screen, **⋯** → **Select several** on a row in **Objects** lets you tap more rows to add or remove them.
 - **Tool library:** a folder has a pencil to rename it. On a touch screen, open the folder and use its **⋯**.
 - FreazyKam asks the browser to keep your machines, tools and unsaved work when the device runs low on space. The browser may say no, so do keep a copy with **Export all settings…**.
+- FreazyKam on an iPad's home screen cannot run a machine, and **Connect** says so there. iPadOS puts the relay window over the whole app. Drawing, saving and exporting work as usual, and the installed app on a PC or Mac still connects.
 - On a phone, FreazyKam says it does not fit, and the **Machine** step is off: that screen is too small to run a machine from.
 - Works in Safari from version 15.4, so on iPads that stop at iPadOS 15 too. It needed 16.4. A browser that is too old now says so, instead of asking you to reload.
 - Machine step: at a tool change the **Job** card says **Waiting for you** and names the bit to fit.
