@@ -5,6 +5,7 @@
 // and sits in the middle of it. A tab straddling a corner is a poor tab (it holds the part
 // by a point, and the lift bends round the corner), so one whose span would reach a sharp
 // corner slides along its own straight run until it clears it, and only as far as it must.
+// A rounded corner (cam/fillets) is one from where the bend starts to where it ends.
 //
 // This replaced snapping every tab to the middle of the flattened segment it landed on.
 // That kept tabs off corners, but on a polygon the segment IS the whole side, so every
@@ -12,6 +13,7 @@
 // drawn on top of each other.
 
 import type { Pt2 } from './pathFlattener'
+import { filletSpans } from './fillets'
 import { arcLengths, pointInPolygon, polylineLength, polylinesLength } from './geom'
 
 // A vertex is a corner when the outline turns by more than this there. A flattened curve
@@ -40,13 +42,15 @@ export function tabPositions(subpaths: Pt2[][], count: number, lengthMM: number)
   return out
 }
 
-interface Measured { len: number; closed: boolean; corners: number[] }
+/** `corners` as stretches [from, to] in order: a sharp one is a single point. On a closed
+ *  outline the last may end past `len`, over the start. */
+interface Measured { len: number; closed: boolean; corners: [number, number][] }
 
 function measure(pts: Pt2[]): Measured {
   const n = pts.length
   const { lens: cum, total: len } = arcLengths(pts)
   const closed = n > 2 && Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) < 1e-6
-  const corners: number[] = []
+  const corners: [number, number][] = filletSpans(pts)
   const cosMax = Math.cos((CORNER_DEG * Math.PI) / 180)
   // A closed outline's first point is a vertex like any other (its last point repeats it).
   const first = closed ? 0 : 1
@@ -56,8 +60,9 @@ function measure(pts: Pt2[]): Measured {
     const bx = pts[i + 1][0] - pts[i][0], by = pts[i + 1][1] - pts[i][1]
     const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by)
     if (la < 1e-9 || lb < 1e-9) continue
-    if ((ax * bx + ay * by) / (la * lb) < cosMax) corners.push(cum[i])
+    if ((ax * bx + ay * by) / (la * lb) < cosMax) corners.push([cum[i], cum[i]])
   }
+  corners.sort((p, q) => p[0] - q[0])
   return { len, closed, corners }
 }
 
@@ -66,22 +71,21 @@ function measure(pts: Pt2[]): Measured {
 function offCorners(s: number, m: Measured, clear: number): number {
   const { len, closed, corners } = m
   if (corners.length === 0 && closed) return s
-  // Run boundaries: the corners, plus the two ends of an open path.
-  const bounds = closed ? corners : [0, ...corners, len]
-  let lo: number, hi: number, ss = s
-  if (closed) {
-    // Runs wrap: the last corner's run ends at the first corner, one lap on.
-    if (ss < bounds[0]) ss += len
-    let j = bounds.length - 1
-    while (j > 0 && bounds[j] > ss) j--
-    lo = bounds[j]
-    hi = j + 1 < bounds.length ? bounds[j + 1] : bounds[0] + len
-  } else {
-    let j = 0
-    while (j < bounds.length - 2 && bounds[j + 1] < s) j++
-    lo = bounds[j]; hi = bounds[j + 1]
+  // The run `s` is on, between two corners — or, on a corner, the run off its nearer end. An
+  // open path's two ends bound a run as corners do; a closed one's runs wrap, so its last
+  // corner is also met one lap back and its first one lap on.
+  const bounds: [number, number][] = closed
+    ? [[corners[corners.length - 1][0] - len, corners[corners.length - 1][1] - len], ...corners, [corners[0][0] + len, corners[0][1] + len]]
+    : [[0, 0], ...corners, [len, len]]
+  let lo = 0, hi = len, off = Infinity
+  for (let j = 0; j + 1 < bounds.length; j++) {
+    const a = bounds[j][1], b = bounds[j + 1][0]
+    if (b - a < 1e-9) continue
+    const d = Math.max(a - s, s - b, 0)
+    // Level between two, as right on a corner: the one after it.
+    if (d <= off + 1e-9) { off = d; lo = a; hi = b }
   }
-  const placed = hi - lo < 2 * clear ? (lo + hi) / 2 : Math.min(Math.max(ss, lo + clear), hi - clear)
+  const placed = hi - lo < 2 * clear ? (lo + hi) / 2 : Math.min(Math.max(s, lo + clear), hi - clear)
   return closed ? ((placed % len) + len) % len : placed
 }
 

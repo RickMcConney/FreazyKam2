@@ -23,6 +23,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - **Profile** → **Optimize Path** can have a **Finishing Pass**. The line between two parts is roughed once, then each part gets a finishing lap of its own.
 - **Align** → **Distribute** has the same gap, under **Toolpaths**.
 - **Nest** packs tighter when parts may turn: it no longer stands a part on its point where lying flat takes less of the board.
+- Tabs and holding strips keep off rounded corners too, up to a 10 mm radius. Apply them again to move the ones you have.
 
 ## December 28, 2026
 
