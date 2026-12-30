@@ -6,7 +6,7 @@
 //
 // SHARED LINES. Two outlines exactly one cutter diameter apart have outside offsets that
 // coincide along every pair of facing parallel edges, so one pass down that line finishes
-// BOTH walls. The Nest tool's Shared Lines option places parts at that gap; here the
+// BOTH walls. The Nest tool's Gap: Cutter places parts at that gap; here the
 // coincidence is DETECTED, never assumed — `planCommonLineCut` on the very offsets the cut
 // follows — so a sheet nested any other way simply shares nothing and is still routed.
 //

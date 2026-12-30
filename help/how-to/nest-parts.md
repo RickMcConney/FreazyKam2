@@ -3,12 +3,13 @@
 **Nest** packs parts onto the stock to save material.
 
 1. Select the parts.
-2. In the tool list, under **Modify**, click **Nest**.
+2. In the tool list, under **Modify**, click **Nest**. In the **CAM** half it is under **Job**.
 3. Set:
 
    | Setting | Typical |
    |---|---|
-   | Part Gap | Tool diameter plus a little |
+   | Gap | **Toolpaths** if the parts have an outside profile already, else **Cutter** or **Set** |
+   | Part Gap | With **Set**: tool diameter plus a little |
    | Edge Margin | Room for clamps |
    | Rotation Step | **15°** for plywood/MDF, **None** if grain matters |
    | Pack From | **Left Edge** or **Bottom Edge** |
@@ -22,11 +23,36 @@
 Parts that don't fit go onto more sheets of the same stock (**Use more sheets**, on by
 default). Untick it and they're parked above the stock instead.
 
+## Take the gap from the toolpaths
+
+Give the parts their outside profiles first. Choose **Gap** → **Toolpaths**, and **Part Gap** shows
+the room those cuts need: the cutter's width, plus the stock allowance and the finishing pass on both walls.
+A 6 mm end mill with a 0.3 mm finishing pass makes 6.6 mm.
+
+Neighbours stand exactly that far apart, so along straight edges their cuts run down the same line and
+neither takes the finishing stock off the other. The part that needs most sets the gap for all.
+
+After you change the tool, the allowance or the finishing pass, nest again.
+
+## Nest before there are toolpaths
+
+Choose **Gap** → **Cutter** and pick the end mill you will cut with. This was **Shared lines**. Parts stand
+exactly one cutter apart. Profile them outside with the same tool and **Optimize Path** on, and the line
+between two parts is cut once. It leaves no room for a stock allowance or a finishing pass.
+
+## If a neighbour cuts your tabs away
+
+A part's profile lifts over its own tabs, not over those of the part next to it. After nesting, the form
+says how many tabs are lost that way. Click **Place Holding Strips** to
+[join the parts with strips](hold-a-nested-sheet.md) instead. Every cut lifts over those, and the parts' own tabs go.
+One undo brings them back.
+
+With **Optimize Path**, a tab on a line two parts share stays.
+
 ## More options
 
 | Option | Use when |
 |---|---|
-| **Shared lines** | Place parts one cutter apart so neighbours share a cut. Pick the end mill, then use Profile's **Optimize Path** |
 | **Fill stock with copies** | You want many of one part (button becomes **Fill Stock**) — see below |
 | **Nest inside holes** | You want small parts inside big ones (offcut ends up in pieces) |
 | **Avoid other paths** | The sheet already has parts on it |

@@ -134,8 +134,9 @@ interface UIState {
   alignTo: 'selection' | 'sheet'
   /** Align to the sheet moves the selection as one block, keeping its layout. Persisted. */
   alignAsBlock: boolean
-  /** Distribute's gap between objects, mm; null spreads them evenly over the room there is. Persisted. */
-  distributeGapMM: number | null
+  /** Distribute's gap between objects, mm; null spreads them evenly over the room there is;
+   *  'toolpaths' is the gap their own cuts need (tools/cutGap). Persisted. */
+  distributeGapMM: number | 'toolpaths' | null
   /** How far in from the sheet's edge Align and Distribute against the sheet put things, mm. Persisted. */
   sheetMarginMM: number
   setAlignOptions: (o: Partial<Pick<UIState, 'alignTo' | 'alignAsBlock' | 'distributeGapMM' | 'sheetMarginMM'>>) => void

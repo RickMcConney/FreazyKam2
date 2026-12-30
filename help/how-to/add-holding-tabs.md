@@ -52,6 +52,7 @@ can't hold a part to waste that's been cut loose.
 - Away from delicate details.
 - Where cleanup is easy. You'll cut them with a chisel and sand.
 
-**Moved parts by nesting?** Check tabs aren't now facing a neighbour.
+**Moved parts by nesting?** The Nest form says when a neighbour's cut goes through a tab. Hold-down and the export check
+do not count such a tab as holding the part.
 
 **Related:** [Cut out a part](cut-out-a-part.md) · [Hold a nested sheet](hold-a-nested-sheet.md)

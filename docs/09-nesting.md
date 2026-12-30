@@ -12,7 +12,7 @@ usable piece**, rather than as scraps between parts.
 
 ## Using it
 
-Select the parts, open **Nest** under **Modify** in the tool list, set the options, and press **Nest on
+Select the parts, open **Nest** under **Modify** in the tool list (or under **Job** in its **CAM** half), set the options, and press **Nest on
 Stock**.
 
 ![Nine parts packed into the left of the stock, leaving a full-height offcut down the right-hand side](images/09-nest.png)
@@ -34,7 +34,7 @@ ticked, carried onto another sheet of the same stock. See
 
 | Setting | What it does |
 |---|---|
-| **Shared lines** | Place parts exactly one cutter apart, so neighbours share a cut. Pick the end mill; then cut the sheet with Profile's **Optimize Path** |
+| **Gap** | Where the space between parts comes from. **Set**: type it. **Cutter**: exactly one cutter, for parts without toolpaths yet; pick the end mill, then cut the sheet with Profile's **Optimize Path**. **Toolpaths**: what the parts' own cuts need, see [A gap from the toolpaths](#a-gap-from-the-toolpaths) |
 | **Part Gap** | Space between parts. At minimum, leave room for the cutter plus tabs |
 | **Edge Margin** | Space kept clear at the edge of the stock — for clamps, and for the fact that the edge of a board is rarely straight |
 | **Rotation Step** | How freely parts may be turned |
@@ -43,6 +43,24 @@ ticked, carried onto another sheet of the same stock. See
 | **Nest inside holes** | Let small parts sit in the holes of larger ones |
 | **Avoid other paths** | Treat unselected paths as ground already taken |
 | **Use more sheets** | Put what won't fit onto more sheets of the same stock, rather than parking it. On by default; hidden while filling |
+
+### A gap from the toolpaths
+
+Once the parts have their outside profiles, **Gap: Toolpaths** works out the space between them:
+
+> cutter diameter + 2 × (stock allowance + finishing pass)
+
+At that distance the depth passes of two neighbours run down the same line, and both walls keep the
+stock their finishing pass is there to take off. The allowance and the finishing pass count twice
+because there are two walls.
+
+- **One gap for the whole nest.** The widest cutter and the most stock among the parts set it. With
+  **Avoid other paths** on, the cuts of the parts you nest around count too.
+- **Parts without an outside cut** get the same gap, and the form says how many there are.
+- **Gap: Cutter**, which was **Shared lines**, does the same for parts that have no toolpaths yet, from the cutter's width alone.
+  It leaves no room for an allowance or a finishing pass.
+
+Change the tool, the allowance or the finishing pass, and nest again.
 
 ### Rotation Step is a step, not a limit
 
@@ -239,8 +257,9 @@ Nesting moves your parts. Two things follow:
 - **Operations that referenced those paths need regenerating** — they'll be marked amber
   in the **Program**.
 - **Check your holding tabs.** Tabs travel with the path — and are copied onto filled
-  copies — but a tab that was in a sensible place before may now be facing a neighbour with
-  3 mm between them.
+  copies — but a tab may now be facing a neighbour whose cut goes straight through it. The form
+  says how many are lost that way, and **Place Holding Strips** joins the parts instead. The
+  project settings and the export check count a part with only such tabs as not held.
 
 **On a tight nest, use holding strips instead of tabs.** Between closely packed parts, the
 waste a tab holds a part to is itself cut loose by the neighbouring cuts, and the two come

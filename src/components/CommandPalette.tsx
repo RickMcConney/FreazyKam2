@@ -106,7 +106,8 @@ export function commands(): Item[] {
       const Icon = HOLD_DOWN_ICONS[e.id] ?? Route
       return { id: `hd-${e.id}`, label: e.label, ...stockHint(e.id), group: 'Hold-down', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openHoldDown(e.id as HoldDownForm, undefined, 'left')) }
     }),
-    ...JOB_LIST.map((e): Item => {
+    // Nest is among the path tools above already.
+    ...JOB_LIST.filter((e) => !PATH_TOOL_LIST.includes(e)).map((e): Item => {
       const Icon = HOLD_DOWN_ICONS[e.id] ?? Route
       return { id: `job-${e.id}`, label: e.label, ...stockHint(e.id), group: 'Job', icon: <Icon size={15} />, keywords: e.desc, run: inDesign(() => openForm(e.id, undefined, 'left')) }
     }),

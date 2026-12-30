@@ -129,7 +129,11 @@ function useGroups(): { top: Row[]; groups: Group[] } {
         return e.id === 'bridges' ? { ...r, active: false } : r
       }) },
     { key: 'job', label: 'Job',
-      rows: forStock(JOB_LIST, rotary).map((e) => entry(e, HOLD_DOWN_ICONS[e.id], () => openForm(e.id, undefined, 'left'), opColor({ type: e.id }))) },
+      rows: forStock(JOB_LIST, rotary).map((e) => {
+        // Nest moves paths and cuts nothing: a path tool's icon and colour, here too.
+        const path = PATH_TOOL_ICONS[e.id]
+        return entry(e, path ?? HOLD_DOWN_ICONS[e.id], () => openForm(e.id, undefined, 'left'), path ? PATH : opColor({ type: e.id }))
+      }) },
   ]
   // Selecting is what a click does when no tool is on, so there is no Select tool row: a tool
   // is put down by Esc, its own row again or the × of its settings (V does it too). The row
@@ -168,7 +172,9 @@ export default function ToolRail() {
   const groups = allGroups.filter((g) => railModeOf(g.key) === mode)
   // A tool armed or a form opened from elsewhere (⌘K, a menu, a key) shows in the list, in
   // its half. Only when what is active changes, so switching half by hand stays switched.
-  const activeGroup = allGroups.find((g) => g.rows.some((r) => r.active))
+  // Nest is in both halves: the one showing keeps it.
+  const isActive = (g: Group) => g.rows.some((r) => r.active)
+  const activeGroup = groups.find(isActive) ?? allGroups.find(isActive)
   const activeKey = activeGroup && `${activeGroup.key}/${activeGroup.rows.find((r) => r.active)?.key}`
   useEffect(() => {
     const g = activeKey?.split('/')[0]

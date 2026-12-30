@@ -2,16 +2,17 @@
 // stock (on a worker), and moved — or, filling, copied — in ONE recorded edit. The Nest
 // form and the MCP bridge both run it, so a nest from either is the same nest.
 
-import type { Tool } from '../store/toolStore'
+import { useToolStore, type Tool } from '../store/toolStore'
 import { usePathsStore, type ImportedPath, type PathUpdate } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { useProjectStore } from '../store/projectStore'
 import { applyTransformStep, placedAngleDeg, type TransformStep } from '../canvas/selectionUtils'
 import { groupPathsForNesting, nestIsStale, type NestItem } from './nestOp'
+import { cutGapMM, type CutGap } from './cutGap'
 import { copyPathsUnderSteps } from './pathCopy'
 import { copyOperationsForParts, type PartCopy } from './copyOperations'
-import { useToolpathStore } from '../store/toolpathStore'
+import { useToolpathStore, pathIdsOf } from '../store/toolpathStore'
 import { regenerateMany } from '../cam/regenerate'
 import { useTabStore } from '../store/tabStore'
 import { rebatchTabs } from '../store/copyPaths'
@@ -69,12 +70,23 @@ export interface NestFormState {
   sharedLines: boolean
   /** The cutter whose diameter is the gap when `sharedLines` is on. */
   sharedToolId: string
+  /** Take the gap from the parts' own toolpaths (tools/cutGap). Never with `sharedLines`. */
+  gapFromToolpaths: boolean
 }
 
 export const NEST_DEFAULTS: NestFormState = {
   spacingMM: 3, marginMM: 3, rotation: '90', packFrom: 'left', useHoles: false,
   avoidOthers: true, multiSheet: true, fillStock: false, fillCount: 0, copyToolpaths: true, sharedLines: false, sharedToolId: '',
+  gapFromToolpaths: false,
 }
+
+/** Where the gap between parts comes from: typed, one cutter's width, or the parts' own toolpaths. */
+export type GapSource = 'set' | 'cutter' | 'toolpaths'
+export const gapSourceOf = (f: Pick<NestFormState, 'sharedLines' | 'gapFromToolpaths'>): GapSource =>
+  f.sharedLines ? 'cutter' : f.gapFromToolpaths ? 'toolpaths' : 'set'
+/** `gapSourceOf` the other way round: the two settings a choice is stored as, never both on. */
+export const gapSettings = (source: GapSource): Pick<NestFormState, 'sharedLines' | 'gapFromToolpaths'> =>
+  ({ sharedLines: source === 'cutter', gapFromToolpaths: source === 'toolpaths' })
 
 export interface NestReport {
   placed: number
@@ -124,6 +136,23 @@ export function forgetNest(nestId: string): void {
   if (updates.length > 0) ps.applyPathEdit({ updates, label: 'Remove nest', regenerate: false })
 }
 
+/**
+ * The gap the toolpaths of `groups` need, or null when none is cut round its outside. With
+ * `avoidOthers` the parts nested around count too: their cuts reach into the same gaps.
+ */
+export function nestCutGap(groups: NestRunInput['groups'], avoidOthers: boolean): CutGap | null {
+  const { paths } = usePathsStore.getState()
+  const byId = new Map(paths.map((p) => [p.id, p]))
+  const partsOf = (gs: NestRunInput['groups']) => gs.map((g) => g.ids.flatMap((id) => byId.get(id) ?? []))
+  const own = new Set(groups.flatMap((g) => g.ids))
+  const { operations } = useToolpathStore.getState()
+  const cutIds = new Set(operations.flatMap(pathIdsOf))
+  // Grouping is the slow half, so only when something not nested is cut at all.
+  const rest = avoidOthers ? paths.filter((p) => !own.has(p.id) && p.visible && !p.hidden) : []
+  const others = rest.some((p) => cutIds.has(p.id)) ? partsOf(groupPathsForNesting(rest)) : []
+  return cutGapMM(partsOf(groups), operations, paths, useToolStore.getState().tools, others)
+}
+
 /** What a nest is run with: the form's settings, and what it has worked out from them. */
 export interface NestRunInput {
   form: NestFormState
@@ -136,9 +165,11 @@ export interface NestRunInput {
   editDefId?: string
   widthMM: number
   heightMM: number
-  /** The gap between parts: the spacing, or the cutter when sharing lines. */
+  /** The gap between parts: the spacing, the cutter when sharing lines, or what the toolpaths need. */
   gapMM: number
   sharing: boolean
+  /** `gapMM` came off the parts' toolpaths (nestCutGap). */
+  fromToolpaths: boolean
   sharedTool?: Tool
   /** The rotation actually used (a big nest is held to 90° — see FINE_ROTATION_MAX_PARTS). */
   rotation: RotOption
@@ -149,7 +180,7 @@ export interface NestRunInput {
 export type NestOutcome = { report: NestReport } | { error: string } | { none: true }
 
 export async function runNest(input: NestRunInput): Promise<NestOutcome> {
-  const { form, groups, selPaths, fillCopies, widthMM, heightMM, gapMM, sharing, rotation, filling, sharedTool } = input
+  const { form, groups, selPaths, fillCopies, widthMM, heightMM, gapMM, sharing, fromToolpaths, rotation, filling, sharedTool } = input
   const editCtx = input.editDefId ? { defId: input.editDefId } : undefined
   const paths = usePathsStore.getState().paths
   // The old copies of a fill being edited are about to go, so they are neither
@@ -198,7 +229,8 @@ export async function runNest(input: NestRunInput): Promise<NestOutcome> {
     sheetHeightMM: heightMM,
     spacingMM: gapMM,
     marginMM: form.marginMM,
-    ...(sharing ? { snapGapMM: gapMM } : {}),
+    // Exactly that far apart, so neighbours' cuts run down one line.
+    ...(sharing || fromToolpaths ? { snapGapMM: gapMM } : {}),
     rotationStepDeg: ROT_STEP[rotation],
     packFrom: form.packFrom,
     useHoles: form.useHoles,
@@ -250,6 +282,7 @@ export async function runNest(input: NestRunInput): Promise<NestOutcome> {
     rotationStepDeg: ROT_STEP[rotation], packFrom: form.packFrom, useHoles: form.useHoles,
     avoidOthers: form.avoidOthers, copyToolpaths: form.copyToolpaths,
     ...(sharing ? { sharedToolId: sharedTool!.id } : {}),
+    ...(fromToolpaths ? { gapFromToolpaths: true } : {}),
   }
   const definition: PathDefinition | undefined = filling
     ? { id: editCtx?.defId ?? uid('def'), kind: 'fill', sourceIds: groups[0].ids, params: fillParamsNow }
@@ -264,6 +297,7 @@ export async function runNest(input: NestRunInput): Promise<NestOutcome> {
     spacingMM: form.spacingMM, marginMM: form.marginMM, rotationStepDeg: ROT_STEP[rotation],
     packFrom: form.packFrom, useHoles: form.useHoles, avoidOthers: form.avoidOthers, multiSheet: form.multiSheet,
     ...(sharing ? { sharedToolId: sharedTool!.id } : {}),
+    ...(fromToolpaths ? { gapFromToolpaths: true } : {}),
   }
   let rotated = false
   for (const pl of result.placements) {

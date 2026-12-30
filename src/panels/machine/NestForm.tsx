@@ -11,9 +11,13 @@ import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { useUIStore } from '../../store/uiStore'
 import { groupPathsForNesting } from '../../tools/nestOp'
 import { useToolpathStore, referencedPathIds } from '../../store/toolpathStore'
+import { useHeldParts } from '../../design/HoldDown'
+import { stripHeldIds } from '../../tools/holdStatus'
+import { applyBridges } from '../../tools/bridgesRun'
+import { BRIDGE_DEFAULTS } from '../../cam/bridges'
 import { NumericInput } from '../../components/NumericInput'
 import { cancelWork, isWorkCancelled } from '../../workers/workerClient'
-import { runNest, NEST_JOB, NEST_DEFAULTS, ROT_LABEL, rotOptionOf, FINE_ROTATION_MAX_PARTS, type NestFormState, type NestReport, type RotOption } from '../../tools/nestRun'
+import { runNest, nestCutGap, gapSourceOf, gapSettings, NEST_JOB, NEST_DEFAULTS, ROT_LABEL, rotOptionOf, FINE_ROTATION_MAX_PARTS, type NestFormState, type NestReport, type RotOption } from '../../tools/nestRun'
 
 /**
  * Edit mode (Fill chip click): re-run a fill with new settings. Identified by the
@@ -48,6 +52,8 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
   const widthMM = useWorkpieceStore((s) => s.widthMM)
   const heightMM = useWorkpieceStore((s) => s.heightMM)
   const doubleSided = useWorkpieceStore((s) => s.doubleSided)
+  const bridges = useWorkpieceStore((s) => s.bridges)
+  const stripped = useMemo(() => stripHeldIds(bridges), [bridges, livePaths]) // eslint-disable-line react-hooks/exhaustive-deps
   const tiled = useWorkpieceStore((s) => !!s.tiling)
 
   // A NEST CHIP reopens this form on the SELECTION it has just made — every part of one
@@ -58,6 +64,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
     ...base, fillStock: false, spacingMM: n.spacingMM, marginMM: n.marginMM, rotation: rotOptionOf(n.rotationStepDeg),
     packFrom: n.packFrom, useHoles: n.useHoles, avoidOthers: n.avoidOthers, multiSheet: n.multiSheet,
     sharedLines: !!n.sharedToolId, sharedToolId: n.sharedToolId ?? base.sharedToolId,
+    gapFromToolpaths: !!n.gapFromToolpaths,
   })
   const [form, setForm] = useState<NestFormState>(() => {
     const base = { ...NEST_DEFAULTS, ...(load('nest') as Partial<NestFormState> | null) }
@@ -68,7 +75,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
       ...base, fillStock: true, fillCount: p.count, spacingMM: p.spacingMM, marginMM: p.marginMM,
       rotation: rotOptionOf(p.rotationStepDeg), packFrom: p.packFrom, useHoles: p.useHoles,
       avoidOthers: p.avoidOthers, sharedLines: !!p.sharedToolId, sharedToolId: p.sharedToolId ?? base.sharedToolId,
-      copyToolpaths: p.copyToolpaths,
+      copyToolpaths: p.copyToolpaths, gapFromToolpaths: !!p.gapFromToolpaths,
     }
   })
   // The form may already be open when another nest's chip is clicked: take that one's settings.
@@ -76,13 +83,14 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
   useEffect(() => {
     if (stamp) setForm((f) => fromStamp(f, stamp))
   }, [stampId]) // eslint-disable-line react-hooks/exhaustive-deps
-  // SHARED LINES: the gap IS the cutter. Two parts exactly one diameter apart have outside
+  const gapSource = gapSourceOf(form)
+  // CUTTER (stored as `sharedLines`): the gap IS the cutter. Two parts exactly one diameter apart have outside
   // cut paths that coincide along facing edges, which is what lets a shared-line profile
   // cut that line once. End mills only — a V-bit's or ball nose's cut width depends on depth.
-  const cutters = toolsOfType(useToolStore((s) => s.tools), ['endmill'])
+  const tools = useToolStore((s) => s.tools)
+  const cutters = toolsOfType(tools, ['endmill'])
   const sharedTool = cutters.find((t) => t.id === pickToolId(form.sharedToolId, cutters))
-  const sharing = form.sharedLines && !!sharedTool
-  const gapMM = sharing ? sharedTool!.diameterMM : form.spacingMM
+  const sharing = gapSource === 'cutter' && !!sharedTool
   const [error, setError] = useState<string | null>(null)
   const [report, setReport] = useState<NestReport | null>(null)
   const [running, setRunning] = useState(false)
@@ -105,6 +113,13 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
   // The operations already built on the part — what "copy toolpaths" will carry.
   // Only those built from the part ALONE: see copyOperationsForParts.
   const operations = useToolpathStore((s) => s.operations)
+  // TOOLPATHS: the gap the parts' own cuts need. No cut round any of them and there is
+  // nothing to read, so the form says so and does not nest.
+  const cutGap = useMemo(() => nestCutGap(groups, form.avoidOthers),
+    [groups, form.avoidOthers, operations, livePaths, tools]) // eslint-disable-line react-hooks/exhaustive-deps
+  const fromToolpaths = gapSource === 'toolpaths' && !!cutGap
+  const gapMM = sharing ? sharedTool!.diameterMM : fromToolpaths ? cutGap!.gapMM : form.spacingMM
+  const hasGap = gapSource === 'set' || sharing || fromToolpaths
   const partOps = useMemo(() => {
     if (!canFill) return []
     const part = new Set(groups[0].ids)
@@ -117,14 +132,33 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
   const up = <K extends keyof NestFormState>(k: K, v: NestFormState[K]) =>
     setForm((f) => ({ ...f, [k]: v }))
 
+  // TABS THE NEST PUT IN A NEIGHBOUR'S WAY (tools/sweptTabs), on the parts just nested. Read off
+  // the document, so it goes when strips hold them, or the parts are moved apart.
+  const held = useHeldParts()
+  const nested = new Set(selection.map((p) => p.id))
+  const unheld = report ? held.filter((h) => nested.has(h.path.id) && h.swept > 0 && !stripped.has(h.path.id)) : []
+  const sweptCount = unheld.reduce((n, h) => n + h.swept, 0)
+
+  // The Tabs form's own strips, at the size it was last used with. Parts that have strips
+  // already are laid out again with these: an Apply replaces the set (tools/bridgesRun).
+  function placeStrips() {
+    const saved = load('tabs') as { count?: number; heightMM?: number; bridgeWidthMM?: number; rampOn?: boolean; rampDeg?: number } | null
+    const had = new Set(bridges?.pathIds ?? [])
+    const parts = livePaths.filter((p) => (nested.has(p.id) || had.has(p.id)) && !p.stlSrc && !p.imageSrc)
+    const set = applyBridges(parts, bridges?.widthMM ?? saved?.bridgeWidthMM ?? BRIDGE_DEFAULTS.widthMM,
+      bridges?.heightMM ?? saved?.heightMM ?? BRIDGE_DEFAULTS.heightMM, saved?.count ?? BRIDGE_DEFAULTS.count,
+      bridges ? undefined : saved?.rampOn ? saved.rampDeg : 0, true)
+    useUIStore.getState().showStatus(set ? `${set.lines.length} holding strip${set.lines.length === 1 ? '' : 's'} placed` : 'No room for a holding strip', set ? 'info' : 'warn')
+  }
+
   function handleNest() {
     setError(null)
     setReport(null)
-    if (!canApply) return
+    if (!canApply || !hasGap) return
     setRunning(true)
     runNest({
       form, groups, selPaths, fillCopies, editDefId: editCtx?.defId, widthMM, heightMM, gapMM,
-      sharing, sharedTool, rotation, filling,
+      sharing, fromToolpaths, sharedTool, rotation, filling,
     })
       .then((out) => {
         if ('error' in out) setError(out.error)
@@ -153,35 +187,36 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
         </p>
       )}
 
-      <div>
-        <div className="flex items-center gap-2">
-          <input type="checkbox" id="nest-shared" checked={form.sharedLines}
-            onChange={(e) => up('sharedLines', e.target.checked)} className="accent-tint-select-fg" />
-          <label htmlFor="nest-shared" className="text-body text-secondary cursor-pointer"
-            title="Place parts one cutter apart so neighbours share a cut">
-            Shared lines
-          </label>
-        </div>
-        {form.sharedLines && (
-          <div className="mt-1 space-y-1">
-            {cutters.length > 0
-              ? <ToolSelector tools={cutters} value={sharedTool?.id ?? ''} onChange={(id) => up('sharedToolId', id)} />
-              : <p className="text-body text-warn">Add an end mill to the tool library first.</p>}
-            <p className="text-label text-secondary normal-case">
-              Parts are packed and then slid together until their straight edges stand exactly
-              {sharedTool ? ` ${fmtLen(sharedTool.diameterMM, units)}` : ' one cutter'} apart — the
-              cutter's width. Profile them outside with the same tool and Optimize Path on, and the
-              line between two neighbours is cut once. Curved edges never share a line.
+      <div className="space-y-1">
+        <ToggleRow label="Gap" options={['set', 'cutter', 'toolpaths'] as const}
+          labels={{ set: 'Set', cutter: 'Cutter', toolpaths: 'Toolpaths' }}
+          value={gapSource}
+          onChange={(v) => setForm((f) => ({ ...f, ...gapSettings(v) }))} />
+        {gapSource === 'cutter' && (cutters.length > 0
+          ? <>
+              <ToolSelector tools={cutters} value={sharedTool?.id ?? ''} onChange={(id) => up('sharedToolId', id)} />
+              <p className="text-label text-secondary normal-case">
+                One cutter's width, for parts without toolpaths yet. Profile them outside with this tool
+                and Optimize Path on, and the line between two straight edges is cut once.
+              </p>
+              <FormNotice msg={sharedTool && cutGap && cutGap.gapMM > sharedTool.diameterMM + 1e-6
+                ? `The parts' toolpaths need ${fmtLen(cutGap.gapMM, units)}. Choose Toolpaths to nest with that.` : null} />
+            </>
+          : <FormNotice msg="Add an end mill to the tool library first." />)}
+        {gapSource === 'toolpaths' && (cutGap
+          ? <p className="text-label text-secondary normal-case">
+              The room the parts' outside cuts need: the cutter, and the stock allowance and finishing pass on both walls.
+              Between straight edges the cuts share a line.
+              {cutGap.uncut > 0 && ` ${cutGap.uncut} part${cutGap.uncut === 1 ? ' has' : 's have'} no outside cut yet and get${cutGap.uncut === 1 ? 's' : ''} the same gap.`}
             </p>
-          </div>
-        )}
+          : groups.length > 0 && <FormNotice msg="Give the parts an outside profile first, or choose Cutter." />)}
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label htmlFor="nest-spacing" className="block text-section uppercase text-tertiary mb-1">Part Gap</label>
-          {sharing
-            ? <p id="nest-spacing" className="text-body text-secondary py-1">{fmtLen(gapMM, units)} (cutter)</p>
+          {gapSource !== 'set'
+            ? <p id="nest-spacing" className="text-body text-secondary py-1">{hasGap ? `${fmtLen(gapMM, units)} (${gapSource})` : '–'}</p>
             : <LengthInput id="nest-spacing" valueMM={form.spacingMM} minMM={0} stepMM={0.5}
                 onChangeMM={(mm) => up('spacingMM', mm)} />}
         </div>
@@ -331,6 +366,15 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
               + (report.sheets > 1 || form.multiSheet ? ' even on an empty sheet' : '')
               + ' — parked above the stock.'
             : null} />
+      {sweptCount > 0 && (
+        <div className="space-y-1.5">
+          <FormNotice msg={`${sweptCount} tab${sweptCount === 1 ? ' is' : 's are'} cut away by the part next to ${sweptCount === 1 ? 'it' : 'them'}. Holding strips take the place of the tabs, and every cut lifts over them.`} />
+          <button type="button" onClick={placeStrips}
+            className="w-full py-1.5 rounded text-body font-medium bg-raised border border-strong text-primary hover:bg-hover transition-colors">
+            Place Holding Strips
+          </button>
+        </div>
+      )}
       {error && (
         <p className="text-body text-danger flex items-start gap-1.5">
           <AlertCircle size={ICON.sm} className="mt-0.5 shrink-0" />{error}
@@ -361,7 +405,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
           </button>
         </div>
       ) : (
-        <GenerateBtn disabled={!canApply} generating={false} onClick={handleNest}
+        <GenerateBtn disabled={!canApply || !hasGap} generating={false} onClick={handleNest}
           label={editCtx ? 'Update Nest' : filling ? 'Fill Stock' : 'Nest on Stock'}
           title={widthMM > 0 && heightMM > 0 ? `Stock ${fmtLen(widthMM, units, 1)} × ${fmtLen(heightMM, units, 1)}` : 'Set the stock size first'} />
       )}

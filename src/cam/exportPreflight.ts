@@ -387,11 +387,13 @@ function reportOn(job: ReturnType<typeof jobNow>, readings: readonly Reading[]):
   // Easy to miss on the canvas, so it is said by name.
   const loose = holdStatusNow(willReachProgram).filter((h) => h.heldBy === 'none')
   if (loose.length > 0) {
+    const swept = loose.some((h) => h.swept > 0)
     const names = loose.slice(0, 4).map((h) => h.path.name).join(', ') + (loose.length > 4 ? `, +${loose.length - 4} more` : '')
     warnings.push({
       level: 'warn',
       text: `${loose.length} part${nS(loose.length)} ${nIsAre(loose.length)} cut free with nothing holding ${loose.length === 1 ? 'it' : 'them'} (${names}) — ` +
-        `the cutter can throw a loose part or break the bit. Add tabs or holding strips in Hold-down.`,
+        `the cutter can throw a loose part or break the bit. ` +
+        (swept ? 'The cut of the part beside it goes through its tabs: use holding strips in Hold-down.' : 'Add tabs or holding strips in Hold-down.'),
     })
   }
 

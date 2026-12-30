@@ -51,7 +51,7 @@ import {
   OFFSET_DEFAULTS, PATTERN_DEFAULTS, ALONG_DEFAULTS, DEFAULT_TRACE,
   createOffsets, createBoolean, createPattern, createTextAlong, cornerSession, treatableCorners, applyCorners, createTrace,
 } from '../tools/pathToolActions'
-import { runNest, NEST_DEFAULTS, ROT_STEP, FINE_ROTATION_MAX_PARTS, type NestFormState, type RotOption } from '../tools/nestRun'
+import { runNest, nestCutGap, NEST_DEFAULTS, ROT_STEP, FINE_ROTATION_MAX_PARTS, type NestFormState, type RotOption } from '../tools/nestRun'
 import { groupPathsForNesting } from '../tools/nestOp'
 import { toolsOfType, pickToolId } from '../ops/opDefaults'
 import type { BooleanOpType } from '../tools/booleanOps'
@@ -1162,6 +1162,7 @@ const pathToolCommands: Record<string, Command> = {
       copyToolpaths: optBool(p, 'copyToolpaths', base.copyToolpaths),
       sharedLines: optBool(p, 'sharedLines', false),
       sharedToolId: typeof p.sharedToolId === 'string' ? p.sharedToolId : base.sharedToolId,
+      gapFromToolpaths: optBool(p, 'gapFromToolpaths', false),
     }
     // What the form works out from its settings — see NestForm.
     const groups = groupPathsForNesting(selPaths)
@@ -1171,13 +1172,16 @@ const pathToolCommands: Record<string, Command> = {
     const sharedTool = cutters.find((t) => t.id === pickToolId(form.sharedToolId, cutters))
     const sharing = form.sharedLines && !!sharedTool
     if (form.sharedLines && !sharedTool) throw new Error('Shared lines needs an end mill in the tool library.')
+    if (form.gapFromToolpaths && (form.sharedLines || p.spacingMM !== undefined)) throw new Error('gapFromToolpaths sets the gap itself: leave out spacingMM and sharedLines.')
+    const cutGap = form.gapFromToolpaths ? nestCutGap(groups, form.avoidOthers) : null
+    if (form.gapFromToolpaths && !cutGap) throw new Error('gapFromToolpaths needs an outside cut on at least one of the parts.')
     if (form.fillStock && groups.length !== 1) throw new Error(`fillStock repeats ONE part; those paths are ${groups.length} parts.`)
     const rotation: RotOption = groups.length > FINE_ROTATION_MAX_PARTS && (form.rotation === '45' || form.rotation === '15') ? '90' : form.rotation
     let out
     try {
       out = await runNest({
         form, groups, selPaths, fillCopies: [], widthMM, heightMM,
-        gapMM: sharing ? sharedTool!.diameterMM : form.spacingMM, sharing, sharedTool,
+        gapMM: sharing ? sharedTool!.diameterMM : cutGap?.gapMM ?? form.spacingMM, sharing, fromToolpaths: !!cutGap, sharedTool,
         rotation, filling: form.fillStock && groups.length === 1,
       })
     } catch (e) {
@@ -1190,6 +1194,7 @@ const pathToolCommands: Record<string, Command> = {
       ...out.report,
       ...(rotation !== form.rotation ? { note: `Turned in ${ROT_STEP[rotation]}° steps: finer rotation is only for ${FINE_ROTATION_MAX_PARTS} parts or fewer.` } : {}),
       parts: groups.length,
+      ...(cutGap ? { gapMM: cutGap.gapMM, partsWithoutOutsideCut: cutGap.uncut } : {}),
     }
   },
 

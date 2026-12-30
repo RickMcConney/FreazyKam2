@@ -30,6 +30,10 @@ const TOOLPATHS: Entry[] = [
   { id: 'fluting', label: 'Fluting', desc: 'Along a path, its depth following a profile you draw' },
 ]
 
+// In both halves: under Modify, and under Job, where the parts have the toolpaths its gap can
+// be taken from.
+const NEST: Entry = { id: 'nest', label: 'Nest', desc: 'Arrange parts on the stock with the least waste', help: 'nest' }
+
 const PATH_TOOLS: Entry[] = [
   { id: 'align', label: 'Align', desc: 'Line parts up with each other or the sheet, and space them evenly', help: 'align' },
   { id: 'boolean', label: 'Boolean', desc: 'Union, subtract or intersect paths', help: 'boolean' },
@@ -37,7 +41,7 @@ const PATH_TOOLS: Entry[] = [
   { id: 'revolve', label: 'Revolve', desc: 'Turn a line about the bar\'s centreline into a 3D model', help: 'revolve' },
   { id: 'offset', label: 'Offset', desc: 'Inset or outset a path', help: 'offset' },
   { id: 'pattern', label: 'Pattern', desc: 'A linear or circular array', help: 'pattern' },
-  { id: 'nest', label: 'Nest', desc: 'Arrange parts on the stock with the least waste', help: 'nest' },
+  NEST,
   { id: 'nodeedit', label: 'Corners', desc: 'Round, chamfer or dogbone corners', help: 'nodeedit' },
   { id: 'along', label: 'Along Path', desc: 'Lay text along a path', help: 'along' },
   { id: 'trace', label: 'Trace', desc: 'Turn a picture into outlines', help: 'trace' },
@@ -52,6 +56,7 @@ const HOLD_DOWN: Entry[] = [
 
 // How the job is laid out on the machine: the ids are the forms they open.
 const JOB: Entry[] = [
+  NEST,
   { id: 'doublesided', label: 'Double-Sided', desc: 'Cut both faces of a board, flipped on dowels', help: 'doublesided' },
   { id: 'tiling', label: 'Tiling', desc: 'A board longer than the machine, cut in tiles', help: 'tiling' },
 ]

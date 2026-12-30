@@ -24,6 +24,7 @@ Under **Distribute**, click the button for across or for up and down.
 |---|---|
 | **Even** | Evens out the gaps between the parts |
 | **Gap** | Puts this exact gap between them. Make it at least the cutter's width to cut between parts |
+| **Toolpaths** | Puts the gap between them that their outside profiles need: the cutter's width, plus the stock allowance and the finishing pass on both walls |
 
 Against the selection it needs three parts for **Even**. The outer two stay where they are.
 
