@@ -60,6 +60,10 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
   const publishedLive = useRef(false)
   // The exact text last sent live: committing it again would apply it twice (shouldCommitDraft).
   const lastLive = useRef<string | null>(null)
+  // What `/2` and `*2` work on: the value the box opened with, or was stepped to since. Not
+  // one sent live, which may be a slip of the finger already deleted again. Nothing in a box
+  // that opened blank, whose `value` is only a stand-in.
+  const base = useRef<number | undefined>(value)
   const finish = (raw: string | null) => {
     if (shouldCommitDraft(raw, seeded.current, publishedLive.current, lastLive.current)) commit(raw!)
     // What the box now stands at, so a second finish of the same draft writes nothing. Enter
@@ -82,8 +86,14 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
   // third was fine, the draft having been spent). A draft belongs to the object
   // that was on screen when it was typed, so the handler it commits through is
   // the one captured while the box was idle.
+  //
+  // The render that follows a value THIS box applied is taken again, though: it is the same
+  // object, moved. A field that works in deltas measures from the value of its own render, so
+  // the frozen one counted what was already applied a second time.
   const commitTo = useRef({ onChange, onEmpty, onTypedUnit, unit, min, max, integer })
-  if (!editing) commitTo.current = { onChange, onEmpty, onTypedUnit, unit, min, max, integer }
+  const applied = useRef(false)
+  if (!editing || applied.current) commitTo.current = { onChange, onEmpty, onTypedUnit, unit, min, max, integer }
+  applied.current = false
 
   function fmt(v: number) {
     return integer ? String(Math.round(v)) : String(+v.toFixed(4))
@@ -102,7 +112,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
       // 50 mm cut.
       if (typed.unit === '%' && (target.unit === 'mm' || target.unit === 'in')) return
     }
-    const v = parseNumeric(target.integer ? ungroup(raw) : raw)
+    const v = parseNumeric(target.integer ? ungroup(raw) : raw, base.current)
     if (v === null) return
     const clamped = target.min !== undefined
       ? (target.max !== undefined ? Math.min(target.max, Math.max(target.min, v)) : Math.max(target.min, v))
@@ -117,12 +127,12 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
   // a value, and the value is what the formula says.
   function bump(dir: 1 | -1) {
     if (step === undefined) return
-    const current = draft !== null && !splitUnit(draft) ? (parseNumeric(draft) ?? value) : value
+    const current = draft !== null && !splitUnit(draft) ? (parseNumeric(draft, base.current) ?? value) : value
     const raw = fmt(current + dir * step)
-    if (draft !== null) setDraft(raw)
+    if (draft !== null) { setDraft(raw); applied.current = true }
     commit(raw)
     // Committed already: leaving the box afterwards has nothing more to write.
-    if (draft !== null) { seeded.current = raw; publishedLive.current = false; lastLive.current = null }
+    if (draft !== null) { base.current = Number(raw); seeded.current = raw; publishedLive.current = false; lastLive.current = null }
   }
 
   // The caller's className styles the BOX (border, background, padding, width), so it moves
@@ -157,7 +167,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
           const v = parseNumeric(integer ? ungroup(raw) : raw)
           if (v !== null) {
             const inRange = (min === undefined || v >= min) && (max === undefined || v <= max)
-            if (inRange) { onChange(integer ? Math.round(v) : v); publishedLive.current = true; lastLive.current = raw }
+            if (inRange) { applied.current = true; onChange(integer ? Math.round(v) : v); publishedLive.current = true; lastLive.current = raw }
           }
         }}
         onFocus={(e) => {
@@ -166,6 +176,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
           // clicking into the box.
           const opened = isEmpty ? '' : fmt(value)
           setDraft(opened)
+          base.current = isEmpty ? undefined : value
           seeded.current = opened
           publishedLive.current = false
           lastLive.current = null
