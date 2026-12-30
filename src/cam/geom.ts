@@ -3,6 +3,7 @@
 
 import { signedArea, sharesVertex, ptSegDistSq, ptSegDist, type Pt2 } from './pathFlattener'
 import type { Tool } from '../store/toolStore'
+import type { MotionSegment } from '../store/toolpathStore'
 
 // ─── Tool profile ─────────────────────────────────────────────────────────────
 //
@@ -237,6 +238,20 @@ export function zPasses(depthMM: number, stepDownMM: number, startZMM = 0): numb
   passes.push(-depth)
   const start = Number.isFinite(startZMM) ? Math.min(0, startZMM) : 0
   return start === 0 ? passes : passes.map((p) => start + p)
+}
+
+/** How far over the stock's top a plunge starts to feed: a board is not flat, nor its top
+ *  touched off to the last tenth. */
+export const PLUNGE_CLEARANCE_MM = 2
+
+/** The rapid down from safe height to where a plunge starts to feed, straight over the point
+ *  it goes in at. None when safe height is no higher than that. Measured from the stock's top
+ *  (Z0) for a cut that starts lower too: a pocket's floor is where the start height was read,
+ *  not proof that nothing stands there. The pocket's bit leaves its corners, and a hidden
+ *  pocket is not in the program at all. */
+export function plungeApproach(x: number, y: number, safeZ: number): MotionSegment[] {
+  const z = PLUNGE_CLEARANCE_MM
+  return z < safeZ - 1e-9 ? [{ x, y, z, rapid: true }] : []
 }
 
 // Ray-cast point-in-polygon (even-odd rule). Polygon may be open or closed —

@@ -129,7 +129,7 @@ describe('finger joint pair', () => {
     for (const p of generateFingerJointParts({ ...FJ, cut: 'joint' })) {
       const segs = generateProfile(p.d, tool, { side: 'inside', depthMM: 12, stepDownMM: 12, direction: 'climb', safeHeightMM: 5 })
       // One plunge in from safe height and one retract at the end — nothing in between.
-      expect(segs.filter((m) => m.rapid && m.z > 0)).toHaveLength(2)
+      expect(segs.filter((m) => m.rapid && m.z === 5)).toHaveLength(2)
     }
   })
 

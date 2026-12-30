@@ -2,6 +2,11 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 30, 2026
+
+- **Drill**, peck: between pecks the drill goes back down the hole at rapid and feeds from 1 mm above the last depth. It fed all the way down from the surface each time, so deep holes are much quicker. Generate again to get it.
+- **Drill**, peck, and **Profile** without **Ramp In**: the first plunge starts to feed 2 mm above the stock. It fed from safe height.
+
 ## December 29, 2026
 
 - **Rotary Carve** roughs from the tail to the chuck and back, a layer each way, with no lift between layers. The bar turns back with it, so roughing no longer winds A up; the finish still turns one way. The piece nearest the tail is roughed first and the stem at its base last, in one spiral straight down and a second that takes the allowance off a flat base, so solid wood holds the cut. Generate again to get it.
