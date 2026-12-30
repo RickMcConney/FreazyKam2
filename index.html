@@ -100,14 +100,16 @@
 
       <div class="wrap shot">
         <figure>
-          <img
-            src="/shots/design.jpg" width="1600" height="991" fetchpriority="high"
-            alt="The FreazyKam workspace: a drawing on the canvas, an operation form open on the right, and the objects and operations strips along the bottom."
-          />
+          <picture>
+            <source srcset="/shots/design-dark.jpg" media="(prefers-color-scheme: dark)" />
+            <img src="/shots/design-light.jpg" width="1600" height="1028" fetchpriority="high"
+              alt="The Design step: the tool list on the left, a gnome-shaped tray with its pocket and profile toolpaths on the canvas, and the Objects list on the right." />
+          </picture>
           <figcaption>
-            Designing and generating toolpaths. The strip along the bottom switches between
-            <strong>Objects</strong> — everything in the document, one chip each — and
-            <strong>Ops</strong>, every toolpath in the order the machine runs it.
+            Designing and generating toolpaths. The tools are on the left. The panel on the right
+            holds <strong>Objects</strong>, everything in the drawing, and
+            <strong>Program</strong>, every toolpath in the order the machine runs it.
+            <a href="/help/tutorials/04-gnome-tray.html">Make this tray</a>
           </figcaption>
         </figure>
       </div>
@@ -299,8 +301,11 @@
           </div>
           <div class="shot">
             <figure>
-              <img src="/shots/sim-3d.jpg" width="1600" height="992" loading="lazy"
-                alt="The 3D simulation view, showing material removed from the workpiece as the tool follows the program." />
+              <picture>
+                <source srcset="/shots/sim-3d-dark.jpg" media="(prefers-color-scheme: dark)" />
+                <img src="/shots/sim-3d-light.jpg" width="1600" height="1028" loading="lazy"
+                  alt="The Simulate step: the tray part-way through its cut in 3D, the pockets done and the carved gnome half finished, with the G-code on the left and the program on the right." />
+              </picture>
             </figure>
           </div>
         </div>
@@ -311,8 +316,8 @@
         <div class="wrap split">
           <div class="shot">
             <figure>
-              <img src="/shots/photo-vcarve.jpg" width="1600" height="986" loading="lazy"
-                alt="A photograph carved as V-grooves, rendered in the 3D view with the cuts shown dark." />
+              <img src="/shots/photo-vcarve.jpg" width="1600" height="1029" loading="lazy"
+                alt="A portrait photograph of a bearded man carved as V-grooves in maple, in the 3D view with the cuts shown dark." />
             </figure>
           </div>
           <div>
@@ -330,6 +335,43 @@
               relief, with an end mill to rough it out and a ball nose to finish.
               <a href="/help/tutorials/02-carve-a-picture.html">Carve a picture in 3D</a>
             </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Machine ────────────────────────────────────────────────────── -->
+      <section id="machine">
+        <div class="wrap split">
+          <div>
+            <p class="eyebrow">At the machine</p>
+            <h2 style="margin:0 0 12px; font-size: clamp(1.5rem,3.4vw,2.05rem); letter-spacing:-0.02em; line-height:1.2;">
+              Run it on your machine
+            </h2>
+            <p style="margin:0; color: var(--fg-muted);">
+              With a FluidNC controller there is no separate sender. FreazyKam connects over
+              your WiFi, puts the job on the controller's SD card and starts it from there.
+            </p>
+            <ul>
+              <li><strong>Set up</strong> — home, jog, zero each axis, and probe Z with a touch plate</li>
+              <li><strong>See the job on the bed</strong> — click the stock to send the tool there</li>
+              <li><strong>Stay in control</strong> — feed, rapid and spindle overrides, and STOP always on screen</li>
+              <li><strong>Pick up again</strong> — after a broken bit or a power cut, restart from the line it stopped at</li>
+            </ul>
+            <p style="margin:18px 0 0; color: var(--fg-muted);">
+              The browser needs <a href="/help/how-to/install-the-relay.html">one small file</a>
+              on the controller, once. The
+              <a href="/help/how-to/install-the-desktop-app.html">desktop app</a> connects
+              without it. Another controller? Export the G-code and use the sender you have.
+            </p>
+          </div>
+          <div class="shot">
+            <figure>
+              <picture>
+                <source srcset="/shots/machine-dark.jpg" media="(prefers-color-scheme: dark)" />
+                <img src="/shots/machine-light.jpg" width="1600" height="1028" loading="lazy"
+                  alt="The Machine step: the connection, job checklist and SD card on the left, axis positions and the tray drawn on the stock in the middle, and jogging, STOP and the console on the right." />
+              </picture>
+            </figure>
           </div>
         </div>
       </section>
