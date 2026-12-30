@@ -44,7 +44,7 @@ import {
 } from './profile'
 import { comesWithin, rollRoundPoints } from './rollPoints'
 import { planCommonLineCut, segmentLength, type CommonLineIssue } from './commonLine'
-import { stripClosingDuplicate, arcLengths, interpPt, interiorPoint, pointInPolygon, toolRadiusAtHeight, zPasses, ptSegDistSq } from './geom'
+import { stripClosingDuplicate, arcLengths, interpPt, interiorPoint, pointInPolygon, toolRadiusAtHeight, zPasses, ptSegDistSq, PLUNGE_CLEARANCE_MM } from './geom'
 import { addNote } from './notes'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
@@ -376,8 +376,8 @@ export function routeNetwork(
 
 /**
  * Is travelling `kerfMM` along cut kerf at depth quicker than lifting `liftMM` to safe
- * height, a rapid `hopMM` across, and plunging `plungeMM` from safe height to the first
- * pass? Travel runs at the cutting feed ×2.5, as gcode.ts writes it.
+ * height, a rapid `hopMM` across, and plunging `plungeMM` to the first pass? Travel runs at
+ * the cutting feed ×2.5, as gcode.ts writes it.
  */
 export function travelBeatsLift(kerfMM: number, hopMM: number, liftMM: number, plungeMM: number, tool: Tool, rates: MachineRates): boolean {
   const travel = kerfMM / (tool.xyFeedMmMin * TRAVEL_FEED_FACTOR)
@@ -643,7 +643,8 @@ export function generateSharedLineProfile(
       if (from >= 0) kerf = kerfRoute(net, from, startNode, (e) => cut[e] === 1)
       if (kerf) {
         const s = net.nodes[startNode]
-        if (!travelBeatsLift(kerf.length, Math.hypot(s[0] - at.x, s[1] - at.y), safeZ - finalZ, safeZ - passes[0], tool, rates)) kerf = null
+        const plungeFrom = Math.min(safeZ, PLUNGE_CLEARANCE_MM)
+        if (!travelBeatsLift(kerf.length, Math.hypot(s[0] - at.x, s[1] - at.y), safeZ - finalZ, plungeFrom - passes[0], tool, rates)) kerf = null
       }
     }
 
@@ -657,6 +658,7 @@ export function generateSharedLineProfile(
       segments.pop() // the retract
       for (const n of kerf.nodes.slice(1)) segments.push({ x: net.nodes[n][0], y: net.nodes[n][1], z: finalZ, rapid: false, travel: true })
       emitted.shift() // the rapid to the next start at safe height
+      if (!params.rampIn && emitted[0]?.rapid) emitted.shift() // and the one down to its plunge
     }
     for (const s of emitted) segments.push(s)
     for (const e of next.edges) if (!tabbed(e)) cut[e] = 1

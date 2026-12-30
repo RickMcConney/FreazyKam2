@@ -1063,8 +1063,9 @@ export const useToolpathStore = create<ToolpathState>()((set, get) => ({
     const restated = Math.abs(stamp.safeHeightMM - safeHeightMM) > 1e-9 ? segmentsAtSafeHeight(segments, stamp.safeHeightMM, safeHeightMM) : null
     if (restated) segments = restated
     const generatedWith = restated ? { ...stamp, safeHeightMM } : stamp
-    const drifted = generatedWith.startZMM !== undefined
-      && Math.abs(generatedWith.startZMM - startZNow) >= 1e-9
+    // Neither is right for the job as it is now: generated again.
+    const drifted = Math.abs(generatedWith.safeHeightMM - safeHeightMM) > 1e-9
+      || (generatedWith.startZMM !== undefined && Math.abs(generatedWith.startZMM - startZNow) >= 1e-9)
     if (bufferDerived(id, { segments, status: drifted ? 'needs-update' : 'done', errorMessage: undefined, generatedWith } as Partial<AnyOperation>)) return
     set((s) => ({
       operations: s.operations.map((o) =>

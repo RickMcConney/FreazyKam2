@@ -118,6 +118,9 @@ strategy that declined the shape.
 | Tool | Peck: any tool (a drill is best) · Helical: end mill only |
 | Step Down | See common fields |
 
+Between pecks the drill lifts to the surface, goes back down at rapid and feeds from 1 mm
+above the last depth.
+
 Pick order = drill order. Peck with an end mill, ball nose or taper shows a warning.
 
 ## Surface

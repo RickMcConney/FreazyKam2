@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { generatePeckDrill, generateHelicalDrill, generateHelicalDrills } from './drill'
 import type { HoleSpec, DrillParams } from './drill'
 import type { Tool } from '../store/toolStore'
+import { findRapidGouges } from '../sim/rapidGouge'
+import type { SimSegment, ToolState } from '../sim/gcodeParser'
 import type { MotionSegment } from '../store/toolpathStore'
 
 const EM6: Tool = {
@@ -59,18 +61,68 @@ describe('drilling — degenerate input fails with a message, never a hang or a 
 })
 
 describe('generatePeckDrill', () => {
-  it('pecks: plunge, retract to the surface, plunge deeper, and only then to safe height', () => {
+  it('pecks: plunge, retract to the surface, back down the hole at rapid, plunge deeper, and only then to safe height', () => {
     // Retracting to Z0 between pecks is the chip break — it clears the flutes
     // without paying for the full climb to safe height on every peck.
     expect(generatePeckDrill([{ x: 10, y: 20 }], EM6, params())).toEqual([
       { x: 10, y: 20, z: 5, rapid: true },
+      { x: 10, y: 20, z: 2, rapid: true },
       { x: 10, y: 20, z: -2, rapid: false },
       { x: 10, y: 20, z: 0, rapid: true },
+      { x: 10, y: 20, z: -1, rapid: true },
       { x: 10, y: 20, z: -4, rapid: false },
       { x: 10, y: 20, z: 0, rapid: true },
+      { x: 10, y: 20, z: -3, rapid: true },
       { x: 10, y: 20, z: -6, rapid: false },
       { x: 10, y: 20, z: 5, rapid: true },
     ])
+  })
+
+  /** Millimetres run at the plunge feed. */
+  const fedMM = (segs: MotionSegment[]) =>
+    segs.reduce((mm, s, i) => mm + (s.rapid ? 0 : Math.abs(s.z - segs[i - 1].z)), 0)
+
+  it('feeds only the new depth, 2 mm over the board and 1 mm over each floor', () => {
+    // It fed back down from the surface on every peck: 68 mm for this 18 mm hole.
+    expect(fedMM(generatePeckDrill([{ x: 0, y: 0 }], EM6, params({ depthMM: 18, stepDownMM: 3 })))).toBeCloseTo(18 + 2 + 5 * 1, 9)
+  })
+
+  it('comes down to 2 mm over the stock, not over the pocket floor it starts from', () => {
+    // The floor may not be there: the corner a bigger bit left, or a pocket hidden since.
+    const z = generatePeckDrill([{ x: 0, y: 0 }], EM6, params({ depthMM: 4, stepDownMM: 2, startZMM: -10 })).map((s) => s.z)
+    expect(z).toEqual([5, 2, -12, -10, -11, -14, 5])
+  })
+
+  it('has no rapid back down where a peck is no deeper than the margin', () => {
+    const segs = generatePeckDrill([{ x: 0, y: 0 }], EM6, params({ depthMM: 2, stepDownMM: 1 }))
+    expect(segs.map((s) => s.z)).toEqual([5, 2, -1, 0, -2, 5])
+  })
+
+  it('never rapids into the board: straight, V and round tips, on stock and on a pocket floor', () => {
+    const tips: Partial<ToolState>[] = [{}, { toolVbitHalfAngleTan: 1 }, { toolBallNose: true }]
+    for (const tip of tips) for (const startZMM of [0, -3]) {
+      const floor: MotionSegment[] = startZMM < 0
+        // The pocket the hole starts in, opened wide enough for the drill first.
+        ? [{ x: 30, y: 30, z: 5, rapid: true }, { x: 30, y: 30, z: startZMM, rapid: false }, { x: 50, y: 30, z: startZMM, rapid: false }, { x: 50, y: 30, z: 5, rapid: true }]
+        : []
+      const holes = generatePeckDrill([{ x: 40, y: 30 }], EM6, params({ depthMM: 12, stepDownMM: 3, startZMM }))
+      let p = { x: 0, y: 0, z: 5 }
+      const program = [...floor, ...holes].map((s, lineIdx): SimSegment => {
+        const seg = { x: s.x, y: s.y, z: s.z, prevX: p.x, prevY: p.y, prevZ: p.z, rapid: s.rapid,
+          feedRateMmMin: 300, lineIdx, durationS: 0, startTimeS: 0, toolStateIdx: lineIdx < floor.length ? 0 : 1 }
+        p = s
+        return seg
+      })
+      const states = [{ toolDiameterMM: 12, spindleRpm: 18000, fluteCount: 2 }, { toolDiameterMM: 6, spindleRpm: 18000, fluteCount: 2, ...tip }] as ToolState[]
+      expect(findRapidGouges(program, states, { widthMM: 80, heightMM: 60, thicknessMM: 20, orgX: 0, orgY: 0 })).toEqual([])
+    }
+  })
+
+  it('never climbs to the approach height from a safe height under it', () => {
+    for (const safeHeightMM of [1, 2]) {
+      const z = generatePeckDrill([{ x: 0, y: 0 }], EM6, params({ depthMM: 2, stepDownMM: 2, safeHeightMM })).map((s) => s.z)
+      expect(z).toEqual([safeHeightMM, -2, safeHeightMM])
+    }
   })
 
   it('lands exactly on the requested depth even when it is not a multiple of the step', () => {
@@ -246,7 +298,7 @@ describe('drilling and the start surface', () => {
     // The chip break is about clearing the flutes, so it retracts to the ground
     // the hole is being drilled from.
     const segs = generatePeckDrill([{ x: 0, y: 0 }], EM6, params({ depthMM: 4, stepDownMM: 2, startZMM: -3 }))
-    expect(segs.map((s) => s.z)).toEqual([5, -5, -3, -7, 5])
+    expect(segs.map((s) => s.z)).toEqual([5, 2, -5, -3, -4, -7, 5])
   })
 
   it('measures helical depth from it too', () => {

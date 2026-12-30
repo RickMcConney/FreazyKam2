@@ -251,6 +251,15 @@ describe('setSegments and the safe height', () => {
     expect(o.generatedWith?.safeHeightMM).toBe(25)
     useWorkpieceStore.setState({ safeHeightMM: was })
   })
+
+  it('asks for it again where it cannot be restated: a height no higher than the approach', () => {
+    const id = T().addOperation({ type: 'surface', name: 'S', toolId: 't', status: 'generating', segments: [], color: '#fff', visible: true } as never)
+    const was = useWorkpieceStore.getState().safeHeightMM
+    useWorkpieceStore.setState({ safeHeightMM: 2 })
+    T().setSegments(id, [{ x: 0, y: 0, z: 5, rapid: true }, { x: 0, y: 0, z: -3, rapid: false }], { safeHeightMM: 5 })
+    expect(T().operations.find((x) => x.id === id)!.status).toBe('needs-update')
+    useWorkpieceStore.setState({ safeHeightMM: was })
+  })
 })
 
 describe('setSegments and start heights', () => {

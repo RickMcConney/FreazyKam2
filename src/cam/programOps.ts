@@ -1,4 +1,5 @@
 import type { AnyOperation, MotionSegment, Profile3dOperation, Rotary3dOperation } from '../store/toolpathStore'
+import { PLUNGE_CLEARANCE_MM } from './geom'
 
 /**
  * Does this operation reach a generated G-code program? Done, visible, with a toolpath, and
@@ -68,8 +69,8 @@ export function safeHeightDrifted(op: AnyOperation, safeHeightMM: number): boole
   return built !== undefined && Math.abs(built - safeHeightMM) > 1e-9
 }
 
-// The generators come down at rapid to 1 mm over the stock before they feed.
-const APPROACH_MM = 1
+// The generators come down at rapid to this far over the stock at most before they feed.
+const APPROACH_MM = PLUNGE_CLEARANCE_MM
 
 /**
  * `segs`, made to travel at one safe height, travelling at another: the height IS the Z of the
@@ -77,10 +78,11 @@ const APPROACH_MM = 1
  * out the same — move for move for every kind but that one, which weighs a lift against a ride
  * across (an old choice there is a little slower or quicker, never unsafe).
  * `scripts/safe-height-restate.mts` compares the two over real projects.
- * Null when it cannot be told apart from the approach height: those are generated again.
+ * Null when either height is no higher than the approach: the one could not be told apart from
+ * it, and at the other there is no approach. Those are generated again.
  */
 export function segmentsAtSafeHeight(segs: MotionSegment[], fromMM: number, toMM: number): MotionSegment[] | null {
-  if (fromMM <= APPROACH_MM + 1e-9) return null
+  if (Math.min(fromMM, toMM) <= APPROACH_MM + 1e-9) return null
   return segs.map((s) => (Math.abs(s.z - fromMM) < 1e-9 ? { ...s, z: toMM } : s))
 }
 

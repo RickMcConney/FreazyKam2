@@ -316,11 +316,12 @@ describe('generateProfile — depth passes', () => {
     expect(Math.min(...z)).toBeCloseTo(-6, 9)
   })
 
-  it('rapids at the safe height and nowhere else', () => {
+  it('rapids across at the safe height and nowhere else', () => {
     const segs = generateProfile(SQ, EM6, params({ safeHeightMM: 12 }))
     expect(segs[0]).toMatchObject({ z: 12, rapid: true })
     expect(segs[segs.length - 1]).toMatchObject({ z: 12, rapid: true })
-    expect(segs.filter((s) => s.rapid).every((s) => s.z === 12)).toBe(true)
+    // The one other rapid is straight down to where the plunge starts.
+    expect(segs.filter((s) => s.rapid && s.z !== 12)).toEqual([{ ...segs[0], z: 2 }])
   })
 
   it('never emits a cutting move above the surface it starts from', () => {
@@ -633,4 +634,26 @@ describe('tabs under a taper', () => {
     expect(r).toBeGreaterThan(TAPER.diameterMM / 2 + 0.5)
     expect(lifted).toBeCloseTo(t.lengthMM + 2 * r, 1)
   })
+})
+
+describe('the first plunge, without a ramp', () => {
+  const ROUND = 'M 40 20 A 20 20 0 1 1 0 20 A 20 20 0 1 1 40 20 Z'
+  const shapes: Record<string, [string, ProfileParams['side']]> = {
+    'a closed shape': [SQ, 'outside'], 'a circle': [ROUND, 'outside'], 'an open line': ['M 0 0 L 50 0', 'centerline'],
+  }
+  for (const [name, [d, side]] of Object.entries(shapes)) {
+    it(`${name}: rapid to 2 mm over the stock, then feed`, () => {
+      for (const startZMM of [0, -4]) {
+        const segs = generateProfile(d, EM6, params({ side, depthMM: 4, stepDownMM: 2, startZMM }))
+        expect(segs.slice(0, 3).map((s) => [s.z, s.rapid])).toEqual([[5, true], [2, true], [startZMM - 2, false]])
+        // Straight down over one point: nothing to dogleg into.
+        expect(new Set(segs.slice(0, 3).map((s) => `${s.x},${s.y}`)).size).toBe(1)
+      }
+    })
+
+    it(`${name}: straight from a safe height already that low`, () => {
+      const segs = generateProfile(d, EM6, params({ side, safeHeightMM: 2 }))
+      expect(segs.slice(0, 2).map((s) => [s.z, s.rapid])).toEqual([[2, true], [-3, false]])
+    })
+  }
 })

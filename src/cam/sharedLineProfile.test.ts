@@ -305,6 +305,13 @@ describe('generateSharedLineProfile — staying down in cut kerf', () => {
     for (const s of r.segments.filter((x) => x.travel)) expect(s.z).toBeCloseTo(DEPTH, 9)
   })
 
+  it('goes from the kerf straight to its first pass, not up over the stock first', () => {
+    const { segments } = cut(parts(sq(0, 0), sq(26, 0), sq(0, 26), sq(26, 26)))
+    const ends = segments.flatMap((s, k) => (s.travel && !segments[k + 1]?.travel ? [k] : []))
+    expect(ends.length).toBeGreaterThan(0)
+    for (const k of ends) expect(segments[k + 1]).toMatchObject({ rapid: false, z: -4 })
+  })
+
   it('never travels over a tab, which is material still standing in the kerf', () => {
     const grid = parts(sq(0, 0), sq(26, 0), sq(0, 26), sq(26, 26))
     // Untabbed, the travel runs along the top of the top-left part (y = 49); a tab there,

@@ -3,7 +3,7 @@ import { inflatePathsD, JoinType, EndType } from 'clipper2-ts'
 import { roundInsideCorners } from './cornerRounding'
 import { rollRoundPoints } from './rollPoints'
 import { relieveRings, reliefFor, type ReliefSetting } from './cornerRelief'
-import { zPasses, arcLengths, interpPt, polylineLength, stripClosingDuplicate, toolRadiusAtHeight, feedDiameterMM, pushAll, ptSegDistSq } from './geom'
+import { zPasses, arcLengths, interpPt, polylineLength, stripClosingDuplicate, toolRadiusAtHeight, feedDiameterMM, pushAll, plungeApproach, ptSegDistSq } from './geom'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { Tool, CuttingDirection } from '../store/toolStore'
 import type { CutSide } from '../store/toolpathStore'
@@ -741,6 +741,7 @@ export function emitProfilePath(segs: MotionSegment[], rawPts: Pt2[], isOpen: bo
       const reversedPts = [...rawPts].reverse()
       const { lens: reversedLens } = arcLengths(reversedPts)
       segs.push({ x: sx, y: sy, z: safeZ, rapid: true })
+      pushAll(segs, plungeApproach(sx, sy, safeZ))
       for (let pi = 0; pi < passes.length; pi++) {
         const zDepth = passes[pi]
         const forward = pi % 2 === 0
@@ -748,7 +749,7 @@ export function emitProfilePath(segs: MotionSegment[], rawPts: Pt2[], isOpen: bo
         const lens = forward ? pathLens : reversedLens
         const activeRanges = tabRanges.filter(tr => zDepth < tr.tabZ)
         // Feed-plunge at current position (already here from end of previous pass; first pass
-        // descends from safeZ) — only as far as a tab's top when the pass starts on its hold,
+        // descends from the approach) — only as far as a tab's top when the pass starts on its hold,
         // which a tab at the end of a stroke puts every reversed pass's start on.
         const startHold = activeRanges.reduce((z, tr) => {
           const [a, b] = forward ? [tr.start, tr.end] : [pathTotal - tr.end, pathTotal - tr.start]
@@ -827,6 +828,7 @@ export function emitProfilePath(segs: MotionSegment[], rawPts: Pt2[], isOpen: bo
       segs.push({ x: rex, y: rey, z: safeZ, rapid: true })
     } else {
       segs.push({ x: sx, y: sy, z: safeZ, rapid: true })
+      pushAll(segs, plungeApproach(sx, sy, safeZ))
       for (const zDepth of passes) {
         segs.push({ x: sx, y: sy, z: zDepth, rapid: false })
         segs.push({ x: sx, y: sy, z: zDepth, rapid: false, arc: { cx, cy, cw } })
@@ -921,6 +923,7 @@ export function emitProfilePath(segs: MotionSegment[], rawPts: Pt2[], isOpen: bo
       segs.push({ x: rampEndX, y: rampEndY, z: safeZ, rapid: true })
     } else {
       segs.push({ x: sx, y: sy, z: safeZ, rapid: true })
+      pushAll(segs, plungeApproach(sx, sy, safeZ))
       for (const zDepth of passes) {
         segs.push({ x: sx, y: sy, z: zDepth, rapid: false })
         const activeRanges = tabRanges.filter((tr) => zDepth < tr.tabZ)
