@@ -214,6 +214,9 @@ function CommitField({ label, unit, value, step, min, title, onCommit }: {
   // next one clicked. Untouched box (text === shown) re-arms it.
   const target = useRef({ value, onCommit, shown })
   if (text === shown) target.current = { value, onCommit, shown }
+  // What `/2` and `*2` work on: the value the box opened with, or was stepped to since, as in
+  // NumericInput.
+  const base = useRef(value)
 
   // `parseNumeric`, never `parseFloat` — this field is hand-rolled rather than a
   // NumericInput (it must not fire while a value is being typed), which is exactly
@@ -226,9 +229,16 @@ function CommitField({ label, unit, value, step, min, title, onCommit }: {
     const { value: from, onCommit: apply, shown: opened } = target.current
     // The box shows the value to 2 places; leaving it untouched must not apply the
     // difference between that and the real value as a turn or a scale (shouldCommitDraft).
-    const v = shouldCommitDraft(currentText.trim(), opened) ? parseNumeric(currentText, from) : null
+    const v = shouldCommitDraft(currentText.trim(), opened) ? parseNumeric(currentText, base.current) : null
     if (v !== null && (min === undefined || v >= min) && Math.abs(v - from) > 0.0001) apply(v)
     setText(shown)
+  }
+
+  // A nudge resolves whatever is in the box first, so stepping from '=45/2' steps
+  // from 22.5 — the same reading NumericInput's stepper takes.
+  function nudge(currentText: string, by: number) {
+    base.current = (parseNumeric(currentText, base.current) ?? 0) + by
+    setText(String(base.current))
   }
 
   return (
@@ -239,15 +249,13 @@ function CommitField({ label, unit, value, step, min, title, onCommit }: {
         inputMode="decimal"
         value={text}
         onChange={(e) => { committedRef.current = false; setText(e.target.value) }}
-        onFocus={(e) => { committedRef.current = false; e.target.select() }}
+        onFocus={(e) => { committedRef.current = false; base.current = value; e.target.select() }}
         onBlur={(e) => commit(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') { commit(e.currentTarget.value); e.currentTarget.blur() }
           if (e.key === 'Escape') { committedRef.current = true; setText(shown); e.currentTarget.blur() }
-          // A nudge resolves whatever is in the box first, so stepping from '=45/2' steps
-          // from 22.5 — the same reading NumericInput's stepper takes.
-          if (e.key === 'ArrowUp') { e.preventDefault(); setText(String((parseNumeric(e.currentTarget.value, target.current.value) ?? 0) + step)) }
-          if (e.key === 'ArrowDown') { e.preventDefault(); setText(String((parseNumeric(e.currentTarget.value, target.current.value) ?? 0) - step)) }
+          if (e.key === 'ArrowUp') { e.preventDefault(); nudge(e.currentTarget.value, step) }
+          if (e.key === 'ArrowDown') { e.preventDefault(); nudge(e.currentTarget.value, -step) }
         }}
         className={boxValueCls}
         title={NUMERIC_HINT}
