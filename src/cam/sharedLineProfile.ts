@@ -39,11 +39,12 @@
 
 import { flattenPath, isOpenSubpath, splitSelfIntersecting, ensureWinding, signedArea, type Pt2 } from './pathFlattener'
 import {
-  generateProfile, offsetClosedSubpaths, emitProfilePath, designPathAtT, nearestArcLen, tabClearRadiusMM, withBridges, fitPassCoarse, holdTopZ, distToPolyline,
+  generateProfile, cutPathsOf, offsetClosedSubpaths, emitProfilePath, designPathAtT, nearestArcLen, tabClearRadiusMM, withBridges, fitPassCoarse, holdTopZ, distToPolyline,
   type ProfileParams, type PathEmitContext, type TabRange,
 } from './profile'
+import { comesWithin, rollRoundPoints } from './rollPoints'
 import { planCommonLineCut, segmentLength, type CommonLineIssue } from './commonLine'
-import { arcLengths, interpPt, interiorPoint, pointInPolygon, toolRadiusAtHeight, zPasses, ptSegDistSq } from './geom'
+import { stripClosingDuplicate, arcLengths, interpPt, interiorPoint, pointInPolygon, toolRadiusAtHeight, zPasses, ptSegDistSq } from './geom'
 import { addNote } from './notes'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
@@ -445,18 +446,26 @@ export function generateSharedLineProfile(
 
   if (params.side !== 'outside' || parts.length < 2) return plain('')
 
-  // The cut paths, offset exactly as generateProfile offsets them — stock allowance and
-  // finishing stock included. Corner rounding is not applied: it moves a corner of one part's path off the
-  // line its neighbour shares.
+  // The cut paths, offset as generateProfile offsets them, corners apart — stock allowance and
+  // finishing stock included. Corner rounding is not applied: it moves a corner of one part's
+  // path off the line its neighbour shares.
   const finish = Math.max(0, params.finishPassMM ?? 0)
   const wallDelta = toolRadiusAtHeight(tool, params.depthMM) + (params.allowanceMM ?? 0)
   const delta = wallDelta + finish
-  const prepared = parts.map((part) => {
+  const mitred = parts.map((part) => {
     const flat = flattenPath(part.d, 0.05)
     const closedSubs = splitSelfIntersecting(flat.filter((sp) => !isOpenSubpath(sp)))
     const openSubs = flat.filter(isOpenSubpath)
     return { closedSubs, openSubs, rings: openSubs.length || delta <= 0 ? [] : offsetClosedSubpaths(closedSubs, delta) }
   })
+  // The mitred corners stay, as they are what joins two parts' lines into one grid, except
+  // where the cutter would swing past a sharp point into another part: there it rolls round it.
+  const outlines = mitred.map((p) => p.closedSubs.map((r) => stripClosingDuplicate(r)))
+  const prepared = mitred.map((p, pi) => ({
+    ...p,
+    rings: rollRoundPoints(p.rings, p.closedSubs, delta, (corner) =>
+      outlines.some((o, oi) => oi !== pi && comesWithin(corner, o, delta - MATCH_TOLERANCE_MM))).rings,
+  }))
   // An open or empty part: generateProfile says what is wrong with it.
   if (prepared.some((p) => p.rings.length === 0)) return plain('')
 
@@ -662,7 +671,7 @@ export function generateSharedLineProfile(
     // A tab's point stands `finish` out from the lap, and further at a mitred corner.
     const reach = 4 * finish + TAB_SNAP_MM
     const lapTabs = (pts: Pt2[]) => tabPoints.filter((t) => distToPolyline(t.q, pts, true) <= reach)
-    const laps = prepared.flatMap((p) => offsetClosedSubpaths(p.closedSubs, wallDelta))
+    const laps = prepared.flatMap((p) => cutPathsOf(p.closedSubs, wallDelta))
     while (laps.length) {
       const from = at
       let k = 0

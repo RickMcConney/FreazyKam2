@@ -1,6 +1,7 @@
 import { flattenPath, ensureWinding, signedArea, rotatePolylineNear, arcFitPolyline, ARC_FIT_MAX_SPAN, splitSelfIntersecting, isOpenSubpath, fitAndThin, type Pt2 } from './pathFlattener'
 import { inflatePathsD, JoinType, EndType } from 'clipper2-ts'
 import { roundInsideCorners } from './cornerRounding'
+import { rollRoundPoints } from './rollPoints'
 import { relieveRings, reliefFor, type ReliefSetting } from './cornerRelief'
 import { zPasses, arcLengths, interpPt, polylineLength, stripClosingDuplicate, toolRadiusAtHeight, feedDiameterMM, pushAll, ptSegDistSq } from './geom'
 import type { MotionSegment } from '../store/toolpathStore'
@@ -354,6 +355,10 @@ export function fitPassCoarse(pts: Pt2[], z: number): MotionSegment[] {
  * the results, so a subpath inside another is swallowed by an outside offset.
  */
 export function offsetClosedSubpaths(closedSubs: Pt2[][], delta: number): Pt2[][] {
+  return inflateClosed(closedSubs, delta, JoinType.Miter)
+}
+
+function inflateClosed(closedSubs: Pt2[][], delta: number, join: JoinType): Pt2[][] {
   const inputPaths = closedSubs
     .map(sp => stripClosingDuplicate(sp))
     .filter(sp => sp.length >= 3)
@@ -361,9 +366,20 @@ export function offsetClosedSubpaths(closedSubs: Pt2[][], delta: number): Pt2[][
       const ccw = signedArea(sp) >= 0 ? sp : [...sp].reverse()
       return ccw.map(([x, y]) => ({ x, y }))
     })
-  return inflatePathsD(inputPaths, delta, JoinType.Miter, EndType.Polygon, 4, 6)
+  return inflatePathsD(inputPaths, delta, join, EndType.Polygon, 4, 6, join === JoinType.Round ? 0.002 : 0)
     .map(p => stripClosingDuplicate(p.map(({ x, y }) => [x, y] as Pt2)))
     .filter(p => p.length >= 3)
+}
+
+/**
+ * The paths a sided profile CUTS along: `offsetClosedSubpaths`, but outside a part the cutter
+ * rolls round each sharp point instead of swinging out past it (rollPoints.ts).
+ */
+export function cutPathsOf(closedSubs: Pt2[][], delta: number): Pt2[][] {
+  const mitred = offsetClosedSubpaths(closedSubs, delta)
+  if (delta <= 0) return mitred
+  const rolled = rollRoundPoints(mitred, closedSubs, delta)
+  return rolled.complete ? rolled.rings : inflateClosed(closedSubs, delta, JoinType.Round)
 }
 
 export function generateProfile(
@@ -445,7 +461,7 @@ export function generateProfile(
   if (delta !== 0) {
     // Inside/outside offset only applies to closed loops; open strokes have no
     // interior, so they're left to centerline cuts.
-    offsetPaths = offsetClosedSubpaths(cutSubs, delta).map(pts => ({ pts, isOpen: false }))
+    offsetPaths = cutPathsOf(cutSubs, delta).map(pts => ({ pts, isOpen: false }))
     // An inside offset that eats the whole shape returns nothing, and an op that emits no
     // segments looks identical to one that was never generated. Say which knob did it —
     // with an allowance in the mix "the tool is too big" is no longer the only answer.
@@ -479,7 +495,7 @@ export function generateProfile(
     }
     if (finish > 0) {
       // The finished wall's own path, rounded the same way as the depth passes'.
-      finishPaths = offsetClosedSubpaths(cutSubs, sideDelta(allowance))
+      finishPaths = cutPathsOf(cutSubs, sideDelta(allowance))
       if ((params.cornerToleranceMM ?? 0) > 0 && finishPaths.length > 0) {
         const rounded = roundInsideCorners(finishPaths, params.side as 'inside' | 'outside', params.cornerToleranceMM!)
         if (rounded.rhoMM > 0) { finishPaths = rounded.rings; fineFit = true }
