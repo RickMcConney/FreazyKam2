@@ -90,7 +90,8 @@ export default function RelaySetupDialog({ address, onClose }: Props) {
               <div className="space-y-1">
                 <p>
                   If the WebUI has a <b>FluidNC</b> tab at the top, open it, click the green folder
-                  button (<b>Manage local files</b>), then <b>Upload files</b>. Otherwise, in
+                  button (<b>Manage local files</b>), then <b>Upload files</b>: that window is the flash,
+                  though it does not say so. Otherwise, in
                   its <b>Files</b> panel, switch the drop-down from <b>SD</b> to <b>Flash</b>. Either way,
                   upload the relay ({code(RELAY_FILE_NAME)}, or {code(RELAY_LEGACY_FILE_NAME)} on v3) to the top folder — next to {code('index.html.gz')} and
                   your {code('config.yaml')}.

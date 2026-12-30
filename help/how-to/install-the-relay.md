@@ -31,7 +31,8 @@ The file goes on the controller's own memory (flash), not the SD card.
 **With a FluidNC tab at the top:**
 
 1. Click the **FluidNC** tab.
-2. Click the green folder button, **Manage local files**.
+2. Click the green folder button, **Manage local files**. The **FluidNC Local Filesystem** window
+   that opens **is** the flash, though nothing there says so. There is nothing to switch.
 3. Click **Upload files** and pick the file. It uploads at once.
 
 The file list on the first tab is the SD card. Don't use that one.
