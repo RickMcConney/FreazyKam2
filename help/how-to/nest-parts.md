@@ -12,7 +12,7 @@
    | Part Gap | With **Set**: tool diameter plus a little |
    | Edge Margin | Room for clamps |
    | Rotation Step | **15°** for plywood/MDF, **None** if grain matters |
-   | Pack From | **Left Edge** or **Bottom Edge** |
+   | Pack From | Click the corner to start in, the middle of an edge to centre the parts on it, or the middle of the board. Then **Horizontal** (rows) or **Vertical** (columns) |
 
 4. Click **Nest on Stock**.
 5. Regenerate any amber operations, and check your tabs. Packed tight? Use

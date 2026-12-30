@@ -17,6 +17,7 @@ import { applyBridges } from '../../tools/bridgesRun'
 import { BRIDGE_DEFAULTS } from '../../cam/bridges'
 import { NumericInput } from '../../components/NumericInput'
 import { cancelWork, isWorkCancelled } from '../../workers/workerClient'
+import { PackFromPicker } from './PackFromPicker'
 import { runNest, nestCutGap, gapSourceOf, gapSettings, NEST_JOB, NEST_DEFAULTS, ROT_LABEL, rotOptionOf, FINE_ROTATION_MAX_PARTS, type NestFormState, type NestReport, type RotOption } from '../../tools/nestRun'
 
 /**
@@ -62,7 +63,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
     && selection.every((p) => p.nest?.id === selection[0].nest!.id) ? selection[0].nest : undefined
   const fromStamp = (base: NestFormState, n: NonNullable<typeof stamp>): NestFormState => ({
     ...base, fillStock: false, spacingMM: n.spacingMM, marginMM: n.marginMM, rotation: rotOptionOf(n.rotationStepDeg),
-    packFrom: n.packFrom, useHoles: n.useHoles, avoidOthers: n.avoidOthers, multiSheet: n.multiSheet,
+    packFrom: n.packFrom, packStart: n.packStart ?? 'bottom-left', useHoles: n.useHoles, avoidOthers: n.avoidOthers, multiSheet: n.multiSheet,
     sharedLines: !!n.sharedToolId, sharedToolId: n.sharedToolId ?? base.sharedToolId,
     gapFromToolpaths: !!n.gapFromToolpaths,
   })
@@ -73,7 +74,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
     const p = fillParams.params
     return {
       ...base, fillStock: true, fillCount: p.count, spacingMM: p.spacingMM, marginMM: p.marginMM,
-      rotation: rotOptionOf(p.rotationStepDeg), packFrom: p.packFrom, useHoles: p.useHoles,
+      rotation: rotOptionOf(p.rotationStepDeg), packFrom: p.packFrom, packStart: p.packStart ?? 'bottom-left', useHoles: p.useHoles,
       avoidOthers: p.avoidOthers, sharedLines: !!p.sharedToolId, sharedToolId: p.sharedToolId ?? base.sharedToolId,
       copyToolpaths: p.copyToolpaths, gapFromToolpaths: !!p.gapFromToolpaths,
     }
@@ -245,18 +246,8 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
         </p>
       </div>
 
-      <div>
-        <ToggleRow label="Pack From"
-          options={['left', 'bottom'] as const}
-          labels={{ left: 'Left Edge', bottom: 'Bottom Edge' }}
-          value={form.packFrom}
-          onChange={(v) => up('packFrom', v)} />
-        <p className="text-label text-secondary normal-case mt-1">
-          {form.packFrom === 'left'
-            ? 'The offcut is left as a full-height strip off the end of the board.'
-            : 'The offcut is left as a full-width band along the top of the stock.'}
-        </p>
-      </div>
+      <PackFromPicker from={form.packFrom} start={form.packStart} widthMM={widthMM} heightMM={heightMM}
+        onChange={(packFrom, packStart) => setForm((f) => ({ ...f, packFrom, packStart }))} />
 
       {canFill && (
         <div>

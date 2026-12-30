@@ -152,6 +152,27 @@ function slideDistance(mover: Body, others: Body[], axis: 0 | 1, limit: number):
 }
 
 /**
+ * How far of the way to `move` a nest can shift as one piece along `axis` (0 = x), staying
+ * `clearMM` off the obstacles: all of it when the way there ends clear, else the furthest that
+ * does, 0 when none. A part that stands in an obstacle's hole keeps the nest where it is.
+ */
+export function clearShift(parts: Pt2[][][], obstacles: Pt2[][][], clearMM: number, axis: 0 | 1, move: number): number {
+  if (obstacles.length === 0 || move === 0) return move
+  const bodies = parts.map((p) => bodyOf(p, clearMM / 2))
+  const fixed = obstacles.map((o) => bodyOf(o, clearMM / 2))
+  const STEPS = 40
+  for (let k = STEPS; k > 0; k--) {
+    const t = (move * k) / STEPS
+    const blocked = bodies.some((b) => {
+      const moved = axis === 0 ? shiftBody(b, t, 0) : shiftBody(b, 0, t)
+      return fixed.some((f) => interiorsOverlap(moved, f))
+    })
+    if (!blocked) return t
+  }
+  return 0
+}
+
+/**
  * Slide each part toward the edge the nest grows from until its cut path meets another's
  * or its outline reaches the margin. Returns each part's extra translation; parts that
  * could not move are absent.
