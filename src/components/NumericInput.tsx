@@ -60,6 +60,9 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
   const publishedLive = useRef(false)
   // The exact text last sent live: committing it again would apply it twice (shouldCommitDraft).
   const lastLive = useRef<string | null>(null)
+  // What `/2` and `*2` work on: the value the box opened with, or was stepped to since. Not
+  // one sent live, which may be a slip of the finger already deleted again.
+  const base = useRef(value)
   const finish = (raw: string | null) => {
     if (shouldCommitDraft(raw, seeded.current, publishedLive.current, lastLive.current)) commit(raw!)
     // What the box now stands at, so a second finish of the same draft writes nothing. Enter
@@ -102,7 +105,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
       // 50 mm cut.
       if (typed.unit === '%' && (target.unit === 'mm' || target.unit === 'in')) return
     }
-    const v = parseNumeric(target.integer ? ungroup(raw) : raw)
+    const v = parseNumeric(target.integer ? ungroup(raw) : raw, base.current)
     if (v === null) return
     const clamped = target.min !== undefined
       ? (target.max !== undefined ? Math.min(target.max, Math.max(target.min, v)) : Math.max(target.min, v))
@@ -117,12 +120,12 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
   // a value, and the value is what the formula says.
   function bump(dir: 1 | -1) {
     if (step === undefined) return
-    const current = draft !== null && !splitUnit(draft) ? (parseNumeric(draft) ?? value) : value
+    const current = draft !== null && !splitUnit(draft) ? (parseNumeric(draft, base.current) ?? value) : value
     const raw = fmt(current + dir * step)
     if (draft !== null) setDraft(raw)
     commit(raw)
     // Committed already: leaving the box afterwards has nothing more to write.
-    if (draft !== null) { seeded.current = raw; publishedLive.current = false; lastLive.current = null }
+    if (draft !== null) { base.current = Number(raw); seeded.current = raw; publishedLive.current = false; lastLive.current = null }
   }
 
   // The caller's className styles the BOX (border, background, padding, width), so it moves
@@ -166,6 +169,7 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
           // clicking into the box.
           const opened = isEmpty ? '' : fmt(value)
           setDraft(opened)
+          base.current = value
           seeded.current = opened
           publishedLive.current = false
           lastLive.current = null

@@ -2,6 +2,10 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 30, 2026
+
+- Type `/2` or `*2` in a number field to halve or double the value that is there. Any number works, such as `/3`.
+
 ## December 29, 2026
 
 - **Rotary Carve** roughs from the tail to the chuck and back, a layer each way, with no lift between layers. The bar turns back with it, so roughing no longer winds A up; the finish still turns one way. The piece nearest the tail is roughed first and the stem at its base last, in one spiral straight down and a second that takes the allowance off a flat base, so solid wood holds the cut. Generate again to get it.

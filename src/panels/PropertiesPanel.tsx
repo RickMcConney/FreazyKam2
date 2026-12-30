@@ -226,7 +226,7 @@ function CommitField({ label, unit, value, step, min, title, onCommit }: {
     const { value: from, onCommit: apply, shown: opened } = target.current
     // The box shows the value to 2 places; leaving it untouched must not apply the
     // difference between that and the real value as a turn or a scale (shouldCommitDraft).
-    const v = shouldCommitDraft(currentText.trim(), opened) ? parseNumeric(currentText) : null
+    const v = shouldCommitDraft(currentText.trim(), opened) ? parseNumeric(currentText, from) : null
     if (v !== null && (min === undefined || v >= min) && Math.abs(v - from) > 0.0001) apply(v)
     setText(shown)
   }
@@ -246,8 +246,8 @@ function CommitField({ label, unit, value, step, min, title, onCommit }: {
           if (e.key === 'Escape') { committedRef.current = true; setText(shown); e.currentTarget.blur() }
           // A nudge resolves whatever is in the box first, so stepping from '=45/2' steps
           // from 22.5 — the same reading NumericInput's stepper takes.
-          if (e.key === 'ArrowUp') { e.preventDefault(); setText(String((parseNumeric(e.currentTarget.value) ?? 0) + step)) }
-          if (e.key === 'ArrowDown') { e.preventDefault(); setText(String((parseNumeric(e.currentTarget.value) ?? 0) - step)) }
+          if (e.key === 'ArrowUp') { e.preventDefault(); setText(String((parseNumeric(e.currentTarget.value, target.current.value) ?? 0) + step)) }
+          if (e.key === 'ArrowDown') { e.preventDefault(); setText(String((parseNumeric(e.currentTarget.value, target.current.value) ?? 0) - step)) }
         }}
         className={boxValueCls}
         title={NUMERIC_HINT}
