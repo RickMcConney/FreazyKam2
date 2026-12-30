@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { carveBarOutline } from './barCut'
+import { carveBarOutline, programBarOutline } from './barCut'
 import type { ToolSurface } from './rotaryField'
 import type { MotionSegment } from '../store/toolpathStore'
 import { runToEnd } from '../util/slices'
@@ -32,5 +32,30 @@ describe('what a rotary toolpath takes off the bar, from the side', () => {
     expect(o.hi[at(o, 24)]).toBeCloseTo(15, 1)
     expect(o.hi[at(o, 73)]).toBeCloseTo(20, 1)
     expect(o.hi[at(o, 85)]).toBeCloseTo(20, 1)
+  })
+})
+
+describe('the part a program off the card makes, from the side', () => {
+  const HEAD = ['G21 G90', '(Tool: EM  dia 6.000mm  flutes:2)', 'M3 S10000']
+  // Zero 10 mm from the chuck end. Z0 on the centreline of a 40 mm bar is 20 under its outside.
+  const frame = (more = {}) => ({ bar: BAR, across: true, sweptMM: 20, zeroMM: 10, aSign: 1 as const, ...more })
+  const groove = [...HEAD, 'G0 X40 Y0 Z25', 'G1 Z12 F300', 'G1 A360 F3000', 'G0 Z25', 'G0 X0', 'M30'].join('\n')
+
+  it('is cut where the program goes from its zero, as deep as Z says from the centreline', () => {
+    const o = programBarOutline({ gcode: groove, zOffMM: 20, xDir: 'right', rotary: frame() })
+    expect(o.hi[at(o, 50)]).toBeCloseTo(12, 1); expect(o.lo[at(o, 50)]).toBeCloseTo(-12, 1)
+    for (const u of [40, 60]) expect(o.hi[at(o, u)]).toBeCloseTo(20, 1)
+  })
+  it('is the same with Z0 on the surface', () => {
+    const o = programBarOutline({ gcode: groove.replace(/Z25/g, 'Z5').replace('Z12', 'Z-8'), zOffMM: 0, xDir: 'right', rotary: frame() })
+    expect(o.hi[at(o, 50)]).toBeCloseTo(12, 1)
+  })
+  it('is the same on a bar that lies along the machine\'s other axis', () => {
+    const o = programBarOutline({ gcode: groove.replace('X40 Y0', 'X0 Y40').replace('G0 X0\n', 'G0 Y0\n'), zOffMM: 20, xDir: 'right', rotary: frame({ across: false }) })
+    expect(o.hi[at(o, 50)]).toBeCloseTo(12, 1)
+  })
+  it('takes nothing for its rapids', () => {
+    const o = programBarOutline({ gcode: [...HEAD, 'G0 X40 Y0 Z25', 'G0 Z5', 'G0 A360', 'G0 Z25'].join('\n'), zOffMM: 20, xDir: 'right', rotary: frame() })
+    expect(o.hi[at(o, 50)]).toBeCloseTo(20, 1)
   })
 })

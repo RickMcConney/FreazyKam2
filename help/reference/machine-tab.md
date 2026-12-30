@@ -157,6 +157,9 @@ With rotary stock, the bar is shown from its **tail end** instead, in its chuck,
 | Dashed circle | Deepest cut of the loaded job |
 | Safe (green dashed) | Safe height |
 
+On the map, the blue outline is the part the loaded job makes, seen from the side with A at 0, to check it is the right
+one. It is worked out for the bar in the **open project**, so open the job's own project for a true picture.
+
 If your bar turns the other way from the picture, reverse the A axis in the controller's config. It would carve a mirror image.
 
 ## SD card

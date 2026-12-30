@@ -18,6 +18,7 @@ import { workToMap } from '../machine/mapRotation'
 import { useWorkpieceStore, lenValue, MM_PER_INCH } from '../store/workpieceStore'
 import { useUIStore } from '../store/uiStore'
 import { useMaterialColors } from '../store/materialStore'
+import { useJobOutline } from './useJobOutline'
 
 // A 1-2-5 grid step giving roughly ten lines across the larger side, in the
 // display unit so an inch user gets an inch grid.
@@ -88,6 +89,7 @@ export default function GoToMap({ enabled, onStockBox }: Props) {
 
   const rotary = useWorkpieceStore((s) => s.rotary)
   const stock = stockRectInWork(origin, widthMM, heightMM, rotary)
+  const outline = useJobOutline(job?.preview, stock)
   // The view takes in the stock and the loaded job, so a job that runs off the
   // stock is seen to.
   const jb = job?.preview.bounds
@@ -172,7 +174,10 @@ export default function GoToMap({ enabled, onStockBox }: Props) {
             <line key={`y${y}`} y1={y} y2={y} x1={stock.minX} x2={stock.maxX}
               className="stroke-primary/15" strokeWidth={1} vectorEffect="non-scaling-stroke" />
           ))}
-          {jobPolys.map((pts, i) => (
+          {/* On a bar the cuts are all one line down the middle: the part they make is drawn instead. */}
+          {outline && <path d={outline} data-testid="job-outline" strokeLinejoin="round"
+            className="stroke-info fill-info/15" strokeWidth={1.75} vectorEffect="non-scaling-stroke" />}
+          {!outline && jobPolys.map((pts, i) => (
             <polyline key={`j${i}`} points={pts} fill="none" strokeLinejoin="round"
               className="stroke-info" strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
           ))}

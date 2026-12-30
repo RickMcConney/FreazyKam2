@@ -26,6 +26,7 @@ import { generatePeckDrill, generateHelicalDrills } from '../cam/drill'
 import { nest, nestSheets } from '../tools/nestOp'
 import { traceImage } from '../tools/imageTrace'
 import { programFacts, programRapids, type FactsJob, type RapidsJob } from '../cam/programFacts'
+import { programBarOutline, type ProgramOutlineJob } from '../sim/barCut'
 
 // Clear, run, drain: a note left over from a job that threw must not be reported against
 // the next one. Pocket, v-carve and inlay are the generators that can skip part of what
@@ -89,6 +90,8 @@ export const handlers = {
   // every edit for the run times and the export check on screen.
   programFacts: (job: FactsJob) => programFacts(job),
   programRapids: (job: RapidsJob) => programRapids(job),
+  // The part a rotary job off the card makes, for the Machine step's map.
+  programBarOutline: (job: ProgramOutlineJob) => programBarOutline(job),
 } as const
 
 export type WorkerHandlers = typeof handlers

@@ -33,6 +33,9 @@ export interface JobPreview {
   speeds: JobSpeed[]
   /** It turns the rotary axis. */
   turnsA: boolean
+  /** The program itself, kept for one that turns A: its X and Y say nothing of the part, which is
+   *  worked out from the rest (panels/useJobOutline). */
+  gcode: string | null
   warnings: string[]
 }
 
@@ -83,6 +86,7 @@ export function jobPreview(text: string, minStepMM = 0.2): JobPreview {
     minY = Math.min(minY, s.prevY, s.y); maxY = Math.max(maxY, s.prevY, s.y)
   }
   flush()
+  const turnsA = parsed.segments.some((s) => s.a !== s.prevA)
   let safeZ: number | null = null, best = 0
   for (const [k, n] of rapidZ) if (n > best) { best = n; safeZ = k / 100 }
   return {
@@ -92,7 +96,8 @@ export function jobPreview(text: string, minStepMM = 0.2): JobPreview {
     deepestZ: Number.isFinite(deepestZ) ? deepestZ : null,
     safeZ,
     speeds,
-    turnsA: parsed.segments.some((s) => s.a !== s.prevA),
+    turnsA,
+    gcode: turnsA ? text : null,
     warnings: [...longLineWarning(text), ...parsed.warnings],
   }
 }

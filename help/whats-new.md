@@ -4,6 +4,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 ## December 29, 2026
 
+- Machine step: a loaded rotary job shows the outline of its part on the **Bed**, so you can see it is the right one. It was a line down the middle of the bar.
 - Works in Safari from version 15.4, so on iPads that stop at iPadOS 15 too. It needed 16.4. A browser that is too old now says so, instead of asking you to reload.
 - Machine step: at a tool change the **Job** card says **Waiting for you** and names the bit to fit.
 - Machine step: in **Alarm**, the card says what happened and what to do. After a limit switch, a move past the machine's travel or an emergency stop the button is **Reset**, as FluidNC ignores **Unlock** there.
