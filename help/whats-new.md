@@ -4,6 +4,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 ## December 29, 2026
 
+- **Rotary Carve** roughs from the tail to the chuck and back, a layer each way, with no lift between layers. The bar turns back with it, so roughing no longer winds A up; the finish still turns one way. The piece nearest the tail is roughed first and the stem at its base last, in one spiral straight down and a second that takes the allowance off a flat base, so solid wood holds the cut. Generate again to get it.
 - A round rotary bar is set by its **Diameter** in the project settings, which you can measure. It was its radius.
 - Machine step: each G-code file you open has its own **Send to card**, above the design. Send a job split by tool one file at a time, without clearing the project.
 - Machine step: a loaded rotary job shows the outline of its part on the **Bed**, so you can see it is the right one. It was a line down the middle of the bar.

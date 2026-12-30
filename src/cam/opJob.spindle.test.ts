@@ -81,8 +81,9 @@ describe('an M4 post turns climb and conventional round', () => {
     usePathsStore.setState({ paths: [block] })
     useWorkpieceStore.setState({ rotary: { ...DEFAULT_ROTARY, shape: 'round', axis: 'x', lengthMM: 60, sizeMM: 18, chuckMM: 8, tailMM: 8, tailstock: true, flat: { widthMM: 300, heightMM: 200, thicknessMM: 18, origin: 'bottom-left', zOrigin: 'top' } } })
     const rotary = (over: object) => ({ ...base, pathId: 'blk', type: 'rotary3d', direction: 'around', stepoverPercent: 30, stemMM: 4, roughingToolId: 'em', roughingStepDownMM: 2, ...over }) as unknown as AnyOperation
-    // Which way A turns, roughing and finishing: one bit does both, so the roughing is the first cuts.
-    const turns = (segs: MotionSegment[]) => { const a = segs.filter((s) => !s.rapid).map((s) => s.a!); return [Math.sign(a[40] - a[0]), Math.sign(a[a.length - 1] - a[a.length - 40])] }
+    // Which way A turns as the tool goes towards the TAIL: the roughing sets out the other way, from the tail, where
+    // the same hand turns A back. One bit does both, so the roughing is the first cuts.
+    const turns = (segs: MotionSegment[]) => { const a = segs.filter((s) => !s.rapid).map((s) => s.a!); return [-Math.sign(a[40] - a[0]) + 0, Math.sign(a[a.length - 1] - a[a.length - 40])] }
     post('M3 S{s}')
     expect(turns(await cut(rotary({})))).toEqual([1, 1])
     expect(turns(await cut(rotary({ finishDirection: 'climb' })))).toEqual([1, -1])

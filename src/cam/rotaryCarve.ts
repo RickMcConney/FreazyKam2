@@ -16,6 +16,12 @@
 //     has already cut is kept as tip heights on the same lattice, so air is skipped and a move
 //     between cuts clears the stock that stands there now, not the whole bar.
 //
+// ROUGHING GOES FROM THE TAIL TO THE CHUCK AND BACK, a layer each way, over one piece at a time. The chuck
+// turns the bar, so what lies between it and the cut carries the whole twist: the piece nearest the tail is
+// roughed first, and the stem at its base last of all, with solid wood behind the cut until then. A layer back
+// is the layer out run in reverse (`reversed`), A and all, so it keeps the wood on the same side of the tool
+// and winds A back. The finish still goes one way only, and is not marked by the play in the drive.
+//
 // SQUARE FACES ARE THE ROUGHING'S TO FINISH: a base, a shoulder, anything square across the bar. A tapered bit
 // cannot leave one flat, as its side leans: it cut the skin the roughing had left flat into a cone. A straight
 // mill can. So the allowance is left outwards and round the bar but NOT ALONG it (`Envelope`), and the mill then
@@ -397,6 +403,18 @@ function spiral(zone: Zone, pitch: (u: number) => number, perTurn: number, climb
   return { n, u, turn, pass, joined: true }
 }
 
+/** The same path from its other end. Tool and bar both go the other way, and what is uncut lies the other way
+ *  too, so it is on the same hand of the tool as before. */
+function reversed(l: Lattice): Lattice {
+  return { ...l, u: l.u.slice().reverse(), turn: l.turn.slice().reverse(), pass: l.pass.slice().reverse() }
+}
+
+/** The points of a lattice that `keep` says, in their order. */
+function part(l: Lattice, keep: (i: number) => boolean): Lattice {
+  const at = Array.from({ length: l.n }, (_, i) => i).filter(keep)
+  return { ...l, n: at.length, u: Float32Array.from(at, (i) => l.u[i]), turn: Float64Array.from(at, (i) => l.turn[i]), pass: Int32Array.from(at, (i) => l.pass[i]) }
+}
+
 function lines(zone: Zone, count: number, stepMM: number): Lattice {
   const m = Math.max(2, Math.ceil((zone[1] - zone[0]) / stepMM) + 1)
   const n = count * m
@@ -458,6 +476,12 @@ class Emitter {
   }
   /** The same angle on the turn nearest to where A stands, so nothing is ever wound back. */
   private nearest(a: number): number { return a + Math.round((this.a - a) / 360) * 360 }
+
+  get height(): number { return this.r }
+  /** Is the bar turned to this angle, whatever the number of turns? */
+  isAt(aDeg: number): boolean { return this.started && Math.abs(this.nearest(aDeg) - this.a) < 1e-3 }
+  /** What to add to angles that begin at this one, to go on from where A stands. */
+  turnsTo(aDeg: number): number { return this.nearest(aDeg) - aDeg }
 
   toolChange(id: string): void { this.push(this.u, this.safeR, this.a, true, { toolChange: id }) }
   retract(): void { if (this.started) this.push(this.u, this.safeR, this.a, true) }
@@ -548,7 +572,14 @@ export function generateRotaryCarve(models: CarveModel[], tool: Tool, across: bo
   // piece of it is ever cut loose. The zone runs on by what lets the tool's middle reach the end.
   const last = pieces[pieces.length - 1]
   const freeHi = bar.lengthMM + wide + 0.05
-  const zones = merge(pieces.map((q): Zone => [Math.max(lo, q.a - room), bar.freeEnd && q === last ? freeHi : Math.min(hi, q.b + room)]), THIN_RIB_MM)
+  // THE STEM AT THE BASE IS AS WIDE AS THE ROUGHING MILL, which then cuts it standing in one place, winding straight
+  // down (`slot`). Any wider and it had to go over and back at every step down, for wood nobody needs gone. A ball
+  // nose too: the round it leaves at the foot of each side is the one it left in a wider slot. Not for a bit with
+  // leaning sides, nor where the finish needs more room.
+  const slot = !!rough && p.direction === 'around' && (rough.tool.type === 'endmill' || rough.tool.type === 'bullnose' || rough.tool.type === 'ballnose')
+    && 2 * toolR + 0.2 <= 2 * roughR + rough.allowanceMM
+  const baseRoom = slot ? 2 * roughR + 2 * rough!.allowanceMM + 0.07 : room
+  const zones = merge(pieces.map((q): Zone => [Math.max(lo, q.a - baseRoom), bar.freeEnd && q === last ? freeHi : Math.min(hi, q.b + room)]), THIN_RIB_MM)
 
   // ── The target ──
   const cell = Math.max(0.05, Math.min(0.12, tool.diameterMM / 12))
@@ -593,8 +624,18 @@ export function generateRotaryCarve(models: CarveModel[], tool: Tool, across: bo
   /** The zone a tool's centre works over. */
   const inside = (z: Zone, r: number): Zone => [Math.min(z[0] + r, (z[0] + z[1]) / 2), Math.max(z[1] - r, (z[0] + z[1]) / 2)]
 
+  /** How high the wood stands on the lines either side of a point on a line along the bar: the ridge between two
+   *  is under the tool too when it comes down there. Round the bar the turns lie close enough. */
+  const beside = (l: Lattice, stands: Float32Array, at: number): number => {
+    let top = 0
+    if (p.direction === 'along') for (let j = 0; j < l.n; j++) if (Math.abs(l.pass[j] - l.pass[at]) === 1 && Math.abs(l.u[j] - l.u[at]) < 0.5) top = Math.max(top, stands[j])
+    return top
+  }
+
   // ── One layer over the lattices: cut where the tip would go below what is there ──
-  const layer = (lat: Lattice[], cur: Float32Array[], prev: Float32Array[], minMM: number, ramp: boolean, tolMM: number, r: number) => {
+  // `lowest`: how low the tip may go anywhere, for points far enough apart that the way between two matters.
+  const layer = (lat: Lattice[], cur: Float32Array[], prev: Float32Array[], minMM: number, ramp: boolean, tolMM: number, r: number,
+    lowest?: (u: number, turn: number) => number) => {
     lat.forEach((l, z) => {
       const need = (i: number) => cur[z][i] < prev[z][i] - minMM
       let i = 0
@@ -611,7 +652,9 @@ export function generateRotaryCarve(models: CarveModel[], tool: Tool, across: bo
           const q = { u: l.u[j], r: cur[z][j], a: l.turn[j] / DEG, was: prev[z][j] }, p = pts[pts.length - 1]
           // UP A WALL BEFORE OVER IT, and over before down: straight from one point to the next cut
           // the corner off, a point's spacing deep into the face.
-          if (p && Math.abs(q.r - p.r) > 2 * Math.hypot(q.u - p.u, (q.a - p.a) * DEG * Math.max(q.r, p.r))) {
+          // A gentler rise is one too where the wood meant to stay is higher than the way across.
+          if (p && (Math.abs(q.r - p.r) > 2 * Math.hypot(q.u - p.u, (q.a - p.a) * DEG * Math.max(q.r, p.r))
+            || (lowest && Math.abs(q.r - p.r) > 0.05 && lowest((q.u + p.u) / 2, (q.a + p.a) / 2 * DEG) > (q.r + p.r) / 2 + 0.02))) {
             pts.push(q.r > p.r ? { ...p, r: q.r } : { ...q, r: p.r })
           }
           pts.push(q)
@@ -625,7 +668,26 @@ export function generateRotaryCarve(models: CarveModel[], tool: Tool, across: bo
         const was = out.segs[out.segs.length - 1]
         const from = was ? (across ? was.x : was.y) : pts[k].u
         const top = Math.max(pts[k].was, pts[k].r)
-        const turn = out.goTo(pts[k].u, pts[k].a, sky.over(from, pts[k].u, r), top)
+        // STANDING WHERE THIS BEGINS, at the end of the last layer: no lift. Down the slope from here, back along it at
+        // depth, and on. Only over what it has just cut, so no wood beside it matters.
+        if (ramp && was && !was.toolChange && Math.abs(from - pts[0].u) < 1e-3 && out.isAt(pts[0].a)) {
+          const turn = out.turnsTo(pts[0].a), high = out.height
+          for (const q of pts) q.a += turn
+          if (k === 0) out.plunge(pts[0].r)
+          else {
+            let gone = 0
+            const slope = pts.slice(1, k + 1).map((q, j) => {
+              gone += Math.hypot(q.u - pts[j].u, (q.a - pts[j].a) * DEG * pts[j].r)
+              return { ...q, r: Math.max(q.r, high + (gone / run) * (q.r - high)) }
+            })
+            out.cut(slope, tolMM)
+            out.cut(pts.slice(0, k).reverse(), tolMM)
+          }
+          out.cut(pts.slice(1), tolMM)
+          i = e + 1
+          continue
+        }
+        const turn = out.goTo(pts[k].u, pts[k].a, sky.over(from, pts[k].u, r), Math.max(top, beside(l, prev[z], i + k)))
         for (const q of pts) q.a += turn
         if (k > 0) {
           out.plunge(top)
@@ -650,43 +712,84 @@ export function generateRotaryCarve(models: CarveModel[], tool: Tool, across: bo
     const env = new Envelope(map, rough.tool, rough.allowanceMM)
     const stock = stockTips(bar, rough.tool)
     const step = Math.max(0.1, rough.tool.diameterMM * rough.stepoverPercent / 100)
-    const lat = zones.map((z) => {
+    const down = Math.max(0.1, rough.stepDownMM)
+    const lowest = (u: number, turn: number) => env.at(u, ((turn % TAU) + TAU) % TAU)
+    const heights = (l: Lattice) => Float32Array.from(l.turn, (t, i) => lowest(l.u[i], t))
+    /** Every layer over one stretch of a zone's path, the first from its tail end. */
+    const stretch = (l: Lattice, wholly: Zone) => {
+      const low = heights(l)
+      let prev = Float32Array.from(l.turn, stock)
+      let deepest = Infinity, back = false
+      for (const v of low) if (v < deepest) deepest = v
+      for (let level = swept - down; ; level -= down) {
+        const at = Math.max(level, deepest), cur = low.map((v) => Math.max(v, at))
+        if (back) layer([l], [cur], [prev], 0.05, true, 0.02, roughR, lowest)
+        else layer([reversed(l)], [cur.slice().reverse()], [prev.slice().reverse()], 0.05, true, 0.02, roughR, lowest)
+        back = !back
+        prev = prev.map((v, i) => Math.min(v, cur[i]))
+        sky.relevel([wholly], [l], [prev])
+        if (at <= deepest) break
+      }
+      return prev
+    }
+    // ── A square face: round it with the mill's side on it, winding down without a lift, and once more on the flat ──
+    // The skin on the face reaches no further out than its rim and the allowance on that.
+    const faceRing = (f: (typeof faces)[number], u: number) => wind(u, Math.min(swept, f.rim + rough.allowanceMM))
+    /** In one place along the bar, from `top` down to where the tip may go. */
+    const wind = (u: number, top: number) => {
+      const n = perTurnOf(0.6), way = rough.climb ? -1 : 1
+      const low = Float32Array.from({ length: n }, (_, i) => lowest(u, way * (i / n) * TAU))
+      const floor = low.reduce((m, v) => Math.min(m, v), Infinity)
+      if (floor > top - 0.05) return
+      const turns = Math.ceil((top - floor) / Math.min(down, TAU * Math.max(0.5, floor) * RAMP)), pitch = (top - floor) / turns
+      const count = (turns + 1) * n + Math.ceil(n / 36) + 1
+      const pts = Array.from({ length: count }, (_, i) => ({ u, r: Math.max(low[i % n], floor, top - (i / n) * pitch), a: way * (i / n) * 360 }))
+      const was = out.segs[out.segs.length - 1], from = was ? (across ? was.x : was.y) : u
+      const turn = out.goTo(u, pts[0].a, sky.over(from, u, roughR), top)
+      out.plunge(pts[0].r)
+      out.cut(pts.slice(1).map((q) => ({ ...q, a: q.a + turn })), 0.02)
+    }
+    for (const z of [...zones].reverse()) {
       // Clear of the stock past the zone by the tool AND its allowance, so the first turn is a whole
       // one: any closer it rode up onto that wall for part of every turn and left a ragged lip.
-      const c = inside(z, env.R + 0.05)
-      return p.direction === 'around' ? spiral(c, () => step, perTurnOf(0.6), rough.climb) : lines(c, Math.max(4, Math.ceil((TAU * swept) / step)), 0.5)
-    })
-    const env_ = lat.map((l) => { const e = new Float32Array(l.n); for (let i = 0; i < l.n; i++) e[i] = env.at(l.u[i], l.turn[i] % TAU); return e })
-    let prev = lat.map((l) => { const e = new Float32Array(l.n); for (let i = 0; i < l.n; i++) e[i] = stock(l.turn[i]); return e })
-    let deepest = Infinity
-    for (const e of env_) for (const v of e) if (v < deepest) deepest = v
-    const down = Math.max(0.1, rough.stepDownMM)
-    for (let level = swept - down; ; level -= down) {
-      const at = Math.max(level, deepest)
-      const cur = env_.map((e) => e.map((v) => Math.max(v, at)))
-      layer(lat, cur, prev, 0.05, true, 0.02, roughR)
-      prev = prev.map((e, z) => e.map((v, i) => Math.min(v, cur[z][i])))
-      sky.relevel(lat.map((_, z) => zones[z]), lat, prev)
-      if (at <= deepest) break
-    }
-    // ── The square faces ──
-    for (const f of faces) {
-      const u = f.u + f.out * (roughR + FACE_CLEAR_MM), n = perTurnOf(0.6), over = Math.ceil(n / 36)
-      if (!zones.some(([a, b]) => u >= a && u <= b)) continue
-      const ring: Lattice = { n: n + over + 1, u: new Float32Array(n + over + 1).fill(u), pass: new Int32Array(n + over + 1), joined: true,
-        turn: Float64Array.from({ length: n + over + 1 }, (_, i) => (rough.climb ? -1 : 1) * (i / n) * TAU) }
-      const low = Float32Array.from(ring.turn, (a) => env.at(u, ((a % TAU) + TAU) % TAU))
-      // The skin on the face reaches no further out than its rim and the allowance on that.
-      const top = Math.min(swept, f.rim + rough.allowanceMM)
-      let was = new Float32Array(ring.n).fill(top), floor = Infinity
-      for (const v of low) if (v < floor) floor = v
-      if (floor > top - 0.05) continue
-      for (let level = top - down; ; level -= down) {
-        const at = Math.max(level, floor), cur = low.map((v) => Math.max(v, at))
-        layer([ring], [cur], [was], 0.02, true, 0.02, roughR)
-        was = was.map((v, i) => Math.min(v, cur[i]))
-        if (at <= floor) break
-      }
+      const c = inside(z, env.R + 0.05), round = p.direction === 'around', perTurn = perTurnOf(0.6)
+      // ONE PATH OVER THE ZONE, cut up into stretches: what is cut is the same however it is cut up, and no turn is made twice.
+      const l = round ? spiral(c, () => step, perTurn, rough.climb) : lines(c, Math.max(4, Math.ceil((TAU * swept) / step)), 0.5)
+      const own = pieces.filter((q) => q.a >= z[0] && q.a <= z[1]).reverse()
+      const rings = faces.filter((f) => f.u >= z[0] && f.u <= z[1]).map((f) => ({ f, u: f.u + f.out * (roughR + FACE_CLEAR_MM) })).filter(({ u }) => zones.some(([a, b]) => u >= a && u <= b))
+      const parts: Lattice[] = [], tips: Float32Array[] = []
+      let hiAt = l.n - 1, hiU = Infinity   // where the stretch before stopped
+      own.forEach((q, i) => {
+        // The body with the stem past it, then the stem at its base, as far as the next piece.
+        const base = i === own.length - 1 ? -Infinity : own[i + 1].b
+        for (const to of [q.a, base]) {
+          if (slot && to === -Infinity && parts.length > 0) {
+            // The allowance is left on the base. A square one's own ring then takes it off, last of all (`faceRing`).
+            wind(Math.max(c[0], q.a - roughR - rough.allowanceMM), swept)
+            continue
+          }
+          let s: Lattice, wholly: Zone
+          if (round) {
+            let t = Math.floor(hiAt / perTurn)
+            while (t > 0 && l.u[t * perTurn] > to) t--
+            const loAt = t * perTurn
+            if (loAt >= hiAt) continue
+            s = part(l, (j) => j >= loAt && j <= hiAt)
+            wholly = [l.u[Math.min(hiAt, loAt + perTurn)], l.u[hiAt]]
+            hiAt = loAt
+          } else {
+            const lo = to, hi = hiU
+            s = part(l, (j) => l.u[j] >= lo && l.u[j] < hi)
+            if (s.n === 0) continue
+            wholly = [Math.max(c[0], lo), Math.min(c[1], hi)]
+            hiU = lo
+          }
+          parts.push(s); tips.push(stretch(s, wholly))
+          for (let k = rings.length - 1; k >= 0; k--) if (rings[k].u >= wholly[0]) faceRing(...rings.splice(k, 1).map((x) => [x.f, x.u] as const)[0])
+        }
+      })
+      sky.relevel([z], parts, tips)
+      for (const { f, u } of rings) faceRing(f, u)
     }
     if (rough.tool.id !== tool.id) out.toolChange(tool.id)
   }

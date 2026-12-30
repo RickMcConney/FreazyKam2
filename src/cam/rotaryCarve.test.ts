@@ -107,12 +107,97 @@ describe('a model carved on the bar', () => {
     expect(hand(false)).toBe('left'); expect(hand(true)).toBe('right')
   })
 
-  it('winds A back again when it is roughed one way and finished the other', () => {
-    const end = (climb: boolean) => { const s = generateRotaryCarve([block('b', 30)], BALL, true, params({ climb })); return Math.abs(s[s.length - 1].a! - s[0].a!) }
-    const at = (() => { const s = generateRotaryCarve([block('b', 30)], BALL, true, params()); return s[s.findIndex((q) => q.toolChange)].a! })()
-    expect(at).toBeGreaterThan(3600)
-    expect(end(true)).toBeLessThan(end(false) - 1.9 * at + 720)
+  it('is roughed a layer to the chuck and a layer back, A turning back with it, and finished one way only', () => {
+    for (const climb of [false, true]) {
+      const p = params({ climb }, { sizeMM: 24 })
+      p.roughing!.climb = climb
+      const segs = generateRotaryCarve([foot(30)], BALL, true, p), at = segs.findIndex((s) => s.toolChange)
+      // Every cut along the bar: which way it creeps, against which way A turns.
+      const ways = (s: MotionSegment[]) => s.flatMap((q, i) => {
+        const o = s[i - 1], du = o ? q.x - o.x : 0, da = o ? q.a! - o.a! : 0
+        return o && !q.rapid && Math.abs(du) > 1e-6 && Math.abs(da) > 1 ? [[Math.sign(du), Math.sign(du * da)]] : []
+      })
+      const rough = ways(segs.slice(0, at)), finish = ways(segs.slice(at + 1))
+      expect(rough[0][0]).toBe(-1)   // from the tail first
+      expect(new Set(rough.map((w) => w[0]))).toEqual(new Set([-1, 1]))
+      // The wood still to cut stays on one hand of the tool whichever way it goes. (A ramp backs over its own start.)
+      const hand = climb ? -1 : 1
+      expect(rough.filter((w) => w[1] !== hand).length).toBe(0)
+      expect(new Set(finish.map((w) => w[0]))).toEqual(new Set([1]))
+      // Over the piece A never winds up more than a layer or two of turns. (The base's two spirals, last, go one way.)
+      const base = segs.findIndex((s) => !s.rapid && s.x < 19.5)
+      expect(base).toBeGreaterThan(at / 2)
+      const a = segs.slice(0, base).map((s) => s.a!), all = rough.length / 100
+      expect(all).toBeGreaterThan(1)
+      expect(Math.max(...a) - Math.min(...a)).toBeLessThan(2 * 360 * 12)
+    }
   })
+
+  it('leaves the stem at the base thick until the rest of the piece is roughed, and starts with the piece nearest the tail', () => {
+    for (const direction of ['around', 'along'] as const) {
+      const p = params({ direction }, { lengthMM: 100 })
+      const segs = generateRotaryCarve([block('one', 28), block('two', 62)], BALL, true, p)
+      const cuts = segs.slice(0, segs.findIndex((s) => s.toolChange)).filter((s) => !s.rapid)
+      const first = (a: number, b: number) => cuts.findIndex((s) => s.x > a && s.x < b), last = (a: number, b: number) => cuts.length - 1 - [...cuts].reverse().findIndex((s) => s.x > a && s.x < b && s.z < -2)
+      // The mill is 6 mm: 3 off a piece's end it is over the stem alone. Pieces lie 20 to 36 and 54 to 70.
+      expect(last(56, 74)).toBeLessThan(first(46, 51))
+      expect(last(38, 74)).toBeLessThan(first(12, 33))
+      expect(last(22, 33)).toBeLessThan(first(12, 17))
+      // Far enough apart for a rib to stand between them, too.
+      const far = generateRotaryCarve([block('one', 28), block('two', 82)], BALL, true, params({ direction }, { lengthMM: 120 }))
+      const rough = far.slice(0, far.findIndex((s) => s.toolChange)).filter((s) => !s.rapid)
+      expect(rough.findIndex((s) => s.x < 50)).toBeGreaterThan(rough.length - 1 - [...rough].reverse().findIndex((s) => s.x > 60))
+    }
+  })
+
+  it('goes from layer to layer and down a square face without lifting', () => {
+    const p = params({}, { sizeMM: 24 }), segs = generateRotaryCarve([foot(30)], BALL, true, p)
+    const rough = segs.slice(0, segs.findIndex((s) => s.toolChange))
+    // Four or five layers over the piece, as many over its base, and three square faces: to each of the five once.
+    expect(rough.filter((s, i) => i > 0 && s.rapid && s.z > rough[i - 1].z + 0.01).length).toBeLessThanOrEqual(5)
+    // No deeper into the wood at once than its step for it.
+    const { plungeTook, rapidTook } = carve(rough, p)
+    expect(plungeTook).toBeLessThan(0.5); expect(rapidTook).toBeLessThan(0.05)
+  })
+
+  it('cuts the stem at the base one mill wide off the base by the allowance, then once more down against it, the bar turning one way', () => {
+    for (const [climb, bit] of [[false, MILL], [true, MILL], [false, tool('round', 'ballnose', 6)]] as const) {
+      const p = params({ climb }, { sizeMM: 24 })
+      p.roughing!.climb = climb; p.roughing!.tool = bit
+      const segs = generateRotaryCarve([foot(30)], BALL, true, p), rough = segs.slice(0, segs.findIndex((s) => s.toolChange))
+      // The base lies at 22, the mill's middle 3 off it. Everything nearer the chuck than its edge on the piece:
+      const at = rough.findIndex((s) => !s.rapid && s.x < 19.5), base = rough.slice(at).filter((s) => s.x < 19.5 && !s.rapid)
+      const places = [...new Set(base.map((s) => s.x))]
+      expect(places.length).toBe(2)
+      expect(places[0]).toBeCloseTo(18.6, 2); expect(places[1]).toBeCloseTo(18.99, 2)
+      const ways = new Set(base.slice(1).map((s, i) => (s.x !== base[i].x ? 0 : Math.sign(s.a! - base[i].a!))).filter(Boolean))
+      expect(ways).toEqual(new Set([climb ? -1 : 1]))
+      // Down all the way, a step's depth to a turn at most.
+      for (let i = 1; i < base.length; i++) if (base[i].x === base[i - 1].x) expect(base[i].z).toBeLessThanOrEqual(base[i - 1].z + 1e-3)
+      const steepest = Math.max(...base.slice(1).map((s, i) => (s.x !== base[i].x ? 0 : base[i].z - s.z) / Math.max(1e-9, Math.abs(s.a! - base[i].a!)) * 360))
+      expect(steepest).toBeLessThanOrEqual(2 + 1e-6)
+      const { field } = carve(rough, p)
+      const bare = barSurface('round', 24)
+      expect(Math.max(...row(field, 19))).toBeLessThan(2.6)
+      row(field, 15.25).forEach((r, k) => expect(r).toBeCloseTo(bare(k * field.dth), 5))
+    }
+  })
+
+  it('leaves room at the base for a finishing bit wider than the mill', () => {
+    const wide = tool('wide', 'ballnose', 10), p = params({}, { sizeMM: 24 })
+    const { field, rapidTook } = carve(generateRotaryCarve([foot(32)], wide, true, p), p, true, wide)
+    expect(Math.max(...row(field, 20))).toBeLessThan(3.2)
+    expect(rapidTook).toBeLessThan(0.05)
+  })
+
+  it('keeps the edge of a shoulder whole beside pieces that stand close, passes along', () => {
+    const p = params({ direction: 'along' }, { lengthMM: 100, sizeMM: 20 })
+    const segs = generateRotaryCarve([block('a', 25), block('b', 47), foot(69)], BALL, true, p)
+    const { field, rapidTook } = carve(segs.slice(0, segs.findIndex((s) => s.toolChange)), p, true, BALL, 0.1)
+    // The foot's base lies at 61: a tenth of a millimetre in from it.
+    expect(Math.min(...row(field, 61.1))).toBeGreaterThan(7.95)
+    expect(rapidTook).toBeLessThan(0.05)
+  }, 20000)
 
   it('hangs on its stems, and what is held by the chuck and the tailstock is not touched', () => {
     const p = params()
@@ -141,7 +226,7 @@ describe('a model carved on the bar', () => {
     const across = generateRotaryCarve([block('b', 30)], BALL, true, p), up = generateRotaryCarve([block('b', 30)], BALL, false, p)
     expect(new Set(across.map((s) => s.y))).toEqual(new Set([9]))
     expect(up.map((s) => [s.y, s.x, s.z, s.a])).toEqual(across.map((s) => [s.x, s.y, s.z, s.a]))
-    expect(Math.max(...across.map((s) => s.a!))).toBeGreaterThan(3600)
+    expect(Math.max(...across.map((s) => s.a!)) - Math.min(...across.map((s) => s.a!))).toBeGreaterThan(3600)
   })
 
   it('roughs every piece before the one tool change, and starts and ends clear of the bar', () => {

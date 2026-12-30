@@ -251,7 +251,7 @@ Only with [rotary stock](../how-to/carve-on-a-rotary.md). Carves every visible m
 | Field | Meaning |
 |---|---|
 | Stepover | % of diameter |
-| Step Down | Depth per layer |
+| Step Down | Depth per layer. It goes from the tail to the chuck and back, a layer each way, the bar turning back with it. The stem at the base is cut last |
 | Stock Allowance | Left on the outside for finishing, 0–2 mm. Default 0.4 mm. None on flat bases and square shoulders: this bit cuts those to size |
 
 ---
