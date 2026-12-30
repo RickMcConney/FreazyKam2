@@ -12,6 +12,8 @@
 
 - **From the card:** click it in the list.
 - **From your computer:** click **Upload**, or drag files onto the list.
+- **A G-code file you opened in FreazyKam:** **Send to card** sends it as it is. With several open, hide all but one with the
+  eye in **Program**. If the project has toolpaths of its own, those are sent instead.
 
 ## Run
 

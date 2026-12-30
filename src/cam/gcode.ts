@@ -14,6 +14,7 @@ import { asciiFileName } from '../io/filename'
 import { downloadText } from '../io/download'
 import { reachesProgram, overrideFor, roughsAndFinishes } from './programOps'
 import { rotaryFrame, workOriginXY } from './rotary'
+import { barComment, barOf } from './barComment'
 import { toMachine, type MachineXDir } from './machineFrame'
 import { thumbnailLines } from './thumbnail'
 import { wordMatcher, codeOf } from '../sim/gcodeWords'
@@ -1033,8 +1034,10 @@ export function* writeProgram(
     lines.push(...fillSafeZ(endBlock, safeZ).split('\n'))
   }
 
-  // Both describe a flat board.
-  const simHeader = bar ? [] : stockSimHeader(toolSeq, profile, {
+  // A bar has a line of its own (cam/barComment); the rest, and the pictures, describe a flat board.
+  const simHeader = rotary
+    ? (profile.commentStyle === 'semicolon' || profile.commentStyle === 'parenthesis' ? [commentLine(barComment(barOf(rotary)), profile.commentStyle)] : [])
+    : stockSimHeader(toolSeq, profile, {
     widthMM, heightMM, thicknessMM, orgX: org.x, orgY: org.y, zOffMM: zOff, xDir,
   })
   // Thumbnails after it, still ahead of the first G-code word: Moonraker only reads the head.

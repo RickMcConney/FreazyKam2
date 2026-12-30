@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { compactMotionLine, generateGcode, rotaryLetter, unknownModal, withoutRotaryWord, withRotaryWord } from './gcode'
 import { programRapids } from './programFacts'
 import { DEFAULT_ROTARY, rotaryFrame, type RotaryStock } from './rotary'
+import { barOf, readBarComment } from './barComment'
 import { BUILTIN_PROFILES, type PostProcessorProfile } from '../store/postProcessorStore'
 import { machineMotionLimits, stockZOffsetMM, useWorkpieceStore } from '../store/workpieceStore'
 import { parseGcode } from '../sim/gcodeParser'
@@ -61,10 +62,19 @@ describe('a rotary carve in G-code', () => {
     expect(compactMotionLine('G1 X3.000 Y0.000 Z2.000 A90.000 F500', st)).toBe('X3.000')
     expect(compactMotionLine('G1 X3.000 Y0.000 Z2.000 A95.000 F500', st)).toBe('A95.000')
   })
+  it('names the bar it is for before any move, in either comment style and in an inch program too', () => {
+    const ops = [op([at(40, 5, 0, true), at(40, -5, 0)])]
+    for (const over of [{}, { commentStyle: 'parenthesis' as const }, { unitMode: 'in' as const }]) {
+      const all = lines(ops, { ...POST, ...over }), named = all.findIndex((l) => l.includes('Rotary bar:'))
+      expect(readBarComment(all.join('\n'))).toEqual(barOf(useWorkpieceStore.getState().rotary!))
+      expect(named).toBeLessThan(all.findIndex((l) => /^G/.test(l)))
+    }
+  })
   it('a flat board never hears of A', () => {
     useWorkpieceStore.getState().setRotary(null)
     const flat = { ...op([]), type: 'profile', side: 'outside', depthMM: 1, stepDownMM: 1, direction: 'climb', rampIn: false, segments: [{ x: 0, y: 0, z: 5, rapid: true }, { x: 0, y: 0, z: -1, rapid: false }, { x: 9, y: 0, z: -1, rapid: false }] } as unknown as AnyOperation
     expect(moves([flat]).join()).not.toMatch(/A/)
+    expect(lines([flat]).join('\n')).not.toContain('Rotary bar')
   })
 })
 

@@ -5,6 +5,7 @@
 
 import { parseGcode } from '../sim/gcodeParser'
 import { MAX_GCODE_LINE } from '../cam/gcode'
+import { readBarComment, type JobBar } from '../cam/barComment'
 
 
 /**
@@ -36,6 +37,8 @@ export interface JobPreview {
   /** The program itself, kept for one that turns A: its X and Y say nothing of the part, which is
    *  worked out from the rest (panels/useJobOutline). */
   gcode: string | null
+  /** The bar it was made for, when it says. */
+  bar: JobBar | null
   warnings: string[]
 }
 
@@ -98,6 +101,7 @@ export function jobPreview(text: string, minStepMM = 0.2): JobPreview {
     speeds,
     turnsA,
     gcode: turnsA ? text : null,
+    bar: readBarComment(text),
     warnings: [...longLineWarning(text), ...parsed.warnings],
   }
 }

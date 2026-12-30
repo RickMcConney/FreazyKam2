@@ -94,7 +94,7 @@ export const rotarySweptRadiusMM = (r: Pick<RotaryStock, 'shape' | 'sizeMM'>): n
 
 /** Added to a rotary toolpath's Z (measured from the radius the bare stock sweeps) to state it from
  *  the work zero. */
-export const rotaryZOffsetMM = (r: RotaryStock): number =>
+export const rotaryZOffsetMM = (r: Pick<RotaryStock, 'shape' | 'sizeMM' | 'zZero'>): number =>
   rotarySweptRadiusMM(r) - (r.zZero === 'centre' ? 0 : r.sizeMM / 2)
 
 /** Where the top of the bar stands in work Z, a square one with a flat face up: where a touch plate

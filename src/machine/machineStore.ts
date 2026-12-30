@@ -32,7 +32,8 @@ import { alarmInfo, isFirstToolNote, parseAlarm, parseProgramMessage } from './f
 import { jobWatch, type JobEnd } from './jobEnd'
 import { playJobSound, unlockSound } from './jobSound'
 import { buildGcodeInputs, programFileName } from '../io/gcodeExport'
-import { reachesProgram } from '../cam/programOps'
+import { openedGcode, reachesProgram } from '../cam/programOps'
+import { useToolpathStore } from '../store/toolpathStore'
 import { generateGcode } from '../cam/gcode'
 import { asciiFileName } from '../io/filename'
 import { useProjectStore } from '../store/projectStore'
@@ -538,6 +539,28 @@ export const useMachineStore = create<MachineState>()(
           else delete restorable[a]
         }
         set({ zeroed })
+      }
+
+      /** Write a program to the card and load it as the job. */
+      const putOnCard = async (dir: string, name: string, gcode: string) => {
+        if (!link?.isOpen) { set({ sdBusy: null }); return }
+        const file = new File([gcode], name, { type: 'text/plain' })
+        set({ sdBusy: `Uploading ${name}…` })
+        const r = await link.http({
+          method: 'POST', path: '/upload',
+          form: sdUploadForm(dir, file, name, new Date()),
+          onProgress: (loaded, total) => {
+            if (total > 0) set({ sdBusy: `Uploading ${name} ${Math.round((100 * loaded) / total)}%` })
+          },
+        })
+        log(`SD: sent the design as ${sdJoin(dir, name)} (${r.status === 200 ? 'ok' : `HTTP ${r.status}`})`)
+        const after = takeListing(r.status, r.body, dir)
+        // The text is in hand, so it loads without reading it back off the card —
+        // REPLACING a loaded job of the same name, which is the usual case after an
+        // edit. Success is judged by the listing this upload answered with.
+        if (lists(after, name)) set({ job: { dir, name, preview: jobPreview(gcode) } })
+        else if (after) set({ sdError: `The design did not appear on the card after uploading` })
+        else set({ sdError: `The design did not reach the card (HTTP ${r.status})` })
       }
 
       // Straight from the report that says so, not from an effect: a page behind another tab does
@@ -1293,6 +1316,14 @@ export const useMachineStore = create<MachineState>()(
           set({ sdBusy: 'Generating G-code…', sdError: null })
           const project = useProjectStore.getState().name
           const base = asciiFileName(project === 'Untitled Project' ? 'design' : project, 'design')
+          // An opened G-code file is a finished program, which the writer leaves out: with nothing
+          // else to send, it goes to the card as it is.
+          const opened = openedGcode(useToolpathStore.getState().operations)
+          if (opened) {
+            if ('error' in opened) set({ sdBusy: null, sdError: opened.error })
+            else await putOnCard(dir, asciiFileName(opened.filename, 'design.nc'), opened.gcode)
+            return
+          }
           // The ACTIVE sheet, when a nest spread the parts over several (cam/sheets) — named
           // so the card says which board it is for.
           const prog = await buildGcodeInputs()
@@ -1305,24 +1336,7 @@ export const useMachineStore = create<MachineState>()(
           }
           const program = programFileName(base, prog)
           const gcode = generateGcode(operations, toolsById, program, profile, { forFile: true })
-          const name = `${program}.nc`
-          const file = new File([gcode], name, { type: 'text/plain' })
-          set({ sdBusy: `Uploading ${name}…` })
-          const r = await link.http({
-            method: 'POST', path: '/upload',
-            form: sdUploadForm(dir, file, name, new Date()),
-            onProgress: (loaded, total) => {
-              if (total > 0) set({ sdBusy: `Uploading ${name} ${Math.round((100 * loaded) / total)}%` })
-            },
-          })
-          log(`SD: sent the design as ${sdJoin(dir, name)} (${r.status === 200 ? 'ok' : `HTTP ${r.status}`})`)
-          const after = takeListing(r.status, r.body, dir)
-          // The text is in hand, so it loads without reading it back off the card —
-          // REPLACING a loaded job of the same name, which is the usual case after an
-          // edit. Success is judged by the listing this upload answered with.
-          if (lists(after, name)) set({ job: { dir, name, preview: jobPreview(gcode) } })
-          else if (after) set({ sdError: `The design did not appear on the card after uploading` })
-          else set({ sdError: `The design did not reach the card (HTTP ${r.status})` })
+          await putOnCard(dir, `${program}.nc`, gcode)
         },
 
         runJob: () => {
@@ -1387,8 +1401,8 @@ export { wholeTurns }
 
 /** A job that must not run before A is zeroed: a square bar's corners have to be where the program
  *  thinks they are. A fresh round bar is the same whichever way it is turned. */
-export const needsAZero = (preview: Pick<JobPreview, 'turnsA'>): boolean =>
-  preview.turnsA && useWorkpieceStore.getState().rotary?.shape === 'square'
+export const needsAZero = (preview: Pick<JobPreview, 'turnsA'> & Partial<Pick<JobPreview, 'bar'>>): boolean =>
+  preview.turnsA && (preview.bar ?? useWorkpieceStore.getState().rotary)?.shape === 'square'
 
 /**
  * The safe height in WORK Z. It is measured above the Z datum the toolpaths use, so

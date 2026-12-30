@@ -13,7 +13,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useMachineStore } from '../machine/machineStore'
-import { stockRectInWork } from '../machine/stockMap'
+import { barRectInWork, stockRectInWork } from '../machine/stockMap'
 import { workToMap } from '../machine/mapRotation'
 import { useWorkpieceStore, lenValue, MM_PER_INCH } from '../store/workpieceStore'
 import { useUIStore } from '../store/uiStore'
@@ -88,7 +88,10 @@ export default function GoToMap({ enabled, onStockBox }: Props) {
   useEffect(() => { if (!connected) setTarget(null) }, [connected])
 
   const rotary = useWorkpieceStore((s) => s.rotary)
-  const stock = stockRectInWork(origin, widthMM, heightMM, rotary)
+  const xDir = useWorkpieceStore((s) => s.machineXDir)
+  // A rotary job says what bar it is for, which need not be the open project's (the Job card warns).
+  const jobBar = job?.preview.bar
+  const stock = jobBar ? barRectInWork(jobBar, xDir) : stockRectInWork(origin, widthMM, heightMM, rotary)
   const outline = useJobOutline(job?.preview, stock)
   // The view takes in the stock and the loaded job, so a job that runs off the
   // stock is seen to.
@@ -109,7 +112,7 @@ export default function GoToMap({ enabled, onStockBox }: Props) {
     h: Math.max(...corners.map((c) => c[1])) - Math.min(...corners.map((c) => c[1])),
   }
   const offStock = !!jb && (jb.minX < stock.minX - 0.01 || jb.minY < stock.minY - 0.01 || jb.maxX > stock.maxX + 0.01 || jb.maxY > stock.maxY + 0.01)
-  const step = gridStepMM(Math.max(widthMM, heightMM), units)
+  const step = gridStepMM(Math.max(stock.maxX - stock.minX, stock.maxY - stock.minY), units)
 
   // The loaded job's cuts; none without one.
   const jobPolys = useMemo(() => (job ? job.preview.cuts : [])
@@ -164,7 +167,7 @@ export default function GoToMap({ enabled, onStockBox }: Props) {
         onClick={onClick}
       >
         <g ref={groupRef} transform={`rotate(${rotation}) scale(1,-1)`}>
-          <rect ref={stockRef} x={stock.minX} y={stock.minY} width={widthMM} height={heightMM}
+          <rect ref={stockRef} x={stock.minX} y={stock.minY} width={stock.maxX - stock.minX} height={stock.maxY - stock.minY}
             fill={stockFill} className="stroke-primary/40" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
           {gridLines.xs.map((x) => (
             <line key={`x${x}`} x1={x} x2={x} y1={stock.minY} y2={stock.maxY}

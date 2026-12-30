@@ -25,6 +25,7 @@ import { holdComplete } from '../machine/fluidnc/status'
 import { useProjectStore } from '../store/projectStore'
 import MachineConnectionCard from './MachineConnectionCard'
 import { useWorkpieceStore, lenValue } from '../store/workpieceStore'
+import { barMismatch, barOf } from '../cam/barComment'
 import { useUIStore } from '../store/uiStore'
 import { useSpindleStore } from '../store/spindleStore'
 import { spindleInfo, spindleSetByHand, spindleHasDial, spindleSpeedText } from '../store/spindle'
@@ -346,6 +347,7 @@ function JobBox() {
   const units = useWorkpieceStore((s) => s.units)
   const where = workZeroText(origin, zOrigin, rotary, units)
   const turnsA = !!job?.preview.turnsA
+  const otherBar = job?.preview.bar ? barMismatch(job.preview.bar, rotary ? barOf(rotary) : null, (mm) => String(Number(lenValue(mm, units))), units) : null
   const aFirst = !!job && needsAZero(job.preview)
   const turns = hasRotaryAxis(m.position) ? wholeTurns(m.position.wpos[3]) : 0
   const unzeroed = ([...(['x', 'y', 'z'] as const), ...(aFirst ? ['a' as const] : [])]).filter((a) => !m.zeroed[a]).map((a) => a.toUpperCase()).join(', ')
@@ -398,6 +400,7 @@ function JobBox() {
         {job?.preview.warnings.length ? (
           <p className="text-label text-warn">{job.preview.warnings.join('; ')}</p>
         ) : null}
+        {otherBar && <p role="status" className="rounded-lg bg-tint-warn-bg text-tint-warn-fg px-3 py-2.5 text-label">{otherBar}</p>}
 
         {!running && (
           <div className="space-y-1.5">

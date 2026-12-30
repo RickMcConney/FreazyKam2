@@ -158,7 +158,9 @@ With rotary stock, the bar is shown from its **tail end** instead, in its chuck,
 | Safe (green dashed) | Safe height |
 
 On the map, the blue outline is the part the loaded job makes, seen from the side with A at 0, to check it is the right
-one. It is worked out for the bar in the **open project**, so open the job's own project for a true picture.
+one. It is drawn on the bar the job was made for, which its G-code names. If that isn't the bar in the open project, the
+**Job** card says so: open the job's own project before you zero, as **Probe Z** goes by the project's bar. A program made
+before December 29, 2026 doesn't name its bar and is drawn on the project's. Export it again to add that.
 
 If your bar turns the other way from the picture, reverse the A axis in the controller's config. It would carve a mirror image.
 

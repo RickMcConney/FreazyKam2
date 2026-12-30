@@ -32,6 +32,17 @@ export const opDepthMM = (op: AnyOperation): number | undefined =>
 export const willReachProgram = (op: AnyOperation): boolean =>
   reachesProgram(op) || (op.visible && op.status === 'needs-update' && op.type !== 'gcode')
 
+/** The G-code file to send when the job is one that was opened, not made here; null when there are
+ *  toolpaths of our own, or nothing at all. */
+export function openedGcode(ops: AnyOperation[]): { filename: string; gcode: string } | { error: string } | null {
+  if (ops.some(willReachProgram)) return null
+  const files = ops.flatMap((o) => (o.type === 'gcode' && o.visible && o.status === 'done' ? [o] : []))
+  if (files.length === 0) return null
+  if (files.length > 1) return { error: `${files.length} G-code files are open. Hide all but the one to send, with the eye on its row in Program, or use Upload` }
+  const { filename, gcode } = files[0]
+  return gcode ? { filename, gcode } : { error: `Open ${filename} again to send it: a saved project does not keep the text of a G-code file` }
+}
+
 /** How far below the STOCK's top an operation's floor lies. Its depth is measured from the
  *  surface it starts on, so a 6 mm cut on the floor of a 6 mm recess reaches 12 — read as 6, a
  *  part cut free there was never called loose. Not generated yet: from the stock's top. */

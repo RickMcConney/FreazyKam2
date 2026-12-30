@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { AnyOperation } from '../store/toolpathStore'
 import type { HttpRequest, HttpResponse, RelayHandlers } from './relayClient'
 
 vi.mock('../cam/regenerate')
@@ -737,6 +738,40 @@ describe('the SD card', () => {
     await store().sendDesignToCard()
     expect(store().sdError).toMatch(/no toolpaths/)
     expect(link().calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
+  describe('with a G-code file open', () => {
+    const opened = (filename: string, more = {}) => ({ id: filename, type: 'gcode', name: filename, filename, gcode: PROGRAM, visible: true, status: 'done', toolId: 'x', color: '#fff',
+      segments: [{ x: 0, y: 0, z: 0, rapid: false }], ...more }) as unknown as AnyOperation
+    // The store as the machine's own copy of the modules has it.
+    const open = async (...ops: AnyOperation[]) => (await import('../store/toolpathStore')).useToolpathStore.setState({ operations: ops })
+    afterEach(() => open())
+
+    it('sends that file as it is, under its own name, and loads it', async () => {
+      await connect()
+      await open(opened('My part.nc'))
+      await store().sendDesignToCard()
+      expect(store().sdError).toBeNull()
+      expect(card.get('/My_part.nc')).toBe(PROGRAM)
+      expect(store().job?.name).toBe('My_part.nc')
+      expect(store().sdBusy).toBeNull()
+    })
+    it('asks which one when two are open, and a hidden one does not count', async () => {
+      await connect()
+      await open(opened('a1.nc'), opened('b1.nc'))
+      await store().sendDesignToCard()
+      expect(store().sdError).toMatch(/2 G-code files are open/)
+      expect(card.has('/a1.nc')).toBe(false)
+      await open(opened('a1.nc', { visible: false }), opened('b1.nc'))
+      await store().sendDesignToCard()
+      expect(card.has('/b1.nc')).toBe(true)
+    })
+    it('asks for the file again when a saved project brought it back without its text', async () => {
+      await connect()
+      await open(opened('old.nc', { gcode: undefined }))
+      await store().sendDesignToCard()
+      expect(store().sdError).toMatch(/Open old\.nc again/)
+    })
   })
 })
 

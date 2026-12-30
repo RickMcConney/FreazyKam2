@@ -4,7 +4,9 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 ## December 29, 2026
 
+- Fixed: **Send to card** said there were no toolpaths when the job was a G-code file you had opened. It now sends that file as it is.
 - Machine step: a loaded rotary job shows the outline of its part on the **Bed**, so you can see it is the right one. It was a line down the middle of the bar.
+- Rotary G-code names the bar it is for in a comment at the top. The Machine step warns when a loaded job is for another bar than the open project's, as **Probe Z** would then set the wrong height.
 - Works in Safari from version 15.4, so on iPads that stop at iPadOS 15 too. It needed 16.4. A browser that is too old now says so, instead of asking you to reload.
 - Machine step: at a tool change the **Job** card says **Waiting for you** and names the bit to fit.
 - Machine step: in **Alarm**, the card says what happened and what to do. After a limit switch, a move past the machine's travel or an emergency stop the button is **Reset**, as FluidNC ignores **Unlock** there.
