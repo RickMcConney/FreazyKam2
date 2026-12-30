@@ -12,8 +12,9 @@
 
 - **From the card:** click it in the list.
 - **From your computer:** click **Upload**, or drag files onto the list.
-- **A G-code file you opened in FreazyKam:** **Send to card** sends it as it is. With several open, hide all but one with the
-  eye in **Program**. If the project has toolpaths of its own, those are sent instead.
+- **A G-code file you opened in FreazyKam:** it has a row of its own above the design. **Send to card** on that row sends it as it
+  is. For a job split into one file per tool, open them all and send each in turn. The project's own toolpaths go only from
+  the **Whole design** row.
 
 ## Run
 

@@ -36,7 +36,7 @@ import { sheetName, useActiveSheet } from '../canvas/useSheets'
 import { tileCount } from '../cam/tiling'
 import { opCell, sameCell, type Cell } from '../cam/sheets'
 import { useToolpathStore } from '../store/toolpathStore'
-import { reachesProgram } from '../cam/programOps'
+import { openedGcode, reachesProgram } from '../cam/programOps'
 import { fmtClock } from '../util/time'
 import { floatCls } from './CanvasBars'
 import type { Sim2dView, Sim3dView } from '../store/uiStore'
@@ -335,7 +335,10 @@ function Footer() {
     ui.setStep('machine')
     // Connected: straight onto the controller's card. Otherwise the Machine step is where
     // the connection is made, and its file panel sends it from there.
-    if (connected) void useMachineStore.getState().sendDesignToCard()
+    // Opened G-code files are what was simulated, not the design. Of several, the user says which.
+    const opened = openedGcode(useToolpathStore.getState().operations), { sendFileToCard, sendDesignToCard } = useMachineStore.getState()
+    if (connected && opened.length > 1) ui.showStatus(`${opened.length} G-code files are open: send the one to run from the SD card list`, 'info')
+    else if (connected) void (opened.length ? sendFileToCard(opened[0].filename) : sendDesignToCard())
     else ui.showStatus('Connect to the machine, then send the program from its files', 'info')
   }
   return (

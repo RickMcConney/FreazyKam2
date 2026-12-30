@@ -750,26 +750,46 @@ describe('the SD card', () => {
     it('sends that file as it is, under its own name, and loads it', async () => {
       await connect()
       await open(opened('My part.nc'))
-      await store().sendDesignToCard()
+      await store().sendFileToCard('My part.nc')
       expect(store().sdError).toBeNull()
       expect(card.get('/My_part.nc')).toBe(PROGRAM)
       expect(store().job?.name).toBe('My_part.nc')
       expect(store().sdBusy).toBeNull()
     })
-    it('asks which one when two are open, and a hidden one does not count', async () => {
+    it('sends the one asked for of several, and never the toolpaths they were split from', async () => {
       await connect()
-      await open(opened('a1.nc'), opened('b1.nc'))
+      const own = { ...opened('whole'), type: 'profile', filename: undefined, gcode: undefined } as unknown as AnyOperation
+      await open(own, opened('t1.nc'), opened('t2.nc'))
+      const had = card.size
+      await store().sendFileToCard('t2.nc')
+      expect([...card.keys()].slice(had)).toEqual(['/t2.nc'])
+      expect(store().job?.name).toBe('t2.nc')
+      await store().sendFileToCard('t1.nc')
+      expect(store().job?.name).toBe('t1.nc')
+    })
+    it('never puts the whole design on the card over an opened file of its name', async () => {
+      await connect()
+      const [{ useToolStore }, { useProjectStore }] = await Promise.all([import('../store/toolStore'), import('../store/projectStore')])
+      useProjectStore.setState({ name: 'box' })
+      const own = { ...opened('cut'), type: 'surface', toolId: useToolStore.getState().tools[0].id, depthMM: 1, stepDownMM: 1, stepoverPercent: 40, filename: undefined, gcode: undefined,
+        segments: [{ x: 5, y: 5, z: 5, rapid: true }, { x: 5, y: 5, z: -1, rapid: false }, { x: 20, y: 5, z: -1, rapid: false }] } as unknown as AnyOperation
+      await open(own, opened('box.nc'))
+      await store().sendFileToCard('box.nc')
       await store().sendDesignToCard()
-      expect(store().sdError).toMatch(/2 G-code files are open/)
+      expect(store().sdError).toBeNull()
+      expect(card.get('/box.nc')).toBe(PROGRAM)
+      expect(store().job?.name).toBe('box_whole.nc')
+    })
+    it('sends nothing for one that was hidden', async () => {
+      await connect()
+      await open(opened('a1.nc', { visible: false }))
+      await store().sendFileToCard('a1.nc')
       expect(card.has('/a1.nc')).toBe(false)
-      await open(opened('a1.nc', { visible: false }), opened('b1.nc'))
-      await store().sendDesignToCard()
-      expect(card.has('/b1.nc')).toBe(true)
     })
     it('asks for the file again when a saved project brought it back without its text', async () => {
       await connect()
       await open(opened('old.nc', { gcode: undefined }))
-      await store().sendDesignToCard()
+      await store().sendFileToCard('old.nc')
       expect(store().sdError).toMatch(/Open old\.nc again/)
     })
   })

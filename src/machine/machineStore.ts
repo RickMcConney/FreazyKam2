@@ -269,6 +269,8 @@ interface MachineState {
    * and load it — the step between designing a job and running it.
    */
   sendDesignToCard: () => Promise<void>
+  /** Write a G-code file opened in the app (cam/programOps openedGcode) to the card as it is, and load it. */
+  sendFileToCard: (filename: string) => Promise<void>
   /** `$SD/Run=` the loaded job. */
   runJob: () => void
   feedHold: () => void
@@ -1316,20 +1318,21 @@ export const useMachineStore = create<MachineState>()(
 
         unloadJob: () => set({ job: null }),
 
+        sendFileToCard: async (filename) => {
+          if (!link?.isOpen) return
+          const file = openedGcode(useToolpathStore.getState().operations).find((f) => f.filename === filename)
+          if (!file) return
+          if (!file.gcode) { set({ sdError: `Open ${filename} again to send it: a saved project does not keep the text of a G-code file` }); return }
+          set({ sdError: null })
+          await putOnCard(get().sdPath, cardName(filename), file.gcode)
+        },
+
         sendDesignToCard: async () => {
           if (!link?.isOpen) return
           const dir = get().sdPath
           set({ sdBusy: 'Generating G-code…', sdError: null })
           const project = useProjectStore.getState().name
           const base = asciiFileName(project === 'Untitled Project' ? 'design' : project, 'design')
-          // An opened G-code file is a finished program, which the writer leaves out: with nothing
-          // else to send, it goes to the card as it is.
-          const opened = openedGcode(useToolpathStore.getState().operations)
-          if (opened) {
-            if ('error' in opened) set({ sdBusy: null, sdError: opened.error })
-            else await putOnCard(dir, asciiFileName(opened.filename, 'design.nc'), opened.gcode)
-            return
-          }
           // The ACTIVE sheet, when a nest spread the parts over several (cam/sheets) — named
           // so the card says which board it is for.
           const prog = await buildGcodeInputs()
@@ -1342,7 +1345,9 @@ export const useMachineStore = create<MachineState>()(
           }
           const program = programFileName(base, prog)
           const gcode = generateGcode(operations, toolsById, program, profile, { forFile: true })
-          await putOnCard(dir, `${program}.nc`, gcode)
+          // Never over an opened file of that name: the two are different programs.
+          const taken = openedGcode(useToolpathStore.getState().operations).some((f) => cardName(f.filename) === `${program}.nc`)
+          await putOnCard(dir, `${program}${taken ? '_whole' : ''}.nc`, gcode)
         },
 
         runJob: () => {
@@ -1404,6 +1409,9 @@ export const useMachineStore = create<MachineState>()(
 /** Does the controller report a fourth axis, the rotary's? */
 export const hasRotaryAxis = (p: Position): boolean => p.mpos.length > 3
 export { wholeTurns }
+
+/** What a file opened in the app is called on the card. */
+export const cardName = (filename: string): string => asciiFileName(filename, 'design.nc')
 
 /** A job that must not run before A is zeroed: a square bar's corners have to be where the program
  *  thinks they are. A fresh round bar is the same whichever way it is turned. */

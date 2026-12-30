@@ -257,8 +257,10 @@ export function importFile(file: File): void {
         )
       }
 
-      // Rename project to match the imported file
-      useProjectStore.getState().setName(opName)
+      // A project that is only this file takes its name. One with work of its own keeps the name it
+      // had: renamed, its whole design went to the machine's card over the file it was split into.
+      const own = usePathsStore.getState().paths.length > 0 || useToolpathStore.getState().operations.some((o) => o.id !== opId)
+      if (!own && useProjectStore.getState().name === 'Untitled Project') useProjectStore.getState().setName(opName)
 
       // Open the G-code viewer so the user sees the imported code immediately
       const simState = useSimStore.getState()

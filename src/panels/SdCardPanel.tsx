@@ -19,7 +19,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { Bell, BellOff, RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, DraftingCompass, Send, CircleCheck, Circle, TriangleAlert, SlidersHorizontal } from 'lucide-react'
 import { ICON } from '../theme'
 import { thousands } from '../thousands'
-import { hasRotaryAxis, needsAZero, useMachineStore, wholeTurns } from '../machine/machineStore'
+import { cardName, hasRotaryAxis, needsAZero, useMachineStore, wholeTurns } from '../machine/machineStore'
 import { workZeroText } from '../machine/workZeroText'
 import { sdJoin, sdParent } from '../machine/fluidnc/sdFiles'
 import { holdComplete } from '../machine/fluidnc/status'
@@ -31,7 +31,6 @@ import { useUIStore } from '../store/uiStore'
 import { useSpindleStore } from '../store/spindleStore'
 import { spindleInfo, spindleSetByHand, spindleHasDial, spindleSpeedText } from '../store/spindle'
 import { rigidityInfo } from '../rigidity'
-import { useToolStore } from '../store/toolStore'
 import { asciiFileName } from '../io/filename'
 import { Button, ChevronDown, IconButton, Menu, cx } from '../ui'
 import MacrosSection from './MacrosSection'
@@ -39,7 +38,7 @@ import { MachineIcon } from '../icons/MachineIcon'
 import { useMachineMenu } from './MachineList'
 import { useMachineLibraryStore } from '../store/machineLibraryStore'
 import { useToolpathStore } from '../store/toolpathStore'
-import { willReachProgram } from '../cam/programOps'
+import { openedGcode, willReachProgram } from '../cam/programOps'
 
 const iconBtn = 'p-1 touch:p-2 rounded text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-transparent'
 const sectionCls = 'rounded-xl border border-subtle bg-raised'
@@ -87,7 +86,7 @@ function MachineCard() {
 const headCls = 'px-3.5 pt-3 pb-1.5 text-section uppercase text-tertiary'
 
 export default function SdCardPanel() {
-  const m = useMachineStore(useShallow((s) => ({ link: s.link, sdBusy: s.sdBusy, position: s.position, sdListing: s.sdListing, job: s.job, sdPath: s.sdPath, sdLoad: s.sdLoad, sdUpload: s.sdUpload, sdRefresh: s.sdRefresh, sendDesignToCard: s.sendDesignToCard, sdDelete: s.sdDelete, sdError: s.sdError })))
+  const m = useMachineStore(useShallow((s) => ({ link: s.link, sdBusy: s.sdBusy, position: s.position, sdListing: s.sdListing, job: s.job, sdPath: s.sdPath, sdLoad: s.sdLoad, sdUpload: s.sdUpload, sdRefresh: s.sdRefresh, sendDesignToCard: s.sendDesignToCard, sendFileToCard: s.sendFileToCard, sdDelete: s.sdDelete, sdError: s.sdError })))
   const fileRef = useRef<HTMLInputElement>(null)
   // Delete is two clicks on the same row: the first arms it, the second deletes.
   const [armed, setArmed] = useState<string | null>(null)
@@ -101,7 +100,9 @@ export default function SdCardPanel() {
   const listing = m.sdListing
   const isJob = (name: string) => m.job?.dir === m.sdPath && m.job.name === name
   const projectName = useProjectStore((s) => s.name)
-  const hasToolpaths = useToolpathStore((s) => s.operations.some((o) => (o.visible && o.status === 'done' && o.segments.length > 0) || willReachProgram(o)))
+  const hasToolpaths = useToolpathStore((s) => s.operations.some((o) => (o.visible && o.status === 'done' && o.type !== 'gcode' && o.segments.length > 0) || willReachProgram(o)))
+  const operations = useToolpathStore((s) => s.operations)
+  const opened = openedGcode(operations)
   // A click ALWAYS reads the file off the card. Re-showing the loaded copy instead
   // was instant but could be stale: after Send to card or an upload under the same
   // name it kept showing the old program, and only loading another file first
@@ -159,11 +160,28 @@ export default function SdCardPanel() {
           }} />
       </div>
 
-      <div className="mx-2.5 mt-1 flex items-center gap-1.5 px-2 py-1.5 rounded-md border text-label flex-shrink-0 border-subtle bg-app">
+      {/* Opened G-code files first, a row each: split by tool, they are sent one at a time. The whole
+          design, when there is one too, goes only from its own row. */}
+      {opened.map((f) => {
+        const loaded = isJob(cardName(f.filename))
+        return (
+          <div key={f.filename} className="mx-2.5 mt-1 flex items-center gap-1.5 px-2 py-1.5 rounded-md border text-label flex-shrink-0 border-subtle bg-app">
+            <FileText size={ICON.sm} className="flex-shrink-0 text-tint-select-fg" />
+            <span className="flex-1 min-w-0 truncate font-semibold text-primary" title={`${f.filename}, opened in FreazyKam. Send to card writes it to the card as it is and loads it`}>{f.filename}</span>
+            {loaded && <span className="flex-shrink-0 text-ok">loaded</span>}
+            <button className={`${iconBtn} flex items-center gap-1`} disabled={!connected || busy || running} aria-label={`Send ${f.filename} to card`}
+              onClick={() => void m.sendFileToCard(f.filename)}
+              title={`Write this file to the card (${m.sdPath}) and load it as the job`}>
+              <Send size={ICON.sm} /> <span>Send to card</span>
+            </button>
+          </div>
+        )
+      })}
+      {(hasToolpaths || opened.length === 0) && <div className="mx-2.5 mt-1 flex items-center gap-1.5 px-2 py-1.5 rounded-md border text-label flex-shrink-0 border-subtle bg-app">
         <DraftingCompass size={ICON.sm} className="flex-shrink-0 text-tint-select-fg" />
         <span className="flex-1 min-w-0 truncate text-primary"
           title="The design open in FreazyKam. It is not on the machine until Send to card writes it to the card and loads it">
-          <span className="font-semibold">Current design</span>
+          <span className="font-semibold">{opened.length ? 'Whole design' : 'Current design'}</span>
           {projectName !== 'Untitled Project' && <span className="text-tertiary"> — {projectName}</span>}
         </span>
         <button className={`${iconBtn} flex items-center gap-1`} disabled={!connected || busy || !hasToolpaths || running}
@@ -171,7 +189,7 @@ export default function SdCardPanel() {
           title={hasToolpaths ? `Write the design's G-code to the card (${m.sdPath}) and load it as the job` : 'Generate toolpaths first'}>
           <Send size={ICON.sm} /> <span>Send to card</span>
         </button>
-      </div>
+      </div>}
 
       <div className="flex items-center gap-1 px-2.5 py-1 text-label text-tertiary flex-shrink-0">
         <button className={`${iconBtn} flex items-center gap-1`} title="Up one folder" disabled={!connected || busy || m.sdPath === '/'}
@@ -328,9 +346,6 @@ function JobBox() {
   const customDialRpm = useWorkpieceStore((s) => s.customDialRpm)
   useSpindleStore((s) => s.spindles)
   const projectName = useProjectStore((s) => s.name)
-  // The design's first tool: what a job sent from this project starts with.
-  const firstTool = useToolpathStore((s) => s.operations.find((o) => o.visible && o.status === 'done' && o.segments.length > 0)?.toolId)
-  const firstToolName = useToolStore((s) => s.tools.find((t) => t.id === firstTool)?.name)
   const connected = m.link === 'connected'
   const state = m.position.state
   const idle = connected && state === 'Idle'
@@ -416,7 +431,7 @@ function JobBox() {
             )}
             {/* TODO(redesign): "probed 1 min ago" needs the time of the last probe kept. */}
             <CheckLine ok={toolConfirmed} warn={!!job && !toolConfirmed} label="Tool in spindle"
-              sub={toolConfirmed ? 'confirmed' : `confirm ${fromProject && firstToolName ? firstToolName : 'the job\'s first tool'}`}
+              sub={toolConfirmed ? 'confirmed' : `confirm ${speeds[0]?.tool ?? 'the job\'s first tool'}`}
               onClick={job ? () => setToolOk(toolConfirmed ? null : jobKey) : undefined}
               title="A reminder only: check the bit in the spindle, then tick it. It does not hold Start back." />
             {byHand && job && (
