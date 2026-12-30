@@ -7,7 +7,13 @@ Using the [desktop app](install-the-desktop-app.md)? Skip this page: it connects
 
 ## 1. Find your FluidNC version
 
-Open the controller's web page (`http://fluidnc.local`) and check **About**.
+Open the controller's web page (`http://fluidnc.local`). There are two kinds, and either can come
+with any FluidNC version:
+
+| The page has | Find the version |
+|---|---|
+| A **FluidNC** tab at the top | **FluidNC** tab → the blue **Show system status** button |
+| A **Files** panel with a drop-down | **About** |
 
 ## 2. Download the relay
 
@@ -20,11 +26,22 @@ Don't rename it.
 
 ## 3. Upload it
 
-1. On the controller's web page, open **Files**.
-2. Switch the drop-down from **SD** to **Flash**.
-3. Click **Upload** and pick the file.
+The file goes on the controller's own memory (flash), not the SD card.
 
-Don't touch `index.html.gz`.
+**With a FluidNC tab at the top:**
+
+1. Click the **FluidNC** tab.
+2. Click the green folder button, **Manage local files**.
+3. Click **Upload files** and pick the file. It uploads at once.
+
+The file list on the first tab is the SD card. Don't use that one.
+
+**With a Files panel and a drop-down:**
+
+1. In **Files**, switch the drop-down from **SD** to **Flash**.
+2. Open the panel's menu, choose **Upload file** and pick the file.
+
+Don't touch `index.html.gz` or `config.yaml`.
 
 ## 4. Check it
 
