@@ -29,7 +29,7 @@ Click **Stock** at the top of the tool list, and switch **Flat board** to **Rota
 | **Shape** | Round or square |
 | **Lies along** | The machine axis the rotary's centreline lies along, X or Y |
 | **Length** | The whole bar, held ends included |
-| **Radius** / **Side** | A round bar's radius, a square bar's side. Measure it |
+| **Diameter** / **Side** | A round bar's diameter, a square bar's side. Measure it |
 | **Chuck end**, **Tail end** | How much of each end is held. Nothing is cut there |
 | **Tailstock** | Off for a short piece held by the chuck alone. The last piece's top is then carved right to its middle |
 

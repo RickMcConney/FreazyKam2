@@ -5,7 +5,7 @@ For a round or square bar held between a chuck and a tailstock, and turned by an
 ![A pawn being carved on a bar, in the 3D view](../../docs/images/15-rotary-sim.png)
 
 1. Click the stock at the top of the tool list to open the **project settings**.
-2. In **Stock**, click **Rotary**. Set its shape, the axis it lies along, its length and its radius (or side).
+2. In **Stock**, click **Rotary**. Set its shape, the axis it lies along, its length and its diameter (or side).
    **Chuck end** and **Tail end** are the parts that are held, and not cut. For short pieces, turn **Tailstock**
    off: the top of the last piece is then carved whole.
 3. In **Origin**, **In from it** says how far past the held part the work zero is. The program ends by going back to

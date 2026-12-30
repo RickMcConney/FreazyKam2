@@ -4,6 +4,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 ## December 29, 2026
 
+- A round rotary bar is set by its **Diameter** in the project settings, which you can measure. It was its radius.
 - Fixed: **Send to card** said there were no toolpaths when the job was a G-code file you had opened. It now sends that file as it is.
 - Machine step: a loaded rotary job shows the outline of its part on the **Bed**, so you can see it is the right one. It was a line down the middle of the bar.
 - Rotary G-code names the bar it is for in a comment at the top. The Machine step warns when a loaded job is for another bar than the open project's, as **Probe Z** would then set the wrong height.

@@ -229,7 +229,7 @@ function FitBar({ r }: { r: RotaryStock }) {
       title="Make the bar just long and thick enough for the models on it, with at least this much wood outside them, rounded up to the next 10 mm or half inch"
       note={!fit ? 'Import a model, and the bar can be fitted round it.'
         : fits ? 'The bar fits the models with this margin.'
-        : `Makes the bar ${fmtLen(fit.lengthMM, units)} long, ${fmtLen(round ? fit.sizeMM / 2 : fit.sizeMM, units)} ${round ? 'in radius' : 'a side'}${Math.abs(fit.shiftMM) < 1e-3 ? '' : ', and moves the models along it'}. The held ends are added, with room for the stems and the cutter.`} />
+        : `Makes the bar ${fmtLen(fit.lengthMM, units)} long, ${fmtLen(fit.sizeMM, units)} ${round ? 'in diameter' : 'a side'}${Math.abs(fit.shiftMM) < 1e-3 ? '' : ', and moves the models along it'}. The held ends are added, with room for the stems and the cutter.`} />
   )
 }
 
@@ -305,7 +305,7 @@ function RotaryFields({ r }: { r: RotaryStock }) {
         </ChoiceRow>
         <LengthRow label="Length" valueMM={r.lengthMM} onChange={(lengthMM) => setBar({ lengthMM })} />
         {round
-          ? <LengthRow label="Radius" valueMM={r.sizeMM / 2} onChange={(mm) => setBar({ sizeMM: mm * 2 })} />
+          ? <LengthRow label="Diameter" valueMM={r.sizeMM} onChange={(sizeMM) => setBar({ sizeMM })} />
           : <LengthRow label="Side" valueMM={r.sizeMM} onChange={(sizeMM) => setBar({ sizeMM })} />}
         <LengthRow label="Chuck end" valueMM={r.chuckMM} onChange={(chuckMM) => setBar({ chuckMM })} min={0} />
         <ChoiceRow label="Tailstock">
