@@ -55,7 +55,7 @@ interface ProfileFormState {
 
 const OPTIMIZE_HELP = `One operation for the whole sheet. The cuts are joined into as few continuous toolpaths as possible, carrying straight on through junctions so the machine need not slow for a corner, and the tool stays down in kerf already cut instead of lifting.
 
-Where two parts stand exactly one cutter apart (Nest with Gap: Cutter) the line between them is cut once. Corner rounding and the finishing pass are off.`
+Where two parts stand exactly one cutter apart (Nest with Gap: Cutter) the line between them is cut once. With a Finishing Pass they must stand further apart: nest with Gap: Toolpaths. Each part then gets a finishing lap of its own. Corner rounding is off.`
 
 const BRIDGE_HELP = `May cut straight across a gap between two parts, up to the distance set, when that joins two toolpaths and saves time. Never closer to a part than its own cut, never through a tab, never out into free stock.
 
@@ -130,10 +130,8 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     ? new Set(selectedPaths.filter((p) => !sheetIds.has(p.id)).map((p) => p.id))
     : batch.addedIds
   const removedPaths = sharedEdit ? sheetPaths.filter((p) => !selectedIds.has(p.id)) : batch.removed
-  // Not on a centerline cut (no wall) and not with Optimize Path (its routed network has no
-  // finishing pass of its own); both hide the controls, and a hidden setting must not act.
+  // Not on a centerline cut (no wall), which hides the controls: a hidden setting must not act.
   const finishing = form.finishPass && form.side !== 'centerline'
-    && !(form.side === 'outside' && selectedPaths.length > 1 && form.sharedLines)
   // How far the tool reaches past the path — the same definition the stamp and the
   // staleness check use, so the start height previewed here is the one generated.
   const footprintD = selectedPaths[0]?.d ?? ''
@@ -219,7 +217,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
       const [first, ...rest] = selectedPaths
       const bridgeMaxMM = form.bridgeGaps ? form.bridgeMaxMM : 0
       return {
-        settings: { toolId, side: 'outside', depthMM, depthPercent, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM: 0, finishPassMM: 0, springPass: false, sharedLines: true, bridgeMaxMM, cornerRelief: 'none', reliefShortPct, startFrom },
+        settings: { toolId, side: 'outside', depthMM, depthPercent, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM: 0, finishPassMM, springPass, sharedLines: true, bridgeMaxMM, cornerRelief: 'none', reliefShortPct, startFrom },
         items: [{
           key: sharedEdit ? editOp!.id : sheetKey,
           op: sharedEdit ? editOp : undefined,
@@ -309,11 +307,11 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
           stepDownValue({ valueMM: form.stepDownMM, manual: form.stepDownManual, autoMM: autoStepMM, freshMM: seedStepDownMM(selectedTool), units, onManual: (v) => up('stepDownManual', v), onStep: (v) => up('stepDownMM', v) }),
           { label: 'Ramp In', value: onOff(form.rampIn), changed: toDefault('rampIn', onOff) },
           ...(sided ? [{ label: 'Allowance', value: mm2(form.allowanceMM), changed: toDefault('allowanceMM', mm2) }] : []),
-          ...(sided && !sharing ? [
+          ...(sided ? [
             sized('Finishing', 'finishPass', 'finishPassMM', mm2),
             ...(form.finishPass ? [{ label: 'Spring', value: onOff(form.springPass), changed: toDefault('springPass', onOff) }] : []),
-            sized('Corners', 'roundCorners', 'cornerToleranceMM', mm2),
           ] : []),
+          ...(sided && !sharing ? [sized('Corners', 'roundCorners', 'cornerToleranceMM', mm2)] : []),
           directionValue(form.direction, toDefault('direction', capital)),
         ]}>
         {taperHint && <p className={noteCls}>{taperHint}</p>}
@@ -330,9 +328,8 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
             <p className={`${noteCls} mt-0.5`}>{allowanceHint}</p>
           </div>
         )}
-        {/* Hidden for centerline (no wall to finish) and for Optimize Path, whose routed
-            network cuts each line once and has no finishing lap of its own. */}
-        {form.side !== 'centerline' && !sharing && (
+        {/* Hidden for centerline: no wall to finish. */}
+        {form.side !== 'centerline' && (
           <div>
             <CheckRow id="profile-finish-pass" checked={form.finishPass} onChange={(v) => up('finishPass', v)}
               label="Finishing Pass" hint="one last pass at full depth" />

@@ -67,6 +67,14 @@ describe('a shared-line profile operation', () => {
     expect(Math.max(...xs)).toBeCloseTo(75, 9)
   })
 
+  it('passes its finishing pass on: the last lap runs along the finished wall', async () => {
+    useToolpathStore.setState({ operations: [sheet({ finishPassMM: 0.5 })] })
+    await generateOperation('S')
+    const cuts = get()!.segments.filter((s) => !s.rapid)
+    expect(Math.min(...cuts.map((s) => s.x))).toBeCloseTo(-3.5, 9)
+    expect(cuts.some((s) => Math.abs(s.x + 3) < 1e-9)).toBe(true)
+  })
+
   it('without Shared Lines it is an ordinary profile of its one path', async () => {
     useToolpathStore.setState({ operations: [sheet({ sharedLines: false, pathIds: undefined })] })
     await generateOperation('S')
