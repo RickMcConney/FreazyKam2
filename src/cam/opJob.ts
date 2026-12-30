@@ -227,6 +227,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
     if (!path) throw new Error('Source path not found')
     setSegments(opId, await runInWorkerFor(opId, 'generateProfile', path.d, tool, {
       side: op.side, depthMM: op.depthMM, stepDownMM: stepDown(tool, op.stepDownMM, op.depthMM, undefined, op.stepDownManual), direction: forSpindle(op.direction, spindleReversed),
+      openDirection: op.openDirection,
       startNear: op.entryHint, rampIn: op.rampIn, safeHeightMM,
       allowanceMM: op.allowanceMM,
       cornerToleranceMM: op.cornerToleranceMM,

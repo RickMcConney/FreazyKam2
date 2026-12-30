@@ -244,6 +244,10 @@ export function zPasses(depthMM: number, stepDownMM: number, startZMM = 0): numb
  *  touched off to the last tenth. */
 export const PLUNGE_CLEARANCE_MM = 2
 
+/** Where a rapid back down a hole or a kerf stops, over the floor cut last: chips fall back
+ *  in, and a rapid must not land on them. */
+export const RECUT_CLEARANCE_MM = 1
+
 /** The rapid down from safe height to where a plunge starts to feed, straight over the point
  *  it goes in at. None when safe height is no higher than that. Measured from the stock's top
  *  (Z0) for a cut that starts lower too: a pocket's floor is where the start height was read,

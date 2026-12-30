@@ -6,6 +6,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 - **Drill**, peck: between pecks the drill goes back down the hole at rapid and feeds from 1 mm above the last depth. It fed all the way down from the surface each time, so deep holes are much quicker. Generate again to get it.
 - **Drill**, peck, and **Profile** without **Ramp In**: the first plunge starts to feed 2 mm above the stock. It fed from safe height.
+- **Profile** on the **centerline** of an open line: **Direction** is now **Mixed** or **One way**. It was climb or conventional, which did nothing there. **Mixed** cuts there and back, as before. **One way** cuts every depth from the start of the line.
 
 ## December 29, 2026
 

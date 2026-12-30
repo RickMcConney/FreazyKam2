@@ -50,6 +50,8 @@ describe('the toolpath registry', () => {
             if (key === 'finishToolId') s.finishToolId = 'endmill-b'
             // A spring pass is a second finishing pass; with no finishing pass there is nothing to repeat.
             if (key === 'springPass') s.finishPassMM = 0.3
+            // Open lines are cut on the line; no other side takes them.
+            if (key === 'openDirection') s.side = 'centerline'
           }
           checkSettings(kind, s) // every value above is one the registry itself calls valid
           expect(shownBy(s)[key]).toEqual(s[key])
@@ -195,6 +197,20 @@ describe('a profile made through create_toolpath uses the saved settings of its 
 
   it('lets a setting given to create override the side\'s saved one', () => {
     expect(plan({ side: 'centerline', depthMM: 0.5 })).toMatchObject({ toolId: 'vbit-a', depthMM: 0.5 })
+  })
+})
+
+describe('the passes of open lines', () => {
+  const plan = (s: Record<string, unknown>) => TOOLPATH_KINDS.profile.plan([], s, ctx, []).settings
+  it('run there and back unless one way is asked for', () => {
+    expect(plan({ side: 'centerline' })).toMatchObject({ openDirection: 'mixed' })
+    expect(plan({ side: 'centerline', openDirection: 'oneWay' })).toMatchObject({ openDirection: 'oneWay' })
+  })
+  it('are no setting of a cut that has a side', () => {
+    expect(plan({ side: 'outside', openDirection: 'oneWay' }).openDirection).toBeUndefined()
+  })
+  it('take no other word', () => {
+    expect(() => checkSettings(TOOLPATH_KINDS.profile, { openDirection: 'climb' })).toThrow(/"openDirection" must be one of mixed, oneWay/)
   })
 })
 

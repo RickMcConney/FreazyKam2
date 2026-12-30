@@ -12,7 +12,7 @@
 // about a person clicking, not about what an operation is.
 
 import type { ReliefSetting } from '../cam/cornerRelief'
-import type { Tool, CuttingDirection, PassDirection } from '../store/toolStore'
+import type { Tool, CuttingDirection, OpenDirection, PassDirection } from '../store/toolStore'
 import type { CutSide, AddPayload, AnyOperation } from '../store/toolpathStore'
 import type { ImportedPath } from '../importers/svgImporter'
 import type { PocketStrategy } from '../cam/pocket'
@@ -246,7 +246,8 @@ const profile: ToolpathKind = {
     depthMM: DEPTH,
     depthPercent: DEPTH_PERCENT,
     stepDownMM: STEP_DOWN,
-    direction: DIRECTION,
+    direction: { ...DIRECTION, description: 'Cutting direction round closed shapes. Open lines have their own: openDirection' },
+    openDirection: { type: 'string', enum: ['mixed', 'oneWay'], description: 'Centerline cuts of open lines: mixed = there and back, no lift between depth passes (the default); oneWay = every pass from the start of the line, with a lift and a rapid back' },
     rampIn: RAMP_IN,
     allowanceMM: ALLOWANCE,
     cornerToleranceMM: { type: 'number', minimum: 0, description: 'Round sharp corners of the tool path by at most this, mm; 0 = sharp' },
@@ -285,6 +286,7 @@ const profile: ToolpathKind = {
         toolId: tool.id, side, ...depthOf('depthMM', s, base, ctx.thicknessMM),
         stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined,
         direction: (s.direction ?? base.direction) as CuttingDirection, rampIn: s.rampIn ?? base.rampIn,
+        openDirection: centerline ? (s.openDirection as OpenDirection | undefined) ?? base.openDirection : undefined,
         allowanceMM: s.allowanceMM ?? base.allowanceMM,
         cornerToleranceMM: centerline ? 0 : (s.cornerToleranceMM as number | undefined) ?? (base.roundCorners ? base.cornerToleranceMM : 0),
         finishPassMM, springPass: finishPassMM > 0 && ((s.springPass ?? base.springPass) as boolean),

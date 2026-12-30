@@ -4,7 +4,7 @@
 // shown: the same seed values, and the same rules for which tools an op may use.
 
 import { DEFAULT_RELIEF_SHORT_PCT, type ReliefSetting } from '../cam/cornerRelief'
-import type { Tool, ToolType, CuttingDirection, PassDirection } from '../store/toolStore'
+import type { Tool, ToolType, CuttingDirection, OpenDirection, PassDirection } from '../store/toolStore'
 import type { CutSide } from '../store/toolpathStore'
 import type { StartFrom } from '../cam/startHeight'
 import type { PocketStrategy } from '../cam/pocket'
@@ -90,6 +90,7 @@ export function profileFormDefaults(defaultTool: Tool | undefined, thicknessMM: 
     stepDownMM: seedStepDownMM(defaultTool),
     stepDownManual: false,
     direction: 'climb' as CuttingDirection,
+    openDirection: 'mixed' as OpenDirection,
     rampIn: true,
     allowanceMM: 0,
     roundCorners: true,

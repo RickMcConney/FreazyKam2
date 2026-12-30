@@ -7,11 +7,12 @@ import InfoPopover from '../../components/InfoPopover'
 import { supersededProfiles } from '../../ops/reviseBatch'
 import { ProfileTabs } from './ProfileTabs'
 import { useRegionPicking } from './useRegionPicking'
-import { skipOpenPaths, skippedOpenMsg } from '../../ops/containment'
+import { flattenCached, skipOpenPaths, skippedOpenMsg } from '../../ops/containment'
+import { isOpenSubpath } from '../../cam/pathFlattener'
 import { outermostPaths } from '../../ops/selectionKinds'
 import { type StartFrom, profileCutMarginMM, profileReliefMarginMM } from '../../cam/startHeight'
 import { useMemo } from 'react'
-import { useToolStore, type CuttingDirection } from '../../store/toolStore'
+import { useToolStore, type CuttingDirection, type OpenDirection } from '../../store/toolStore'
 import { useToolpathStore, pathIdsOf, type AnyOperation, type CutSide, type ProfileOperation } from '../../store/toolpathStore'
 import { useFormDefaultsStore, mergeWithDefaults } from '../../store/formDefaultsStore'
 import { usePathsStore, type ImportedPath } from '../../store/pathsStore'
@@ -34,6 +35,8 @@ interface ProfileFormState {
   /** The step-down was typed over the auto one (see BaseOperation.stepDownManual). */
   stepDownManual: boolean
   direction: CuttingDirection
+  /** The passes of open lines, which `direction` says nothing about. Centerline only. */
+  openDirection: OpenDirection
   rampIn: boolean
   allowanceMM: number
   roundCorners: boolean
@@ -52,6 +55,9 @@ interface ProfileFormState {
   bridgeMaxMM: number
   startFrom: StartFrom
 }
+
+const OPEN_DIRECTION_LABEL: Record<OpenDirection, string> = { mixed: 'Mixed', oneWay: 'One way' }
+const openWord = (v: OpenDirection) => OPEN_DIRECTION_LABEL[v]
 
 const OPTIMIZE_HELP = `One operation for the whole sheet. The cuts are joined into as few continuous toolpaths as possible, carrying straight on through junctions so the machine need not slow for a corner, and the tool stays down in kerf already cut instead of lifting.
 
@@ -82,7 +88,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
   const { form, setForm, up, setTool, selectedTool } = useOpForm<ProfileFormState>(() => {
     const base = editOp ? {
       toolId: editOp.toolId, side: editOp.side, depthMM: editOp.depthMM, depthPercent: editOp.depthPercent,
-      stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false, direction: editOp.direction, rampIn: editOp.rampIn ?? false,
+      stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false, direction: editOp.direction, openDirection: editOp.openDirection ?? 'mixed', rampIn: editOp.rampIn ?? false,
       allowanceMM: editOp.allowanceMM ?? 0,
       // A profile saved before the option existed has none, and stays unrounded.
       roundCorners: (editOp.cornerToleranceMM ?? 0) > 0,
@@ -130,6 +136,14 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     ? new Set(selectedPaths.filter((p) => !sheetIds.has(p.id)).map((p) => p.id))
     : batch.addedIds
   const removedPaths = sharedEdit ? sheetPaths.filter((p) => !selectedIds.has(p.id)) : batch.removed
+  // Climb and conventional are ways ROUND a shape; an open line has its own choice instead. A
+  // path can hold both (a drawing brought in as one).
+  const { hasOpen, hasClosed } = useMemo(() => {
+    const subpaths = form.side === 'centerline' ? selectedPaths.flatMap(flattenCached).filter((s) => s.length >= 2) : []
+    const hasOpen = subpaths.some(isOpenSubpath)
+    return { hasOpen, hasClosed: !hasOpen || subpaths.some((s) => !isOpenSubpath(s)) }
+  }, [form.side, selectedPaths])
+  const openLabel = hasClosed ? 'Open Lines' : 'Direction'
   // Not on a centerline cut (no wall), which hides the controls: a hidden setting must not act.
   const finishing = form.finishPass && form.side !== 'centerline'
   // How far the tool reaches past the path — the same definition the stamp and the
@@ -213,6 +227,8 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     // Not with Optimize Path, whose routed network has no loop of its own to relieve.
     const cornerRelief: ReliefSetting = side !== 'centerline' && !sharing ? form.cornerRelief : 'none'
     const { reliefShortPct } = form
+    // Whatever the shape, as the MCP writes it: it does nothing on a closed one.
+    const openDirection = side === 'centerline' ? form.openDirection : undefined
     if (sharing) {
       const [first, ...rest] = selectedPaths
       const bridgeMaxMM = form.bridgeGaps ? form.bridgeMaxMM : 0
@@ -233,7 +249,7 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
     const item = (path: ImportedPath, op?: ProfileOperation) =>
       ({ key: path.id, op, name: `Profile: ${path.name} (${tool.name})`, fields: { pathId: path.id } })
     return {
-      settings: { toolId, side, depthMM, depthPercent, stepDownMM, stepDownManual, direction, rampIn, allowanceMM, cornerToleranceMM, finishPassMM, springPass, sharedLines: false, bridgeMaxMM: 0, cornerRelief, reliefShortPct, startFrom },
+      settings: { toolId, side, depthMM, depthPercent, stepDownMM, stepDownManual, direction, openDirection, rampIn, allowanceMM, cornerToleranceMM, finishPassMM, springPass, sharedLines: false, bridgeMaxMM: 0, cornerRelief, reliefShortPct, startFrom },
       items: converting
         // The sheet becoming one op per part: every part is a new op, and the sheet goes.
         ? selectedPaths.map((path) => item(path))
@@ -312,12 +328,23 @@ export function ProfileForm({ onClose, editOp }: { onClose: () => void; editOp?:
             ...(form.finishPass ? [{ label: 'Spring', value: onOff(form.springPass), changed: toDefault('springPass', onOff) }] : []),
           ] : []),
           ...(sided && !sharing ? [sized('Corners', 'roundCorners', 'cornerToleranceMM', mm2)] : []),
-          directionValue(form.direction, toDefault('direction', capital)),
+          ...(hasClosed ? [directionValue(form.direction, toDefault('direction', capital))] : []),
+          ...(hasOpen ? [{ label: openLabel, value: openWord(form.openDirection), changed: toDefault('openDirection', openWord) }] : []),
         ]}>
         {taperHint && <p className={noteCls}>{taperHint}</p>}
         <StepDownField stepDownMM={form.stepDownMM} onStep={(v) => up('stepDownMM', v)}
           autoMM={autoStepMM} manual={form.stepDownManual} onManual={(v) => up('stepDownManual', v)} />
-        <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />
+        {hasClosed && <ToggleRow label="Direction" options={['climb', 'conventional'] as CuttingDirection[]} value={form.direction} onChange={(v) => up('direction', v)} />}
+        {hasOpen && (
+          <div>
+            <ToggleRow label={openLabel} options={['mixed', 'oneWay'] as OpenDirection[]} labels={OPEN_DIRECTION_LABEL} value={form.openDirection} onChange={(v) => up('openDirection', v)} />
+            <p className={`${noteCls} mt-0.5`}>
+              {form.openDirection === 'mixed'
+                ? 'Each depth is cut the other way from the last, with no lift between.'
+                : 'Every depth is cut from the start of the line: the tool lifts and goes back for each one, which takes longer.'}
+            </p>
+          </div>
+        )}
         {/* Hidden for centerline: there is no side for stock to be left on, and a field that
             silently does nothing is worse than an absent one. */}
         {sided && (
