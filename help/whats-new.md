@@ -20,6 +20,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - **Nest** is also under **Job** in the **CAM** half of the tool list.
 - **Profile** → **Optimize Path** can have a **Finishing Pass**. The line between two parts is roughed once, then each part gets a finishing lap of its own.
 - **Align** → **Distribute** has the same gap, under **Toolpaths**.
+- **Nest** packs tighter when parts may turn: it no longer stands a part on its point where lying flat takes less of the board.
 
 ## December 28, 2026
 
