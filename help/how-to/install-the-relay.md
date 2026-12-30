@@ -32,12 +32,13 @@ Open `http://fluidnc.local/flash/freazyKam.html`.
 
 | You see | Means |
 |---|---|
-| **FreazyKam link** | Done |
+| **FreazyKam link** | Done. Close it on a computer |
+| **not opened by FreazyKam** | An older relay. Fine on a computer; an iPad needs the new one |
 | A file downloads | v3: rename it to `404.htm` and upload again |
 | Blank or not found | It's on SD, not Flash, or the name is wrong |
 
 **v3 only:** the controller must join your WiFi, not run its own network.
 
-**Next:** [Connect to your machine](connect-to-your-machine.md)
+**Next:** [Connect to your machine](connect-to-your-machine.md), or [run it from an iPad](use-an-ipad.md)
 
 **Related:** [Why a relay is needed](../explanation/relay.md)

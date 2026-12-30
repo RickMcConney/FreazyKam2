@@ -2,6 +2,8 @@
 
 **First time?** [Install the relay file](install-the-relay.md), or use the [desktop app](install-the-desktop-app.md), which doesn't need it.
 
+**On an iPad?** Connecting works differently: [Run your machine from an iPad](use-an-ipad.md).
+
 **No machine at hand?** [Practise on the emulator](practise-on-the-emulator.md).
 
 1. Click **Machine** at the top of the window.

@@ -18,7 +18,7 @@
 
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { RelayLink, RelaySetupError, RELAY_CLOSED, type WsState } from './relayClient'
+import { RelayLink, RelaySetupError, framingRelayOrigin, RELAY_CLOSED, type WsState } from './relayClient'
 import { useUIStore } from '../store/uiStore'
 import { parseEsp800, parseEsp420Wifi, wsSessionPath, type ControllerInfo, type WifiStatus } from './fluidnc/esp800'
 import { parseStatus, applyStatus, holdComplete, EMPTY_POSITION, type Position } from './fluidnc/status'
@@ -1029,7 +1029,7 @@ export const useMachineStore = create<MachineState>()(
           // The Machine step is off there too (components/PhoneNotice).
           if (isPhone()) { set({ error: 'A phone is too small to run a machine from. Use a tablet or a computer.' }); return }
           // iPadOS opens the relay window over the whole app there, and closing it ends the link.
-          if (isIOSHomeScreenApp()) { set({ error: 'FreazyKam on the iPad home screen cannot run a machine: iPadOS puts the relay window over the whole app. Use a computer.' }); return }
+          if (isIOSHomeScreenApp() && !framingRelayOrigin()) { set({ error: 'This Home Screen icon cannot run a machine. Open FreazyKam from the controller instead: in Safari, go to http://fluidnc.local/flash/freazyKam.html#app' }); return }
           set({ link: 'connecting', error: null, relayMissing: false, info: null, position: EMPTY_POSITION })
           lineBuf = ''
           decoder = new TextDecoder()

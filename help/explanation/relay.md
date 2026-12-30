@@ -15,6 +15,15 @@ The **relay** is a tiny page stored on the controller. FreazyKam opens it in a s
 and passes messages through. Because the relay comes from the controller, the browser lets
 it talk to the controller.
 
+## Why an iPad does it the other way round
+
+On an iPad the relay window would cover FreazyKam. So there you open the relay yourself, and it
+shows FreazyKam inside its own page. Browsers block a plain page inside a secure one, but not a
+secure page inside a plain one.
+
+On a computer both ways work. The relay window is the better one: it keeps the tools and settings
+you have on freazykam.com, and works without internet once FreazyKam is installed.
+
 ## Why two file names
 
 - **FluidNC v4** serves any file on its flash as a page, so the relay can be called
@@ -38,4 +47,4 @@ instead of "not found". That's harmless.
 
 It isn't held to the browser's rule, so it can talk to the controller itself.
 
-**How-to:** [Install the relay](../how-to/install-the-relay.md) · [Install the desktop app](../how-to/install-the-desktop-app.md)
+**How-to:** [Install the relay](../how-to/install-the-relay.md) · [Use an iPad](../how-to/use-an-ipad.md) · [Install the desktop app](../how-to/install-the-desktop-app.md)

@@ -14,6 +14,12 @@
   content — so it opens THIS page in a popup and talks to it with postMessage.
   This page then talks to its own host, which is same-origin and plain http.
 
+  OPENED BY HAND instead (an iPad, where a second window covers the app), it turns inside
+  out: this page shows FreazyKam in a frame that fills it, and the frame is the other end of
+  the same pipe. The browser forbids http inside https, not https inside http. Add #app to
+  the address to go straight there, for a bookmark. To try a build that is not on
+  freazykam.com, #app=192.168.1.20:4181 loads it from that computer: private addresses only.
+
   A dumb pipe: no protocol knowledge, no timers (a background window's timers are
   throttled; WebSocket and postMessage events are not). Requests go to this host
   only, so the page cannot be used to reach other machines on the LAN.
@@ -45,6 +51,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FreazyKam link</title>
+<!-- For Add to Home Screen, which takes a screenshot of a page that names no icon. From the site, to keep this file small. -->
+<link rel="apple-touch-icon" href="https://freazykam.com/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="FreazyKam">
+<!-- Full screen from that icon, with no address bar. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <script>
   // Theme before first paint: the last one FreazyKam sent, else the system's.
   try { var t = localStorage.getItem('fk-theme'); if (t) document.documentElement.dataset.theme = t } catch (e) {}
@@ -89,6 +101,12 @@
   body.mini .head { border-bottom: 0; }
   body.mini .body { display: none; }
   #s { font-weight: 600; }
+  #open {
+    display: block; width: 100%; font: inherit; font-weight: 600; padding: 12px; margin: 4px 0 10px; cursor: pointer;
+    color: #fff; background: #2563eb; border: 0; border-radius: 6px;
+  }
+  #open[hidden] { display: none; }
+  #app { position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
   .ok { color: var(--ok); } .bad { color: var(--bad); }
 </style>
 </head>
@@ -97,7 +115,8 @@
   <div class="head"><span class="mark"></span><span id="label">FreazyKam link</span><button id="size" title="Shrink this window into the corner of the screen">Shrink</button></div>
   <div class="body">
     <p><span id="s">waiting for FreazyKam…</span></p>
-    <p>Keep this window open while controlling the machine. Shrink it into the corner, or minimise it.</p>
+    <button id="open" hidden>Open FreazyKam here</button>
+    <p id="hint">Keep this window open while controlling the machine. Shrink it into the corner, or minimise it.</p>
   </div>
 </div>
 <script>
@@ -141,11 +160,38 @@
     }
   }
 
+  // The app in a frame of this page. From freazykam.com, or for a test from a computer on this
+  // network: never from an address on the internet, as what is framed here runs the machine.
+  function hostApp() {
+    var m = /^#app=(localhost|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})(:\d{1,5})?$/.exec(location.hash)
+    var app = m ? 'http://' + m[1] + (m[2] || '') : ALLOWED[0]
+    ALLOWED = [app]
+    var frame = document.createElement('iframe')
+    frame.id = 'app'
+    frame.title = 'FreazyKam'
+    frame.allow = 'fullscreen; autoplay; clipboard-read; clipboard-write; screen-wake-lock'
+    frame.src = app + '/app/'
+    document.body.appendChild(frame)
+    parent = frame.contentWindow
+    document.title = 'FreazyKam'
+    // So a bookmark or a Home Screen icon made from here comes straight back to the app.
+    if (!/^#app/.test(location.hash)) history.replaceState(null, '', '#app')
+    listen()
+  }
+
   if (!parent) {
     sizeBtn.hidden = true
-    show('not opened by FreazyKam — open it from the app\'s Machine panel', 'bad')
+    // From a Home Screen icon there is no address bar to add #app in, so straight there as well.
+    if (navigator.standalone || /^#app(=|$)/.test(location.hash)) { hostApp(); return }
+    show('This page links FreazyKam to the machine.')
+    document.getElementById('hint').textContent = 'On a computer, use Connect in FreazyKam instead. It opens this page by itself.'
+    var openBtn = document.getElementById('open')
+    openBtn.hidden = false
+    openBtn.onclick = hostApp
     return
   }
+  listen()
+  post({ op: 'ready' })
 
   // Before the opener has spoken we don't know which allowed origin it is, so the
   // greeting goes to each of them; postMessage drops it for every non-matching one.
@@ -214,6 +260,7 @@
     }
   }
 
+  function listen() {
   window.addEventListener('message', function (e) {
     if (e.source !== parent || ALLOWED.indexOf(e.origin) < 0) return
     if (!peer) peer = e.origin
@@ -245,8 +292,7 @@
     if (ws) { ws.onclose = null; try { ws.close() } catch (e) {} }
     post({ op: 'closed' })
   })
-
-  post({ op: 'ready' })
+  }
 })()
 </script>
 </body>

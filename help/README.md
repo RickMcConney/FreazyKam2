@@ -126,6 +126,7 @@ Short steps for one task.
 **Run the machine (FluidNC)**
 - [Install the relay file (once)](how-to/install-the-relay.md)
 - [Connect to your machine](how-to/connect-to-your-machine.md)
+- [Run your machine from an iPad](how-to/use-an-ipad.md)
 - [Practise without a machine (emulator)](how-to/practise-on-the-emulator.md)
 - [Home and zero](how-to/home-and-zero.md)
 - [Find Z with a touch plate](how-to/probe-z.md)
