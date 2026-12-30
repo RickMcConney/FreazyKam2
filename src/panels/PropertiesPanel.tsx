@@ -1350,10 +1350,10 @@ export default function PropertiesPanel() {
     // it — the red errors, the yellow notes, the blue hub line.
     //
     // So the panel takes the free space instead (`flex-1`) and scrolls INSIDE it
-    // (`min-h-0 overflow-y-auto`). Its top edge is then fixed by whatever sits
+    // (`min-h-0 scroll-steady`). Its top edge is then fixed by whatever sits
     // above, which does not move, and a warning grows into the space below.
     <div className={[
-      'px-3 pt-1 pb-4 flex-1 min-h-0 overflow-y-auto transition-shadow duration-300',
+      'pl-3 pr-0.5 pt-1 pb-4 flex-1 min-h-0 scroll-steady transition-shadow duration-300',
       flashing ? 'ring-2 ring-inset ring-tint-select-fg' : '',
     ].join(' ')}>
       {/* The name is in the Properties section's header (design/LeftPanel). */}

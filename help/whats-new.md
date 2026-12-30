@@ -11,6 +11,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - Works in Safari from version 15.4, so on iPads that stop at iPadOS 15 too. It needed 16.4. A browser that is too old now says so, instead of asking you to reload.
 - **Nest** can start in any corner of the stock, or stand centred on an edge or in the middle. **Pack From** is now a picture of the board: click a corner, an edge or the middle, then pick **Horizontal** or **Vertical**. It shows how the board fills and where the offcut stays.
 - An outside **Profile** rolls the cutter round a sharp point of the part instead of swinging out past it. The point stays as sharp, and the cut no longer runs into the part next to it on a tight nest. **Optimize Path** does this where another part is in the way. Generate existing toolpaths again to get it.
+- The panels no longer jump sideways when a scrollbar appears or goes.
 - Machine step: at a tool change the **Job** card says **Waiting for you** and names the bit to fit.
 - Machine step: in **Alarm**, the card says what happened and what to do. After a limit switch, a move past the machine's travel or an emergency stop the button is **Reset**, as FluidNC ignores **Unlock** there.
 - Machine step: click the X, Y or Z position to type one. **Set** makes the spot where the tool stands that number, **Go** moves the axis there. See [Type a position](reference/machine-tab.md#type-a-position).

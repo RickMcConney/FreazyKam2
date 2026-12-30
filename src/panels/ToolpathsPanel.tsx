@@ -749,7 +749,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
       )}
 
       <div ref={listRef} onMouseLeave={() => hover([])}
-        className="relative flex-1 min-h-0 overflow-y-auto px-3 pb-3 space-y-1">
+        className="relative flex-1 min-h-0 scroll-steady pl-3 pr-0.5 pb-3 space-y-1">
         {/* Drop indicator — absolutely positioned so inserting it never reflows the rows
             out from under the pointer mid-drag. */}
         {dropY !== null && (

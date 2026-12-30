@@ -38,6 +38,10 @@ input, .tabular { font-variant-numeric: tabular-nums; }
 :hover::-webkit-scrollbar-thumb        { background-color: rgb(var(--border-strong)); }
 ::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:active       { background-color: rgb(var(--text-tertiary)); }
+/* A panel whose content does not move when its scrollbar comes or goes: the bar's 10 px are
+   always kept free. The panel takes them off its right padding (pr-1.5 for 16, pr-0.5 for 12),
+   so both sides look the same. */
+.scroll-steady { overflow-y: auto; scrollbar-gutter: stable; }
 /* Firefox has no ::-webkit-scrollbar: the standard properties, as close as they go. Only
    there, because in Chrome they would switch the rules above off. */
 @supports not selector(::-webkit-scrollbar) {
