@@ -145,7 +145,7 @@ the safe height. On a square bar it is the distance to the corners.
 
 ## Run it
 
-![The Machine step with a rotary: the A card beside X, Y and Z, the bar in its chuck beside the map with the CCW and CW buttons under it, and the A jog buttons beside Z](images/15-rotary-machine.png)
+![The Machine step with a rotary: the A card beside X, Y and Z, the bar in its chuck with the CCW and CW buttons under it, the outline of the loaded job's pawn on the map, and the A jog buttons beside Z](images/15-rotary-machine.png)
 
 1. Mount the bar, and zero **across** it on its centreline.
 2. Zero **along** it where the **Job** card says.

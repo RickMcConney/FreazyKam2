@@ -148,7 +148,7 @@ The turning arrow in the **Bed** header, with the angle beside it.
 
 With rotary stock, the bar is shown from its **tail end** instead, in its chuck, with the tool above it:
 
-![The bar in its chuck, seen from the tail end, beside the map](../../docs/images/15-rotary-end-view.png)
+![The bar in its chuck, seen from the tail end, beside the map with the outline of the loaded job's part](../../docs/images/15-rotary-end-view.png)
 
 | Mark | Meaning |
 |---|---|
