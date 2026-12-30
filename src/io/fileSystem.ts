@@ -2,6 +2,7 @@ import { buildProjectData } from './projectSave'
 import { useTimelineStore } from '../timeline/timelineStore'
 import { sanitizeFileName } from './filename'
 import { desktop } from '../desktop/bridge'
+import { isMobileSystem } from './pickFile'
 import { fileToSaveTo, setCurrentFile, stripExt, useCurrentFile } from './currentFile'
 import { useUIStore } from '../store/uiStore'
 import { useProjectStore } from '../store/projectStore'
@@ -22,12 +23,16 @@ interface SaveFilePickerOptions {
 type ShowSaveFilePicker = (opts?: SaveFilePickerOptions) => Promise<FsFileHandle>
 type ShowDirectoryPicker = () => Promise<FsDirHandle>
 
+// Android has these pickers too, but names the file after its TYPE (.fkam.json). There the save is a
+// download, which keeps the name it is given (download.ts).
 function getPicker(): ShowSaveFilePicker | null {
+  if (isMobileSystem()) return null
   const p = (window as unknown as { showSaveFilePicker?: ShowSaveFilePicker }).showSaveFilePicker
   return typeof p === 'function' ? p : null
 }
 
 function getDirPicker(): ShowDirectoryPicker | null {
+  if (isMobileSystem()) return null
   const p = (window as unknown as { showDirectoryPicker?: ShowDirectoryPicker }).showDirectoryPicker
   return typeof p === 'function' ? p : null
 }

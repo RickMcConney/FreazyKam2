@@ -13,8 +13,9 @@
 // HoverHighlightLayer). The pencil renames a path or a top-level folder in place
 // (tools/renamePaths — a path's toolpaths are renamed with it).
 import { useEffect, useLayoutEffect, useRef, useState, useMemo, createContext, useContext } from 'react'
+import { create } from 'zustand'
 import { ICON } from '../theme'
-import { Eye, EyeOff, Trash2, Layers, ChevronRight, ChevronDown, FolderOpen, Folder, Image, Box, Pencil, SlidersHorizontal } from 'lucide-react'
+import { Eye, EyeOff, Trash2, Layers, ChevronRight, ChevronDown, FolderOpen, Folder, Image, Box, Pencil, SlidersHorizontal, ListChecks } from 'lucide-react'
 import { usePathsStore, groupKeyOf, outerGroupOf, type ImportedPath } from '../store/pathsStore'
 import { useUIStore } from '../store/uiStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
@@ -27,13 +28,13 @@ import { pathVisual } from './pathVisual'
 import type { AnyOperation } from '../store/toolpathStore'
 import { sourceTree, type SourceItem } from './sourceTree'
 import { selectionItems } from '../design/CanvasContextMenu'
-import { openContextMenu } from '../ui/contextMenu'
+import { openContextMenu, RowMenuButton } from '../ui/contextMenu'
 
-// A row's buttons show on hover — and STAY while the row is selected, since a tablet has no
-// hover: there a tap selects the row, and its buttons are then there to be tapped.
-const reveal = (shown: boolean) => (shown ? 'opacity-100' : 'opacity-0 group-hover:opacity-100')
-const iconBtn = (shown: boolean) => `${reveal(shown)} p-0.5 rounded hover:bg-hover text-tertiary hover:text-primary transition-opacity`
-const deleteBtn = (shown: boolean) => `${reveal(shown)} p-0.5 rounded hover:bg-danger/40 text-tertiary hover:text-danger transition-opacity`
+// A row's buttons show on hover, and stay while the row is selected. A tablet has no hover: a
+// folder's few are always there, and a row with more has them in a menu (RowMenuButton).
+const reveal = (shown: boolean) => (shown ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 touch:opacity-100')
+const iconBtn = (shown: boolean) => `${reveal(shown)} p-0.5 touch:p-2 rounded hover:bg-hover text-tertiary hover:text-primary transition-opacity`
+const deleteBtn = (shown: boolean) => `${reveal(shown)} p-0.5 touch:p-2 rounded hover:bg-danger/40 text-tertiary hover:text-danger transition-opacity`
 // The list is ALPHABETICAL at every level, folders before rows — natural order, so
 // "Part 2" comes before "Part 10". The top level is in creation order (PathTree).
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
@@ -109,12 +110,20 @@ function metaOf(p: ImportedPath): string {
   return ''
 }
 
+/** SELECT SEVERAL: a finger has no Shift or ⌘, so while this is on every tap on a row adds it to the
+ *  selection or takes it out. Begun from a row's ⋯ menu, ended with Done above the list. */
+const useSeveral = create<{ on: boolean }>(() => ({ on: false }))
+
 /** A row's right click: what it stands for becomes the selection (unless it is in it
  *  already), and the canvas's selection menu opens on it, with Rename where it has one. */
 function rowMenu(e: React.MouseEvent, ids: string[], rename?: () => void) {
   const ps = usePathsStore.getState()
   if (!ids.every((id) => ps.selectedIds.includes(id))) ps.setSelectedIds(ids)
-  openContextMenu(e, selectionItems(rename ? [{ label: 'Rename', icon: <Pencil size={14} />, onSelect: rename }] : []), 'Object')
+  const touch = window.matchMedia('(pointer: coarse)').matches && !useSeveral.getState().on
+  openContextMenu(e, selectionItems([
+    ...(rename ? [{ label: 'Rename', icon: <Pencil size={14} />, onSelect: rename }] : []),
+    ...(touch ? [{ label: 'Select several', icon: <ListChecks size={14} />, title: 'Then tap rows to add or remove them', onSelect: () => useSeveral.setState({ on: true }) }] : []),
+  ]), 'Object')
 }
 
 // The row last clicked without Shift: where a Shift-click's range starts.
@@ -140,7 +149,7 @@ function clickRow(e: React.MouseEvent<HTMLElement>, ids: string[], plain: () => 
     }
   }
   anchorRow = row.dataset.row ?? null
-  if (e.shiftKey || e.metaKey || e.ctrlKey) {
+  if (e.shiftKey || e.metaKey || e.ctrlKey || useSeveral.getState().on) {
     const sel = selectedSet(ps.selectedIds)
     ps.setSelectedIds(ids.every((id) => sel.has(id))
       ? ps.selectedIds.filter((id) => !ids.includes(id))
@@ -183,7 +192,7 @@ function PathRow({ p }: { p: ImportedPath }) {
       {p.hidden ? (
         <button title="Restore (un-hide from boolean op)"
           onClick={(e) => { e.stopPropagation(); showPath(p.id) }}
-          className={`${reveal(true)} p-0.5 rounded hover:bg-hover text-warn transition-opacity`}>
+          className={`${reveal(true)} p-0.5 touch:p-2 rounded hover:bg-hover text-warn transition-opacity`}>
           <Eye size={ICON.sm} />
         </button>
       ) : (
@@ -196,6 +205,7 @@ function PathRow({ p }: { p: ImportedPath }) {
         <Trash2 size={ICON.sm} />
       </button>
       </span>}
+      {!renaming && <RowMenuButton onOpen={(e) => rowMenu(e, [p.id], () => setRenaming(true))} />}
     </li>
   )
 }
@@ -324,6 +334,7 @@ function GroupFolder({ groupId, name, members, openSource, toggleSource }: {
           <Trash2 size={ICON.sm} />
         </button>
         </span>}
+        {!renaming && <RowMenuButton onOpen={(e) => rowMenu(e, ids, () => setRenaming(true))} />}
       </div>
       {/* Member paths, in the file's own groups where it had any */}
       {!collapsed && <SourceItems items={tree} open={openSource} onToggle={toggleSource} />}
@@ -383,6 +394,7 @@ function OperationFolder({ folder, openSource, toggleSource }: {
           <Trash2 size={ICON.sm} />
         </button>
         </span>
+        <RowMenuButton onOpen={(e) => rowMenu(e, ids)} />
       </div>
       {open && <ul className="ml-5 space-y-0.5 mt-0.5"><PathTree paths={folder.paths} openSource={openSource} toggleSource={toggleSource} nested /></ul>}
     </li>
@@ -469,8 +481,9 @@ export default function PathsPanel() {
     if (next.has(key)) next.delete(key); else next.add(key)
     return next
   })
-  // The highlight never outlives the list (a click on a tab swaps it for another view).
-  useEffect(() => () => hover([]), [])
+  // Neither the highlight nor Select several outlives the list (a click on a tab swaps it for another view).
+  useEffect(() => () => { hover([]); useSeveral.setState({ on: false }) }, [])
+  const several = useSeveral((s) => s.on) && paths.length > 0
 
   // The paths by the sheet each lies on, in the sheets' reading order. A sheet holding
   // only hidden paths is not one of `cells` (hidden paths claim no sheet) and comes last.
@@ -489,6 +502,12 @@ export default function PathsPanel() {
   return (
     <OpsCtx.Provider value={byPath}>
     <div ref={rootRef} className="flex flex-col">
+      {several && (
+        <div role="status" className="sticky top-0 z-10 flex items-center gap-2 h-9 pl-2.5 pr-1 mb-1 rounded-md bg-raised border border-default text-body text-secondary">
+          <span className="flex-1 min-w-0 truncate">{selectedIds.length} selected · tap rows to add or remove</span>
+          <button type="button" onClick={() => useSeveral.setState({ on: false })} className="h-7 px-3 rounded-md font-semibold text-tint-select-fg hover:bg-hover">Done</button>
+        </div>
+      )}
       {paths.length === 0 ? (
         <div className="px-3 py-6 text-body text-tertiary text-center">
           <Layers size={ICON.lg} className="mx-auto mb-2 opacity-30" />

@@ -45,7 +45,7 @@ export function ProjectSheet() {
       <div className="flex-1 min-w-0 flex flex-col">
       <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
         <OtherMachineNote />
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 max-[899px]:grid-cols-1 gap-4">
           <Card title="Stock" help="setup"><StockCard /></Card>
           <Card title="Origin"><OriginCard /></Card>
           <Card title="Material" action={

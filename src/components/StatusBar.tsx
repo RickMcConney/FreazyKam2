@@ -18,6 +18,11 @@ import { useMachineStore } from '../machine/machineStore'
 import { useAppUpdate } from '../pwa/updateStore'
 import { helpAttr, WHATS_NEW } from '../help/helpTopics'
 import { openHelp } from '../help/HelpMode'
+import { cx } from '../ui'
+
+/** Off the bar when it is narrow, where the parts ran over each other. All of it is elsewhere too:
+ *  the machine on the Machine step, What's new in the top bar's menu. */
+const WIDE_ONLY = 'hidden min-[1120px]:flex'
 
 function modeLabel(activeTool: string, nodeEditPathId: string | null): string {
   if (nodeEditPathId) return 'Edit Points'
@@ -129,7 +134,7 @@ export default function StatusBar() {
         )}
       </div>
 
-      <div className="flex items-center gap-3 flex-shrink-0 whitespace-nowrap">
+      <div className="flex items-center gap-3 h-full flex-shrink-0 whitespace-nowrap">
         {showCanvas && (
           <span className="font-mono text-secondary tabular-nums" title="Pointer position from the origin">
             X <span className="inline-block min-w-[7ch] text-right">{cnc ? coord(cnc.x) : '–'}</span>
@@ -149,7 +154,7 @@ export default function StatusBar() {
         {/* The 1:1 button zooms against real size; this shows how close the view is to it, and
             recalibrates — on a display never calibrated it is the way in. */}
         {showCanvas && (
-          <button className="font-mono hover:text-primary" {...helpAttr('actual-size')}
+          <button className="h-full font-mono hover:text-primary" {...helpAttr('actual-size')}
             title={realPx === null ? 'Calibrate this screen so the 1:1 button shows parts at real size' : 'Zoom against real size on this screen — click to recalibrate'}
             onClick={() => setScreenCalibrationOpen(true)}>
             {realPx === null ? 'Calibrate' : <>Scale <span className="inline-block min-w-[5ch] text-right">{scaleLabel(viewScale, realPx)}</span></>}
@@ -159,29 +164,29 @@ export default function StatusBar() {
         {/* The stock, in view in every step (the tool list's stock row is Design's only): a
             click opens the project settings. From Rick's icon-panel. */}
         <button type="button" onClick={openProjectSettings} title="Stock material and size: open the project settings"
-          className="flex items-center gap-1.5 hover:text-primary">
+          className="h-full flex items-center gap-1.5 hover:text-primary">
           <span className="inline-block w-3 h-3 rounded-sm border border-strong"
             style={{ background: swatchFill(swatch) }} />
           <span>{materialInfo(material).label}</span>
           <span className="font-mono">{dims}</span>
         </button>
-        <span className="w-px h-3 bg-default" />
+        <span className={cx(WIDE_ONLY, 'w-px h-3 bg-default')} />
         {/* The machine's rigidity, as the stock beside it: a click opens where it is set. */}
         <button type="button" onClick={() => useUIStore.getState().setSheet('machine')} {...helpAttr('machine-profile')}
           title={`Machine rigidity ${machineRigidity} of 5 · ${rig.label}. Sets how aggressive auto feeds & speeds are: open the machine profile`}
-          className="flex items-center gap-1.5 hover:text-primary">
+          className={cx(WIDE_ONLY, 'items-center gap-1.5 hover:text-primary')}>
           <rig.Icon size={14} className={rig.color} />
           <span>{rig.label}</span>
         </button>
-        <span className="w-px h-3 bg-default" />
-        <span className="flex items-center gap-1.5" title="Machine name, when it has one, post-processor, and the machine link">
+        <span className={cx(WIDE_ONLY, 'w-px h-3 bg-default')} />
+        <span className={cx(WIDE_ONLY, 'items-center gap-1.5')} title="Machine name, when it has one, post-processor, and the machine link">
           <span className={link === 'connected' ? 'w-1.5 h-1.5 rounded-full bg-ok' : 'w-1.5 h-1.5 rounded-full bg-tertiary'} />
           {machineName && `${machineName} · `}{post} · {linkText}
         </span>
-        <span className="w-px h-3 bg-default" />
+        <span className={cx(WIDE_ONLY, 'w-px h-3 bg-default')} />
         <UpdateButton />
         <button type="button" onClick={() => openHelp(WHATS_NEW)} {...helpAttr('whats-new')}
-          title="What changed in each version" className="hover:text-primary">
+          title="What changed in each version" className={cx(WIDE_ONLY, 'items-center gap-1 hover:text-primary')}>
           FreazyKam {BUILD_DATE} · <span className="underline">What's new</span>
         </button>
       </div>

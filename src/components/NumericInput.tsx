@@ -196,8 +196,8 @@ export function NumericInput({ id, value, min, max, step, integer, onChange, cla
       {step !== undefined && steppers && (
         // Not tab stops: tabbing through a form should visit each field once, not three
         // times. mousedown is swallowed so clicking a chevron never pulls focus out of the
-        // input the user is editing.
-        <span className="flex flex-col flex-shrink-0 ml-1 leading-none">
+        // input the user is editing. Too small for a finger, so not on a touch screen.
+        <span className="flex touch:hidden flex-col flex-shrink-0 ml-1 leading-none">
           <button
             type="button" tabIndex={-1} aria-label="Increase"
             onMouseDown={(e) => e.preventDefault()}

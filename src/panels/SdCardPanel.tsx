@@ -13,6 +13,7 @@
 // the card, and Run runs exactly that.
 // An upload — through the button or dropped on the file list — becomes the job too.
 
+import { acceptFor } from '../io/pickFile'
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Bell, BellOff, RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, DraftingCompass, Send, CircleCheck, Circle, TriangleAlert, SlidersHorizontal } from 'lucide-react'
@@ -40,7 +41,7 @@ import { useMachineLibraryStore } from '../store/machineLibraryStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { willReachProgram } from '../cam/programOps'
 
-const iconBtn = 'p-1 rounded text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-transparent'
+const iconBtn = 'p-1 touch:p-2 rounded text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-transparent'
 const sectionCls = 'rounded-xl border border-subtle bg-raised'
 
 // THE MACHINE IN USE, at the head of the Machine step: the router this screen drives. With more
@@ -150,7 +151,7 @@ export default function SdCardPanel() {
         <button className={`${iconBtn} flex items-center gap-1`} title="Read the card's file list again" disabled={!connected || busy} onClick={() => void m.sdRefresh()}>
           <RefreshCw size={ICON.sm} className={busy ? 'animate-spin' : ''} />
         </button>
-        <input ref={fileRef} type="file" multiple className="hidden" accept=".nc,.gcode,.gc,.ngc,.tap,.txt"
+        <input ref={fileRef} type="file" multiple className="hidden" accept={acceptFor('.nc,.gcode,.gc,.ngc,.tap,.txt')}
           onChange={(e) => {
             const files = Array.from(e.target.files ?? [])
             e.target.value = ''
@@ -242,7 +243,7 @@ export default function SdCardPanel() {
                     onClick={() => { setArmed(null); void m.sdDelete(f.name) }}>Delete?</button>
                 )
                 : (
-                  <button className={`${iconBtn} opacity-0 group-hover:opacity-100 focus:opacity-100`} title="Delete"
+                  <button className={`${iconBtn} opacity-0 group-hover:opacity-100 touch:opacity-100 focus:opacity-100`} title="Delete"
                     disabled={busy || running} onClick={() => setArmed(f.name)}>
                     <Trash2 size={ICON.sm} />
                   </button>

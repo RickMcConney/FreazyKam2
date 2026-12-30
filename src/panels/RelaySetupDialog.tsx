@@ -24,7 +24,7 @@ interface Props {
 export function downloadRelay(name: string = RELAY_FILE_NAME) {
   // The name is load-bearing: FreazyKam opens /flash/freazyKam.html, and FluidNC v3
   // serves only its not-found page, 404.htm, inline.
-  downloadText(relayHtml, name, 'text/html')
+  downloadText(relayHtml, name)
 }
 
 const numCls = 'flex-shrink-0 w-6 h-6 rounded-full bg-inverse text-on-inverse text-xs font-semibold flex items-center justify-center'

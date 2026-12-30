@@ -22,7 +22,8 @@ import { Clock, Link2, Shapes } from 'lucide-react'
 import ConstraintsSection from '../panels/ConstraintsSection'
 import { useUIStore } from '../store/uiStore'
 import { armShape, showToolGroup } from './toolMenus'
-import { PickerTile } from '../ui'
+import { PickerTile, cx } from '../ui'
+import { usePanelFold, useTakePanelRoom } from './panelRoom'
 import { helpAttr } from '../help/helpTopics'
 import ShapePanel, { PART_TYPES, SHAPES, SHAPE_NAME, toolCardMeta } from '../panels/draw/ShapePanel'
 import { FormSlot } from './FormHost'
@@ -54,10 +55,13 @@ export function useStartPanel(): StartPanelKind | null {
 
 export default function StartPanel() {
   const kind = useStartPanel()
+  useTakePanelRoom('left', kind !== null)
+  const { folded, narrow } = usePanelFold('left')
   if (!kind) return null
   // 256 px, as the tool list's tiles: the narrowest every form, shape, part and the clock
   // still fit without a cut-off label or value (the closed tool settings go to one per row here).
-  const column = 'w-[256px] flex-shrink-0 flex flex-col bg-panel border-r border-default min-h-0 overflow-hidden'
+  // Folded on a narrow window it is hidden, not unmounted: the form in it stays open.
+  const column = cx('w-[256px] touch:w-[288px] flex-shrink-0 flex-col bg-panel border-r border-default min-h-0 overflow-hidden', narrow && folded ? 'hidden' : 'flex')
 
   if (kind === 'form') return <aside className={column} aria-label="Form"><FormSlot /></aside>
   if (kind === 'clock') return <aside className={column} aria-label="Clock"><ClockPanel /></aside>

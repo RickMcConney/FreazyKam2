@@ -7,6 +7,7 @@ import { memo, useCallback, useEffect, useMemo } from 'react'
 import { shortcutLabel, withShortcut } from '../shortcuts'
 import { ChevronLeft, ChevronRight, Wrench, ArrowLeft, CircleCheck, Loader2, TriangleAlert, X, Play, PanelRightClose, PanelRightOpen, SlidersHorizontal } from 'lucide-react'
 import { usePreflightLine } from './LeftPanel'
+import { usePanelFold, useTakePanelRoom } from './panelRoom'
 import { OP_ICONS, OpGlyph } from '../icons/registry'
 import { useSimStore } from '../store/simStore'
 import { useUIStore } from '../store/uiStore'
@@ -359,12 +360,13 @@ const FormHost = memo(function FormHost() {
 /** The panel folded, as Design's is: its way back in the corner, the operations as icons in the order
  *  they run, the one at the playhead marked and a click going to it, and the checks' dot. */
 function FoldedSim({ ops, cur }: { ops: SimOp[]; cur: number }) {
+  const { setFolded } = usePanelFold('right')
   const ui = () => useUIStore.getState()
   const pre = usePreflightLine()
   const tools = useToolStore((s) => s.tools)
   return (
     <>
-      <IconButton label="Show the panel" size={28} onClick={() => ui().setSimPanelCollapsed(false)}><PanelRightOpen size={16} /></IconButton>
+      <IconButton label="Show the panel" size={28} onClick={() => setFolded(false)}><PanelRightOpen size={16} /></IconButton>
       <span className="w-6 h-px bg-default my-1 flex-shrink-0" />
       <div className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden flex flex-col items-center gap-0.5 pb-1 pt-0.5">
         {ops.map((o, i) => {
@@ -403,12 +405,15 @@ export default function SimulatePanel() {
   const cur = opAt(ops, elapsed)
   // A form opens the panel by itself: it was asked for and has nowhere else to show. The form host
   // keeps its place either way, as unmounting it closes the form.
-  const collapsed = useUIStore((s) => s.simPanelCollapsed) && !formActive
+  // On a narrow window it takes the one unfolded place, and can still be folded, form and all.
+  useTakePanelRoom('right', formActive)
+  const { folded, narrow, setFolded } = usePanelFold('right')
+  const collapsed = folded && (narrow || !formActive)
 
   return (
-    <aside className={cx('flex-shrink-0 flex flex-col bg-panel border-l border-subtle overflow-hidden', collapsed ? 'w-[48px] items-center pt-3.5 pb-0.5' : 'w-[384px]')}
-      aria-label={formActive ? 'Form' : collapsed ? 'Simulation (folded)' : 'Simulation'}>
-      <div className={formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
+    <aside className={cx('flex-shrink-0 flex flex-col bg-panel border-l border-subtle overflow-hidden', collapsed ? 'w-12 items-center pt-3.5 pb-0.5' : 'w-[384px]')}
+      aria-label={collapsed ? 'Simulation (folded)' : formActive ? 'Form' : 'Simulation'}>
+      <div className={formActive && collapsed ? 'hidden' : formActive ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'contents'}>
         <FormHost />
       </div>
       {collapsed && <FoldedSim ops={gcode ? ops : []} cur={cur} />}
@@ -421,7 +426,7 @@ export default function SimulatePanel() {
           {gcode && (finished ? <Badge tone="ok">Done</Badge> : playing ? <Badge tone="live">Playing</Badge> : <Badge tone="idle">{elapsed > 0 ? 'Paused' : 'Ready'}</Badge>)}
           {!gcode && autoReload && <Badge tone="idle">Updating</Badge>}
           {gcode && <IconButton label="Close the simulation" size={24} onClick={closeSimulation}><X size={14} /></IconButton>}
-          <IconButton label="Fold the panel" size={28} onClick={() => useUIStore.getState().setSimPanelCollapsed(true)}><PanelRightClose size={16} /></IconButton>
+          <IconButton label="Fold the panel" size={28} onClick={() => setFolded(true)}><PanelRightClose size={16} /></IconButton>
         </header>
         <SheetSwitch />
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
@@ -484,9 +489,9 @@ export function SimViewBar() {
   const set = useUIStore((s) => s.setSim3d)
   const v2 = useUIStore((s) => s.sim2d)
   const set2 = useUIStore((s) => s.setSim2d)
-  const seg = (on: boolean) => cx('h-[26px] px-2.5 rounded-md text-label transition-colors',
+  const seg = (on: boolean) => cx('h-[1.625rem] px-2.5 rounded-md text-label transition-colors',
     on ? 'bg-hover text-primary font-semibold' : 'text-secondary hover:text-primary hover:bg-hover')
-  const tog = (on: boolean) => cx('h-[26px] px-2.5 rounded-md text-label transition-colors',
+  const tog = (on: boolean) => cx('h-[1.625rem] px-2.5 rounded-md text-label transition-colors',
     on ? 'bg-tint-select-bg text-tint-select-fg font-medium' : 'text-secondary hover:text-primary hover:bg-hover')
   return (
     // With the controls hidden the bar is too, until the pointer comes to where it is.

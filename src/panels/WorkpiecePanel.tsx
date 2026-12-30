@@ -512,7 +512,7 @@ export function MachineSettings() {
   return (
     <div className="flex-1 min-w-0 min-h-0 flex flex-col">
       <div className="flex-1 min-h-0 overflow-y-auto">
-        <div className="grid grid-cols-2 gap-x-6 px-2">
+        <div className="grid grid-cols-2 max-[899px]:grid-cols-1 gap-x-6 px-2">
           <div className="flex flex-col min-w-0">{router}</div>
           <div className="flex flex-col min-w-0">{moves}</div>
         </div>

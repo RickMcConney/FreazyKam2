@@ -105,7 +105,7 @@ function OpName({ opId, kind }: { opId: string; kind: string }) {
       title={`Rename "${op.name}": the name the G-code and the machine's display show for this toolpath`}
       className="group max-w-full flex items-center gap-1.5 -ml-1.5 px-1.5 rounded-md hover:bg-hover text-left">
       <span className="truncate">{op.nameIsCustom ? op.name : kind}</span>
-      <Pencil size={12} className="text-icon opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+      <Pencil size={12} className="text-icon opacity-0 group-hover:opacity-100 touch:opacity-100 transition-opacity flex-shrink-0" />
     </button>
   )
 }
@@ -382,7 +382,7 @@ export function ToggleRow<T extends string>({ label, options, value, onChange, l
         {options.map((o) => (
           <button key={o} onClick={() => onChange(o)} aria-pressed={value === o}
             className={[
-              'flex-1 h-[26px] text-label rounded-[5px] transition-colors capitalize',
+              'flex-1 h-[1.625rem] text-label rounded-[5px] transition-colors capitalize',
               value === o
                 ? 'bg-hover text-primary font-semibold shadow-sm'
                 : 'text-secondary hover:text-primary',
@@ -399,7 +399,7 @@ export function ToggleRow<T extends string>({ label, options, value, onChange, l
 
 // The class every numeric field in every operation form wears. Exported so a form that
 // lays its own field out still matches the ones built from LengthInput.
-export const FIELD_CLS = 'flex-1 h-[30px] bg-app border border-default rounded-md px-2.5 font-mono text-[12px] text-primary focus:outline-none focus:border-strong min-w-0'
+export const FIELD_CLS = 'flex-1 h-[1.875rem] bg-app border border-default rounded-md px-2.5 font-mono text-[12px] text-primary focus:outline-none focus:border-strong min-w-0'
 
 // A length field: held in mm, shown and typed in the user's chosen units.
 //
@@ -487,7 +487,7 @@ export function StartRow({ value, onChange, resolved, opId, brief = false }: {
             else if (v === 'manual') onChange({ mode: 'manual', zMM: resolved.zMM })
             else onChange({ mode: v as 'auto' | 'stock' })
           }}
-          className="flex-1 h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0"
+          className="flex-1 h-[1.875rem] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0"
         >
           <option value="auto">Auto (from earlier cuts)</option>
           <option value="stock">Stock top</option>
@@ -500,7 +500,7 @@ export function StartRow({ value, onChange, resolved, opId, brief = false }: {
           <>
             <LengthInput valueMM={mode.zMM} maxMM={0} stepMM={0.5}
               onChangeMM={(v) => onChange({ mode: 'manual', zMM: Math.min(0, v) })}
-              className="w-20 h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0"
+              className="w-20 h-[1.875rem] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0"
             />
           </>
         )}
@@ -974,7 +974,7 @@ export function GenerateBtn({ disabled, generating, onClick, label = 'Generate T
   const main = (
     <button onClick={(e) => { onClick(e); useUIStore.getState().setFormDirty(false) }} disabled={disabled || generating || upToDate}
       title={upToDate ? 'Nothing has changed since this toolpath was generated' : title}
-      className="relative flex-1 min-w-0 h-[34px] rounded-md text-body font-semibold bg-inverse hover:opacity-90 text-on-inverse disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1.5 overflow-hidden">
+      className="relative flex-1 min-w-0 h-[2.125rem] rounded-md text-body font-semibold bg-inverse hover:opacity-90 text-on-inverse disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1.5 overflow-hidden">
       {/* Fill behind the label, so the button itself is the progress bar. */}
       {showBar && (
         <span

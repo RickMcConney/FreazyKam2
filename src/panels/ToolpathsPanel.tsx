@@ -8,7 +8,8 @@ import { useTabStore } from '../store/tabStore'
 import { usePostProcessorStore } from '../store/postProcessorStore'
 import { regenerateAll, regenerateOperation } from '../cam/regenerate'
 import { openOperation, OP_TYPE_LABEL } from '../design/OpTags'
-import { openContextMenu } from '../ui/contextMenu'
+import { openContextMenu, RowMenuButton } from '../ui/contextMenu'
+import { TOUCH_SLOP_PX } from '../canvas/useTouchInput'
 import { openForm } from '../store/uiStore'
 import { toolHues } from '../design/toolHue'
 import { compactOpName, fmtMinSec } from '../design/format'
@@ -142,13 +143,14 @@ const pct = (share: number) => (share > 0 && share < 0.005 ? '<1%' : `${Math.rou
 
 // Row controls: in the row's own space (a list has the width a strip did not), shown on
 // hover — in place of the row's time, which hides meanwhile so the buttons can be big
-// enough and far enough apart to hit (still in the tooltip and the totals). Their mousedown stops there — the row itself is a drag handle, and grabbing the
+// enough and far enough apart to hit (still in the tooltip and the totals). Their press stops there — the row itself is a drag handle, and grabbing the
 // eye must not start a reorder.
 function RowButton({ title, onClick, className, children }: {
   title: string; onClick: () => void; className: string; children: React.ReactNode
 }) {
   return (
     <button title={title}
+      onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => { e.stopPropagation(); e.preventDefault() }}
       onClick={(e) => { e.stopPropagation(); onClick() }}
       className={`flex items-center justify-center w-6 h-6 rounded flex-shrink-0 text-tertiary ${className}`}>
@@ -171,6 +173,19 @@ function opSelected(op: AnyOperation, selectedIds: string[]): boolean {
   if (ids.length === 0) return false
   const sel = selectedSet(selectedIds)
   return ids.every((id) => sel.has(id))
+}
+
+/** The press handlers of what a drag moves (`beginDrag`). */
+type Grab = { onPointerDown: (e: React.PointerEvent) => void; onMouseDown: (e: React.MouseEvent) => void }
+
+/** What a finger drags by: anywhere else on the row it scrolls the list. A mouse drags by the
+ *  whole row, so a header without a grip of its own shows one on a touch screen only. */
+function Grip({ touchOnly = false }: { touchOnly?: boolean }) {
+  return (
+    <span data-grip className={cx('flex-shrink-0 self-stretch items-center justify-center touch:w-8 touch-none text-icon', touchOnly ? 'hidden touch:flex' : 'flex')}>
+      <GripVertical size={14} className="opacity-40 group-hover:opacity-100 touch:opacity-100" />
+    </span>
+  )
 }
 
 /** Where an operation stands in the simulation's playback. */
@@ -216,7 +231,7 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
   timeS: number | undefined
   /** That time as a fraction of the whole program's. */
   share: number
-  onGrab: (e: React.MouseEvent) => void
+  onGrab: Grab
 }) {
   const color = opColor(op)
   // A hidden operation is not just dimmed on the canvas — generateGcode skips it, so it
@@ -236,18 +251,20 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
     const name = draft.trim()
     if (name && name !== op.name) useToolpathStore.getState().updateOperation(op.id, { name, nameIsCustom: true })
   }
+  const openMenu = (e: React.MouseEvent) =>
+    openContextMenu(e, opMenuItems(op, tool, () => { setDraft(op.name); setRenaming(true) }), 'Operation')
   return (
-    <div data-op-id={op.id} data-sheet={sheet} onMouseDown={renaming ? undefined : onGrab} title={renaming ? undefined : opTitle(op, noCut, timeS, share)}
-      onContextMenu={renaming ? undefined : (e) => openContextMenu(e, opMenuItems(op, tool, () => { setDraft(op.name); setRenaming(true) }), 'Operation')}
+    <div data-op-id={op.id} data-sheet={sheet} {...(renaming ? {} : onGrab)} title={renaming ? undefined : opTitle(op, noCut, timeS, share)}
+      onContextMenu={renaming ? undefined : openMenu}
       onMouseEnter={() => onHover([op.id])} onMouseLeave={() => onHover([])}
       className={cx(
-        'group relative flex items-center gap-1.5 pl-1 pr-2 h-[42px] rounded-md border cursor-grab active:cursor-grabbing',
+        'group relative flex items-center gap-1.5 pl-1 pr-2 h-[42px] touch:h-12 rounded-md border cursor-grab active:cursor-grabbing',
         selected || play?.state === 'now' ? 'bg-hover' : 'border-transparent hover:bg-hover/60',
         hidden && !selected && 'border-dashed !border-default',
         dragging && 'opacity-30', ring,
       )}
       style={selected ? { borderColor: color } : undefined}>
-      <GripVertical size={14} className="flex-shrink-0 text-icon opacity-40 group-hover:opacity-100" />
+      <Grip />
       {stage !== 'rough' ? (
         <RowButton title={hidden ? 'Show — include in exported G-code' : 'Hide — exclude from exported G-code'}
           onClick={() => useToolpathStore.getState().toggleVisibility(op.id)} className="hover:text-primary">
@@ -306,6 +323,7 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
           <Trash2 size={14} />
         </RowButton>
       </span>
+      {!renaming && <RowMenuButton onOpen={openMenu} />}
     </div>
   )
 }
@@ -346,15 +364,11 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
   const listRef = useRef<HTMLDivElement>(null)
   // Gesture state in a ref (the window listeners read it mid-drag), mirrored into state
   // only for what has to re-render: the ghosted source rows and the drop indicator.
-  const dragRef = useRef<{ ids: string[]; sheet: string; startY: number; moved: boolean; to: number } | null>(null)
-  // What the last press was made with. The rows run on mouse events, which a tap also fires
-  // (the browser's compatibility events) but which do not say they came from a finger.
-  const pointerKindRef = useRef('mouse')
-  useEffect(() => {
-    const note = (e: PointerEvent) => { pointerKindRef.current = e.pointerType }
-    window.addEventListener('pointerdown', note, true)
-    return () => window.removeEventListener('pointerdown', note, true)
-  }, [])
+  const dragRef = useRef<{ ids: string[]; sheet: string; startY: number; moved: boolean; to: number
+    /** The finger or mouse that pressed; any other is ignored. */
+    pointer: number; touch: boolean
+    /** A finger beside the grip: it can tap, but travel is the list scrolling. */
+    tapOnly: boolean } | null>(null)
   const [draggingIds, setDraggingIds] = useState<string[]>([])
   const [dropY, setDropY] = useState<number | null>(null)
   // Two-click confirm for deleting a whole run — one row's × is cheap to undo, several
@@ -468,9 +482,13 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
   }
 
   // One handler for every grab: a row drags itself, a run header its whole block.
-  const beginDrag = (ids: string[], sheet: string) => (e: React.MouseEvent) => {
-    if (e.button !== 0) return
-    e.preventDefault()
+  const beginDrag = (ids: string[], sheet: string): Grab => ({
+    // The press must not take the keyboard from the drawing, nor start a text selection.
+    onMouseDown: (e) => { if (e.button === 0) e.preventDefault() },
+    onPointerDown: (e) => grab(ids, sheet, e),
+  })
+  const grab = (ids: string[], sheet: string, e: React.PointerEvent) => {
+    if (e.button !== 0 || dragRef.current) return
     // Shift-click (or Alt-click) is the fast path for hiding — one event for the whole
     // grabbed set, so shift-clicking a run header toggles that tool's work in a single step.
     if (e.shiftKey || e.altKey) {
@@ -478,7 +496,9 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
       if (ops.length > 0) useToolpathStore.getState().setOperationsVisible(ids, !ops.every((o) => o.visible))
       return
     }
-    dragRef.current = { ids, sheet, startY: e.clientY, moved: false, to: -1 }
+    const touch = e.pointerType === 'touch'
+    dragRef.current = { ids, sheet, startY: e.clientY, moved: false, to: -1, pointer: e.pointerId, touch,
+      tapOnly: touch && !(e.target as Element).closest('[data-grip]') }
   }
 
   // The window listeners are added once; what they call from this render is read through
@@ -487,11 +507,13 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
   const liveRef = useRef({ dropAt, moveOps, play })
   liveRef.current = { dropAt, moveOps, play }
   useEffect(() => {
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: PointerEvent) => {
       const d = dragRef.current
-      if (!d) return
-      // 4 px of travel separates a drag from a click, same threshold the canvas uses.
-      if (!d.moved && Math.abs(e.clientY - d.startY) < 4) return
+      if (!d || e.pointerId !== d.pointer) return
+      // 4 px of travel separates a drag from a click, same threshold the canvas uses. A finger
+      // is less steady (canvas/useTouchInput).
+      if (!d.moved && Math.abs(e.clientY - d.startY) < (d.touch ? TOUCH_SLOP_PX : 4)) return
+      if (d.tapOnly) { dragRef.current = null; return }
       if (!d.moved) { d.moved = true; setDraggingIds(d.ids); useUIStore.getState().setHoverOpIds([]) }
       const ops = useToolpathStore.getState().operations.filter((o) => d.ids.includes(o.id))
       const { index, y } = liveRef.current.dropAt(e.clientY, d.sheet,
@@ -499,12 +521,13 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
       d.to = index
       setDropY(index >= 0 ? y : null)
     }
-    const onUp = () => {
+    const drop = () => { dragRef.current = null; setDraggingIds([]); setDropY(null) }
+    // The browser took the finger to scroll with, or the system did: nothing moves.
+    const onCancel = (e: PointerEvent) => { if (e.pointerId === dragRef.current?.pointer) drop() }
+    const onUp = (e: PointerEvent) => {
       const d = dragRef.current
-      dragRef.current = null
-      setDraggingIds([])
-      setDropY(null)
-      if (!d) return
+      if (!d || e.pointerId !== d.pointer) return
+      drop()
       if (d.moved) {
         if (d.to >= 0) liveRef.current.moveOps(d.ids, d.to)
         return
@@ -515,9 +538,8 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
       // No travel: a plain click. Select the paths the operation is built from — so the
       // canvas shows WHICH geometry this row cuts — and open its edit form.
       //
-      // A FINGER's first tap only selects: the form replaces this list, and on a tablet the
-      // row's buttons (which hover shows a mouse) appear only once the row is selected — so
-      // opening at once would leave them unreachable. A second tap opens the form.
+      // A FINGER's first tap only selects: the form replaces this list, and a finger has no
+      // hover to show first which paths the row cuts. A second tap opens the form.
       //
       // The whole BATCH's paths, not this one operation's. This list is the program, so
       // it draws a row per operation, but the form the click opens edits every operation
@@ -527,7 +549,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
       const ops = useToolpathStore.getState().operations
       const op = ops.find((o) => o.id === d.ids[0])
       if (!op) return
-      if (pointerKindRef.current === 'touch' && !opSelected(op, usePathsStore.getState().selectedIds)) {
+      if (d.touch && !opSelected(op, usePathsStore.getState().selectedIds)) {
         const live = new Set(usePathsStore.getState().paths.map((p) => p.id))
         const ids = [...new Set(batchOf(op, ops).flatMap(pathIdsOf))].filter((id) => live.has(id))
         if (ids.length > 0) { usePathsStore.getState().setSelectedIds(ids); return }
@@ -535,11 +557,13 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
       // The form opens in this panel's place; its × comes back to the list.
       openOperation(op)
     }
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
     return () => {
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
     }
   }, [])
 
@@ -594,10 +618,11 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
           {/* The run header drags the whole block — moving a tool's worth of work is the
               common case, and doing it row by row would pass through orders with MORE
               tool changes than either end state. */}
-          <div onMouseDown={beginDrag(grabIds, sheet)}
+          <div {...beginDrag(grabIds, sheet)}
             onMouseEnter={() => hover(rowIds)} onMouseLeave={() => hover([])}
             title={`${toolLabel(run.toolId, tool)} — drag to move ${n === 0 ? 'the 3D profile it roughs for' : `all ${n} operation${n === 1 ? '' : 's'}`}`}
             className="group/run flex items-center gap-1.5 h-8 pl-0.5 pr-0.5 cursor-grab active:cursor-grabbing">
+            <Grip touchOnly />
             {/* Its own button: a click on the header opens the first operation's form. */}
             <RowButton title={runOpen ? `Fold — hide the ${rowCount} row${rowCount === 1 ? '' : 's'} on this tool` : `Unfold — show the ${rowCount} row${rowCount === 1 ? '' : 's'} on this tool`}
               onClick={() => toggleFold(foldKey)} className="!w-5 hover:text-primary">
@@ -607,7 +632,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
               <span className="font-semibold text-primary">{run.toolId === GCODE_IMPORT_TOOL_ID ? 'Imported G-code' : tool?.name ?? 'Unknown tool'}</span>
               {tool && <span className="ml-1.5 font-mono text-label text-tertiary">Ø{tool.diameterMM}</span>}
             </span>
-            {n > 0 && <span className="hidden group-hover/run:flex items-center gap-1.5 mr-1.5">
+            {n > 0 && <span className="hidden group-hover/run:flex touch:flex items-center gap-1.5 mr-1.5">
               {/* One event for the whole run rather than one per operation. */}
               <RowButton title={runVisible ? `Hide all ${n} — excluded from exported G-code` : `Show all ${n}`}
                 onClick={() => useToolpathStore.getState().setOperationsVisible(runIds, !runVisible)}
@@ -622,7 +647,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
                 setConfirmRun(null)
                 useToolpathStore.getState().deleteOperations(runIds)
               }}
-              className={confirmRun === confirmKey ? '!flex !text-white bg-danger-fill' : 'hidden group-hover/run:flex hover:text-danger'}>
+              className={confirmRun === confirmKey ? '!flex !text-white bg-danger-fill' : 'hidden group-hover/run:flex touch:flex hover:text-danger'}>
               <Trash2 size={15} />
             </RowButton>}
             {runTimeS > 0 && (
@@ -683,11 +708,12 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
             return (
               <div key={`batch-${g.key}-${first.id}`}>
                 <div data-op-id={bOpen ? undefined : first.id} data-last-op-id={bOpen ? undefined : last.id} data-sheet={sheet}
-                  onMouseDown={beginDrag(ids, sheet)}
+                  {...beginDrag(ids, sheet)}
                   onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
                   title={`${label} on ${what} — one Generate, edited together. Click to edit all ${n}, drag to move them`}
-                  className={cx('group/batch flex items-center gap-1.5 h-[42px] pl-1 pr-2 rounded-md border border-transparent cursor-grab active:cursor-grabbing hover:bg-hover/60',
+                  className={cx('group/batch flex items-center gap-1.5 h-[42px] touch:h-12 pl-1 pr-2 rounded-md border border-transparent cursor-grab active:cursor-grabbing hover:bg-hover/60',
                     draggingIds.includes(first.id) && 'opacity-50', !visible && 'opacity-60')}>
+                  <Grip touchOnly />
                   <RowButton title={bOpen ? 'Fold the batch' : `Unfold — list the ${n} operations`}
                     onClick={() => toggleFold(openKey)} className="!w-5 hover:text-primary">
                     {bOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
@@ -698,7 +724,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
                     <span className="truncate text-body text-primary">{label} · {what}</span>
                     <span className="truncate text-[11px] text-tertiary">{opSummary(first, ctx)}</span>
                   </span>
-                  <span className="hidden group-hover/batch:flex items-center gap-1">
+                  <span className="hidden group-hover/batch:flex touch:flex items-center gap-1">
                     <RowButton title={visible ? `Hide all ${n} — excluded from exported G-code` : `Show all ${n}`}
                       onClick={() => useToolpathStore.getState().setOperationsVisible(ids, !visible)}
                       className="hover:text-tint-select-fg">
@@ -712,7 +738,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
                       setConfirmRun(null)
                       useToolpathStore.getState().deleteOperations(ids)
                     }}
-                    className={confirmRun === confirmKey2 ? '!flex !text-white bg-danger-fill' : 'hidden group-hover/batch:flex hover:text-danger'}>
+                    className={confirmRun === confirmKey2 ? '!flex !text-white bg-danger-fill' : 'hidden group-hover/batch:flex touch:flex hover:text-danger'}>
                     <Trash2 size={15} />
                   </RowButton>
                   {timeS > 0 && <span className="flex-shrink-0 font-mono text-[12px] tabular text-secondary group-hover/batch:hidden">{fmtMinSec(timeS)}</span>}
@@ -782,7 +808,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
                   <span className="flex-1 min-w-0 truncate text-[11px] text-tertiary">
                     {n} op{n === 1 ? '' : 's'} · {tc} TC
                   </span>
-                  <span className="hidden group-hover/sheet:flex items-center gap-1.5">
+                  <span className="hidden group-hover/sheet:flex touch:flex items-center gap-1.5">
                     <RowButton title={visible ? `Hide all ${n} on ${name} — excluded from exported G-code` : `Show all ${n} on ${name}`}
                       onClick={() => useToolpathStore.getState().setOperationsVisible(ids, !visible)}
                       className="hover:text-tint-select-fg">

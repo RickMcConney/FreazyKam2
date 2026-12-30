@@ -20,7 +20,7 @@ export function MachineList() {
   const blocked = switchBlocked(useMachineStore((s) => s.link))
   const [deleting, setDeleting] = useState<MachineDef | null>(null)
   return (
-    <aside className="w-[210px] flex-shrink-0 flex flex-col border-r border-subtle bg-app" aria-label="Machines">
+    <aside className="w-[210px] max-[899px]:w-[170px] flex-shrink-0 flex flex-col border-r border-subtle bg-app" aria-label="Machines">
       {deleting && (
         <ConfirmSettingsDialog title={`Delete ${machineLabel(deleting)}?`} confirmLabel="Delete"
           intro="Its spindle and post-processor stay in your libraries."
@@ -44,7 +44,7 @@ export function MachineList() {
               {!on && (
                 <button type="button" aria-label={`Delete ${name}`} title={`Delete ${name}`}
                   onClick={() => setDeleting(m)}
-                  className="p-1.5 mr-1 rounded text-icon opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-danger">
+                  className="p-1.5 mr-1 rounded text-icon opacity-0 group-hover:opacity-100 touch:opacity-100 focus-visible:opacity-100 hover:text-danger">
                   <Trash2 size={14} />
                 </button>
               )}

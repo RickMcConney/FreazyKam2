@@ -136,7 +136,7 @@ export function PhotoVCarveForm({ onClose, editOp }: { onClose: () => void; edit
           <select id="photov-image"
             value={form.pathId}
             onChange={(e) => up('pathId', e.target.value)}
-            className="w-full h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong"
+            className="w-full h-[1.875rem] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong"
           >
             {imagePaths.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>

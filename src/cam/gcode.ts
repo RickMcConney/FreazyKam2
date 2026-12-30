@@ -1175,7 +1175,7 @@ export function generateGcodePerTool(
 }
 
 export function downloadGcode(content: string, filename: string) {
-  downloadText(content, filename.endsWith('.gcode') ? filename : `${filename}.gcode`, 'text/plain')
+  downloadText(content, filename.endsWith('.gcode') ? filename : `${filename}.gcode`)
 }
 
 // The longest each placeholder can come out: a 4-digit coordinate at 4 places with a

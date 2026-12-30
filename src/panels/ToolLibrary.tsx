@@ -10,7 +10,8 @@
 // and Use. Editing a tool there edits the library, as it would from the top bar.
 
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, CircleHelp, CopyPlus, Folder, FolderInput, FolderOpen, FolderPlus, Import, ListRestart, Plus, Search, Share, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, CircleHelp, CopyPlus, Folder, FolderInput, FolderOpen, FolderPlus, Import, ListRestart, Plus, Search, Share, Trash2, Pencil } from 'lucide-react'
+import { openContextMenu, RowMenuButton } from '../ui/contextMenu'
 import { NumericInput } from '../components/NumericInput'
 import { NUMERIC_HINT } from '../components/parseNumeric'
 import { RestoreToolsButton } from '../components/RestoreButtons'
@@ -136,7 +137,7 @@ function ToolLibrary({ onClose, chooser }: { onClose: () => void; chooser?: Tool
   const title = chooser ? `Choose a tool${chooser.purpose ? ` for ${chooser.purpose}` : ''}` : 'Tool library'
   const actions = (
     <>
-      <label className="flex items-center gap-2 w-[260px] h-9 px-3 rounded-lg bg-app border border-default focus-within:border-strong">
+      <label className="flex items-center gap-2 w-[260px] min-w-0 h-9 px-3 rounded-lg bg-app border border-default focus-within:border-strong">
         <Search size={15} className="text-icon flex-shrink-0" />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, size or folder"
           onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery('') } }}
@@ -196,7 +197,7 @@ function ToolLibrary({ onClose, chooser }: { onClose: () => void; chooser?: Tool
       )}
 
       {/* ── Folders and types ── */}
-      <aside className="w-[200px] flex-shrink-0 flex flex-col border-r border-subtle bg-app overflow-y-auto">
+      <aside className="w-[200px] max-[899px]:w-[160px] flex-shrink-0 flex flex-col border-r border-subtle bg-app overflow-y-auto">
         <div className="px-4 pt-4 pb-2 text-section uppercase text-tertiary">Folders</div>
         <div className="px-2 space-y-0.5">
           {['', ...folders].map((f) => {
@@ -220,11 +221,21 @@ function ToolLibrary({ onClose, chooser }: { onClose: () => void; chooser?: Tool
                   <span className="truncate">{f || MY_TOOLS}</span>
                 </button>
                 {f && !chooser && (
+                  <button onClick={() => setRenaming(f)} title={`Rename the folder "${f}"`}
+                    className="p-1 touch:hidden rounded text-icon hover:text-primary opacity-0 group-hover/f:opacity-100 focus:opacity-100">
+                    <Pencil size={13} />
+                  </button>
+                )}
+                {f && !chooser && (
                   <button onClick={() => setDeleting(planDeleteFolder(f))} title={`Delete the folder "${f}" and its tools`}
-                    className="p-1 rounded text-icon hover:text-danger opacity-0 group-hover/f:opacity-100 focus:opacity-100">
+                    className="p-1 touch:hidden rounded text-icon hover:text-danger opacity-0 group-hover/f:opacity-100 focus:opacity-100">
                     <Trash2 size={13} />
                   </button>
                 )}
+                {f && !chooser && isOpen && <RowMenuButton onOpen={(e) => openContextMenu(e, [
+                  { label: 'Rename', icon: <Pencil size={14} />, onSelect: () => setRenaming(f) },
+                  { label: 'Delete', icon: <Trash2 size={14} />, danger: true, onSelect: () => setDeleting(planDeleteFolder(f)) },
+                ], 'Folder')} />}
                 <span className="w-7 pr-2.5 text-right font-mono text-label text-tertiary tabular-nums">{n}</span>
               </div>
             )
@@ -285,17 +296,18 @@ function ToolLibrary({ onClose, chooser }: { onClose: () => void; chooser?: Tool
           {rows.length === 0 ? (
             <p className="p-4 text-body text-tertiary">{q ? `No tool matches "${query.trim()}".` : 'No tool of the ticked types in this folder.'}</p>
           ) : (
+            // Too narrow for every column: what goes is in the panel beside the list.
             <table className="w-full table-fixed border-collapse text-body">
               <thead className="sticky top-0 bg-raised z-[1]">
                 <tr className="border-b border-subtle">
                   <th className={th} style={{ width: 36 }} />
                   <SortTh label="Name" k="name" sortBy={sortBy} onSort={clickSort} />
-                  <SortTh label="Type" k="type" sortBy={sortBy} onSort={clickSort} width={112} />
+                  <SortTh label="Type" k="type" sortBy={sortBy} onSort={clickSort} width={112} className="max-[1239px]:hidden" />
                   <SortTh label={`Ø ${units}`} k="diameter" sortBy={sortBy} onSort={clickSort} width={84} />
-                  <th className={th} style={{ width: 60 }}>Flutes</th>
-                  <th className={th} style={{ width: 72 }}>RPM</th>
-                  <th className={th} style={{ width: 72 }} title={feedUnitOf(units, ft)}>Feed</th>
-                  <th className={th} style={{ width: 80 }} title={`Rated chip load, ${units} per tooth`}>Chip load</th>
+                  <th className={cx(th, 'max-[1239px]:hidden')} style={{ width: 60 }}>Flutes</th>
+                  <th className={cx(th, 'max-[899px]:hidden')} style={{ width: 72 }}>RPM</th>
+                  <th className={cx(th, 'max-[899px]:hidden')} style={{ width: 72 }} title={feedUnitOf(units, ft)}>Feed</th>
+                  <th className={cx(th, 'max-[1239px]:hidden')} style={{ width: 80 }} title={`Rated chip load, ${units} per tooth`}>Chip load</th>
                 </tr>
               </thead>
               <tbody>
@@ -314,12 +326,12 @@ function ToolLibrary({ onClose, chooser }: { onClose: () => void; chooser?: Tool
                         {t.name}
                         {q && <span className="ml-2 text-label text-tertiary">{folderOf(t) || MY_TOOLS}</span>}
                       </td>
-                      <td className="px-2 truncate text-secondary">{TOOL_TYPE_LABEL[t.type]}</td>
+                      <td className="px-2 truncate text-secondary max-[1239px]:hidden">{TOOL_TYPE_LABEL[t.type]}</td>
                       <td className="px-2 font-mono text-[12px] tabular-nums text-primary whitespace-nowrap">{fmtD(t.diameterMM)}{t.type === 'taper' ? ' tip' : ''}</td>
-                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary">{t.fluteCount}</td>
-                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary">{thousands(t.rpm)}</td>
-                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary">{t.type === 'drill' ? '—' : feedN(t.xyFeedMmMin)}</td>
-                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary">
+                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary max-[1239px]:hidden">{t.fluteCount}</td>
+                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary max-[899px]:hidden">{thousands(t.rpm)}</td>
+                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary max-[899px]:hidden">{t.type === 'drill' ? '—' : feedN(t.xyFeedMmMin)}</td>
+                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary max-[1239px]:hidden">
                         {t.type === 'drill' || t.chipLoadMM === undefined ? '—' : units === 'in' ? (t.chipLoadMM / 25.4).toFixed(4) : t.chipLoadMM.toFixed(3)}
                       </td>
                     </tr>
@@ -353,12 +365,12 @@ function ToolLibrary({ onClose, chooser }: { onClose: () => void; chooser?: Tool
   )
 }
 
-function SortTh({ label, k, sortBy, onSort, width }: {
-  label: string; k: ToolSortKey; sortBy: { key: ToolSortKey; dir: 'asc' | 'desc' } | null; onSort: (k: ToolSortKey) => void; width?: number
+function SortTh({ label, k, sortBy, onSort, width, className }: {
+  label: string; k: ToolSortKey; sortBy: { key: ToolSortKey; dir: 'asc' | 'desc' } | null; onSort: (k: ToolSortKey) => void; width?: number; className?: string
 }) {
   const on = sortBy?.key === k
   return (
-    <th className={cx(th, 'cursor-pointer hover:text-primary', on && 'text-secondary')} style={width ? { width } : undefined}
+    <th className={cx(th, 'cursor-pointer hover:text-primary', on && 'text-secondary', className)} style={width ? { width } : undefined}
       onClick={() => onSort(k)} title="Click to sort — a third click returns to the order they were added in">
       {label}
       {on && (sortBy!.dir === 'asc' ? <ChevronUp size={12} className="inline ml-0.5 -mt-0.5" /> : <ChevronDown size={12} className="inline ml-0.5 -mt-0.5" />)}

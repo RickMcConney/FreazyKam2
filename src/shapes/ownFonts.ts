@@ -1,4 +1,5 @@
 // Adding and deleting the user's own fonts (ownFontStore.ts keeps them).
+import { pickFile } from '../io/pickFile'
 import { useUIStore } from '../store/uiStore'
 import { fontLabel, ownFontFamily } from './fontLibrary'
 import { removeOwnFont, storeOwnFont } from './ownFontStore'
@@ -32,18 +33,6 @@ export function checkFontFile(bytes: ArrayBuffer, fileName: string): string {
   return (font.getEnglishName('fullName') || fileName.replace(/\.[^.]+$/, '')).trim()
 }
 
-function pickFile(): Promise<File | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    // .woff2 is let through to be told why not, rather than greyed out.
-    input.accept = '.ttf,.otf,.woff,.woff2,.ttc'
-    input.onchange = () => resolve(input.files?.[0] ?? null)
-    input.oncancel = () => resolve(null)
-    input.click()
-  })
-}
-
 /** Add a font to the user's own. `asked` names it when the font does not. Returns its family. */
 export async function keepFont(bytes: ArrayBuffer, asked: string): Promise<string> {
   const name = checkFontFile(bytes, asked)
@@ -61,7 +50,8 @@ export function reportFontError(name: string, err: unknown): null {
 
 /** Ask for a font file and add it. Its family, or null when nothing was added. */
 export async function addOwnFont(): Promise<string | null> {
-  const file = await pickFile()
+  // .woff2 is let through to be told why not, rather than greyed out.
+  const file = await pickFile('.ttf,.otf,.woff,.woff2,.ttc')
   if (!file) return null
   try {
     checkFontSize(file.size)

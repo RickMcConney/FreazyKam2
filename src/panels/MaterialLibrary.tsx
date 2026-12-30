@@ -63,7 +63,7 @@ export default function MaterialLibrarySheet({ onClose }: { onClose: () => void 
 
   const actions = (
     <>
-      <label className="flex items-center gap-2 w-[220px] h-9 px-3 rounded-lg bg-app border border-default focus-within:border-strong">
+      <label className="flex items-center gap-2 w-[220px] min-w-0 h-9 px-3 rounded-lg bg-app border border-default focus-within:border-strong">
         <Search size={15} className="text-icon flex-shrink-0" />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search materials"
           onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery('') } }}
@@ -96,7 +96,7 @@ export default function MaterialLibrarySheet({ onClose }: { onClose: () => void 
       )}
 
       {/* ── Groups ── */}
-      <aside className="w-[200px] flex-shrink-0 flex flex-col border-r border-subtle bg-app overflow-y-auto">
+      <aside className="w-[200px] max-[899px]:w-[160px] flex-shrink-0 flex flex-col border-r border-subtle bg-app overflow-y-auto">
         <div className="px-4 pt-4 pb-2 text-section uppercase text-tertiary">Materials</div>
         <div className="px-2 space-y-0.5">
           <SideRow on={!q && filter === 'all'} icon={<Layers size={15} className="text-icon" />} label="All" count={count('all')} onClick={() => { setFilter('all'); setQuery('') }} />
@@ -135,10 +135,10 @@ export default function MaterialLibrarySheet({ onClose }: { onClose: () => void 
                 <tr className="border-b border-subtle">
                   <th className={th} style={{ width: 36 }} />
                   <th className={th}>Name</th>
-                  <th className={th} style={{ width: 84 }}>Kind</th>
+                  <th className={cx(th, 'max-[1239px]:hidden')} style={{ width: 84 }}>Kind</th>
                   <th className={th} style={{ width: 104 }} title="Cutting resistance: how hard the material is to cut, relative to MDF at 0.8 (oak 1.4, aluminium 2.5). Set from cutting experience, not from a hardness test.">Resistance</th>
-                  <th className={th} style={{ width: 96 }} title={`Chip load for a 6 mm end mill, ${units} per tooth`}>Chip load</th>
-                  <th className={th} style={{ width: 96 }} title="Cutting-speed ceiling">{units === 'in' ? 'Max SFM' : 'Max m/min'}</th>
+                  <th className={cx(th, 'max-[899px]:hidden')} style={{ width: 96 }} title={`Chip load for a 6 mm end mill, ${units} per tooth`}>Chip load</th>
+                  <th className={cx(th, 'max-[1239px]:hidden')} style={{ width: 96 }} title="Cutting-speed ceiling">{units === 'in' ? 'Max SFM' : 'Max m/min'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -156,10 +156,10 @@ export default function MaterialLibrarySheet({ onClose }: { onClose: () => void 
                         {lib.overrides[m as BuiltinMaterial] && <span className="ml-2 text-label text-tertiary">edited</span>}
                         {!isBuiltinMaterial(m) && <span className="ml-2 text-label text-tertiary">yours</span>}
                       </td>
-                      <td className="px-2 text-secondary">{KIND_LABEL[info.kind]}</td>
+                      <td className="px-2 text-secondary max-[1239px]:hidden">{KIND_LABEL[info.kind]}</td>
                       <td className="px-2 font-mono text-[12px] tabular-nums text-secondary">{info.hardness.toFixed(2)}</td>
-                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary">{chip(info.chipLoadMM)}</td>
-                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary">
+                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary max-[899px]:hidden">{chip(info.chipLoadMM)}</td>
+                      <td className="px-2 font-mono text-[12px] tabular-nums text-secondary max-[1239px]:hidden">
                         {info.maxSurfaceSpeedMMin ? thousands(units === 'in' ? info.maxSurfaceSpeedMMin * FT_PER_M : info.maxSurfaceSpeedMMin) : '—'}
                       </td>
                     </tr>

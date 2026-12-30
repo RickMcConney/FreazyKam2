@@ -171,7 +171,7 @@ export function NodeEditForm({ onClose }: { onClose: () => void }) {
               minMM={0.01}
               stepMM={0.5}
               onChangeMM={(v) => up('radiusMM', v)}
-              className="w-full h-[30px] bg-app border border-default rounded-md px-2.5 font-mono text-[12px] text-primary focus:outline-none focus:border-strong"
+              className="w-full h-[1.875rem] bg-app border border-default rounded-md px-2.5 font-mono text-[12px] text-primary focus:outline-none focus:border-strong"
             />
           </>
         )}

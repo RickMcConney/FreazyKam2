@@ -194,7 +194,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
           <select id="p3d-stl-model"
             value={form.pathId}
             onChange={(e) => up('pathId', e.target.value)}
-            className="w-full h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong"
+            className="w-full h-[1.875rem] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong"
           >
             {stlPaths.length > 0 && <optgroup label="STL">
               {stlPaths.map((p) => (
@@ -242,7 +242,7 @@ export function Profile3dForm({ onClose, editOp }: { onClose: () => void; editOp
             if (v.startsWith('path:')) setForm((f) => ({ ...f, boundary: 'path', boundaryPathId: v.slice(5) }))
             else setForm((f) => ({ ...f, boundary: v as 'model' | 'outline' | 'outlineInside' | 'stock' }))
           }}
-          className="w-full h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong"
+          className="w-full h-[1.875rem] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong"
         >
           <option value="model">Model box</option>
           {/* A depth map's outline is its box: only an STL has one of its own. */}

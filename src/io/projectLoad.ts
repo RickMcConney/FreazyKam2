@@ -1,4 +1,4 @@
-import { setCurrentFile } from './currentFile'
+import { setCurrentFile, stripExt } from './currentFile'
 import { regenerateAll } from '../cam/regenerate'
 import { abortGeneration } from '../workers/abortGeneration'
 import { useProjectStore } from '../store/projectStore'
@@ -257,7 +257,7 @@ export function installProject(project: ParsedProject, fileName?: string) {
   if (merged.added > 0) useToolStore.setState({ tools: merged.tools })
   usePathsStore.getState().replacePaths(project.paths)
   useToolpathStore.getState().replaceOperations(merged.operations)
-  const nameFromFile = fileName?.replace(/\.[^.]+$/, '').trim()
+  const nameFromFile = fileName && stripExt(fileName).trim()
   useProjectStore.getState().setName(nameFromFile || project.name || 'Untitled Project')
 
   useTabStore.getState().replaceTabs(project.tabs)

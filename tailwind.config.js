@@ -58,7 +58,10 @@ export default {
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       // The design's type scale (00 Foundations).
+      // Tailwind's own xs and sm in px like the rest: the rem is bigger under a finger (index.css).
       fontSize: {
+        xs:      ['12px', { lineHeight: '16px' }],
+        sm:      ['14px', { lineHeight: '20px' }],
         title:   ['15px', { lineHeight: '20px', fontWeight: '600' }],
         body:    ['13px', { lineHeight: '18px' }],
         label:   ['12px', { lineHeight: '16px' }],
@@ -66,5 +69,8 @@ export default {
       },
     },
   },
-  plugins: [],
+  // A finger does not hover: a tap would leave the hover look on. What hover shows, `touch:` shows
+  // all the time.
+  future: { hoverOnlyWhenSupported: true },
+  plugins: [({ addVariant }) => addVariant('touch', '@media (pointer: coarse)')],
 }

@@ -140,7 +140,7 @@ export function PatternForm({ onClose, editCtx }: { onClose: () => void; editCtx
     save('pattern', form)
   }
 
-  const inputCls = 'flex-1 h-[30px] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0'
+  const inputCls = 'flex-1 h-[1.875rem] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong min-w-0'
   const fid = useId()
 
   return (

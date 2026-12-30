@@ -335,7 +335,7 @@ describe('the Machine tab and the interface travel whole', () => {
   })
 
   it('brings back every interface preference', () => {
-    const mine = { railView: 'list', railCollapsed: true, programOpen: false, projectCollapsed: true, aspectLocked: true, moveLocked: true,
+    const mine = { railView: 'list', narrowRailView: 'tiles', railCollapsed: true, programOpen: false, projectCollapsed: true, aspectLocked: true, moveLocked: true,
       alignTo: 'sheet', alignAsBlock: true, distributeGapMM: 12, sheetMarginMM: 25, darkMode: false, shapeFromCenter: true, penCurveType: 'arc-fit', lastShapeType: 'gear' } as const
     useUIStore.setState({ ...mine, moveLockedBeforeCam: null })
     useWorkpieceStore.setState({ feedTime: 's' })
@@ -353,8 +353,8 @@ describe('the Machine tab and the interface travel whole', () => {
   it('leaves alone a choice this build does not have, and a number that cannot be', () => {
     useUIStore.setState(useUIStore.getInitialState())
     useMachineStore.setState({ probePlateMM: 10, probeSearchMM: 25, jogStepIndex: 2 })
-    imported('interface', { railView: 'carousel', alignTo: 'moon', lastShapeType: 'dodecahedron', penCurveType: 'wavy', distributeGapMM: 'wide', sheetMarginMM: -4, darkMode: false })
-    expect(useUIStore.getState()).toMatchObject({ railView: 'tiles', alignTo: 'selection', lastShapeType: 'rectangle', penCurveType: 'catmull-rom', distributeGapMM: null, sheetMarginMM: 10, darkMode: false })
+    imported('interface', { railView: 'carousel', narrowRailView: 'carousel', alignTo: 'moon', lastShapeType: 'dodecahedron', penCurveType: 'wavy', distributeGapMM: 'wide', sheetMarginMM: -4, darkMode: false })
+    expect(useUIStore.getState()).toMatchObject({ railView: 'tiles', narrowRailView: 'list', alignTo: 'selection', lastShapeType: 'rectangle', penCurveType: 'catmull-rom', distributeGapMM: null, sheetMarginMM: 10, darkMode: false })
     imported('machineTab', { probePlateMM: -3, probeSearchMM: 0, jogStepIndex: 99, jogFeedXY: 1234 })
     expect(useMachineStore.getState()).toMatchObject({ probePlateMM: 10, probeSearchMM: 25, jogStepIndex: 2, jogFeedXY: 1234 })
   })

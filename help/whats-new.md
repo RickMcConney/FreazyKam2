@@ -8,6 +8,18 @@ Newest first. The date at the bottom right of the app is the version you have.
 - Fixed: **Send to card** said there were no toolpaths when the job was a G-code file you had opened. It now sends that file as it is.
 - Machine step: a loaded rotary job shows the outline of its part on the **Bed**, so you can see it is the right one. It was a line down the middle of the bar.
 - Rotary G-code names the bar it is for in a comment at the top. The Machine step warns when a loaded job is for another bar than the open project's, as **Probe Z** would then set the wrong height.
+- On a tablet or in a narrow window, one side panel is open at a time and the other folds to a strip, so the drawing keeps its room. The tools start as a list there; **Tiles** is one click away, and is remembered apart from your choice on a wide window.
+- In a narrow window, units, the assistant, the theme and help are in the **…** menu at the top right, and **Export** always fits.
+- **Machine** step on a tablet held upright: position, bed, overrides and jog are one column, with **STOP** always in view.
+- On a touch screen, buttons, rows and fields are bigger. What a mouse finds by hovering is always there, or under **⋯** on the row.
+- In **Program**, drag an operation by its grip with a finger. Anywhere else on the list, a finger scrolls.
+- The screen stays on while a job runs, where the browser allows it. It needs FreazyKam opened over https, and on an iPad iPadOS 16.4 or later.
+- On an iPad or an Android tablet, files are saved as `.fkam`, `.fkset` and `.gcode`, not as `.fkam.json`, and **Open** and **Import** take them. Files saved as `.fkam.json` open too.
+- On a touch screen, **⋯** → **Select several** on a row in **Objects** lets you tap more rows to add or remove them.
+- **Tool library:** a folder has a pencil to rename it. On a touch screen, open the folder and use its **⋯**.
+- FreazyKam asks the browser to keep your machines, tools and unsaved work when the device runs low on space. The browser may say no, so do keep a copy with **Export all settings…**.
+- FreazyKam on an iPad's home screen cannot run a machine, and **Connect** says so there. iPadOS puts the relay window over the whole app. Drawing, saving and exporting work as usual, and the installed app on a PC or Mac still connects.
+- On a phone, FreazyKam says it does not fit, and the **Machine** step is off: that screen is too small to run a machine from.
 - Works in Safari from version 15.4, so on iPads that stop at iPadOS 15 too. It needed 16.4. A browser that is too old now says so, instead of asking you to reload.
 - **Nest** can start in any corner of the stock, or stand centred on an edge or in the middle. **Pack From** is now a picture of the board: click a corner, an edge or the middle, then pick **Horizontal** or **Vertical**. It shows how the board fills and where the offcut stays.
 - An outside **Profile** rolls the cutter round a sharp point of the part instead of swinging out past it. The point stays as sharp, and the cut no longer runs into the part next to it on a tight nest. **Optimize Path** does this where another part is in the way. Generate existing toolpaths again to get it.

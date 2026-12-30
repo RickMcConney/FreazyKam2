@@ -22,7 +22,8 @@
 // Draw puts it back as it was. Beside the list's title, Tiles / List sets the rows as tiles
 // (icon over name, three across, in a wider panel; the first choice and the default) or as a
 // list (icon and name on a line). All of it is remembered (uiStore railCollapsed,
-// railMode, railView).
+// railMode, railView). On a narrow window, a tablet, the list is the default, and the choice
+// there is remembered on its own (narrowRailView).
 //
 // A row arms its tool or opens its form in the start panel, which takes the list's place
 // until it is done or closed (design/StartPanel): something new is set up where it was started. The same rows open as a small menu by the part from a right
@@ -34,17 +35,18 @@ import { useSetupFacts } from './setupFacts'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { forStock, HOLD_DOWN_LIST, JOB_LIST, PATH_TOOL_LIST, TOOLPATH_LIST, unfitReason, type Entry } from './AddToolpaths'
 import { openHoldDown, type HoldDownForm } from './openHoldDown'
-import { useUIStore, openForm, CAM_GROUPS, railModeOf, type RailMode } from '../store/uiStore'
+import { useUIStore, openForm, railModeOf, type RailMode } from '../store/uiStore'
 import { usePathsStore } from '../store/pathsStore'
 import { HOLD_DOWN_ICONS, OP_ICONS, PATH_TOOL_ICONS, RAIL_ICONS, type IconComponent } from '../icons/registry'
 import { SHAPES, SHAPE_NAME } from '../panels/draw/ShapePanel'
 import { opColor } from '../colors'
 import { withShortcut } from '../shortcuts'
 import { helpAttr, type HelpTopic } from '../help/helpTopics'
-import { cx, Segmented, TILE_CLS, TileLabel, tileLook } from '../ui'
+import { cx, Segmented, TILE_CLS, TILE_INNER, TileLabel, tileLook } from '../ui'
 import { selectAllOnSheet } from '../canvas/useSheets'
 import { armShape, showToolGroup } from './toolMenus'
 import { useStartPanel } from './StartPanel'
+import { usePanelFold } from './panelRoom'
 
 type Row = {
   key: string
@@ -165,10 +167,11 @@ export default function ToolRail() {
   // While something new is set up its panel stands in the list's place. The list is hidden,
   // not unmounted: it still switches to the half of what is active, and comes back
   // scrolled where it was.
-  const replaced = useStartPanel() !== null
-  const collapsed = useUIStore((s) => s.railCollapsed)
+  // On a narrow window with the right panel open, both are folded, and the strip shows.
+  const { folded: collapsed, narrow, setFolded } = usePanelFold('left')
+  const replaced = useStartPanel() !== null && !(narrow && collapsed)
   const mode = useUIStore((s) => s.railMode)
-  const tiles = useUIStore((s) => s.railView) === 'tiles' && !collapsed
+  const tiles = useUIStore((s) => (narrow ? s.narrowRailView : s.railView)) === 'tiles' && !collapsed
   const groups = allGroups.filter((g) => railModeOf(g.key) === mode)
   // A tool armed or a form opened from elsewhere (⌘K, a menu, a key) shows in the list, in
   // its half. Only when what is active changes, so switching half by hand stays switched.
@@ -234,13 +237,13 @@ export default function ToolRail() {
         r.active ? 'bg-hover border-default text-primary font-semibold' : 'bg-raised border-subtle text-secondary')}
         {...(r.help ? helpAttr(r.help) : {})}>
         <button type="button" data-row onClick={() => { hideTip(); r.onClick() }} aria-label={r.name} aria-pressed={r.active} title={r.title}
-          className="flex-1 flex flex-col items-center justify-start gap-1 px-px pt-2.5 hover:text-primary hover:bg-hover transition-colors">
+          className={cx('flex-1 hover:text-primary hover:bg-hover transition-colors', TILE_INNER)}>
           {icon(r)}
           {/* The same name box as every tile's (ui TileLabel), so a one-line name sits level with its neighbours'. */}
           <TileLabel name={r.name} />
         </button>
         <button type="button" aria-label="Pick another shape or part" title={more.label} onClick={pick}
-          className="h-[20px] flex-shrink-0 flex items-center justify-center gap-0.5 border-t border-subtle text-[11px] font-normal text-tertiary hover:text-primary hover:bg-hover transition-colors">
+          className="h-5 touch:h-8 flex-shrink-0 flex items-center justify-center gap-0.5 border-t border-subtle text-[11px] font-normal text-tertiary hover:text-primary hover:bg-hover transition-colors">
           {more.count} more<ChevronDown size={11} />
         </button>
       </div>
@@ -265,7 +268,7 @@ export default function ToolRail() {
     <>
       <nav aria-label="Tools"
         className={cx('flex-shrink-0 flex-col min-h-0 bg-panel border-r border-default overflow-hidden pt-1.5', replaced ? 'hidden' : 'flex',
-          collapsed ? 'w-[48px] items-center' : tiles ? 'w-[256px] px-1.5' : 'w-[184px] px-1.5')}>
+          collapsed ? 'w-12 items-center' : tiles ? 'w-[256px] px-1.5' : 'w-[184px] px-1.5')}>
         {/* Tiles / List and the fold of the whole list, without a title: the list
             speaks for itself, and a title did not fit beside them in the narrow list. Under it
             the stock, then the Draw / CAM switch, then Measure and Constrain: always in
@@ -274,14 +277,14 @@ export default function ToolRail() {
         <div className={cx('flex items-center gap-1 flex-shrink-0 h-8 mb-[11px]', collapsed ? 'justify-center' : 'pr-0.5')}>
           {/* First, in the same spot folded or not, so folding and unfolding is one click with
               the pointer left where it is. */}
-          <button type="button" onClick={() => { hideTip(); ui().setRailCollapsed(!collapsed) }}
+          <button type="button" onClick={() => { hideTip(); setFolded(!collapsed) }}
             title={collapsed ? 'Show the tools\' names' : 'Fold the list to its icons'}
             aria-label={collapsed ? 'Expand the tool list' : 'Collapse the tool list'}
             className={cx('flex items-center justify-center w-7 h-7 rounded-md text-icon hover:text-primary hover:bg-hover flex-shrink-0', !collapsed && 'ml-1')}>
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </button>
           {!collapsed && (
-            <Segmented size="sm" value={tiles ? 'tiles' : 'list'} onChange={(v) => ui().setRailView(v)} title="Show the tools as"
+            <Segmented size="sm" value={tiles ? 'tiles' : 'list'} onChange={(v) => (narrow ? ui().setNarrowRailView : ui().setRailView)(v)} title="Show the tools as"
               className="[&>button]:px-1.5 mr-auto"
               options={[
                 { value: 'tiles', label: '', icon: <LayoutGrid size={14} aria-label="Tiles" />, title: 'Tiles: three across' },
@@ -314,13 +317,13 @@ export default function ToolRail() {
           collapsed ? 'items-center w-full' : '-mx-1.5 px-1.5')}>
         {groups.map((g, i) => (
           // 20 px under a group's rows, and 6 px between its title and them, so the next title
-          // reads as the start of a new group rather than one more row. In CAM, Toolpaths, Hold-down and Job are each a step of
-          // their own, set further apart. Folded to icons, a rule stands for the title.
+          // reads as the start of a new group rather than one more row. The title starts where its rows
+          // do: at the tiles' edge, or at the list's icons. Folded to icons, a rule stands for the title.
           <div key={g.key} data-group={g.key} role="group" aria-label={g.label}
-            className={cx('flex flex-col flex-shrink-0', collapsed ? 'items-center' : 'mb-5', !collapsed && i > 0 && CAM_GROUPS.has(g.key) && 'mt-4')}>
+            className={cx('flex flex-col flex-shrink-0', collapsed ? 'items-center' : 'mb-5')}>
             {collapsed
               ? i > 0 && <span className="w-6 h-px bg-default my-1.5" />
-              : <div className="flex items-center h-7 mb-1.5 px-2 text-section uppercase text-primary"><span className="truncate">{g.label}</span></div>}
+              : <div className={cx('flex items-center h-7 mb-1.5 text-section uppercase text-primary', !tiles && 'px-2')}><span className="truncate">{g.label}</span></div>}
             {rows(g.rows)}
           </div>
         ))}
