@@ -7,8 +7,14 @@
 /* The logo PNGs are cut in the page's own background colour (the groove), so each
    one only reads on its matching theme — the <picture> swaps them with the OS. */
 .hero-logo img {
-  display: block; margin: 0 auto 40px;
+  display: block; margin: 0 auto 22px;
   width: min(100%, 520px); height: auto;
+}
+.hero-slogan {
+  margin: 0 0 30px;
+  font-size: clamp(1.25rem, 3.2vw, 1.7rem);
+  line-height: 1.25; letter-spacing: -0.015em; font-weight: 600;
+  color: var(--fg);
 }
 .hero h1 {
   margin: 0 0 18px;
@@ -24,6 +30,7 @@
   color: var(--fg-muted);
 }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.hero-platforms { margin: 16px 0 0; font-size: 0.89rem; color: var(--fg-muted); }
 .hero-note {
   margin-top: 20px; font-size: 0.87rem; color: var(--fg-faint);
   display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center;

@@ -9,7 +9,7 @@
     <title>FreazyKam — CNC CAM in the browser</title>
     <meta
       name="description"
-      content="Free browser-based CNC CAM for makers and woodworkers. Draw or import 2D vectors, generate profile, pocket, V-carve, inlay and 3D toolpaths, simulate the cut, and export G-code. No account needed."
+      content="Free and easy CNC CAM for makers and woodworkers, in the browser or as a desktop app. Draw or import, generate profile, pocket, V-carve, inlay, 3D and rotary toolpaths, simulate the cut, and export G-code or run your FluidNC machine. No account needed."
     />
     <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
@@ -22,7 +22,7 @@
     <meta property="og:title" content="FreazyKam — CNC CAM in the browser" />
     <meta
       property="og:description"
-      content="Draw or import 2D vectors, generate toolpaths, simulate the cut, and export G-code — all in the browser, all on your own machine."
+      content="The Free and Easy CAM. Draw or import, generate toolpaths, simulate the cut, and export G-code or run your FluidNC machine — in the browser or as a desktop app."
     />
     <meta property="og:image" content="https://freazykam.com/og-card.png" />
     <meta property="og:image:width" content="1200" />
@@ -64,17 +64,24 @@
           <source srcset="/logo-dark.png" media="(prefers-color-scheme: dark)" />
           <img src="/logo-light.png" width="2400" height="593" alt="FreazyKam" />
         </picture>
+        <p class="hero-slogan">The Free and Easy CAM</p>
         <h1>Turn a drawing into<br /><span class="accent">G-code your CNC can run.</span></h1>
         <p class="lede">
-          FreazyKam is a complete CAM workshop that runs in your browser. Draw or import
-          2D vectors, set up your stock and tools, generate toolpaths, watch the cut in
-          3D, and export G-code for your machine.
+          FreazyKam is a complete CAM workshop, in your browser or as a desktop app. Draw or
+          import a design, set up your stock and tools, generate toolpaths and watch the cut
+          in 3D. Then export the G-code, or run a FluidNC machine straight from the app.
         </p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="/app/">Launch app</a>
+          <!-- /releases/latest skips pre-releases: publish a new desktop version as a normal
+               release, or this keeps opening the one before it. -->
+          <a class="btn btn-ghost btn-lg" href="https://github.com/RickMcConney/FreazyKam2/releases/latest">Download desktop app</a>
           <a class="btn btn-ghost btn-lg" href="/docs/01-quick-start.html">Quick start &rarr;</a>
-          <a class="btn btn-ghost btn-lg" href="/help/">Help &amp; how-to</a>
         </div>
+        <p class="hero-platforms">
+          Desktop app for Mac, Windows and Linux &middot;
+          <a href="/help/how-to/install-the-desktop-app.html">How to install it</a>
+        </p>
         <p class="hero-note">
           <span>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>
@@ -82,21 +89,27 @@
           </span>
           <span>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>
-            No account, no install
+            No account needed
+          </span>
+          <span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>
+            Works offline after the first visit
           </span>
         </p>
       </div>
 
       <div class="wrap shot">
         <figure>
-          <img
-            src="/shots/design.jpg" width="1600" height="991" fetchpriority="high"
-            alt="The FreazyKam workspace: a drawing on the canvas, an operation form open on the right, and the objects and operations strips along the bottom."
-          />
+          <picture>
+            <source srcset="/shots/design-dark.jpg" media="(prefers-color-scheme: dark)" />
+            <img src="/shots/design-light.jpg" width="1600" height="1028" fetchpriority="high"
+              alt="The Design step: the tool list on the left, a gnome-shaped tray with its pocket and profile toolpaths on the canvas, and the Objects list on the right." />
+          </picture>
           <figcaption>
-            Designing and generating toolpaths. The strip along the bottom switches between
-            <strong>Objects</strong> — everything in the document, one chip each — and
-            <strong>Ops</strong>, every toolpath in the order the machine runs it.
+            Designing and generating toolpaths. The tools are on the left. The panel on the right
+            holds <strong>Objects</strong>, everything in the drawing, and
+            <strong>Program</strong>, every toolpath in the order the machine runs it.
+            <a href="/help/tutorials/04-gnome-tray.html">Make this tray</a>
           </figcaption>
         </figure>
       </div>
@@ -115,7 +128,7 @@
               <div class="num">1</div>
               <h3>Draw or import</h3>
               <p>Bring in SVG, DXF, STL or an image — or draw it here with shapes, text, the
-                pen tool and the parametric part generators.</p>
+                pen tool and ready-made parts such as gears, boxes and cutting boards.</p>
             </div>
             <div class="step">
               <div class="num">2</div>
@@ -126,14 +139,14 @@
             <div class="step">
               <div class="num">3</div>
               <h3>Generate toolpaths</h3>
-              <p>Profile, pocket, drill, V-carve, inlay, surface or 3D. Feeds, speeds and
-                step-down can be computed for you from material and machine.</p>
+              <p>Eleven kinds, from a simple cut-out to V-carving, 3D relief and rotary work.
+                Feeds, speeds and step-down can be computed for you from material and machine.</p>
             </div>
             <div class="step">
               <div class="num">4</div>
-              <h3>Simulate and export</h3>
-              <p>Watch material come off in 3D, check the chip-load gauge, then export G-code
-                through a post-processor profile for your controller.</p>
+              <h3>Simulate and cut</h3>
+              <p>Watch material come off in 3D and read the checks. Then export G-code for your
+                controller, or send the job to a FluidNC machine and start it from here.</p>
             </div>
           </div>
         </div>
@@ -154,17 +167,19 @@
               <h3>Import anything you have</h3>
               <p>SVG with real-world dimensions and nested transforms. DXF lines, polylines,
                 arcs, circles, splines and ellipses. Binary or ASCII STL for 3D work.
-                Images as references or as the source for a photo V-carve. Existing G-code,
-                just to look at it.</p>
+                Existing G-code, to look at it and simulate it.</p>
+              <p>An image can be a reference, a photo V-carve or a depth map for a 3D relief, or
+                be <strong>traced</strong> into paths you can cut.</p>
             </div>
             <div class="feature">
               <div class="ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z"/><path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18"/><path d="m2.3 2.3 7.286 7.286"/><circle cx="11" cy="11" r="2"/></svg></div>
               <h3>Draw it here</h3>
-              <p>Ten parametric shapes, vector text in some fifty bundled fonts, a pen tool with
-                Bezier handles, and point-by-point editing of any path.</p>
+              <p>Ten parametric shapes, a pen tool with Bezier handles, and point-by-point editing
+                of any path. Text comes in some fifty bundled fonts or a font of your own, and can
+                follow a curve.</p>
               <p>Booleans, offsets, corner treatments (radius, chamfer, dogbone), linear and
-                circular patterns — each one re-editable from its own chip, long after you
-                made it.</p>
+                circular patterns — each one
+                re-editable from <strong>Properties</strong>, long after you made it.</p>
             </div>
             <div class="feature">
               <div class="ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 10.27 7 3.34"/><path d="m11 13.73-4 6.93"/><path d="M12 22v-2"/><path d="M12 2v2"/><path d="M14 12h8"/><path d="m17 20.66-1-1.73"/><path d="m17 3.34-1 1.73"/><path d="M2 12h2"/><path d="m20.66 17-1.73-1"/><path d="m20.66 7-1.73 1"/><path d="m3.34 17 1.73-1"/><path d="m3.34 7 1.73 1"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="8"/></svg></div>
@@ -173,6 +188,8 @@
                 deadbeat and recoil <strong>escapements</strong>, pendulums, snail
                 <strong>cams</strong>, cutting boards with true offset juice grooves,
                 BRIO-compatible <strong>train track</strong>, marble mazes and spirographs.</p>
+              <p><strong>Joinery</strong> fitted to your stock and bit: finger-jointed boxes,
+                finger and dovetail joints, and bowtie keys.</p>
               <p>A whole <strong>clock train</strong> solves from one number — the beat — and
                 the assembled clock runs on the canvas.</p>
             </div>
@@ -196,8 +213,8 @@
             <div class="feature">
               <div class="ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 16a3 3 0 0 1 2.24 5"/><path d="M18 12h.01"/><path d="M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L15.8 7h.2c3.3 0 6 2.7 6 6v1a2 2 0 0 1-2 2h-1a3 3 0 0 0-3 3"/><path d="M20 8.54V4a2 2 0 1 0-4 0v3"/><path d="M7.612 12.524a3 3 0 1 0-1.6 4.3"/></svg></div>
               <h3>Feeds and speeds worked out</h3>
-              <p>Cutting feed, plunge feed, spindle RPM and step-down computed from material
-                hardness, tool geometry and your machine's rigidity — with a hard max-feed
+              <p>Cutting feed, plunge feed, spindle RPM and step-down computed from the
+                material, the tool's geometry and your machine's rigidity — with a hard max-feed
                 ceiling that generated feeds never exceed.</p>
               <p>When the machine cannot feed fast enough to hold the target chip load, the
                 spindle is slowed instead of overloading the tool.</p>
@@ -205,18 +222,19 @@
             <div class="feature">
               <div class="ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg></div>
               <h3>Simulate before you cut</h3>
-              <p>A 3D view that removes material as the tool cuts, orbit-pan-zoom, and a 2D
-                simulation with a seek slider, Z depth and the current G-code line
-                highlighted as it runs.</p>
-              <p>A live chip-load gauge reads feed-per-tooth against the target for your
-                machine and suggests the feed, RPM and flute count to hit it.</p>
+              <p>A 3D view that removes material as the tool cuts, and a 2D view coloured by chip
+                load. Every move is timed with your machine's acceleration, so the run time is
+                one you can plan by.</p>
+              <p>A rapid that runs into the stock is listed and marked on the part, and a live gauge
+                reads the chip load against the target for your machine.</p>
             </div>
             <div class="feature">
               <div class="ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"/><rect x="14" y="2" width="8" height="8" rx="1"/></svg></div>
               <h3>Nesting and constraints</h3>
               <p>Pack parts onto a sheet with the least waste, leaving the offcut as one
                 usable strip rather than scattered. Small parts drop into the holes of
-                larger ones.</p>
+                larger ones, and what does not fit goes on another sheet. <strong>Holding
+                strips</strong> keep a tight nest together while it is cut.</p>
               <p>Constraints hold one part a stated distance from another as either is
                 edited — four holes stay 10&nbsp;mm in from the corners when the plate is
                 resized <em>or rotated</em>.</p>
@@ -224,12 +242,38 @@
             <div class="feature">
               <div class="ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8a1 1 0 0 1-1-1V2a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8z"/><path d="M20 8v12a2 2 0 0 1-2 2h-4.182"/><path d="m3.305 19.53.923-.382"/><path d="M4 10.592V4a2 2 0 0 1 2-2h8"/><path d="m4.228 16.852-.924-.383"/><path d="m5.852 15.228-.383-.923"/><path d="m5.852 20.772-.383.924"/><path d="m8.148 15.228.383-.923"/><path d="m8.53 21.696-.382-.924"/><path d="m9.773 16.852.922-.383"/><path d="m9.773 19.148.922.383"/><circle cx="7" cy="18" r="3"/></svg></div>
               <h3>Export for your controller</h3>
-              <p>Built-in post-processor profiles for Grbl (mm and inches), grblHAL, LinuxCNC,
-                Mach3, UCCNC and a generic controller — or write your own with
+              <p>Built-in post-processor profiles for FluidNC and Grbl (mm and inches), grblHAL,
+                LinuxCNC, Mach3, UCCNC and a generic controller — or write your own with
                 <code>{x}</code> <code>{y}</code> <code>{z}</code> <code>{f}</code>
                 <code>{s}</code> placeholders.</p>
-              <p>Optional G2/G3 arc output, a separate G-code unit mode, and a pre-export
-                preflight with a cut-time estimate.</p>
+              <p>Optional G2/G3 arc output, one file per tool if you want it, and a review before
+                export with the run time and anything that needs a look. Drawings export as SVG
+                and DXF.</p>
+            </div>
+            <div class="feature">
+              <div class="ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></div>
+              <h3>3D and rotary carving</h3>
+              <p>Carve an STL model or a greyscale depth map: a bigger bit roughs it out, then a ball
+                nose or taper finishes it. Models can be finished in raster or waterline passes.</p>
+              <p>With an A axis, carve models all round on a round or square bar, or
+                <strong>revolve</strong> a line you drew into a turned shape.</p>
+            </div>
+            <div class="feature">
+              <div class="ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 5 5-5 5V7"/><path d="m21 7-5 5 5 5V7"/><path d="M12 20v2"/><path d="M12 14v2"/><path d="M12 8v2"/><path d="M12 2v2"/></svg></div>
+              <h3>Both sides and long boards</h3>
+              <p><strong>Double-sided</strong> jobs flip on two dowels of different sizes, so the
+                board only goes back on the right way. The 3D view shows the cuts from the other
+                side.</p>
+              <p><strong>Tiling</strong> cuts a board longer than your machine in steps, sliding
+                it along on pins between them.</p>
+            </div>
+            <div class="feature">
+              <div class="ico"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></div>
+              <h3>Works with AI assistants</h3>
+              <p>Connect Claude, ChatGPT, Cursor or any other app that speaks MCP, and it can draw
+                parts, set up toolpaths and check the job in your open project while you watch.</p>
+              <p>What it does goes through the same undo history as your own work.
+                <a href="/help/how-to/connect-an-ai-assistant.html">How to connect one</a></p>
             </div>
           </div>
         </div>
@@ -249,16 +293,19 @@
               too deep before the machine finds it for you.
             </p>
             <ul>
-              <li><strong>Play, pause, seek</strong> — with speed control and elapsed against total time</li>
+              <li><strong>Play, pause, scrub</strong> — on a timeline coloured by operation, at up to 100× speed</li>
               <li><strong>Chip-load gauge</strong> — colour-banded against the target for your machine</li>
               <li><strong>G-code viewer</strong> — the running line highlighted as it executes</li>
-              <li><strong>Preflight</strong> — warnings for anything that would surprise you at the machine</li>
+              <li><strong>Checks</strong> — rapids into the stock, cuts past the bottom, a spindle too fast for the material</li>
             </ul>
           </div>
           <div class="shot">
             <figure>
-              <img src="/shots/sim-3d.jpg" width="1600" height="992" loading="lazy"
-                alt="The 3D simulation view, showing material removed from the workpiece as the tool follows the program." />
+              <picture>
+                <source srcset="/shots/sim-3d-dark.jpg" media="(prefers-color-scheme: dark)" />
+                <img src="/shots/sim-3d-light.jpg" width="1600" height="1028" loading="lazy"
+                  alt="The Simulate step: the tray part-way through its cut in 3D, the pockets done and the carved gnome half finished, with the G-code on the left and the program on the right." />
+              </picture>
             </figure>
           </div>
         </div>
@@ -269,8 +316,8 @@
         <div class="wrap split">
           <div class="shot">
             <figure>
-              <img src="/shots/photo-vcarve.jpg" width="1600" height="986" loading="lazy"
-                alt="A photograph carved as V-grooves, rendered in the 3D view with the cuts shown dark." />
+              <img src="/shots/photo-vcarve.jpg" width="1600" height="1029" loading="lazy"
+                alt="A portrait photograph of a bearded man carved as V-grooves in maple, in the 3D view with the cuts shown dark." />
             </figure>
           </div>
           <div>
@@ -284,10 +331,47 @@
               over it and sanded back off the face.
             </p>
             <p style="margin:14px 0 0; color: var(--fg-muted);">
-              The same V-bit geometry drives ordinary V-carving and inlay — one pair of
-              functions describes a tool's shape, so nothing branches on tool type to work
-              out a wall width.
+              Have a greyscale depth map instead? <strong>3D Profile</strong> carves it as a
+              relief, with an end mill to rough it out and a ball nose to finish.
+              <a href="/help/tutorials/02-carve-a-picture.html">Carve a picture in 3D</a>
             </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Machine ────────────────────────────────────────────────────── -->
+      <section id="machine">
+        <div class="wrap split">
+          <div>
+            <p class="eyebrow">At the machine</p>
+            <h2 style="margin:0 0 12px; font-size: clamp(1.5rem,3.4vw,2.05rem); letter-spacing:-0.02em; line-height:1.2;">
+              Run it on your machine
+            </h2>
+            <p style="margin:0; color: var(--fg-muted);">
+              With a FluidNC controller there is no separate sender. FreazyKam connects over
+              your WiFi, puts the job on the controller's SD card and starts it from there.
+            </p>
+            <ul>
+              <li><strong>Set up</strong> — home, jog, zero each axis, and probe Z with a touch plate</li>
+              <li><strong>See the job on the bed</strong> — click the stock to send the tool there</li>
+              <li><strong>Stay in control</strong> — feed, rapid and spindle overrides, and STOP always on screen</li>
+              <li><strong>Pick up again</strong> — after a broken bit or a power cut, restart from the line it stopped at</li>
+            </ul>
+            <p style="margin:18px 0 0; color: var(--fg-muted);">
+              The browser needs <a href="/help/how-to/install-the-relay.html">one small file</a>
+              on the controller, once. The
+              <a href="/help/how-to/install-the-desktop-app.html">desktop app</a> connects
+              without it. Another controller? Export the G-code and use the sender you have.
+            </p>
+          </div>
+          <div class="shot">
+            <figure>
+              <picture>
+                <source srcset="/shots/machine-dark.jpg" media="(prefers-color-scheme: dark)" />
+                <img src="/shots/machine-light.jpg" width="1600" height="1028" loading="lazy"
+                  alt="The Machine step: the connection, job checklist and SD card on the left, axis positions and the tray drawn on the stock in the middle, and jogging, STOP and the console on the right." />
+              </picture>
+            </figure>
           </div>
         </div>
       </section>
@@ -297,7 +381,7 @@
         <div class="wrap">
           <div class="section-head center">
             <p class="eyebrow">Operations</p>
-            <h2>Nine ways to cut</h2>
+            <h2>Eleven ways to cut</h2>
           </div>
           <div class="table-wrap">
             <table class="ops">
@@ -313,7 +397,9 @@
                 <tr><td>V-Carve</td><td>Medial-axis depth from V-bit or taper geometry, with islands and letter holes</td></tr>
                 <tr><td>Photo V-Carve</td><td>A photograph rastered as V-grooves whose depth tracks brightness</td></tr>
                 <tr><td>Inlay</td><td>Female socket and male plug, generated together so the plug seats</td></tr>
-                <tr><td>3D Profile</td><td>Raster surface following from an STL, with an optional roughing pass</td></tr>
+                <tr><td>Fluting</td><td>A carve along a line, its depth following a profile you draw</td></tr>
+                <tr><td>3D Profile</td><td>A relief from an STL or a depth map, with optional roughing; raster or waterline finish for an STL</td></tr>
+                <tr><td>Rotary Carve</td><td>Models carved all round on a bar turned by an A axis, roughing and finishing</td></tr>
               </tbody>
             </table>
           </div>
@@ -328,7 +414,8 @@
             <h2>Plain files you keep</h2>
             <p>A project saves as a plain <code>.fkam</code> JSON file on your own disk, and your
               tool library is kept in the browser between sessions. Close the tab with unsaved
-              work and it is put back when you return.</p>
+              work and it is put back when you return. After the first visit the app opens
+              without internet, so it works in a shop that has none.</p>
           </div>
           <div class="hero-cta">
             <a class="btn btn-ghost" href="https://github.com/RickMcConney/FreazyKam2">Read the source on GitHub</a>
@@ -344,6 +431,7 @@
             cut it out with holding tabs, simulate it, and export the G-code.</p>
           <div class="hero-cta">
             <a class="btn btn-primary btn-lg" href="/app/">Launch app</a>
+            <a class="btn btn-ghost btn-lg" href="https://github.com/RickMcConney/FreazyKam2/releases/latest">Download desktop app</a>
             <a class="btn btn-ghost btn-lg" href="/docs/01-quick-start.html">Read the quick start</a>
           </div>
         </div>
@@ -355,6 +443,7 @@
         <span>FreazyKam — CNC CAM in the browser</span>
         <span class="spacer"></span>
         <a href="/app/">Launch</a>
+        <a href="https://github.com/RickMcConney/FreazyKam2/releases/latest">Desktop app</a>
         <a href="/help/">Help</a>
         <a href="/docs/">User guide</a>
         <a href="https://github.com/RickMcConney/FreazyKam2">GitHub</a>
