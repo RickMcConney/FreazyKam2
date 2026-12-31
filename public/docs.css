@@ -197,7 +197,7 @@ details.toc-group > ul.toc { padding-left: 10px; }
   .docs-layout { grid-template-columns: 210px minmax(0, 1fr); gap: 32px; }
 }
 @media (max-width: 760px) {
-  .docs-layout { grid-template-columns: 1fr; gap: 0; padding-top: 20px; }
+  .docs-layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 20px; }
   .toc-toggle { display: block; }
   .docs-side {
     position: static; max-height: none; overflow: visible;
