@@ -100,7 +100,7 @@ export function sameValue(a: unknown, b: unknown): boolean {
 function asGenerated(settings: Record<string, unknown>): Record<string, unknown> {
   const s: Record<string, unknown> = { ...settings, stepDownManual: !!settings.stepDownManual }
   // Unset is the zigzag: an operation from before the choice existed is already what Mixed makes.
-  for (const k of ['direction', 'fillDirection', 'finishDirection', 'roughingDirection']) if (s[k] === 'mixed') s[k] = undefined
+  for (const k of ['direction', 'openDirection', 'fillDirection', 'finishDirection', 'roughingDirection']) if (s[k] === 'mixed') s[k] = undefined
   const floor = s.finishing as { fillDirection?: string } | undefined
   if (floor?.fillDirection === 'mixed') s.finishing = { ...floor, fillDirection: undefined }
   // A percentage is the setting; its mm follow each operation's own start.

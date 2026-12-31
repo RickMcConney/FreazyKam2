@@ -2,6 +2,10 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 31, 2026
+
+- **Profile** on the **centerline** of an open line: **Direction** is now **Mixed** or **One way**. It was climb or conventional, which did nothing there. **Mixed** cuts there and back, as before. **One way** cuts every depth from the start of the line.
+
 ## December 30, 2026
 
 - **Run your machine from an iPad.** Open `http://fluidnc.local/flash/freazyKam.html#app` in Safari and FreazyKam runs inside the controller's own page, with no second window. It needs the new relay file on the controller: see [Run your machine from an iPad](how-to/use-an-ipad.md). On a computer the old file still works.

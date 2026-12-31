@@ -62,6 +62,8 @@ describe('the Generate button has nothing to do', () => {
   it('when an operation from before a direction could be chosen says nothing, and the form says Mixed', () => {
     expect(generateReason(args({ fillDirection: 'mixed' }))).toBeNull()
     expect(generateReason(args({ fillDirection: 'climb' }))).toBe('settings')
+    expect(generateReason(args({ openDirection: 'mixed' }))).toBeNull()
+    expect(generateReason(args({ openDirection: 'oneWay' }))).toBe('settings')
     patch({ finishing: { toolId: 't' } })
     expect(generateReason(args({ finishing: { toolId: 't', fillDirection: 'mixed' } }))).toBeNull()
     expect(generateReason(args({ finishing: { toolId: 't', fillDirection: 'climb' } }))).toBe('settings')

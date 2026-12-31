@@ -1,4 +1,4 @@
-import { zPasses, pushAll, plungeApproach } from './geom'
+import { zPasses, pushAll, plungeApproach, RECUT_CLEARANCE_MM } from './geom'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { Tool } from '../store/toolStore'
 
@@ -42,10 +42,6 @@ function nearestNeighbourOrder<T extends DrillPoint>(pts: T[], startX: number, s
   return ordered
 }
 
-/** Where the rapid back down the hole stops, over the floor of the peck before: chips fall
- *  back in, and a rapid must not land on them. */
-const PECK_CLEARANCE_MM = 1
-
 export function generatePeckDrill(
   points: DrillPoint[],
   _tool: Tool,
@@ -67,7 +63,7 @@ export function generatePeckDrill(
     pushAll(segs, plungeApproach(pt.x, pt.y, safeZ))
     for (let i = 0; i < zLevels.length; i++) {
       // Back down the hole already drilled at rapid; only what is left to drill is fed.
-      const backZ = i > 0 ? zLevels[i - 1] + PECK_CLEARANCE_MM : startZ
+      const backZ = i > 0 ? zLevels[i - 1] + RECUT_CLEARANCE_MM : startZ
       if (backZ < startZ - 1e-9) segs.push({ x: pt.x, y: pt.y, z: backZ, rapid: true })
       segs.push({ x: pt.x, y: pt.y, z: zLevels[i], rapid: false })
       // Between pecks, back out to the surface being drilled FROM — the chip break,

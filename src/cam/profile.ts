@@ -3,9 +3,9 @@ import { inflatePathsD, JoinType, EndType } from 'clipper2-ts'
 import { roundInsideCorners } from './cornerRounding'
 import { rollRoundPoints } from './rollPoints'
 import { relieveRings, reliefFor, type ReliefSetting } from './cornerRelief'
-import { zPasses, arcLengths, interpPt, polylineLength, stripClosingDuplicate, toolRadiusAtHeight, feedDiameterMM, pushAll, plungeApproach, ptSegDistSq } from './geom'
+import { zPasses, arcLengths, interpPt, polylineLength, stripClosingDuplicate, toolRadiusAtHeight, feedDiameterMM, pushAll, plungeApproach, RECUT_CLEARANCE_MM, ptSegDistSq } from './geom'
 import type { MotionSegment } from '../store/toolpathStore'
-import type { Tool, CuttingDirection } from '../store/toolStore'
+import type { Tool, CuttingDirection, OpenDirection } from '../store/toolStore'
 import type { CutSide } from '../store/toolpathStore'
 import type { Tab } from '../store/tabStore'
 import { clampToBridges, type BridgeSet } from './bridges'
@@ -17,6 +17,9 @@ export interface ProfileParams {
   depthMM: number
   stepDownMM: number
   direction: CuttingDirection
+  /** How an open line's depth passes run: there and back ('mixed', or unset), or every one
+   *  from its start, with a lift and a rapid back. `direction` says nothing there. */
+  openDirection?: OpenDirection
   startNear?: { x: number; y: number }
   rampIn?: boolean
   safeHeightMM?: number
@@ -624,7 +627,8 @@ export interface PathEmitContext {
  * Append the cut of ONE already-offset path to `segs`: every depth pass, the ramp, the
  * tabs and the retract. A closed path is wound to `ctx.wantCCW` and starts nearest
  * `ctx.params.startNear`; an open one is cut from its first point, alternating direction
- * each pass so the tool plunges in place at each end instead of travelling back.
+ * each pass so the tool plunges in place at each end instead of travelling back — unless
+ * `openDirection` is 'oneWay'.
  *
  * generateProfile's own loop body, lifted out so a caller that made its cut paths some
  * other way (cam/sharedLineProfile.ts) cuts them exactly as a profile would.
@@ -642,11 +646,27 @@ export function emitProfilePath(segs: MotionSegment[], rawPts: Pt2[], isOpen: bo
 
     const tabRanges = ctx.tabRangesOn(rawPts, pathLens)
 
+    const oneWay = params.openDirection === 'oneWay'
+    // ONE WAY: up from the far end and back to the start, then down the kerf at rapid to just
+    // over what pass `pi - 1` cut there. Not where a tab stands over the start: the pass went
+    // no deeper than its top, so that is fed from the surface. A holding strip is only cut round
+    // afterwards (withBridges), so with any on the sheet the rapid stops over their top.
+    const stripZ = params.bridges?.lines.length ? holdTopZ(startZ, params.depthMM, params.bridges.heightMM, params.stockBottomZMM) : -Infinity
+    const backToStart = (pi: number) => {
+      segs.push({ x: ex, y: ey, z: safeZ, rapid: true }, { x: sx, y: sy, z: safeZ, rapid: true })
+      const approach = plungeApproach(sx, sy, safeZ)
+      pushAll(segs, approach)
+      const cutZ = passes[pi - 1], backZ = Math.max(cutZ, stripZ) + RECUT_CLEARANCE_MM
+      const standing = tabRanges.some((tr) => cutZ < tr.tabZ && tr.start <= 1e-9 && tr.end > 1e-9)
+      if (!standing && backZ < (approach[0]?.z ?? safeZ) - 1e-9) segs.push({ x: sx, y: sy, z: backZ, rapid: true })
+    }
+
     if (params.rampIn) {
       // Ramp forward from the pass start on every pass (no backtrack to ramp entry).
       // Intermediate passes: ramp then cut rampEnd → far end; the next opposite-direction
       // pass returns to the start and naturally clears the ramp zone.
       // Last pass only: ramp, cleanup (rampEnd → start), then full cut start → far end.
+      // One way: every pass as the last, so the next comes down on a start cut to depth.
       const rampDist = Math.min(2 * feedDiameterMM(tool), pathTotal * 0.45)
       const reversedPts = [...rawPts].reverse()
       const { lens: reversedLens } = arcLengths(reversedPts)
@@ -672,22 +692,27 @@ export function emitProfilePath(segs: MotionSegment[], rawPts: Pt2[], isOpen: bo
       for (let pi = 0; pi < passes.length; pi++) {
         const zDepth = passes[pi]
         const rampStartZ = pi === 0 ? startZ : passes[pi - 1]
-        const forward = pi % 2 === 0
+        const forward = oneWay || pi % 2 === 0
         const pts = forward ? rawPts : reversedPts
         const lens = forward ? pathLens : reversedLens
         const rampEnd = forward ? rampEndFwd : rampEndBwd
-        const isLast = pi === passes.length - 1
+        const clearsRamp = oneWay || pi === passes.length - 1
         const activeRanges = tabRanges.filter(tr => zDepth < tr.tabZ)
         // The tab ranges in THIS pass's direction of travel.
         const dirRanges = forward
           ? activeRanges
           : activeRanges.map(tr => ({ start: pathTotal - tr.end, end: pathTotal - tr.start, tabZ: tr.tabZ }))
 
+        if (oneWay && pi > 0) {
+          backToStart(pi)
+          const hold = dirRanges.reduce((z, tr) => (tr.start <= 1e-9 && tr.end > 1e-9 ? Math.max(z, tr.tabZ) : z), rampStartZ)
+          segs.push({ x: sx, y: sy, z: hold, rapid: false })
+        }
         // Ramp forward from pts[0] to rampEnd, descending from rampStartZ to zDepth, over any tab
         pushAll(segs, rampDescent(pts, lens, rampDist, rampStartZ, zDepth, dirRanges))
         // Now at rampEnd (at zDepth, or at a tab's top if one covers it)
 
-        if (isLast) {
+        if (clearsRamp) {
           // Cleanup: rampEnd → pts[0] at full depth to clear the ramp zone
           const cleanPts: Pt2[] = [rampEnd]
           const cleanLens: number[] = [0]
@@ -733,21 +758,23 @@ export function emitProfilePath(segs: MotionSegment[], rawPts: Pt2[], isOpen: bo
         }
       }
 
-      const [retractX, retractY] = passes.length % 2 === 1 ? [ex, ey] : [sx, sy]
+      const [retractX, retractY] = oneWay || passes.length % 2 === 1 ? [ex, ey] : [sx, sy]
       segs.push({ x: retractX, y: retractY, z: safeZ, rapid: true })
     } else {
       // Bidirectional passes: alternate direction each depth level so the tool
       // feed-plunges in place at each pass end instead of retracting to safe height.
+      // One way: every pass from the start.
       const reversedPts = [...rawPts].reverse()
       const { lens: reversedLens } = arcLengths(reversedPts)
       segs.push({ x: sx, y: sy, z: safeZ, rapid: true })
       pushAll(segs, plungeApproach(sx, sy, safeZ))
       for (let pi = 0; pi < passes.length; pi++) {
         const zDepth = passes[pi]
-        const forward = pi % 2 === 0
+        const forward = oneWay || pi % 2 === 0
         const pts = forward ? rawPts : reversedPts
         const lens = forward ? pathLens : reversedLens
         const activeRanges = tabRanges.filter(tr => zDepth < tr.tabZ)
+        if (oneWay && pi > 0) backToStart(pi)
         // Feed-plunge at current position (already here from end of previous pass; first pass
         // descends from the approach) — only as far as a tab's top when the pass starts on its hold,
         // which a tab at the end of a stroke puts every reversed pass's start on.
@@ -767,7 +794,7 @@ export function emitProfilePath(segs: MotionSegment[], rawPts: Pt2[], isOpen: bo
         }
       }
       // Retract from wherever the final pass ended
-      const [retractX, retractY] = passes.length % 2 === 1 ? [ex, ey] : [sx, sy]
+      const [retractX, retractY] = oneWay || passes.length % 2 === 1 ? [ex, ey] : [sx, sy]
       segs.push({ x: retractX, y: retractY, z: safeZ, rapid: true })
     }
     return

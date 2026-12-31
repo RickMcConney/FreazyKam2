@@ -6,7 +6,7 @@ import { uid } from '../uid'
 import { useTimelineStore } from '../timeline/timelineStore'
 import { serializeOp, DERIVED_OP_KEYS, type SerializedOperation } from '../timeline/events'
 import { useWorkpieceStore } from './workpieceStore'
-import type { CuttingDirection, PassDirection } from './toolStore'
+import type { CuttingDirection, OpenDirection, PassDirection } from './toolStore'
 import type { StartFrom } from '../cam/startHeight'
 import { resolveStartZForOp } from '../cam/startHeight'
 import { depthFieldOf, depthFromPercent, settleDepth, stockLeftMM } from '../cam/stockDepth'
@@ -108,6 +108,9 @@ export interface ProfileOperation extends BaseOperation {
   depthMM: number
   stepDownMM: number
   direction: CuttingDirection
+  /** The passes of its open lines, which `direction` says nothing about. Centerline only.
+   *  Absent: 'mixed', there and back — what every profile saved before it existed reads as. */
+  openDirection?: OpenDirection
   rampIn: boolean
   /** Stock left on the wall (negative cuts past the line). Ignored for centerline. */
   allowanceMM?: number

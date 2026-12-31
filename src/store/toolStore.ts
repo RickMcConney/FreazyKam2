@@ -7,6 +7,8 @@ export type CuttingDirection = 'climb' | 'conventional'
 /** A raster's or a 3D finish's hand: one of the two throughout, or 'mixed' — a zigzag, each
  *  pass the other way from the last, which is what every 3D Profile cut before this existed. */
 export type PassDirection = 'mixed' | CuttingDirection
+/** An open line's depth passes: there and back, or every one from its start. */
+export type OpenDirection = 'mixed' | 'oneWay'
 
 export interface Tool {
   id: string

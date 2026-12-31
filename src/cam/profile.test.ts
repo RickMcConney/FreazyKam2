@@ -7,6 +7,8 @@ import type { Tool } from '../store/toolStore'
 import type { Tab } from '../store/tabStore'
 import type { MotionSegment } from '../store/toolpathStore'
 import type { ProfileParams } from './profile'
+import { findRapidGouges } from '../sim/rapidGouge'
+import type { SimSegment } from '../sim/gcodeParser'
 
 const EM6: Tool = {
   id: 'em6', name: '6mm End Mill', type: 'endmill', diameterMM: 6, fluteCount: 2,
@@ -656,4 +658,90 @@ describe('the first plunge, without a ramp', () => {
       expect(segs.slice(0, 2).map((s) => [s.z, s.rapid])).toEqual([[2, true], [-3, false]])
     })
   }
+})
+
+describe('open lines: there and back, or one way', () => {
+  const LINE = 'M 10 30 L 110 30'
+  const line = (over: Partial<ProfileParams> = {}, tabs?: Tab[]) =>
+    generateProfile(LINE, EM6, params({ side: 'centerline', depthMM: 9, stepDownMM: 3, ...over }), tabs)
+  const tabAt = (t: number, heightMM = 3): Tab => ({ id: 't', pathId: 'p', t, lengthMM: 4, heightMM } as Tab)
+  /** The G0s that cut, in a board the line lies on. */
+  const gouges = (segs: MotionSegment[]) => {
+    let p = { x: 0, y: 0, z: 5 }
+    const program = segs.map((s, lineIdx): SimSegment => {
+      const seg = { x: s.x, y: s.y, z: s.z, prevX: p.x, prevY: p.y, prevZ: p.z, rapid: s.rapid, feedRateMmMin: 1000, lineIdx, durationS: 0, startTimeS: 0, toolStateIdx: 0 }
+      p = s
+      return seg
+    })
+    return findRapidGouges(program, [{ toolDiameterMM: 6, spindleRpm: 18000, fluteCount: 2 }], { widthMM: 120, heightMM: 60, thicknessMM: 9, orgX: 0, orgY: 0 })
+  }
+  /** Which way each full-length stretch runs. */
+  const runs = (segs: MotionSegment[]) => segs.flatMap((s, i) => {
+    const dx = i > 0 && !s.rapid ? s.x - segs[i - 1].x : 0
+    return Math.abs(dx) > 50 ? [Math.sign(dx)] : []
+  })
+
+  it('Mixed is what an operation that says nothing gets', () => {
+    for (const rampIn of [false, true]) for (const tabs of [undefined, [tabAt(0.5)]]) {
+      expect(line({ rampIn, openDirection: 'mixed' }, tabs)).toEqual(line({ rampIn }, tabs))
+    }
+    expect(runs(line())).toEqual([1, -1, 1])
+  })
+
+  it('One way cuts every depth from the start, lifting to go back', () => {
+    const segs = line({ openDirection: 'oneWay' })
+    expect(runs(segs)).toEqual([1, 1, 1])
+    expect(segs).toEqual([
+      { x: 10, y: 30, z: 5, rapid: true }, { x: 10, y: 30, z: 2, rapid: true },
+      { x: 10, y: 30, z: -3, rapid: false }, { x: 110, y: 30, z: -3, rapid: false },
+      { x: 110, y: 30, z: 5, rapid: true }, { x: 10, y: 30, z: 5, rapid: true }, { x: 10, y: 30, z: 2, rapid: true }, { x: 10, y: 30, z: -2, rapid: true },
+      { x: 10, y: 30, z: -6, rapid: false }, { x: 110, y: 30, z: -6, rapid: false },
+      { x: 110, y: 30, z: 5, rapid: true }, { x: 10, y: 30, z: 5, rapid: true }, { x: 10, y: 30, z: 2, rapid: true }, { x: 10, y: 30, z: -5, rapid: true },
+      { x: 10, y: 30, z: -9, rapid: false }, { x: 110, y: 30, z: -9, rapid: false },
+      { x: 110, y: 30, z: 5, rapid: true },
+    ])
+  })
+
+  it('is the same cut either way in a single pass', () => {
+    for (const rampIn of [false, true]) {
+      expect(line({ rampIn, stepDownMM: 9, openDirection: 'oneWay' })).toEqual(line({ rampIn, stepDownMM: 9 }))
+    }
+  })
+
+  it('never rapids into stock: ramped or not, with a tab or its slope over the start', () => {
+    for (const rampIn of [false, true]) for (const tabRampDeg of [0, 20]) for (const t of [undefined, 0.01, 0.06, 0.1, 0.5, 0.99]) {
+      for (const safeHeightMM of [1, 5]) {
+        // A high tab and shallow passes: several depths go by under its top.
+        const segs = line({ rampIn, tabRampDeg, safeHeightMM, stepDownMM: 2, openDirection: 'oneWay', stockBottomZMM: -9 }, t === undefined ? undefined : [tabAt(t, 6)])
+        expect(gouges(segs), JSON.stringify({ rampIn, tabRampDeg, t, safeHeightMM })).toEqual([])
+      }
+    }
+  })
+
+  it('goes back down no closer than 1 mm to what it cut there, a tab or a strip near the start too', () => {
+    const near = (x: number) => ({ widthMM: 5, heightMM: 2, pathIds: [], lines: [{ id: 'b', x1: x, y1: 0, x2: x, y2: 60 }] })
+    for (const rampIn of [false, true]) for (const rampDeg of [0, 20]) for (const stepDownMM of [0.8, 1, 1.5, 3]) {
+      for (const x of [undefined, 10, 15, 16, 60]) for (const t of [undefined, 0.01, 0.06, 0.08]) {
+        const segs = line({ rampIn, tabRampDeg: rampDeg, stripRampDeg: rampDeg, stepDownMM, openDirection: 'oneWay', stockBottomZMM: -9, bridges: x === undefined ? undefined : near(x) }, t === undefined ? undefined : [tabAt(t)])
+        let cut = 0
+        for (const s of segs) {
+          if (s.x !== 10 || s.y !== 30) continue
+          if (s.rapid && s.z < 0) expect(s.z - cut, JSON.stringify({ rampIn, rampDeg, stepDownMM, x, t })).toBeGreaterThanOrEqual(1 - 1e-9)
+          if (!s.rapid) cut = Math.min(cut, s.z)
+        }
+      }
+    }
+  })
+
+  it('leaves a tab standing wherever it is, the start included', () => {
+    for (const rampIn of [false, true]) for (const t of [0.01, 0.06, 0.5]) {
+      const under = (x: number) => Math.abs(x - (10 + 100 * t)) < 5 - 0.01
+      const segs = line({ rampIn, openDirection: 'oneWay', stockBottomZMM: -9 }, [tabAt(t)])
+      expect(Math.min(...segs.filter((s) => under(s.x)).map((s) => s.z)), `${rampIn} ${t}`).toBeGreaterThanOrEqual(-6 - 1e-9)
+    }
+  })
+
+  it('says nothing about a closed shape', () => {
+    expect(generateProfile(SQ, EM6, params({ openDirection: 'oneWay', depthMM: 6 }))).toEqual(generateProfile(SQ, EM6, params({ depthMM: 6 })))
+  })
 })

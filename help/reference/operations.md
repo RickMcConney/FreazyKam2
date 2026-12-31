@@ -56,7 +56,7 @@ changed since the toolpath was generated.
 | Bridge Gaps Through Waste | Under Optimize Path. May cut straight across waste between parts, up to a set length, to join toolpaths |
 | Start, Depth | See common fields |
 | Tool | End mill, bull nose, ball nose, V-bit, taper |
-| Step Down, Direction | See common fields |
+| Step Down, Direction | See common fields. On a **centerline** cut of open lines, Direction is **Mixed** (default: each depth the other way from the last, no lift between) or **One way** (every depth from the start of the line, with a lift and a move back, which takes longer). With closed shapes selected too, that choice is called **Open Lines** |
 | Stock Allowance | −5 to +5 mm. Hidden for centerline |
 | Round Inside Corners | Rounds the path in inside corners so the machine keeps its feed. Hidden for centerline |
 | Corner Relief | **None** · **Dogbone** · **Minimal** (stops short by a % of the bit) · **T-Bone**. A notch at each corner the bit cannot reach, sized for the bit. Hidden for centerline and Optimize Path. See [Cut dogbone corners](../how-to/cut-dogbone-corners.md) |
