@@ -281,6 +281,7 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
         startZMM,
         safeHeightMM,
         relief,
+        markWideCuts: true,
         ...(overrides.forceStrategy ? { forceStrategy: true } : {}),
       })
       // Nowhere the clearing tool fits is not a failure when a smaller one follows: that one

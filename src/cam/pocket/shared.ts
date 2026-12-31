@@ -61,6 +61,10 @@ export interface PocketParams {
   // their regions. Inlay sockets pass −clearanceMM here instead of pre-offsetting the
   // (possibly self-intersecting) path, which would merge its loops.
   finishAllowanceMM?: number
+  /** Mark the cuts that take more of the cutter's width than the stepover, to be fed slower
+   *  (./engagement). Only the Pocket operation asks. Not for adaptive, which holds its
+   *  engagement. */
+  markWideCuts?: boolean
   /** CORNER RELIEF (cam/cornerRelief) at every corner of the walls the tool cannot reach,
    *  sized for the tool that cuts the finished wall. Absent = none. */
   relief?: ReliefParams
@@ -588,6 +592,31 @@ export class SweptArea {
       const i0 = Math.max(0, Math.ceil((lo - x0) / cell)), i1 = Math.min(nx - 1, Math.floor((hi - x0) / cell))
       if (i0 <= i1) this.cells.fill(1, j * nx + i0, j * nx + i1 + 1)
     }
+  }
+
+  /** Nothing cleared: ready for another level. */
+  clear() {
+    this.cells.fill(0)
+  }
+
+  /**
+   * How much of a cutter's width meets stock, 0…1, for a tool of radius `r` at `p` moving along
+   * the unit vector `u`: the front half of its rim, looked at in even steps across the move.
+   * Read a cell and a half OUTSIDE the rim, clear of what the tool has just swept to stand here.
+   */
+  uncutAhead(p: Pt2, u: Pt2, r: number): number {
+    const { cell, nx, ny, x0, y0 } = this
+    const out = r + 1.5 * cell
+    const N = 24
+    let uncut = 0
+    for (let k = 0; k < N; k++) {
+      const w = r * ((2 * k + 1) / N - 1)
+      const f = Math.sqrt(out * out - w * w)
+      const i = Math.round((p[0] + f * u[0] - w * u[1] - x0) / cell)
+      const j = Math.round((p[1] + f * u[1] + w * u[0] - y0) / cell)
+      if (i < 0 || j < 0 || i >= nx || j >= ny || !this.cells[j * nx + i]) uncut++
+    }
+    return uncut / N
   }
 
   /** Whether every cell centre within `r` of `p` is cleared (off the grid is not). */

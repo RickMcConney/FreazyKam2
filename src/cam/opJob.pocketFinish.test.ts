@@ -56,6 +56,12 @@ describe('a pocket with a finishing tool', () => {
     expect([bottom('c'), bottom('f')]).toEqual([-5.5, -6])
   })
 
+  it('marks the full-width cuts of the clearing half only', async () => {
+    const marked = (id: string) => get(id).segments.some((s) => s.loadScale !== undefined)
+    await run(...pair())
+    expect([marked('c'), marked('f')]).toEqual([true, false])
+  })
+
   it('starts both on an earlier pocket\'s floor', async () => {
     await run(pocket('first', { pathId: 'around', depthMM: 4 }), ...pair())
     expect([startOf('c'), startOf('f')]).toEqual([-4, -4])

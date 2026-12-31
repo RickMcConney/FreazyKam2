@@ -31,6 +31,7 @@ import { planFieldSpiralPocket, takeUnsuitableRatio } from './pocket/fieldSpiral
 import { planAdaptiveFCPocket } from './pocket/adaptiveFC'
 import { currentPocketStrategy } from './pocket/strategyIds'
 import { planHybridPocket } from './pocket/hybrid'
+import { markWideCuts } from './pocket/engagement'
 
 export type { PocketStrategy, PocketParams } from './pocket/shared'
 
@@ -361,7 +362,10 @@ export function generatePocket(
   if (lastPos) segs.push({ x: lastPos[0], y: lastPos[1], z: safeZ, rapid: true })
 
   reportProgress(1)
-  const result = _timed('simplifyMotion', () => simplifyMotion(segs, 0.01))
+  let result = _timed('simplifyMotion', () => simplifyMotion(segs, 0.01))
+  if (params.markWideCuts && strategy !== 'adaptive') {
+    result = _timed('markWideCuts', () => markWideCuts(result, toolRadius, params.stepoverPercent / 100))
+  }
   _perfLog(strategy)
   return tool.type === 'endmill' ? result : landShortOfRidges(result)
 }

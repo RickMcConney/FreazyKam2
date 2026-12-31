@@ -6,7 +6,7 @@ import type { Tool } from '../store/toolStore'
 import { linksAsRapids, omitsModalWords, type PostProcessorProfile } from '../store/postProcessorStore'
 import { useWorkpieceStore, stockZOffsetMM, MM_PER_INCH as MM_PER_IN } from '../store/workpieceStore'
 import { spindleInfo, spindleDialLabel } from '../store/spindle'
-import { feedsForTool, toolChipCeilingMM } from './feeds'
+import { feedsForTool, feedUnderLoad, toolChipCeilingMM } from './feeds'
 import { arcAngles, cornerRadiusMM, includedAngleDeg, isVCutter, maxCutRadiusMM } from './geom'
 import { ARC_FIT_MAX_SPAN, fitAndThin, type Pt2 } from './pathFlattener'
 import { lineSpacingMM } from './photoVcarve'
@@ -503,7 +503,8 @@ function* arcsOf(segments: MotionSegment[], fit: ArcFit): Generator<void, Motion
 // Only constant-Z runs at full feed are eligible: a G2/G3 move carries a single
 // feed and the emitter ignores per-segment feedScale on arcs, so any segment with
 // a reduced feedScale (e.g. a slowed bite) is left untouched to
-// preserve its protective feed override. Rapids, travels, plunges/lifts (pure Z
+// preserve its protective feed override. A `loadScale` is different: an arc carries it, so a
+// run ends where it changes and is fitted like any other. Rapids, travels, plunges/lifts (pure Z
 // moves), tool changes, and segments that already carry an arc pass through
 // verbatim — as do segments a generator marked `exact`, which it has already fitted at a
 // finer tolerance than this one: re-thinning them at 0.1 mm undid a profile's rounded
@@ -535,7 +536,8 @@ function* arcFitting(segments: MotionSegment[], fit: ArcFit): Generator<void, Mo
     // Maximal run of eligible cut moves at a constant Z.
     const z0 = s.z
     let e = i
-    while (e < n && eligible(segments[e]) && Math.abs(segments[e].z - z0) <= 1e-4) e++
+    const load = s.loadScale === undefined ? undefined : { loadScale: s.loadScale }
+    while (e < n && eligible(segments[e]) && Math.abs(segments[e].z - z0) <= 1e-4 && segments[e].loadScale === s.loadScale) e++
 
     // The run is thinned against an anchor, and the anchor must already be at z0 —
     // only then is dropping an intermediate point a pure XY simplification. When the
@@ -561,8 +563,8 @@ function* arcFitting(segments: MotionSegment[], fit: ArcFit): Generator<void, Mo
     // Arcs through intact, each straight span between them RDP-thinned (fitAndThin).
     for (const seg of fitAndThin(pts, fit.tolMM, ARC_FIT_MAX_SPAN, fit.noiseMM)) {
       out.push(seg.arc
-        ? { x: seg.x, y: seg.y, z: z0, rapid: false, arc: seg.arc }
-        : { x: seg.x, y: seg.y, z: z0, rapid: false })
+        ? { x: seg.x, y: seg.y, z: z0, rapid: false, arc: seg.arc, ...load }
+        : { x: seg.x, y: seg.y, z: z0, rapid: false, ...load })
     }
     i = e
   }
@@ -795,6 +797,9 @@ export function* writeProgram(
     let prevX = NaN, prevY = NaN, prevZ = NaN
     let currentTool = firstTool
     let currentFeeds = firstFeeds
+    /** The feed of a cut: slower where a pocket marked it as cutting wider than its stepover. */
+    const cutFeed = (seg: MotionSegment) =>
+      seg.loadScale === undefined ? currentFeeds.xyFeedMmMin : feedUnderLoad(currentTool, currentFeeds, seg.loadScale)
     // Max Feed Rate is a ceiling on every F this writes — a travel's too, which is a multiple
     // of the cutting feed and went past it (2000 × 2.5 = 5000 against a 3000 ceiling).
     const maxFeed = useWorkpieceStore.getState().maxFeedMmMin
@@ -942,7 +947,7 @@ export function* writeProgram(
         move(sub(rapidTemplate, { x, y, z, a: aOf(seg) }))
       } else if (seg.arc && profile.outputArcs && arcOk) {
         const isHelical = seg.z !== prevZ
-        const feedMm = (isHelical || currentTool.xyFeedMmMin === 0) ? currentFeeds.plungeMmMin : currentFeeds.xyFeedMmMin
+        const feedMm = (isHelical || currentTool.xyFeedMmMin === 0) ? currentFeeds.plungeMmMin : cutFeed(seg)
         const feed = fmtFeed(feedMm, profile)
         const template = withoutRotaryWord(seg.arc.cw ? profile.arcCWTemplate : profile.arcCCWTemplate)
         move(sub(template, { x, y, z, i: ii, j: jj, f: feed }))
@@ -965,7 +970,7 @@ export function* writeProgram(
         // (ramp/helical drill) must run at plunge feed even when expanded to
         // chords, or it plunges a full step-down per rev at cutting feed.
         const isHelical = seg.z !== prevZ
-        const feedMm = (isHelical || currentTool.xyFeedMmMin === 0) ? currentFeeds.plungeMmMin : currentFeeds.xyFeedMmMin
+        const feedMm = (isHelical || currentTool.xyFeedMmMin === 0) ? currentFeeds.plungeMmMin : cutFeed(seg)
         const feed = fmtFeed(feedMm, profile)
         for (let k = 1; k <= steps; k++) {
           const t = k / steps
@@ -993,7 +998,7 @@ export function* writeProgram(
         // on those controllers, which half a millimetre above the floor could clip a wall.
         const feedMm = isPlunge ? currentFeeds.plungeMmMin
           : seg.travel ? Math.min(currentFeeds.xyFeedMmMin * TRAVEL_FEED_FACTOR, feedCeiling)
-          : currentFeeds.xyFeedMmMin
+          : cutFeed(seg)
         if (seg.travel && rapidLinks) {
           // A link as a RAPID: what CAM programs normally emit, priced as one by the time
           // estimate and left unjudged by the simulator's chip gauge. Only where the profile

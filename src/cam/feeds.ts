@@ -309,6 +309,26 @@ export function feedsForTool(tool: Tool, over?: FeedOverride): ToolFeeds {
   return out
 }
 
+/** The feed for a cut that takes more of the cutter's width than the stepover (`loadScale` on
+ *  the move): `share` of the normal one, but never so slow that the bit rubs, nor under the
+ *  chip its material needs. `feeds` is what the tool runs at now. With Auto Feeds off the
+ *  feed is the user's own and stays as given. */
+export function feedUnderLoad(tool: Tool, feeds: ToolFeeds, share: number): number {
+  const { material, machineRigidity, autoFeedEnabled } = useWorkpieceStore.getState()
+  const normal = feeds.xyFeedMmMin
+  if (!autoFeedEnabled || !(share < 1)) return normal
+  const ceiling = toolChipCeilingMM(tool), dia = feedDiameterMM(tool)
+  const chipMM = Math.max(
+    RUBBING_MARGIN * aimChipLoad(tool.type, dia, material, machineRigidity, ceiling),
+    minChipLoad(tool.type, dia, material, ceiling),
+  )
+  // At RUBBING_MARGIN, not at the rubbing ratio itself: a line fed at exactly that dips under it
+  // in every corner, and the export check then warns about the whole pocket. Rounded up, since
+  // the program's F is a whole number.
+  const floor = Math.ceil(chipMM * feeds.rpm * (tool.fluteCount > 0 ? tool.fluteCount : 1))
+  return Math.min(normal, Math.max(normal * share, floor))
+}
+
 /** What Auto Feeds would cut `tool` at in `material` on this machine — for the Tool
  *  library's per-material table. Read-only: always the automatic figures, whether or not
  *  Auto Feeds is on, and nothing that cuts reads it. */

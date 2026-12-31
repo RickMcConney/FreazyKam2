@@ -2,6 +2,10 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 31, 2026
+
+- **Pocket** runs slower where the bit cuts at its full width, such as the first line at each depth. The lines after it take only the stepover and keep their feed. It works by itself on every strategy but adaptive, with **Auto Feeds** on. Generate again to get it.
+
 ## December 30, 2026
 
 - **Run your machine from an iPad.** Open `http://fluidnc.local/flash/freazyKam.html#app` in Safari and FreazyKam runs inside the controller's own page, with no second window. It needs the new relay file on the controller: see [Run your machine from an iPad](how-to/use-an-ipad.md). On a computer the old file still works.
