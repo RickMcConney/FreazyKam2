@@ -9,9 +9,12 @@ import { useMachineStore } from '../machine/machineStore'
 import { alarmInfo } from '../machine/fluidnc/messages'
 import type { WifiStatus } from '../machine/fluidnc/esp800'
 import RelaySetupDialog, { downloadRelay } from './RelaySetupDialog'
-import { RELAY_FILE_NAME } from '../machine/relayClient'
+import { RELAY_FILE_NAME, framingRelayOrigin } from '../machine/relayClient'
 import { DIRECT_CONTROLLER } from '../desktopApp'
 import { Button, cx } from '../ui'
+
+/** Opened from the controller's own page (an iPad): the controller is that one, and has the relay. */
+const FRAMED_BY = framingRelayOrigin()?.replace(/^http:\/\//, '')
 
 // Green from 60 % (−70 dBm, the usual floor for a reliable link): at 58 % the link dropped a
 // quarter of its packets; at 62 % it held. Amber says "may", not "will".
@@ -42,6 +45,7 @@ export default function MachineConnectionCard() {
   })))
   const [setupOpen, setSetupOpen] = useState(false)
   const connected = m.link === 'connected'
+  const address = FRAMED_BY ?? m.address
   const p = m.position
   const alarm = alarmInfo(m.alarmCode)
   const state = connected ? p.state + (p.subState ? `:${p.subState}` : '') : m.link === 'connecting' ? 'Connecting…' : 'Offline'
@@ -57,9 +61,9 @@ export default function MachineConnectionCard() {
           <WifiIcon size={18} className={connected ? wifiCls : 'text-icon'} />
         </span>
         <div className="flex-1 min-w-0">
-          <div className="text-body font-semibold text-primary truncate">{m.info?.hostName ?? m.address}</div>
+          <div className="text-body font-semibold text-primary truncate">{m.info?.hostName ?? address}</div>
           <div className="text-label text-tertiary truncate">
-            {[m.info?.firmware, m.info?.hostName ? m.address : null].filter(Boolean).join(' · ') || (DIRECT_CONTROLLER ? 'FluidNC' : 'FluidNC through the relay')}
+            {[m.info?.firmware, m.info?.hostName ? address : null].filter(Boolean).join(' · ') || (DIRECT_CONTROLLER ? 'FluidNC' : 'FluidNC through the relay')}
           </div>
         </div>
         <span className={cx('flex items-center gap-1.5 h-6 px-2 rounded-full text-label font-medium flex-shrink-0', tone)}>
@@ -93,15 +97,15 @@ export default function MachineConnectionCard() {
           <div className="flex touch:flex-col gap-2">
             <input
               className="min-w-0 flex-1 touch:flex-none h-8 rounded-md bg-app border border-default px-2.5 font-mono text-[12px] text-primary focus:outline-none focus:border-strong disabled:opacity-50"
-              value={m.address} onChange={(e) => m.setAddress(e.target.value)}
-              disabled={m.link !== 'disconnected'} placeholder="fluidnc.local" title="Controller address (host name or IP)" />
+              value={address} onChange={(e) => m.setAddress(e.target.value)}
+              disabled={!!FRAMED_BY || m.link !== 'disconnected'} placeholder="fluidnc.local" title="Controller address (host name or IP)" />
             {m.link === 'disconnected'
               ? <Button variant="primary" onClick={() => void m.connect()}>Connect</Button>
               : <Button onClick={m.disconnect}>Cancel</Button>}
           </div>
           {/* Before the first connection the relay has to be on the controller, so the way
               to get it is on show whenever there is no link. The desktop app needs none. */}
-          {m.link === 'disconnected' && !DIRECT_CONTROLLER && (
+          {m.link === 'disconnected' && !DIRECT_CONTROLLER && !FRAMED_BY && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-tertiary">
               <span>First time on this controller?</span>
               <button className="touch:h-8 inline-flex items-center gap-1 text-tint-select-fg hover:underline"

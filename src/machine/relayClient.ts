@@ -74,6 +74,19 @@ export function controllerOrigin(address: string): string {
   return new URL(/^[a-z]+:\/\//i.test(a) ? a : `http://${a}`).origin
 }
 
+/**
+ * The controller's own page, when FreazyKam runs in a frame of it: the relay turned inside out, for
+ * an iPad, where a relay window covers the app (controller/relay.html, hostApp). Null anywhere else.
+ */
+export function framingRelayOrigin(): string | null {
+  if (typeof window === 'undefined' || !window.parent || window.parent === window) return null
+  try {
+    // Firefox had no ancestorOrigins; the referrer names the same page there.
+    const o = window.location.ancestorOrigins?.[0] ?? new URL(document.referrer).origin
+    return o.startsWith('http://') ? o : null
+  } catch { return null }
+}
+
 const RELAY_W = 420
 const RELAY_H = 200
 
@@ -98,6 +111,8 @@ export class RelaySetupError extends Error {}
 
 export class RelayLink {
   readonly origin: string
+  /** The relay is the page round this one, not a window of ours: never opened, moved or closed. */
+  private readonly framed: boolean
   private win: Window | null = null
   private ready = false
   private nextId = 1
@@ -111,7 +126,9 @@ export class RelayLink {
   private handlers: RelayHandlers
 
   constructor(address: string, handlers: RelayHandlers) {
-    this.origin = controllerOrigin(address)
+    const framing = framingRelayOrigin()
+    this.framed = framing !== null
+    this.origin = framing ?? controllerOrigin(address)
     this.handlers = handlers
   }
 
@@ -125,7 +142,7 @@ export class RelayLink {
     // A small popup rather than a tab, so FreazyKam keeps focus in its own tab.
     // Named, so a second Connect reuses the relay already open.
     let attempt = 0
-    this.win = window.open(`${this.origin}${RELAY_PATHS[0]}`, 'freazykam-relay', relayWindowFeatures())
+    this.win = this.framed ? window.parent : window.open(`${this.origin}${RELAY_PATHS[0]}`, 'freazykam-relay', relayWindowFeatures())
     if (!this.win) {
       this.dispose()
       return Promise.reject(new Error('The browser blocked the relay window — allow pop-ups for this site'))
@@ -135,7 +152,7 @@ export class RelayLink {
     // it is still the blank page it starts as, which is OURS (same origin) until the
     // controller's page arrives; after that only the relay's own code could move it.
     // A reused relay window is already the controller's, so this throws and is skipped.
-    try { const { left, top } = relayPlacement(); this.win.moveTo(left, top) } catch { /* not ours */ }
+    if (!this.framed) try { const { left, top } = relayPlacement(); this.win.moveTo(left, top) } catch { /* not ours */ }
     return new Promise((resolve, reject) => {
       const started = Date.now()
       let loadedAt = 0
@@ -158,7 +175,7 @@ export class RelayLink {
         // A page from the controller has loaded but is not answering: not the relay.
         // Try the next path. (Until the controller's page commits, the window is still
         // the opener's own about:blank, readable; after, reading it throws.)
-        if (attempt < RELAY_PATHS.length - 1 && !this.isBlank()) {
+        if (!this.framed && attempt < RELAY_PATHS.length - 1 && !this.isBlank()) {
           if (!loadedAt) loadedAt = now
           else if (now - loadedAt > NOT_RELAY_MS) {
             attempt++
@@ -206,7 +223,7 @@ export class RelayLink {
   close() {
     if (this.win && !this.win.closed) {
       this.post({ op: 'ws-close' })
-      this.win.close()
+      if (!this.framed) this.win.close()
     }
     this.dispose()
   }

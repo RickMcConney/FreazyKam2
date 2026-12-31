@@ -15,6 +15,7 @@
 //   1/2"      → 0.5        trailing inch marks are ignored
 //   .5, 2., 1e3            fall through to parseFloat as before
 //   =24/2     → 12         arithmetic — see expr.ts for what '=' changes about '-'
+//   /2, *2    → half or twice what the field holds. Only these two: -2 is minus two
 
 import { evalExpression } from './expr'
 
@@ -24,13 +25,14 @@ import { evalExpression } from './expr'
 export const ungroup = (raw: string): string => raw.replace(/(\d)[\s,](?=\d{3}(?:\D|$))/g, '$1')
 
 /** Tooltip for fields that accept this input, so the capability is discoverable. */
-export const NUMERIC_HINT = 'Accepts fractions (1/8, 3/16, 1-1/2) and formulas (=24/2, =25.4/8)'
+export const NUMERIC_HINT = 'Accepts fractions (1/8, 3/16, 1-1/2) and formulas (=24/2, =25.4/8). /2 or *2 works on the value that is there'
 
 // sign, optional whole part (space- or hyphen-separated), numerator, denominator
 const FRACTION = /^([+-])?\s*(?:(\d+)\s*[-\s]\s*)?(\d+)\s*\/\s*(\d+)$/
 
-/** Parse user input to a number, or null if it isn't one. */
-export function parseNumeric(raw: string): number | null {
+/** Parse user input to a number, or null if it isn't one. `current`: the value the field
+ *  holds, for text that works on it (`/2`, `*2`); without it that text is no number. */
+export function parseNumeric(raw: string, current?: number): number | null {
   const s = raw.replace(/["″]/g, '').trim()
   if (s === '') return null
 
@@ -39,6 +41,9 @@ export function parseNumeric(raw: string): number | null {
   // this is, a fallback to the other one can only ever produce a number they did not
   // ask for. Note '-' means subtraction from here on — `=1-1/2` is 0.5, not 1.5.
   if (s.startsWith('=')) return evalExpression(s.slice(1))
+
+  // toFixed: the expression parser reads no exponents.
+  if (/^[*/]/.test(s)) return current === undefined ? null : evalExpression(`(${current.toFixed(12)})${s}`)
 
   // Once there is a slash the ONLY acceptable reading is a fraction. Falling through to
   // parseFloat here is what makes the failure dangerous: parseFloat('1/') is 1, so a

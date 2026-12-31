@@ -88,6 +88,41 @@ describe('parseNumeric with a leading =', () => {
   })
 })
 
+describe('a number worked on from the one in the field', () => {
+  it('divides or multiplies what is there', () => {
+    expect(parseNumeric('/2', 24)).toBe(12)
+    expect(parseNumeric('*2', 24)).toBe(48)
+    expect(parseNumeric(' / 2 ', 24)).toBe(12)
+    expect(parseNumeric('*3/4', 24)).toBe(18)
+    expect(parseNumeric('/2', -3)).toBe(-1.5)
+  })
+
+  it('works on the value itself, not on the four places the field shows', () => {
+    // 5 mm in an inch field reads 0.1969.
+    expect(parseNumeric('*2', 5 / 25.4)).toBeCloseTo(10 / 25.4, 10)
+  })
+
+  it('leaves what already means something alone', () => {
+    expect(parseNumeric('1/2', 24)).toBe(0.5)
+    expect(parseNumeric('-2', 24)).toBe(-2)      // minus two, not two less
+    expect(parseNumeric('+2', 24)).toBe(2)
+    expect(parseNumeric('=24/2', 100)).toBe(12)
+  })
+
+  it('refuses what gives no number, and has nothing to work on without a value', () => {
+    for (const raw of ['/0', '/', '*', '//2', '**2', '/2x', '/2%']) expect(parseNumeric(raw, 24)).toBeNull()
+    expect(parseNumeric('/2')).toBeNull()
+    expect(parseNumeric('*2')).toBeNull()
+    expect(parseNumeric('/2', NaN)).toBeNull()
+  })
+
+  it('is never sent while it is typed: *2 on the way to *25 is not an answer', () => {
+    // NumericInput parses a keystroke with no value to work on.
+    expect(parseNumeric('*2')).toBeNull()
+    expect(isPartialFraction('/2')).toBe(true)
+  })
+})
+
 describe('isExpression', () => {
   it('claims anything opening with an =, so it can be held back until Enter', () => {
     expect(isExpression('=24/2')).toBe(true)

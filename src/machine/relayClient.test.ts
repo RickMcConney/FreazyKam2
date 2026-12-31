@@ -78,6 +78,50 @@ describe('controllerOrigin', () => {
   })
 })
 
+describe('in a frame of the controller\'s own page', () => {
+  /** The page round this one plays the relay; a window of our own must never be opened. */
+  function framed(by: string) {
+    const open = vi.fn(() => popup)
+    vi.stubGlobal('window', { ...window, parent: popup, location: { ancestorOrigins: [by] }, open })
+    return open
+  }
+
+  it('talks to that page, whatever address is set, and opens no window', async () => {
+    const open = framed('http://192.168.1.5')
+    const l = new RelayLink('fluidnc.local', {})
+    const p = l.open()
+    expect(popup.posted.length).toBe(0)
+    await vi.advanceTimersByTimeAsync(250)
+    expect(popup.posted[0]).toEqual({ msg: { op: 'hello' }, origin: 'http://192.168.1.5' })
+    relay({ op: 'ready' }, { origin: 'http://192.168.1.5' })
+    await vi.advanceTimersByTimeAsync(250)
+    await p
+    expect(l.isOpen).toBe(true)
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it('leaves that page where it is: not sent elsewhere when slow, not closed on Disconnect', async () => {
+    framed('http://192.168.1.5')
+    popup.location.href = 'http://192.168.1.5/'
+    const l = new RelayLink('fluidnc.local', {})
+    const p = l.open()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(popup.location.replace).not.toHaveBeenCalled()
+    relay({ op: 'ready' }, { origin: 'http://192.168.1.5' })
+    await vi.advanceTimersByTimeAsync(250)
+    await p
+    l.close()
+    expect(popup.closed).toBe(false)
+    expect(lastPosted()).toEqual({ op: 'ws-close' })
+  })
+
+  it('is not taken for the relay when it is an https page, which cannot reach a controller', async () => {
+    const open = framed('https://example.com')
+    void new RelayLink('fluidnc.local', {}).open().catch(() => {})
+    expect(open).toHaveBeenCalled()
+  })
+})
+
 describe('opening the relay', () => {
   it('opens the relay page and resolves once the relay says it is ready', async () => {
     const l = await opened()
