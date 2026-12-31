@@ -157,6 +157,7 @@ Facts in tables. For looking things up, not reading through.
 - [Messages and what to do](reference/messages.md)
 - [What an AI assistant can ask FreazyKam to do](reference/ai-assistant-tools.md)
 - [Glossary](reference/glossary.md)
+- [FreazyKam and other CAM software](reference/compare-cam-software.md): free and paid programs compared
 
 ## Explanations
 
