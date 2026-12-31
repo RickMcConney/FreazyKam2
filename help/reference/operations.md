@@ -104,6 +104,11 @@ Slot width (centerline) = 2 × Amplitude + tool diameter.
 | Spring Pass | Goes round the walls twice |
 | Finish Floor | Goes over the whole floor too, after **Leave on Floor** (default 0.2 mm), with its own **Floor Strategy** and, for straight rows, its own **Rows** |
 
+With **Auto Feeds** on, raster, contour, morph and auto run slower where the bit cuts much wider
+than the stepover: the first line at each depth, or a slot as wide as the bit. The feed goes down by
+20 % at most, less where the chip would get too thin for the material, and more if you raised the
+feed of that toolpath yourself. Adaptive and the finishing tool keep one feed.
+
 A rest-clearing pass always runs before the wall pass. **Alt**-click Generate to force a
 strategy that declined the shape.
 

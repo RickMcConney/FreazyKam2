@@ -5,6 +5,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 ## December 31, 2026
 
 - **Profile** on the **centerline** of an open line: **Direction** is now **Mixed** or **One way**. It was climb or conventional, which did nothing there. **Mixed** cuts there and back, as before. **One way** cuts every depth from the start of the line.
+- **Pocket** runs slower where the bit cuts at its full width, such as the first line at each depth. The lines after it take only the stepover and keep their feed. It works by itself on every strategy but adaptive, with **Auto Feeds** on. Generate again to get it.
 
 ## December 30, 2026
 

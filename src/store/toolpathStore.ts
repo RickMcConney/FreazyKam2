@@ -30,6 +30,10 @@ export interface MotionSegment {
   arc?: { cx: number; cy: number; cw: boolean }  // absolute arc center + direction; G2=cw, G3=ccw
   toolChange?: string  // toolId: emit tool-change gcode at this point, no movement
   feedScale?: number   // multiplier applied to computed feed rate (default 1.0)
+  /** Set on a pocket's cut that takes more of the cutter's width than the stepover: the share of
+   *  the feed that would keep its load the same. What it becomes depends on the material and the
+   *  machine, so it is worked out when the program is written (cam/feeds `feedUnderLoad`). */
+  loadScale?: number
   // Already simplified by the generator at a tolerance finer than the G-code writer's:
   // emit exactly as given, never re-fit into arcs or thinned (cam/gcode.ts reconstructArcs).
   exact?: boolean
