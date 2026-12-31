@@ -14,6 +14,8 @@
 //   -1-1/2    → -1.5
 //   1/2"      → 0.5        trailing inch marks are ignored
 //   .5, 2., 1e3            fall through to parseFloat as before
+//   3,5       → 3.5        a comma is a decimal point, in a formula too. Never a thousands
+//                          separator: whole-number fields take those out first (ungroup)
 //   =24/2     → 12         arithmetic — see expr.ts for what '=' changes about '-'
 //   /2, *2    → half or twice what the field holds. Only these two: -2 is minus two
 
@@ -33,8 +35,9 @@ const FRACTION = /^([+-])?\s*(?:(\d+)\s*[-\s]\s*)?(\d+)\s*\/\s*(\d+)$/
 /** Parse user input to a number, or null if it isn't one. `current`: the value the field
  *  holds, for text that works on it (`/2`, `*2`); without it that text is no number. */
 export function parseNumeric(raw: string, current?: number): number | null {
-  const s = raw.replace(/["″]/g, '').trim()
-  if (s === '') return null
+  const typed = raw.replace(/["″]/g, '').trim()
+  if (typed === '') return null
+  const s = typed.replace(/,/g, '.')
 
   // A leading '=' hands the rest to the expression parser and nothing else. It is the
   // same binding-choice rule as the slash below: once the user has said which notation
@@ -57,6 +60,10 @@ export function parseNumeric(raw: string, current?: number): number | null {
     const v = (whole ? parseInt(whole, 10) : 0) + parseInt(num, 10) / d
     return sign === '-' ? -v : v
   }
+
+  // With a comma in it the text must be that one number (a unit may follow): '1,234.5' and
+  // '1 234,5' are refused, where parseFloat would take their leading digits.
+  if (typed.includes(',') && !/^[+-]?\d*\.\d*[^\d.]*$/.test(s)) return null
 
   const v = parseFloat(s)
   return Number.isFinite(v) ? v : null

@@ -22,6 +22,7 @@ minute, because that is all FluidNC and Grbl accept.
 
 In any length field you can type:
 
+- a decimal with a point or a comma: **3.5** or **3,5**;
 - a fraction: **1/8** or **1-1/2**;
 - a calculation, starting with **=**: **=25.4/8**;
 - `/2` or `*2` to halve or double the value that is there.

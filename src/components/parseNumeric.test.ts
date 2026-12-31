@@ -11,6 +11,22 @@ describe('parseNumeric', () => {
     expect(parseNumeric(' 6 ')).toBe(6)
   })
 
+  it('reads a comma as the decimal point, as most of Europe writes it', () => {
+    // parseFloat('3,5') is 3: the depth went half a millimetre wrong without a word.
+    expect(parseNumeric('3,5')).toBe(3.5)
+    expect(parseNumeric('0,125')).toBe(0.125)
+    expect(parseNumeric('-2,75')).toBe(-2.75)
+    expect(parseNumeric(',5')).toBe(0.5)
+    expect(parseNumeric('3,')).toBe(3)            // on the way to 3,5
+    expect(parseNumeric('3,5 mm')).toBe(3.5)
+    expect(parseNumeric('=3,5*2')).toBe(7)
+    expect(parseNumeric('/2,5', 10)).toBe(4)
+  })
+
+  it('refuses a comma that cannot be one decimal point, never taking the leading digits', () => {
+    for (const raw of ['1,234.5', '1.234,5', '1,234,567', '1 234,5', '1, 5', ',', '=1,234.5']) expect(parseNumeric(raw)).toBeNull()
+  })
+
   it('reads the fractions a shop writes', () => {
     expect(parseNumeric('1/2')).toBe(0.5)
     expect(parseNumeric('1/8')).toBe(0.125)
