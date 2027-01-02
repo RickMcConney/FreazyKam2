@@ -3,7 +3,7 @@
 
 /* ── Hero ────────────────────────────────────────────────────────────────── */
 
-.hero { padding: 76px 0 8px; text-align: center; }
+.hero { padding-top: 76px; padding-bottom: 8px; text-align: center; } /* the sides are .wrap's */
 /* The logo PNGs are cut in the page's own background colour (the groove), so each
    one only reads on its matching theme — the <picture> swaps them with the OS. */
 .hero-logo img {

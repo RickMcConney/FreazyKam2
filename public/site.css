@@ -115,8 +115,9 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 .brand:hover { text-decoration: none; }
 .brand svg { display: block; }
 .site-nav { display: flex; align-items: center; gap: 22px; margin-left: auto; }
-.site-nav a { color: var(--fg-muted); font-size: 0.92rem; font-weight: 500; }
-.site-nav a:hover { color: var(--fg); text-decoration: none; }
+/* Not the button: its text stays the button's own white. */
+.site-nav a:not(.btn) { color: var(--fg-muted); font-size: 0.92rem; font-weight: 500; }
+.site-nav a:not(.btn):hover { color: var(--fg); text-decoration: none; }
 
 .btn {
   display: inline-flex; align-items: center; gap: 8px;
