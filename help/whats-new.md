@@ -2,6 +2,10 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## January 2, 2027
+
+- **Profile** with a **Finishing Pass**: the last pass goes down in the cut the depth passes made, blends onto the wall and runs a little past its own start before it blends off. It went down and up on the finished wall, which can leave a mark. Where there is no room for it, in a very small hole or between tabs, it cuts as before. Generate again to get it.
+
 ## December 31, 2026
 
 - Number fields take a comma as the decimal point: `3,5` is 3.5. It was read as 3. A length with a thousands separator, such as `1,234.5`, is refused and the field keeps its value.

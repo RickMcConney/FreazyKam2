@@ -37,6 +37,7 @@
 // cross, parts that overlap, a line with three owners — every part is cut as an ordinary
 // outside profile instead (still in one operation, nearest part next) and a note says why.
 
+import { emitBlendedLap, kerfOf } from './finishLap'
 import { flattenPath, isOpenSubpath, splitSelfIntersecting, ensureWinding, signedArea, type Pt2 } from './pathFlattener'
 import {
   generateProfile, cutPathsOf, offsetClosedSubpaths, emitProfilePath, designPathAtT, nearestArcLen, tabClearRadiusMM, withBridges, fitPassCoarse, holdTopZ, distToPolyline,
@@ -613,6 +614,8 @@ export function generateSharedLineProfile(
 
   const segments: MotionSegment[] = []
   const toolpaths = todo.length
+  // What the depth passes cut, for the finishing laps to go down in.
+  const kerfLines = finish > 0 ? todo.flatMap((c) => kerfOf(c.pts, c.open, { ...baseCtx, params })) : []
   let at = params.startNear
   // Nearest next: a loop from its nearest point, a toolpath from its nearer end — so one
   // that starts where the last finished is cut straight after it.
@@ -683,7 +686,7 @@ export function generateSharedLineProfile(
       }
       const [lap] = laps.splice(k, 1)
       const held = lapTabs(lap)
-      emitProfilePath(segments, lap, false, {
+      const lapCtx: PathEmitContext = {
         ...baseCtx,
         params: { ...params, startNear: from },
         passes: params.springPass ? [finalZ, finalZ] : [finalZ],
@@ -692,7 +695,8 @@ export function generateSharedLineProfile(
           const c = nearestArcLen(pts, lens, t.q[0], t.q[1])
           return { start: c - t.half, end: c + t.half, tabZ: t.tabZ }
         }),
-      })
+      }
+      if (!emitBlendedLap(segments, lap, kerfLines, finish, lapCtx)) emitProfilePath(segments, lap, false, lapCtx)
       at = lastXY(segments) ?? at
     }
   }
