@@ -21,7 +21,7 @@ const TOOLPATHS: Entry[] = [
   { id: 'pocket', label: 'Pocket', desc: 'Clear the area inside a shape', help: 'pocket' },
   { id: 'drill', label: 'Drill', desc: 'Peck or helical holes', help: 'drill' },
   { id: 'vcarve', label: 'V-Carve', desc: 'Carve with a V-bit, deeper where the shape is wider', help: 'vcarve' },
-  { id: 'surface', label: 'Surface', desc: 'Flatten the top of the stock', help: 'surface' },
+  { id: 'surface', label: 'Surface', desc: 'Flatten the top of the stock, or a shape on it', help: 'surface' },
   { id: 'inlay', label: 'Inlay', desc: 'A socket and a plug that fit into it', help: 'inlay' },
   { id: 'trochoidal', label: 'Trochoidal', desc: 'Looping cuts along a path, gentle on the tool' },
   { id: 'photovcarve', label: 'Photo V-Carve', desc: 'A photo as V-grooves, darker cut deeper' },

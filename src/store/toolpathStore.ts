@@ -232,6 +232,10 @@ export interface SurfaceOperation extends BaseOperation {
   /** Which way every pass cuts (cam/surfacing). Absent or 'mixed': the zigzag, as every
    *  surface saved before this existed, so an old project regenerates exactly as it did. */
   direction?: PassDirection
+  /** What it covers: the whole stock (absent, as every surface saved before this existed), or
+   *  the inside of `boundaryPathId`. The names a 3D Profile's boundary has. */
+  boundary?: 'stock' | 'path'
+  boundaryPathId?: string
 }
 
 export interface VCarveOperation extends BaseOperation {
@@ -683,7 +687,7 @@ export function batchOf(op: AnyOperation, ops: AnyOperation[]): AnyOperation[] {
 
 // Every path an operation is built from — its boundary plus any islands. Accepts both
 // live ops and the serialized ones in timeline events; op types with no source paths,
-// like surfacing, return nothing.
+// like surfacing the whole stock, return nothing.
 export function pathIdsOf(op: AnyOperation | SerializedOperation): string[] {
   const ids: string[] = []
   if ('pathId' in op && op.pathId) ids.push(op.pathId)
@@ -693,6 +697,8 @@ export function pathIdsOf(op: AnyOperation | SerializedOperation): string[] {
   // Inlay male: the background outline it clears, and the sibling plugs standing in it.
   if ('fieldId' in op && op.fieldId) ids.push(op.fieldId)
   if ('fieldPlugIds' in op && op.fieldPlugIds) ids.push(...op.fieldPlugIds)
+  // The shape a Surface clears, as a pocket's outline is.
+  if (op.type === 'surface' && op.boundary === 'path' && op.boundaryPathId) ids.push(op.boundaryPathId)
   return ids
 }
 

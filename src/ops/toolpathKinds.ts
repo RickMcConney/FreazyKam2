@@ -30,11 +30,11 @@ import {
   pocketFormOf, pocketItems, pocketOpFields, vcarveFormOf, vcarveItems, vcarveOpFields, NO_SECOND_TOOL, SAME_TOOL,
   type PocketFormState, type VCarveFormState,
 } from './twoToolOps'
-import { groupPathsByContainment, skipOpenPaths } from './containment'
+import { groupPathsByContainment, isOpenPath, skipOpenPaths } from './containment'
 import { outermostPaths } from './selectionKinds'
 import {
   toolsOfType, pickToolId, profileFormDefaults, pocketFormDefaults, vcarveFormDefaults, drillFormDefaults, drillPathItem,
-  trochoidalFormDefaults, trochoidalToolSeeds, surfaceFormDefaults, flutingFormDefaults, flutingProfileOf, FLUTING_TOOL_TYPES,
+  trochoidalFormDefaults, trochoidalToolSeeds, surfaceFormDefaults, surfaceBoundaryFields, flutingFormDefaults, flutingProfileOf, FLUTING_TOOL_TYPES,
   photoVcarveFormDefaults, norm180, profile3dFormDefaults, profile3dOpFields, profile3dSettingsOf, inlayTools, inlayFormDefaults,
   PROFILE_TOOL_TYPES, POCKET_TOOL_TYPES, VCARVE_TOOL_TYPES, HELICAL_TOOL_TYPES, TROCHOIDAL_TOOL_TYPES, SURFACE_TOOL_TYPES,
   PHOTO_VCARVE_TOOL_TYPES, PROFILE3D_FINISH_TOOL_TYPES, PROFILE3D_ROUGH_TOOL_TYPES, type Profile3dSettings,
@@ -42,7 +42,7 @@ import {
 } from './opDefaults'
 import {
   useToolpathStore, batchOf, clearsWithVbit, formOpOf, isSecondHalf, pocketPartner, vcarvePartner, INLAY_NO_FINISH,
-  type InlayOperation, type PocketOperation, type Profile3dOperation, type VCarveOperation,
+  type InlayOperation, type PocketOperation, type Profile3dOperation, type SurfaceOperation, type VCarveOperation,
 } from '../store/toolpathStore'
 import { usePathsStore } from '../store/pathsStore'
 import { useToolStore } from '../store/toolStore'
@@ -617,10 +617,19 @@ const fluting: ToolpathKind = {
   },
 }
 
+/** The closed path a Surface is asked to stay inside. */
+function surfaceShape(id: unknown, paths: ImportedPath[]): ImportedPath {
+  const path = paths.find((p) => p.id === id)
+  if (!path || path.stlSrc || path.imageSrc || isOpenPath(path)) {
+    throw new Error('boundary "path" needs "boundaryPathId": a closed path to surface inside.')
+  }
+  return path
+}
+
 const surface: ToolpathKind = {
   type: 'surface',
-  summary: 'Face the whole top of the stock flat, in parallel passes.',
-  paths: 'Takes no paths — it covers the whole stock.',
+  summary: 'Face the top of the stock flat, in parallel passes: all of it, or only inside a closed shape.',
+  paths: 'Takes no paths — it covers the whole stock, or the shape named by the boundaryPathId setting.',
   noPaths: true,
   settings: {
     toolId: { ...TOOL_ID, description: 'An end mill (a flat bottom); a surfacing bit is ideal' },
@@ -630,21 +639,37 @@ const surface: ToolpathKind = {
     stepoverPercent: { type: 'number', exclusiveMinimum: 0, maximum: 100, description: 'Distance between passes, % of the tool diameter' },
     passAngleDeg: { type: 'number', description: 'Direction of the passes, degrees' },
     direction: { type: 'string', enum: ['mixed', 'climb', 'conventional'], description: 'Hand of the passes. mixed = zigzag, both ways, no lift between passes (the default). climb / conventional = every pass the same hand, with a lift and a rapid back to the start of the next pass' },
+    boundary: { type: 'string', enum: ['stock', 'path'], description: 'stock = the whole stock (the default); path = only inside boundaryPathId, the cutter staying inside the line, so an inside corner keeps the bit\'s radius' },
+    boundaryPathId: { type: 'string', description: 'The closed path to surface inside', onlyWith: 'boundary "path"' },
   },
   allowedTools: (tools) => toolsOfType(tools, SURFACE_TOOL_TYPES),
   plan(_paths, s, ctx) {
     const base = mergeWithDefaults(ctx.saved('surface'), surfaceFormDefaults(this.allowedTools(ctx.tools, s)[0]), ctx.tools)
     const tool = chooseTool(this, ctx.tools, s, base.toolId)
-    return {
-      tool, skipped: [],
-      settings: {
-        toolId: tool.id, ...depthOf('depthMM', s, base, ctx.thicknessMM),
-        stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined,
-        stepoverPercent: s.stepoverPercent ?? base.stepoverPercent, passAngleDeg: s.passAngleDeg ?? base.passAngleDeg,
-        direction: (s.direction ?? base.direction) as PassDirection,
-      },
-      items: [{ key: 'surface', name: `Surface (${tool.name})`, fields: {} }],
+    // Never from the saved settings: a shape is asked for each time, as in the form.
+    const shape = s.boundary === 'path' && ctx.allPaths ? surfaceShape(s.boundaryPathId, ctx.allPaths) : undefined
+    const held = surfaceBoundaryFields(shape, tool)
+    const settings = {
+      toolId: tool.id, ...depthOf('depthMM', s, base, ctx.thicknessMM),
+      stepDownMM: stepDownFor(s, tool, base.toolId, base.stepDownMM), stepDownManual: s.stepDownMM !== undefined,
+      stepoverPercent: s.stepoverPercent ?? base.stepoverPercent, passAngleDeg: s.passAngleDeg ?? base.passAngleDeg,
+      direction: (s.direction ?? base.direction) as PassDirection,
+      ...held.settings,
     }
+    return {
+      tool, skipped: [], settings,
+      // The operation holds nothing for the whole stock; the caller is told it by name.
+      shown: { ...settings, boundary: s.boundary ?? 'stock', boundaryPathId: s.boundaryPathId },
+      items: [{ key: 'surface', name: held.name, fields: {} }],
+    }
+  },
+  // Another shape, or back to the whole stock: checked, and named, as a new one is.
+  patchFor(op, patch, tools) {
+    if (!('boundary' in patch) && !('boundaryPathId' in patch)) return patch
+    const now = { ...(op as SurfaceOperation), ...patch } as SurfaceOperation
+    const shape = now.boundary === 'path' ? surfaceShape(now.boundaryPathId, usePathsStore.getState().paths) : undefined
+    const held = surfaceBoundaryFields(shape, tools.find((t) => t.id === now.toolId)!)
+    return { ...patch, ...held.settings, ...(op.nameIsCustom ? {} : { name: held.name }) }
   },
 }
 

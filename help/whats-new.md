@@ -2,6 +2,10 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## January 2, 2027
+
+- **Surface**: **Boundary** holds it to a closed shape instead of the whole stock, for a recess or one high corner. See [Flatten your stock](how-to/flatten-your-stock.md#flatten-only-part-of-it).
+
 ## December 31, 2026
 
 - Number fields take a comma as the decimal point: `3,5` is 3.5. It was read as 3. A length with a thousands separator, such as `1,234.5`, is refused and the field keeps its value.

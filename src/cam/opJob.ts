@@ -342,14 +342,23 @@ export async function generateOperation(opId: string, overrides: GenerateOverrid
     }
 
   } else if (op.type === 'surface') {
-    setSegments(opId, await runInWorkerFor(opId, 'generateSurface', tool, {
-      widthMM: stockW, heightMM: stockH,
+    const surfaceParams = {
       depthMM: op.depthMM, stepDownMM: stepDown(tool, op.stepDownMM, op.depthMM, undefined, op.stepDownManual),
       stepoverPercent: op.stepoverPercent, passAngleDeg: op.passAngleDeg,
       // In M3 terms, as every cut with a hand; mixed zigzags whichever way the spindle turns.
       direction: forSpindle(op.direction, spindleReversed),
       safeHeightMM,
-    }), builtWith)
+    }
+    if (op.boundary === 'path') {
+      const shape = paths.find((p) => p.id === op.boundaryPathId)
+      if (!shape) throw new Error('Boundary path not found')
+      requireClosedSubpaths(flattenPath(shape.d, 0.05), { cut: 'surfacing inside it', remedy: 'Close the path, or pick another boundary.', noun: 'Boundary' })
+      // The pass along the wall is climb, a pocket's own default, unless the passes say otherwise.
+      const wall = op.direction === 'conventional' ? 'conventional' : 'climb'
+      setSegments(opId, await runInWorkerFor(opId, 'generateSurfaceInShape', shape.d, tool, { ...surfaceParams, wallDirection: forSpindle(wall, spindleReversed) }), builtWith)
+    } else {
+      setSegments(opId, await runInWorkerFor(opId, 'generateSurface', tool, { widthMM: stockW, heightMM: stockH, ...surfaceParams }), builtWith)
+    }
 
   } else if (op.type === 'vcarve') {
     const path = paths.find((p) => p.id === op.pathId)

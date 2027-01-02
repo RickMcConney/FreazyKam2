@@ -74,6 +74,14 @@ describe('copyOperationsForParts', () => {
     expect(copy).toMatchObject({ pathId: 'model-c1', boundaryPathId: 'ring-c1' })
   })
 
+  it('copies a Surface held to one of the part\'s shapes, and leaves one over the whole stock alone', () => {
+    const face = { ...base, id: 's', type: 'surface', boundary: 'path', boundaryPathId: 'plate' } as unknown as AnyOperation
+    const [, copy] = copyOperationsForParts([face], ['plate'], [copyOf(['plate'], 1)], newId).operations
+    expect(copy).toMatchObject({ boundary: 'path', boundaryPathId: 'plate-c1' })
+    const whole = { ...base, id: 's', type: 'surface' } as unknown as AnyOperation
+    expect(copyOperationsForParts([whole], ['plate'], [copyOf(['plate'], 1)], newId).created).toEqual([])
+  })
+
   it('points a start-from-op reference at the same copy\'s operation, not the original\'s', () => {
     const ops = [pocket('p', 'plate'), profile('o', 'plate', { startFrom: { mode: 'op', opId: 'p' } })]
     const r = copyOperationsForParts(ops, ['plate'], [copyOf(['plate'], 1)], newId)

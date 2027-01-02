@@ -108,7 +108,7 @@ export function copyOperationsForParts(
     if ('pathId' in src && src.pathId) op.pathId = re(src.pathId)
     if ('islandIds' in src && src.islandIds) op.islandIds = src.islandIds.map(re)
     if ('pathIds' in src && src.pathIds) op.pathIds = src.pathIds.map(re)
-    if (src.type === 'profile3d' && src.boundaryPathId) op.boundaryPathId = re(src.boundaryPathId)
+    if ((src.type === 'profile3d' || src.type === 'surface') && src.boundaryPathId) op.boundaryPathId = re(src.boundaryPathId)
     if (src.type === 'drill') {
       // Re-derived from the path at generation whenever it holds circles; moved
       // anyway, so a path that does not still drills where the copy is.

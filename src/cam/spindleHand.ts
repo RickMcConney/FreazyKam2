@@ -37,7 +37,8 @@ export function opsWithSpindleHand(ops: AnyOperation[]): AnyOperation[] {
   return ops.filter((op) => {
     if (op.type === 'profile' || op.type === 'pocket' || op.type === 'trochoidal') return true
     if (op.type === 'rotary3d') return op.direction === 'around'
-    if (op.type === 'surface') return oneHand(op.direction)
+    // In a shape, the pass along its wall has a hand whatever the rows do.
+    if (op.type === 'surface') return op.boundary === 'path' || oneHand(op.direction)
     if (op.type === 'profile3d') {
       return oneHand(op.finishDirection) || (!!op.roughingToolId && oneHand(op.roughingDirection))
     }

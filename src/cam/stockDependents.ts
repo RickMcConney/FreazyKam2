@@ -12,7 +12,7 @@ const barKey = (r: RotaryStock | null | undefined): string =>
 /**
  * The operations a change of stock from `prev` to `next` leaves stale.
  *
- * A Surface op covers the whole stock. A 3D Profile depends on it in two ways: a 'stock'
+ * A Surface op covers the whole stock, unless it is held to a shape. A 3D Profile depends on it in two ways: a 'stock'
  * boundary IS the stock's outline, and every 3D Profile's depth is held to the stock's
  * bottom (`profile3dDepthMM`) — a thinner stock left the old toolpath cutting past it, the
  * through-cut the clamp exists to prevent. A thickness change only counts where
@@ -30,7 +30,7 @@ export function opsAffectedByStockChange(
   const thickness = next.thicknessMM !== prev.thicknessMM
   return ops.filter((op) => {
     if (op.type === 'profile' || op.type === 'trochoidal') return thickness && isHeld(op)
-    if (op.type === 'surface') return outline || next.origin !== prev.origin
+    if (op.type === 'surface') return op.boundary !== 'path' && (outline || next.origin !== prev.origin)
     if (op.type === 'rotary3d') return barKey(next.rotary) !== barKey(prev.rotary)
     if (op.type === 'profile3d') {
       if (outline && op.boundary === 'stock') return true

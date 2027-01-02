@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { TOOLPATH_KINDS, checkSettings, type PlanContext, type SettingSpec } from './toolpathKinds'
 import { profile3dSettingsOf } from './opDefaults'
-import type { Profile3dOperation } from '../store/toolpathStore'
+import type { AnyOperation, Profile3dOperation } from '../store/toolpathStore'
+import { usePathsStore } from '../store/pathsStore'
 import type { Tool, ToolType } from '../store/toolStore'
 
 const tool = (id: string, type: ToolType, diameterMM = 6): Tool => ({
@@ -331,5 +332,39 @@ describe('feed overrides', () => {
   it('a roughing tool has its own, on a 3D Profile only', () => {
     expect(checkSettings(TOOLPATH_KINDS.profile3d, { roughingFeedPercent: 70 }, true)).toEqual({ roughingFeedPercent: 70 })
     expect(() => checkSettings(TOOLPATH_KINDS.pocket, { roughingFeedPercent: 70 }, true)).toThrow(/no setting/)
+  })
+})
+
+describe('a Surface held to a shape', () => {
+  const at = (id: string, d: string) => ({ id, name: id, d, visible: true, color: '#fff' })
+  const paths = [at('area', 'M 0 0 H 50 V 40 H 0 Z'), at('line', 'M 0 0 H 50 V 40')]
+  const plan = (s: Record<string, unknown>) => TOOLPATH_KINDS.surface!.plan([], s, { ...ctx, allPaths: paths }, [])
+
+  it('names the shape, and holds nothing for the whole stock', () => {
+    expect(plan({ boundary: 'path', boundaryPathId: 'area' })).toMatchObject({
+      settings: { boundary: 'path', boundaryPathId: 'area' }, items: [{ name: 'Surface: area (endmill-a)' }],
+    })
+    for (const s of [{}, { boundary: 'stock', boundaryPathId: 'area' }]) {
+      expect(plan(s).settings.boundary).toBeUndefined()
+      expect(plan(s).settings.boundaryPathId).toBeUndefined()
+      expect(plan(s).items[0].name).toBe('Surface (endmill-a)')
+    }
+  })
+
+  it('refuses a shape that is open, or not there', () => {
+    for (const boundaryPathId of ['line', 'nope', undefined]) {
+      expect(() => plan({ boundary: 'path', boundaryPathId })).toThrow(/needs "boundaryPathId"/)
+    }
+  })
+
+  it('checks and names it when an existing one is changed', () => {
+    usePathsStore.setState({ paths })
+    const op = { id: 's', type: 'surface', name: 'Surface (endmill-a)', toolId: 'endmill-a' } as unknown as AnyOperation
+    const patch = (p: Record<string, unknown>, o = op) => TOOLPATH_KINDS.surface!.patchFor!(o, p, tools)
+    expect(patch({ depthMM: 1 })).toEqual({ depthMM: 1 })
+    const held = patch({ boundary: 'path', boundaryPathId: 'area' })
+    expect(held).toEqual({ boundary: 'path', boundaryPathId: 'area', name: 'Surface: area (endmill-a)' })
+    expect(patch({ boundary: 'stock' }, { ...op, ...held } as AnyOperation)).toEqual({ boundary: undefined, boundaryPathId: undefined, name: 'Surface (endmill-a)' })
+    expect(() => patch({ boundary: 'path' })).toThrow(/needs "boundaryPathId"/)
   })
 })
