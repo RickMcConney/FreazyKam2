@@ -52,6 +52,25 @@ export function findRapidGouges(
   return runToEnd(scanRapidGouges(segments, toolStates, stock, cellMM))
 }
 
+/** How far inside its real size a rapid is judged on `grid`: the carve's coverage margin (half a
+ *  cell diagonal) plus a cell, past what a grid can place — so a rapid has to go genuinely into
+ *  the material to count. */
+export const rapidMarginMM = (grid: Pick<HeightfieldGrid, 'sx' | 'sy'>): number => 1.5 * Math.hypot(grid.sx, grid.sy)
+
+/** The carve of a rapid from (ax, ay, az) to (bx, by, bz) by the tool slimmed by `margin`:
+ *  what it lowers, the rapid went into. `raiseMM` lifts it as well; `mark` is the carve's own. */
+export function carveSlimRapid(
+  hf: Heightfield, ts: ToolState, margin: number,
+  ax: number, ay: number, bx: number, by: number, az: number, bz: number,
+  raiseMM = 0, mark?: Uint8Array, markValue?: number,
+): number {
+  const tan = ts.toolVbitHalfAngleTan
+  const lift = raiseMM + (tan ? margin / tan : 0)
+  const d = tan ? ts.toolDiameterMM : Math.max(0, ts.toolDiameterMM - 2 * margin)
+  return d > 0 ? hf.carve(ax, ay, bx, by, az + lift, bz + lift,
+    tan, ts.toolBallNose, d, ts.toolTipRadiusMM, Math.min(ts.toolCornerRadiusMM ?? 0, d / 2), mark, markValue) : 0
+}
+
 /**
  * `findRapidGouges` a slice at a time, for a check that runs beside something on screen: in
  * one go it is seconds on a long program, and it froze the 3D view part way through carving
@@ -77,9 +96,7 @@ function* scanRapidGouges(
     NX, NY, sx: W / (NX - 1), sy: H / (NY - 1), gx0: 0, gy0: 0, T, orgX: stock.orgX, orgY: stock.orgY,
   }
   const hf = new Heightfield(grid)
-  // The carve's coverage margin (half a cell diagonal) plus a cell: past what a grid can
-  // place, so a rapid has to go genuinely into the material to count.
-  const margin = 1.5 * Math.hypot(grid.sx, grid.sy)
+  const margin = rapidMarginMM(grid)
 
   const out: RapidGouge[] = []
   for (let i = 0; i < segments.length; i++) {
@@ -89,11 +106,7 @@ function* scanRapidGouges(
     if (s.prevZ >= 0 && s.z >= 0) continue
     const ts = segTool(s, toolStates)
     if (s.rapid) {
-      const tan = ts.toolVbitHalfAngleTan
-      const lift = tan ? margin / tan : 0
-      const d = tan ? ts.toolDiameterMM : Math.max(0, ts.toolDiameterMM - 2 * margin)
-      const removed = d > 0 ? hf.carve(s.prevX, s.prevY, s.x, s.y, s.prevZ + lift, s.z + lift,
-        tan, ts.toolBallNose, d, ts.toolTipRadiusMM, Math.min(ts.toolCornerRadiusMM ?? 0, d / 2)) : 0
+      const removed = carveSlimRapid(hf, ts, margin, s.prevX, s.prevY, s.x, s.y, s.prevZ, s.z)
       if (removed > RAPID_GOUGE_MIN_MM) {
         out.push({ segIdx: i, lineIdx: s.lineIdx, depthMM: removed, x: s.x, y: s.y })
       }
