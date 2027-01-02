@@ -396,7 +396,7 @@ function opDesc(op: AnyOperation): string {
   }
   if (op.type === 'pocket') return `pocket · ${op.stepoverPercent}% stepover · ${op.depthMM}mm${allowanceDesc(op.allowanceMM)}${reliefDesc(op)}`
   if (op.type === 'drill') return `${op.drillMode} drill · ${op.depthMM}mm`
-  if (op.type === 'surface') return `surface · ${op.stepoverPercent}% stepover · ${op.passAngleDeg}° · ${op.depthMM}mm`
+  if (op.type === 'surface') return `surface${op.boundary === 'path' ? ' in a shape' : ''} · ${op.stepoverPercent}% stepover · ${op.passAngleDeg}° · ${op.depthMM}mm`
   if (op.type === 'vcarve') return `vcarve · ${op.angleDeg}° · ${op.maxDepthMM}mm max${!op.clearPass && op.carveFinishMM ? ` · ${op.carveFinishMM}mm finishing pass` : ''}`
   // Line spacing is derived, so the operator can't read it off the settings — spell it out.
   if (op.type === 'photovcarve') return `photo vcarve · ${op.angleDeg}° · ${op.minDepthMM}–${op.maxDepthMM}mm · ${lineSpacingMM(op.maxDepthMM, op.angleDeg).toFixed(2)}mm lines`

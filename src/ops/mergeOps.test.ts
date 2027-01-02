@@ -69,6 +69,12 @@ describe('remapOpsForMerge', () => {
     expect(merge(op('1', { type: 'profile3d', pathId: 'a', boundary: 'path', boundaryPathId: 'b' })).ops[0]).toMatchObject({ pathId: 'a', boundaryPathId: 'r' })
   })
 
+  it('holds a Surface to the merged shape, and names it so', () => {
+    const face = op('1', { type: 'surface', boundary: 'path', boundaryPathId: 'a', name: 'Surface: Rect 1 (6mm)' })
+    delete (face as { pathId?: string }).pathId
+    expect(merge(face).ops[0]).toMatchObject({ boundaryPathId: 'r', name: 'Surface: Union result (6mm)' })
+  })
+
   it('points a start height at the operation that stands in for a removed one', () => {
     const r = merge(pocket('1', { pathId: 'a' }), pocket('2', { pathId: 'b' }), op('3', { pathId: 'c', startFrom: { mode: 'op', opId: '2' } }))
     expect(r.ops[1].startFrom).toEqual({ mode: 'op', opId: '1' })

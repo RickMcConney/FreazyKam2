@@ -337,6 +337,17 @@ export function surfaceFormDefaults(defaultTool: Tool | undefined) {
     stepoverPercent: 40,
     passAngleDeg: 0,
     direction: 'mixed' as PassDirection,
+    boundary: 'stock' as 'stock' | 'path',
+    boundaryPathId: '',
+  }
+}
+
+/** What a Surface covers, as its operation holds it: nothing at all for the whole stock, as one
+ *  saved before there was a choice. Its name says which shape it is held to. */
+export function surfaceBoundaryFields(shape: ImportedPath | undefined, tool: Tool) {
+  return {
+    name: shape ? `Surface: ${shape.name} (${tool.name})` : `Surface (${tool.name})`,
+    settings: { boundary: shape ? 'path' as const : undefined, boundaryPathId: shape?.id },
   }
 }
 

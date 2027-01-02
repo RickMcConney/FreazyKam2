@@ -1,6 +1,7 @@
 import { zPasses } from './geom'
+import { generatePocket } from './pocket'
 import type { MotionSegment } from '../store/toolpathStore'
-import type { Tool, PassDirection } from '../store/toolStore'
+import type { Tool, PassDirection, CuttingDirection } from '../store/toolStore'
 
 export interface SurfaceParams {
   widthMM: number
@@ -161,4 +162,28 @@ export function generateSurface(tool: Tool, params: SurfaceParams): MotionSegmen
   }
 
   return segs
+}
+
+export interface SurfaceInShapeParams extends Omit<SurfaceParams, 'widthMM' | 'heightMM'> {
+  /** Which way the pass along the shape's own wall goes, in M3 terms. */
+  wallDirection: CuttingDirection
+}
+
+/**
+ * Surface only the inside of a closed shape: a shallow rastered pocket. The cutter stays inside
+ * the line, goes round a hole in the shape, and finishes along the wall.
+ *
+ * Two things a slab asks for that a pocket does not. It is surfaced BECAUSE its top is not flat,
+ * and Z0 says nothing about how far above it the high spots stand: a pocket comes down at rapid
+ * to just over Z0, this feeds all the way from safe height (see `liftZ` above). And it goes in on
+ * a slope, always: it starts in the middle of the stock, where a surfacing bit that does not cut
+ * at its centre cannot go straight down.
+ */
+export function generateSurfaceInShape(shapeD: string, tool: Tool, params: SurfaceInShapeParams): MotionSegment[] {
+  return generatePocket(shapeD, tool, {
+    strategy: 'raster', depthMM: params.depthMM, stepDownMM: params.stepDownMM,
+    stepoverPercent: params.stepoverPercent, angle: params.passAngleDeg,
+    direction: params.wallDirection, fillDirection: params.direction,
+    islandDs: [], rampIn: true, startZMM: 0, safeHeightMM: params.safeHeightMM,
+  }).map((s) => (s.rapid && s.z >= 0 && s.z < (params.safeHeightMM ?? 5) - 1e-9 ? { ...s, rapid: false } : s))
 }

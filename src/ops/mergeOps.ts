@@ -62,12 +62,13 @@ function onResult(op: AnyOperation, sources: Map<string, string>, result: NamedP
     if (op.fieldPlugIds) next.fieldPlugIds = list(op.fieldPlugIds, own)
     if (op.bandId) next.bandId = re(op.bandId)
   }
-  if (op.type === 'profile3d' && op.boundaryPathId) next.boundaryPathId = re(op.boundaryPathId)
+  if ((op.type === 'profile3d' || op.type === 'surface') && op.boundaryPathId) next.boundaryPathId = re(op.boundaryPathId)
   if (!hit) return op
 
   // The automatic name says which path it cuts, and heads its section of the G-code.
-  if (!op.nameIsCustom && 'pathId' in op && op.pathId && own !== op.pathId) {
-    next.name = op.name.replace(`: ${sources.get(op.pathId)} (`, () => `: ${result.name} (`)
+  const named = op.type === 'surface' ? op.boundaryPathId : 'pathId' in op ? op.pathId : undefined
+  if (!op.nameIsCustom && named && (op.type === 'surface' ? next.boundaryPathId : own) !== named) {
+    next.name = op.name.replace(`: ${sources.get(named)} (`, () => `: ${result.name} (`)
   }
   // Until it is generated again its toolpath is the source's.
   if (op.status === 'done') next.status = 'needs-update'

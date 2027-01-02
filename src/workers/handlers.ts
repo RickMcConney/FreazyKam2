@@ -21,7 +21,7 @@ import type { Tool } from '../store/toolStore'
 import { generateInlayFemale, generateInlayMale, generateFlatVCarve } from '../cam/inlay'
 import { generateTrochoidal } from '../cam/trochoidal'
 import { generateFluting } from '../cam/fluting'
-import { generateSurface } from '../cam/surfacing'
+import { generateSurface, generateSurfaceInShape } from '../cam/surfacing'
 import { generatePeckDrill, generateHelicalDrills } from '../cam/drill'
 import { nest, nestSheets } from '../tools/nestOp'
 import { traceImage } from '../tools/imageTrace'
@@ -69,6 +69,7 @@ export const handlers = {
   generateTrochoidal,
   generateFluting,
   generateSurface,
+  generateSurfaceInShape,
   // Each hole is cheap, but a Generate over many selected circles is one op per circle,
   // and on the main thread that batch never yielded: no await anywhere in it, so the
   // browser could not paint, the batch buffer could not flush and Stop could not land

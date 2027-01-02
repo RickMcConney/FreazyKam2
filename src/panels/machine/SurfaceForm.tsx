@@ -3,12 +3,20 @@ import { useOpForm, OpFormFooter } from './opForm'
 import type { SingleGenerate } from '../../ops/batchGenerate'
 import { FormShell, DepthField, StepDownField, ToolSection, useAutoStepDownMM, defaultsFor, stepDownValue, useSessionOps, useFeedOp, toolsOfType, pickToolId, useSingleGenerate, StepoverField, ToggleRow, PASS_DIRECTIONS, PASS_DIRECTION_LABEL, noteCls } from './shared'
 import { ToolPicker } from './ToolPicker'
+import InfoPopover from '../../components/InfoPopover'
+import { useMemo } from 'react'
 import { useToolStore, type PassDirection } from '../../store/toolStore'
 import { type SurfaceOperation } from '../../store/toolpathStore'
+import { usePathsStore } from '../../store/pathsStore'
 import { useFormDefaultsStore } from '../../store/formDefaultsStore'
 import { useWorkpieceStore, fmtLen } from '../../store/workpieceStore'
 import { seedStepDownMM } from '../../cam/feeds'
-import { SURFACE_TOOL_TYPES, surfaceFormDefaults, newOpForm } from '../../ops/opDefaults'
+import { SURFACE_TOOL_TYPES, surfaceBoundaryFields, surfaceFormDefaults, newOpForm } from '../../ops/opDefaults'
+import { isOpenPath } from '../../ops/containment'
+
+const BOUNDARY_HELP = `Stock: the whole top of the stock.
+
+A shape: only inside that closed shape. The cutter stays inside the line, so an inside corner keeps the bit's radius; draw the shape a little larger where that matters. A hole in the shape is left standing.`
 
 interface SurfaceFormState {
   toolId: string
@@ -22,6 +30,9 @@ interface SurfaceFormState {
   passAngleDeg: number
   /** Which way every pass cuts; mixed zigzags (cam/surfacing). */
   direction: PassDirection
+  /** The whole stock, or the inside of one closed shape. */
+  boundary: 'stock' | 'path'
+  boundaryPathId: string
 }
 
 export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?: SurfaceOperation }) {
@@ -39,7 +50,10 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
     const base = editOp ? {
       toolId: editOp.toolId, depthMM: editOp.depthMM, depthPercent: editOp.depthPercent, stepDownMM: editOp.stepDownMM, stepDownManual: editOp.stepDownManual ?? false,
       stepoverPercent: editOp.stepoverPercent, passAngleDeg: editOp.passAngleDeg, direction: editOp.direction ?? 'mixed',
-    } : newOpForm(load('surface'), surfaceFormDefaults(defaultTool), tools)
+      boundary: editOp.boundary ?? 'stock', boundaryPathId: editOp.boundaryPathId ?? '',
+    // A new one always starts at the whole stock: a shape kept from the last one made would
+    // leave the rest of the board uncut, unasked.
+    } : { ...newOpForm(load('surface'), surfaceFormDefaults(defaultTool), tools), boundary: 'stock' as const, boundaryPathId: '' }
     return { ...base, toolId: pickToolId(base.toolId, endMills) }
   })
   const session = useSessionOps()
@@ -47,15 +61,29 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
   const { generating, errorMsg, generate, reasonFor } = useSingleGenerate<SurfaceFormState>('surface', 'surface', session)
   const updating = !editOp && !!session.liveOpId('surface')
 
+  // The closed shapes it can be held to, the selected ones first. Only offered: a selection left
+  // over from the last cut does not make a Surface smaller by itself.
+  const paths = usePathsStore((s) => s.paths)
+  const selectedIds = usePathsStore((s) => s.selectedIds)
+  const shapes = useMemo(() => {
+    const closed = paths.filter((p) => !p.stlSrc && !p.imageSrc && !isOpenPath(p))
+    const picked = new Set(selectedIds)
+    return [...closed.filter((p) => picked.has(p.id)), ...closed.filter((p) => !picked.has(p.id))]
+  }, [paths, selectedIds])
+  const shape = form.boundary === 'path' ? shapes.find((p) => p.id === form.boundaryPathId) : undefined
+  const needsShape = form.boundary === 'path' && !shape
+
   function generateArgs(): SingleGenerate | null {
-    if (!selectedTool) return null
+    if (!selectedTool || needsShape) return null
+    const held = surfaceBoundaryFields(shape, selectedTool)
     // Re-Generate after this form already made a surface op updates it in place.
     return {
       key: 'surface',
-      name: `Surface (${selectedTool.name})`,
+      name: held.name,
       settings: {
         toolId: form.toolId, depthMM: form.depthMM, depthPercent: form.depthPercent, stepDownMM: form.stepDownMM, stepDownManual: form.stepDownManual,
         stepoverPercent: form.stepoverPercent, passAngleDeg: form.passAngleDeg, direction: form.direction,
+        ...held.settings,
       },
       editOp,
     }
@@ -71,8 +99,27 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
 
   return (
     <FormShell title={editOp ? 'Edit Surface' : 'New Surface'} onClose={onClose}>
-      <div className="text-label text-secondary bg-raised rounded px-2 py-1.5">
-        Covers stock: {fmtLen(widthMM, units)} × {fmtLen(heightMM, units)}
+      <div>
+        <div className="flex items-center gap-1.5 mb-1">
+          <label htmlFor="surface-boundary" className="text-section uppercase text-tertiary">Boundary</label>
+          <InfoPopover text={BOUNDARY_HELP} />
+        </div>
+        <select id="surface-boundary"
+          value={form.boundary === 'path' ? `path:${form.boundaryPathId}` : 'stock'}
+          onChange={(e) => {
+            const v = e.target.value
+            setForm((f) => (v.startsWith('path:') ? { ...f, boundary: 'path', boundaryPathId: v.slice(5) } : { ...f, boundary: 'stock', boundaryPathId: '' }))
+          }}
+          className="w-full h-[1.875rem] bg-app border border-default rounded-md px-2.5 text-label text-primary focus:outline-none focus:border-strong"
+        >
+          <option value="stock">Stock ({fmtLen(widthMM, units)} × {fmtLen(heightMM, units)})</option>
+          {needsShape && <option value={`path:${form.boundaryPathId}`} disabled>Pick a shape</option>}
+          {shapes.map((p) => (
+            <option key={p.id} value={`path:${p.id}`}>{p.name}</option>
+          ))}
+        </select>
+        {needsShape && <p className="text-label text-warn mt-0.5">The shape it was held to is gone. Pick another, or Stock.</p>}
+        {shape && <p className={`${noteCls} mt-1`}>The cutter stays inside the shape: an inside corner keeps the bit's radius.</p>}
       </div>
       <DepthField depthMM={form.depthMM} percent={form.depthPercent} onDepth={(mm, pct) => setForm((f) => ({ ...f, depthMM: mm, depthPercent: pct }))} maxDepthMM={selectedTool?.maxDepthMM} />
       <ToolSection id="surface-tool" feedsOf={feedOp && selectedTool && { op: feedOp, tool: selectedTool }} title="Tool" pickerId="surface-tool-pick"
@@ -104,7 +151,7 @@ export function SurfaceForm({ onClose, editOp }: { onClose: () => void; editOp?:
           <p className={`${noteCls} -mt-1`}>Every pass is cut the same way, lifting and going back to start the next. Mixed zigzags with no lift.</p>
         )}
       </ToolSection>
-      <OpFormFooter errorMsg={errorMsg} disabled={!selectedTool || form.depthMM <= 0} generating={generating}
+      <OpFormFooter errorMsg={errorMsg} disabled={!selectedTool || needsShape || form.depthMM <= 0} generating={generating}
         onGenerate={handleGenerate} editing={!!editOp} updating={updating} reason={reasonFor(generateArgs())} />
     </FormShell>
   )

@@ -268,7 +268,11 @@ function floorLeftBy(
 
   // Surfacing always runs from the stock top — it has no start reference of its own.
   if (op.type === 'surface') {
-    return { floor: { ...common, z: -Math.abs(op.depthMM), area: rectPoly(0, 0, stock.widthMM, stock.heightMM) } }
+    if (op.boundary !== 'path') return { floor: { ...common, z: -Math.abs(op.depthMM), area: rectPoly(0, 0, stock.widthMM, stock.heightMM) } }
+    // Only inside its shape: a cut beside it still has the whole stock to go through.
+    const shape = pathById.get(op.boundaryPathId ?? '')
+    const area = shape ? areaOfD(shape.d) : []
+    return { floor: area.length ? { ...common, z: -Math.abs(op.depthMM), area } : null }
   }
 
   return { floor: null }
@@ -340,7 +344,9 @@ function floorSig(op: AnyOperation, pathById: Map<string, ImportedPath>, tools: 
         + (op.cornerRelief && op.cornerRelief !== 'none' ? `/${op.cornerRelief}${op.reliefShortPct ?? ''}/${wallToolOf(op, tools)?.diameterMM ?? 0}` : '')
     return `${op.id}p${pathSerial(pathById.get(op.pathId))}/${islands}/${depth}/${startFromKey(op.startFrom)}${pair}${past}`
   }
-  if (op.type === 'surface') return `${op.id}s${op.depthMM}`
+  if (op.type === 'surface') {
+    return `${op.id}s${op.depthMM}${op.boundary === 'path' ? `/p${pathSerial(pathById.get(op.boundaryPathId ?? ''))}` : ''}`
+  }
   if (op.type === 'drill' && op.drillMode === 'helical') {
     // The holes are stored ON the op (re-derived from the path at generation), so the path
     // serial alone would not see a circle that moved before the next Generate — and the

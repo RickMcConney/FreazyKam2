@@ -132,13 +132,14 @@ Pick order = drill order. Peck with an end mill, ball nose or taper shows a warn
 
 | Field | Meaning |
 |---|---|
+| Boundary | **Stock**, or a closed shape: the cutter stays inside it |
 | Depth | See common fields |
 | Tool | End mill only |
 | Step Down | See common fields |
 | Stepover | 10–90 % |
 | Angle | 0–180° |
 
-Covers the whole stock. No selection needed.
+Covers the whole stock unless you pick a shape. No selection needed.
 
 ## V-Carve
 
