@@ -23,8 +23,18 @@ The paths listed in the form are numbered so you can see the order before you ge
 Cut the inside features while the part is still held by the whole sheet. Cut it free last.
 If you cut the outline first, the part can shift for every cut after.
 
-**Group by tool** reduces bit changes, but can break this rule. Check the order after
-pressing it.
+**Group by tool** reduces bit changes and keeps this rule. On every sheet it puts:
+
+1. Dowel and tile pin holes first.
+2. Then everything that does not free a part.
+3. Then the cuts that do, a part that lies inside another one first.
+
+Two cuts that touch each other keep the order you gave them, so clearing stays before
+finishing. It only ever makes a proposal: you see the new order first, and nothing moves until
+you click **Apply**.
+
+It leaves a cut where it is when moving it would change the height another cut starts at. The
+export review still warns when something runs after a cut that frees the part.
 
 ## Stale toolpaths
 

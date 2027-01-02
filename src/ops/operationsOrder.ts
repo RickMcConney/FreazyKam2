@@ -51,21 +51,6 @@ export function toolRuns(operations: AnyOperation[]): Run[] {
   return runs
 }
 
-/**
- * Ops rearranged so each tool's operations are contiguous, keeping the order the tools
- * first appear and the relative order within each tool. The fewest tool changes reachable
- * without reordering anything beyond what grouping demands.
- */
-export function groupedByTool(ops: AnyOperation[]): AnyOperation[] {
-  const order: string[] = []
-  const byTool = new Map<string, AnyOperation[]>()
-  for (const op of ops) {
-    if (!byTool.has(op.toolId)) { byTool.set(op.toolId, []); order.push(op.toolId) }
-    byTool.get(op.toolId)!.push(op)
-  }
-  return order.flatMap((t) => byTool.get(t)!)
-}
-
 export const sameOrder = (a: AnyOperation[], b: AnyOperation[]): boolean =>
   a.length === b.length && a.every((o, i) => o.id === b[i].id)
 

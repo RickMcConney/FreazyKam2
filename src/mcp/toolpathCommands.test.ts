@@ -191,3 +191,21 @@ describe('a toolpath that fails', () => {
     expect(ops()).toEqual([])
   })
 })
+
+describe('reorder_toolpaths with groupByTool', () => {
+  it('gives the order the Program list offers: the cut that frees the part last, one undo step', async () => {
+    usePathsStore.setState({ paths: [box('part', 10, 150), box('a', 20, 30), box('b', 110, 30)] })
+    await run('create_toolpath', { type: 'profile', pathIds: ['part'], settings: { toolId: 'big', depthMM: 12, side: 'outside' } })
+    await run('create_toolpath', { type: 'pocket', pathIds: ['a'], settings: { toolId: 'mid', depthMM: 3 } })
+    await run('create_toolpath', { type: 'pocket', pathIds: ['b'], settings: { toolId: 'big', depthMM: 3 } })
+    const was = ops().map((o) => o.id)
+    const r = await run('reorder_toolpaths', { groupByTool: true })
+    expect(ops().map((o) => (o as PocketOperation).pathId)).toEqual(['a', 'b', 'part'])
+    expect(r.order.map((o) => o.id)).toEqual(ops().map((o) => o.id))
+    useTimelineStore.getState().undo()
+    expect(ops().map((o) => o.id)).toEqual(was)
+    useTimelineStore.getState().redo()
+    await run('reorder_toolpaths', { groupByTool: true })
+    expect(ops().map((o) => (o as PocketOperation).pathId)).toEqual(['a', 'b', 'part'])
+  })
+})

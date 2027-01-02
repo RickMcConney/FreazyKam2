@@ -2,6 +2,10 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## January 2, 2027
+
+- **Group by tool** now keeps the cuts that free a part last, and an inner part before the one round it. It shows the new order before you apply it, and is also offered when the order can be safer with the same tools. See [Change the cut order](how-to/change-the-cut-order.md).
+
 ## December 31, 2026
 
 - Number fields take a comma as the decimal point: `3,5` is 3.5. It was read as 3. A length with a thousands separator, such as `1,234.5`, is refused and the field keeps its value.

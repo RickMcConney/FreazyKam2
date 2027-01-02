@@ -258,7 +258,18 @@ describe('where the tool goes', () => {
     setOps(op({ name: 'Pocket A' }), through('Cut out'))
     expect(has(/after a through-cut/)).toBe(false)
     setOps(through('Cut out'), op({ name: 'Pocket A' }), through('Cut out 2'))
+    expect(texts()).toContain('warn: 1 operation runs after a through-cut — Pocket A. The part may have moved by then: put the through-cuts last (Group by tool in the Program list does it).')
+  })
+
+  it('does not send you to Group by tool where that cannot put it right', () => {
+    // The pocket covers the whole part: cut first, it is the floor the cut-out would start from.
+    usePathsStore.setState({ paths: [
+      { id: 'part', name: 'Part', d: 'M 20 20 L 60 20 L 60 60 L 20 60 Z', visible: true, color: '#fff' },
+      { id: 'wide', name: 'Wide', d: 'M 5 5 L 90 5 L 90 90 L 5 90 Z', visible: true, color: '#fff' }] })
+    setOps(op({ name: 'Cut out', type: 'profile', side: 'outside', depthMM: 18, pathId: 'part', startFrom: { mode: 'auto' } }),
+      op({ name: 'Pocket A', type: 'pocket', pathId: 'wide', islandIds: [], depthMM: 5 }))
     expect(texts()).toContain('warn: 1 operation runs after a through-cut — Pocket A. The part may have moved by then: put the through-cuts last.')
+    usePathsStore.setState({ paths: [] })
   })
 
   it('does not count an inside profile through the stock, or a hidden operation, as cut after it', () => {

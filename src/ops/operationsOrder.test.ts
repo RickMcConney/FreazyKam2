@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { toolRuns, groupedByTool, sameOrder, reorderedFor, groupBySheet, clearingFirst, batchGroups } from './operationsOrder'
+import { toolRuns, reorderedFor, groupBySheet, clearingFirst, batchGroups } from './operationsOrder'
 import type { AnyOperation } from '../store/toolpathStore'
 
 /** Tool changes the program makes, as the Program list counts them: one fewer than its runs. */
@@ -55,19 +55,6 @@ describe('toolRuns', () => {
   it('a single tool costs no tool changes', () => {
     expect(toolChangeCount([op('a1', 'A'), op('a2', 'A')])).toBe(0)
     expect(toolChangeCount([])).toBe(0)
-  })
-})
-
-describe('groupedByTool', () => {
-  it('makes each tool contiguous, keeping first-appearance and within-tool order', () => {
-    const ops = [op('a1', 'A'), op('b1', 'B'), op('a2', 'A'), op('b2', 'B')]
-    expect(ids(groupedByTool(ops))).toBe('a1 a2 b1 b2')
-    expect(toolChangeCount(groupedByTool(ops))).toBe(1)
-  })
-
-  it('leaves an already-grouped program untouched', () => {
-    const ops = [op('a1', 'A'), op('a2', 'A'), op('b1', 'B')]
-    expect(sameOrder(groupedByTool(ops), ops)).toBe(true)
   })
 })
 

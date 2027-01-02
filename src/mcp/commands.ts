@@ -24,7 +24,8 @@ import { buildProjectData } from '../io/projectSave'
 import { toolIdsOf } from '../io/toolMerge'
 import { hasUnsavedWork, loadProject, newProject } from '../io/projectLoad'
 import { importSvgText, completeDxfImport, importImageDataUrl, parseDxfForImport, unitsPerInch } from '../io/importFile'
-import { reorderedFor, groupedByTool, sameOrder } from '../ops/operationsOrder'
+import { reorderedFor, sameOrder } from '../ops/operationsOrder'
+import { proposedOrderNow } from '../tools/programOrder'
 import { isOpenPath } from '../ops/containment'
 import type { ImportedPath } from '../importers/svgImporter'
 import { BUILD_DATE } from '../version'
@@ -932,7 +933,7 @@ const toolpathCommands: Record<string, Command> = {
     const { operations, reorderOperations } = useToolpathStore.getState()
     let next: AnyOperation[]
     if (p.groupByTool === true) {
-      next = groupedByTool(operations)
+      next = proposedOrderNow(operations)?.ops ?? operations
     } else {
       const ids = optStrings(p, 'ids')
       if (!ids?.length) throw new Error('Give "ids" to move, or groupByTool: true.')
