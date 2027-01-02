@@ -472,7 +472,9 @@ export const TOOLS: ToolDef[] = [
       'Change the program order, which is the cut order — e.g. drill holes and cut inside ' +
       'features before the profile that cuts the part free. Moves `ids` (keeping their own ' +
       'order) to just before `beforeId`, or to the end without it. Or groupByTool: true puts ' +
-      'each tool\'s toolpaths together, for the fewest tool changes. One undo step.',
+      'each tool\'s toolpaths together, on every sheet: registration holes first, the cuts that free a ' +
+      'part last (an inner part before the one round it), and within that the fewest tool changes. ' +
+      'Toolpaths that overlap keep their order. One undo step.',
     inputSchema: input({ ids: ids(undefined, 0), beforeId: str('Toolpath to move them in front of'), groupByTool: bool() }),
   },
   {

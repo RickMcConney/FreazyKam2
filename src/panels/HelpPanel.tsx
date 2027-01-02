@@ -102,7 +102,7 @@ const FEATURES = [
   },
   {
     title: 'Program tab',
-    desc: 'The Program tab, beside Objects, is the program rather than the document: one row per toolpath, in the order the machine will run them, which is the order G-code is written in, each with its run time and share of the job. Operations sharing a tool are drawn as one coloured block with a marker at every tool change; drag a row or a whole block by its header to reorder. When the program visits a tool more than once a Group by tool button appears and gathers that tool\'s operations into one step so you load it once. Hover a row to hide an operation (hidden operations are left out of exported G-code) or to delete it; click it to edit.',
+    desc: 'The Program tab, beside Objects, is the program rather than the document: one row per toolpath, in the order the machine will run them, which is the order G-code is written in, each with its run time and share of the job. Operations sharing a tool are drawn as one coloured block with a marker at every tool change; drag a row or a whole block by its header to reorder. When the program can do with fewer tool changes, or cuts a part free before it is finished, a Group by tool button appears: it shows a better order, with the rows that move marked, and Apply puts it in place. Hover a row to hide an operation (hidden operations are left out of exported G-code) or to delete it; click it to edit.',
   },
 ]
 

@@ -1,10 +1,10 @@
 import { useMemo, useRef } from 'react'
 import { usePathsStore, type ImportedPath } from '../store/pathsStore'
-import { useToolpathStore, type AnyOperation } from '../store/toolpathStore'
+import { pathIdsOf, useToolpathStore, type AnyOperation } from '../store/toolpathStore'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { getBBox, isRegistrationPath } from './selectionUtils'
 import { onCanvas } from './pathHit'
-import { cellOfPoint, cellOffset, programPoints, sameCell, sheetLayout, STOCK_CELL, type Cell, type Stock } from '../cam/sheets'
+import { cellOfPoint, cellOffset, opCell, opCentre, programPoints, sameCell, sheetLayout, STOCK_CELL, type Cell, type Stock } from '../cam/sheets'
 import { backCell, type DoubleSided } from '../cam/doubleSided'
 import { useUIStore } from '../store/uiStore'
 import { useSimStore } from '../store/simStore'
@@ -102,6 +102,15 @@ export function currentSheet(): { cells: Cell[]; index: number; cell: Cell } {
 export function pathCell(p: ImportedPath, stock: Stock): Cell {
   const c = centreOf(p)
   return c ? cellOfPoint(c.x, c.y, stock) : STOCK_CELL
+}
+
+/** The sheet an op cuts on: where its toolpath lies, else where its first path does. */
+export function opSheet(op: AnyOperation, pathById: Map<string, ImportedPath>, stock: Stock): Cell {
+  if (opCentre(op)) return opCell(op, stock)
+  // No toolpath (failed, or not generated yet): it belongs where its geometry is, not on
+  // sheet 1, or a failed part on sheet 3 would be listed with the wrong file.
+  for (const id of pathIdsOf(op)) { const p = pathById.get(id); if (p) return pathCell(p, stock) }
+  return STOCK_CELL
 }
 
 /** Select everything on the current sheet (the canvas bar's), as a drag box over all of it

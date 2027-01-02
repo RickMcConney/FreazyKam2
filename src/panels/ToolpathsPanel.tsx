@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Wrench, Loader2, AlertCircle, Eye, EyeOff, Combine, GripVertical, Trash2, CircleSlash, Timer,
   ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, Plus, RefreshCw, CircleCheck,
@@ -15,21 +15,23 @@ import { toolHues } from '../design/toolHue'
 import { compactOpName, fmtMinSec } from '../design/format'
 import { opSummary, toolChangeHow, type ProgramCtx } from '../design/programChecks'
 import { OpGlyph } from '../icons/registry'
-import { Menu, cx, type MenuItem } from '../ui'
+import { Button, Menu, cx, type MenuItem } from '../ui'
 import { helpAttr } from '../help/helpTopics'
 import { SectionHeader } from '../design/SectionHeader'
 import { forStock, TOOLPATH_LIST } from '../design/AddToolpaths'
 import { useToolpathStore, batchOf, pathIdsOf, nothingToCut, GCODE_IMPORT_TOOL_ID, type AnyOperation } from '../store/toolpathStore'
-import { usePathsStore, type ImportedPath } from '../store/pathsStore'
+import { usePathsStore } from '../store/pathsStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { useUIStore } from '../store/uiStore'
 import { opColor } from '../colors'
-import { toolRuns, startToolOf, groupedByTool, sameOrder, reorderedFor, groupBySheet, batchGroups, type Run, type RunRow } from '../ops/operationsOrder'
+import { toolRuns, startToolOf, sameOrder, reorderedFor, groupBySheet, batchGroups, type Run, type RunRow } from '../ops/operationsOrder'
+import { movedIds, proposedOrder } from '../ops/safeOrder'
+import { orderContextNow } from '../tools/programOrder'
 import { useWorkpieceStore } from '../store/workpieceStore'
 import { fmtDuration } from '../cam/opTime'
 import { useOpRunTimes } from '../design/useOpRunTimes'
-import { cellKey, opCell, opCentre, sameCell, STOCK_CELL, type Cell, type Stock } from '../cam/sheets'
-import { pathCell, sheetName, useActiveSheet } from '../canvas/useSheets'
+import { cellKey, sameCell, STOCK_CELL, type Cell, type Stock } from '../cam/sheets'
+import { opSheet, sheetName, useActiveSheet } from '../canvas/useSheets'
 
 // The PROGRAM list, the Program section of Design's project panel (design/LeftPanel), under
 // the objects: one row per operation, in the order the machine will run them, each with its
@@ -188,6 +190,11 @@ function Grip({ touchOnly = false }: { touchOnly?: boolean }) {
   )
 }
 
+/** A row with another place in the order being looked at. */
+const MOVED = 'outline outline-1 -outline-offset-1 outline-tint-select-fg'
+
+const changeCount = (n: number) => `${n} tool change${n === 1 ? '' : 's'}`
+
 /** Where an operation stands in the simulation's playback. */
 export type PlayState = 'done' | 'now' | 'next'
 
@@ -210,7 +217,7 @@ function PlayIcon({ state, color }: { state: PlayState | undefined; color: strin
   return <Circle size={14} className={cx(cls, 'text-tertiary')} />
 }
 
-function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHover, summary, tool, play }: {
+function OpRow({ op, stage, sheet, dragging, moved, noCut, timeS, share, onGrab, onHover, summary, tool, play }: {
   /** In Simulate: where this operation stands in the playback (see ProgramPlay). */
   play?: { state: PlayState | undefined }
   op: AnyOperation
@@ -225,6 +232,8 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
   /** Pointer in (the op's id, to light its paths up on the canvas) or out ([]). */
   onHover: (ids: string[]) => void
   dragging: boolean
+  /** It has another place in the order being looked at. */
+  moved: boolean
   /** Generated to nothing because its linked half cuts it all — see `nothingToCut`. */
   noCut: boolean
   /** Estimated run time, when the op is in the program and it has been worked out. */
@@ -261,7 +270,7 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
         'group relative flex items-center gap-1.5 pl-1 pr-2 h-[42px] touch:h-12 rounded-md border cursor-grab active:cursor-grabbing',
         selected || play?.state === 'now' ? 'bg-hover' : 'border-transparent hover:bg-hover/60',
         hidden && !selected && 'border-dashed !border-default',
-        dragging && 'opacity-30', ring,
+        dragging && 'opacity-30', ring, moved && MOVED,
       )}
       style={selected ? { borderColor: color } : undefined}>
       <Grip />
@@ -328,15 +337,6 @@ function OpRow({ op, stage, sheet, dragging, noCut, timeS, share, onGrab, onHove
   )
 }
 
-/** The sheet an op cuts on: where its toolpath lies, else where its first path does. */
-function opSheet(op: AnyOperation, pathById: Map<string, ImportedPath>, stock: Stock): Cell {
-  if (opCentre(op)) return opCell(op, stock)
-  // No toolpath (failed, or not generated yet): it belongs where its geometry is, not on
-  // sheet 1, or a failed part on sheet 3 would be listed with the wrong file.
-  for (const id of pathIdsOf(op)) { const p = pathById.get(id); if (p) return pathCell(p, stock) }
-  return STOCK_CELL
-}
-
 export default function ToolpathsPanel({ open: openProp = true, onToggle, play, headless = false }: {
   open?: boolean; onToggle?: () => void; play?: ProgramPlay
   /** Without its own header: Design's project panel shows it under its Program tab, whose
@@ -354,6 +354,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
   const widthMM = useWorkpieceStore((s) => s.widthMM)
   const heightMM = useWorkpieceStore((s) => s.heightMM)
   const doubleSided = useWorkpieceStore((s) => s.doubleSided)
+  const tiling = useWorkpieceStore((s) => s.tiling)
   const { cells, cell: activeCell } = useActiveSheet()
 
   const ctx: ProgramCtx = {
@@ -410,7 +411,18 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
   const stock: Stock = { widthMM, heightMM }
   const pathById = new Map(paths.map((p) => [p.id, p]))
   const cellOf = (op: AnyOperation) => opSheet(op, pathById, stock)
-  const sheets = groupBySheet(operations, cellOf, cells, cellKey)
+  const doc = [operations, paths, tools, thicknessMM, widthMM, heightMM, doubleSided, tiling]
+  // The order Group by tool offers (ops/safeOrder), or null: nothing to offer, so no button. Not
+  // while anything generates, when it would be worked out again at every toolpath that lands.
+  const busy = operations.some((o) => o.status === 'generating')
+  const offer = useMemo(() => (busy ? null : proposedOrder(operations, orderContextNow())), [busy, ...doc]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Looked at before it is applied: the list shows the offer's own rows, the program is as it
+  // was. Held by the offer it was opened on, so any change to the program closes it.
+  const [lookedAt, setLookedAt] = useState<typeof offer>(null)
+  const preview = offer && lookedAt === offer ? offer : null
+  const moved = useMemo(() => (preview ? movedIds(operations, preview.ops) : new Set<string>()), [preview, operations])
+  const shown = preview?.ops ?? operations
+  const sheets = groupBySheet(shown, cellOf, cells, cellKey)
   const foldered = sheets.length > 1
   const sheetNumber = (c: Cell) => cells.findIndex((x) => sameCell(x, c))
 
@@ -419,12 +431,6 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
   const changesIn = (ops: AnyOperation[]) => Math.max(0, toolRuns(ops).length - 1)
   const toolChanges = sheets.reduce((n, g) => n + changesIn(g.ops), 0)
   const staleCount = operations.filter((o) => o.status === 'needs-update').length
-  // What grouping would save. Grouping the whole list groups every sheet's subsequence
-  // too (a tool contiguous in the whole is contiguous in any part of it), so the per-sheet
-  // count after it is each sheet's minimum. Zero means nothing to offer: hidden.
-  const grouped = groupedByTool(operations)
-  const groupedChanges = groupBySheet(grouped, cellOf, cells, cellKey).reduce((n, g) => n + changesIn(g.ops), 0)
-  const savedChanges = toolChanges - groupedChanges
   const indexOf = (id: string) => operations.findIndex((o) => o.id === id)
 
   // Drop position from the pointer: among the rows of the dragged sheet only, the first
@@ -488,7 +494,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
     onPointerDown: (e) => grab(ids, sheet, e),
   })
   const grab = (ids: string[], sheet: string, e: React.PointerEvent) => {
-    if (e.button !== 0 || dragRef.current) return
+    if (e.button !== 0 || dragRef.current || preview) return
     // Shift-click (or Alt-click) is the fast path for hiding — one event for the whole
     // grabbed set, so shift-clicking a run header toggles that tool's work in a single step.
     if (e.shiftKey || e.altKey) {
@@ -677,6 +683,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
               <div key={row.op.id} className={indent ? 'pl-4' : undefined}>
                 <OpRow op={row.op} stage={row.stage} sheet={sheet}
                   dragging={draggingIds.includes(row.op.id)}
+                  moved={moved.has(row.op.id)}
                   noCut={nothingToCut(row.op, operations)}
                   timeS={rowTimeOf(row)}
                   share={shareOf(row)}
@@ -712,7 +719,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
                   onMouseEnter={() => hover(ids)} onMouseLeave={() => hover([])}
                   title={`${label} on ${what} — one Generate, edited together. Click to edit all ${n}, drag to move them`}
                   className={cx('group/batch flex items-center gap-1.5 h-[42px] touch:h-12 pl-1 pr-2 rounded-md border border-transparent cursor-grab active:cursor-grabbing hover:bg-hover/60',
-                    draggingIds.includes(first.id) && 'opacity-50', !visible && 'opacity-60')}>
+                    draggingIds.includes(first.id) && 'opacity-50', !visible && 'opacity-60', members.some((o) => moved.has(o.id)) && MOVED)}>
                   <Grip touchOnly />
                   <RowButton title={bOpen ? 'Fold the batch' : `Unfold — list the ${n} operations`}
                     onClick={() => toggleFold(openKey)} className="!w-5 hover:text-primary">
@@ -762,16 +769,34 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
   return (
     <div className={cx('flex-1 flex flex-col select-none', headless ? 'min-h-0 pt-2' : 'min-h-[160px]')}>
       {header}
-      {/* What grouping would save: explicit and undoable, one op.reorder event. */}
-      {savedChanges > 0 && (
+      {/* A better order: shown in the list first, and applied from there as one op.reorder. */}
+      {offer && !preview && (
         <button
-          onClick={() => { if (!sameOrder(grouped, operations)) useToolpathStore.getState().reorderOperations(grouped) }}
-          title={`Group each tool's operations together — ${toolChanges} tool change${toolChanges === 1 ? '' : 's'} becomes ${groupedChanges}`}
+          onClick={() => setLookedAt(offer)}
+          title={"Shows the new order first. Each tool's operations together, the cuts that free a part last, an inner part before the one round it."}
           className="mx-3 mb-2 flex items-center gap-2 h-8 px-2.5 rounded-md border border-default bg-raised text-label text-primary hover:bg-hover flex-shrink-0">
           <Combine size={14} className="text-icon" />
           <span className="flex-1 text-left">Group by tool</span>
-          <span className="font-mono text-tertiary">−{savedChanges} tool change{savedChanges === 1 ? '' : 's'}</span>
+          <span className="font-mono text-tertiary">{offer.changesAfter < offer.changesBefore
+            ? `−${changeCount(offer.changesBefore - offer.changesAfter)}` : 'safer order'}</span>
         </button>
+      )}
+      {preview && (
+        <div className="mx-3 mb-2 p-2.5 rounded-md border border-default bg-raised flex-shrink-0 space-y-2">
+          <p className="text-label text-primary">
+            New order · {preview.changesBefore === preview.changesAfter ? changeCount(preview.changesAfter)
+              : `${preview.changesBefore} → ${changeCount(preview.changesAfter)}`}
+          </p>
+          <p className="text-label text-secondary">
+            {preview.safer && 'The cuts that free a part now come last. '}
+            {preview.changesAfter > preview.changesBefore && `That takes ${changeCount(preview.changesAfter - preview.changesBefore)} more. `}
+            The {moved.size === 1 ? 'row that moves is' : `${moved.size} rows that move are`} marked.
+          </p>
+          <div className="flex gap-2">
+            <Button className="flex-1" onClick={() => setLookedAt(null)}>Cancel</Button>
+            <Button className="flex-1" variant="primary" onClick={() => useToolpathStore.getState().reorderOperations(preview.ops)}>Apply</Button>
+          </div>
+        </div>
       )}
 
       <div ref={listRef} onMouseLeave={() => hover([])}
@@ -782,7 +807,7 @@ export default function ToolpathsPanel({ open: openProp = true, onToggle, play, 
           <div className="absolute left-1 right-1 h-0.5 bg-inverse rounded pointer-events-none z-10" style={{ top: dropY }} />
         )}
         {!foldered
-          ? renderRuns(toolRuns(operations), sheets[0]?.key ?? cellKey(STOCK_CELL))
+          ? renderRuns(toolRuns(shown), sheets[0]?.key ?? cellKey(STOCK_CELL))
           : sheets.map((g) => {
             const k = sheetNumber(g.cell)
             const name = k >= 0 ? sheetName(g.cell, k, doubleSided) : 'Sheet ?'

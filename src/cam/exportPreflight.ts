@@ -16,6 +16,7 @@ import { slowedCuts } from './programFacts'
 import { isRead, programOf, readLater, readNow, type Reading } from './programAnalysis'
 import { cutsIntoParts, repeatedCuts } from './overlapCheck'
 import { usePathsStore } from '../store/pathsStore'
+import { proposedOrderNow } from '../tools/programOrder'
 import { machineLabel, projectsOtherMachine } from '../store/machineLibraryStore'
 import { materialInfo } from '../store/materialStore'
 
@@ -409,7 +410,8 @@ function reportOn(job: ReturnType<typeof jobNow>, readings: readonly Reading[]):
     warnings.push({
       level: 'warn',
       text: `${cutAfterFree.length} operation${nS(cutAfterFree.length)} ${cutAfterFree.length === 1 ? 'runs' : 'run'} after a through-cut — ${named(cutAfterFree)}. ` +
-        `The part may have moved by then: put the through-cuts last.`,
+        `The part may have moved by then: put the through-cuts last` +
+        (proposedOrderNow(stored)?.safer ? ' (Group by tool in the Program list does it).' : '.'),
     })
   }
 
