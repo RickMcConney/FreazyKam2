@@ -69,6 +69,7 @@ describe('HeightfieldMaterial — jumping to a point in the run', () => {
     go(hf, P.toolStarts[2].segIdx, 0)
     expect(n).toBe(0)
     go(hf, LAST, 1)
-    expect(n).toBeLessThanOrEqual(1)
+    // The last move alone, a rapid: once to mark what it went into, once to carve it.
+    expect(n).toBeLessThanOrEqual(2)
   })
 })

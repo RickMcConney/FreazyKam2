@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { segTool, type SimSegment, type ToolState } from '../sim/gcodeParser'
+import { RAPID_GOUGE_MIN_MM, carveSlimRapid, rapidMarginMM } from '../sim/rapidGouge'
 import { Heightfield, gridForSegments, computeCutBounds, subPieces, type HeatMark, type RoughMark } from '../sim/heightfield'
 import { heatPieces, type HeatSpec } from '../sim/cutTrail'
 import { CarveCheckpoints } from '../sim/carveCheckpoints'
@@ -67,7 +68,7 @@ function isCuttingSeg(seg: SimSegment): boolean {
 // stock top goes through the same carve as a cut, at this view's own resolution — a rapid
 // that touches nothing changes nothing, so a stay-down link over cleared floor costs a
 // carve and no colour. Magenta, not red: the chip-load colours below have two reds of their
-// own. A sample is marked as a rapid lowers it, and cleared again wherever
+// own. A sample is marked as a rapid lowers it (`markRapid`), and cleared again wherever
 // a later cut reaches that surface, so red that survives to the finished part is damage the
 // part keeps, and red that fades during playback was stock the program was about to clear.
 const DAMAGE_RGB: [number, number, number] = [0.78, 0.06, 0.85]
@@ -379,6 +380,7 @@ export class HeightfieldMaterial {
   // whose surface one of them left — null when there are none, so a program whose rapids
   // all stay above the stock pays nothing.
   private readonly _carvedRapids: ReadonlySet<number>
+  private readonly _rapidMargin: number
   private readonly _damage: Uint8Array | null
   private readonly _damageTex: THREE.DataTexture | null
   // The chip load each sample was cut at (HeatUniforms), and what it is judged against —
@@ -451,6 +453,7 @@ export class HeightfieldMaterial {
     const { NX, NY, gx0, gy0, bounds } = grid
     this._sx = grid.sx
     this._sy = grid.sy
+    this._rapidMargin = rapidMarginMM(grid)
     this.cellMM = this._hf.cellMM
     this.topZ = this._hf.topZ
     // The finished part is the state BEFORE the last move: the end of a run stands on that
@@ -624,6 +627,15 @@ export class HeightfieldMaterial {
     return this._heatMark
   }
 
+  // Mark what a rapid went into, by the rule of the export check (sim/rapidGouge): with the tool
+  // slimmed, and only where more than RAPID_GOUGE_MIN_MM goes. Marked by the full-size carve, a
+  // plain lift painted the rim of the wall beside it, which the grid cannot tell from the tool,
+  // and at some depths the whole floor: heights are float32, so a floor can stand a hair over
+  // the very Z that cut it.
+  private markRapid(ts: ToolState, x0: number, y0: number, x1: number, y1: number, z0: number, z1: number) {
+    if (this._damage) carveSlimRapid(this._hf, ts, this._rapidMargin, x0, y0, x1, y1, z0, z1, RAPID_GOUGE_MIN_MM, this._damage, DAMAGED)
+  }
+
   // Where a cut records whether it roughs: undefined for a rapid (it leaves the mark as it
   // is) or a program with no roughing pass.
   private roughFor(ts: ToolState, rapid: boolean): RoughMark | undefined {
@@ -722,8 +734,9 @@ export class HeightfieldMaterial {
       const rapidCut = this._carvedRapids.has(i)
       if (rapidCut || isCuttingSeg(s)) {
         const ts = segTool(s, this._toolStates)
+        if (rapidCut) this.markRapid(ts, s.prevX, s.prevY, s.x, s.y, s.prevZ, s.z)
         this._hf.carve(s.prevX, s.prevY, s.x, s.y, s.prevZ, s.z, ts.toolVbitHalfAngleTan, ts.toolBallNose, ts.toolDiameterMM, ts.toolTipRadiusMM, ts.toolCornerRadiusMM,
-          this._damage ?? undefined, rapidCut ? DAMAGED : 0, this.heatFor(s, rapidCut), this.roughFor(ts, rapidCut))
+          rapidCut ? undefined : this._damage ?? undefined, 0, this.heatFor(s, rapidCut), this.roughFor(ts, rapidCut))
       }
       // Checked in blocks: performance.now() per segment costs more than the carve on
       // the short moves a fine toolpath is made of.
@@ -756,8 +769,9 @@ export class HeightfieldMaterial {
         const pz0 = seg.prevZ + (seg.z - seg.prevZ) * startT
         const pz1 = seg.prevZ + (seg.z - seg.prevZ) * t
         const ts = segTool(seg, this._toolStates)
+        if (rapidCut) this.markRapid(ts, x0, y0, x1, y1, pz0, pz1)
         this._hf.carve(x0, y0, x1, y1, pz0, pz1, ts.toolVbitHalfAngleTan, ts.toolBallNose, ts.toolDiameterMM, ts.toolTipRadiusMM, ts.toolCornerRadiusMM,
-          this._damage ?? undefined, rapidCut ? DAMAGED : 0, this.heatFor(seg, rapidCut, startT, t), this.roughFor(ts, rapidCut))
+          rapidCut ? undefined : this._damage ?? undefined, 0, this.heatFor(seg, rapidCut, startT, t), this.roughFor(ts, rapidCut))
       }
     }
     this._lastPartialIdx = segIdx
