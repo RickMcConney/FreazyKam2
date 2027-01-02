@@ -9,6 +9,7 @@ import type { Tool, CuttingDirection, OpenDirection } from '../store/toolStore'
 import type { CutSide } from '../store/toolpathStore'
 import type { Tab } from '../store/tabStore'
 import { clampToBridges, type BridgeSet } from './bridges'
+import { emitBlendedLap, kerfOf } from './finishLap'
 import { tabRampOf, tabRampReachMM, tabRampShape, type TabRamp, type RampShape } from './tabRamp'
 export { tabRampOf, tabRampReachMM, TAB_KNEE_MM, type TabRamp } from './tabRamp'
 
@@ -107,7 +108,7 @@ export function withBridges(segs: MotionSegment[], tool: Tool, params: { depthMM
   return clampToBridges(segs, b, bridgeClearRadiusMM(tool, Math.max(0, top - (startZ - params.depthMM))), top, tabRampOf({ tabRampDeg: params.stripRampDeg }))
 }
 
-function fitCircle(pts: Pt2[]): { cx: number; cy: number; r: number } | null {
+export function fitCircle(pts: Pt2[]): { cx: number; cy: number; r: number } | null {
   if (pts.length < 8) return null
   let sx = 0, sy = 0
   for (const [x, y] of pts) { sx += x; sy += y }
@@ -563,16 +564,17 @@ export function generateProfile(
   }
   for (const { pts, isOpen } of offsetPaths) emitProfilePath(segs, pts, isOpen, ctx)
   // The finishing pass comes after every depth pass of every path, so a part held by its
-  // tabs is finished while it is still held. It enters the way the depth passes did (a
-  // plunge, or a ramp down from the surface) — through the kerf they already cut, which
-  // the finishing stock only grazes — and a spring pass goes round again without lifting.
+  // tabs is finished while it is still held. It goes down in the kerf they cut and blends onto
+  // the wall (cam/finishLap); where there is no room for that it enters the way they did, a
+  // plunge or a ramp, on the wall itself. A spring pass goes round again without lifting.
   if (finishPaths.length > 0) {
     const fullDepth = passes[passes.length - 1]
     const finishCtx: PathEmitContext = {
       ...ctx, passes: params.springPass ? [fullDepth, fullDepth] : [fullDepth],
       tabRangesOn: tabRangesFor(finishPaths.map((pts) => ({ pts, isOpen: false }))),
     }
-    for (const pts of finishPaths) emitProfilePath(segs, pts, false, finishCtx)
+    const kerf = offsetPaths.flatMap(({ pts, isOpen }) => kerfOf(pts, isOpen, ctx))
+    for (const pts of finishPaths) if (!emitBlendedLap(segs, pts, kerf, finish, finishCtx)) emitProfilePath(segs, pts, false, finishCtx)
   }
 
   return withBridges(segs, tool, params, startZ)
@@ -593,7 +595,7 @@ function liftEndCovering(ranges: { start: number; end: number }[], total: number
 
 // The closed loop `closed` (first point repeated last, arc lengths `lens`) restarted `s`
 // along it — the open ring, beginning at the new start.
-function loopFromArc(closed: Pt2[], lens: number[], s: number): Pt2[] {
+export function loopFromArc(closed: Pt2[], lens: number[], s: number): Pt2[] {
   const start = interpPt(closed, lens, s)
   const out: Pt2[] = [start]
   for (let i = 1; i < closed.length; i++) if (lens[i] > s + 1e-9) out.push(closed[i])

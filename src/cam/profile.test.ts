@@ -231,9 +231,13 @@ describe('generateProfile — finishing pass', () => {
     const segs = generateProfile(SQ, EM6, params({ depthMM: 6, stepDownMM: 2, finishPassMM: 0.5 }))
     const wall = at(segs, 3)
     expect(new Set(wall.map((m) => m.z))).toEqual(new Set([-6]))
-    // Four sides of one lap, and nothing of the depth passes after it.
-    const firstWall = segs.indexOf(wall[0])
-    expect(cuts(segs.slice(firstWall)).every((m) => Math.abs(off(m) - 3) < 1e-6)).toBe(true)
+    // Four sides of one lap, and nothing of the depth passes after it: only the blend off the
+    // wall, back into the kerf, which ends where they ran.
+    const after = cuts(segs.slice(segs.indexOf(wall[0])))
+    const blend = after.filter((m) => Math.abs(off(m) - 3) >= 1e-6)
+    const from = (m: MotionSegment) => Math.hypot(Math.max(Math.abs(m.x - 30) - 20, 0), Math.max(Math.abs(m.y - 30) - 20, 0))
+    expect(blend.every((m) => m.z === -6 && from(m) > 3 - 0.01 && from(m) < 3.5 + 0.01)).toBe(true)
+    expect(after.slice(-blend.length)).toEqual(blend)
   })
 
   it('finishes an inside cut from the inside: depth passes further in, the wall at a tool radius', () => {
@@ -249,10 +253,13 @@ describe('generateProfile — finishing pass', () => {
   })
 
   it('goes round the wall a second time on a spring pass, without lifting between', () => {
-    const one = at(generateProfile(SQ, EM6, params({ depthMM: 6, stepDownMM: 2, finishPassMM: 0.5 })), 3).length
+    // Counted on one corner of the square, away from where the laps blend on and off.
+    const corner = (segs: MotionSegment[]) => at(segs, 3).filter((m) => m.x < 30 && m.y > 30).length
+    const one = corner(generateProfile(SQ, EM6, params({ depthMM: 6, stepDownMM: 2, finishPassMM: 0.5 })))
     const segs = generateProfile(SQ, EM6, params({ depthMM: 6, stepDownMM: 2, finishPassMM: 0.5, springPass: true }))
     const wall = at(segs, 3)
-    expect(wall.length).toBe(2 * one)
+    expect(one).toBeGreaterThan(0)
+    expect(corner(segs)).toBe(2 * one)
     const run = segs.slice(segs.indexOf(wall[0]), segs.indexOf(wall[wall.length - 1]) + 1)
     expect(run.some((m) => m.rapid)).toBe(false)
   })

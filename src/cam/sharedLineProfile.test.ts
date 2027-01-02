@@ -4,6 +4,7 @@ import {
   type MachineRates, type SharedLinePart,
 } from './sharedLineProfile'
 import { generateProfile, offsetClosedSubpaths, type ProfileParams } from './profile'
+import { LAP_OVERLAP_MM } from './finishLap'
 import { flattenPath, type Pt2 } from './pathFlattener'
 import { takeNotes } from './notes'
 import type { MotionSegment } from '../store/toolpathStore'
@@ -356,17 +357,22 @@ describe('with a finishing pass', () => {
     const r = cut(two, fin)
     expect(r.sharedLengthMM).toBeCloseTo(27, 6)
     expect(len(onX(r.segments, 23.5))).toBeCloseTo(27, 6)
-    // As long as the wall: the lap rolls round the corners.
-    expect(len(onX(r.segments, 23))).toBeCloseTo(20, 6)
-    expect(len(onX(r.segments, 24))).toBeCloseTo(20, 6)
+    // As long as the wall, for the lap rolls round the corners; and at most once more over the
+    // stretch it runs past its own start.
+    for (const x of [23, 24]) {
+      expect(len(onX(r.segments, x))).toBeGreaterThan(20 - 1e-6)
+      expect(len(onX(r.segments, x))).toBeLessThan(20 + LAP_OVERLAP_MM + 1e-6)
+    }
     expect(wallsCut([0, 27], r.segments)).toBe(true)
   })
 
   it('laps come after every depth pass, and twice with a spring pass', () => {
     const { segments } = cut(two, fin)
     const lap = segments.findIndex((s) => !s.rapid && Math.abs(s.x - 23) < 1e-6)
-    expect(segments.slice(lap).some((s) => !s.rapid && Math.abs(s.x - 23.5) < 1e-6)).toBe(false)
-    expect(len(onX(cut(two, { ...fin, springPass: true }).segments, 23))).toBeCloseTo(40, 6)
+    // The laps go down in the shared kerf and blend out of it, but cut nothing along it.
+    expect(len(onX(segments.slice(lap), 23.5))).toBe(0)
+    const once = len(onX(segments, 23))
+    expect(len(onX(cut(two, { ...fin, springPass: true }).segments, 23))).toBeCloseTo(once + 20, 6)
   })
 
   it('never comes nearer a wall than the cutter\'s radius', () => {

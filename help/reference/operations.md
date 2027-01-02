@@ -60,6 +60,8 @@ changed since the toolpath was generated.
 | Stock Allowance | −5 to +5 mm. Hidden for centerline |
 | Round Inside Corners | Rounds the path in inside corners so the machine keeps its feed. Hidden for centerline |
 | Corner Relief | **None** · **Dogbone** · **Minimal** (stops short by a % of the bit) · **T-Bone**. A notch at each corner the bit cannot reach, sized for the bit. Hidden for centerline and Optimize Path. See [Cut dogbone corners](../how-to/cut-dogbone-corners.md) |
+| Finishing Pass | The depth passes stay this far off the wall, then one lap at full depth cuts it clean. The lap goes down in the cut already made, blends onto the wall and runs a little past its start before it blends off. Where there is no room for that it starts on the wall itself. Hidden for centerline |
+| Spring Pass | Under Finishing Pass. Goes round the wall twice |
 | Ramp In | 2× dia, 50 % feed |
 
 ## Trochoidal
